@@ -22,9 +22,11 @@ export class Tile {
   private render(): void {
     const { title, outletDomain, topics, imageUrl, kind } = this.item;
     const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
-    const topicChips = topics
-      .map((t) => `<span class="tile__topic">${escapeHtml(t)}</span>`)
-      .join("");
+    const untagged = topics.length === 0;
+    this.element.classList.toggle("tile--untagged", untagged);
+    const topicChips = untagged
+      ? '<span class="tile__untagged" title="No topics yet">untagged</span>'
+      : topics.map((t) => `<span class="tile__topic">${escapeHtml(t)}</span>`).join("");
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}

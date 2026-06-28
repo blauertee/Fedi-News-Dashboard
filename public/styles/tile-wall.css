@@ -74,3 +74,18 @@
   padding: 2px 8px;
   white-space: nowrap;
 }
+
+/* Tiles with no topics yet are flagged so they're easy to spot. */
+.tile--untagged {
+  outline: 1px dashed var(--text-dim);
+  outline-offset: -1px;
+}
+
+.tile__untagged {
+  color: var(--text-dim);
+  border: 1px dashed var(--text-dim);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-style: italic;
+  white-space: nowrap;
+}
