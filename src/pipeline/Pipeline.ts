@@ -63,6 +63,7 @@ export class Pipeline {
       const hashtags = status.hashtags;
       const item: NewsItem = {
         canonicalUrl: url,
+        postUrl: status.url,
         kind,
         title: card?.title?.trim() || domainOf(url),
         description: card?.description ?? "",

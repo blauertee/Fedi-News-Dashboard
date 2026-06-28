@@ -72,6 +72,8 @@ export interface Engagement {
  */
 export interface NewsItem {
   canonicalUrl: string;
+  /** URL of the Fediverse post that surfaced this item (for attribution). */
+  postUrl: string | null;
   kind: ContentKind;
   title: string;
   description: string;
