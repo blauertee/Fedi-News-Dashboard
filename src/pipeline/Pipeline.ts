@@ -19,21 +19,27 @@ export interface PipelineStages {
   ranker: Ranker;
 }
 
-/** What the UI does with a streamed result: paint/upgrade a tile, or drop it. */
+/**
+ * Streamed pipeline output. `total` announces how many candidates exist (so the
+ * UI can gate its first paint on a fraction of them); each `settled` carries one
+ * candidate's enrichment result — the finished item, or `null` if the page
+ * turned out not to be an article and it was pruned.
+ */
 export type PipelineEvent =
-  | { type: "upsert"; item: NewsItem }
-  | { type: "remove"; url: string };
+  | { type: "total"; count: number }
+  | { type: "settled"; item: NewsItem | null };
 
 /**
- * Wires the stages into the LOGIN -> filter -> enrich -> tag -> rank ->
- * render flow. Orchestration only — each stage owns its own logic.
+ * Wires the stages into the LOGIN -> filter -> enrich -> tag -> rank -> render
+ * flow. Orchestration only — each stage owns its own logic.
  *
- * Card-first: emit a card-only tile per canonical URL for an instant paint,
- * then reverse-fetch each page (concurrently, bounded by the net pool) and
- * either re-emit the upgraded item or remove it. The content filter only
- * marks link/rich cards as *candidate* articles; enrichment confirms the
- * article/video via structured data and prunes anything it can't. Topic
- * tagging and ranking still come later.
+ * Two phases, deliberately NOT card-first: first gather every candidate (no
+ * tiles painted yet), then reverse-fetch each page concurrently (bounded by the
+ * net pool) and emit each result as it settles. Because nothing is painted
+ * before enrichment, a candidate the page doesn't confirm as an article is
+ * pruned *before* it is ever shown — no tile is painted and then yanked. The UI
+ * decides when to first paint and how to order. Topic tagging happens here;
+ * ranking still comes later.
  */
 export class Pipeline {
   constructor(private readonly stages: PipelineStages) {}
@@ -41,9 +47,8 @@ export class Pipeline {
   async *run(sinceId?: string): AsyncGenerator<PipelineEvent> {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
-    const enrichTasks: Promise<PipelineEvent | null>[] = [];
+    const candidates: { item: NewsItem; hashtags: string[] }[] = [];
     let seen = 0;
-    let kept = 0;
 
     for await (const status of source.fetch(sinceId)) {
       seen++;
@@ -54,86 +59,96 @@ export class Pipeline {
       if (!kind) continue;
 
       // One tile per article; later sharers still aggregate engagement in the
-      // deduplicator, but we only paint the URL once.
+      // deduplicator, but we only consider the URL once.
       if (emitted.has(url)) continue;
       emitted.add(url);
-      kept++;
 
       const card = status.card;
       const hashtags = status.hashtags;
-      const item: NewsItem = {
-        canonicalUrl: url,
-        postUrl: status.url,
-        kind,
-        title: card?.title?.trim() || domainOf(url),
-        description: card?.description ?? "",
-        imageUrl: card?.image ?? null,
-        outletDomain: domainOf(url),
-        // Hashtags give instant topics; page tags merge in after enrichment.
-        tags: [...hashtags],
-        topics: this.stages.tagger.normalize(hashtags),
-        engagement: dedup.engagementFor(url),
-        popularity: 0,
-        score: 0,
-        read: false,
-      };
-      yield { type: "upsert", item };
-      enrichTasks.push(this.enrich(item, hashtags));
+      candidates.push({
+        item: {
+          canonicalUrl: url,
+          postUrl: status.url,
+          kind,
+          title: card?.title?.trim() || domainOf(url),
+          description: card?.description ?? "",
+          imageUrl: card?.image ?? null,
+          outletDomain: domainOf(url),
+          // Hashtags give instant topics; page tags merge in after enrichment.
+          tags: [...hashtags],
+          topics: this.stages.tagger.normalize(hashtags),
+          engagement: { favourites: 0, reblogs: 0 },
+          popularity: 0,
+          score: 0,
+          read: false,
+        },
+        hashtags,
+      });
     }
-    log.info("card pass complete", { seen, kept });
 
-    let pruned = 0;
-    for (const settled of await Promise.allSettled(enrichTasks)) {
-      if (settled.status !== "fulfilled" || !settled.value) continue;
-      if (settled.value.type === "remove") pruned++;
-      yield settled.value;
+    // Engagement is only final once every sharer has been seen.
+    for (const c of candidates) {
+      c.item.engagement = dedup.engagementFor(c.item.canonicalUrl);
     }
-    log.info("enrichment pass complete", { items: enrichTasks.length, pruned });
+    log.info("candidates gathered", { seen, candidates: candidates.length });
+    yield { type: "total", count: candidates.length };
+
+    const tasks = candidates.map(({ item, hashtags }) => this.enrich(item, hashtags));
+    let kept = 0;
+    let pruned = 0;
+    for await (const item of asSettled(tasks)) {
+      if (item) kept++;
+      else pruned++;
+      yield { type: "settled", item };
+    }
+    log.info("enrichment complete", { kept, pruned });
   }
 
   /**
-   * Reverse-fetch one item's page. Prune link-card candidates the page doesn't
-   * confirm as an article (or video); otherwise merge the richer metadata over
-   * the card, and merge the post's hashtags with the page's tags into the
-   * item's topics. A fetch failure keeps the card-only tile (we can't disprove
-   * it) with its hashtag-only topics.
+   * Reverse-fetch one item's page. Returns the finished item, or `null` if it's
+   * a link-card candidate the page doesn't confirm as an article (pruned).
+   * A fetch failure keeps the item with its card-only data + hashtag topics
+   * (we can't disprove it). Videos pass through (already confirmed cheaply).
    */
-  private async enrich(
-    item: NewsItem,
-    hashtags: string[],
-  ): Promise<PipelineEvent | null> {
+  private async enrich(item: NewsItem, hashtags: string[]): Promise<NewsItem | null> {
     let meta;
     try {
       meta = await this.stages.enricher.enrich(item.canonicalUrl);
     } catch (err) {
-      log.warn("enrich failed; keeping card-only tile", {
+      log.warn("enrich failed; keeping card-only item", {
         url: item.canonicalUrl,
         err: String(err),
       });
-      return null;
+      return item;
     }
 
-    // Candidate articles must be confirmed by structured data; videos were
-    // already confirmed cheaply (card/native/host), so they pass through.
     if (item.kind === "article" && meta.contentKind === null) {
       log.info("pruned: page not confirmed as article", { url: item.canonicalUrl });
-      return { type: "remove", url: item.canonicalUrl };
+      return null;
     }
 
     const rawTags = [...new Set([...hashtags, ...meta.tags])];
     const topics = await this.stages.tagger.tag(rawTags);
 
     return {
-      type: "upsert",
-      item: {
-        ...item,
-        kind: meta.contentKind ?? item.kind,
-        title: meta.title?.trim() || item.title,
-        description: meta.description?.trim() || item.description,
-        imageUrl: meta.imageUrl ?? item.imageUrl,
-        tags: rawTags,
-        topics,
-      },
+      ...item,
+      kind: meta.contentKind ?? item.kind,
+      title: meta.title?.trim() || item.title,
+      description: meta.description?.trim() || item.description,
+      imageUrl: meta.imageUrl ?? item.imageUrl,
+      tags: rawTags,
+      topics,
     };
+  }
+}
+
+/** Yield each promise's value in completion order. Inputs must not reject. */
+async function* asSettled<T>(promises: Promise<T>[]): AsyncGenerator<T> {
+  const pending = new Map<number, Promise<{ i: number; v: T }>>();
+  promises.forEach((p, i) => pending.set(i, p.then((v) => ({ i, v }))));
+  while (pending.size > 0) {
+    const { i, v } = await Promise.race(pending.values());
+    pending.delete(i);
+    yield v;
   }
 }

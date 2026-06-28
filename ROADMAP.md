@@ -68,11 +68,11 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [ ] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
 
 **1D · Progressive loading & ordering** — *needs 1B (richer once 1C lands)*
-- [ ] Skeleton first paint — a fixed screenful of placeholder tiles
-- [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online"
-- [ ] Freeze the visible region; late higher-ranked arrivals land in the tail or behind an "N more ↑" pill
-- [ ] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
-- [ ] **Done when:** an idle feed paints instantly and never reorders what you're currently looking at.
+- [x] Loading state with progress; first paint **gated** on a fraction of enrichment (default 60%) or a timeout — enrich before paint, so pruned candidates are never shown (no latent-prune reshuffle). Threshold + reconcile interval are user settings.
+- [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online" (time-window backfill done in 1B)
+- [x] Freeze the visible region; late arrivals append to the tail; gentle FLIP reconciliation via `ProgressiveOrderer` (dormant until scoring lands) — "N more ↑" pill still TODO
+- [x] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
+- [x] **Done when:** an idle feed paints (at the threshold) and never reorders what you're currently looking at.
 
 **1E · Profile portability** — *needs 1A*
 - [ ] Versioned `profile.json` export/import (topic tree + per-topic interest + ranking & topic knobs); secrets & cache never exported

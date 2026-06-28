@@ -15,7 +15,7 @@ import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
 import { SettingsStore } from "./SettingsStore.js";
-import { DEFAULT_RANKING_KNOBS } from "../config/settings.js";
+import { DEFAULT_RANKING_KNOBS, FIRST_PAINT_TIMEOUT_MS } from "../config/settings.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
@@ -112,7 +112,12 @@ export class App {
       log.warn("verify_credentials failed (continuing to load timeline)", err);
     }
 
-    const dashboard = new Dashboard(this.root, this.buildPipeline(instance));
+    const prog = this.settings.progressiveKnobs;
+    const dashboard = new Dashboard(this.root, this.buildPipeline(instance), {
+      fraction: prog.FIRST_PAINT_FRACTION,
+      reconcileMs: prog.RECONCILE_INTERVAL_MS,
+      timeoutMs: FIRST_PAINT_TIMEOUT_MS,
+    });
     try {
       await dashboard.start();
     } catch (err) {
@@ -123,10 +128,17 @@ export class App {
 
   /** Wire the header Settings button to a dialog holding settings + logout. */
   private installSettings(): void {
+    const prog = this.settings.progressiveKnobs;
     const dialog = new SettingsDialog(this.root, {
       minHours: this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
+      firstPaintPercent: Math.round(prog.FIRST_PAINT_FRACTION * 100),
+      reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
       onChangeMinHours: (hours) =>
         void this.settings.setMinTimeWindowMs(hours * HOUR_MS),
+      onChangeFirstPaintPercent: (percent) =>
+        void this.settings.setFirstPaintFraction(percent / 100),
+      onChangeReconcileSeconds: (seconds) =>
+        void this.settings.setReconcileIntervalMs(seconds * 1000),
       onLogout: () => void this.handleLogout(),
     });
     this.root

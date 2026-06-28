@@ -54,6 +54,24 @@ export const DEFAULT_FEED_KNOBS: FeedKnobs = {
   MIN_TIME_WINDOW_MS: 3 * 60 * 60 * 1000, // 3 hours
 };
 
+export interface ProgressiveKnobs {
+  /** Paint the wall once this fraction (0–1) of candidates have settled. */
+  FIRST_PAINT_FRACTION: number;
+  /** How often the wall nudges tiles toward ranked order, in ms. */
+  RECONCILE_INTERVAL_MS: number;
+}
+
+export const DEFAULT_PROGRESSIVE_KNOBS: ProgressiveKnobs = {
+  FIRST_PAINT_FRACTION: 0.6,
+  RECONCILE_INTERVAL_MS: 30_000,
+};
+
+/** First paint falls back to this even if the fraction isn't reached yet. */
+export const FIRST_PAINT_TIMEOUT_MS = 12_000;
+
+/** Tiles repositioned per reconcile tick (keeps motion calm). */
+export const RECONCILE_CAP = 2;
+
 export interface DiscoveryKnobs {
   /** Bounded concurrency for the rel="me" homepage sweep. */
   concurrency: number;
