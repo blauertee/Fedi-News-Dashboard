@@ -20,10 +20,27 @@ See the [README](README.md) for the architecture these phases build on, and the
 
 ## Phase 1 — Static local dev page (the whole product, dev-grade)
 
-**1A · Foundation** — *no deps*
-- [ ] Static shell (HTML/JS, no build step) that boots in a web-security-disabled browser
-- [ ] Network/transport facade + `FetchNetBackend` (AbortController timeout, `Range`, lower-cased headers, `finalUrl`)
-- [ ] Storage facade + `DevIndexedDBBackend` (all tiers in page-origin IndexedDB, dev-only)
+**1A · Foundation** — *no deps* — the shell and the two seams, no app logic yet.
+
+*Shell & composition root*
+- [ ] `public/index.html` + `src/main.ts` — static shell (no build step); `main.ts` finds `#app` and boots `App`
+- [ ] `src/app/Bootstrap.ts` (`bootstrapPlatform` / `Platform`) — composition root, the ONLY place backends are chosen; feature-detect once and pick one backend per seam
+- [ ] `src/app/App.ts` — minimal lifecycle (bootstrap platform, then hand off; full auth + pipeline wiring lands in 1B)
+
+*Network seam*
+- [ ] `platform/net/NetBackend.ts` — `NetBackend` interface + `NetRequest` / `NetResponse` shapes
+- [ ] `platform/net/FetchNetBackend.ts` — dev-page + extension backend over `fetch` (AbortController timeout, `Range` header, lower-cased headers, copy `finalUrl`)
+- [ ] `platform/net/ConcurrencyPool.ts` — bounded in-flight request pool
+- [ ] `platform/net/NetFacade.ts` — single entry point: pool + auth injection (Bearer from tier S) + defaults (User-Agent, timeouts)
+
+*Storage seam*
+- [ ] `platform/storage/StorageBackend.ts` — `StorageBackend` interface + `Tier` (`SECRET` / `PROFILE` / `CACHE`)
+- [ ] `platform/storage/DevIndexedDBBackend.ts` — every tier in page-origin IndexedDB (dev-only, zero isolation)
+- [ ] `platform/storage/StorageFacade.ts` — `get`/`set`/`delete`/`list` + `export`/`import` profile + logout-wipe
+
+> The other seam backends (`CapacitorNetBackend`, `ExtensionBackend`, `AndroidBackend`)
+> stay stubs until Phases 2–3 — 1A only needs the dev-page pair above.
+
 - [ ] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage.
 
 **1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**

@@ -59,6 +59,7 @@ src/                        TypeScript only — compiled to native ES modules
     SourceDiscovery.ts      Orchestrates discover, streams outlets
     FollowService.ts        Follow first, then add to list
   ui/                       View layer (DOM only; no network/storage)
+    FediLogin.ts            First-run login: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
     TileWall.ts             The grid; append-don't-insert
     Tile.ts                 One tile, upgrades in place
