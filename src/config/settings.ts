@@ -1,6 +1,7 @@
 /**
- * Ranking + discovery knobs. Ranking knobs are part of the portable PROFILE
- * tier (export/import); discovery knobs are operational defaults.
+ * Ranking + topic + discovery knobs. Ranking and topic knobs are part of the
+ * portable PROFILE tier (export/import); discovery knobs are operational
+ * defaults.
  */
 
 export type BaselineMode = "mean_ratio" | "zscore";
@@ -23,6 +24,21 @@ export const DEFAULT_RANKING_KNOBS: RankingKnobs = {
   W_TOPIC: 1,
   BASELINE_MODE: "zscore",
   MIN_SAMPLE: 8,
+};
+
+export interface TopicKnobs {
+  /** Min P(parent|child) for a subsumption edge in the topic tree. */
+  SUBSUMPTION_MIN: number;
+  /** Min document frequency before a tag enters the vocabulary (noise floor). */
+  MIN_TAG_DF: number;
+  /** Min df for an unsubsumed tag to stand as its own emergent root. */
+  ROOT_EMERGENCE_DF: number;
+}
+
+export const DEFAULT_TOPIC_KNOBS: TopicKnobs = {
+  SUBSUMPTION_MIN: 0.8,
+  MIN_TAG_DF: 3,
+  ROOT_EMERGENCE_DF: 25,
 };
 
 export interface DiscoveryKnobs {

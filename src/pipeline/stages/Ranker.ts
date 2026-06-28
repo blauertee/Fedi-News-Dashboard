@@ -8,7 +8,11 @@ import { OutletBaseline } from "../OutletBaseline.js";
  *
  *   E          = favourites + K_BOOST * reblogs
  *   popularity = zscore(E) vs the per-outlet rolling baseline
- *   score      = W_POP * popularity + W_TOPIC * topicScore(topic)
+ *   score      = W_POP * popularity + W_TOPIC * topicScore(topics)
+ *
+ * `topicScore` aggregates the user's interest across the item's normalized
+ * topics, specificity-weighted so a broad tag can't drown a niche one
+ * (see `TopicScorer`).
  */
 export class Ranker {
   constructor(private readonly knobs: RankingKnobs) {}
@@ -25,12 +29,12 @@ export class Ranker {
   }
 
   score(
-    item: Pick<NewsItem, "popularity" | "topic">,
-    topicScore: (topic: NewsItem["topic"]) => number,
+    item: Pick<NewsItem, "popularity" | "topics">,
+    topicScore: (topics: NewsItem["topics"]) => number,
   ): number {
     return (
       this.knobs.W_POP * item.popularity +
-      this.knobs.W_TOPIC * topicScore(item.topic)
+      this.knobs.W_TOPIC * topicScore(item.topics)
     );
   }
 }

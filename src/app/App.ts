@@ -6,8 +6,10 @@ import { TimelineSource } from "../pipeline/stages/TimelineSource.js";
 import { Deduplicator } from "../pipeline/stages/Deduplicator.js";
 import { ContentFilter } from "../pipeline/stages/ContentFilter.js";
 import { MetadataEnricher } from "../pipeline/stages/MetadataEnricher.js";
-import { TopicClassifier } from "../pipeline/stages/TopicClassifier.js";
+import { TopicTagger } from "../pipeline/stages/TopicTagger.js";
 import { Ranker } from "../pipeline/stages/Ranker.js";
+import { TagNormalizer } from "../topics/TagNormalizer.js";
+import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { DEFAULT_RANKING_KNOBS } from "../config/settings.js";
 
@@ -38,12 +40,13 @@ export class App {
 
   private buildPipeline(instance: string): Pipeline {
     const api = new MastodonApi(this.platform.net, instance);
+    const cooccurrence = new CooccurrenceStore(this.platform.storage);
     return new Pipeline({
       source: new TimelineSource(api, { kind: "home" }),
       dedup: new Deduplicator(),
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),
-      classifier: new TopicClassifier(this.platform.storage),
+      tagger: new TopicTagger(new TagNormalizer(), cooccurrence),
       ranker: new Ranker(DEFAULT_RANKING_KNOBS),
     });
   }

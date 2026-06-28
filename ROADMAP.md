@@ -1,0 +1,98 @@
+# Roadmap
+
+Three phases, each a strict superset of the seams already built — **never a rewrite.**
+**Phase 1 delivers the whole product on the static dev page**; Phases 2–3 only swap
+backends behind the two facades. The Phase-1 ordering is deliberate: **get real news
+tiles on screen first** — that's the core loop and the easiest thing to debug with
+browser web-security disabled — and defer following/Discover until tiles already
+render.
+
+> **Dev surface for all of Phase 1:** a pure HTML/JS static page opened in a browser
+> launched with web-security disabled, so cross-origin `fetch` just works. No build
+> step, no extension, no native bridge — the simplest possible thing to debug. This
+> page stays the everyday development surface even after the extension exists.
+
+See the [README](README.md) for the architecture these phases build on, and the
+[Topics](README.md#topics) section for the dynamic-topics design referenced below.
+
+---
+
+## Dynamic topics (open, learned taxonomy)
+
+Replaces the original fixed 12-topic taxonomy with an **open vocabulary** harvested
+from each item's metadata, arranged into a **tree by tag co-occurrence**
+(subsumption), and scored so a broad tag can't drown a niche interest. No LLM in the
+core loop. This restructure threads through Phase 1C (tagging) and Phase 3 (learning).
+
+**Restructure — docs & stubs** — *done*
+- [x] Replace the fixed `Topic` union with an open `TopicId` + `TopicNode`/`TopicTree`
+      and seeded-but-open `SEED_TOPIC_ROOTS` (`src/domain/taxonomy.ts`); `NewsItem`
+      now carries `topics: TopicId[]`
+- [x] **Stub structure created** for the topic subsystem (`src/topics/`):
+      `TagNormalizer`, `CooccurrenceStore`, `TopicHierarchy`, `TopicScorer`; rename
+      pipeline stage `TopicClassifier` → `TopicTagger`; add `TopicKnobs`
+- [x] Document the approach (README "Topics": open vocabulary → subsumption tree →
+      specificity-weighted + conditional scoring); drop the LLM from the core concept
+- [ ] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
+- [ ] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
+- [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
+      tree; seeded roots + emergent roots)
+- [ ] Implement `TopicScorer` (idf specificity weighting + conditional preference)
+- [ ] *(optional, later)* LLM/embedding merge of semantic near-synonyms in
+      `TagNormalizer` if too many duplicates survive trivial normalization
+
+## Phase 1 — Static local dev page (the whole product, dev-grade)
+
+**1A · Foundation** — *no deps*
+- [ ] Static shell (HTML/JS, no build step) that boots in a web-security-disabled browser
+- [ ] Network/transport facade + `FetchNetBackend` (AbortController timeout, `Range`, lower-cased headers, `finalUrl`)
+- [ ] Storage facade + `DevIndexedDBBackend` (all tiers in page-origin IndexedDB, dev-only)
+- [ ] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage.
+
+**1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
+- [ ] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
+- [ ] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
+- [ ] Filter to `article | video` (card `type` → native video → page `@type` → known-host list)
+- [ ] Tile wall rendered **straight from the Mastodon preview card** (thumbnail / title / outlet) — no enrichment, no ranking yet
+- [ ] Click tile → open source in a new tab (the v1 reader)
+- [ ] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
+
+**1C · Enrichment & ranking** — *needs 1B*
+- [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
+- [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
+- [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [ ] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
+
+**1D · Progressive loading & ordering** — *needs 1B (richer once 1C lands)*
+- [ ] Skeleton first paint — a fixed screenful of placeholder tiles
+- [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online"
+- [ ] Freeze the visible region; late higher-ranked arrivals land in the tail or behind an "N more ↑" pill
+- [ ] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
+- [ ] **Done when:** an idle feed paints instantly and never reorders what you're currently looking at.
+
+**1E · Profile portability** — *needs 1A*
+- [ ] Versioned `profile.json` export/import (topic tree + per-topic interest + ranking & topic knobs); secrets & cache never exported
+- [ ] **Done when:** export → wipe → import restores interests and knobs unchanged.
+
+**1F · Source discovery & following** — *needs 1B; intentionally last in Phase 1*
+- [ ] List mode: read `/api/v1/timelines/list/:id` as an alternative feed source
+- [ ] Discover: Wikidata SPARQL (language picker) → registrable domains
+- [ ] `rel="me"` sweep — head-only `Range` fetch, bounded concurrency pool (~20–30), per-host throttle, negative-TTL cache, full-GET fallback
+- [ ] Resolve `followers_count`; stream in arrival order, re-sort to followers-desc
+- [ ] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode
+- [ ] **Done when:** Discover bootstraps sources from empty, and ticking an outlet makes its articles appear in the wall.
+
+## Phase 2 — Universal browser extension (MV3) — *needs Phase 1; swaps backends only*
+- [ ] MV3 shell, `browser.*` via `webextension-polyfill`, per-browser builds (Chrome / Firefox / Edge)
+- [ ] Network seam → `FetchNetBackend` under `host_permissions` (same code, now legitimate instead of security-disabled)
+- [ ] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`, `CACHE`→IndexedDB)
+- [ ] OAuth via `identity.launchWebAuthFlow`; per-instance `client_secret` in isolated storage
+- [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) / event page (Firefox)
+- [ ] `storage.sync` profile mirror; optional WebCrypto token-at-rest
+- [ ] *(experimental)* In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify Reader View — best-effort; new-tab stays the fallback
+- [ ] Package: per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission justification)
+
+## Phase 3 — Later (keep the routes open; build nothing that blocks them)
+- [ ] Behavioral signals → learned topic scores (nudge `topicScore` / weights from opens / dwell / dismissals)
+- [ ] Gentle reconciliation: every ~30 s, FLIP-swap the few tiles whose UI rank diverges most from global rank
+- [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S

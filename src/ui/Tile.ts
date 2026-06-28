@@ -20,8 +20,11 @@ export class Tile {
   }
 
   private render(): void {
-    const { title, outletDomain, topic, imageUrl, kind } = this.item;
+    const { title, outletDomain, topics, imageUrl, kind } = this.item;
     const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
+    const topicChips = topics
+      .map((t) => `<span class="tile__topic">${escapeHtml(t)}</span>`)
+      .join("");
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
@@ -29,7 +32,7 @@ export class Tile {
       <h3 class="tile__title">${escapeHtml(title)}</h3>
       <div class="tile__meta">
         <span class="tile__outlet">${escapeHtml(outletDomain)}</span>
-        ${topic ? `<span class="tile__topic">${escapeHtml(topic)}</span>` : ""}
+        ${topicChips}
       </div>`;
   }
 }

@@ -1,4 +1,4 @@
-import type { Topic } from "./taxonomy.js";
+import type { TopicId } from "./taxonomy.js";
 
 /** The two things we keep; everything else is filtered out. */
 export type ContentKind = "article" | "video";
@@ -73,12 +73,14 @@ export interface NewsItem {
   description: string;
   imageUrl: string | null;
   outletDomain: string;
-  topic: Topic | null;
+  /** Raw tags as harvested from metadata, before normalization. */
   tags: string[];
+  /** Normalized topic ids for this item; the leaves it sits under in the tree. */
+  topics: TopicId[];
   engagement: Engagement;
   /** Z-score vs the outlet's own baseline. */
   popularity: number;
-  /** W_POP * popularity + W_TOPIC * topicScore(topic). */
+  /** W_POP * popularity + W_TOPIC * topicScore(topics). */
   score: number;
   read: boolean;
 }

@@ -45,9 +45,14 @@ src/                        TypeScript only — compiled to native ES modules
       TimelineSource.ts     1. Pull Create + Announce
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video
-      MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC
-      TopicClassifier.ts    5. Map onto the fixed taxonomy
+      MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags
+      TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
       Ranker.ts             6. z-score popularity + score
+  topics/                   Open, learned topic vocabulary (no fixed taxonomy)
+    TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
+    CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE)
+    TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
+    TopicScorer.ts          idf-weighted + conditional per-topic interest score
   discovery/                Source discovery (Discover button)
     WikidataClient.ts       SPARQL -> news domains
     RelMeSweeper.ts         rel="me" homepage sweep
@@ -62,7 +67,7 @@ src/                        TypeScript only — compiled to native ES modules
     DiscoverPanel.ts        Discover UI
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
-    taxonomy.ts             The fixed topic taxonomy
+    taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
   config/
     settings.ts             Ranking + discovery knobs (defaults)
   util/
@@ -75,7 +80,8 @@ src/                        TypeScript only — compiled to native ES modules
    `NetFacade` / `StorageFacade`. A new target is a new backend behind a seam,
    selected in `app/Bootstrap.ts` — never a rewrite.
 2. **Keep the layers one-directional.** `ui` depends on `pipeline`/`domain`;
-   `pipeline`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`;
+   `pipeline` depends on `topics`/`platform`/`domain`;
+   `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`;
    `platform` and `domain` depend on nothing else. Nothing depends on `ui`.
 
 ## Build & run (Phase 1 dev page)
