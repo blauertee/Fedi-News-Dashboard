@@ -17,29 +17,6 @@ See the [README](README.md) for the architecture these phases build on, and the
 
 ---
 
-## Dynamic topics (open, learned taxonomy)
-
-Replaces the original fixed 12-topic taxonomy with an **open vocabulary** harvested
-from each item's metadata, arranged into a **tree by tag co-occurrence**
-(subsumption), and scored so a broad tag can't drown a niche interest. No LLM in the
-core loop. This restructure threads through Phase 1C (tagging) and Phase 3 (learning).
-
-**Restructure — docs & stubs** — *done*
-- [x] Replace the fixed `Topic` union with an open `TopicId` + `TopicNode`/`TopicTree`
-      and seeded-but-open `SEED_TOPIC_ROOTS` (`src/domain/taxonomy.ts`); `NewsItem`
-      now carries `topics: TopicId[]`
-- [x] **Stub structure created** for the topic subsystem (`src/topics/`):
-      `TagNormalizer`, `CooccurrenceStore`, `TopicHierarchy`, `TopicScorer`; rename
-      pipeline stage `TopicClassifier` → `TopicTagger`; add `TopicKnobs`
-- [x] Document the approach (README "Topics": open vocabulary → subsumption tree →
-      specificity-weighted + conditional scoring); drop the LLM from the core concept
-- [ ] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
-- [ ] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
-- [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
-      tree; seeded roots + emergent roots)
-- [ ] Implement `TopicScorer` (idf specificity weighting + conditional preference)
-- [ ] *(optional, later)* LLM/embedding merge of semantic near-synonyms in
-      `TagNormalizer` if too many duplicates survive trivial normalization
 
 ## Phase 1 — Static local dev page (the whole product, dev-grade)
 
@@ -51,6 +28,7 @@ core loop. This restructure threads through Phase 1C (tagging) and Phase 3 (lear
 
 **1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
 - [ ] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
+- [ ] Implement function-first oauth dialog (instance input) -> token fetching.
 - [ ] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
 - [ ] Filter to `article | video` (card `type` → native video → page `@type` → known-host list)
 - [ ] Tile wall rendered **straight from the Mastodon preview card** (thumbnail / title / outlet) — no enrichment, no ranking yet
@@ -61,6 +39,13 @@ core loop. This restructure threads through Phase 1C (tagging) and Phase 3 (lear
 - [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
 - [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [ ] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
+- [ ] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
+- [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
+      tree; seeded roots + emergent roots)
+- [ ] Implement `TopicScorer` (idf specificity weighting + conditional preference)
+- [ ] *(optional, later)* LLM/embedding merge of semantic near-synonyms in
+      `TagNormalizer` if too many duplicates survive trivial normalization
 - [ ] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
 
 **1D · Progressive loading & ordering** — *needs 1B (richer once 1C lands)*
