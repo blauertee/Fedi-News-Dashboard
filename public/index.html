@@ -17,6 +17,17 @@
       <main id="tile-wall" class="tile-wall" aria-label="News tiles"></main>
     </div>
 
+    <!-- Resolve bare specifiers for the no-bundler dev page. The vendored ESM
+         is checked in so the page works offline; bundled targets resolve from
+         node_modules instead. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "tslog": "./vendor/tslog/index.browser.js"
+        }
+      }
+    </script>
+
     <!-- Native ES modules emitted by `tsc` (no bundler). -->
     <script type="module" src="./dist/main.js"></script>
   </body>

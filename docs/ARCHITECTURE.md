@@ -59,7 +59,7 @@ src/                        TypeScript only — compiled to native ES modules
     SourceDiscovery.ts      Orchestrates discover, streams outlets
     FollowService.ts        Follow first, then add to list
   ui/                       View layer (DOM only; no network/storage)
-    FediLogin.ts            First-run login: instance input -> OAuth handoff
+    FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
     TileWall.ts             The grid; append-don't-insert
     Tile.ts                 One tile, upgrades in place
@@ -73,6 +73,11 @@ src/                        TypeScript only — compiled to native ES modules
     settings.ts             Ranking + discovery knobs (defaults)
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
+    log.ts                  Logger facade over `tslog` (the one runtime dep)
+
+public/vendor/              Checked-in browser ESM for the no-bundler dev page
+  tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
+                            index.html import map (bundled targets use node_modules)
 ```
 
 ## The two rules that keep it portable
@@ -88,7 +93,7 @@ src/                        TypeScript only — compiled to native ES modules
 ## Build & run (Phase 1 dev page)
 
 ```bash
-npm install        # typescript only
+npm install        # typescript + tslog
 npm run build      # tsc -> public/dist
 npm run serve      # static server on :8080
 ```

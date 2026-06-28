@@ -1,0 +1,79 @@
+/* Login (FediLogin) and the interim logged-in panel. */
+.login,
+.session {
+  grid-column: 1 / -1;
+  max-width: 480px;
+  margin: 48px auto;
+  padding: 28px 32px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.login__title,
+.session__title {
+  font-size: 1.25rem;
+  margin-bottom: 12px;
+}
+
+.login__hint {
+  color: var(--text-dim);
+  margin: 0 0 20px;
+}
+
+.login__form {
+  display: flex;
+  gap: 10px;
+}
+
+.login__input {
+  flex: 1;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: inherit;
+}
+
+.login__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.login__submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.login__status {
+  min-height: 1.2em;
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.login__status[data-status="error"] {
+  color: #e5534b;
+}
+
+.session__who {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 4px 0;
+}
+
+.session__instance,
+.session__note {
+  color: var(--text-dim);
+  margin: 4px 0;
+}
+
+.session__note {
+  margin-top: 16px;
+  font-size: 0.85rem;
+}
+
+.session__logout {
+  margin-top: 18px;
+}

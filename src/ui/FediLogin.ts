@@ -1,3 +1,5 @@
+type Status = "idle" | "pending" | "error";
+
 /**
  * First-run login view. There is no global Fediverse login, so the user types
  * their instance domain; this view collects it and hands it back so the app can
@@ -11,15 +13,54 @@ export class FediLogin {
     private readonly onSubmit: (instance: string) => void,
   ) {}
 
-  /** Render the instance-input form into the root. */
+  /** Render the instance-input form into the shell's content area. */
   render(): void {
-    void this.root;
-    void this.onSubmit;
-    throw new Error("FediLogin.render not implemented (Phase 1B)");
+    const container = this.root.querySelector<HTMLElement>("#tile-wall") ?? this.root;
+    container.innerHTML = `
+      <section class="login">
+        <h2 class="login__title">Connect your Fediverse account</h2>
+        <p class="login__hint">
+          Enter your instance domain. You'll be sent there to authorize, then
+          returned here.
+        </p>
+        <form class="login__form" id="login-form" novalidate>
+          <input
+            id="login-instance"
+            class="login__input"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="mastodon.social"
+            aria-label="Instance domain"
+          />
+          <button class="btn login__submit" type="submit">Log in</button>
+        </form>
+        <p class="login__status" id="login-status" role="status"></p>
+      </section>`;
+
+    const form = container.querySelector<HTMLFormElement>("#login-form");
+    const input = container.querySelector<HTMLInputElement>("#login-instance");
+    form?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const instance = input?.value.trim() ?? "";
+      if (!instance) {
+        this.setStatus("error", "Please enter an instance domain.");
+        return;
+      }
+      this.onSubmit(instance);
+    });
+    input?.focus();
   }
 
   /** Reflect an in-flight or failed auth attempt back to the user. */
-  setStatus(_status: "idle" | "pending" | "error", _message?: string): void {
-    throw new Error("FediLogin.setStatus not implemented (Phase 1B)");
+  setStatus(status: Status, message = ""): void {
+    const el = this.root.querySelector<HTMLElement>("#login-status");
+    if (!el) return;
+    el.dataset["status"] = status;
+    el.textContent = message;
+    const submit = this.root.querySelector<HTMLButtonElement>(".login__submit");
+    if (submit) submit.disabled = status === "pending";
   }
 }

@@ -17,6 +17,16 @@ export class MastodonApi {
     private readonly instance: string,
   ) {}
 
+  /** `GET /api/v1/accounts/verify_credentials` — the logged-in account. */
+  async verifyCredentials(): Promise<Account> {
+    const res = await this.net.api({
+      url: this.url("/api/v1/accounts/verify_credentials"),
+      responseType: "json",
+    });
+    if (!res.ok) throw new Error(`verify_credentials failed: HTTP ${res.status}`);
+    return mapAccount(await res.json<RawAccount>());
+  }
+
   /** Incremental fetch (`since_id` deltas) of the chosen feed source. */
   async timeline(
     _source: FeedSource,
@@ -49,4 +59,23 @@ export class MastodonApi {
   private url(path: string): string {
     return `https://${this.instance}${path}`;
   }
+}
+
+/** The subset of a Mastodon account JSON the dashboard reads. */
+interface RawAccount {
+  id: string;
+  acct: string;
+  display_name: string;
+  url: string;
+  followers_count: number;
+}
+
+function mapAccount(a: RawAccount): Account {
+  return {
+    id: a.id,
+    acct: a.acct,
+    displayName: a.display_name,
+    url: a.url,
+    followersCount: a.followers_count,
+  };
 }
