@@ -11,7 +11,9 @@ import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { Dashboard } from "../ui/Dashboard.js";
+import { FoundationCheck, type CheckResult } from "./FoundationCheck.js";
 import { DEFAULT_RANKING_KNOBS } from "../config/settings.js";
+import { escapeHtml } from "../util/url.js";
 
 /**
  * Application entry point. Owns the lifecycle: bootstrap the platform, ensure
@@ -29,13 +31,39 @@ export class App {
   async start(): Promise<void> {
     const instance = await this.platform.storage.get<string>("SECRET", "instance");
     if (!instance) {
-      // TODO (Phase 1B): render the login view and run `this.auth` before continuing.
+      // Phase 1A: no account yet — prove the two seams work end-to-end so the
+      // dev page is self-verifying. Phase 1B replaces this branch with the login
+      // view (`FediLogin` -> `this.auth`).
       void this.auth;
+      const results = await new FoundationCheck(this.platform).run();
+      this.renderFoundationCheck(results);
       return;
     }
 
     const dashboard = new Dashboard(this.root, this.buildPipeline(instance));
     await dashboard.start();
+  }
+
+  /** Phase-1A only: paint the seam self-check into the shell. */
+  private renderFoundationCheck(results: CheckResult[]): void {
+    const container = this.root.querySelector<HTMLElement>("#tile-wall");
+    if (!container) return;
+    const rows = results
+      .map(
+        (r) => `<li class="foundation-check__row" data-ok="${r.ok}">
+          <span class="foundation-check__mark">${r.ok ? "&#10003;" : "&#10007;"}</span>
+          <span class="foundation-check__name">${escapeHtml(r.name)}</span>
+          <span class="foundation-check__detail">${escapeHtml(r.detail)}</span>
+        </li>`,
+      )
+      .join("");
+    const allOk = results.every((r) => r.ok);
+    container.innerHTML = `
+      <section class="foundation-check" data-all-ok="${allOk}">
+        <h2 class="foundation-check__title">Foundation self-check (Phase 1A)</h2>
+        <ul class="foundation-check__list">${rows}</ul>
+        <p class="foundation-check__note">Sign-in replaces this in Phase 1B.</p>
+      </section>`;
   }
 
   private buildPipeline(instance: string): Pipeline {
