@@ -25,8 +25,10 @@ export interface PipelineStages {
  * and score later) so the UI can render progressively. Orchestration only —
  * each stage owns its own logic.
  *
- * 1B emits card-only items (no enrichment/ranking yet): fetch -> dedup ->
- * filter -> emit one tile per canonical URL.
+ * Card-first: emit a card-only tile per canonical URL for an instant paint,
+ * then reverse-fetch each page (concurrently, bounded by the net pool) and
+ * re-emit the upgraded item so the tile updates in place. Topic tagging and
+ * ranking still come later.
  */
 export class Pipeline {
   constructor(private readonly stages: PipelineStages) {}
@@ -34,6 +36,7 @@ export class Pipeline {
   async *run(sinceId?: string): AsyncGenerator<NewsItem> {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
+    const enrichTasks: Promise<NewsItem | null>[] = [];
     let seen = 0;
     let kept = 0;
 
@@ -46,13 +49,13 @@ export class Pipeline {
       if (!kind) continue;
 
       // One tile per article; later sharers still aggregate engagement in the
-      // deduplicator, but we only paint the URL once for the card-only phase.
+      // deduplicator, but we only paint the URL once.
       if (emitted.has(url)) continue;
       emitted.add(url);
       kept++;
 
       const card = status.card;
-      yield {
+      const item: NewsItem = {
         canonicalUrl: url,
         kind,
         title: card?.title?.trim() || domainOf(url),
@@ -66,8 +69,31 @@ export class Pipeline {
         score: 0,
         read: false,
       };
+      yield item;
+      enrichTasks.push(this.enrichUpgrade(item));
     }
+    log.info("card pass complete", { seen, kept });
 
-    log.info("pipeline run complete", { seen, kept });
+    for (const settled of await Promise.allSettled(enrichTasks)) {
+      if (settled.status === "fulfilled" && settled.value) yield settled.value;
+    }
+    log.info("enrichment pass complete", { items: enrichTasks.length });
+  }
+
+  /** Reverse-fetch one item's page and merge richer metadata over the card. */
+  private async enrichUpgrade(item: NewsItem): Promise<NewsItem | null> {
+    try {
+      const meta = await this.stages.enricher.enrich(item.canonicalUrl);
+      return {
+        ...item,
+        title: meta.title?.trim() || item.title,
+        description: meta.description?.trim() || item.description,
+        imageUrl: meta.imageUrl ?? item.imageUrl,
+        tags: meta.tags,
+      };
+    } catch (err) {
+      log.warn("enrich failed", { url: item.canonicalUrl, err: String(err) });
+      return null;
+    }
   }
 }

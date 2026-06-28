@@ -54,7 +54,7 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [x] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
 
 **1C · Enrichment & ranking** — *needs 1B*
-- [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
+- [x] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
 - [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
 - [ ] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
