@@ -12,6 +12,6 @@
     "dev": "npm run watch & npm run serve"
   },
   "devDependencies": {
-    "typescript": "^5.5.0"
+    "typescript": "^5.9.3"
   }
 }
