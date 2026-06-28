@@ -582,6 +582,28 @@ builds are just packaging steps over identical logic.
 
 ---
 
+## Running it
+
+Two ways, same app:
+
+- **Dev server (live edit):** `npm run dev` — `tsc --watch` plus a static server
+  on `http://localhost:8080`. This is the everyday surface; ES modules and the
+  tslog importmap load over `http://`.
+- **Standalone file (no server):** `make` — bundles the TypeScript and CSS into a
+  single self-contained **`build/index.html`** you open straight from disk
+  (*File ▸ Open*). Bundling is what makes this work: browsers block
+  `type="module"` imports and importmaps from a `file://` origin, so everything
+  is inlined into one classic script + one stylesheet. `make MINIFY=1` for a
+  smaller file, `make check` to type-check, `make clean` to remove the output.
+
+  > Same caveat as the dev page: cross-origin calls (OAuth, timelines, article
+  > scrapes) still need the browser launched with web-security disabled. For the
+  > full OAuth round-trip, `http://localhost` is friendlier than `file://`
+  > (instances want a real redirect origin); `file://` is ideal for working on
+  > the UI and pipeline offline.
+
+---
+
 ## Roadmap
 
 The phased plan (Phase 1 static dev page → Phase 2 extension → Phase 3 later),
