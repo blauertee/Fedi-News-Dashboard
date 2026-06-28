@@ -1,0 +1,36 @@
+import type { NewsItem } from "../domain/models.js";
+import { Tile } from "./Tile.js";
+import { Skeleton } from "./Skeleton.js";
+
+/**
+ * The CSS-grid tile wall. Appends, never inserts, so the visible region never
+ * reorders under the user; late higher-ranked items land in the tail (gentle
+ * reconciliation via ProgressiveOrderer is a later step). Stable layout comes
+ * from the CSS (fixed-aspect tiles, content-visibility, scroll anchoring).
+ */
+export class TileWall {
+  private readonly tiles = new Map<string, Tile>();
+
+  constructor(private readonly container: HTMLElement) {}
+
+  showSkeleton(): void {
+    Skeleton.fill(this.container);
+  }
+
+  /** Add a new tile (clearing skeletons on the first real one) or upgrade an existing one. */
+  upsert(item: NewsItem): void {
+    const existing = this.tiles.get(item.canonicalUrl);
+    if (existing) {
+      existing.update(item);
+      return;
+    }
+
+    if (this.tiles.size === 0) this.container.innerHTML = "";
+    const tile = new Tile(item);
+    tile.element.addEventListener("click", () => {
+      window.open(item.canonicalUrl, "_blank", "noopener");
+    });
+    this.tiles.set(item.canonicalUrl, tile);
+    this.container.appendChild(tile.element);
+  }
+}

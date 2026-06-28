@@ -1,0 +1,17 @@
+{
+  "name": "fedi-news-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Client-side Fediverse news & video dashboard. One source tree: dev static page -> browser extension -> Android.",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "serve": "python3 -m http.server 8080 --directory public",
+    "dev": "npm run watch & npm run serve"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

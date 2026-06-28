@@ -1,0 +1,84 @@
+import type { Topic } from "./taxonomy.js";
+
+/** The two things we keep; everything else is filtered out. */
+export type ContentKind = "article" | "video";
+
+/** Mastodon preview card (the subset the pipeline relies on). */
+export interface PreviewCard {
+  type: "link" | "photo" | "video" | "rich";
+  url: string;
+  title: string;
+  description: string;
+  image: string | null;
+  providerName: string;
+}
+
+/** Minimal slice of a Mastodon status used by the pipeline. */
+export interface MastodonStatus {
+  id: string;
+  uri: string;
+  url: string | null;
+  favouritesCount: number;
+  reblogsCount: number;
+  card: PreviewCard | null;
+  /** Set when the status is an Announce (boost); the resolved original. */
+  reblog: MastodonStatus | null;
+  mediaAttachments: MediaAttachment[];
+  account: Account;
+}
+
+export interface MediaAttachment {
+  type: "image" | "video" | "gifv" | "audio" | "unknown";
+  url: string;
+}
+
+export interface Account {
+  id: string;
+  /** `user@instance`. */
+  acct: string;
+  displayName: string;
+  url: string;
+  followersCount: number;
+}
+
+/** Per-outlet engagement baseline state (Welford rolling stats). */
+export interface OutletBaselineStats {
+  count: number;
+  mean: number;
+  /** Sum of squared deviations from the mean. */
+  m2: number;
+}
+
+export interface Outlet {
+  domain: string;
+  displayName: string;
+  baseline: OutletBaselineStats;
+}
+
+/** Engagement aggregated across every sharer of the same canonical URL. */
+export interface Engagement {
+  favourites: number;
+  reblogs: number;
+}
+
+/**
+ * A processed item ready to render. Fields fill in progressively: card fields
+ * first, enrichment (topic/tags) and score later, so a tile can paint
+ * immediately and upgrade in place.
+ */
+export interface NewsItem {
+  canonicalUrl: string;
+  kind: ContentKind;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  outletDomain: string;
+  topic: Topic | null;
+  tags: string[];
+  engagement: Engagement;
+  /** Z-score vs the outlet's own baseline. */
+  popularity: number;
+  /** W_POP * popularity + W_TOPIC * topicScore(topic). */
+  score: number;
+  read: boolean;
+}

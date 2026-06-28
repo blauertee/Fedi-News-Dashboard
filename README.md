@@ -1,0 +1,599 @@
+# Fedi News Dashboard
+
+A client-side news & video dashboard that **runs on top of one real Fediverse
+account**. You log in with ActivityPub OAuth from the first launch, and your
+**sources are the accounts you follow** — your whole home timeline or a curated
+**list** — with a [Discover](#source-discovery) feature to bootstrap that set from
+scratch.
+
+From those sources the app pulls every post and boost, **keeps only items that
+resolve to a real news article or video**, enriches each with the article's own
+metadata (Open Graph / JSON-LD / IPTC), classifies it into a fixed **topic
+taxonomy**, and ranks it by **popularity relative to each outlet's own baseline**
+combined with **your per-topic interest**. The result is a tile wall that fills in
+[progressively](#progressive-loading--ordering), so there's something to read at
+once; clicking a tile opens the source (a new tab by default — a richer in-app
+reader is a later, extension-only extra).
+
+It has **no backend of its own.** One codebase sits behind two seams — a thin
+**capability layer** (cross-origin fetch, OAuth, storage) and a **storage facade** —
+so the same app runs as:
+
+1. **a dev static site** — pure HTML/JS, no build step, run in a browser launched
+   with web-security disabled so it can make the cross-origin calls; then
+2. **a universal browser extension** — the same UI and pipeline with the capability
+   layer swapped to real extension APIs, from one source tree across Chrome, Firefox,
+   Edge, and other Chromium browsers.
+
+An **Android build via Capacitor** is deliberately kept reachable as a later target
+(see *Mobile (Android)*, below), not current scope.
+
+> **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
+> design maps onto the directory structure.
+
+---
+
+## Architecture in one line
+
+The app logic — the whole [pipeline](#data-pipeline) and UI — is **identical across
+targets.** Everything platform-specific lives in two seams: the
+**[network/transport facade](#network--transport-facade)** (cross-origin requests,
+OAuth redirect, and — optionally — embedding blocked pages) and the
+**[storage facade](#client-side-storage)**. A target is
+then just a set of backends behind those seams, never a rewrite — the dev site and
+the extension swap network/OAuth/storage implementations, and the later Android
+build adds a third set. Respect the two seams everywhere and the app stays portable
+by construction — the end state being a single `make` that emits both the browser
+extension and the Android app from the same raw source that, with browser security
+lowered, also just runs as a static dev page.
+
+---
+
+## OAuth-first account model
+
+There is no global "Fediverse login" — auth is per **instance**:
+
+1. Ask the user for their instance domain.
+2. `POST /api/v1/apps` on that instance → `client_id` / `client_secret` (dynamic
+   registration; cached per instance).
+3. OAuth2 Authorization Code flow with **PKCE** where supported.
+4. Exchange code → access token. Scopes: `read` (`read:statuses`, `read:accounts`,
+   `read:follows`).
+5. Persist token + instance + client creds (see [Client-side storage](#client-side-storage)).
+
+**Feed source — home timeline or a list.** By default the app reads the user's
+home timeline (`/api/v1/timelines/home`); alternatively it can revolve around a
+specific Mastodon **list** (`/api/v1/timelines/list/:id`), so the dashboard covers
+a curated subset of sources rather than everything the account follows —
+[Source discovery](#source-discovery) can populate either. Either way it inherits the
+Mastodon preview **card** (`type`/`title`/`description`/`image`/`provider_name`) per
+linked item, and curation lives **on the instance**, not inside the app. Fetching is
+incremental (`since_id` deltas plus a bounded backfill), so an idle feed loads
+[progressively](#progressive-loading--ordering) rather than re-reading the whole
+timeline.
+
+We process both **`Create`** (original posts) and **`Announce`** (boosts,
+resolving the remote object) so "articles boosted by actors" are included.
+
+---
+
+## Source discovery
+
+A **Discover** button bootstraps the user's sources with no hand-maintained list.
+Flow:
+
+1. **Pick language(s).** A multi-select drives which Wikidata language items the
+   query filters on.
+2. **Pull news domains from Wikidata.** One SPARQL query to the public endpoint
+   returns every newspaper / news agency / online outlet that has an official
+   website and matches the chosen language(s).
+
+   Endpoint: `https://query.wikidata.org/sparql?format=json&query=…` (GET,
+   URL-encoded query). WDQS expects a descriptive `User-Agent` and enforces a
+   ~60 s query timeout, so keep the query lean.
+
+   ```sparql
+   SELECT DISTINCT ?outlet ?outletLabel ?website WHERE {
+     VALUES ?type { wd:Q11032 wd:Q192283 wd:Q1153191 }  # newspaper, news agency, online newspaper
+     VALUES ?lang { wd:Q188 }                           # selected language(s): de=Q188, en=Q1860, fr=Q150 …
+     ?outlet wdt:P31/wdt:P279* ?type ;                  # P31/P279* also catches subclasses
+             wdt:P407 ?lang ;                           # language of work or name
+             wdt:P856 ?website .                        # official website
+     SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+   }
+   ```
+   (Swap/add the `?lang` QIDs from the picker; extract the registrable domain from
+   `?website`.)
+
+3. **Filter by `rel="me"`.** Fetch each domain's homepage and keep only those that
+   expose a fediverse verification link. Per Mastodon's rules the link sits in the
+   raw HTML (not behind JS, not in an iframe, within the first 1 MB), so scan
+   `<link rel="me">` / `<a rel="me">` and also harvest any `fediverse:creator` meta.
+   (Cross-origin fetch ⇒ extension `host_permissions`; the dev profile covers
+   Phase 1.)
+4. **Resolve account + follower count.** For each verified handle, fetch the account
+   from its home instance (webfinger → account, or the instance's public account
+   API) to read `followers_count`.
+5. **Show + order.** Target order is **followers descending**, but results stream
+   into the list **in arrival order** as each resolves (effectively random under
+   concurrency); the list re-sorts to followers-desc as counts land (or once the run
+   finishes). The user ticks which outlets to follow.
+6. **Add = follow (+ list).** Confirming a ticked outlet **follows the account via
+   the fediverse API** (`POST /api/v1/accounts/:id/follow`). If the dashboard is
+   currently running in **list mode** (revolving around a specific list rather than
+   the home timeline), the account is then also added to that list
+   (`POST /api/v1/lists/:list_id/accounts`). Order matters: Mastodon only lets you
+   add accounts you already follow to a list, so **follow first, then add to list**.
+
+### Cost & how to make it not take forever
+
+The Wikidata query is cheap (~one request, a couple of seconds — mind the 60 s
+timeout on huge multi-language pulls). The real cost is the **N homepage fetches**,
+potentially hundreds to a few thousand domains.
+
+- **Educated latency guess:** ~0.3–2 s per homepage (DNS + TLS + TTFB + transfer),
+  ≈ 0.8 s average, with a slow/dead tail of 5–10 s. **Serial would be brutal:**
+  500 domains × ~1 s ≈ ~8 minutes.
+- **Bounded concurrency pool (the main win).** JS has no real threads, but network
+  I/O is async, so run a pool of ~20–30 in-flight fetches rather than true threads
+  (Web Workers wouldn't help — the bottleneck is the network, not CPU). 500 domains
+  at concurrency 20 ≈ ~25–40 s instead of 8 minutes. Tune the pool so you don't trip
+  the browser's per-host / global socket limits.
+- **Per-request timeout** via `AbortController` (~5–8 s) so one dead site can't pin
+  a worker for 30 s.
+- **Fetch only the head.** A `Range: bytes=0-102400` request (or aborting the stream
+  once `</head>` is seen) gets `rel="me"`/`fediverse:creator` without pulling whole
+  multi-MB pages. Caveat: outlets that put the Mastodon link only in the **footer**
+  need a full fetch, so fall back to a full GET when the capped read finds nothing.
+- **Throttle the resolve step per instance.** Homepage fetches naturally spread
+  across many hosts, but account/follower lookups cluster on popular instances
+  (e.g. mastodon.social) — add a per-host rate cap there.
+- **Cache results** (`domain → handle | none`, with a TTL on negatives) in the Cache
+  tier, so re-running Discover is instant and you don't re-hammer sites.
+
+**Rough total (one language, a few hundred domains):** Wikidata ~2 s + head-only
+homepage sweep at concurrency ~25 ≈ ~20–40 s + follower lookups for the much smaller
+verified subset ≈ a few seconds → well under a minute. Several large languages at
+once scales roughly linearly with domain count; cache + concurrency keep it bearable.
+
+> Coverage caveat: hit rates are high for German/European public-service and
+> independent media (some public broadcasters even run their own instances) and low
+> for large US commercial outlets, which mostly aren't on the fediverse.
+
+---
+
+## Network / transport facade
+
+Every HTTPS request — instance API calls, the `rel="me"` sweep, article scrapes —
+goes through **one async facade**, the twin of the storage facade. It normalizes the
+*request* and the *response* (callers don't care that some routes return a real
+`Response` and others a plain object) and hosts the cross-cutting concerns; only the
+backend underneath changes per target.
+
+```ts
+interface NetRequest {
+  url: string;
+  method?: "GET" | "POST";
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;       // uniform AbortController / native timeout
+  rangeBytes?: number;      // cap the download (Range: bytes=0-N) — used by the rel=me sweep
+  responseType?: "text" | "json";
+}
+interface NetResponse {
+  finalUrl: string;         // after redirects — needed for canonical URLs
+  status: number; ok: boolean;
+  headers: Record<string, string>;   // lower-cased keys (e.g. Link)
+  text(): Promise<string>;
+  json<T = unknown>(): Promise<T>;
+}
+interface NetBackend { request(req: NetRequest): Promise<NetResponse>; }
+```
+
+**Two backends, not three** — the dev page and the extension run the *same* code:
+
+- **`FetchNetBackend` — dev page *and* browser plugin.** Plain `fetch` already returns
+  a real cross-origin `Response` in both; only the *reason* it's allowed differs
+  (web-security off vs `host_permissions`), not the API. Thin wrapper: `AbortController`
+  for `timeoutMs`, a `Range` header for `rangeBytes`, lower-case the headers, copy
+  `response.url` into `finalUrl`.
+- **`CapacitorNetBackend` — Android.** The only genuinely different route: the
+  WebView's `fetch` is CORS-blocked, so requests go through `CapacitorHttp.request()`
+  (native stack, no CORS). Adapt its `{ data, status, headers, url }` onto
+  `NetResponse`; `Range` rides as a request header (native honors it, but returns the
+  full body if the server ignores it).
+
+Selected once at boot by feature-detection (`Capacitor.isNativePlatform()` → native,
+else fetch).
+
+**The facade earns its keep by centralizing what the rest of the doc needs:**
+
+- **Bounded concurrency pool + per-host throttle** in front of `backend.request()` —
+  this is where [Source discovery](#source-discovery)'s "~20–30 in-flight, cap
+  mastodon.social lookups" actually lives, shared by every caller.
+- **Auth injection** — a thin `api()` helper reads the `Bearer` token from the
+  [storage facade](#client-side-storage) and attaches it, so the token is touched in
+  exactly one place.
+- **Defaults & cache** — the Wikidata `User-Agent`, default timeouts, and the
+  `domain → handle | none` negative-TTL cache all wrap here.
+
+One asymmetry to remember: fetch backends can truly stream-abort (stop reading at
+`</head>`), while the native backend relies on `Range` alone — which is why the
+`rel="me"` sweep keeps a full-GET fallback.
+
+---
+
+## Client-side storage
+
+All persistence goes through **one async facade** that the app and pipeline call
+exclusively — they never touch `browser.storage`, IndexedDB, or any native store
+directly. `tier` is a first-class argument, so the *active backend* decides where
+each tier physically lives and applies its policy (isolate secrets, sync the
+profile, never export secrets). This facade is the storage half of the two-seam
+architecture: a new target is a new backend, not a rewrite.
+
+```ts
+type Tier = "SECRET" | "PROFILE" | "CACHE";
+
+interface StorageBackend {
+  get(tier: Tier, key: string): Promise<unknown | null>;
+  set(tier: Tier, key: string, value: unknown): Promise<void>;
+  delete(tier: Tier, key: string): Promise<void>;
+  list(tier: Tier, prefix?: string): Promise<string[]>;
+}
+```
+
+One backend is chosen once at boot by feature-detection, and the three map exactly
+onto the build targets:
+
+- **`DevIndexedDBBackend` — the static CORS dev page.** Every tier in page-origin
+  IndexedDB. Zero isolation, dev-only — acceptable *only* because the
+  web-security-disabled profile is already unsafe. Never a real account here.
+- **`ExtensionBackend` — the browser plugin.** `SECRET` → `storage.local` (a context
+  page JS can't reach — that isolation, not encryption, is the real protection;
+  optional WebCrypto at rest), `PROFILE` → `storage.sync`, `CACHE` → IndexedDB.
+- **`AndroidBackend` — on the horizon.** Same interface; `SECRET` → OS Keystore
+  secure storage, `PROFILE`/`CACHE` → IndexedDB/Preferences. Not built yet, but the
+  facade already admits it with no app changes (see *Mobile (Android)*, below).
+
+What each tier holds, and where it routes:
+
+| Tier | Holds | Dev page | Plugin | Android |
+|---|---|---|---|---|
+| **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
+| **P — Profile** | topic taxonomy + **per-topic interest scores**, ranking knobs (`K_BOOST`, `W_POP`, `W_TOPIC`, `BASELINE_MODE`), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
+| **C — Cache** | items + metadata + scores + read flags, per-outlet baselines, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
+
+**Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
+the API wants an `Authorization: Bearer` header, and the secure `HttpOnly` variant is
+unreadable by the JS that must send it — so safety comes from an *isolated* store:
+page-unreachable in the plugin, Keystore-backed on Android, explicitly unsafe on the
+dev page. Keep instance + client creds + scopes beside it; logout calls
+`/oauth/revoke`.
+
+**Profile (tier P) is the portable bit** — the user's interest scores and knobs.
+Canonical form is a versioned `profile.json` (export/import, works everywhere); the
+plugin additionally mirrors it into `storage.sync` for seamless cross-browser
+replication (whose tight quota conveniently refuses the bulky cache). Secrets and
+cache are never exported or synced; `export()`/`import()` and logout-wipe are written
+once against the facade.
+
+---
+
+## Data pipeline
+
+```
+LOGIN (OAuth, one instance)
+   │  home timeline or chosen list   (Create + Announce→resolve, since_id deltas)
+   ▼
+candidate posts ── dedup by canonical URL, aggregate engagement across sharers
+   │
+   ▼
+FILTER: keep only article|video
+        (card.type → native video → page @type → known-video-host list)
+   │
+   ▼
+ENRICH (reverse fetch the linked page): JSON-LD ▸ OG ▸ IPTC
+        → title/desc/image/section/tags/type   (LLM fallback for topic only)
+   │
+   ▼
+CLASSIFY: map onto a fixed topic taxonomy (so topics are comparable across outlets)
+   │
+   ▼
+RANK: popularity = zscore vs per-outlet rolling baseline
+      score = W_POP·popularity + W_TOPIC·topicScore(topic)
+   │
+   ▼
+RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in new tab (v1)
+   │
+   ▼
+PERSIST: tier S / P / C as above
+```
+
+### Filtering (articles & videos only)
+
+Most raw posts are discarded here, so the visible tile set is far smaller than the
+fetched volume — which is what keeps the
+[progressive backfill](#progressive-loading--ordering) tractable. Cheapest signal
+first; discard anything matching none:
+
+1. **Mastodon card `type`** (free from the timeline): `video` → video;
+   `link`/`rich` → candidate article (confirm in 3); `photo` → discard.
+2. **Native Fediverse video**: post is/boosts a PeerTube `Video`, or has a
+   `video`/`gifv` media attachment.
+3. **Page metadata** (the reverse fetch): `og:type == article`, or JSON-LD
+   `@type` ∈ {`NewsArticle`,`Article`,`ReportageNewsArticle`,`VideoObject`,…}.
+4. **Known video hosts**: link host ∈ video-platform list (YouTube, PeerTube,
+   Vimeo, …).
+
+### Reverse metadata fetch
+
+Take the URL from the post, fetch the page, parse richest-wins: **JSON-LD**
+(`headline`, `articleSection`, `keywords`, `about`; `VideoObject` for videos) ▸
+**Open Graph** (`og:*`, `article:section`, `article:tag`) ▸ **IPTC** (rare,
+last resort). The card already covers display fields, so this step exists mainly
+to recover **section/tags/topic** and confirm type — render from the card
+immediately, upgrade the tile when the scrape resolves.
+
+**Topic classification** maps everything onto **one fixed taxonomy** (publisher
+tags are inconsistent across outlets, so raw tags aren't comparable). If
+section/tags are missing, fall back to a tiny LLM call on **title + description
+only** (cheaper, more private), and cache the result by URL.
+
+### Ranking
+
+```
+E = favourites_count + K_BOOST * reblogs_count      // summed across all sharers
+popularity = (E - outlet.mean) / outlet.stddev      // Welford rolling baseline
+score      = W_POP * popularity + W_TOPIC * topicScore(item.topic)
+```
+
+Per-outlet **z-score** (not raw mean) so one viral post doesn't poison an outlet,
+and so feed-bots and staffed accounts are each judged against themselves.
+`BASELINE_MODE = "mean_ratio" | "zscore"`; below `MIN_SAMPLE` posts, fall back to
+raw `E`. The linear, transparent `score` is the substrate for later learning: a
+future learner just nudges `topicScore` (and eventually the weights) from
+observed opens/dwell/dismissals — no rewrite. This `score` is also exactly what the
+UI orders by; see [Progressive loading & ordering](#progressive-loading--ordering)
+for how a tile reaches (and later converges on) its ranked slot without the wall
+jumping.
+
+---
+
+## UI
+
+- **Tile wall**: CSS grid; **hover enlarges** the tile via `transform: scale()`
+  with a transition and raised `z-index` so it grows over neighbors without
+  reflowing the grid. Tiles show thumbnail, title, outlet, topic chip, popularity
+  indicator, and a ▶ marker for video.
+- **Reader (v1): open in new tab.** Clicking a tile opens the source URL in a new
+  browser tab; the dashboard stays put. This is the entire reader story for the
+  static dev site — it always works and needs nothing special.
+- **In-app reader (maybe, extension only):** a later, *experimental* enhancement
+  for the plugin build could render reading inside the dashboard — either a
+  DNR-unblocked `<iframe>` with a right-hand nav rail, or a self-built
+  [Reader View](#porting-the-dev-page-to-a-universal-extension) using `@mozilla/readability`
+  on the already-fetched HTML. **Skeptical by default:** news sites pour real effort
+  into defeating adblockers and content extraction (anti-adblock walls, JS
+  framebusting, lazy/obfuscated DOMs, paywalled bodies that never reach the HTML),
+  so neither approach will "just work" across outlets. New-tab stays the guaranteed
+  fallback regardless.
+
+---
+
+## Progressive loading & ordering
+
+Opening the app on an idle feed pulls many missed posts via pagination, so a
+complete, correctly-ranked wall takes a while — but the user must see something
+immediately. Two constraints shape the approach:
+
+- **No count primitive.** Mastodon exposes no total/unread count for timelines or
+  lists (markers exist only for home/notifications, and give a *position*, not a
+  count), so you can't know how big the backfill will get. **Bound it:** fetch a
+  recent window (time-boxed or page-capped) first and offer "load older" for the
+  rest, using the locally stored `since_id` (lists have no server marker) as the
+  lower bound. Don't try to fetch "everything since last online."
+- **Score-sorted order + progressive arrival = reordering,** and the cardinal rule
+  is: never reorder what the user is currently looking at.
+
+Approach:
+
+1. **Skeleton first paint** — a fixed screenful of placeholder tiles (not one per
+   missed post, which is unknowable) for immediate perceived progress.
+2. **Rank-and-show the first page immediately** — render tiles from the preview card,
+   upgrade with topic/score as enrichment resolves. Fills the first screen fast.
+3. **Freeze the visible region.** Background backfill lands in the not-yet-seen tail
+   or behind an "N more ↑" pill; late higher-ranked arrivals are never spliced in
+   above the user.
+4. **Stable layout.** Fixed `aspect-ratio` tiles (size known before images load) +
+   `content-visibility`/`contain` + the browser's `overflow-anchor` scroll anchoring
+   keep the wall from jumping when content is added.
+5. **Append, don't insert;** use a FLIP animation for any unavoidable movement so it
+   reads as intentional, not wild.
+
+Moving-target caveat: `score` is never final (popularity keeps federating in, the
+per-outlet baseline keeps improving), so there's no single "done" global sort —
+stabilize the visible region and rank the tail.
+
+### Three ranks per tile (and a later reconciliation)
+
+Each post tracks three distinct things:
+
+- **score** — its computed value (`W_POP·popularity + W_TOPIC·topicScore`).
+- **UI rank** — where it currently sits on the wall (its displayed position).
+- **global rank** — where its current score says it *should* sit among all loaded
+  items.
+
+Because the visible region is frozen, **UI rank deliberately lags global rank** —
+that's the whole point (no jumping). The drift between the two is the signal.
+
+**Later version:** rather than a disruptive full re-sort, periodically (e.g. every
+~30 s) swap only the **few tiles whose UI rank diverges most from their global
+rank**, animated via FLIP. This converges the wall toward correct order in small,
+calm, bounded steps the eye can follow, instead of a wholesale reshuffle. Cap swaps
+per tick, and skip any tile currently hovered/enlarged or open in the reader.
+
+---
+
+## Porting the dev page to a universal extension
+
+Target **Manifest V3** (MV2 is disabled on Chrome since Oct 2024; Firefox supports
+MV3). The dashboard page and pipeline don't change — porting means **selecting the
+extension backends** for the two seams and adding a little MV3 plumbing. Write
+against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and emit
+**per-browser builds**, since the manifest and some DNR details differ.
+
+**The seams are already solved by the facades:**
+
+- **Network →** `FetchNetBackend`. In your dashboard (an extension *page*), plain
+  `fetch` is cross-origin-allowed for anything in `host_permissions` — the same code
+  as the dev page, now legitimate instead of security-disabled. (Content scripts
+  can't fetch cross-origin, but the dashboard isn't one.)
+- **Storage →** `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`,
+  `CACHE`→IndexedDB).
+- **OAuth redirect →** `browser.identity.launchWebAuthFlow` (Chrome + Firefox);
+  register its identity URL as the per-instance `redirect_uri`. Per-instance
+  `client_secret`s now live in isolated extension storage, not page source.
+
+**MV3 specifics the facades don't cover:**
+
+- **No DOM in the Chrome service worker** → parse fetched article HTML in an
+  **offscreen document** (Chrome) or an extension page; Firefox MV3 Event Pages keep
+  DOM access and don't need it. Service workers also lose in-memory state on idle, so
+  anything that must survive goes through the storage facade, never module globals.
+- **Manifest differs per browser:**
+  ```jsonc
+  // Chrome     "background": { "service_worker": "bg.js", "type": "module" }
+  // Firefox    "background": { "scripts": ["bg.js"], "persistent": false }
+  ```
+  Add `browser_specific_settings.gecko.id` (Firefox); declare `host_permissions`,
+  `identity`, `storage`, `declarativeNetRequest` (+ `offscreen` on Chrome); bundle all
+  code (MV3 bans remote code) under a strict CSP — which is also what keeps the token
+  isolated.
+- **In-app reader (optional, experimental).** To read *inside* the dashboard instead
+  of opening a new tab: strip framebusting headers via `declarativeNetRequest`
+  `modifyHeaders` (Chrome; Firefox can use DNR or its retained blocking `webRequest`)
+  to embed the live page, and/or render a `@mozilla/readability` + **DOMPurify** Reader
+  View over the already-fetched HTML. Both are best-effort against anti-adblock and
+  paywalls (the wall Ground News hits too) — **new-tab stays the baseline.**
+
+**Packaging.** One source tree → per-browser zips → Chrome Web Store + AMO. Expect
+extended Chrome review for the `declarativeNetRequest`/`host_permissions` set (ship a
+privacy policy + per-permission justification); Firefox review is usually faster.
+
+---
+
+## Mobile (Android) — later, but keep the route open
+
+**Not in scope now.** A native Android build via **Capacitor** (wrap the same web
+bundle in a WebView, ship an APK/AAB) is a plausible later target. It's only "easy
+later" if nothing built now hard-codes a browser-only assumption that would force a
+rewrite. So this section isn't a task — it's a set of **guardrails to respect while
+implementing everything else**:
+
+- **Never call third-party `fetch()` directly from app code.** Always go through the
+  network/capability facade. Android's WebView enforces CORS just like a web page, so
+  the mobile build supplies cross-origin fetch via a **native HTTP bridge**
+  (CapacitorHttp patches `fetch`/`XHR` to native libraries, bypassing CORS) — a
+  drop-in *third* network backend alongside dev and extension. This only works if
+  cross-origin access was an interface, not a scattering of direct calls.
+- **Don't let extension-only APIs leak into app logic.** `chrome.storage`,
+  `declarativeNetRequest`, and `identity.launchWebAuthFlow` must stay behind the
+  capability/[storage](#client-side-storage) interfaces so
+  Android can substitute: Keystore-backed secure storage for tier S, a deep-link /
+  Custom-Tab OAuth flow, etc.
+- **Keep OAuth redirect-agnostic and PKCE-capable.** A mobile app is a public client
+  that can't hold a secret, and its redirect is a custom scheme / app link, not an
+  extension identity URL. Don't assume `launchWebAuthFlow`; keep PKCE on.
+- **Don't make the reader depend on DNR.** A WebView has no `declarativeNetRequest`,
+  so header-stripping isn't available there. Since v1 is new-tab (→ a Custom Tab on
+  Android) and the optional reader is `@mozilla/readability` over fetched HTML (which
+  the native bridge can supply), this is already fine — just never let DNR become
+  load-bearing.
+- **Keep the build a portable static bundle.** No hard reliance on the extension
+  runtime or extension-page-only assumptions, so Capacitor can copy the same web
+  assets unchanged.
+- **Mind the bridge for big payloads.** Capacitor warns that moving large data
+  native→web over the bridge can be costly — which is another reason the head-only /
+  `Range`-capped fetching already planned is the right habit.
+
+Net: respect the capability-layer and storage-facade boundaries everywhere, and the
+Android target stays a few backend implementations away — not a rewrite.
+
+**Build target (the end goal).** One `make` emits *both* the browser extension and
+the Android APK/AAB from a single source tree — the same raw code that, with browser
+security lowered, runs directly as a static page. That static page stays the everyday
+development and functionality-checking surface while coding; the extension and Android
+builds are just packaging steps over identical logic.
+
+---
+
+## Roadmap
+
+Three phases, each a strict superset of the seams already built — **never a rewrite.**
+**Phase 1 delivers the whole product on the static dev page**; Phases 2–3 only swap
+backends behind the two facades. The Phase-1 ordering is deliberate: **get real news
+tiles on screen first** — that's the core loop and the easiest thing to debug with
+browser web-security disabled — and defer following/Discover until tiles already
+render.
+
+> **Dev surface for all of Phase 1:** a pure HTML/JS static page opened in a browser
+> launched with web-security disabled, so cross-origin `fetch` just works. No build
+> step, no extension, no native bridge — the simplest possible thing to debug. This
+> page stays the everyday development surface even after the extension exists.
+
+### Phase 1 — Static local dev page (the whole product, dev-grade)
+
+**1A · Foundation** — *no deps*
+- [ ] Static shell (HTML/JS, no build step) that boots in a web-security-disabled browser
+- [ ] Network/transport facade + `FetchNetBackend` (AbortController timeout, `Range`, lower-cased headers, `finalUrl`)
+- [ ] Storage facade + `DevIndexedDBBackend` (all tiers in page-origin IndexedDB, dev-only)
+- [ ] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage.
+
+**1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
+- [ ] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
+- [ ] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
+- [ ] Filter to `article | video` (card `type` → native video → page `@type` → known-host list)
+- [ ] Tile wall rendered **straight from the Mastodon preview card** (thumbnail / title / outlet) — no enrichment, no ranking yet
+- [ ] Click tile → open source in a new tab (the v1 reader)
+- [ ] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
+
+**1C · Enrichment & ranking** — *needs 1B*
+- [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves
+- [ ] Classify onto the fixed topic taxonomy; tiny title+description LLM fallback when section/tags are missing; cache by URL
+- [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [ ] **Done when:** tiles carry a topic chip and popularity indicator, and the wall orders by `score`.
+
+**1D · Progressive loading & ordering** — *needs 1B (richer once 1C lands)*
+- [ ] Skeleton first paint — a fixed screenful of placeholder tiles
+- [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online"
+- [ ] Freeze the visible region; late higher-ranked arrivals land in the tail or behind an "N more ↑" pill
+- [ ] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
+- [ ] **Done when:** an idle feed paints instantly and never reorders what you're currently looking at.
+
+**1E · Profile portability** — *needs 1A*
+- [ ] Versioned `profile.json` export/import (taxonomy + per-topic interest + ranking knobs); secrets & cache never exported
+- [ ] **Done when:** export → wipe → import restores interests and knobs unchanged.
+
+**1F · Source discovery & following** — *needs 1B; intentionally last in Phase 1*
+- [ ] List mode: read `/api/v1/timelines/list/:id` as an alternative feed source
+- [ ] Discover: Wikidata SPARQL (language picker) → registrable domains
+- [ ] `rel="me"` sweep — head-only `Range` fetch, bounded concurrency pool (~20–30), per-host throttle, negative-TTL cache, full-GET fallback
+- [ ] Resolve `followers_count`; stream in arrival order, re-sort to followers-desc
+- [ ] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode
+- [ ] **Done when:** Discover bootstraps sources from empty, and ticking an outlet makes its articles appear in the wall.
+
+### Phase 2 — Universal browser extension (MV3) — *needs Phase 1; swaps backends only*
+- [ ] MV3 shell, `browser.*` via `webextension-polyfill`, per-browser builds (Chrome / Firefox / Edge)
+- [ ] Network seam → `FetchNetBackend` under `host_permissions` (same code, now legitimate instead of security-disabled)
+- [ ] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`, `CACHE`→IndexedDB)
+- [ ] OAuth via `identity.launchWebAuthFlow`; per-instance `client_secret` in isolated storage
+- [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) / event page (Firefox)
+- [ ] `storage.sync` profile mirror; optional WebCrypto token-at-rest
+- [ ] *(experimental)* In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify Reader View — best-effort; new-tab stays the fallback
+- [ ] Package: per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission justification)
+
+### Phase 3 — Later (keep the routes open; build nothing that blocks them)
+- [ ] Behavioral signals → learned topic scores (nudge `topicScore` / weights from opens / dwell / dismissals)
+- [ ] Gentle reconciliation: every ~30 s, FLIP-swap the few tiles whose UI rank diverges most from global rank
+- [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S

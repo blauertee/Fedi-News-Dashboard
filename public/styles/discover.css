@@ -1,0 +1,16 @@
+/* Slide-in Discover panel (source discovery flow). */
+.discover {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(420px, 100%);
+  padding: 20px;
+  background: var(--surface);
+  border-left: 1px solid var(--surface-2);
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+}
+
+.discover--open {
+  transform: translateX(0);
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fedi News Dashboard</title>
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="app__bar">
+        <h1 class="app__title">Fedi News</h1>
+        <div class="app__actions">
+          <button id="discover-btn" class="btn">Discover</button>
+        </div>
+      </header>
+      <main id="tile-wall" class="tile-wall" aria-label="News tiles"></main>
+    </div>
+
+    <!-- Native ES modules emitted by `tsc` (no bundler). -->
+    <script type="module" src="./dist/main.js"></script>
+  </body>
+</html>
