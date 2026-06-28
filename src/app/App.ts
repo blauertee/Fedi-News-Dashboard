@@ -17,6 +17,7 @@ import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
+import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { SettingsStore } from "./SettingsStore.js";
 import {
   DEFAULT_RANKING_KNOBS,
@@ -39,11 +40,14 @@ export class App {
   private readonly platform: Platform;
   private readonly auth: OAuthClient;
   private readonly settings: SettingsStore;
+  /** Shared between the pipeline (writes the tree) and the Interests panel. */
+  private readonly topicStore: TopicStore;
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
     this.settings = new SettingsStore(this.platform.storage);
+    this.topicStore = new TopicStore(this.platform.storage);
   }
 
   async start(): Promise<void> {
@@ -127,6 +131,7 @@ export class App {
       log.warn("lists fetch failed (list-mode picker will show home only)", err);
     }
     this.installSettings(lists);
+    this.installInterests();
 
     const prog = this.settings.progressiveKnobs;
     const dashboard = new Dashboard(this.root, this.buildPipeline(instance), {
@@ -165,6 +170,17 @@ export class App {
       ?.addEventListener("click", () => dialog.open());
   }
 
+  /** Wire the header Interests button to the topic-tree priority editor. */
+  private installInterests(): void {
+    const dialog = new InterestsDialog(this.root, {
+      loadTree: () => this.topicStore.getTree(),
+      onChangeInterest: (id, value) => void this.topicStore.setInterest(id, value),
+    });
+    this.root
+      .querySelector<HTMLButtonElement>("#interests-btn")
+      ?.addEventListener("click", () => void dialog.open());
+  }
+
   private renderError(err: unknown): void {
     const container = this.root.querySelector<HTMLElement>("#tile-wall");
     if (!container) return;
@@ -186,7 +202,7 @@ export class App {
   private buildPipeline(instance: string): Pipeline {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
-    const topicStore = new TopicStore(this.platform.storage);
+    const topicStore = this.topicStore;
     const hierarchy = new TopicHierarchy(topicStore, cooccurrence, DEFAULT_TOPIC_KNOBS);
     return new Pipeline({
       source: new TimelineSource(

@@ -1,0 +1,170 @@
+/* Topic-interests modal: a collapsible tree of learned topics + a priority slider. */
+.interests-dialog {
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  width: min(540px, 92vw);
+}
+
+.interests-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.interests {
+  display: grid;
+  gap: 14px;
+  padding: 24px 28px;
+}
+
+.interests__title {
+  font-size: 1.2rem;
+}
+
+.interests__hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.interests__tree {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 6px 4px;
+}
+
+.interests__empty,
+.interests__editor-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.topic__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.topic__row:hover {
+  background: var(--surface-2);
+}
+
+.topic__row--selected {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-2));
+}
+
+.topic__twisty {
+  width: 14px;
+  flex: 0 0 14px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+}
+
+.topic__label {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topic__df {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+.topic__prio {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+.topic__prio--up {
+  color: #b9f6c2;
+  background: rgba(20, 110, 50, 0.5);
+}
+
+.topic__prio--down {
+  color: #ffc9c9;
+  background: rgba(140, 30, 30, 0.5);
+}
+
+/* Editor for the selected node. */
+.interests__editor {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 14px 16px;
+  min-height: 64px;
+}
+
+.interests__editor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.interests__editor-name {
+  font-weight: 600;
+}
+
+.interests__editor-lineage {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.interests__slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.interests__slider {
+  flex: 1 1 auto;
+  accent-color: var(--accent);
+}
+
+.interests__slider-end {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
+.interests__number {
+  width: 64px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
+  text-align: right;
+}
+
+.interests__number:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.interests__actions {
+  display: flex;
+  justify-content: flex-end;
+}
