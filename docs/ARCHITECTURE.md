@@ -20,6 +20,7 @@ src/                        TypeScript only — compiled to native ES modules
   app/
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
     App.ts                  Lifecycle: bootstrap -> auth -> pipeline -> dashboard
+    SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
   platform/                 The two seams (the only target-specific code)
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
@@ -61,6 +62,7 @@ src/                        TypeScript only — compiled to native ES modules
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
+    SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
     TileWall.ts             The grid; append-don't-insert
     Tile.ts                 One tile, upgrades in place
     Skeleton.ts             Placeholder tiles
@@ -70,7 +72,7 @@ src/                        TypeScript only — compiled to native ES modules
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
   config/
-    settings.ts             Ranking + discovery knobs (defaults)
+    settings.ts             Ranking + topic + feed + discovery knobs (defaults)
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)

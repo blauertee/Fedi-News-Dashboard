@@ -41,6 +41,19 @@ export const DEFAULT_TOPIC_KNOBS: TopicKnobs = {
   ROOT_EMERGENCE_DF: 25,
 };
 
+export interface FeedKnobs {
+  /**
+   * The feed backfills until the loaded tiles span at least this much time
+   * (newest minus oldest status). User-editable; part of the portable PROFILE
+   * tier.
+   */
+  MIN_TIME_WINDOW_MS: number;
+}
+
+export const DEFAULT_FEED_KNOBS: FeedKnobs = {
+  MIN_TIME_WINDOW_MS: 3 * 60 * 60 * 1000, // 3 hours
+};
+
 export interface DiscoveryKnobs {
   /** Bounded concurrency for the rel="me" homepage sweep. */
   concurrency: number;

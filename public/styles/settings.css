@@ -1,0 +1,63 @@
+/* Settings modal dialog. */
+.settings-dialog {
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  width: min(420px, 90vw);
+}
+
+.settings-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.settings {
+  display: grid;
+  gap: 16px;
+  padding: 24px 28px;
+}
+
+.settings__title {
+  font-size: 1.2rem;
+}
+
+.settings__field {
+  display: grid;
+  gap: 6px;
+}
+
+.settings__label {
+  font-size: 0.95rem;
+}
+
+.settings__input {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.settings__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.settings__hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.settings__actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.settings__logout {
+  border-color: #e5534b;
+  color: #e5534b;
+}

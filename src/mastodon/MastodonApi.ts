@@ -35,19 +35,23 @@ export class MastodonApi {
     return mapAccount(await res.json<RawAccount>());
   }
 
-  /** Incremental fetch (`since_id` deltas) of the chosen feed source. */
+  /**
+   * Fetch one page of the chosen feed source. `sinceId` bounds the newest
+   * already-seen status; `maxId` pages backwards for time-window backfill.
+   */
   async timeline(
     source: FeedSource,
-    sinceId?: string,
+    opts: { sinceId?: string; maxId?: string } = {},
   ): Promise<MastodonStatus[]> {
     const path =
       source.kind === "list"
         ? `/api/v1/timelines/list/${source.listId}`
         : "/api/v1/timelines/home";
     const params = new URLSearchParams({ limit: "40" });
-    if (sinceId) params.set("since_id", sinceId);
+    if (opts.sinceId) params.set("since_id", opts.sinceId);
+    if (opts.maxId) params.set("max_id", opts.maxId);
 
-    log.debug("fetching timeline", { path, sinceId });
+    log.debug("fetching timeline", { path, ...opts });
     const res = await this.net.api({
       url: this.url(`${path}?${params.toString()}`),
       responseType: "json",
@@ -114,6 +118,7 @@ interface RawStatus {
   id: string;
   uri: string;
   url: string | null;
+  created_at: string;
   favourites_count: number;
   reblogs_count: number;
   card: RawCard | null;
@@ -152,6 +157,7 @@ function mapStatus(s: RawStatus): MastodonStatus {
     id: s.id,
     uri: s.uri,
     url: s.url,
+    createdAt: s.created_at,
     favouritesCount: s.favourites_count,
     reblogsCount: s.reblogs_count,
     card: s.card ? mapCard(s.card) : null,

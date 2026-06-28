@@ -12,9 +12,13 @@ import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
+import { SettingsDialog } from "../ui/SettingsDialog.js";
+import { SettingsStore } from "./SettingsStore.js";
 import { DEFAULT_RANKING_KNOBS } from "../config/settings.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const log = createLogger("app");
 
@@ -25,10 +29,12 @@ const log = createLogger("app");
 export class App {
   private readonly platform: Platform;
   private readonly auth: OAuthClient;
+  private readonly settings: SettingsStore;
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
+    this.settings = new SettingsStore(this.platform.storage);
   }
 
   async start(): Promise<void> {
@@ -90,7 +96,8 @@ export class App {
   }
 
   private async runDashboard(instance: string): Promise<void> {
-    this.installLogoutButton();
+    await this.settings.load();
+    this.installSettings();
 
     // Friendly proof-of-token log line; non-blocking for the wall.
     const api = new MastodonApi(this.platform.net, instance);
@@ -113,16 +120,17 @@ export class App {
     }
   }
 
-  private installLogoutButton(): void {
-    const actions = this.root.querySelector<HTMLElement>(".app__actions");
-    if (!actions || actions.querySelector("#logout-btn")) return;
-    const btn = document.createElement("button");
-    btn.id = "logout-btn";
-    btn.className = "btn";
-    btn.type = "button";
-    btn.textContent = "Log out";
-    btn.addEventListener("click", () => void this.handleLogout());
-    actions.appendChild(btn);
+  /** Wire the header Settings button to a dialog holding settings + logout. */
+  private installSettings(): void {
+    const dialog = new SettingsDialog(this.root, {
+      minHours: this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
+      onChangeMinHours: (hours) =>
+        void this.settings.setMinTimeWindowMs(hours * HOUR_MS),
+      onLogout: () => void this.handleLogout(),
+    });
+    this.root
+      .querySelector<HTMLButtonElement>("#settings-btn")
+      ?.addEventListener("click", () => dialog.open());
   }
 
   private renderError(err: unknown): void {
@@ -147,7 +155,11 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
     return new Pipeline({
-      source: new TimelineSource(api, { kind: "home" }),
+      source: new TimelineSource(
+        api,
+        { kind: "home" },
+        this.settings.feedKnobs.MIN_TIME_WINDOW_MS,
+      ),
       dedup: new Deduplicator(),
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),

@@ -18,6 +18,8 @@ export interface MastodonStatus {
   id: string;
   uri: string;
   url: string | null;
+  /** ISO 8601 timestamp; used to measure how much time the feed covers. */
+  createdAt: string;
   favouritesCount: number;
   reblogsCount: number;
   card: PreviewCard | null;
