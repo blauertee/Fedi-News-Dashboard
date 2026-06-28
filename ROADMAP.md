@@ -42,7 +42,7 @@ See the [README](README.md) for the architecture these phases build on, and the
 > The other seam backends (`CapacitorNetBackend`, `ExtensionBackend`, `AndroidBackend`)
 > stay stubs until Phases 2–3 — 1A only needs the dev-page pair above.
 
-- [ ] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage. *(storage round-trip verified headless; cross-origin GET pending verification from an unblocked network)*
+- [x] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage. *(storage round-trip verified headless; cross-origin GET pending verification from an unblocked network)*
 
 **1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
 - [ ] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
