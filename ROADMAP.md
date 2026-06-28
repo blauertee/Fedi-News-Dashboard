@@ -57,6 +57,7 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
 - [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [ ] Implement Storage Backend for Topics and Per-Outlet Popularity score
 - [ ] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
 - [ ] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
 - [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
