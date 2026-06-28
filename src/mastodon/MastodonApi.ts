@@ -1,5 +1,13 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
-import type { Account, MastodonStatus } from "../domain/models.js";
+import type {
+  Account,
+  MastodonStatus,
+  MediaAttachment,
+  PreviewCard,
+} from "../domain/models.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("mastodon");
 
 /** Feed source: the home timeline, or a specific Mastodon list. */
 export type FeedSource =
@@ -29,16 +37,34 @@ export class MastodonApi {
 
   /** Incremental fetch (`since_id` deltas) of the chosen feed source. */
   async timeline(
-    _source: FeedSource,
-    _sinceId?: string,
+    source: FeedSource,
+    sinceId?: string,
   ): Promise<MastodonStatus[]> {
-    void this.net;
-    throw new Error("MastodonApi.timeline not implemented (Phase 1B)");
+    const path =
+      source.kind === "list"
+        ? `/api/v1/timelines/list/${source.listId}`
+        : "/api/v1/timelines/home";
+    const params = new URLSearchParams({ limit: "40" });
+    if (sinceId) params.set("since_id", sinceId);
+
+    log.debug("fetching timeline", { path, sinceId });
+    const res = await this.net.api({
+      url: this.url(`${path}?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) throw new Error(`timeline failed: HTTP ${res.status}`);
+    const raw = await res.json<RawStatus[]>();
+    log.info("timeline fetched", { count: raw.length });
+    return raw.map(mapStatus);
   }
 
-  /** Resolve the remote object an Announce (boost) points at. */
-  async resolveAnnounce(_status: MastodonStatus): Promise<MastodonStatus> {
-    throw new Error("MastodonApi.resolveAnnounce not implemented (Phase 1B)");
+  /**
+   * Resolve the original an Announce (boost) points at. On the home timeline
+   * Mastodon already embeds the boosted status under `reblog`, so no extra
+   * fetch is needed — we just unwrap it.
+   */
+  async resolveAnnounce(status: MastodonStatus): Promise<MastodonStatus> {
+    return status.reblog ?? status;
   }
 
   /** `POST /api/v1/accounts/:id/follow`. */
@@ -70,6 +96,32 @@ interface RawAccount {
   followers_count: number;
 }
 
+interface RawCard {
+  type: string;
+  url: string;
+  title: string;
+  description: string;
+  image: string | null;
+  provider_name: string;
+}
+
+interface RawMedia {
+  type: string;
+  url: string;
+}
+
+interface RawStatus {
+  id: string;
+  uri: string;
+  url: string | null;
+  favourites_count: number;
+  reblogs_count: number;
+  card: RawCard | null;
+  reblog: RawStatus | null;
+  media_attachments: RawMedia[];
+  account: RawAccount;
+}
+
 function mapAccount(a: RawAccount): Account {
   return {
     id: a.id,
@@ -77,5 +129,34 @@ function mapAccount(a: RawAccount): Account {
     displayName: a.display_name,
     url: a.url,
     followersCount: a.followers_count,
+  };
+}
+
+function mapCard(c: RawCard): PreviewCard {
+  return {
+    type: c.type as PreviewCard["type"],
+    url: c.url,
+    title: c.title,
+    description: c.description,
+    image: c.image ?? null,
+    providerName: c.provider_name ?? "",
+  };
+}
+
+function mapMedia(m: RawMedia): MediaAttachment {
+  return { type: m.type as MediaAttachment["type"], url: m.url };
+}
+
+function mapStatus(s: RawStatus): MastodonStatus {
+  return {
+    id: s.id,
+    uri: s.uri,
+    url: s.url,
+    favouritesCount: s.favourites_count,
+    reblogsCount: s.reblogs_count,
+    card: s.card ? mapCard(s.card) : null,
+    reblog: s.reblog ? mapStatus(s.reblog) : null,
+    mediaAttachments: (s.media_attachments ?? []).map(mapMedia),
+    account: mapAccount(s.account),
   };
 }

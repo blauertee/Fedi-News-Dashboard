@@ -45,13 +45,13 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [x] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage. *(storage round-trip verified headless; cross-origin GET pending verification from an unblocked network)*
 
 **1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
-- [ ] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
-- [ ] Implement function-first oauth dialog (instance input) -> token fetching.
-- [ ] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
-- [ ] Filter to `article | video` (card `type` → native video → page `@type` → known-host list)
-- [ ] Tile wall rendered **straight from the Mastodon preview card** (thumbnail / title / outlet) — no enrichment, no ranking yet
-- [ ] Click tile → open source in a new tab (the v1 reader)
-- [ ] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
+- [x] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
+- [x] Implement function-first oauth dialog (instance input) -> token fetching.
+- [x] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
+- [x] Filter to `article | video` (card `type` → native video → known-host list; page `@type` confirmation lands with enrichment in 1C)
+- [x] Tile wall rendered **straight from the Mastodon preview card** (thumbnail / title / outlet) — no enrichment, no ranking yet
+- [x] Click tile → open source in a new tab (the v1 reader)
+- [x] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
 
 **1C · Enrichment & ranking** — *needs 1B*
 - [ ] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags

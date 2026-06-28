@@ -17,6 +17,12 @@ export class TileWall {
     Skeleton.fill(this.container);
   }
 
+  /** Replace the wall with an empty-state message (no matching items). */
+  showEmpty(): void {
+    this.container.innerHTML =
+      '<p class="tile-wall__empty">No news articles or videos in your timeline yet.</p>';
+  }
+
   /** Add a new tile (clearing skeletons on the first real one) or upgrade an existing one. */
   upsert(item: NewsItem): void {
     const existing = this.tiles.get(item.canonicalUrl);

@@ -11,6 +11,7 @@ import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
+import { Dashboard } from "../ui/Dashboard.js";
 import { DEFAULT_RANKING_KNOBS } from "../config/settings.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
@@ -52,9 +53,8 @@ export class App {
       return;
     }
 
-    // Logged in. The timeline + tile wall land next in 1B; for now prove the
-    // token works by reading the account.
-    await this.showLoggedIn(session.instance);
+    // Logged in: load the timeline into the tile wall.
+    await this.runDashboard(session.instance);
   }
 
   /**
@@ -89,36 +89,51 @@ export class App {
     }
   }
 
-  private async showLoggedIn(instance: string): Promise<void> {
+  private async runDashboard(instance: string): Promise<void> {
+    this.installLogoutButton();
+
+    // Friendly proof-of-token log line; non-blocking for the wall.
     const api = new MastodonApi(this.platform.net, instance);
-    let who = `(account on ${instance})`;
     try {
       const account = await api.verifyCredentials();
-      who = `${account.displayName || account.acct} (@${account.acct})`;
-      log.info("verified credentials", {
+      log.info("logged in", {
         acct: account.acct,
         followers: account.followersCount,
       });
     } catch (err) {
-      log.error("verify_credentials failed", err);
+      log.warn("verify_credentials failed (continuing to load timeline)", err);
     }
-    this.renderLoggedIn(instance, who);
+
+    const dashboard = new Dashboard(this.root, this.buildPipeline(instance));
+    try {
+      await dashboard.start();
+    } catch (err) {
+      log.error("dashboard failed", err);
+      this.renderError(err);
+    }
   }
 
-  private renderLoggedIn(instance: string, who: string): void {
+  private installLogoutButton(): void {
+    const actions = this.root.querySelector<HTMLElement>(".app__actions");
+    if (!actions || actions.querySelector("#logout-btn")) return;
+    const btn = document.createElement("button");
+    btn.id = "logout-btn";
+    btn.className = "btn";
+    btn.type = "button";
+    btn.textContent = "Log out";
+    btn.addEventListener("click", () => void this.handleLogout());
+    actions.appendChild(btn);
+  }
+
+  private renderError(err: unknown): void {
     const container = this.root.querySelector<HTMLElement>("#tile-wall");
     if (!container) return;
+    const message = err instanceof Error ? err.message : String(err);
     container.innerHTML = `
       <section class="session">
-        <h2 class="session__title">Logged in</h2>
-        <p class="session__who">${escapeHtml(who)}</p>
-        <p class="session__instance">on ${escapeHtml(instance)}</p>
-        <p class="session__note">Timeline &amp; tiles arrive next (1B).</p>
-        <button class="btn session__logout" id="logout-btn" type="button">Log out</button>
+        <h2 class="session__title">Couldn't load your timeline</h2>
+        <p class="session__instance">${escapeHtml(message)}</p>
       </section>`;
-    container
-      .querySelector<HTMLButtonElement>("#logout-btn")
-      ?.addEventListener("click", () => void this.handleLogout());
   }
 
   private async handleLogout(): Promise<void> {
@@ -127,10 +142,7 @@ export class App {
     location.assign(this.redirectUri());
   }
 
-  /**
-   * Staged for the next 1B step (timeline → tile wall); not yet wired into the
-   * lifecycle. Builds the pipeline for the authenticated instance.
-   */
+  /** Builds the pipeline for the authenticated instance. */
   private buildPipeline(instance: string): Pipeline {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
