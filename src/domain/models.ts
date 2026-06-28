@@ -23,6 +23,8 @@ export interface MastodonStatus {
   favouritesCount: number;
   reblogsCount: number;
   card: PreviewCard | null;
+  /** Hashtag names on the post (without the leading `#`). */
+  hashtags: string[];
   /** Set when the status is an Announce (boost); the resolved original. */
   reblog: MastodonStatus | null;
   mediaAttachments: MediaAttachment[];

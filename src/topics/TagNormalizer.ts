@@ -2,30 +2,64 @@ import type { TopicId } from "../domain/taxonomy.js";
 
 /**
  * Canonicalizes a raw tag (hashtag / OG / JSON-LD / IPTC keyword) into a stable
- * `TopicId`. Purely algorithmic: case-fold, strip punctuation/leading `#`, and
- * camelCase multi-word tags so trivial format variants collapse —
- * `social-democrats`, `Social Democrats`, `#socialDemocrats` all become
- * `socialDemocrats`. It also keeps the original surface form so a human-friendly
- * display `label` can be recovered for the topic node.
+ * `TopicId`. Purely algorithmic: drop a leading `#`, split on camelCase and any
+ * non-alphanumeric boundary, then re-join camelCase — so `social-democrats`,
+ * `Social Democrats` and `#socialDemocrats` all collapse to `socialDemocrats`.
  *
  * No LLM by design. If too many near-synonyms survive trivial normalization
- * (e.g. "Social Democrats" vs "SPD" vs "Sozialdemokraten"), a tiny LLM/embedding
- * pass could later be added *here* to merge semantic duplicates — the rest of
- * the system is unaffected because it only ever sees the resulting `TopicId`.
+ * (e.g. "SPD" vs "Sozialdemokraten"), a tiny LLM/embedding pass could later be
+ * added here to merge semantic duplicates — the rest of the system only ever
+ * sees the resulting `TopicId`.
  */
 export class TagNormalizer {
-  /** Fold one raw tag to its canonical id. */
-  normalize(_rawTag: string): TopicId {
-    throw new Error("TagNormalizer.normalize not implemented (Phase 1C)");
+  /** Fold one raw tag to its canonical id (`""` if it has no usable letters). */
+  normalize(rawTag: string): TopicId {
+    return toCamelId(rawTag);
   }
 
-  /** Normalize a tag set, dropping empties and duplicates. */
-  normalizeAll(_rawTags: string[]): TopicId[] {
-    throw new Error("TagNormalizer.normalizeAll not implemented (Phase 1C)");
+  /** Normalize a tag set, dropping empties and duplicates (order preserved). */
+  normalizeAll(rawTags: string[]): TopicId[] {
+    const seen = new Set<TopicId>();
+    const out: TopicId[] = [];
+    for (const raw of rawTags) {
+      const id = toCamelId(raw);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    return out;
   }
 
-  /** Best-effort human-readable label for a normalized id. */
-  labelFor(_id: TopicId): string {
-    throw new Error("TagNormalizer.labelFor not implemented (Phase 1C)");
+  /** Human-readable label for a normalized id, e.g. `Social Democrats`. */
+  labelFor(id: TopicId): string {
+    return topicLabel(id);
   }
+}
+
+function words(raw: string): string[] {
+  return raw
+    .replace(/^#+/, "")
+    .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, "$1 $2")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+function toCamelId(raw: string): TopicId {
+  const parts = words(raw);
+  if (parts.length === 0) return "";
+  return parts
+    .map((w, i) =>
+      i === 0
+        ? w.toLowerCase()
+        : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(),
+    )
+    .join("");
+}
+
+/** Inverse-ish of `toCamelId` for display: `socialDemocrats` -> `Social Democrats`. */
+export function topicLabel(id: TopicId): string {
+  if (!id) return "";
+  const spaced = id.replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, "$1 $2");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

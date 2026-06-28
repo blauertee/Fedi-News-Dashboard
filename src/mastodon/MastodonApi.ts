@@ -122,6 +122,7 @@ interface RawStatus {
   favourites_count: number;
   reblogs_count: number;
   card: RawCard | null;
+  tags: { name: string }[] | null;
   reblog: RawStatus | null;
   media_attachments: RawMedia[];
   account: RawAccount;
@@ -161,6 +162,7 @@ function mapStatus(s: RawStatus): MastodonStatus {
     favouritesCount: s.favourites_count,
     reblogsCount: s.reblogs_count,
     card: s.card ? mapCard(s.card) : null,
+    hashtags: (s.tags ?? []).map((t) => t.name),
     reblog: s.reblog ? mapStatus(s.reblog) : null,
     mediaAttachments: (s.media_attachments ?? []).map(mapMedia),
     account: mapAccount(s.account),

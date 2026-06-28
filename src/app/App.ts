@@ -10,6 +10,7 @@ import { TopicTagger } from "../pipeline/stages/TopicTagger.js";
 import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
+import { TopicStore } from "../topics/TopicStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
@@ -154,6 +155,7 @@ export class App {
   private buildPipeline(instance: string): Pipeline {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
+    const topicStore = new TopicStore(this.platform.storage);
     return new Pipeline({
       source: new TimelineSource(
         api,
@@ -163,7 +165,7 @@ export class App {
       dedup: new Deduplicator(),
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),
-      tagger: new TopicTagger(new TagNormalizer(), cooccurrence),
+      tagger: new TopicTagger(new TagNormalizer(), cooccurrence, topicStore),
       ranker: new Ranker(DEFAULT_RANKING_KNOBS),
     });
   }

@@ -40,6 +40,8 @@ export interface TopicNode {
   children: TopicId[];
   /** Document frequency: how many items have carried this topic. */
   df: number;
+  /** Per-topic interest / priority weight (learned or user-set). */
+  interest: number;
 }
 
 /** The derived hierarchy, keyed by topic id. */

@@ -52,6 +52,7 @@ src/                        TypeScript only — compiled to native ES modules
   topics/                   Open, learned topic vocabulary (no fixed taxonomy)
     TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
     CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE)
+    TopicStore.ts           Persisted topic tree + per-topic interest (tier PROFILE)
     TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
     TopicScorer.ts          idf-weighted + conditional per-topic interest score
   discovery/                Source discovery (Discover button)

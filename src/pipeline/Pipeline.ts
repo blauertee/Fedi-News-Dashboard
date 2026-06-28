@@ -60,6 +60,7 @@ export class Pipeline {
       kept++;
 
       const card = status.card;
+      const hashtags = status.hashtags;
       const item: NewsItem = {
         canonicalUrl: url,
         kind,
@@ -67,15 +68,16 @@ export class Pipeline {
         description: card?.description ?? "",
         imageUrl: card?.image ?? null,
         outletDomain: domainOf(url),
-        tags: [],
-        topics: [],
+        // Hashtags give instant topics; page tags merge in after enrichment.
+        tags: [...hashtags],
+        topics: this.stages.tagger.normalize(hashtags),
         engagement: dedup.engagementFor(url),
         popularity: 0,
         score: 0,
         read: false,
       };
       yield { type: "upsert", item };
-      enrichTasks.push(this.enrich(item));
+      enrichTasks.push(this.enrich(item, hashtags));
     }
     log.info("card pass complete", { seen, kept });
 
@@ -91,9 +93,14 @@ export class Pipeline {
   /**
    * Reverse-fetch one item's page. Prune link-card candidates the page doesn't
    * confirm as an article (or video); otherwise merge the richer metadata over
-   * the card. A fetch failure keeps the card-only tile (we can't disprove it).
+   * the card, and merge the post's hashtags with the page's tags into the
+   * item's topics. A fetch failure keeps the card-only tile (we can't disprove
+   * it) with its hashtag-only topics.
    */
-  private async enrich(item: NewsItem): Promise<PipelineEvent | null> {
+  private async enrich(
+    item: NewsItem,
+    hashtags: string[],
+  ): Promise<PipelineEvent | null> {
     let meta;
     try {
       meta = await this.stages.enricher.enrich(item.canonicalUrl);
@@ -112,6 +119,9 @@ export class Pipeline {
       return { type: "remove", url: item.canonicalUrl };
     }
 
+    const rawTags = [...new Set([...hashtags, ...meta.tags])];
+    const topics = await this.stages.tagger.tag(rawTags);
+
     return {
       type: "upsert",
       item: {
@@ -120,7 +130,8 @@ export class Pipeline {
         title: meta.title?.trim() || item.title,
         description: meta.description?.trim() || item.description,
         imageUrl: meta.imageUrl ?? item.imageUrl,
-        tags: meta.tags,
+        tags: rawTags,
+        topics,
       },
     };
   }
