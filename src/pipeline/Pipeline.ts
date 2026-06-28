@@ -19,24 +19,29 @@ export interface PipelineStages {
   ranker: Ranker;
 }
 
+/** What the UI does with a streamed result: paint/upgrade a tile, or drop it. */
+export type PipelineEvent =
+  | { type: "upsert"; item: NewsItem }
+  | { type: "remove"; url: string };
+
 /**
  * Wires the stages into the LOGIN -> filter -> enrich -> tag -> rank ->
- * render flow. Emits NewsItems as they resolve (card fields first, enrichment
- * and score later) so the UI can render progressively. Orchestration only —
- * each stage owns its own logic.
+ * render flow. Orchestration only — each stage owns its own logic.
  *
  * Card-first: emit a card-only tile per canonical URL for an instant paint,
  * then reverse-fetch each page (concurrently, bounded by the net pool) and
- * re-emit the upgraded item so the tile updates in place. Topic tagging and
- * ranking still come later.
+ * either re-emit the upgraded item or remove it. The content filter only
+ * marks link/rich cards as *candidate* articles; enrichment confirms the
+ * article/video via structured data and prunes anything it can't. Topic
+ * tagging and ranking still come later.
  */
 export class Pipeline {
   constructor(private readonly stages: PipelineStages) {}
 
-  async *run(sinceId?: string): AsyncGenerator<NewsItem> {
+  async *run(sinceId?: string): AsyncGenerator<PipelineEvent> {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
-    const enrichTasks: Promise<NewsItem | null>[] = [];
+    const enrichTasks: Promise<PipelineEvent | null>[] = [];
     let seen = 0;
     let kept = 0;
 
@@ -69,31 +74,54 @@ export class Pipeline {
         score: 0,
         read: false,
       };
-      yield item;
-      enrichTasks.push(this.enrichUpgrade(item));
+      yield { type: "upsert", item };
+      enrichTasks.push(this.enrich(item));
     }
     log.info("card pass complete", { seen, kept });
 
+    let pruned = 0;
     for (const settled of await Promise.allSettled(enrichTasks)) {
-      if (settled.status === "fulfilled" && settled.value) yield settled.value;
+      if (settled.status !== "fulfilled" || !settled.value) continue;
+      if (settled.value.type === "remove") pruned++;
+      yield settled.value;
     }
-    log.info("enrichment pass complete", { items: enrichTasks.length });
+    log.info("enrichment pass complete", { items: enrichTasks.length, pruned });
   }
 
-  /** Reverse-fetch one item's page and merge richer metadata over the card. */
-  private async enrichUpgrade(item: NewsItem): Promise<NewsItem | null> {
+  /**
+   * Reverse-fetch one item's page. Prune link-card candidates the page doesn't
+   * confirm as an article (or video); otherwise merge the richer metadata over
+   * the card. A fetch failure keeps the card-only tile (we can't disprove it).
+   */
+  private async enrich(item: NewsItem): Promise<PipelineEvent | null> {
+    let meta;
     try {
-      const meta = await this.stages.enricher.enrich(item.canonicalUrl);
-      return {
+      meta = await this.stages.enricher.enrich(item.canonicalUrl);
+    } catch (err) {
+      log.warn("enrich failed; keeping card-only tile", {
+        url: item.canonicalUrl,
+        err: String(err),
+      });
+      return null;
+    }
+
+    // Candidate articles must be confirmed by structured data; videos were
+    // already confirmed cheaply (card/native/host), so they pass through.
+    if (item.kind === "article" && meta.contentKind === null) {
+      log.info("pruned: page not confirmed as article", { url: item.canonicalUrl });
+      return { type: "remove", url: item.canonicalUrl };
+    }
+
+    return {
+      type: "upsert",
+      item: {
         ...item,
+        kind: meta.contentKind ?? item.kind,
         title: meta.title?.trim() || item.title,
         description: meta.description?.trim() || item.description,
         imageUrl: meta.imageUrl ?? item.imageUrl,
         tags: meta.tags,
-      };
-    } catch (err) {
-      log.warn("enrich failed", { url: item.canonicalUrl, err: String(err) });
-      return null;
-    }
+      },
+    };
   }
 }

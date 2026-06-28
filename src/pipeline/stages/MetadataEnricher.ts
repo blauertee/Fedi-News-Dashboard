@@ -1,4 +1,5 @@
 import type { NetFacade } from "../../platform/net/NetFacade.js";
+import type { ContentKind } from "../../domain/models.js";
 import { createLogger } from "../../util/log.js";
 
 const log = createLogger("enrich");
@@ -9,6 +10,12 @@ export interface PageMetadata {
   imageUrl?: string;
   section?: string;
   /**
+   * The content kind the page's structured data confirms (`og:type` /
+   * JSON-LD `@type`), or null if it identifies as neither an article nor a
+   * video. Used to prune link-card candidates that aren't really articles.
+   */
+  contentKind: ContentKind | null;
+  /**
    * All raw topic signals harvested for this item, before normalization:
    * JSON-LD `keywords`/`about`, Open Graph `article:tag`/`article:section`, and
    * `keywords`/`news_keywords` metas. Turned into normalized topic ids
@@ -17,14 +24,16 @@ export interface PageMetadata {
   tags: string[];
 }
 
-/** JSON-LD @types we treat as an article/video worth harvesting. */
+/** JSON-LD @types that confirm an article. */
 const ARTICLE_LD_TYPES = new Set([
   "Article",
   "NewsArticle",
   "ReportageNewsArticle",
   "BlogPosting",
-  "VideoObject",
 ]);
+
+/** JSON-LD @types that confirm a video. */
+const VIDEO_LD_TYPES = new Set(["VideoObject"]);
 
 /**
  * Pipeline stage 4. Reverse-fetches the linked page and parses richest-wins:
@@ -50,18 +59,22 @@ export class MetadataEnricher {
   }
 
   private parse(doc: Document): PageMetadata {
-    const out: PageMetadata = { tags: [] };
+    const out: PageMetadata = { tags: [], contentKind: null };
     const tags = new Set<string>();
 
-    // 1. JSON-LD — richest. Provides the singletons and most tags.
+    // 1. JSON-LD — richest. Provides the singletons, the content kind, most tags.
     const ld = parseJsonLd(doc);
     if (ld) {
       out.title ??= ld.headline;
       out.description ??= ld.description;
       out.imageUrl ??= ld.image;
       out.section ??= ld.section;
+      out.contentKind = ld.kind ?? null;
       ld.tags.forEach((t) => tags.add(t));
     }
+
+    // og:type confirms the kind when JSON-LD didn't.
+    if (out.contentKind === null) out.contentKind = ogKind(doc);
 
     // 2. Open Graph / article:* — fallback for singletons, union for tags.
     out.title ??= ogContent(doc, "og:title");
@@ -102,11 +115,20 @@ function metaName(doc: Document, name: string): string | undefined {
   return v || undefined;
 }
 
+/** Content kind from `og:type` (`article`, or any `video.*`). */
+function ogKind(doc: Document): ContentKind | null {
+  const type = ogContent(doc, "og:type")?.toLowerCase();
+  if (type === "article") return "article";
+  if (type?.startsWith("video")) return "video";
+  return null;
+}
+
 interface LdResult {
   headline?: string;
   description?: string;
   image?: string;
   section?: string;
+  kind?: ContentKind;
   tags: string[];
 }
 
@@ -114,7 +136,8 @@ type LdNode = Record<string, unknown>;
 
 function parseJsonLd(doc: Document): LdResult | null {
   const result: LdResult = { tags: [] };
-  let found = false;
+  let hasArticle = false;
+  let hasVideo = false;
   for (const block of doc.querySelectorAll<HTMLScriptElement>(
     'script[type="application/ld+json"]',
   )) {
@@ -125,8 +148,12 @@ function parseJsonLd(doc: Document): LdResult | null {
       continue;
     }
     for (const node of flattenLd(data)) {
-      if (!ldTypes(node).some((t) => ARTICLE_LD_TYPES.has(t))) continue;
-      found = true;
+      const types = ldTypes(node);
+      const isArticle = types.some((t) => ARTICLE_LD_TYPES.has(t));
+      const isVideo = types.some((t) => VIDEO_LD_TYPES.has(t));
+      if (!isArticle && !isVideo) continue;
+      hasArticle ||= isArticle;
+      hasVideo ||= isVideo;
       result.headline ??= asString(node["headline"] ?? node["name"]);
       result.description ??= asString(node["description"]);
       result.image ??= firstImage(node["image"] ?? node["thumbnailUrl"]);
@@ -134,7 +161,10 @@ function parseJsonLd(doc: Document): LdResult | null {
       result.tags.push(...ldKeywords(node["keywords"]), ...ldAbout(node["about"]));
     }
   }
-  return found ? result : null;
+  if (!hasArticle && !hasVideo) return null;
+  // An article that embeds a video is still an article.
+  result.kind = hasArticle ? "article" : "video";
+  return result;
 }
 
 /** Walk arrays and `@graph` containers into a flat list of nodes. */

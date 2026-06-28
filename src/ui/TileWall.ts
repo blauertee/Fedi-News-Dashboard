@@ -23,6 +23,22 @@ export class TileWall {
       '<p class="tile-wall__empty">No news articles or videos in your timeline yet.</p>';
   }
 
+  /** Remove a tile (e.g. enrichment pruned it as not-an-article). */
+  remove(url: string): void {
+    const tile = this.tiles.get(url);
+    if (!tile) return;
+    tile.element.remove();
+    this.tiles.delete(url);
+  }
+
+  get size(): number {
+    return this.tiles.size;
+  }
+
+  isEmpty(): boolean {
+    return this.tiles.size === 0;
+  }
+
   /** Add a new tile (clearing skeletons on the first real one) or upgrade an existing one. */
   upsert(item: NewsItem): void {
     const existing = this.tiles.get(item.canonicalUrl);

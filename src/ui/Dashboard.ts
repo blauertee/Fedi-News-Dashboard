@@ -19,12 +19,11 @@ export class Dashboard {
 
   async start(): Promise<void> {
     this.wall.showSkeleton();
-    let count = 0;
-    for await (const item of this.pipeline.run()) {
-      this.wall.upsert(item);
-      count++;
+    for await (const event of this.pipeline.run()) {
+      if (event.type === "remove") this.wall.remove(event.url);
+      else this.wall.upsert(event.item);
     }
-    log.info("wall populated", { tiles: count });
-    if (count === 0) this.wall.showEmpty();
+    log.info("wall populated", { tiles: this.wall.size });
+    if (this.wall.isEmpty()) this.wall.showEmpty();
   }
 }
