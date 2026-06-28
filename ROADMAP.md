@@ -17,24 +17,26 @@ See the [README](README.md) for the architecture these phases build on, and the
 
 ---
 
-
 ## Phase 1 — Static local dev page (the whole product, dev-grade)
 
-**1A · Foundation** — *no deps* — the shell and the two seams, no app logic yet.
+**1A · Foundation** — _no deps_ — the shell and the two seams, no app logic yet.
 
-*Shell & composition root*
+_Shell & composition root_
+
 - [x] `public/index.html` + `src/main.ts` — static shell (no build step); `main.ts` finds `#app` and boots `App`
 - [x] `src/app/Bootstrap.ts` (`bootstrapPlatform` / `Platform`) — composition root, the ONLY place backends are chosen; feature-detect once and pick one backend per seam
 - [x] `src/app/App.ts` — minimal lifecycle (bootstrap platform, then hand off; full auth + pipeline wiring lands in 1B)
 - [x] `src/app/FoundationCheck.ts` — Phase-1A seam self-check rendered on the unauthenticated dev page (superseded by `FediLogin` in 1B)
 
-*Network seam*
+_Network seam_
+
 - [x] `platform/net/NetBackend.ts` — `NetBackend` interface + `NetRequest` / `NetResponse` shapes
 - [x] `platform/net/FetchNetBackend.ts` — dev-page + extension backend over `fetch` (AbortController timeout, `Range` header, lower-cased headers, copy `finalUrl`)
 - [x] `platform/net/ConcurrencyPool.ts` — bounded in-flight request pool
 - [x] `platform/net/NetFacade.ts` — single entry point: pool + auth injection (Bearer from tier S) + defaults (User-Agent, timeouts)
 
-*Storage seam*
+_Storage seam_
+
 - [x] `platform/storage/StorageBackend.ts` — `StorageBackend` interface + `Tier` (`SECRET` / `PROFILE` / `CACHE`)
 - [x] `platform/storage/DevIndexedDBBackend.ts` — every tier in page-origin IndexedDB (dev-only, zero isolation)
 - [x] `platform/storage/StorageFacade.ts` — `get`/`set`/`delete`/`list` + `export`/`import` profile + logout-wipe
@@ -42,9 +44,10 @@ See the [README](README.md) for the architecture these phases build on, and the
 > The other seam backends (`CapacitorNetBackend`, `ExtensionBackend`, `AndroidBackend`)
 > stay stubs until Phases 2–3 — 1A only needs the dev-page pair above.
 
-- [x] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage. *(storage round-trip verified headless; cross-origin GET pending verification from an unblocked network)*
+- [x] **Done when:** a hard-coded cross-origin GET returns through the facade and a value round-trips through storage. _(storage round-trip verified headless; cross-origin GET pending verification from an unblocked network)_
 
-**1B · First tiles on screen — the MVP vertical slice** — *needs 1A* — ⭐ **earliest debuggable win**
+**1B · First tiles on screen — the MVP vertical slice** — _needs 1A_ — ⭐ **earliest debuggable win**
+
 - [x] OAuth to one instance (`/api/v1/apps` → PKCE auth-code → token), persisted to tier S
 - [x] Implement function-first oauth dialog (instance input) -> token fetching.
 - [x] Fetch home timeline; process `Create` + `Announce` (resolve the boost); dedup by canonical URL
@@ -53,32 +56,39 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [x] Click tile → open source in a new tab (the v1 reader)
 - [x] **Done when:** logging in shows a wall of real, clickable news tiles drawn from your own timeline.
 
-**1C · Enrichment & ranking** — *needs 1B*
+**1C · Enrichment & ranking** — _needs 1B_
+
+- [ ] Implement setting to fetch Custom List instead of home timeline
 - [x] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
 - [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [ ] For Debugging: Make Tiles for which no topics could be extracted with a bright red frame and a css grayscale filter (If they are few we'll just throw them out later)
+- [ ] Implement Storage Backend Per-Outlet Popularity baseline
 - [x] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
 - [x] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
 - [x] Implement `TopicStore` (PROFILE tree storage + per-topic interest/priority); merge post hashtags with page tags into topics
 - [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
       tree; seeded roots + emergent roots)
 - [ ] Implement `TopicScorer` (idf specificity weighting + conditional preference)
-- [ ] *(optional, later)* LLM/embedding merge of semantic near-synonyms in
+- [ ] _(optional, later)_ LLM/embedding merge of semantic near-synonyms in
       `TagNormalizer` if too many duplicates survive trivial normalization
 - [ ] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
 
-**1D · Progressive loading & ordering** — *needs 1B (richer once 1C lands)*
+**1D · Progressive loading & ordering** — _needs 1B (richer once 1C lands)_
+
 - [x] Loading state with progress; first paint **gated** on a fraction of enrichment (default 60%) or a timeout — enrich before paint, so pruned candidates are never shown (no latent-prune reshuffle). Threshold + reconcile interval are user settings.
 - [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online" (time-window backfill done in 1B)
 - [x] Freeze the visible region; late arrivals append to the tail; gentle FLIP reconciliation via `ProgressiveOrderer` (dormant until scoring lands) — "N more ↑" pill still TODO
 - [x] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
 - [x] **Done when:** an idle feed paints (at the threshold) and never reorders what you're currently looking at.
 
-**1E · Profile portability** — *needs 1A*
+**1E · Profile portability** — _needs 1A_
+
 - [ ] Versioned `profile.json` export/import (topic tree + per-topic interest + ranking & topic knobs); secrets & cache never exported
 - [ ] **Done when:** export → wipe → import restores interests and knobs unchanged.
 
-**1F · Source discovery & following** — *needs 1B; intentionally last in Phase 1*
+**1F · Source discovery & following** — _needs 1B; intentionally last in Phase 1_
+
 - [ ] List mode: read `/api/v1/timelines/list/:id` as an alternative feed source
 - [ ] Discover: Wikidata SPARQL (language picker) → registrable domains
 - [ ] `rel="me"` sweep — head-only `Range` fetch, bounded concurrency pool (~20–30), per-host throttle, negative-TTL cache, full-GET fallback
@@ -86,17 +96,19 @@ See the [README](README.md) for the architecture these phases build on, and the
 - [ ] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode
 - [ ] **Done when:** Discover bootstraps sources from empty, and ticking an outlet makes its articles appear in the wall.
 
-## Phase 2 — Universal browser extension (MV3) — *needs Phase 1; swaps backends only*
+## Phase 2 — Universal browser extension (MV3) — _needs Phase 1; swaps backends only_
+
 - [ ] MV3 shell, `browser.*` via `webextension-polyfill`, per-browser builds (Chrome / Firefox / Edge)
 - [ ] Network seam → `FetchNetBackend` under `host_permissions` (same code, now legitimate instead of security-disabled)
 - [ ] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`, `CACHE`→IndexedDB)
 - [ ] OAuth via `identity.launchWebAuthFlow`; per-instance `client_secret` in isolated storage
 - [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) / event page (Firefox)
 - [ ] `storage.sync` profile mirror; optional WebCrypto token-at-rest
-- [ ] *(experimental)* In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify Reader View — best-effort; new-tab stays the fallback
+- [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify Reader View — best-effort; new-tab stays the fallback
 - [ ] Package: per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission justification)
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
+
 - [ ] Behavioral signals → learned topic scores (nudge `topicScore` / weights from opens / dwell / dismissals)
 - [ ] Gentle reconciliation: every ~30 s, FLIP-swap the few tiles whose UI rank diverges most from global rank
 - [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S
