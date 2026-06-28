@@ -11,21 +11,25 @@ export class ContentFilter {
   classify(status: MastodonStatus): ContentKind | null {
     const card = status.card;
 
-    // 1. Mastodon card type (free from the timeline).
+    // 1. Mastodon card type (free from the timeline). A `video` card is the
+    //    post's primary content (YouTube, PeerTube, …), so it wins outright.
     if (card?.type === "video") return "video";
     if (card?.type === "photo") return null;
 
-    // 2. Native Fediverse video.
+    // 2. A link/rich card means the post points to an article. Prefer it over
+    //    any attached native video: posts that link to a story but also carry a
+    //    video clip (e.g. taz) should surface as the article, not the clip.
+    //    The page @type confirmation in MetadataEnricher prunes non-articles.
+    if (card?.type === "link" || card?.type === "rich") return "article";
+
+    // 3. Native Fediverse video (no article link card to prefer instead).
     if (status.mediaAttachments.some((m) => m.type === "video" || m.type === "gifv")) {
       return "video";
     }
 
-    // 3. Known video hosts.
+    // 4. Known video hosts (no card at all).
     const url = card?.url ?? status.url ?? "";
     if (VIDEO_HOSTS.some((host) => url.includes(host))) return "video";
-
-    // 4. A link/rich card is a candidate article (confirmed on enrich).
-    if (card?.type === "link" || card?.type === "rich") return "article";
 
     return null;
   }
