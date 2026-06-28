@@ -58,21 +58,21 @@ _Storage seam_
 
 **1C · Enrichment & ranking** — _needs 1B_
 
-- [ ] Implement setting to fetch Custom List instead of home timeline
+- [x] Implement setting to fetch Custom List instead of home timeline
 - [x] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
-- [ ] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
-- [ ] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
-- [ ] For Debugging: Make Tiles for which no topics could be extracted with a bright red frame and a css grayscale filter (If they are few we'll just throw them out later)
-- [ ] Implement Storage Backend Per-Outlet Popularity baseline
+- [x] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
+- [x] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [x] For Debugging: Make Tiles for which no topics could be extracted with a bright red frame and a css grayscale filter (If they are few we'll just throw them out later)
+- [x] Implement Storage Backend Per-Outlet Popularity baseline
 - [x] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
 - [x] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
 - [x] Implement `TopicStore` (PROFILE tree storage + per-topic interest/priority); merge post hashtags with page tags into topics
-- [ ] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
+- [x] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
       tree; seeded roots + emergent roots)
-- [ ] Implement `TopicScorer` (idf specificity weighting + conditional preference)
+- [x] Implement `TopicScorer` (idf specificity weighting + conditional preference)
 - [ ] _(optional, later)_ LLM/embedding merge of semantic near-synonyms in
       `TagNormalizer` if too many duplicates survive trivial normalization
-- [ ] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
+- [x] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
 
 **1D · Progressive loading & ordering** — _needs 1B (richer once 1C lands)_
 

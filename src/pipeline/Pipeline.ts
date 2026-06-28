@@ -5,6 +5,9 @@ import type { ContentFilter } from "./stages/ContentFilter.js";
 import type { MetadataEnricher } from "./stages/MetadataEnricher.js";
 import type { TopicTagger } from "./stages/TopicTagger.js";
 import type { Ranker } from "./stages/Ranker.js";
+import type { OutletBaselineStore } from "./OutletBaselineStore.js";
+import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
+import type { TopicScorer } from "../topics/TopicScorer.js";
 import { domainOf } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
@@ -17,6 +20,9 @@ export interface PipelineStages {
   enricher: MetadataEnricher;
   tagger: TopicTagger;
   ranker: Ranker;
+  baselines: OutletBaselineStore;
+  hierarchy: TopicHierarchy;
+  topicScorer: TopicScorer;
 }
 
 /**
@@ -91,17 +97,51 @@ export class Pipeline {
       c.item.engagement = dedup.engagementFor(c.item.canonicalUrl);
     }
     log.info("candidates gathered", { seen, candidates: candidates.length });
+
+    // RANK part 1 — popularity. Engagement is final here, so fold every item
+    // into the rolling per-outlet baseline up front and z-score each against it.
+    const { ranker, baselines, hierarchy, topicScorer } = this.stages;
+    const stats = await baselines.fold(
+      candidates.map(({ item }) => ({
+        domain: item.outletDomain,
+        value: ranker.engagementScore(item.engagement),
+      })),
+    );
+    for (const { item } of candidates) {
+      item.popularity = ranker.popularity(
+        stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
+        item.engagement,
+      );
+    }
+
+    // RANK part 2 — topicScore. Recompute the tree from accumulated co-occurrence
+    // (a batch op, not per item) and snapshot the scorer, so every item is scored
+    // against the same vocabulary. Hashtag topics are already known; page tags
+    // merge in as each item enriches, and `score` is recomputed then.
+    await hierarchy.recompute();
+    const topicScore = await topicScorer.snapshot();
+    for (const { item } of candidates) {
+      item.score = ranker.score(item, topicScore);
+    }
+
     yield { type: "total", count: candidates.length };
 
     const tasks = candidates.map(({ item, hashtags }) => this.enrich(item, hashtags));
     let kept = 0;
     let pruned = 0;
     for await (const item of asSettled(tasks)) {
-      if (item) kept++;
-      else pruned++;
+      if (item) {
+        kept++;
+        item.score = ranker.score(item, topicScore);
+      } else {
+        pruned++;
+      }
       yield { type: "settled", item };
     }
     log.info("enrichment complete", { kept, pruned });
+
+    // Fold this run's harvested page tags back into the tree for next session.
+    await hierarchy.recompute();
   }
 
   /**

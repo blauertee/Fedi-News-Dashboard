@@ -11,11 +11,19 @@ import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicStore } from "../topics/TopicStore.js";
+import { TopicHierarchy } from "../topics/TopicHierarchy.js";
+import { TopicScorer } from "../topics/TopicScorer.js";
+import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
 import { SettingsStore } from "./SettingsStore.js";
-import { DEFAULT_RANKING_KNOBS, FIRST_PAINT_TIMEOUT_MS } from "../config/settings.js";
+import {
+  DEFAULT_RANKING_KNOBS,
+  DEFAULT_TOPIC_KNOBS,
+  FIRST_PAINT_TIMEOUT_MS,
+} from "../config/settings.js";
+import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
@@ -98,7 +106,6 @@ export class App {
 
   private async runDashboard(instance: string): Promise<void> {
     await this.settings.load();
-    this.installSettings();
 
     // Friendly proof-of-token log line; non-blocking for the wall.
     const api = new MastodonApi(this.platform.net, instance);
@@ -111,6 +118,15 @@ export class App {
     } catch (err) {
       log.warn("verify_credentials failed (continuing to load timeline)", err);
     }
+
+    // The user's lists populate the feed-source picker; best-effort.
+    let lists: MastodonList[] = [];
+    try {
+      lists = await api.lists();
+    } catch (err) {
+      log.warn("lists fetch failed (list-mode picker will show home only)", err);
+    }
+    this.installSettings(lists);
 
     const prog = this.settings.progressiveKnobs;
     const dashboard = new Dashboard(this.root, this.buildPipeline(instance), {
@@ -127,18 +143,21 @@ export class App {
   }
 
   /** Wire the header Settings button to a dialog holding settings + logout. */
-  private installSettings(): void {
+  private installSettings(lists: MastodonList[]): void {
     const prog = this.settings.progressiveKnobs;
     const dialog = new SettingsDialog(this.root, {
       minHours: this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
       firstPaintPercent: Math.round(prog.FIRST_PAINT_FRACTION * 100),
       reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
+      feedSource: this.settings.feedSource,
+      lists,
       onChangeMinHours: (hours) =>
         void this.settings.setMinTimeWindowMs(hours * HOUR_MS),
       onChangeFirstPaintPercent: (percent) =>
         void this.settings.setFirstPaintFraction(percent / 100),
       onChangeReconcileSeconds: (seconds) =>
         void this.settings.setReconcileIntervalMs(seconds * 1000),
+      onChangeFeedSource: (source) => void this.settings.setFeedSource(source),
       onLogout: () => void this.handleLogout(),
     });
     this.root
@@ -168,10 +187,11 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
     const topicStore = new TopicStore(this.platform.storage);
+    const hierarchy = new TopicHierarchy(topicStore, cooccurrence, DEFAULT_TOPIC_KNOBS);
     return new Pipeline({
       source: new TimelineSource(
         api,
-        { kind: "home" },
+        this.settings.feedSource,
         this.settings.feedKnobs.MIN_TIME_WINDOW_MS,
       ),
       dedup: new Deduplicator(),
@@ -179,6 +199,9 @@ export class App {
       enricher: new MetadataEnricher(this.platform.net),
       tagger: new TopicTagger(new TagNormalizer(), cooccurrence, topicStore),
       ranker: new Ranker(DEFAULT_RANKING_KNOBS),
+      baselines: new OutletBaselineStore(this.platform.storage),
+      hierarchy,
+      topicScorer: new TopicScorer(hierarchy, cooccurrence),
     });
   }
 }

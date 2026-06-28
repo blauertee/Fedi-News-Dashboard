@@ -1,4 +1,5 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import type { FeedSource } from "../mastodon/MastodonApi.js";
 import {
   type FeedKnobs,
   type ProgressiveKnobs,
@@ -11,6 +12,7 @@ const log = createLogger("settings");
 
 const FEED_KEY = "feedKnobs";
 const PROGRESSIVE_KEY = "progressiveKnobs";
+const FEED_SOURCE_KEY = "feedSource";
 
 /**
  * Loads and persists user-editable settings in the portable PROFILE tier,
@@ -20,6 +22,7 @@ const PROGRESSIVE_KEY = "progressiveKnobs";
 export class SettingsStore {
   private feed: FeedKnobs = { ...DEFAULT_FEED_KNOBS };
   private progressive: ProgressiveKnobs = { ...DEFAULT_PROGRESSIVE_KNOBS };
+  private source: FeedSource = { kind: "home" };
 
   constructor(private readonly storage: StorageFacade) {}
 
@@ -29,7 +32,13 @@ export class SettingsStore {
     if (feed) this.feed = { ...DEFAULT_FEED_KNOBS, ...feed };
     const prog = await this.storage.get<Partial<ProgressiveKnobs>>("PROFILE", PROGRESSIVE_KEY);
     if (prog) this.progressive = { ...DEFAULT_PROGRESSIVE_KNOBS, ...prog };
-    log.debug("settings loaded", { feed: this.feed, progressive: this.progressive });
+    const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY);
+    if (source && (source.kind === "home" || source.kind === "list")) this.source = source;
+    log.debug("settings loaded", {
+      feed: this.feed,
+      progressive: this.progressive,
+      source: this.source,
+    });
   }
 
   get feedKnobs(): FeedKnobs {
@@ -38,6 +47,18 @@ export class SettingsStore {
 
   get progressiveKnobs(): ProgressiveKnobs {
     return this.progressive;
+  }
+
+  /** The chosen feed source — the home timeline or a specific list. */
+  get feedSource(): FeedSource {
+    return this.source;
+  }
+
+  /** Persist the feed source; takes effect on the next dashboard load. */
+  async setFeedSource(source: FeedSource): Promise<void> {
+    this.source = source;
+    await this.storage.set("PROFILE", FEED_SOURCE_KEY, source);
+    log.info("feed source saved", { source });
   }
 
   async setMinTimeWindowMs(ms: number): Promise<void> {

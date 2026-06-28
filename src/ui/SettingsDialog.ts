@@ -1,3 +1,5 @@
+import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
+import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
@@ -9,9 +11,14 @@ export interface SettingsDialogOptions {
   firstPaintPercent: number;
   /** Reconcile-tick interval, in seconds. */
   reconcileSeconds: number;
+  /** The currently selected feed source. */
+  feedSource: FeedSource;
+  /** The user's lists, offered as alternative feed sources. */
+  lists: MastodonList[];
   onChangeMinHours: (hours: number) => void;
   onChangeFirstPaintPercent: (percent: number) => void;
   onChangeReconcileSeconds: (seconds: number) => void;
+  onChangeFeedSource: (source: FeedSource) => void;
   onLogout: () => void;
 }
 
@@ -29,6 +36,17 @@ export class SettingsDialog {
     this.dialog.innerHTML = `
       <form method="dialog" class="settings">
         <h2 class="settings__title">Settings</h2>
+        <label class="settings__field">
+          <span class="settings__label">Feed source</span>
+          <select id="settings-feed-source" class="settings__input">
+            ${feedSourceOptions(opts.feedSource, opts.lists)}
+          </select>
+        </label>
+        <p class="settings__hint">
+          Read your whole home timeline, or revolve the dashboard around a single
+          Mastodon list. Applies on the next refresh.
+        </p>
+
         <label class="settings__field">
           <span class="settings__label">Minimum timeline coverage (hours)</span>
           <input
@@ -91,6 +109,15 @@ export class SettingsDialog {
       </form>`;
     root.appendChild(this.dialog);
 
+    const sourceSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
+    sourceSelect?.addEventListener("change", () => {
+      const value = sourceSelect.value;
+      const source: FeedSource =
+        value === "home" ? { kind: "home" } : { kind: "list", listId: value.slice("list:".length) };
+      log.info("feed source changed", { source });
+      this.opts.onChangeFeedSource(source);
+    });
+
     this.onChange("#settings-min-hours", (n) => {
       log.info("min coverage changed", { hours: n });
       this.opts.onChangeMinHours(Math.max(0, n));
@@ -116,4 +143,18 @@ export class SettingsDialog {
     const input = this.dialog.querySelector<HTMLInputElement>(selector);
     input?.addEventListener("change", () => handler(Number(input.value) || 0));
   }
+}
+
+/** `<option>`s for the feed-source select: Home plus each of the user's lists. */
+function feedSourceOptions(current: FeedSource, lists: MastodonList[]): string {
+  const selectedListId = current.kind === "list" ? current.listId : null;
+  const homeSelected = current.kind === "home" ? " selected" : "";
+  const options = [`<option value="home"${homeSelected}>Home timeline</option>`];
+  for (const list of lists) {
+    const selected = list.id === selectedListId ? " selected" : "";
+    options.push(
+      `<option value="list:${escapeHtml(list.id)}"${selected}>List: ${escapeHtml(list.title)}</option>`,
+    );
+  }
+  return options.join("");
 }

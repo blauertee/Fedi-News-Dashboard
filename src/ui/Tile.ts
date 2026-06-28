@@ -20,7 +20,7 @@ export class Tile {
   }
 
   private render(): void {
-    const { title, outletDomain, topics, imageUrl, kind, postUrl } = this.item;
+    const { title, outletDomain, topics, imageUrl, kind, postUrl, popularity } = this.item;
     const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
     const untagged = topics.length === 0;
     this.element.classList.toggle("tile--untagged", untagged);
@@ -32,6 +32,7 @@ export class Tile {
       : "";
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
+        ${popularityBadge(popularity)}
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
       </div>
       <h3 class="tile__title">${escapeHtml(title)}</h3>
@@ -46,4 +47,19 @@ export class Tile {
       .querySelector(".tile__post")
       ?.addEventListener("click", (e) => e.stopPropagation());
   }
+}
+
+/**
+ * A corner badge showing the item's popularity — its engagement z-score against
+ * the outlet's own baseline. Above-baseline items get a flame and a warm/hot
+ * tint; at-or-below baseline shows a muted dot, so the eye can read relative
+ * popularity at a glance (README "Ranking").
+ */
+function popularityBadge(popularity: number): string {
+  const rounded = Math.round(popularity * 10) / 10;
+  const level = popularity >= 1.5 ? "hot" : popularity >= 0.5 ? "warm" : "cold";
+  const sign = rounded > 0 ? "+" : "";
+  const glyph = level === "cold" ? "&#9679;" : "&#128293;"; // ● or 🔥
+  const title = `Popularity ${sign}${rounded}σ vs this outlet's baseline`;
+  return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${sign}${rounded}</span>`;
 }

@@ -14,6 +14,12 @@ export type FeedSource =
   | { kind: "home" }
   | { kind: "list"; listId: string };
 
+/** A Mastodon list the user owns (id + display title). */
+export interface MastodonList {
+  id: string;
+  title: string;
+}
+
 /**
  * Thin wrapper over the subset of the Mastodon API the dashboard uses. All
  * requests go through the authenticated `NetFacade.api()`, so the token is
@@ -33,6 +39,17 @@ export class MastodonApi {
     });
     if (!res.ok) throw new Error(`verify_credentials failed: HTTP ${res.status}`);
     return mapAccount(await res.json<RawAccount>());
+  }
+
+  /** `GET /api/v1/lists` — the user's Mastodon lists (for list-mode feed). */
+  async lists(): Promise<MastodonList[]> {
+    const res = await this.net.api({
+      url: this.url("/api/v1/lists"),
+      responseType: "json",
+    });
+    if (!res.ok) throw new Error(`lists failed: HTTP ${res.status}`);
+    const raw = await res.json<RawList[]>();
+    return raw.map((l) => ({ id: l.id, title: l.title }));
   }
 
   /**
@@ -98,6 +115,11 @@ interface RawAccount {
   display_name: string;
   url: string;
   followers_count: number;
+}
+
+interface RawList {
+  id: string;
+  title: string;
 }
 
 interface RawCard {
