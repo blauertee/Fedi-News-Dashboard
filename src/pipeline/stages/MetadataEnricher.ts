@@ -76,6 +76,14 @@ export class MetadataEnricher {
     // og:type confirms the kind when JSON-LD didn't.
     if (out.contentKind === null) out.contentKind = ogKind(doc);
 
+    // Fediverse-native objects (Pixelfed/Mastodon/WriteFreely/…) expose an
+    // ActivityPub representation and declare og:type=article, but they are
+    // social posts, not external news — so don't let them count as articles.
+    // Federated *videos* (PeerTube) are real content and stay.
+    if (out.contentKind !== "video" && isFediverseObject(doc)) {
+      out.contentKind = null;
+    }
+
     // 2. Open Graph / article:* — fallback for singletons, union for tags.
     out.title ??= ogContent(doc, "og:title");
     out.description ??= ogContent(doc, "og:description");
@@ -113,6 +121,18 @@ function metaName(doc: Document, name: string): string | undefined {
     .querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
     ?.content?.trim();
   return v || undefined;
+}
+
+/**
+ * Whether the page is a Fediverse-native object, i.e. it advertises its own
+ * ActivityPub representation. Real news pages never do; Pixelfed/Mastodon/etc.
+ * posts always do.
+ */
+function isFediverseObject(doc: Document): boolean {
+  return (
+    doc.querySelector('link[type="application/activity+json"]') !== null ||
+    doc.querySelector('link[rel="alternate"][type^="application/activity"]') !== null
+  );
 }
 
 /** Content kind from `og:type` (`article`, or any `video.*`). */
