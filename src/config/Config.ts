@@ -26,6 +26,12 @@ export interface ProgressiveConfig extends ProgressiveKnobs {
   FIRST_PAINT_TIMEOUT_MS: number;
   /** Tiles repositioned per reconcile tick (keeps motion calm). */
   RECONCILE_CAP: number;
+  /** Mean per-tile UI-vs-ranked drift that triggers the "reorder?" prompt. */
+  REORDER_DIVERGENCE_PER_TILE: number;
+  /** Don't prompt to reorder below this many tiles (avoids noise). */
+  REORDER_MIN_ITEMS: number;
+  /** Minimum gap between reorder prompts, in ms. */
+  REORDER_COOLDOWN_MS: number;
 }
 
 /** Discovery knobs plus the endpoints the discovery stages talk to. */
@@ -126,6 +132,11 @@ export interface AppConfig {
     /** Query params stripped when canonicalizing a URL for dedup. */
     trackingParams: string[];
   };
+  /** app/WallCacheStore.ts */
+  cache: {
+    /** Tiles whose source post is older than this are dropped from the wall. */
+    maxItemAgeMs: number;
+  };
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -205,8 +216,12 @@ export const DEFAULT_CONFIG: AppConfig = {
   progressive: {
     FIRST_PAINT_FRACTION: 0.6,
     RECONCILE_INTERVAL_MS: 30_000,
+    REFRESH_INTERVAL_MS: 10 * 60 * 1000, // 10 minutes
     FIRST_PAINT_TIMEOUT_MS: 12_000,
     RECONCILE_CAP: 2,
+    REORDER_DIVERGENCE_PER_TILE: 4,
+    REORDER_MIN_ITEMS: 12,
+    REORDER_COOLDOWN_MS: 10 * 60 * 1000,
   },
   discovery: {
     concurrency: 25,
@@ -237,6 +252,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   url: {
     trackingParams: ["utm_", "fbclid", "gclid"],
+  },
+  cache: {
+    maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
   },
 };
 

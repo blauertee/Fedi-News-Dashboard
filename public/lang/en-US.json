@@ -31,8 +31,16 @@
     "reconcileLabel": "Auto-ordering interval (seconds)",
     "reconcileTitle": "How often the wall nudges a few tiles toward their ranked position once scoring is on.",
     "reconcileHint": "How often the wall nudges a few tiles toward their ranked position (active once scoring is on).",
+    "refreshLabel": "Background refresh interval (minutes)",
+    "refreshTitle": "How often the feed reloads in the background while the app is open.",
+    "refreshHint": "Lower intervals surface new posts sooner but use more data. Set to 0 to disable.",
     "logout": "Log out",
     "done": "Done"
+  },
+  "reorder": {
+    "message": "The wall order is out of date.",
+    "reorder": "Reorder",
+    "dismiss": "Dismiss"
   },
   "interests": {
     "title": "Topic interests",

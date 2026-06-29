@@ -76,6 +76,14 @@ export class SettingsStore {
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
     log.info("reconcile interval saved", { ms: clamped });
   }
+
+  /** Background refresh cadence; 0 disables. Takes effect on the next save tick. */
+  async setRefreshIntervalMs(ms: number): Promise<void> {
+    const clamped = ms <= 0 ? 0 : Math.max(60_000, Math.round(ms));
+    this.progressive = { ...this.progressive, REFRESH_INTERVAL_MS: clamped };
+    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
+    log.info("refresh interval saved", { ms: clamped });
+  }
 }
 
 /** A fresh copy of the feed-knob defaults from config. */
@@ -85,6 +93,7 @@ function defaultFeedKnobs(): FeedKnobs {
 
 /** The user-editable progressive-knob defaults (the persisted subset only). */
 function defaultProgressiveKnobs(): ProgressiveKnobs {
-  const { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS } = getConfig().progressive;
-  return { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS };
+  const { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS, REFRESH_INTERVAL_MS } =
+    getConfig().progressive;
+  return { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS, REFRESH_INTERVAL_MS };
 }

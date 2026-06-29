@@ -74,8 +74,12 @@
   "progressive": {
     "FIRST_PAINT_FRACTION": 0.6,
     "RECONCILE_INTERVAL_MS": 30000,
+    "REFRESH_INTERVAL_MS": 600000,
     "FIRST_PAINT_TIMEOUT_MS": 12000,
-    "RECONCILE_CAP": 2
+    "RECONCILE_CAP": 2,
+    "REORDER_DIVERGENCE_PER_TILE": 4,
+    "REORDER_MIN_ITEMS": 12,
+    "REORDER_COOLDOWN_MS": 600000
   },
   "discovery": {
     "concurrency": 25,
@@ -106,5 +110,8 @@
   },
   "url": {
     "trackingParams": ["utm_", "fbclid", "gclid"]
+  },
+  "cache": {
+    "maxItemAgeMs": 86400000
   }
 }

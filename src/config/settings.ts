@@ -45,6 +45,8 @@ export interface ProgressiveKnobs {
   FIRST_PAINT_FRACTION: number;
   /** How often the wall nudges tiles toward ranked order, in ms. */
   RECONCILE_INTERVAL_MS: number;
+  /** How often the feed refreshes in the background, in ms (0 disables). */
+  REFRESH_INTERVAL_MS: number;
 }
 
 export interface DiscoveryKnobs {

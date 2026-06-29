@@ -49,8 +49,17 @@ export interface Strings {
     reconcileLabel: string;
     reconcileTitle: string;
     reconcileHint: string;
+    refreshLabel: string;
+    refreshTitle: string;
+    refreshHint: string;
     logout: string;
     done: string;
+  };
+  /** ui/ReorderBanner.ts */
+  reorder: {
+    message: string;
+    reorder: string;
+    dismiss: string;
   };
   /** ui/InterestsDialog.ts */
   interests: {

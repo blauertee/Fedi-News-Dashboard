@@ -1,24 +1,16 @@
 import { bootstrapPlatform, type Platform } from "./Bootstrap.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
-import { Pipeline } from "../pipeline/Pipeline.js";
-import { TimelineSource } from "../pipeline/stages/TimelineSource.js";
-import { Deduplicator } from "../pipeline/stages/Deduplicator.js";
-import { ContentFilter } from "../pipeline/stages/ContentFilter.js";
-import { MetadataEnricher } from "../pipeline/stages/MetadataEnricher.js";
-import { TopicTagger } from "../pipeline/stages/TopicTagger.js";
-import { Ranker } from "../pipeline/stages/Ranker.js";
-import { TagNormalizer } from "../topics/TagNormalizer.js";
-import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicStore } from "../topics/TopicStore.js";
-import { TopicHierarchy } from "../topics/TopicHierarchy.js";
-import { TopicScorer } from "../topics/TopicScorer.js";
-import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
+import { ReorderBanner } from "../ui/ReorderBanner.js";
 import { SettingsStore } from "./SettingsStore.js";
+import { FeedRefresher } from "./FeedRefresher.js";
+import { WallCacheStore } from "./WallCacheStore.js";
+import { RefreshScheduler } from "./RefreshScheduler.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
@@ -40,14 +32,18 @@ export class App {
   private readonly settings: SettingsStore;
   /** Shared between the pipeline (writes the tree) and the Interests panel. */
   private readonly topicStore: TopicStore;
-  /** Set once a run starts; read by the dev debug hook. */
+  private readonly wallCache: WallCacheStore;
+  private readonly scheduler = new RefreshScheduler();
+  /** Set once a run starts; read by the dev debug hook + refresh loop. */
   private dashboard?: Dashboard;
+  private refresher?: FeedRefresher;
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
     this.settings = new SettingsStore(this.platform.storage);
     this.topicStore = new TopicStore(this.platform.storage);
+    this.wallCache = new WallCacheStore(this.platform.storage);
   }
 
   async start(): Promise<void> {
@@ -161,19 +157,66 @@ export class App {
     this.installSettings(lists);
     this.installInterests();
 
+    this.refresher = new FeedRefresher(this.platform, this.settings, this.topicStore, instance);
+
     const prog = this.settings.progressiveKnobs;
-    const dashboard = new Dashboard(this.root, this.buildPipeline(instance), {
+    const banner = new ReorderBanner(this.root, {
+      onReorder: () => this.dashboard?.reorderAll(),
+      onDismiss: () => {},
+    });
+    const dashboard = new Dashboard(this.root, {
       fraction: prog.FIRST_PAINT_FRACTION,
       reconcileMs: prog.RECONCILE_INTERVAL_MS,
       timeoutMs: getConfig().progressive.FIRST_PAINT_TIMEOUT_MS,
+      onDivergent: () => banner.show(),
+      onItemsChanged: (items) => void this.wallCache.save(items),
     });
     this.dashboard = dashboard;
+
+    // Warm start: paint cached tiles (even day-old ones) instantly — no loading
+    // screen — then refresh. Cold start: stream the pipeline with first-paint
+    // gating. Stale tiles are pruned only once a refresh brings fresher content.
     try {
-      await dashboard.start();
+      const cached = await this.wallCache.load();
+      if (cached.length > 0) {
+        log.info("warm start from cache", { tiles: cached.length });
+        dashboard.seed(cached);
+        await this.refreshFeed();
+      } else {
+        await dashboard.load(this.refresher.buildPipeline());
+      }
     } catch (err) {
       log.error("dashboard failed", err);
       this.renderError(err);
+      return;
     }
+
+    this.startScheduler();
+  }
+
+  /**
+   * One background refresh: append new items, then drop aged-out tiles. Errors
+   * are swallowed (logged) so a failed refresh never tears down the cached wall —
+   * the user keeps yesterday's tiles rather than seeing an error.
+   */
+  private async refreshFeed(): Promise<void> {
+    const dashboard = this.dashboard;
+    const refresher = this.refresher;
+    if (!dashboard || !refresher) return;
+    try {
+      const newItems = await refresher.refresh(dashboard.knownUrls());
+      dashboard.appendItems(newItems);
+      if (newItems.length > 0) dashboard.pruneExpired();
+    } catch (err) {
+      log.warn("background refresh failed (keeping current wall)", err);
+    }
+  }
+
+  /** (Re)start the periodic refresh from the current saved interval. */
+  private startScheduler(): void {
+    this.scheduler.start(this.settings.progressiveKnobs.REFRESH_INTERVAL_MS, () =>
+      this.refreshFeed(),
+    );
   }
 
   /** Wire the header Settings button to a dialog holding settings + logout. */
@@ -183,6 +226,7 @@ export class App {
       minHours: this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
       firstPaintPercent: Math.round(prog.FIRST_PAINT_FRACTION * 100),
       reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
+      refreshMinutes: Math.round(prog.REFRESH_INTERVAL_MS / 60000),
       feedSource: this.settings.feedSource,
       lists,
       onChangeMinHours: (hours) =>
@@ -191,6 +235,8 @@ export class App {
         void this.settings.setFirstPaintFraction(percent / 100),
       onChangeReconcileSeconds: (seconds) =>
         void this.settings.setReconcileIntervalMs(seconds * 1000),
+      onChangeRefreshMinutes: (minutes) =>
+        void this.settings.setRefreshIntervalMs(minutes * 60000).then(() => this.startScheduler()),
       onChangeFeedSource: (source) => void this.settings.setFeedSource(source),
       onLogout: () => void this.handleLogout(),
     });
@@ -223,30 +269,9 @@ export class App {
 
   private async handleLogout(): Promise<void> {
     log.info("logging out");
+    this.scheduler.stop();
+    this.dashboard?.stop();
     await this.auth.logout();
     location.assign(this.redirectUri());
-  }
-
-  /** Builds the pipeline for the authenticated instance. */
-  private buildPipeline(instance: string): Pipeline {
-    const api = new MastodonApi(this.platform.net, instance);
-    const cooccurrence = new CooccurrenceStore(this.platform.storage);
-    const topicStore = this.topicStore;
-    const hierarchy = new TopicHierarchy(topicStore, cooccurrence, getConfig().topics);
-    return new Pipeline({
-      source: new TimelineSource(
-        api,
-        this.settings.feedSource,
-        this.settings.feedKnobs.MIN_TIME_WINDOW_MS,
-      ),
-      dedup: new Deduplicator(),
-      filter: new ContentFilter(),
-      enricher: new MetadataEnricher(this.platform.net),
-      tagger: new TopicTagger(new TagNormalizer(), cooccurrence, topicStore),
-      ranker: new Ranker(getConfig().ranking),
-      baselines: new OutletBaselineStore(this.platform.storage),
-      hierarchy,
-      topicScorer: new TopicScorer(hierarchy, cooccurrence),
-    });
   }
 }

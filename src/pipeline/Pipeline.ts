@@ -38,6 +38,17 @@ export type PipelineEvent =
   | { type: "settled"; item: NewsItem | null };
 
 /**
+ * Options for a run. `sinceId` asks the instance for only newer statuses (a
+ * background refresh); `knownUrls` are canonical URLs already on the wall —
+ * skipped entirely (no dedup fold, no enrich, no emit) so a refresh is purely
+ * additive and never double-counts engagement into the rolling baseline.
+ */
+export interface RunOptions {
+  sinceId?: string;
+  knownUrls?: Set<string>;
+}
+
+/**
  * Wires the stages into the LOGIN -> filter -> enrich -> tag -> rank -> render
  * flow. Orchestration only — each stage owns its own logic.
  *
@@ -52,19 +63,23 @@ export type PipelineEvent =
 export class Pipeline {
   constructor(private readonly stages: PipelineStages) {}
 
-  async *run(sinceId?: string): AsyncGenerator<PipelineEvent> {
+  async *run(opts: RunOptions = {}): AsyncGenerator<PipelineEvent> {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
     const candidates: { item: NewsItem; hashtags: string[] }[] = [];
     const maxDesc = getConfig().ui.tile.descriptionMaxChars;
     let seen = 0;
 
-    for await (const status of source.fetch(sinceId)) {
+    for await (const status of source.fetch(opts.sinceId)) {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
       const url = dedup.add(status);
       if (!url) continue;
+
+      // A refresh skips URLs already on the wall — before any fold/enrich/emit —
+      // so it only adds new items and never re-folds engagement.
+      if (opts.knownUrls?.has(url)) continue;
 
       const kind = filter.classify(status);
       if (!kind) continue;
@@ -80,6 +95,7 @@ export class Pipeline {
         item: {
           canonicalUrl: url,
           postUrl: status.url,
+          sourcePostCreatedAt: status.createdAt,
           kind,
           title: card?.title?.trim() || domainOf(url),
           // OG description (the card) wins; otherwise fall back to the post text.

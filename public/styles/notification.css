@@ -1,0 +1,33 @@
+/* Non-blocking "your wall is outdated — reorder?" banner. Floats below the app
+   bar, centered, above the tiles; never grabs focus. */
+.reorder-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.reorder-banner[hidden] {
+  display: none;
+}
+
+.reorder-banner__text {
+  font-size: 0.9rem;
+}
+
+.reorder-banner__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

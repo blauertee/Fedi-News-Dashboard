@@ -12,6 +12,8 @@ export interface SettingsDialogOptions {
   firstPaintPercent: number;
   /** Reconcile-tick interval, in seconds. */
   reconcileSeconds: number;
+  /** Background refresh interval, in minutes (0 disables). */
+  refreshMinutes: number;
   /** The currently selected feed source. */
   feedSource: FeedSource;
   /** The user's lists, offered as alternative feed sources. */
@@ -19,6 +21,7 @@ export interface SettingsDialogOptions {
   onChangeMinHours: (hours: number) => void;
   onChangeFirstPaintPercent: (percent: number) => void;
   onChangeReconcileSeconds: (seconds: number) => void;
+  onChangeRefreshMinutes: (minutes: number) => void;
   onChangeFeedSource: (source: FeedSource) => void;
   onLogout: () => void;
 }
@@ -88,6 +91,19 @@ export class SettingsDialog {
             />
           </label>
           <p class="settings__hint">${escapeHtml(s.reconcileHint)}</p>
+
+          <label class="settings__field" title="${escapeHtml(s.refreshTitle)}">
+            <span class="settings__label">${escapeHtml(s.refreshLabel)}</span>
+            <input
+              id="settings-refresh"
+              class="settings__input"
+              type="number"
+              min="0"
+              step="1"
+              value="${opts.refreshMinutes}"
+            />
+          </label>
+          <p class="settings__hint">${escapeHtml(s.refreshHint)}</p>
         </details>
 
         <div class="settings__actions">
@@ -117,6 +133,10 @@ export class SettingsDialog {
     this.onChange("#settings-reconcile", (n) => {
       log.info("reconcile interval changed", { seconds: n });
       this.opts.onChangeReconcileSeconds(n);
+    });
+    this.onChange("#settings-refresh", (n) => {
+      log.info("refresh interval changed", { minutes: n });
+      this.opts.onChangeRefreshMinutes(Math.max(0, n));
     });
     this.dialog
       .querySelector<HTMLButtonElement>("#settings-logout")

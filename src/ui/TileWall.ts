@@ -47,6 +47,16 @@ export class TileWall {
     this.addTile(item);
   }
 
+  /** Remove tiles by canonical URL (e.g. items aged out of the cache). */
+  removeTiles(urls: Iterable<string>): void {
+    for (const url of urls) {
+      const tile = this.tiles.get(url);
+      if (!tile) continue;
+      tile.element.remove();
+      this.tiles.delete(url);
+    }
+  }
+
   get size(): number {
     return this.tiles.size;
   }

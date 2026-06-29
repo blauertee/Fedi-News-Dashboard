@@ -22,8 +22,11 @@ src/                        TypeScript only — compiled to native ES modules
   main.ts                   Entry: load config + strings, find #app, start the App
   app/
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
-    App.ts                  Lifecycle: bootstrap -> auth -> pipeline -> dashboard
+    App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
+    FeedRefresher.ts        DOM-free: builds + runs the pipeline, returns new items
+    WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
+    RefreshScheduler.ts     Periodic background-refresh driver (interval + guards)
   platform/                 The two seams (the only target-specific code)
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
@@ -71,6 +74,7 @@ src/                        TypeScript only — compiled to native ES modules
     Tile.ts                 One tile, upgrades in place
     Skeleton.ts             Placeholder tiles
     ProgressiveOrderer.ts   Three-ranks reconciliation
+    ReorderBanner.ts        Non-blocking "wall is outdated — reorder?" prompt
     DiscoverPanel.ts        Discover UI
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
@@ -84,6 +88,7 @@ src/                        TypeScript only — compiled to native ES modules
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
     merge.ts                Deep-merge helper (config + locale layering)
+    age.ts                  isOlderThan(iso, ms) — wall-cache TTL check
     debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
 
 scripts/
@@ -120,6 +125,30 @@ These are the one allowed exception to the one-directional layering rule: like
 the logger, any layer may read config/strings. **No new hard-coded parameter or
 string may be added to class logic** — see [`AGENTS.md`](../AGENTS.md) for the
 mandatory procedure.
+
+## Refresh & caching
+
+The wall stays live after the first load:
+
+- **Instant repaint.** `WallCacheStore` persists the rendered items to the CACHE
+  tier; on open the Dashboard `seed()`s them immediately — even day-old ones — so
+  there's never a loading screen ("rather yesterday's tiles than a spinner").
+  Stale tiles (source post > `cache.maxItemAgeMs`, 24h) are removed only *after* a
+  refresh brings fresher content, or on a user-confirmed reorder.
+- **Background refresh.** `RefreshScheduler` runs `FeedRefresher.refresh()` on the
+  configurable `progressive.REFRESH_INTERVAL_MS` (default 10 min; an *Advanced*
+  setting). A refresh is **additive**: the pipeline skips canonical URLs already
+  on the wall *before* the engagement fold (`Pipeline.run({ knownUrls })`), so it
+  only adds new items and never double-counts the rolling baseline. New tiles
+  append to the tail; the gentle reconcile loop nudges them toward ranked order.
+- **Reorder prompt.** The reconcile loop tracks mean per-tile drift between
+  on-screen order and ranked order; a too-old tile counts as maximally divergent
+  (drift = wall size). Past `progressive.REORDER_DIVERGENCE_PER_TILE` it raises a
+  non-blocking `ReorderBanner`; **Reorder** re-sorts the wall and drops stale tiles.
+- **Extension seam (kept open).** `FeedRefresher` and `WallCacheStore` are
+  **DOM-free**, so a future extension background service worker can run the same
+  refresh on `chrome.alarms` and write the cache for the popup to paint — no app
+  logic fork, just the existing `Bootstrap.selectStorageBackend` seam.
 
 ## Debugging with real data
 

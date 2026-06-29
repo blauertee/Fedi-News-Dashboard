@@ -77,6 +77,8 @@ export interface NewsItem {
   canonicalUrl: string;
   /** URL of the Fediverse post that surfaced this item (for attribution). */
   postUrl: string | null;
+  /** ISO 8601 timestamp of the source post; used for the wall cache TTL. */
+  sourcePostCreatedAt: string;
   kind: ContentKind;
   title: string;
   description: string;
