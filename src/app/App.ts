@@ -19,11 +19,8 @@ import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { SettingsStore } from "./SettingsStore.js";
-import {
-  DEFAULT_RANKING_KNOBS,
-  DEFAULT_TOPIC_KNOBS,
-  FIRST_PAINT_TIMEOUT_MS,
-} from "../config/settings.js";
+import { getConfig } from "../config/Config.js";
+import { getStrings, format } from "../lang/Strings.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
@@ -52,6 +49,7 @@ export class App {
 
   async start(): Promise<void> {
     log.info("app starting");
+    this.applyShellStrings();
     const redirectUri = this.redirectUri();
 
     // OAuth redirect return: exchange the `?code` for a token, then clean the URL.
@@ -85,6 +83,20 @@ export class App {
     return `${location.origin}/`;
   }
 
+  /** Fill the static shell (document title, header, buttons) from the locale. */
+  private applyShellStrings(): void {
+    const s = getStrings().app;
+    document.title = s.documentTitle;
+    const set = (selector: string, text: string): void => {
+      const el = this.root.querySelector<HTMLElement>(selector);
+      if (el) el.textContent = text;
+    };
+    set(".app__title", s.headerTitle);
+    set("#discover-btn", s.discover);
+    set("#interests-btn", s.interests);
+    set("#settings-btn", s.settings);
+  }
+
   private showLogin(redirectUri: string): void {
     log.info("no session; showing login");
     const login = new FediLogin(this.root, (instance) => {
@@ -99,7 +111,7 @@ export class App {
     login: FediLogin,
   ): Promise<void> {
     try {
-      login.setStatus("pending", `Connecting to ${instance}…`);
+      login.setStatus("pending", format(getStrings().login.connecting, { instance }));
       const url = await this.auth.beginLogin(instance, redirectUri);
       location.assign(url); // full-page redirect to the instance's authorize page
     } catch (err) {
@@ -137,7 +149,7 @@ export class App {
     const dashboard = new Dashboard(this.root, this.buildPipeline(instance), {
       fraction: prog.FIRST_PAINT_FRACTION,
       reconcileMs: prog.RECONCILE_INTERVAL_MS,
-      timeoutMs: FIRST_PAINT_TIMEOUT_MS,
+      timeoutMs: getConfig().progressive.FIRST_PAINT_TIMEOUT_MS,
     });
     try {
       await dashboard.start();
@@ -187,7 +199,7 @@ export class App {
     const message = err instanceof Error ? err.message : String(err);
     container.innerHTML = `
       <section class="session">
-        <h2 class="session__title">Couldn't load your timeline</h2>
+        <h2 class="session__title">${escapeHtml(getStrings().app.timelineErrorTitle)}</h2>
         <p class="session__instance">${escapeHtml(message)}</p>
       </section>`;
   }
@@ -203,7 +215,7 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
     const topicStore = this.topicStore;
-    const hierarchy = new TopicHierarchy(topicStore, cooccurrence, DEFAULT_TOPIC_KNOBS);
+    const hierarchy = new TopicHierarchy(topicStore, cooccurrence, getConfig().topics);
     return new Pipeline({
       source: new TimelineSource(
         api,
@@ -214,7 +226,7 @@ export class App {
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),
       tagger: new TopicTagger(new TagNormalizer(), cooccurrence, topicStore),
-      ranker: new Ranker(DEFAULT_RANKING_KNOBS),
+      ranker: new Ranker(getConfig().ranking),
       baselines: new OutletBaselineStore(this.platform.storage),
       hierarchy,
       topicScorer: new TopicScorer(hierarchy, cooccurrence),

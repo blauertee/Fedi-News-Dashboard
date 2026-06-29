@@ -2,7 +2,7 @@ import type { Pipeline } from "../pipeline/Pipeline.js";
 import type { NewsItem } from "../domain/models.js";
 import { TileWall } from "./TileWall.js";
 import { ProgressiveOrderer } from "./ProgressiveOrderer.js";
-import { RECONCILE_CAP } from "../config/settings.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("dashboard");
@@ -104,7 +104,7 @@ export class Dashboard {
         this.items,
         this.wall.orderRanks(),
         this.wall.frozenUrls(),
-        RECONCILE_CAP,
+        getConfig().progressive.RECONCILE_CAP,
       );
       if (swaps.length > 0) {
         this.wall.reconcile(this.orderer.globalRank(this.items), swaps);

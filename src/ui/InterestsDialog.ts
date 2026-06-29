@@ -1,14 +1,11 @@
 import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { isSeedRoot } from "../domain/taxonomy.js";
 import { escapeHtml } from "../util/url.js";
+import { getConfig } from "../config/Config.js";
+import { getStrings, format } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("interests-ui");
-
-/** Priority range exposed in the UI (0 = neutral; the scorer is linear). */
-const PRIORITY_MIN = -2;
-const PRIORITY_MAX = 2;
-const PRIORITY_STEP = 0.1;
 
 export interface InterestsDialogOptions {
   /** Load the current topic tree (read fresh each time the panel opens). */
@@ -53,18 +50,15 @@ export class InterestsDialog {
 
   /** Static frame: title, the tree container, the editor slot, and Done. */
   private renderShell(): void {
+    const s = getStrings().interests;
     this.dialog.innerHTML = `
       <form method="dialog" class="interests">
-        <h2 class="interests__title">Topic interests</h2>
-        <p class="interests__hint">
-          Pick a topic to raise or lower how strongly it steers your feed.
-          Niche topics count relative to their parent, so boosting a child
-          shows through even if the parent is lukewarm.
-        </p>
+        <h2 class="interests__title">${escapeHtml(s.title)}</h2>
+        <p class="interests__hint">${escapeHtml(s.hint)}</p>
         <div class="interests__tree" id="interests-tree" role="tree"></div>
         <div class="interests__editor" id="interests-editor"></div>
         <div class="interests__actions">
-          <button type="submit" class="btn">Done</button>
+          <button type="submit" class="btn">${escapeHtml(s.done)}</button>
         </div>
       </form>`;
   }
@@ -81,8 +75,7 @@ export class InterestsDialog {
     const container = this.treeEl();
     const roots = this.roots();
     if (roots.length === 0) {
-      container.innerHTML =
-        '<p class="interests__empty">No topics learned yet — load your feed first, then come back.</p>';
+      container.innerHTML = `<p class="interests__empty">${escapeHtml(getStrings().interests.empty)}</p>`;
       return;
     }
     container.innerHTML = "";
@@ -122,7 +115,7 @@ export class InterestsDialog {
     row.innerHTML = `
       <span class="topic__twisty">${expandable ? (isCollapsed ? "&#9656;" : "&#9662;") : ""}</span>
       <span class="topic__label">${escapeHtml(node.label)}</span>
-      <span class="topic__df" title="Seen on ${node.df} item(s)">${node.df}</span>
+      <span class="topic__df" title="${escapeHtml(format(getStrings().interests.dfTitle, { count: node.df }))}">${node.df}</span>
       ${priorityChip(node.interest)}`;
 
     row.addEventListener("click", (e) => {
@@ -159,20 +152,21 @@ export class InterestsDialog {
 
   /** The slider/number editor for the currently selected node. */
   private renderEditor(): void {
+    const s = getStrings().interests;
+    const { priorityMin, priorityMax, priorityStep } = getConfig().ui.interests;
     const editor = this.editorEl();
     const node = this.selected ? this.tree[this.selected] : null;
     if (!node) {
-      editor.innerHTML =
-        '<p class="interests__editor-empty">Select a topic above to set its priority.</p>';
+      editor.innerHTML = `<p class="interests__editor-empty">${escapeHtml(s.editorEmpty)}</p>`;
       return;
     }
 
     const parent = node.parents[0] ? this.tree[node.parents[0]] : null;
     const lineage = parent
-      ? `Relative to <strong>${escapeHtml(parent.label)}</strong>`
+      ? format(s.lineageRelative, { parent: `<strong>${escapeHtml(parent.label)}</strong>` })
       : isSeedRoot(node.id)
-        ? "Top-level category"
-        : "Standalone topic";
+        ? escapeHtml(s.lineageTopLevel)
+        : escapeHtml(s.lineageStandalone);
 
     editor.innerHTML = `
       <div class="interests__editor-head">
@@ -180,24 +174,24 @@ export class InterestsDialog {
         <span class="interests__editor-lineage">${lineage}</span>
       </div>
       <div class="interests__slider-row">
-        <span class="interests__slider-end">Down</span>
+        <span class="interests__slider-end">${escapeHtml(s.sliderDown)}</span>
         <input
           id="interests-range"
           class="interests__slider"
           type="range"
-          min="${PRIORITY_MIN}"
-          max="${PRIORITY_MAX}"
-          step="${PRIORITY_STEP}"
+          min="${priorityMin}"
+          max="${priorityMax}"
+          step="${priorityStep}"
           value="${node.interest}"
         />
-        <span class="interests__slider-end">Up</span>
+        <span class="interests__slider-end">${escapeHtml(s.sliderUp)}</span>
         <input
           id="interests-number"
           class="interests__number"
           type="number"
-          min="${PRIORITY_MIN}"
-          max="${PRIORITY_MAX}"
-          step="${PRIORITY_STEP}"
+          min="${priorityMin}"
+          max="${priorityMax}"
+          step="${priorityStep}"
           value="${round1(node.interest)}"
         />
       </div>`;
@@ -243,5 +237,6 @@ function round1(n: number): number {
 }
 
 function clamp(n: number): number {
-  return Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, n));
+  const { priorityMin, priorityMax } = getConfig().ui.interests;
+  return Math.min(priorityMax, Math.max(priorityMin, n));
 }

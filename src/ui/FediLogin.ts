@@ -1,3 +1,6 @@
+import { getStrings } from "../lang/Strings.js";
+import { escapeHtml } from "../util/url.js";
+
 type Status = "idle" | "pending" | "error";
 
 /**
@@ -15,14 +18,12 @@ export class FediLogin {
 
   /** Render the instance-input form into the shell's content area. */
   render(): void {
+    const s = getStrings().login;
     const container = this.root.querySelector<HTMLElement>("#tile-wall") ?? this.root;
     container.innerHTML = `
       <section class="login">
-        <h2 class="login__title">Connect your Fediverse account</h2>
-        <p class="login__hint">
-          Enter your instance domain. You'll be sent there to authorize, then
-          returned here.
-        </p>
+        <h2 class="login__title">${escapeHtml(s.title)}</h2>
+        <p class="login__hint">${escapeHtml(s.hint)}</p>
         <form class="login__form" id="login-form" novalidate>
           <input
             id="login-instance"
@@ -32,10 +33,10 @@ export class FediLogin {
             autocomplete="off"
             autocapitalize="none"
             spellcheck="false"
-            placeholder="mastodon.social"
-            aria-label="Instance domain"
+            placeholder="${escapeHtml(s.instancePlaceholder)}"
+            aria-label="${escapeHtml(s.instanceAriaLabel)}"
           />
-          <button class="btn login__submit" type="submit">Log in</button>
+          <button class="btn login__submit" type="submit">${escapeHtml(s.submit)}</button>
         </form>
         <p class="login__status" id="login-status" role="status"></p>
       </section>`;
@@ -46,7 +47,7 @@ export class FediLogin {
       e.preventDefault();
       const instance = input?.value.trim() ?? "";
       if (!instance) {
-        this.setStatus("error", "Please enter an instance domain.");
+        this.setStatus("error", getStrings().login.missingInstance);
         return;
       }
       this.onSubmit(instance);

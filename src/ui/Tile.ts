@@ -1,5 +1,7 @@
 import type { NewsItem } from "../domain/models.js";
 import { escapeHtml } from "../util/url.js";
+import { getConfig } from "../config/Config.js";
+import { getStrings, format } from "../lang/Strings.js";
 
 /**
  * One tile in the wall. Owns its DOM node and upgrades in place (never a node
@@ -22,13 +24,14 @@ export class Tile {
   private render(): void {
     const { title, outletDomain, topics, imageUrl, kind, postUrl, popularity } = this.item;
     const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
+    const s = getStrings().tile;
     const untagged = topics.length === 0;
     this.element.classList.toggle("tile--untagged", untagged);
     const topicChips = untagged
-      ? '<span class="tile__untagged" title="No topics yet">untagged</span>'
+      ? `<span class="tile__untagged" title="${escapeHtml(s.untaggedTitle)}">${escapeHtml(s.untagged)}</span>`
       : topics.map((t) => `<span class="tile__topic">${escapeHtml(t)}</span>`).join("");
     const postLink = postUrl
-      ? `<a class="tile__post" href="${encodeURI(postUrl)}" target="_blank" rel="noopener">View Fediverse post &#8599;</a>`
+      ? `<a class="tile__post" href="${encodeURI(postUrl)}" target="_blank" rel="noopener">${escapeHtml(s.viewPost)} &#8599;</a>`
       : "";
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
@@ -56,10 +59,14 @@ export class Tile {
  * popularity at a glance (README "Ranking").
  */
 function popularityBadge(popularity: number): string {
+  const { hotThreshold, warmThreshold } = getConfig().ui.tile;
   const rounded = Math.round(popularity * 10) / 10;
-  const level = popularity >= 1.5 ? "hot" : popularity >= 0.5 ? "warm" : "cold";
+  const level =
+    popularity >= hotThreshold ? "hot" : popularity >= warmThreshold ? "warm" : "cold";
   const sign = rounded > 0 ? "+" : "";
   const glyph = level === "cold" ? "&#9679;" : "&#128293;"; // ● or 🔥
-  const title = `Popularity ${sign}${rounded}σ vs this outlet's baseline`;
+  const title = escapeHtml(
+    format(getStrings().tile.popularityTitle, { sign, value: rounded }),
+  );
   return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${sign}${rounded}</span>`;
 }

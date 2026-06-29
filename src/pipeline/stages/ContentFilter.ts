@@ -1,6 +1,5 @@
 import type { ContentKind, MastodonStatus } from "../../domain/models.js";
-
-const VIDEO_HOSTS = ["youtube.com", "youtu.be", "peertube", "vimeo.com"];
+import { getConfig } from "../../config/Config.js";
 
 /**
  * Pipeline stage 3. Keeps only statuses that resolve to an article or a video,
@@ -29,7 +28,8 @@ export class ContentFilter {
 
     // 4. Known video hosts (no card at all).
     const url = card?.url ?? status.url ?? "";
-    if (VIDEO_HOSTS.some((host) => url.includes(host))) return "video";
+    const videoHosts = getConfig().pipeline.contentFilter.videoHosts;
+    if (videoHosts.some((host) => url.includes(host))) return "video";
 
     return null;
   }

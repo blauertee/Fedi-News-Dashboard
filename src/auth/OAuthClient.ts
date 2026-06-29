@@ -1,6 +1,7 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { generatePkcePair } from "./Pkce.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("oauth");
@@ -29,11 +30,6 @@ export interface Session {
  * `beginLogin` and re-read on `completeLogin`.
  */
 export class OAuthClient {
-  private static readonly SCOPES = "read read:statuses read:accounts read:follows";
-  private static readonly APP_NAME = "Fedi News Dashboard";
-  private static readonly APP_WEBSITE =
-    "https://github.com/blauertee/fedi-news-dashboard";
-
   constructor(
     private readonly net: NetFacade,
     private readonly storage: StorageFacade,
@@ -133,10 +129,10 @@ export class OAuthClient {
       headers: { "Content-Type": "application/json" },
       responseType: "json",
       body: JSON.stringify({
-        client_name: OAuthClient.APP_NAME,
+        client_name: getConfig().auth.appName,
         redirect_uris: redirectUri,
-        scopes: OAuthClient.SCOPES,
-        website: OAuthClient.APP_WEBSITE,
+        scopes: getConfig().auth.scopes,
+        website: getConfig().auth.appWebsite,
       }),
     });
     if (!res.ok) throw new Error(`app registration failed: HTTP ${res.status}`);
@@ -163,7 +159,7 @@ export class OAuthClient {
       response_type: "code",
       client_id: creds.clientId,
       redirect_uri: redirectUri,
-      scope: OAuthClient.SCOPES,
+      scope: getConfig().auth.scopes,
       code_challenge: challenge,
       code_challenge_method: "S256",
     });
@@ -189,7 +185,7 @@ export class OAuthClient {
         redirect_uri: redirectUri,
         code,
         code_verifier: verifier,
-        scope: OAuthClient.SCOPES,
+        scope: getConfig().auth.scopes,
       }),
     });
     if (!res.ok) throw new Error(`token exchange failed: HTTP ${res.status}`);

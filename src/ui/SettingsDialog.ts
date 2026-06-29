@@ -1,5 +1,6 @@
 import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
 import { escapeHtml } from "../util/url.js";
+import { getStrings, format } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
@@ -31,24 +32,22 @@ export class SettingsDialog {
   private readonly dialog: HTMLDialogElement;
 
   constructor(root: HTMLElement, private readonly opts: SettingsDialogOptions) {
+    const s = getStrings().settings;
     this.dialog = document.createElement("dialog");
     this.dialog.className = "settings-dialog";
     this.dialog.innerHTML = `
       <form method="dialog" class="settings">
-        <h2 class="settings__title">Settings</h2>
+        <h2 class="settings__title">${escapeHtml(s.title)}</h2>
         <label class="settings__field">
-          <span class="settings__label">Feed source</span>
+          <span class="settings__label">${escapeHtml(s.feedSourceLabel)}</span>
           <select id="settings-feed-source" class="settings__input">
             ${feedSourceOptions(opts.feedSource, opts.lists)}
           </select>
         </label>
-        <p class="settings__hint">
-          Read your whole home timeline, or revolve the dashboard around a single
-          Mastodon list. Applies on the next refresh.
-        </p>
+        <p class="settings__hint">${escapeHtml(s.feedSourceHint)}</p>
 
         <label class="settings__field">
-          <span class="settings__label">Minimum timeline coverage (hours)</span>
+          <span class="settings__label">${escapeHtml(s.minCoverageLabel)}</span>
           <input
             id="settings-min-hours"
             class="settings__input"
@@ -58,17 +57,13 @@ export class SettingsDialog {
             value="${opts.minHours}"
           />
         </label>
-        <p class="settings__hint">
-          Load enough of your timeline that the tiles span at least this many
-          hours. Applies on the next refresh.
-        </p>
+        <p class="settings__hint">${escapeHtml(s.minCoverageHint)}</p>
 
         <details class="settings__advanced">
-          <summary>Advanced</summary>
+          <summary>${escapeHtml(s.advanced)}</summary>
 
-          <label class="settings__field"
-            title="Show the wall once this share of posts have finished loading, instead of waiting for the slowest.">
-            <span class="settings__label">First-paint threshold (%)</span>
+          <label class="settings__field" title="${escapeHtml(s.firstPaintTitle)}">
+            <span class="settings__label">${escapeHtml(s.firstPaintLabel)}</span>
             <input
               id="settings-first-paint"
               class="settings__input"
@@ -79,14 +74,10 @@ export class SettingsDialog {
               value="${opts.firstPaintPercent}"
             />
           </label>
-          <p class="settings__hint">
-            Show the wall once this share of posts have finished loading, instead
-            of waiting for the slowest fetch.
-          </p>
+          <p class="settings__hint">${escapeHtml(s.firstPaintHint)}</p>
 
-          <label class="settings__field"
-            title="How often the wall nudges a few tiles toward their ranked position once scoring is on.">
-            <span class="settings__label">Auto-ordering interval (seconds)</span>
+          <label class="settings__field" title="${escapeHtml(s.reconcileTitle)}">
+            <span class="settings__label">${escapeHtml(s.reconcileLabel)}</span>
             <input
               id="settings-reconcile"
               class="settings__input"
@@ -96,15 +87,12 @@ export class SettingsDialog {
               value="${opts.reconcileSeconds}"
             />
           </label>
-          <p class="settings__hint">
-            How often the wall nudges a few tiles toward their ranked position
-            (active once scoring is on).
-          </p>
+          <p class="settings__hint">${escapeHtml(s.reconcileHint)}</p>
         </details>
 
         <div class="settings__actions">
-          <button type="button" class="btn settings__logout" id="settings-logout">Log out</button>
-          <button type="submit" class="btn">Done</button>
+          <button type="button" class="btn settings__logout" id="settings-logout">${escapeHtml(s.logout)}</button>
+          <button type="submit" class="btn">${escapeHtml(s.done)}</button>
         </div>
       </form>`;
     root.appendChild(this.dialog);
@@ -147,13 +135,14 @@ export class SettingsDialog {
 
 /** `<option>`s for the feed-source select: Home plus each of the user's lists. */
 function feedSourceOptions(current: FeedSource, lists: MastodonList[]): string {
+  const s = getStrings().settings;
   const selectedListId = current.kind === "list" ? current.listId : null;
   const homeSelected = current.kind === "home" ? " selected" : "";
-  const options = [`<option value="home"${homeSelected}>Home timeline</option>`];
+  const options = [`<option value="home"${homeSelected}>${escapeHtml(s.homeOption)}</option>`];
   for (const list of lists) {
     const selected = list.id === selectedListId ? " selected" : "";
     options.push(
-      `<option value="list:${escapeHtml(list.id)}"${selected}>List: ${escapeHtml(list.title)}</option>`,
+      `<option value="list:${escapeHtml(list.id)}"${selected}>${escapeHtml(format(s.listOption, { title: list.title }))}</option>`,
     );
   }
   return options.join("");

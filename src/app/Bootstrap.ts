@@ -5,10 +5,7 @@ import { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageBackend } from "../platform/storage/StorageBackend.js";
 import { DevIndexedDBBackend } from "../platform/storage/DevIndexedDBBackend.js";
 import { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { DEFAULT_DISCOVERY_KNOBS } from "../config/settings.js";
-
-const USER_AGENT =
-  "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)";
+import { getConfig } from "../config/Config.js";
 
 export interface Platform {
   net: NetFacade;
@@ -22,10 +19,11 @@ export interface Platform {
  * nowhere else — that is what keeps the app portable by construction.
  */
 export function bootstrapPlatform(): Platform {
+  const { app, discovery } = getConfig();
   const storage = new StorageFacade(selectStorageBackend());
   const net = new NetFacade(selectNetBackend(), storage, {
-    concurrency: DEFAULT_DISCOVERY_KNOBS.concurrency,
-    userAgent: USER_AGENT,
+    concurrency: discovery.concurrency,
+    userAgent: app.userAgent,
   });
   return { net, storage };
 }

@@ -1,0 +1,109 @@
+{
+  "app": {
+    "userAgent": "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)"
+  },
+  "auth": {
+    "scopes": "read read:statuses read:accounts read:follows",
+    "appName": "Fedi News Dashboard",
+    "appWebsite": "https://github.com/blauertee/fedi-news-dashboard"
+  },
+  "mastodon": {
+    "timelinePageLimit": 40
+  },
+  "pipeline": {
+    "timelineSource": {
+      "maxPages": 10
+    },
+    "contentFilter": {
+      "videoHosts": ["youtube.com", "youtu.be", "peertube", "vimeo.com"]
+    },
+    "metadataEnricher": {
+      "fetchTimeoutMs": 8000,
+      "mentionCap": 5,
+      "articleLdTypes": [
+        "Article",
+        "NewsArticle",
+        "ReportageNewsArticle",
+        "OpinionNewsArticle",
+        "ReviewNewsArticle",
+        "AnalysisNewsArticle",
+        "BackgroundNewsArticle",
+        "BlogPosting",
+        "LiveBlogPosting"
+      ],
+      "videoLdTypes": ["VideoObject"],
+      "nonTopicTypes": [
+        "Organization",
+        "WebSite",
+        "WebPage",
+        "CollectionPage",
+        "ImageObject",
+        "BreadcrumbList",
+        "ListItem"
+      ],
+      "collectionTypes": ["CollectionPage", "WebPage"],
+      "homeLabels": [
+        "home",
+        "homepage",
+        "home page",
+        "start",
+        "startseite",
+        "index",
+        "accueil",
+        "inicio",
+        "início"
+      ],
+      "noisePrefixPattern": "^(editor|author|byline|id|uid|tag)\\s*:"
+    }
+  },
+  "ranking": {
+    "K_BOOST": 2,
+    "W_POP": 1,
+    "W_TOPIC": 1,
+    "BASELINE_MODE": "zscore",
+    "MIN_SAMPLE": 8
+  },
+  "topics": {
+    "SUBSUMPTION_MIN": 0.8,
+    "MIN_TAG_DF": 3,
+    "ROOT_EMERGENCE_DF": 25
+  },
+  "feed": {
+    "MIN_TIME_WINDOW_MS": 10800000
+  },
+  "progressive": {
+    "FIRST_PAINT_FRACTION": 0.6,
+    "RECONCILE_INTERVAL_MS": 30000,
+    "FIRST_PAINT_TIMEOUT_MS": 12000,
+    "RECONCILE_CAP": 2
+  },
+  "discovery": {
+    "concurrency": 25,
+    "perRequestTimeoutMs": 7000,
+    "rangeBytes": 102400,
+    "negativeCacheTtlMs": 604800000,
+    "wikidataEndpoint": "https://query.wikidata.org/sparql"
+  },
+  "ui": {
+    "tile": {
+      "hotThreshold": 1.5,
+      "warmThreshold": 0.5
+    },
+    "interests": {
+      "priorityMin": -2,
+      "priorityMax": 2,
+      "priorityStep": 0.1
+    },
+    "skeleton": {
+      "placeholderCount": 12
+    }
+  },
+  "logging": {
+    "name": "fedi",
+    "minLevel": 0,
+    "type": "pretty"
+  },
+  "url": {
+    "trackingParams": ["utm_", "fbclid", "gclid"]
+  }
+}

@@ -1,5 +1,6 @@
 import type { FeedSource, MastodonApi } from "../../mastodon/MastodonApi.js";
 import type { MastodonStatus } from "../../domain/models.js";
+import { getConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
 
 const log = createLogger("timeline");
@@ -12,8 +13,6 @@ const log = createLogger("timeline");
  * backfill forever.
  */
 export class TimelineSource {
-  private static readonly MAX_PAGES = 10;
-
   constructor(
     private readonly api: MastodonApi,
     private readonly source: FeedSource,
@@ -25,7 +24,8 @@ export class TimelineSource {
     let newestMs: number | undefined;
     let total = 0;
 
-    for (let page = 0; page < TimelineSource.MAX_PAGES; page++) {
+    const maxPages = getConfig().pipeline.timelineSource.maxPages;
+    for (let page = 0; page < maxPages; page++) {
       const statuses = await this.api.timeline(this.source, { sinceId, maxId });
       if (statuses.length === 0) break;
 

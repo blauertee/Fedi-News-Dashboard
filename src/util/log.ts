@@ -1,4 +1,5 @@
 import { Logger, type ILogObj } from "tslog";
+import { DEFAULT_CONFIG } from "../config/Config.js";
 
 /**
  * App-wide logger. `tslog` is the only third-party runtime dependency; it is
@@ -12,11 +13,15 @@ import { Logger, type ILogObj } from "tslog";
  * timeline flows are being brought up. Dial this up (e.g. 3 = INFO) once 1B is
  * stable. tslog levels: 0 silly · 1 trace · 2 debug · 3 info · 4 warn · 5 error
  * · 6 fatal.
+ *
+ * The logger is created at module load — before `loadConfig` resolves — so it
+ * reads `DEFAULT_CONFIG.logging` (the in-code defaults) rather than the fetched
+ * config. To change logging, edit the `logging` defaults in `config/Config.ts`.
  */
 export const log: Logger<ILogObj> = new Logger<ILogObj>({
-  name: "fedi",
-  minLevel: 0,
-  type: "pretty",
+  name: DEFAULT_CONFIG.logging.name,
+  minLevel: DEFAULT_CONFIG.logging.minLevel,
+  type: DEFAULT_CONFIG.logging.type as "pretty" | "json" | "hidden",
 });
 
 /** A named child logger for a subsystem, e.g. `createLogger("oauth")`. */

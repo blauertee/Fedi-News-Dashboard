@@ -36,9 +36,18 @@ const bundle = async (entry, loader) => {
 const js = await bundle("src/main.ts");
 const css = await bundle("public/styles/main.css");
 
+// A null `file://` origin can't `fetch` config.json / the locale, so inline
+// them as globals the loaders read before falling back to fetch (see
+// config/Config.ts and lang/Strings.ts).
+const config = await readFile(join(root, "public/config.json"), "utf8");
+const strings = await readFile(join(root, "public/lang/en-US.json"), "utf8");
+const prelude =
+  `globalThis.__APP_CONFIG__ = ${config};\n` +
+  `globalThis.__APP_STRINGS__ = ${strings};\n`;
+
 // `</script>` appearing inside the bundled JS would close the inline tag early;
 // the escaped form is equivalent to the parser but never terminates the block.
-const safeJs = js.replaceAll("</script", "<\\/script");
+const safeJs = (prelude + js).replaceAll("</script", "<\\/script");
 
 const template = await readFile(join(root, "public/index.html"), "utf8");
 const html = template

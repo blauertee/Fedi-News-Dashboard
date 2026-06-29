@@ -7,6 +7,9 @@ across targets; everything platform-specific lives behind two seams.**
 ```
 public/                     Static assets served as-is (the dev surface)
   index.html                The shell; loads ./dist/main.js as an ES module
+  config.json               All tunable parameters, grouped by module/class
+  lang/
+    en-US.json              All user-facing strings, grouped by dialog/view
   styles/                   CSS only — one file per concern, composed by main.css
     base.css                Design tokens, reset, typography
     layout.css              App shell (sticky bar + content)
@@ -16,7 +19,7 @@ public/                     Static assets served as-is (the dev surface)
   dist/                     tsc output (git-ignored)
 
 src/                        TypeScript only — compiled to native ES modules
-  main.ts                   Entry point: find #app, start the App
+  main.ts                   Entry: load config + strings, find #app, start the App
   app/
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
     App.ts                  Lifecycle: bootstrap -> auth -> pipeline -> dashboard
@@ -73,10 +76,14 @@ src/                        TypeScript only — compiled to native ES modules
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
   config/
-    settings.ts             Ranking + topic + feed + discovery knobs (defaults)
+    Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
+    settings.ts             Knob type interfaces (values live in config.json)
+  lang/
+    Strings.ts              Strings type + loader for public/lang/<locale>.json
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
+    merge.ts                Deep-merge helper (config + locale layering)
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
   tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
@@ -92,6 +99,22 @@ public/vendor/              Checked-in browser ESM for the no-bundler dev page
    `pipeline` depends on `topics`/`platform`/`domain`;
    `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`;
    `platform` and `domain` depend on nothing else. Nothing depends on `ui`.
+
+## Configuration & strings
+
+Two cross-cutting foundations, loaded once at boot (`main.ts`) before anything is
+constructed, then read synchronously everywhere:
+
+- **`config/Config.ts` + `public/config.json`** — every tunable parameter, keyed
+  by the module/class that owns it. Read via `getConfig()`.
+- **`lang/Strings.ts` + `public/lang/en-US.json`** — every user-facing string,
+  keyed by the dialog/view that owns it. Read via `getStrings()` (`format()` for
+  `{placeholders}`).
+
+These are the one allowed exception to the one-directional layering rule: like
+the logger, any layer may read config/strings. **No new hard-coded parameter or
+string may be added to class logic** — see [`AGENTS.md`](../AGENTS.md) for the
+mandatory procedure.
 
 ## Build & run (Phase 1 dev page)
 

@@ -1,11 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
-import {
-  type FeedKnobs,
-  type ProgressiveKnobs,
-  DEFAULT_FEED_KNOBS,
-  DEFAULT_PROGRESSIVE_KNOBS,
-} from "../config/settings.js";
+import type { FeedKnobs, ProgressiveKnobs } from "../config/settings.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings");
@@ -20,8 +16,8 @@ const FEED_SOURCE_KEY = "feedSource";
  * the same way.
  */
 export class SettingsStore {
-  private feed: FeedKnobs = { ...DEFAULT_FEED_KNOBS };
-  private progressive: ProgressiveKnobs = { ...DEFAULT_PROGRESSIVE_KNOBS };
+  private feed: FeedKnobs = defaultFeedKnobs();
+  private progressive: ProgressiveKnobs = defaultProgressiveKnobs();
   private source: FeedSource = { kind: "home" };
 
   constructor(private readonly storage: StorageFacade) {}
@@ -29,9 +25,9 @@ export class SettingsStore {
   /** Hydrate from PROFILE; call once before reading. */
   async load(): Promise<void> {
     const feed = await this.storage.get<Partial<FeedKnobs>>("PROFILE", FEED_KEY);
-    if (feed) this.feed = { ...DEFAULT_FEED_KNOBS, ...feed };
+    if (feed) this.feed = { ...defaultFeedKnobs(), ...feed };
     const prog = await this.storage.get<Partial<ProgressiveKnobs>>("PROFILE", PROGRESSIVE_KEY);
-    if (prog) this.progressive = { ...DEFAULT_PROGRESSIVE_KNOBS, ...prog };
+    if (prog) this.progressive = { ...defaultProgressiveKnobs(), ...prog };
     const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY);
     if (source && (source.kind === "home" || source.kind === "list")) this.source = source;
     log.debug("settings loaded", {
@@ -80,4 +76,15 @@ export class SettingsStore {
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
     log.info("reconcile interval saved", { ms: clamped });
   }
+}
+
+/** A fresh copy of the feed-knob defaults from config. */
+function defaultFeedKnobs(): FeedKnobs {
+  return { ...getConfig().feed };
+}
+
+/** The user-editable progressive-knob defaults (the persisted subset only). */
+function defaultProgressiveKnobs(): ProgressiveKnobs {
+  const { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS } = getConfig().progressive;
+  return { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS };
 }

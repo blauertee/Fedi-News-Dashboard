@@ -1,0 +1,108 @@
+# AGENTS.md — conventions for contributors (human and AI)
+
+This file is binding for everyone working in this repo. It documents two rules
+that are **mandatory for all future work**. They exist so the app stays
+configurable and localizable by construction — never by going back and clawing
+hard-coded values out of the source again.
+
+## Rule 1 — No hard-coded parameters. Everything goes through `config.json`.
+
+There are **no magic numbers, tunable thresholds, endpoints, caps, timeouts, or
+literal config strings inside class logic.** Every such value lives in
+[`public/config.json`](public/config.json), typed in
+[`src/config/Config.ts`](src/config/Config.ts), and is read at runtime via
+`getConfig()`.
+
+The config is **grouped by module/class** so that, opening either `config.json`
+or `Config.ts`, you can see at a glance which class owns a parameter (e.g.
+`pipeline.metadataEnricher.fetchTimeoutMs`, `ui.tile.hotThreshold`,
+`ranking.K_BOOST`). Keep that hierarchy: a new parameter goes under the slice for
+the class that uses it.
+
+`config.json` is the authoritative source of values; `DEFAULT_CONFIG` in
+`Config.ts` is the in-code fallback (the **default settings parameters**) used
+when the file is missing or a key is absent, so the app always runs.
+
+### Adding a parameter
+
+1. Add the field (with a doc comment) to the right slice of the `AppConfig`
+   interface in `src/config/Config.ts`.
+2. Give it a default in `DEFAULT_CONFIG` in the same file.
+3. Add the **same** value to `public/config.json` under the matching path.
+4. Read it in the owning class via `getConfig().<module>.<field>` — never a
+   literal. Do not re-introduce a module-level `const` for it.
+
+### Reading config
+
+```ts
+import { getConfig } from "../config/Config.js";
+const { fetchTimeoutMs } = getConfig().pipeline.metadataEnricher;
+```
+
+`loadConfig()` runs once at boot (in `src/main.ts`) before anything is
+constructed, so `getConfig()` returns the merged values everywhere. Read config
+at **call time** (inside the method), not at module-load time, so the loaded
+values win.
+
+### Narrow, documented exceptions
+
+- **`util/log.ts`** is created at module load — before `loadConfig` resolves — so
+  it reads `DEFAULT_CONFIG.logging` directly. Change logging via those defaults.
+- **`domain/`** is the bottom layer and depends on nothing; structural domain
+  data that is coupled to types (e.g. `SEED_TOPIC_ROOTS` in
+  `domain/taxonomy.ts`) stays in code, not config.
+- Pure unit conversions (e.g. `HOUR_MS = 60 * 60 * 1000`) are not parameters and
+  stay inline.
+
+## Rule 2 — No hard-coded user-facing strings. Everything goes through `lang/`.
+
+Every string a user can see lives in
+[`public/lang/en-US.json`](public/lang/en-US.json) (the default locale,
+`en-US` — BCP-47 naming), typed in [`src/lang/Strings.ts`](src/lang/Strings.ts),
+and is read at runtime via `getStrings()`.
+
+The strings file is a **hierarchy that mirrors the dialogs / views** that own the
+text: `login.*`, `settings.*`, `interests.*`, `tile.*`, `tileWall.*`, `app.*`.
+A new string goes under the group for the dialog it belongs to.
+
+The JSON is the **single source of truth** for prose — there is no in-code copy.
+Other locales are added as `public/lang/<bcp-47>.json` next to `en-US.json`;
+missing keys fall back to `en-US`.
+
+### Adding a string
+
+1. Add the key (with a `// placeholder` note if it has `{tokens}`) to the right
+   group of the `Strings` interface in `src/lang/Strings.ts`.
+2. Add the text to the matching group in `public/lang/en-US.json`.
+3. Render it via `getStrings()` (and `format()` for placeholders) — never a
+   literal. **Escape it** with `escapeHtml()` when interpolating into
+   `innerHTML`.
+
+### Reading strings
+
+```ts
+import { getStrings, format } from "../lang/Strings.js";
+const s = getStrings().settings;
+el.textContent = s.title;
+status.textContent = format(getStrings().login.connecting, { instance });
+```
+
+Placeholders are `{name}` tokens filled by `format(template, params)`.
+
+`loadStrings()` runs once at boot (in `src/main.ts`) before any view renders;
+`getStrings()` throws if called before that, which never happens in normal flow.
+
+### Out of scope (for now)
+
+Static text in `public/index.html` is populated from the locale at runtime via
+ids (see `App.applyShellStrings`). Keep that pattern: if you add shell chrome,
+give it an id and fill it from `getStrings().app`, don't hard-code the label.
+
+## Cross-target note
+
+The app ships as a dev page, a bundled extension/Android build, and a single
+`file://` HTML (`npm run standalone`). The `file://` build can't `fetch`, so
+`scripts/build-standalone.mjs` inlines `config.json` and `en-US.json` as
+`globalThis.__APP_CONFIG__` / `globalThis.__APP_STRINGS__`, which the loaders
+read first. If you add a config/lang file that must reach the standalone build,
+wire it into that script too.

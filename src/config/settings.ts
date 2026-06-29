@@ -1,7 +1,11 @@
 /**
- * Ranking + topic + discovery knobs. Ranking and topic knobs are part of the
- * portable PROFILE tier (export/import); discovery knobs are operational
- * defaults.
+ * Type definitions for the tunable knobs. The *values* live in `config.json`
+ * (loaded at boot) with in-code fallbacks in `config/Config.ts`; this module
+ * only owns the shapes so the rest of the app has stable types to import.
+ *
+ * Ranking and topic knobs are part of the portable PROFILE tier (export/import);
+ * discovery knobs are operational defaults. See `config/Config.ts` and the
+ * project `AGENTS.md` for how to add a new parameter.
  */
 
 export type BaselineMode = "mean_ratio" | "zscore";
@@ -18,14 +22,6 @@ export interface RankingKnobs {
   MIN_SAMPLE: number;
 }
 
-export const DEFAULT_RANKING_KNOBS: RankingKnobs = {
-  K_BOOST: 2,
-  W_POP: 1,
-  W_TOPIC: 1,
-  BASELINE_MODE: "zscore",
-  MIN_SAMPLE: 8,
-};
-
 export interface TopicKnobs {
   /** Min P(parent|child) for a subsumption edge in the topic tree. */
   SUBSUMPTION_MIN: number;
@@ -34,12 +30,6 @@ export interface TopicKnobs {
   /** Min df for an unsubsumed tag to stand as its own emergent root. */
   ROOT_EMERGENCE_DF: number;
 }
-
-export const DEFAULT_TOPIC_KNOBS: TopicKnobs = {
-  SUBSUMPTION_MIN: 0.8,
-  MIN_TAG_DF: 3,
-  ROOT_EMERGENCE_DF: 25,
-};
 
 export interface FeedKnobs {
   /**
@@ -50,27 +40,12 @@ export interface FeedKnobs {
   MIN_TIME_WINDOW_MS: number;
 }
 
-export const DEFAULT_FEED_KNOBS: FeedKnobs = {
-  MIN_TIME_WINDOW_MS: 3 * 60 * 60 * 1000, // 3 hours
-};
-
 export interface ProgressiveKnobs {
   /** Paint the wall once this fraction (0–1) of candidates have settled. */
   FIRST_PAINT_FRACTION: number;
   /** How often the wall nudges tiles toward ranked order, in ms. */
   RECONCILE_INTERVAL_MS: number;
 }
-
-export const DEFAULT_PROGRESSIVE_KNOBS: ProgressiveKnobs = {
-  FIRST_PAINT_FRACTION: 0.6,
-  RECONCILE_INTERVAL_MS: 30_000,
-};
-
-/** First paint falls back to this even if the fraction isn't reached yet. */
-export const FIRST_PAINT_TIMEOUT_MS = 12_000;
-
-/** Tiles repositioned per reconcile tick (keeps motion calm). */
-export const RECONCILE_CAP = 2;
 
 export interface DiscoveryKnobs {
   /** Bounded concurrency for the rel="me" homepage sweep. */
@@ -81,10 +56,3 @@ export interface DiscoveryKnobs {
   /** TTL for caching "this domain has no fediverse handle". */
   negativeCacheTtlMs: number;
 }
-
-export const DEFAULT_DISCOVERY_KNOBS: DiscoveryKnobs = {
-  concurrency: 25,
-  perRequestTimeoutMs: 7000,
-  rangeBytes: 100 * 1024,
-  negativeCacheTtlMs: 7 * 24 * 60 * 60 * 1000,
-};

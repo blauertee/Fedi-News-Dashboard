@@ -1,8 +1,45 @@
 import type { NetFacade } from "../../platform/net/NetFacade.js";
 import type { ContentKind } from "../../domain/models.js";
+import { getConfig, type AppConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
 
 const log = createLogger("enrich");
+
+/**
+ * The enricher's tunables (JSON-LD type vocabularies, caps, noise pattern) come
+ * from `config.json`. The raw config is string lists; we derive `Set`s and a
+ * compiled `RegExp` once per config object and memoize them, since `parse` runs
+ * per page and the lookups are hot.
+ */
+type EnricherConfig = {
+  articleTypes: Set<string>;
+  videoTypes: Set<string>;
+  nonTopicTypes: Set<string>;
+  collectionTypes: Set<string>;
+  homeLabels: Set<string>;
+  noise: RegExp;
+  mentionCap: number;
+};
+
+let cachedSource: AppConfig["pipeline"]["metadataEnricher"] | null = null;
+let cached: EnricherConfig | null = null;
+
+function enricherConfig(): EnricherConfig {
+  const src = getConfig().pipeline.metadataEnricher;
+  if (src !== cachedSource || !cached) {
+    cachedSource = src;
+    cached = {
+      articleTypes: new Set(src.articleLdTypes),
+      videoTypes: new Set(src.videoLdTypes),
+      nonTopicTypes: new Set(src.nonTopicTypes),
+      collectionTypes: new Set(src.collectionTypes),
+      homeLabels: new Set(src.homeLabels),
+      noise: new RegExp(src.noisePrefixPattern, "i"),
+      mentionCap: src.mentionCap,
+    };
+  }
+  return cached;
+}
 
 export interface PageMetadata {
   title?: string;
@@ -27,48 +64,6 @@ export interface PageMetadata {
 
 type LdNode = Record<string, unknown>;
 
-/** JSON-LD @types that confirm an article. */
-const ARTICLE_LD_TYPES = new Set([
-  "Article",
-  "NewsArticle",
-  "ReportageNewsArticle",
-  "OpinionNewsArticle",
-  "ReviewNewsArticle",
-  "AnalysisNewsArticle",
-  "BackgroundNewsArticle",
-  "BlogPosting",
-  "LiveBlogPosting",
-]);
-
-/** Node @types that are page/plumbing, never a topic when seen in about/mentions. */
-const NON_TOPIC_TYPES = new Set([
-  "Organization",
-  "WebSite",
-  "WebPage",
-  "CollectionPage",
-  "ImageObject",
-  "BreadcrumbList",
-  "ListItem",
-]);
-
-/** Breadcrumb root labels across the languages we expect. */
-const HOME_LABELS = new Set([
-  "home",
-  "homepage",
-  "home page",
-  "start",
-  "startseite",
-  "index",
-  "accueil",
-  "inicio",
-  "início",
-]);
-
-/** Parse.ly-style keyword codes that aren't topics. */
-const NOISE_PREFIX = /^(editor|author|byline|id|uid|tag)\s*:/i;
-
-const MENTION_CAP = 5;
-
 /**
  * Pipeline stage 4. Reverse-fetches the linked page and harvests topical
  * structured data, richest-wins: JSON-LD (deep-traversed, `@id`-resolved) >
@@ -81,7 +76,11 @@ export class MetadataEnricher {
 
   async enrich(url: string): Promise<PageMetadata> {
     log.debug("enriching", { url });
-    const res = await this.net.request({ url, responseType: "text", timeoutMs: 8000 });
+    const res = await this.net.request({
+      url,
+      responseType: "text",
+      timeoutMs: getConfig().pipeline.metadataEnricher.fetchTimeoutMs,
+    });
     if (!res.ok) throw new Error(`enrich fetch failed: HTTP ${res.status}`);
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     const meta = parse(doc);
@@ -91,6 +90,7 @@ export class MetadataEnricher {
 }
 
 function parse(doc: Document): PageMetadata {
+  const E = enricherConfig();
   const out: PageMetadata = { tags: [], contentKind: null };
   const tags = new Set<string>();
   const add = (s: string | undefined | null): void => {
@@ -101,7 +101,7 @@ function parse(doc: Document): PageMetadata {
 
   // --- JSON-LD: pool every node from every block, resolve @id references. ---
   const { nodes, index } = collectLdNodes(doc);
-  const primary = nodes.find((n) => hasType(n, ARTICLE_LD_TYPES)) ?? nodes.find((n) => hasType(n, VIDEO_TYPES));
+  const primary = nodes.find((n) => hasType(n, E.articleTypes)) ?? nodes.find((n) => hasType(n, E.videoTypes));
 
   if (primary) {
     out.title ??= asString(primary["headline"] ?? primary["name"]);
@@ -113,10 +113,10 @@ function parse(doc: Document): PageMetadata {
     addAll(sections);
     addAll(keywordTokens(primary["keywords"]));
     addAll(entityNames(primary["about"], index));
-    addAll(entityNames(primary["mentions"], index).slice(0, MENTION_CAP));
+    addAll(entityNames(primary["mentions"], index).slice(0, E.mentionCap));
 
     const part = resolveNode(primary["isPartOf"] ?? primary["mainEntityOfPage"], index);
-    const partName = part && hasType(part, COLLECTION_TYPES) ? asString(part["name"]) : undefined;
+    const partName = part && hasType(part, E.collectionTypes) ? asString(part["name"]) : undefined;
     if (partName) {
       out.section ??= partName;
       add(partName);
@@ -144,16 +144,13 @@ function parse(doc: Document): PageMetadata {
     add(el.content);
   }
   add(metaName(doc, "parsely-section"));
-  addAll(commaSplit(metaName(doc, "parsely-tags")).filter((t) => !NOISE_PREFIX.test(t)));
+  addAll(commaSplit(metaName(doc, "parsely-tags")).filter((t) => !E.noise.test(t)));
   addAll(commaSplit(metaName(doc, "news_keywords")));
   addAll(commaSplit(metaName(doc, "keywords")));
 
   out.tags = [...tags];
   return out;
 }
-
-const VIDEO_TYPES = new Set(["VideoObject"]);
-const COLLECTION_TYPES = new Set(["CollectionPage", "WebPage"]);
 
 /** Parse every ld+json block, deep-collect all object nodes, index by @id. */
 function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, LdNode> } {
@@ -199,8 +196,9 @@ function resolveNode(ref: unknown, index: Map<string, LdNode>): LdNode | undefin
 }
 
 function poolKind(nodes: LdNode[]): ContentKind | undefined {
-  if (nodes.some((n) => hasType(n, ARTICLE_LD_TYPES))) return "article";
-  if (nodes.some((n) => hasType(n, VIDEO_TYPES))) return "video";
+  const E = enricherConfig();
+  if (nodes.some((n) => hasType(n, E.articleTypes))) return "article";
+  if (nodes.some((n) => hasType(n, E.videoTypes))) return "video";
   return undefined;
 }
 
@@ -210,6 +208,7 @@ function breadcrumbTrail(
   primary: LdNode | undefined,
   headline: string | undefined,
 ): string[] {
+  const E = enricherConfig();
   let bc = primary ? resolveNode(primary["breadcrumb"], index) : undefined;
   if (!bc || !ldTypes(bc).includes("BreadcrumbList")) {
     bc = nodes.find((n) => ldTypes(n).includes("BreadcrumbList"));
@@ -231,7 +230,7 @@ function breadcrumbTrail(
 
   let start = 0;
   const first = crumbs[0]!;
-  if (isRootUrl(first.url) || HOME_LABELS.has(first.name.toLowerCase())) start = 1;
+  if (isRootUrl(first.url) || E.homeLabels.has(first.name.toLowerCase())) start = 1;
 
   let end = crumbs.length;
   const last = crumbs[end - 1]!;
@@ -268,10 +267,11 @@ function namesMatch(a: string | undefined, b: string | undefined): boolean {
 /** Keyword field -> tokens. Handles string / array / DefinedTerm objects, the
  *  comma + colon conventions, and drops Parse.ly editor codes. */
 function keywordTokens(v: unknown): string[] {
+  const E = enricherConfig();
   const out: string[] = [];
   for (const raw of ldStrings(v)) {
     for (const token of commaSplit(raw)) {
-      if (NOISE_PREFIX.test(token)) continue;
+      if (E.noise.test(token)) continue;
       if (token.includes(":")) {
         for (const seg of token.split(":")) {
           const s = seg.trim();
@@ -287,6 +287,7 @@ function keywordTokens(v: unknown): string[] {
 
 /** about/mentions -> entity names; skip page/plumbing types, resolve stubs. */
 function entityNames(v: unknown, index: Map<string, LdNode>): string[] {
+  const E = enricherConfig();
   const out: string[] = [];
   const visit = (x: unknown): void => {
     if (Array.isArray(x)) {
@@ -299,7 +300,7 @@ function entityNames(v: unknown, index: Map<string, LdNode>): string[] {
     }
     if (x && typeof x === "object") {
       const node = resolveNode(x, index) ?? (x as LdNode);
-      if (ldTypes(node).some((t) => NON_TOPIC_TYPES.has(t))) return;
+      if (ldTypes(node).some((t) => E.nonTopicTypes.has(t))) return;
       const name = asString(node["name"]);
       if (name) out.push(name);
     }

@@ -1,5 +1,7 @@
 import type { NewsItem } from "../domain/models.js";
 import { Tile } from "./Tile.js";
+import { getStrings, format } from "../lang/Strings.js";
+import { escapeHtml } from "../util/url.js";
 
 /**
  * The CSS-grid tile wall. The Dashboard gates the first paint, then appends
@@ -14,7 +16,8 @@ export class TileWall {
 
   /** Loading state with progress, shown until the first batch is painted. */
   showLoading(done: number, total: number): void {
-    const label = total > 0 ? `Loading your feed… ${done}/${total}` : "Loading your feed…";
+    const s = getStrings().tileWall;
+    const label = total > 0 ? format(s.loadingProgress, { done, total }) : s.loading;
     this.container.innerHTML = `
       <div class="loading">
         <div class="loading__spinner" aria-hidden="true"></div>
@@ -24,8 +27,7 @@ export class TileWall {
 
   /** Replace the wall with an empty-state message (no matching items). */
   showEmpty(): void {
-    this.container.innerHTML =
-      '<p class="tile-wall__empty">No news articles or videos in your timeline yet.</p>';
+    this.container.innerHTML = `<p class="tile-wall__empty">${escapeHtml(getStrings().tileWall.empty)}</p>`;
   }
 
   /** Paint the first sorted batch, replacing the loading state. */

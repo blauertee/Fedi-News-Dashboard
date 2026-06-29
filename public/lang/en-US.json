@@ -1,0 +1,61 @@
+{
+  "app": {
+    "documentTitle": "Fedi News Dashboard",
+    "headerTitle": "Fedi News",
+    "discover": "Discover",
+    "interests": "Interests",
+    "settings": "Settings",
+    "timelineErrorTitle": "Couldn't load your timeline"
+  },
+  "login": {
+    "title": "Connect your Fediverse account",
+    "hint": "Enter your instance domain. You'll be sent there to authorize, then returned here.",
+    "instancePlaceholder": "mastodon.social",
+    "instanceAriaLabel": "Instance domain",
+    "submit": "Log in",
+    "missingInstance": "Please enter an instance domain.",
+    "connecting": "Connecting to {instance}…"
+  },
+  "settings": {
+    "title": "Settings",
+    "feedSourceLabel": "Feed source",
+    "feedSourceHint": "Read your whole home timeline, or revolve the dashboard around a single Mastodon list. Applies on the next refresh.",
+    "homeOption": "Home timeline",
+    "listOption": "List: {title}",
+    "minCoverageLabel": "Minimum timeline coverage (hours)",
+    "minCoverageHint": "Load enough of your timeline that the tiles span at least this many hours. Applies on the next refresh.",
+    "advanced": "Advanced",
+    "firstPaintLabel": "First-paint threshold (%)",
+    "firstPaintTitle": "Show the wall once this share of posts have finished loading, instead of waiting for the slowest.",
+    "firstPaintHint": "Show the wall once this share of posts have finished loading, instead of waiting for the slowest fetch.",
+    "reconcileLabel": "Auto-ordering interval (seconds)",
+    "reconcileTitle": "How often the wall nudges a few tiles toward their ranked position once scoring is on.",
+    "reconcileHint": "How often the wall nudges a few tiles toward their ranked position (active once scoring is on).",
+    "logout": "Log out",
+    "done": "Done"
+  },
+  "interests": {
+    "title": "Topic interests",
+    "hint": "Pick a topic to raise or lower how strongly it steers your feed. Niche topics count relative to their parent, so boosting a child shows through even if the parent is lukewarm.",
+    "empty": "No topics learned yet — load your feed first, then come back.",
+    "editorEmpty": "Select a topic above to set its priority.",
+    "done": "Done",
+    "lineageRelative": "Relative to {parent}",
+    "lineageTopLevel": "Top-level category",
+    "lineageStandalone": "Standalone topic",
+    "sliderDown": "Down",
+    "sliderUp": "Up",
+    "dfTitle": "Seen on {count} item(s)"
+  },
+  "tile": {
+    "untagged": "untagged",
+    "untaggedTitle": "No topics yet",
+    "viewPost": "View Fediverse post",
+    "popularityTitle": "Popularity {sign}{value}σ vs this outlet's baseline"
+  },
+  "tileWall": {
+    "loading": "Loading your feed…",
+    "loadingProgress": "Loading your feed… {done}/{total}",
+    "empty": "No news articles or videos in your timeline yet."
+  }
+}

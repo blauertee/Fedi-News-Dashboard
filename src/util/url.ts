@@ -1,10 +1,13 @@
+import { getConfig } from "../config/Config.js";
+
 /** Normalize a URL for dedup: drop hash, common tracking params, trailing slash. */
 export function canonicalUrl(raw: string): string {
   try {
     const url = new URL(raw);
     url.hash = "";
+    const tracking = getConfig().url.trackingParams;
     for (const param of [...url.searchParams.keys()]) {
-      if (param.startsWith("utm_") || param === "fbclid" || param === "gclid") {
+      if (tracking.some((p) => (p.endsWith("_") ? param.startsWith(p) : param === p))) {
         url.searchParams.delete(param);
       }
     }

@@ -5,6 +5,7 @@ import type {
   MediaAttachment,
   PreviewCard,
 } from "../domain/models.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("mastodon");
@@ -64,7 +65,9 @@ export class MastodonApi {
       source.kind === "list"
         ? `/api/v1/timelines/list/${source.listId}`
         : "/api/v1/timelines/home";
-    const params = new URLSearchParams({ limit: "40" });
+    const params = new URLSearchParams({
+      limit: String(getConfig().mastodon.timelinePageLimit),
+    });
     if (opts.sinceId) params.set("since_id", opts.sinceId);
     if (opts.maxId) params.set("max_id", opts.maxId);
 

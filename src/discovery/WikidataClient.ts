@@ -1,4 +1,5 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
+import { getConfig } from "../config/Config.js";
 
 export interface NewsDomain {
   outletLabel: string;
@@ -11,14 +12,12 @@ export interface NewsDomain {
  * language(s). Cheap (~one request); keep the query lean for the ~60s timeout.
  */
 export class WikidataClient {
-  private static readonly ENDPOINT = "https://query.wikidata.org/sparql";
-
   constructor(private readonly net: NetFacade) {}
 
   /** `languageQids` e.g. ["Q188"] (de), ["Q1860"] (en). */
   async newsDomains(_languageQids: string[]): Promise<NewsDomain[]> {
     void this.net;
-    void WikidataClient.ENDPOINT;
+    void getConfig().discovery.wikidataEndpoint;
     throw new Error("WikidataClient.newsDomains not implemented (Phase 1F)");
   }
 
