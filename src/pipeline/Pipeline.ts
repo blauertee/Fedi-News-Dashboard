@@ -8,7 +8,8 @@ import type { Ranker } from "./stages/Ranker.js";
 import type { OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
-import { domainOf } from "../util/url.js";
+import { domainOf, textFromHtml, truncate } from "../util/url.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug } from "../util/debug.js";
 
@@ -55,6 +56,7 @@ export class Pipeline {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
     const candidates: { item: NewsItem; hashtags: string[] }[] = [];
+    const maxDesc = getConfig().ui.tile.descriptionMaxChars;
     let seen = 0;
 
     for await (const status of source.fetch(sinceId)) {
@@ -80,7 +82,8 @@ export class Pipeline {
           postUrl: status.url,
           kind,
           title: card?.title?.trim() || domainOf(url),
-          description: card?.description ?? "",
+          // OG description (the card) wins; otherwise fall back to the post text.
+          description: card?.description?.trim() || truncate(textFromHtml(status.content), maxDesc),
           imageUrl: card?.image ?? null,
           outletDomain: domainOf(url),
           // Hashtags give instant topics; page tags merge in after enrichment.

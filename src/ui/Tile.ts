@@ -22,7 +22,8 @@ export class Tile {
   }
 
   private render(): void {
-    const { title, outletDomain, topics, imageUrl, kind, postUrl, popularity } = this.item;
+    const { title, description, outletDomain, topics, imageUrl, kind, postUrl, popularity } =
+      this.item;
     const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
     const s = getStrings().tile;
     const untagged = topics.length === 0;
@@ -33,12 +34,16 @@ export class Tile {
     const postLink = postUrl
       ? `<a class="tile__post" href="${encodeURI(postUrl)}" target="_blank" rel="noopener">${escapeHtml(s.viewPost)} &#8599;</a>`
       : "";
+    const desc = description.trim()
+      ? `<p class="tile__desc">${escapeHtml(description.trim())}</p>`
+      : "";
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
         ${popularityBadge(popularity)}
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
       </div>
       <h3 class="tile__title">${escapeHtml(title)}</h3>
+      ${desc}
       <div class="tile__meta">
         <span class="tile__outlet">${escapeHtml(outletDomain)}</span>
         ${topicChips}

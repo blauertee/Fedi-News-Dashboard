@@ -87,7 +87,8 @@
   "ui": {
     "tile": {
       "hotThreshold": 1.5,
-      "warmThreshold": 0.5
+      "warmThreshold": 0.5,
+      "descriptionMaxChars": 280
     },
     "interests": {
       "priorityMin": -2,

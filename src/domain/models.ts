@@ -23,6 +23,9 @@ export interface MastodonStatus {
   favouritesCount: number;
   reblogsCount: number;
   card: PreviewCard | null;
+  /** The post body as HTML (used as a description fallback when the linked
+   *  page exposes no structured/OG description). */
+  content: string;
   /** Hashtag names on the post (without the leading `#`). */
   hashtags: string[];
   /** Set when the status is an Announce (boost); the resolved original. */

@@ -144,6 +144,7 @@ interface RawStatus {
   uri: string;
   url: string | null;
   created_at: string;
+  content: string;
   favourites_count: number;
   reblogs_count: number;
   card: RawCard | null;
@@ -184,6 +185,7 @@ function mapStatus(s: RawStatus): MastodonStatus {
     uri: s.uri,
     url: s.url,
     createdAt: s.created_at,
+    content: s.content ?? "",
     favouritesCount: s.favourites_count,
     reblogsCount: s.reblogs_count,
     card: s.card ? mapCard(s.card) : null,

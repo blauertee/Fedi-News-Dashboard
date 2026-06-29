@@ -28,6 +28,26 @@ export function domainOf(raw: string): string {
   }
 }
 
+/** Plain, whitespace-collapsed text from an HTML fragment (e.g. a post body). */
+export function textFromHtml(html: string): string {
+  if (!html) return "";
+  let text: string;
+  try {
+    text = new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
+  } catch {
+    text = html.replace(/<[^>]*>/g, " ");
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** Truncate to `max` chars on a word boundary, adding an ellipsis if cut. */
+export function truncate(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
+}
+
 /** Escape text for safe interpolation into innerHTML. */
 export function escapeHtml(s: string): string {
   return s

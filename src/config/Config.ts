@@ -100,6 +100,8 @@ export interface AppConfig {
       hotThreshold: number;
       /** popularity z-score at/above which a tile reads as "warm". */
       warmThreshold: number;
+      /** Max length of the hover description (longer text is truncated). */
+      descriptionMaxChars: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -217,6 +219,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     tile: {
       hotThreshold: 1.5,
       warmThreshold: 0.5,
+      descriptionMaxChars: 280,
     },
     interests: {
       priorityMin: -2,
