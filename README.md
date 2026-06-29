@@ -50,6 +50,49 @@ lowered, also just runs as a static dev page.
 
 ---
 
+## Configuration & localization
+
+Two boot-time foundations keep the app tunable and translatable **by
+construction** — no magic numbers or user-facing prose are baked into class logic.
+Both are loaded once at startup (`src/main.ts`) before anything is constructed,
+then read synchronously everywhere.
+
+**All parameters live in [`public/config.json`](public/config.json).** Every
+tunable value — thresholds, caps, timeouts, concurrency, endpoints, the OAuth
+scopes, the ranking/topic knobs — is there, **grouped by the module/class that
+owns it**, so opening the file reads as a map of the codebase:
+
+```jsonc
+{
+  "ranking":   { "K_BOOST": 2, "W_POP": 1, "W_TOPIC": 1, "MIN_SAMPLE": 8 },
+  "pipeline":  { "metadataEnricher": { "fetchTimeoutMs": 8000, "mentionCap": 5 } },
+  "ui":        { "tile": { "hotThreshold": 1.5, "warmThreshold": 0.5 } },
+  "discovery": { "concurrency": 25, "wikidataEndpoint": "https://query.wikidata.org/sparql" }
+}
+```
+
+`src/config/Config.ts` defines the typed `AppConfig` and a `DEFAULT_CONFIG` of
+**default settings parameters** — the in-code fallback used when the file is
+missing or a key is absent, so the app always runs. `config.json` is merged over
+those defaults; classes read values via `getConfig()`.
+
+**All strings live in [`public/lang/en-US.json`](public/lang/en-US.json)** (the
+default locale; BCP-47 naming). The JSON hierarchy mirrors the **dialogs/views**
+that own the text (`login.*`, `settings.*`, `interests.*`, `tile.*`,
+`tileWall.*`, `app.*`). `src/lang/Strings.ts` types them and exposes
+`getStrings()` plus `format()` for `{placeholder}` tokens. The JSON is the single
+source of truth; add a locale by dropping `public/lang/<bcp-47>.json` next to
+`en-US.json` and missing keys fall back to `en-US`.
+
+The standalone `file://` build can't `fetch`, so `npm run standalone` inlines both
+files as globals the loaders read first.
+
+> **Adding a parameter or string is a fixed procedure** (extend the type, add the
+> default/value, read via `getConfig()`/`getStrings()` — never a literal). It is
+> **mandatory for all future work** and documented in [`AGENTS.md`](AGENTS.md).
+
+---
+
 ## OAuth-first account model
 
 There is no global "Fediverse login" — auth is per **instance**:
