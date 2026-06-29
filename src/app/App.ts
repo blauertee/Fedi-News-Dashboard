@@ -24,6 +24,7 @@ import { getStrings, format } from "../lang/Strings.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
+import { debug, isDebugEnabled } from "../util/debug.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -39,6 +40,8 @@ export class App {
   private readonly settings: SettingsStore;
   /** Shared between the pipeline (writes the tree) and the Interests panel. */
   private readonly topicStore: TopicStore;
+  /** Set once a run starts; read by the dev debug hook. */
+  private dashboard?: Dashboard;
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
@@ -50,6 +53,7 @@ export class App {
   async start(): Promise<void> {
     log.info("app starting");
     this.applyShellStrings();
+    this.installDebug();
     const redirectUri = this.redirectUri();
 
     // OAuth redirect return: exchange the `?code` for a token, then clean the URL.
@@ -81,6 +85,18 @@ export class App {
    */
   private redirectUri(): string {
     return `${location.origin}/`;
+  }
+
+  /** Dev only: expose core services + live samples on window.__fedi. */
+  private installDebug(): void {
+    if (!isDebugEnabled()) return;
+    debug.installWindowHook({
+      storage: this.platform.storage,
+      auth: this.auth,
+      settings: this.settings,
+      topicStore: this.topicStore,
+      items: () => this.dashboard?.currentItems,
+    });
   }
 
   /** Fill the static shell (document title, header, buttons) from the locale. */
@@ -151,6 +167,7 @@ export class App {
       reconcileMs: prog.RECONCILE_INTERVAL_MS,
       timeoutMs: getConfig().progressive.FIRST_PAINT_TIMEOUT_MS,
     });
+    this.dashboard = dashboard;
     try {
       await dashboard.start();
     } catch (err) {

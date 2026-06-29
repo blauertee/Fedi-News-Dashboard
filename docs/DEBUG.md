@@ -1,0 +1,87 @@
+# Debugging with real data
+
+A tiny, dependency-free CLI (`scripts/debug.mjs`, `npm run debug`) lets you see
+**live data from a running, logged-in dashboard** in the terminal — real
+statuses, preview cards, harvested metadata tags, pruned candidates, final
+ranked items, the learned topic tree, storage tiers, and the log stream. Use it
+to tune topics/ranking against real feeds.
+
+## How it works
+
+The app installs a **dev-only** hook, `window.__fedi`, when served from
+`localhost` (or with `?debug=1`). It's defined in `src/util/debug.ts` and is
+**inert on the extension and standalone `file://` builds** — it never ships. The
+CLI builds the app, serves `public/`, launches your Chrome/Chromium with remote
+debugging, and reads that hook over the Chrome DevTools Protocol (via Node's
+built-in `WebSocket`). No npm dependencies are added.
+
+## One-time setup: get a token
+
+The app normally logs in via OAuth in the browser. For headless inspection,
+seed a **personal access token** instead:
+
+1. On your instance: **Preferences → Development → New application**.
+2. Scope **`read`** is enough. Create it and copy the **access token**.
+3. Either pass it per-command, set env vars, or drop a gitignored
+   `.debug-session.json` at the repo root:
+
+   ```json
+   { "instance": "mastodon.social", "token": "YOUR_READ_TOKEN" }
+   ```
+
+The token is stored only in the local browser profile (`.debug-profile/`, also
+gitignored). Storage dumps redact it by default.
+
+## Usage
+
+```bash
+npm run debug -- <command> [options]
+# or: node scripts/debug.mjs <command> [options]
+```
+
+| Command | What it does |
+| --- | --- |
+| `login --instance <d> --token <t>` | Seed a session so the app runs logged in (reads `.debug-session.json` / `FEDI_INSTANCE` / `FEDI_TOKEN` if omitted) |
+| `logout` | Wipe the SECRET/CACHE session |
+| `open` | Launch a headed browser and stream logs live until Ctrl-C |
+| `logs [--follow]` | Print (or follow) the log buffer |
+| `items [n]` | Print the current ranked `NewsItem`s (default 10) |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item` |
+| `tree` | Print the learned topic tree |
+| `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
+| `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
+
+### Examples
+
+```bash
+# Log in once (persists in the browser profile)
+npm run debug -- login --instance mastodon.social --token YOUR_READ_TOKEN
+
+# See the harvested metadata tags feeding the topic normalizer
+npm run debug -- samples meta 5
+
+# Inspect final ranked items and the derived topic tree
+npm run debug -- items 20
+npm run debug -- tree
+
+# Watch the pipeline run live
+npm run debug -- open
+```
+
+## Environment knobs
+
+| Var | Default | Purpose |
+| --- | --- | --- |
+| `CHROME_BIN` | auto-detect | Path to Chrome/Chromium if not found automatically |
+| `FEDI_PORT` | `8080` | Static server port (reused if already serving) |
+| `FEDI_CDP_PORT` | `9222` | Chrome remote-debugging port |
+| `FEDI_HEADLESS` | _(unset)_ | Force headless for `open` |
+| `FEDI_NO_SANDBOX` | _(unset)_ | Add `--no-sandbox` (auto-enabled when running as root) |
+
+## Adding new sample channels
+
+Real-world samples are captured by `debug.sample("<channel>", value)` calls in
+the pipeline (see `src/pipeline/Pipeline.ts`). The call is a no-op unless the
+debug surface is enabled. When you add a pipeline stage worth inspecting, add a
+`debug.sample(...)` tap and document the channel here. Per `AGENTS.md`, debug
+code must never change production behaviour.

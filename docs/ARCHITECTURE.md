@@ -84,6 +84,11 @@ src/                        TypeScript only — compiled to native ES modules
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
     merge.ts                Deep-merge helper (config + locale layering)
+    debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
+
+scripts/
+  build-standalone.mjs      Bundle to one portable file:// HTML
+  debug.mjs                 Dependency-free CLI to inspect a running page over CDP
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
   tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
@@ -115,6 +120,17 @@ These are the one allowed exception to the one-directional layering rule: like
 the logger, any layer may read config/strings. **No new hard-coded parameter or
 string may be added to class logic** — see [`AGENTS.md`](../AGENTS.md) for the
 mandatory procedure.
+
+## Debugging with real data
+
+`src/util/debug.ts` installs a **dev-only** hook (`window.__fedi`) when served
+from `localhost` — inert (and absent) on the extension and standalone `file://`
+builds, so it never ships. `scripts/debug.mjs` (`npm run debug`) is a
+dependency-free CLI that builds the app, serves `public/`, launches your
+Chrome/Chromium, and reads that hook over the Chrome DevTools Protocol to stream
+logs and dump live data (statuses, cards, harvested metadata, items, topic
+tree). Seed a read token to run logged-in headlessly. See
+[DEBUG.md](DEBUG.md).
 
 ## Build & run (Phase 1 dev page)
 

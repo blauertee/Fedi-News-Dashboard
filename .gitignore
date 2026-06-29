@@ -3,3 +3,5 @@ public/dist/
 build/
 *.log
 .DS_Store
+.debug-profile/
+.debug-session.json

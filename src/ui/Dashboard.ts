@@ -39,6 +39,11 @@ export class Dashboard {
     this.wall = new TileWall(container);
   }
 
+  /** Final items currently held (first paint + late arrivals). Read by debug. */
+  get currentItems(): NewsItem[] {
+    return this.items;
+  }
+
   async start(): Promise<void> {
     this.wall.showLoading(0, 0);
     let total = 0;

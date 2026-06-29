@@ -645,6 +645,25 @@ Two ways, same app:
   > (instances want a real redirect origin); `file://` is ideal for working on
   > the UI and pipeline offline.
 
+### Debugging with real data
+
+`npm run debug` is a dependency-free CLI that drives a real, logged-in page over
+the Chrome DevTools Protocol so you can inspect **live data from the terminal** —
+real statuses, preview cards, harvested metadata tags, pruned candidates, ranked
+items, the learned topic tree, and the log stream — for tuning topics/ranking
+against actual feeds. Seed a read-scoped token to run headless:
+
+```bash
+npm run debug -- login --instance mastodon.social --token YOUR_READ_TOKEN
+npm run debug -- samples meta 5     # harvested tags feeding the topic normalizer
+npm run debug -- items 20           # current ranked items
+npm run debug -- open               # headed; stream logs live
+```
+
+The debug surface (`window.__fedi`) is **dev-only** — present only on
+`localhost`, never in the extension or standalone builds. Full guide:
+[docs/DEBUG.md](docs/DEBUG.md).
+
 ---
 
 ## Roadmap

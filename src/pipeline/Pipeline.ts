@@ -10,6 +10,7 @@ import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import { domainOf } from "../util/url.js";
 import { createLogger } from "../util/log.js";
+import { debug } from "../util/debug.js";
 
 const log = createLogger("pipeline");
 
@@ -58,6 +59,8 @@ export class Pipeline {
 
     for await (const status of source.fetch(sinceId)) {
       seen++;
+      debug.sample("status", status);
+      if (status.card) debug.sample("card", status.card);
       const url = dedup.add(status);
       if (!url) continue;
 
@@ -162,15 +165,18 @@ export class Pipeline {
       return item;
     }
 
+    debug.sample("meta", { url: item.canonicalUrl, ...meta });
+
     if (item.kind === "article" && meta.contentKind === null) {
       log.info("pruned: page not confirmed as article", { url: item.canonicalUrl });
+      debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason: "not-article" });
       return null;
     }
 
     const rawTags = [...new Set([...hashtags, ...meta.tags])];
     const topics = await this.stages.tagger.tag(rawTags);
 
-    return {
+    const enriched: NewsItem = {
       ...item,
       kind: meta.contentKind ?? item.kind,
       title: meta.title?.trim() || item.title,
@@ -179,6 +185,8 @@ export class Pipeline {
       tags: rawTags,
       topics,
     };
+    debug.sample("item", enriched);
+    return enriched;
   }
 }
 

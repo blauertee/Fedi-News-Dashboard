@@ -98,6 +98,21 @@ Static text in `public/index.html` is populated from the locale at runtime via
 ids (see `App.applyShellStrings`). Keep that pattern: if you add shell chrome,
 give it an id and fill it from `getStrings().app`, don't hard-code the label.
 
+## Rule 3 — Debug code is dev-only and must never change behaviour.
+
+The introspection hook (`src/util/debug.ts`, exposed as `window.__fedi` and
+driven by `scripts/debug.mjs` / `npm run debug`) exists so live data can be
+inspected from the terminal (see [`docs/DEBUG.md`](docs/DEBUG.md)). It is gated
+by `isDebugEnabled()` and is **inert and absent** on the extension and standalone
+`file://` builds.
+
+- Never let debug state affect production logic or output. `debug.sample(...)`
+  and the window hook must stay cheap, guarded no-ops when disabled.
+- When you add a pipeline stage worth inspecting, you may add a
+  `debug.sample("<channel>", value)` tap; document the new channel in
+  `docs/DEBUG.md`.
+- Do not expose new secrets through the hook without redaction (see `redact()`).
+
 ## Cross-target note
 
 The app ships as a dev page, a bundled extension/Android build, and a single
