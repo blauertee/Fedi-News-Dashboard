@@ -127,7 +127,7 @@ async function storageDump(
   for (const t of tier ? [tier] : TIERS) {
     const obj: Record<string, unknown> = {};
     for (const k of await storage.list(t)) {
-      const v = await storage.get(t, k);
+      const v = await storage.peek(t, k); // inspection: unwrap without a revision check
       obj[k] = opts?.secrets ? v : redact(k, v);
     }
     out[t] = obj;

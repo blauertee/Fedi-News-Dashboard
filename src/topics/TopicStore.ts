@@ -3,6 +3,8 @@ import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { topicLabel } from "./TagNormalizer.js";
 
 const TREE_KEY = "topics:tree";
+/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). */
+const TREE_REVISION = 1;
 
 /**
  * The persistent backend for the topic tree and each topic's interest/priority
@@ -21,12 +23,12 @@ export class TopicStore {
 
   /** The whole tree (empty record if nothing stored yet). */
   async getTree(): Promise<TopicTree> {
-    return (await this.storage.get<TopicTree>("PROFILE", TREE_KEY)) ?? {};
+    return (await this.storage.get<TopicTree>("PROFILE", TREE_KEY, TREE_REVISION)) ?? {};
   }
 
   /** Replace the tree wholesale (used by the hierarchy recompute). */
   async setTree(tree: TopicTree): Promise<void> {
-    await this.storage.set("PROFILE", TREE_KEY, tree);
+    await this.storage.set("PROFILE", TREE_KEY, tree, TREE_REVISION);
   }
 
   /** Ensure each topic exists as a node and bump its df snapshot. */

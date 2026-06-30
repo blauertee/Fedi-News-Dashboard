@@ -6,6 +6,8 @@ import { createLogger } from "../util/log.js";
 
 const log = createLogger("wall-cache");
 const KEY = "wallItems";
+/** Bump when the cached NewsItem shape changes (see AGENTS.md). */
+const REVISION = 1;
 
 /**
  * Persists the rendered wall to the CACHE tier so the next open paints instantly
@@ -22,18 +24,18 @@ export class WallCacheStore {
 
   /** Every cached item (empty if nothing stored). Stale items are NOT filtered. */
   async load(): Promise<NewsItem[]> {
-    return (await this.storage.get<NewsItem[]>("CACHE", KEY)) ?? [];
+    return (await this.storage.get<NewsItem[]>("CACHE", KEY, REVISION)) ?? [];
   }
 
   async save(items: NewsItem[]): Promise<void> {
     await this.serialize(async () => {
-      await this.storage.set("CACHE", KEY, items);
+      await this.storage.set("CACHE", KEY, items, REVISION);
       log.debug("wall cached", { count: items.length });
     });
   }
 
   async clear(): Promise<void> {
-    await this.storage.set("CACHE", KEY, []);
+    await this.storage.set("CACHE", KEY, [], REVISION);
   }
 
   private serialize<T>(fn: () => Promise<T>): Promise<T> {

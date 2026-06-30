@@ -40,7 +40,8 @@ src/                        TypeScript only — compiled to native ES modules
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
       ExtensionBackend.ts   Browser extension — stub
       AndroidBackend.ts     Android (Keystore) — stub
-      StorageFacade.ts      export/import profile, logout-wipe
+      StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
+      keys.ts               Storage keys + revisions shared across layers
   auth/
     Pkce.ts                 PKCE verifier/challenge
     OAuthClient.ts          Per-instance OAuth (register, authorize, exchange)

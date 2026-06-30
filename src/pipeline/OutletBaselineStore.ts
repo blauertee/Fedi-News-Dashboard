@@ -3,6 +3,8 @@ import type { OutletBaselineStats } from "../domain/models.js";
 import { OutletBaseline } from "./OutletBaseline.js";
 
 const KEY = "outletBaselines";
+/** Bump when the stored baseline shape changes (see AGENTS.md). */
+const REVISION = 1;
 
 /**
  * Persistent home for the per-outlet engagement baselines the `Ranker` turns
@@ -23,7 +25,7 @@ export class OutletBaselineStore {
   /** Every outlet's stats (empty map if nothing stored yet). */
   async getAll(): Promise<Record<string, OutletBaselineStats>> {
     return (
-      (await this.storage.get<Record<string, OutletBaselineStats>>("CACHE", KEY)) ?? {}
+      (await this.storage.get<Record<string, OutletBaselineStats>>("CACHE", KEY, REVISION)) ?? {}
     );
   }
 
@@ -45,7 +47,7 @@ export class OutletBaselineStore {
       for (const { domain, value } of samples) {
         all[domain] = OutletBaseline.update(all[domain] ?? OutletBaseline.empty(), value);
       }
-      await this.storage.set("CACHE", KEY, all);
+      await this.storage.set("CACHE", KEY, all, REVISION);
       return all;
     });
   }

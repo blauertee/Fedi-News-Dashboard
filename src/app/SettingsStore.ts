@@ -9,6 +9,10 @@ const log = createLogger("settings");
 const FEED_KEY = "feedKnobs";
 const PROGRESSIVE_KEY = "progressiveKnobs";
 const FEED_SOURCE_KEY = "feedSource";
+// Bump the matching revision when a knob/source shape changes (see AGENTS.md).
+const FEED_REV = 1;
+const PROGRESSIVE_REV = 1;
+const FEED_SOURCE_REV = 1;
 
 /**
  * Loads and persists user-editable settings in the portable PROFILE tier,
@@ -24,11 +28,11 @@ export class SettingsStore {
 
   /** Hydrate from PROFILE; call once before reading. */
   async load(): Promise<void> {
-    const feed = await this.storage.get<Partial<FeedKnobs>>("PROFILE", FEED_KEY);
+    const feed = await this.storage.get<Partial<FeedKnobs>>("PROFILE", FEED_KEY, FEED_REV);
     if (feed) this.feed = { ...defaultFeedKnobs(), ...feed };
-    const prog = await this.storage.get<Partial<ProgressiveKnobs>>("PROFILE", PROGRESSIVE_KEY);
+    const prog = await this.storage.get<Partial<ProgressiveKnobs>>("PROFILE", PROGRESSIVE_KEY, PROGRESSIVE_REV);
     if (prog) this.progressive = { ...defaultProgressiveKnobs(), ...prog };
-    const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY);
+    const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY, FEED_SOURCE_REV);
     if (source && (source.kind === "home" || source.kind === "list")) this.source = source;
     log.debug("settings loaded", {
       feed: this.feed,
@@ -53,27 +57,27 @@ export class SettingsStore {
   /** Persist the feed source; takes effect on the next dashboard load. */
   async setFeedSource(source: FeedSource): Promise<void> {
     this.source = source;
-    await this.storage.set("PROFILE", FEED_SOURCE_KEY, source);
+    await this.storage.set("PROFILE", FEED_SOURCE_KEY, source, FEED_SOURCE_REV);
     log.info("feed source saved", { source });
   }
 
   async setMinTimeWindowMs(ms: number): Promise<void> {
     this.feed = { ...this.feed, MIN_TIME_WINDOW_MS: Math.max(0, Math.round(ms)) };
-    await this.storage.set("PROFILE", FEED_KEY, this.feed);
+    await this.storage.set("PROFILE", FEED_KEY, this.feed, FEED_REV);
     log.info("min time window saved", { ms: this.feed.MIN_TIME_WINDOW_MS });
   }
 
   async setFirstPaintFraction(fraction: number): Promise<void> {
     const clamped = Math.min(1, Math.max(0.05, fraction));
     this.progressive = { ...this.progressive, FIRST_PAINT_FRACTION: clamped };
-    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
+    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("first-paint fraction saved", { fraction: clamped });
   }
 
   async setReconcileIntervalMs(ms: number): Promise<void> {
     const clamped = Math.max(1000, Math.round(ms));
     this.progressive = { ...this.progressive, RECONCILE_INTERVAL_MS: clamped };
-    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
+    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("reconcile interval saved", { ms: clamped });
   }
 
@@ -81,7 +85,7 @@ export class SettingsStore {
   async setRefreshIntervalMs(ms: number): Promise<void> {
     const clamped = ms <= 0 ? 0 : Math.max(60_000, Math.round(ms));
     this.progressive = { ...this.progressive, REFRESH_INTERVAL_MS: clamped };
-    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive);
+    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("refresh interval saved", { ms: clamped });
   }
 }

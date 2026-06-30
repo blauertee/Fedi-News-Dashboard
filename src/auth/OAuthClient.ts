@@ -1,10 +1,18 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import { ACCESS_TOKEN } from "../platform/storage/keys.js";
 import { generatePkcePair } from "./Pkce.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("oauth");
+
+// SECRET-tier schema revisions; bump when a value's shape changes (see AGENTS.md).
+// `accessToken` is shared with NetFacade via storage/keys.ts.
+const INSTANCE_REV = 1;
+const PKCE_VERIFIER_REV = 1;
+const OAUTH_INSTANCE_REV = 1;
+const CREDENTIALS_REV = 1;
 
 export interface InstanceCredentials {
   instance: string;
@@ -37,8 +45,8 @@ export class OAuthClient {
 
   /** The current session (token + instance), or null if not logged in. */
   async currentSession(): Promise<Session | null> {
-    const instance = await this.storage.get<string>("SECRET", "instance");
-    const token = await this.storage.get<string>("SECRET", "accessToken");
+    const instance = await this.storage.get<string>("SECRET", "instance", INSTANCE_REV);
+    const token = await this.storage.get<string>("SECRET", ACCESS_TOKEN.key, ACCESS_TOKEN.rev);
     const session = instance && token ? { instance, token } : null;
     log.silly("currentSession", { hasSession: session !== null, instance });
     return session;
@@ -53,8 +61,8 @@ export class OAuthClient {
     log.info("beginLogin", { instance, redirectUri });
     const creds = await this.registerApp(instance, redirectUri);
     const pkce = await generatePkcePair();
-    await this.storage.set("SECRET", "pkceVerifier", pkce.verifier);
-    await this.storage.set("SECRET", "oauthInstance", instance);
+    await this.storage.set("SECRET", "pkceVerifier", pkce.verifier, PKCE_VERIFIER_REV);
+    await this.storage.set("SECRET", "oauthInstance", instance, OAUTH_INSTANCE_REV);
     const url = this.authorizeUrl(creds, redirectUri, pkce.challenge);
     log.debug("authorize URL built", { url });
     return url;
@@ -66,17 +74,17 @@ export class OAuthClient {
    * and PKCE verifier back from SECRET since the redirect wiped memory.
    */
   async completeLogin(code: string, redirectUri: string): Promise<Session> {
-    const instance = await this.storage.get<string>("SECRET", "oauthInstance");
+    const instance = await this.storage.get<string>("SECRET", "oauthInstance", OAUTH_INSTANCE_REV);
     if (!instance) throw new Error("no pending OAuth login (missing oauthInstance)");
     const creds = await this.loadCredentials(instance);
     if (!creds) throw new Error(`no client credentials cached for ${instance}`);
-    const verifier = await this.storage.get<string>("SECRET", "pkceVerifier");
+    const verifier = await this.storage.get<string>("SECRET", "pkceVerifier", PKCE_VERIFIER_REV);
     if (!verifier) throw new Error("missing PKCE verifier");
 
     log.info("completeLogin: exchanging authorization code", { instance });
     const token = await this.exchangeCode(creds, code, redirectUri, verifier);
-    await this.storage.set("SECRET", "accessToken", token);
-    await this.storage.set("SECRET", "instance", instance);
+    await this.storage.set("SECRET", ACCESS_TOKEN.key, token, ACCESS_TOKEN.rev);
+    await this.storage.set("SECRET", "instance", instance, INSTANCE_REV);
     await this.storage.delete("SECRET", "pkceVerifier");
     await this.storage.delete("SECRET", "oauthInstance");
     log.info("login complete", { instance });
@@ -142,7 +150,7 @@ export class OAuthClient {
       clientId: body.client_id,
       clientSecret: body.client_secret,
     };
-    await this.storage.set("SECRET", credentialsKey(instance), creds);
+    await this.storage.set("SECRET", credentialsKey(instance), creds, CREDENTIALS_REV);
     log.debug("registered + cached client credentials", {
       instance,
       clientId: creds.clientId,
@@ -196,7 +204,7 @@ export class OAuthClient {
   }
 
   private loadCredentials(instance: string): Promise<InstanceCredentials | null> {
-    return this.storage.get<InstanceCredentials>("SECRET", credentialsKey(instance));
+    return this.storage.get<InstanceCredentials>("SECRET", credentialsKey(instance), CREDENTIALS_REV);
   }
 }
 

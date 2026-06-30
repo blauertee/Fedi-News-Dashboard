@@ -113,6 +113,26 @@ by `isDebugEnabled()` and is **inert and absent** on the extension and standalon
   `docs/DEBUG.md`.
 - Do not expose new secrets through the hook without redaction (see `redact()`).
 
+## Rule 4 — Bump a stored object's revision when its shape changes.
+
+Every value written through `StorageFacade` carries a **schema revision**. Reads
+pass the *expected* revision (`get(tier, key, revision)`); on a mismatch — or
+legacy/unwrapped data — the facade **clears the entry and returns `null`**, so the
+owner treats it as uninitialized and falls back to its defaults. There is **no
+migration logic**: bumping a revision is how stale data is discarded.
+
+- **Whenever you change the interface/shape of any persisted object** (the value
+  type behind a storage key — a knob shape, the topic tree, cached items, OAuth
+  creds, …), **increment its revision constant.** The constant lives next to the
+  key it guards (e.g. `REVISION` in `WallCacheStore`, `FEED_REV` in
+  `SettingsStore`); keys shared across modules live in
+  `src/platform/storage/keys.ts`.
+- Always pass a revision to `get`/`set` — don't reach around the facade. Generic
+  iteration that has no single revision (export/import, the debug dump) uses the
+  raw backend copy / `peek()` instead, never a revisioned `get`.
+- Don't write back-compat shims for old stored shapes (missing fields, renamed
+  keys); bump the revision and let the old value be cleared.
+
 ## Cross-target note
 
 The app ships as a dev page, a bundled extension/Android build, and a single

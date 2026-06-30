@@ -32,8 +32,8 @@ export class FoundationCheck {
     const key = "foundationCheck";
     const token = `ok-${Date.now()}`;
     try {
-      await this.platform.storage.set("CACHE", key, token);
-      const read = await this.platform.storage.get<string>("CACHE", key);
+      await this.platform.storage.set("CACHE", key, token, 1);
+      const read = await this.platform.storage.get<string>("CACHE", key, 1);
       await this.platform.storage.delete("CACHE", key);
       const ok = read === token;
       return {
