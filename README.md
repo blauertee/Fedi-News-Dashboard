@@ -352,7 +352,11 @@ RANK: popularity = zscore vs per-outlet rolling baseline
 RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in new tab (v1)
    │
    ▼
-PERSIST: tier S / P / C as above
+PERSIST: tiers S / P / C — the rendered wall is cached, so reopening repaints instantly
+   │
+   ▼
+REFRESH (every ~10 min): append new items, re-score existing tiles from fresh
+        interactions, prune > 24 h — see "Continuous updates" below
 ```
 
 ### Filtering (articles & videos only)
@@ -440,10 +444,15 @@ at the right granularity instead of always collapsing to the broadest tag.
 ### Ranking
 
 ```
-E = favourites_count + K_BOOST * reblogs_count      // summed across all sharers
+E = favourites_count + K_BOOST * reblogs_count      // summed across distinct sharers
 popularity = (E - outlet.mean) / outlet.stddev      // Welford rolling baseline
 score      = W_POP * popularity + W_TOPIC * topicScore(item.topics)
 ```
+
+`E` sums every distinct status that links the article (a tile keeps all of them);
+boosts resolve to the same original status, so each status id is counted **once**.
+`E` is not fixed at first sight — engagement keeps federating in, so a tile's
+popularity and `score` are recomputed on each [refresh](#continuous-updates-background-refresh).
 
 Per-outlet **z-score** (not raw mean) so one viral post doesn't poison an outlet,
 and so feed-bots and staffed accounts are each judged against themselves.
@@ -454,6 +463,46 @@ observed opens/dwell/dismissals — no rewrite. This `score` is also exactly wha
 UI orders by; see [Progressive loading & ordering](#progressive-loading--ordering)
 for how a tile reaches (and later converges on) its ranked slot without the wall
 jumping.
+
+### Continuous updates (background refresh)
+
+The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
+
+- **Instant paint from cache.** The rendered wall is persisted to the CACHE tier
+  ([`WallCacheStore`](src/app/WallCacheStore.ts)) and painted on open *before* any
+  network — **including day-old tiles**, so there's never a loading screen
+  ("rather yesterday's tiles than a spinner"). Stale tiles (source post older than
+  `cache.maxItemAgeMs`, 24 h) are dropped only once a refresh has fresher content
+  to replace them.
+- **Periodic refresh.** A scheduler ([`RefreshScheduler`](src/app/RefreshScheduler.ts))
+  re-runs on `progressive.REFRESH_INTERVAL_MS` (default 10 min; a configurable
+  *Advanced* setting; pauses while the tab is hidden). Each tick is **two
+  independent steps**:
+  1. **Fetch new items** — [`FeedRefresher`](src/app/FeedRefresher.ts) runs the
+     pipeline. URLs already on the wall aren't rebuilt or re-folded into the
+     baseline (no double-count); only genuinely new articles are added, appended
+     to the tail.
+  2. **Update existing tiles** — [`StatsUpdater`](src/app/StatsUpdater.ts) is the
+     *sole* updater of tiles already shown. It refreshes each article's engagement
+     from its source statuses and recomputes popularity/`score`, reading the
+     baseline read-only (never re-folding) — so a post that gathers favourites or
+     boosts after it first appeared climbs the ranking.
+- **Multi-sharer articles.** A tile keeps **all** the statuses that link its
+  article (`sourceStatusIds`) and sums engagement across distinct sharers. To
+  avoid fetching anything twice, the updater reuses the statuses the timeline
+  fetch just returned for known URLs and individually re-fetches only the stored
+  ids that weren't in that batch; newly-seen sharers are appended, deleted ones
+  (HTTP 404) dropped. Boosts resolve to one original status, so each id is summed
+  once.
+- **Reorder prompt, never a reshuffle.** New and updated scores change the correct
+  order, but the wall still never reorders under you. The gentle reconcile loop
+  (below) nudges a few tiles at a time; when the on-screen order has drifted far
+  from the ranked order (or holds stale tiles), a small **non-blocking banner**
+  offers a one-click full reorder.
+- **Extension-ready.** `FeedRefresher`, `StatsUpdater`, and `WallCacheStore` are
+  **DOM-free**, so a future browser-extension background worker can keep the feed
+  warm on a `chrome.alarms` schedule and the popup paints instantly from cache —
+  same data path, only the scheduler differs.
 
 ---
 
@@ -482,7 +531,10 @@ jumping.
 
 Opening the app on an idle feed pulls many missed posts via pagination, so a
 complete, correctly-ranked wall takes a while — but the user must see something
-immediately. Two constraints shape the approach:
+immediately. (On a return visit the **cached wall paints instantly**; the steps
+below are the *cold-start* path, and background
+[refreshes](#continuous-updates-background-refresh) keep it current thereafter.)
+Two constraints shape the approach:
 
 - **No count primitive.** Mastodon exposes no total/unread count for timelines or
   lists (markers exist only for home/notifications, and give a *position*, not a
@@ -512,7 +564,7 @@ Moving-target caveat: `score` is never final (popularity keeps federating in, th
 per-outlet baseline keeps improving), so there's no single "done" global sort —
 stabilize the visible region and rank the tail.
 
-### Three ranks per tile (and a later reconciliation)
+### Three ranks per tile (and reconciliation)
 
 Each post tracks three distinct things:
 
@@ -524,11 +576,18 @@ Each post tracks three distinct things:
 Because the visible region is frozen, **UI rank deliberately lags global rank** —
 that's the whole point (no jumping). The drift between the two is the signal.
 
-**Later version:** rather than a disruptive full re-sort, periodically (e.g. every
-~30 s) swap only the **few tiles whose UI rank diverges most from their global
-rank**, animated via FLIP. This converges the wall toward correct order in small,
-calm, bounded steps the eye can follow, instead of a wholesale reshuffle. Cap swaps
-per tick, and skip any tile currently hovered/enlarged or open in the reader.
+**Reconciliation.** Rather than a disruptive full re-sort, the reconcile loop runs
+periodically (`RECONCILE_INTERVAL_MS`, ~30 s) and swaps only the **few tiles whose
+UI rank diverges most from their global rank**, animated via FLIP — converging the
+wall toward correct order in small, calm, bounded steps. Swaps per tick are capped
+(`RECONCILE_CAP`), and any tile currently hovered/enlarged is skipped.
+
+**Reorder prompt.** Background [refreshes](#continuous-updates-background-refresh)
+can move scores faster than the calm reconcile keeps up — and stale tiles count as
+maximally out of place. When the mean UI-vs-global drift crosses
+`REORDER_DIVERGENCE_PER_TILE`, a non-blocking banner asks whether to reorder; one
+click re-sorts the whole wall and drops aged-out tiles. So the wall still never
+reshuffles under you — a full reorder only happens on your say-so.
 
 ---
 
