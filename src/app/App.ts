@@ -208,10 +208,11 @@ export class App {
     if (!dashboard || !this.refresher || !this.statsUpdater) return;
     try {
       // Fetch new items first (this folds them into the baseline), then re-score
-      // existing tiles against the updated baseline — sequential so the updater
-      // never reads the topic tree / baseline mid-write.
-      const newItems = await this.refresher.refresh(dashboard.knownUrls());
-      const updated = await this.statsUpdater.update(dashboard.currentItems);
+      // existing tiles — passing the statuses the timeline already returned for
+      // known URLs so the updater only re-fetches the gaps. Sequential so the
+      // updater never reads the topic tree / baseline mid-write.
+      const { newItems, knownStatuses } = await this.refresher.refresh(dashboard.knownUrls());
+      const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses);
       dashboard.applyUpdates(updated);
       dashboard.appendItems(newItems);
       if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();

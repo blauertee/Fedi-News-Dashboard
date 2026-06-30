@@ -1,6 +1,6 @@
 import type { Platform } from "./Bootstrap.js";
 import type { TopicStore } from "../topics/TopicStore.js";
-import type { NewsItem } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, Engagement } from "../domain/models.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { Ranker } from "../pipeline/stages/Ranker.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
@@ -13,15 +13,18 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("stats");
 
 /**
- * Refreshes the interaction stats of tiles already on the wall — separate from,
- * and independent of, the pipeline that fetches *new* items. Given the current
- * tiles, it re-fetches each one's Fediverse status and re-scores it from the
- * live favourites/reblogs.
+ * The **sole** updater of tiles already on the wall — independent of the pipeline
+ * that fetches new items. For each tile it sums engagement across all of the
+ * article's sharer statuses (`sourceStatusIds`) and re-scores it.
  *
- * It reads the rolling per-outlet baseline read-only (`getAll`) and never folds:
- * an item was sampled into the baseline once when first seen, so updating its
- * popularity here must not double-count. Topic scoring uses a single snapshot;
- * only the engagement-driven popularity changes.
+ * Counts come from two sources so we don't fetch the same status twice: the
+ * statuses the timeline fetch already returned for that URL (passed in as
+ * `knownStatuses`), plus an individual re-fetch of only the tile's stored ids
+ * that were NOT in the timeline batch. New sharer ids seen in the timeline are
+ * appended; ids that 404 (deleted) are dropped.
+ *
+ * The rolling per-outlet baseline is read read-only (`getAll`) and never folded:
+ * an item was sampled once when first seen, so re-scoring must not double-count.
  */
 export class StatsUpdater {
   constructor(
@@ -30,8 +33,14 @@ export class StatsUpdater {
     private readonly instance: string,
   ) {}
 
-  /** Re-fetch each tile's status and return the items re-scored with fresh stats. */
-  async update(existing: NewsItem[]): Promise<NewsItem[]> {
+  /**
+   * Re-score existing tiles. `knownStatuses` maps canonical URL → the statuses
+   * the timeline fetch just returned for it (fresh counts, may include new sharers).
+   */
+  async update(
+    existing: NewsItem[],
+    knownStatuses: Map<string, MastodonStatus[]>,
+  ): Promise<NewsItem[]> {
     if (existing.length === 0) return [];
     const api = new MastodonApi(this.platform.net, this.instance);
     const ranker = new Ranker(getConfig().ranking);
@@ -45,26 +54,39 @@ export class StatsUpdater {
 
     const updated = await Promise.all(
       existing.map(async (item) => {
-        try {
-          const status = await api.status(item.sourceStatusId);
-          const engagement = {
-            favourites: status.favouritesCount,
-            reblogs: status.reblogsCount,
-          };
-          const popularity = ranker.popularity(
-            stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
-            engagement,
-          );
-          const next: NewsItem = { ...item, engagement, popularity, score: 0 };
-          next.score = ranker.score(next, topicScore);
-          return next;
-        } catch (err) {
-          log.debug("status refetch failed; keeping tile", {
-            id: item.sourceStatusId,
-            err: String(err),
-          });
-          return item;
-        }
+        const fromTimeline = knownStatuses.get(item.canonicalUrl) ?? [];
+        const timelineIds = new Set(fromTimeline.map((s) => s.id));
+
+        // Re-fetch only the gaps: stored ids the timeline didn't already give us.
+        const gapIds = item.sourceStatusIds.filter((id) => !timelineIds.has(id));
+        const refetched = await Promise.all(
+          gapIds.map((id) => api.status(id).catch(() => null)),
+        );
+
+        const all = [...fromTimeline, ...refetched.filter((s): s is MastodonStatus => s !== null)];
+        if (all.length === 0) return item; // nothing reachable — keep as-is
+
+        const engagement = all.reduce<Engagement>(
+          (sum, s) => ({
+            favourites: sum.favourites + s.favouritesCount,
+            reblogs: sum.reblogs + s.reblogsCount,
+          }),
+          { favourites: 0, reblogs: 0 },
+        );
+        const popularity = ranker.popularity(
+          stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
+          engagement,
+        );
+        const next: NewsItem = {
+          ...item,
+          engagement,
+          popularity,
+          score: 0,
+          // Union of surviving ids: appends new sharers, drops any that 404'd.
+          sourceStatusIds: [...new Set(all.map((s) => s.id))],
+        };
+        next.score = ranker.score(next, topicScore);
+        return next;
       }),
     );
     log.info("stats updated", { tiles: updated.length });

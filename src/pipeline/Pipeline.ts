@@ -1,4 +1,4 @@
-import type { NewsItem } from "../domain/models.js";
+import type { NewsItem, MastodonStatus } from "../domain/models.js";
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
@@ -35,13 +35,16 @@ export interface PipelineStages {
  */
 export type PipelineEvent =
   | { type: "total"; count: number }
-  | { type: "settled"; item: NewsItem | null };
+  | { type: "settled"; item: NewsItem | null }
+  | { type: "known"; url: string; status: MastodonStatus };
 
 /**
  * Options for a run. `sinceId` asks the instance for only newer statuses (a
- * background refresh); `knownUrls` are canonical URLs already on the wall —
- * skipped entirely (no dedup fold, no enrich, no emit) so a refresh is purely
- * additive and never double-counts engagement into the rolling baseline.
+ * background refresh); `knownUrls` are canonical URLs already on the wall. The
+ * pipeline does not rebuild or re-fold those (it stays additive for the
+ * baseline), but it DOES surface each of their fetched statuses as a `known`
+ * event so the `StatsUpdater` — the sole updater of existing tiles — can refresh
+ * their engagement without a second timeline fetch.
  */
 export interface RunOptions {
   sinceId?: string;
@@ -67,6 +70,7 @@ export class Pipeline {
     const { source, dedup, filter } = this.stages;
     const emitted = new Set<string>();
     const candidates: { item: NewsItem; hashtags: string[] }[] = [];
+    const idsByUrl = new Map<string, Set<string>>();
     const maxDesc = getConfig().ui.tile.descriptionMaxChars;
     let seen = 0;
 
@@ -76,10 +80,14 @@ export class Pipeline {
       if (status.card) debug.sample("card", status.card);
       const url = dedup.add(status);
       if (!url) continue;
+      (idsByUrl.get(url) ?? idsByUrl.set(url, new Set()).get(url)!).add(status.id);
 
-      // A refresh skips URLs already on the wall — before any fold/enrich/emit —
-      // so it only adds new items and never re-folds engagement.
-      if (opts.knownUrls?.has(url)) continue;
+      // Already on the wall: hand the status to the StatsUpdater (the sole
+      // updater of existing tiles) instead of folding/enriching it here.
+      if (opts.knownUrls?.has(url)) {
+        yield { type: "known", url, status };
+        continue;
+      }
 
       const kind = filter.classify(status);
       if (!kind) continue;
@@ -95,7 +103,7 @@ export class Pipeline {
         item: {
           canonicalUrl: url,
           postUrl: status.url,
-          sourceStatusId: status.id,
+          sourceStatusIds: [],
           sourcePostCreatedAt: status.createdAt,
           kind,
           title: card?.title?.trim() || domainOf(url),
@@ -115,9 +123,10 @@ export class Pipeline {
       });
     }
 
-    // Engagement is only final once every sharer has been seen.
+    // Engagement + the full sharer-id set are final once every sharer is seen.
     for (const c of candidates) {
       c.item.engagement = dedup.engagementFor(c.item.canonicalUrl);
+      c.item.sourceStatusIds = [...(idsByUrl.get(c.item.canonicalUrl) ?? [])];
     }
     log.info("candidates gathered", { seen, candidates: candidates.length });
 

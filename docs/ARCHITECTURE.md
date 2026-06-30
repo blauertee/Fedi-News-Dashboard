@@ -139,14 +139,17 @@ The wall stays live after the first load:
 - **Background refresh — two independent steps.** `RefreshScheduler` ticks on the
   configurable `progressive.REFRESH_INTERVAL_MS` (default 10 min; an *Advanced*
   setting) and runs:
-  1. **Fetch new items** — `FeedRefresher.refresh()` runs the pipeline, which
-     skips canonical URLs already on the wall *before* the engagement fold
-     (`Pipeline.run({ knownUrls })`), so it only adds new items and never
-     double-counts the rolling baseline. New tiles append to the tail.
-  2. **Update existing tiles' stats** — `StatsUpdater.update(currentItems)`
-     re-fetches each tile's Fediverse status (`GET /api/v1/statuses/:id`) and
-     re-scores it from the live favourites/reblogs, reading the baseline
-     read-only (never re-folding). This is fully separate from the pipeline.
+  1. **Fetch new items** — `FeedRefresher.refresh()` runs the pipeline. URLs
+     already on the wall aren't rebuilt or re-folded (no baseline double-count);
+     instead their fetched statuses are surfaced as `known` events. New tiles
+     append to the tail, each carrying every sharer's id (`sourceStatusIds`).
+  2. **Update existing tiles' stats** — `StatsUpdater` is the *sole* updater of
+     existing tiles. For each tile it sums engagement across all of an article's
+     sharer statuses, drawing counts from the statuses the timeline just returned
+     (handed over from step 1) and individually re-fetching only the tile's stored
+     ids that weren't in that batch (`GET /api/v1/statuses/:id`). New sharer ids
+     are appended; ids that 404 are dropped. The baseline is read read-only
+     (never re-folded), and popularity/score are recomputed.
 
   The gentle reconcile loop then nudges tiles toward the new ranked order.
 - **Reorder prompt.** The reconcile loop tracks mean per-tile drift between

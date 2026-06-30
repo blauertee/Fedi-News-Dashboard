@@ -103,6 +103,7 @@ export class Dashboard {
         this.wall.showLoading(0, total);
         continue;
       }
+      if (event.type === "known") continue; // cold load has no known URLs
 
       settled++;
       if (!painted) {

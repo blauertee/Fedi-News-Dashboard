@@ -1,7 +1,7 @@
 import type { Platform } from "./Bootstrap.js";
 import type { SettingsStore } from "./SettingsStore.js";
 import type { TopicStore } from "../topics/TopicStore.js";
-import type { NewsItem } from "../domain/models.js";
+import type { NewsItem, MastodonStatus } from "../domain/models.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { Pipeline } from "../pipeline/Pipeline.js";
 import { TimelineSource } from "../pipeline/stages/TimelineSource.js";
@@ -59,17 +59,31 @@ export class FeedRefresher {
   }
 
   /**
-   * Run the pipeline and return only the **new** ranked items — those whose
-   * canonical URL is not in `knownUrls`. Skipping known URLs (in the pipeline,
-   * before the engagement fold) keeps the rolling baseline correct and makes a
-   * refresh purely additive. With an empty `knownUrls` this is a full load.
+   * Run the pipeline. Returns the **new** ranked items (URLs not yet on the wall)
+   * plus the statuses fetched for **known** URLs, grouped by URL — handed to the
+   * `StatsUpdater` so it can refresh existing tiles from this same fetch without
+   * a second timeline request. New URLs are folded into the baseline once; known
+   * URLs are never re-folded.
    */
-  async refresh(knownUrls: Set<string> = new Set()): Promise<NewsItem[]> {
-    const items: NewsItem[] = [];
+  async refresh(
+    knownUrls: Set<string> = new Set(),
+  ): Promise<{ newItems: NewsItem[]; knownStatuses: Map<string, MastodonStatus[]> }> {
+    const newItems: NewsItem[] = [];
+    const knownStatuses = new Map<string, MastodonStatus[]>();
     for await (const event of this.buildPipeline().run({ knownUrls })) {
-      if (event.type === "settled" && event.item) items.push(event.item);
+      if (event.type === "settled" && event.item) {
+        newItems.push(event.item);
+      } else if (event.type === "known") {
+        (knownStatuses.get(event.url) ?? knownStatuses.set(event.url, []).get(event.url)!).push(
+          event.status,
+        );
+      }
     }
-    log.info("refresh complete", { known: knownUrls.size, new: items.length });
-    return items;
+    log.info("refresh complete", {
+      known: knownUrls.size,
+      new: newItems.length,
+      knownStatuses: knownStatuses.size,
+    });
+    return { newItems, knownStatuses };
   }
 }
