@@ -8,6 +8,7 @@ import type { Ranker } from "./stages/Ranker.js";
 import type { OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
+import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import { domainOf, textFromHtml, truncate } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -25,6 +26,7 @@ export interface PipelineStages {
   baselines: OutletBaselineStore;
   hierarchy: TopicHierarchy;
   topicScorer: TopicScorer;
+  blockedOutlets: BlockedOutletStore;
 }
 
 /**
@@ -72,6 +74,9 @@ export class Pipeline {
     const candidates: { item: NewsItem; hashtags: string[] }[] = [];
     const idsByUrl = new Map<string, Set<string>>();
     const maxDesc = getConfig().ui.tile.descriptionMaxChars;
+    // Outlets the user blocked never enter the pipeline — not surfaced, not
+    // enriched, and never folded into the per-outlet baseline.
+    const blocked = await this.stages.blockedOutlets.getBlocked();
     let seen = 0;
 
     for await (const status of source.fetch(opts.sinceId)) {
@@ -80,6 +85,7 @@ export class Pipeline {
       if (status.card) debug.sample("card", status.card);
       const url = dedup.add(status);
       if (!url) continue;
+      if (blocked.has(domainOf(url))) continue;
       (idsByUrl.get(url) ?? idsByUrl.set(url, new Set()).get(url)!).add(status.id);
 
       // Already on the wall: hand the status to the StatsUpdater (the sole

@@ -15,6 +15,7 @@ import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
+import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -55,6 +56,7 @@ export class FeedRefresher {
       baselines: new OutletBaselineStore(this.platform.storage),
       hierarchy,
       topicScorer: new TopicScorer(hierarchy, cooccurrence),
+      blockedOutlets: new BlockedOutletStore(this.platform.storage),
     });
   }
 

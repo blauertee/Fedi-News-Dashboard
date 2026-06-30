@@ -109,6 +109,6 @@ _Storage seam_
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 
-- [ ] Behavioral signals → learned topic scores (nudge `topicScore` / weights from opens / dwell / dismissals)
-- [ ] Gentle reconciliation: every ~30 s, FLIP-swap the few tiles whose UI rank diverges most from global rank
+- [x] Behavioral signals → learned topic scores: opening a tile reinforces its topics, a hover **"Not interested"** control devalues a topic (whole-tile or one specific) and can **block an outlet by domain** (`InterestLearner` + `BlockedOutletStore`). _(dwell-time signals still later)_
+- [x] Gentle reconciliation: the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
 - [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S

@@ -59,7 +59,11 @@
     "untagged": "untagged",
     "untaggedTitle": "No topics yet",
     "viewPost": "View Fediverse post",
-    "popularityTitle": "Popularity {sign}{value}σ vs this outlet's baseline"
+    "popularityTitle": "Popularity {sign}{value}σ vs this outlet's baseline",
+    "notInterested": "Not interested",
+    "moreOptions": "More options",
+    "notInterestedMenuTitle": "Not interested in:",
+    "blockOutlet": "Block {domain}"
   },
   "tileWall": {
     "loading": "Loading your feed…",

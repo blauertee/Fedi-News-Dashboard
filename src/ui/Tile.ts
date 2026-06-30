@@ -1,16 +1,50 @@
 import type { NewsItem } from "../domain/models.js";
+import type { TopicId } from "../domain/taxonomy.js";
 import { escapeHtml } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
+import { topicLabel } from "../topics/TagNormalizer.js";
+
+/**
+ * Actions a tile can raise. The Dashboard supplies these and owns the wall
+ * mutation + store writes, so the `ui` layer never reaches into `topics`/storage
+ * directly (mirrors how `InterestsDialog` is wired through callbacks).
+ */
+export interface TileActions {
+  /** Tile opened (clicked) — positive interest reinforcement. */
+  onOpen(item: NewsItem): void;
+  /** "Not interested" on the whole tile — devalue all its topics + remove it. */
+  onNotInterested(item: NewsItem): void;
+  /** "Not interested" in one specific topic from the dropdown. */
+  onNotInterestedTopic(item: NewsItem, topic: TopicId): void;
+  /** Block the tile's outlet entirely (by domain). */
+  onBlockOutlet(item: NewsItem): void;
+}
 
 /**
  * One tile in the wall. Owns its DOM node and upgrades in place (never a node
  * replacement), so enrichment/score landing later doesn't disturb the layout.
+ *
+ * On hover it reveals a "Not interested" split-button: the main part devalues
+ * every topic on the item, the caret opens a dropdown to devalue a single topic
+ * or block the outlet. The dropdown is rendered into `document.body` so the
+ * tile's `overflow:hidden` + hover `transform` can't clip or mis-place it.
  */
 export class Tile {
   readonly element: HTMLElement;
+  private menu: HTMLElement | null = null;
+  private readonly onDocPointer = (e: Event): void => {
+    if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu();
+  };
+  private readonly onKey = (e: KeyboardEvent): void => {
+    if (e.key === "Escape") this.closeMenu();
+  };
+  private readonly onReflow = (): void => this.closeMenu();
 
-  constructor(private item: NewsItem) {
+  constructor(
+    private item: NewsItem,
+    private readonly actions: TileActions,
+  ) {
     this.element = document.createElement("article");
     this.element.className = "tile";
     this.render();
@@ -19,6 +53,11 @@ export class Tile {
   update(item: NewsItem): void {
     this.item = item;
     this.render();
+  }
+
+  /** The item this tile currently displays (read by the wall for flip-swaps). */
+  get newsItem(): NewsItem {
+    return this.item;
   }
 
   private render(): void {
@@ -41,6 +80,10 @@ export class Tile {
       <div class="tile__thumb" style="${thumbStyle}">
         ${popularityBadge(popularity)}
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
+        <div class="tile__ni">
+          <button type="button" class="tile__ni-main">${escapeHtml(s.notInterested)}</button>
+          <button type="button" class="tile__ni-caret" aria-label="${escapeHtml(s.moreOptions)}" title="${escapeHtml(s.moreOptions)}">&#9662;</button>
+        </div>
       </div>
       <h3 class="tile__title">${escapeHtml(title)}</h3>
       ${desc}
@@ -54,6 +97,100 @@ export class Tile {
     this.element
       .querySelector(".tile__post")
       ?.addEventListener("click", (e) => e.stopPropagation());
+
+    this.wireNotInterested();
+  }
+
+  /** Wire the hover-only "Not interested" split-button and its dropdown caret. */
+  private wireNotInterested(): void {
+    // Any click within the control must not open the article.
+    this.element.querySelector(".tile__ni")?.addEventListener("click", (e) => e.stopPropagation());
+    this.element.querySelector(".tile__ni-main")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.closeMenu();
+      this.actions.onNotInterested(this.item);
+    });
+    this.element.querySelector(".tile__ni-caret")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (this.menu) this.closeMenu();
+      else this.openMenu();
+    });
+  }
+
+  private openMenu(): void {
+    const s = getStrings().tile;
+    const menu = document.createElement("div");
+    menu.className = "tile__ni-menu";
+
+    if (this.item.topics.length > 0) {
+      const title = document.createElement("p");
+      title.className = "tile__ni-menu-title";
+      title.textContent = s.notInterestedMenuTitle;
+      menu.appendChild(title);
+      for (const topic of this.item.topics) {
+        menu.appendChild(
+          this.menuItem(topicLabel(topic), () => this.actions.onNotInterestedTopic(this.item, topic)),
+        );
+      }
+      const sep = document.createElement("div");
+      sep.className = "tile__ni-menu-sep";
+      menu.appendChild(sep);
+    }
+
+    const block = this.menuItem(format(s.blockOutlet, { domain: this.item.outletDomain }), () =>
+      this.actions.onBlockOutlet(this.item),
+    );
+    block.classList.add("tile__ni-menu-block");
+    menu.appendChild(block);
+
+    document.body.appendChild(menu);
+    this.menu = menu;
+    this.element.classList.add("tile--menu-open");
+    this.positionMenu();
+
+    document.addEventListener("pointerdown", this.onDocPointer, true);
+    document.addEventListener("keydown", this.onKey);
+    window.addEventListener("scroll", this.onReflow, true);
+    window.addEventListener("resize", this.onReflow);
+  }
+
+  private menuItem(label: string, onPick: () => void): HTMLButtonElement {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tile__ni-menu-item";
+    btn.textContent = label;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.closeMenu();
+      onPick();
+    });
+    return btn;
+  }
+
+  /** Anchor the floating menu to the caret, clamped into the viewport. */
+  private positionMenu(): void {
+    if (!this.menu) return;
+    const caret = this.element.querySelector<HTMLElement>(".tile__ni-caret");
+    if (!caret) return;
+    const rect = caret.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: h } = this.menu;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(rect.right - w, window.innerWidth - w - margin));
+    let top = rect.bottom + 4;
+    if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - 4);
+    this.menu.style.left = `${left}px`;
+    this.menu.style.top = `${top}px`;
+  }
+
+  private closeMenu(): void {
+    if (!this.menu) return;
+    this.menu.remove();
+    this.menu = null;
+    this.element.classList.remove("tile--menu-open");
+    document.removeEventListener("pointerdown", this.onDocPointer, true);
+    document.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("scroll", this.onReflow, true);
+    window.removeEventListener("resize", this.onReflow);
   }
 }
 

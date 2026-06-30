@@ -2,6 +2,8 @@ import { bootstrapPlatform, type Platform } from "./Bootstrap.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { TopicStore } from "../topics/TopicStore.js";
+import { InterestLearner } from "../topics/InterestLearner.js";
+import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog } from "../ui/SettingsDialog.js";
@@ -33,6 +35,12 @@ export class App {
   private readonly settings: SettingsStore;
   /** Shared between the pipeline (writes the tree) and the Interests panel. */
   private readonly topicStore: TopicStore;
+  /** Turns tile opens/dismissals into per-topic interest nudges. */
+  private readonly learner: InterestLearner;
+  /** Blocked outlet domains (PROFILE); also filters the pipeline. */
+  private readonly blockedOutlets: BlockedOutletStore;
+  /** Live snapshot of blocked domains for UI-side filtering (seed/append). */
+  private blockedDomains = new Set<string>();
   private readonly wallCache: WallCacheStore;
   private readonly scheduler = new RefreshScheduler();
   /** Set once a run starts; read by the dev debug hook + refresh loop. */
@@ -45,6 +53,8 @@ export class App {
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
     this.settings = new SettingsStore(this.platform.storage);
     this.topicStore = new TopicStore(this.platform.storage);
+    this.learner = new InterestLearner(this.topicStore);
+    this.blockedOutlets = new BlockedOutletStore(this.platform.storage);
     this.wallCache = new WallCacheStore(this.platform.storage);
   }
 
@@ -136,6 +146,7 @@ export class App {
 
   private async runDashboard(instance: string): Promise<void> {
     await this.settings.load();
+    this.blockedDomains = await this.blockedOutlets.getBlocked();
 
     // Friendly proof-of-token log line; non-blocking for the wall.
     const api = new MastodonApi(this.platform.net, instance);
@@ -173,6 +184,14 @@ export class App {
       timeoutMs: getConfig().progressive.FIRST_PAINT_TIMEOUT_MS,
       onDivergent: () => banner.show(),
       onItemsChanged: (items) => void this.wallCache.save(items),
+      onOpen: (item) => void this.learner.reinforce(item.topics),
+      onNotInterested: (item) => void this.learner.devalue(item.topics),
+      onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
+      onBlockOutlet: (item) => {
+        this.blockedDomains.add(item.outletDomain);
+        void this.blockedOutlets.block(item.outletDomain);
+      },
+      isBlocked: (domain) => this.blockedDomains.has(domain),
     });
     this.dashboard = dashboard;
 

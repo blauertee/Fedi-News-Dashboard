@@ -84,6 +84,14 @@ export interface Strings {
     viewPost: string;
     /** `{sign}` `{value}` */
     popularityTitle: string;
+    /** "Not interested" split-button (devalues all of the tile's topics). */
+    notInterested: string;
+    /** aria-label / title for the caret that opens the granular menu. */
+    moreOptions: string;
+    /** Header above the per-topic devalue list in the dropdown. */
+    notInterestedMenuTitle: string;
+    /** Dropdown action to block the whole outlet. `{domain}` */
+    blockOutlet: string;
   };
   /** ui/TileWall.ts */
   tileWall: {

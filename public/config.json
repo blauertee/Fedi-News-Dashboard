@@ -92,7 +92,8 @@
     "tile": {
       "hotThreshold": 1.5,
       "warmThreshold": 0.5,
-      "descriptionMaxChars": 280
+      "descriptionMaxChars": 280,
+      "flipDurationMs": 180
     },
     "interests": {
       "priorityMin": -2,
@@ -113,5 +114,9 @@
   },
   "cache": {
     "maxItemAgeMs": 86400000
+  },
+  "learning": {
+    "CLICK_STEP": 1,
+    "NOT_INTERESTED_STEP": -8
   }
 }

@@ -1,6 +1,8 @@
 import type { Pipeline } from "../pipeline/Pipeline.js";
 import type { NewsItem } from "../domain/models.js";
+import type { TopicId } from "../domain/taxonomy.js";
 import { TileWall } from "./TileWall.js";
+import type { TileActions } from "./Tile.js";
 import { ProgressiveOrderer } from "./ProgressiveOrderer.js";
 import { getConfig } from "../config/Config.js";
 import { isOlderThan } from "../util/age.js";
@@ -20,6 +22,16 @@ export interface ProgressiveOptions {
   onDivergent?: () => void;
   /** Called whenever the item set changes, so the App can persist the cache. */
   onItemsChanged?: (items: NewsItem[]) => void;
+  /** Tile opened — the App reinforces interest in the item's topics. */
+  onOpen?: (item: NewsItem) => void;
+  /** "Not interested" on the whole tile — the App devalues all its topics. */
+  onNotInterested?: (item: NewsItem) => void;
+  /** "Not interested" in one specific topic from the tile's dropdown. */
+  onNotInterestedTopic?: (item: NewsItem, topic: TopicId) => void;
+  /** Block the tile's outlet entirely — the App persists the domain block. */
+  onBlockOutlet?: (item: NewsItem) => void;
+  /** Whether an outlet domain is currently blocked (filters the cached wall). */
+  isBlocked?: (domain: string) => boolean;
 }
 
 /**
@@ -43,7 +55,25 @@ export class Dashboard {
   ) {
     const container = root.querySelector<HTMLElement>("#tile-wall");
     if (!container) throw new Error("#tile-wall element not found");
-    this.wall = new TileWall(container);
+    const actions: TileActions = {
+      onOpen: (item) => {
+        item.read = true;
+        this.opts.onOpen?.(item);
+      },
+      onNotInterested: (item) => {
+        this.opts.onNotInterested?.(item);
+        this.removeByUrl(item.canonicalUrl);
+      },
+      onNotInterestedTopic: (item, topic) => {
+        this.opts.onNotInterestedTopic?.(item, topic);
+        this.removeByUrl(item.canonicalUrl);
+      },
+      onBlockOutlet: (item) => {
+        this.opts.onBlockOutlet?.(item);
+        this.removeByDomain(item.outletDomain);
+      },
+    };
+    this.wall = new TileWall(container, actions);
   }
 
   /** Final items currently held (first paint + late arrivals). Read by debug. */
@@ -58,8 +88,9 @@ export class Dashboard {
 
   /** Warm start: paint cached tiles (including stale ones) immediately. */
   seed(items: NewsItem[]): void {
-    if (items.length === 0) return;
-    const sorted = [...items].sort((a, b) => b.score - a.score);
+    const visible = items.filter((i) => !this.opts.isBlocked?.(i.outletDomain));
+    if (visible.length === 0) return;
+    const sorted = [...visible].sort((a, b) => b.score - a.score);
     this.items.push(...sorted);
     this.wall.paint(sorted);
     this.startReconcile();
@@ -133,6 +164,7 @@ export class Dashboard {
     let added = 0;
     for (const item of items) {
       if (known.has(item.canonicalUrl)) continue;
+      if (this.opts.isBlocked?.(item.outletDomain)) continue;
       this.items.push(item);
       this.wall.append(item);
       added++;
@@ -175,6 +207,26 @@ export class Dashboard {
     this.wall.removeTiles(drop);
     this.opts.onItemsChanged?.(this.items);
     log.info("pruned expired tiles", { dropped: drop.size, total: this.items.length });
+  }
+
+  /** Drop a single dismissed tile ("not interested") with a flip, no reflow. */
+  removeByUrl(url: string): void {
+    const idx = this.items.findIndex((i) => i.canonicalUrl === url);
+    if (idx === -1) return;
+    this.items.splice(idx, 1);
+    this.wall.removeTiles([url]);
+    this.opts.onItemsChanged?.(this.items);
+    log.info("tile dismissed", { url, total: this.items.length });
+  }
+
+  /** Drop every tile from a blocked outlet domain (with flips, no reflow). */
+  removeByDomain(domain: string): void {
+    const drop = this.items.filter((i) => i.outletDomain === domain).map((i) => i.canonicalUrl);
+    if (drop.length === 0) return;
+    this.items.splice(0, this.items.length, ...this.items.filter((i) => i.outletDomain !== domain));
+    this.wall.removeTiles(drop);
+    this.opts.onItemsChanged?.(this.items);
+    log.info("outlet tiles removed", { domain, dropped: drop.length, total: this.items.length });
   }
 
   /** Re-sort the whole wall by score and drop stale tiles (user-confirmed). */

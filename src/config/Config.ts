@@ -108,6 +108,8 @@ export interface AppConfig {
       warmThreshold: number;
       /** Max length of the hover description (longer text is truncated). */
       descriptionMaxChars: number;
+      /** Half-duration (ms) of the card-flip swap; one full flip is twice this. */
+      flipDurationMs: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -136,6 +138,16 @@ export interface AppConfig {
   cache: {
     /** Tiles whose source post is older than this are dropped from the wall. */
     maxItemAgeMs: number;
+  };
+  /** topics/InterestLearner.ts — learning per-topic interest from behaviour. */
+  learning: {
+    /** Interest added to each topic of a clicked (opened) tile — positive
+     *  reinforcement. idf weighting in `TopicScorer` makes a niche click count
+     *  for more than a broad one, so a flat step suffices. */
+    CLICK_STEP: number;
+    /** Interest added to the involved topic(s) on "not interested" — a large
+     *  negative ("devalue by a lot"); clamped at `ui.interests.priorityMin`. */
+    NOT_INTERESTED_STEP: number;
   };
 }
 
@@ -235,6 +247,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       hotThreshold: 1.5,
       warmThreshold: 0.5,
       descriptionMaxChars: 280,
+      flipDurationMs: 180,
     },
     interests: {
       priorityMin: -2,
@@ -255,6 +268,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
+  },
+  learning: {
+    CLICK_STEP: 1,
+    NOT_INTERESTED_STEP: -8,
   },
 };
 

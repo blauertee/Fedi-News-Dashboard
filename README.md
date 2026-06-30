@@ -305,7 +305,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
-| **P — Profile** | learned topic tree + **per-topic interest scores**, ranking & topic knobs (`K_BOOST`, `W_POP`, `W_TOPIC`, `BASELINE_MODE`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
+| **P — Profile** | learned topic tree + **per-topic interest scores** (learned from opens / "not interested"), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `W_POP`, `W_TOPIC`, `BASELINE_MODE`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baselines, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -437,9 +437,18 @@ recomputes the tree in **batches** off the accumulated
   lukewarm.
 
 The result is the single `topicScore(item.topics)` the [ranker](#ranking)
-consumes. *Learning* the per-topic weights from behavior is later work
-(see [ROADMAP](ROADMAP.md)); the structure above is what makes that learning land
-at the right granularity instead of always collapsing to the broadest tag.
+consumes. **Per-topic interest is now learned from behaviour**
+([`InterestLearner`](src/topics/InterestLearner.ts)): **opening a tile** nudges
+the `interest` of each of its topics up by a small step, and the hover
+**"Not interested"** control nudges it sharply down (see [UI](#ui)). Because the
+score already weights every topic by `idf(t)`, a flat nudge automatically counts
+a click on the rare `socialDemocrats` for far more than one on ubiquitous
+`politics`, and the conditional-preference term keeps it meaningful relative to
+the parent — so the learner stays a simple, transparent nudge and the structure
+above lands it at the right granularity. Interest shares the manual
+[Interests](src/ui/InterestsDialog.ts) slider scale (`ui.interests.priorityMin…
+priorityMax`); the learned value persists in the portable PROFILE tree and tiles
+re-rank on the next background [refresh](#continuous-updates-background-refresh).
 
 ### Ranking
 
@@ -512,6 +521,20 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   with a transition and raised `z-index` so it grows over neighbors without
   reflowing the grid. Tiles show thumbnail, title, outlet, topic chip, popularity
   indicator, and a ▶ marker for video.
+- **Interest feedback (hover-only).** On hover a tile reveals a **"Not
+  interested"** split-button. Its main part **devalues every topic** on the tile;
+  the **▾ caret** opens a dropdown to devalue **one specific topic** or to **block
+  the outlet entirely (by domain)**. Blocked domains live in a new PROFILE-tier
+  [`BlockedOutletStore`](src/app/BlockedOutletStore.ts) and are filtered out of
+  the [pipeline](#data-pipeline) and the cached wall. Opening a tile is the
+  positive signal (raises interest). The dropdown is rendered into `<body>` so the
+  tile's `overflow`/hover-`transform` can't clip it.
+- **Reorder & removal animate as a card flip, never a wiggle.** Converging toward
+  ranked order and dismissing a tile **swap tile *content* in fixed grid slots**
+  (a Y-axis `rotateY` flip — the new item appears to turn in on the tile's
+  backside) instead of moving DOM nodes, so the grid never reflows. Removal does a
+  forward content-shift and drops only the spare tail node. Honors
+  `prefers-reduced-motion` (instant swap). Duration: `ui.tile.flipDurationMs`.
 - **Reader (v1): open in new tab.** Clicking a tile opens the source URL in a new
   browser tab; the dashboard stays put. This is the entire reader story for the
   static dev site — it always works and needs nothing special.
