@@ -66,7 +66,13 @@ export class StatsUpdater {
         const all = [...fromTimeline, ...refetched.filter((s): s is MastodonStatus => s !== null)];
         if (all.length === 0) return item; // nothing reachable — keep as-is
 
-        const engagement = all.reduce<Engagement>(
+        // De-dupe by status id before summing: boosts of the same post resolve to
+        // the same original, and pagination can repeat a status, so the same id
+        // can appear several times in this fetch — count it once.
+        const byId = new Map<string, MastodonStatus>();
+        for (const s of all) byId.set(s.id, s);
+
+        const engagement = [...byId.values()].reduce<Engagement>(
           (sum, s) => ({
             favourites: sum.favourites + s.favouritesCount,
             reblogs: sum.reblogs + s.reblogsCount,
@@ -82,8 +88,8 @@ export class StatsUpdater {
           engagement,
           popularity,
           score: 0,
-          // Union of surviving ids: appends new sharers, drops any that 404'd.
-          sourceStatusIds: [...new Set(all.map((s) => s.id))],
+          // Surviving ids: appends new sharers, drops any that 404'd.
+          sourceStatusIds: [...byId.keys()],
         };
         next.score = ranker.score(next, topicScore);
         return next;
