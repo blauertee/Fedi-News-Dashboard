@@ -143,6 +143,24 @@ export class Dashboard {
     }
   }
 
+  /** Apply re-scored existing tiles (fresh interaction counts) in place. */
+  applyUpdates(items: NewsItem[]): void {
+    if (items.length === 0) return;
+    const byUrl = new Map(items.map((i) => [i.canonicalUrl, i]));
+    let changed = 0;
+    for (let i = 0; i < this.items.length; i++) {
+      const next = byUrl.get(this.items[i]!.canonicalUrl);
+      if (!next) continue;
+      this.items[i] = next;
+      this.wall.append(next); // present → Tile.update() in place (no relayout)
+      changed++;
+    }
+    if (changed > 0) {
+      this.opts.onItemsChanged?.(this.items);
+      log.info("applied score updates", { changed });
+    }
+  }
+
   /** Drop items whose source post aged past the TTL (keeps hovered tiles). */
   pruneExpired(): void {
     const maxAge = getConfig().cache.maxItemAgeMs;

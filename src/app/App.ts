@@ -9,6 +9,7 @@ import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { ReorderBanner } from "../ui/ReorderBanner.js";
 import { SettingsStore } from "./SettingsStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
+import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
 import { RefreshScheduler } from "./RefreshScheduler.js";
 import { getConfig } from "../config/Config.js";
@@ -37,6 +38,7 @@ export class App {
   /** Set once a run starts; read by the dev debug hook + refresh loop. */
   private dashboard?: Dashboard;
   private refresher?: FeedRefresher;
+  private statsUpdater?: StatsUpdater;
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
@@ -158,6 +160,7 @@ export class App {
     this.installInterests();
 
     this.refresher = new FeedRefresher(this.platform, this.settings, this.topicStore, instance);
+    this.statsUpdater = new StatsUpdater(this.platform, this.topicStore, instance);
 
     const prog = this.settings.progressiveKnobs;
     const banner = new ReorderBanner(this.root, {
@@ -195,18 +198,23 @@ export class App {
   }
 
   /**
-   * One background refresh: append new items, then drop aged-out tiles. Errors
-   * are swallowed (logged) so a failed refresh never tears down the cached wall —
-   * the user keeps yesterday's tiles rather than seeing an error.
+   * One background tick — two independent steps: (1) the pipeline fetches new
+   * items, (2) the stats updater re-scores existing tiles from their live
+   * Fediverse status. Errors are swallowed (logged) so a failed refresh never
+   * tears down the cached wall — the user keeps yesterday's tiles.
    */
   private async refreshFeed(): Promise<void> {
     const dashboard = this.dashboard;
-    const refresher = this.refresher;
-    if (!dashboard || !refresher) return;
+    if (!dashboard || !this.refresher || !this.statsUpdater) return;
     try {
-      const newItems = await refresher.refresh(dashboard.knownUrls());
+      // Fetch new items first (this folds them into the baseline), then re-score
+      // existing tiles against the updated baseline — sequential so the updater
+      // never reads the topic tree / baseline mid-write.
+      const newItems = await this.refresher.refresh(dashboard.knownUrls());
+      const updated = await this.statsUpdater.update(dashboard.currentItems);
+      dashboard.applyUpdates(updated);
       dashboard.appendItems(newItems);
-      if (newItems.length > 0) dashboard.pruneExpired();
+      if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
     } catch (err) {
       log.warn("background refresh failed (keeping current wall)", err);
     }

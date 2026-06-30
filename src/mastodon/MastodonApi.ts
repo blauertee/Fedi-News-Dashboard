@@ -82,6 +82,16 @@ export class MastodonApi {
     return raw.map(mapStatus);
   }
 
+  /** `GET /api/v1/statuses/:id` — one status with its current interaction counts. */
+  async status(id: string): Promise<MastodonStatus> {
+    const res = await this.net.api({
+      url: this.url(`/api/v1/statuses/${id}`),
+      responseType: "json",
+    });
+    if (!res.ok) throw new Error(`status fetch failed: HTTP ${res.status}`);
+    return mapStatus(await res.json<RawStatus>());
+  }
+
   /**
    * Resolve the original an Announce (boost) points at. On the home timeline
    * Mastodon already embeds the boosted status under `reblog`, so no extra

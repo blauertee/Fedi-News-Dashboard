@@ -95,6 +95,7 @@ export class Pipeline {
         item: {
           canonicalUrl: url,
           postUrl: status.url,
+          sourceStatusId: status.id,
           sourcePostCreatedAt: status.createdAt,
           kind,
           title: card?.title?.trim() || domainOf(url),

@@ -25,6 +25,7 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     FeedRefresher.ts        DOM-free: builds + runs the pipeline, returns new items
+    StatsUpdater.ts         Re-fetches existing tiles' statuses, re-scores their stats
     WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
     RefreshScheduler.ts     Periodic background-refresh driver (interval + guards)
   platform/                 The two seams (the only target-specific code)
@@ -135,20 +136,28 @@ The wall stays live after the first load:
   there's never a loading screen ("rather yesterday's tiles than a spinner").
   Stale tiles (source post > `cache.maxItemAgeMs`, 24h) are removed only *after* a
   refresh brings fresher content, or on a user-confirmed reorder.
-- **Background refresh.** `RefreshScheduler` runs `FeedRefresher.refresh()` on the
+- **Background refresh — two independent steps.** `RefreshScheduler` ticks on the
   configurable `progressive.REFRESH_INTERVAL_MS` (default 10 min; an *Advanced*
-  setting). A refresh is **additive**: the pipeline skips canonical URLs already
-  on the wall *before* the engagement fold (`Pipeline.run({ knownUrls })`), so it
-  only adds new items and never double-counts the rolling baseline. New tiles
-  append to the tail; the gentle reconcile loop nudges them toward ranked order.
+  setting) and runs:
+  1. **Fetch new items** — `FeedRefresher.refresh()` runs the pipeline, which
+     skips canonical URLs already on the wall *before* the engagement fold
+     (`Pipeline.run({ knownUrls })`), so it only adds new items and never
+     double-counts the rolling baseline. New tiles append to the tail.
+  2. **Update existing tiles' stats** — `StatsUpdater.update(currentItems)`
+     re-fetches each tile's Fediverse status (`GET /api/v1/statuses/:id`) and
+     re-scores it from the live favourites/reblogs, reading the baseline
+     read-only (never re-folding). This is fully separate from the pipeline.
+
+  The gentle reconcile loop then nudges tiles toward the new ranked order.
 - **Reorder prompt.** The reconcile loop tracks mean per-tile drift between
   on-screen order and ranked order; a too-old tile counts as maximally divergent
   (drift = wall size). Past `progressive.REORDER_DIVERGENCE_PER_TILE` it raises a
   non-blocking `ReorderBanner`; **Reorder** re-sorts the wall and drops stale tiles.
-- **Extension seam (kept open).** `FeedRefresher` and `WallCacheStore` are
-  **DOM-free**, so a future extension background service worker can run the same
-  refresh on `chrome.alarms` and write the cache for the popup to paint — no app
-  logic fork, just the existing `Bootstrap.selectStorageBackend` seam.
+- **Extension seam (kept open).** `FeedRefresher`, `StatsUpdater`, and
+  `WallCacheStore` are **DOM-free**, so a future extension background service
+  worker can run the same refresh on `chrome.alarms` and write the cache for the
+  popup to paint — no app logic fork, just the existing
+  `Bootstrap.selectStorageBackend` seam.
 
 ## Debugging with real data
 
