@@ -40,8 +40,12 @@ export interface TopicNode {
   children: TopicId[];
   /** Document frequency: how many items have carried this topic. */
   df: number;
-  /** Per-topic interest / priority weight (learned or user-set). */
+  /** Per-topic affinity on a 0..1 scale (0.5 = neutral). Learned from opens /
+   *  dismissals and settable in the Interests dialog. */
   interest: number;
+  /** When true, automatic learning leaves this topic's `interest` untouched
+   *  (the user pinned it via the lock toggle). */
+  locked: boolean;
 }
 
 /** The derived hierarchy, keyed by topic id. */

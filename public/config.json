@@ -58,10 +58,9 @@
   },
   "ranking": {
     "K_BOOST": 2,
-    "W_POP": 1,
-    "W_TOPIC": 1,
-    "BASELINE_MODE": "zscore",
-    "MIN_SAMPLE": 8
+    "MIN_SAMPLE": 8,
+    "BETA": 1,
+    "CONVEXITY": 2
   },
   "topics": {
     "SUBSUMPTION_MIN": 0.8,
@@ -97,9 +96,8 @@
       "maxVisible": 20
     },
     "interests": {
-      "priorityMin": -2,
-      "priorityMax": 2,
-      "priorityStep": 0.1
+      "neutral": 0.5,
+      "levels": [0, 0.25, 0.5, 0.75, 1]
     },
     "skeleton": {
       "placeholderCount": 12
@@ -117,7 +115,7 @@
     "maxItemAgeMs": 86400000
   },
   "learning": {
-    "CLICK_STEP": 1,
-    "NOT_INTERESTED_STEP": -8
+    "CLICK_STEP": 0.03,
+    "DISMISS_DECAY": 0.9
   }
 }

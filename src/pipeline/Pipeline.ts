@@ -6,6 +6,7 @@ import type { MetadataEnricher } from "./stages/MetadataEnricher.js";
 import type { TopicTagger } from "./stages/TopicTagger.js";
 import type { Ranker } from "./stages/Ranker.js";
 import type { OutletBaselineStore } from "./OutletBaselineStore.js";
+import { GLOBAL_KEY } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
@@ -142,12 +143,14 @@ export class Pipeline {
     const stats = await baselines.fold(
       candidates.map(({ item }) => ({
         domain: item.outletDomain,
-        value: ranker.engagementScore(item.engagement),
+        value: ranker.logEngagement(item.engagement),
       })),
     );
+    const globalStats = stats[GLOBAL_KEY] ?? { count: 0, mean: 0, m2: 0 };
     for (const { item } of candidates) {
       item.popularity = ranker.popularity(
         stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
+        globalStats,
         item.engagement,
       );
     }

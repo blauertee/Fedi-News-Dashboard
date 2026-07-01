@@ -10,16 +10,18 @@ const log = createLogger("interests-ui");
 export interface InterestsDialogOptions {
   /** Load the current topic tree (read fresh each time the panel opens). */
   loadTree: () => Promise<TopicTree>;
-  /** Persist a node's new interest/priority. */
+  /** Persist a node's new affinity (0..1). */
   onChangeInterest: (id: TopicId, value: number) => void;
+  /** Persist a node's lock state (true = freeze automatic learning). */
+  onToggleLock: (id: TopicId, locked: boolean) => void;
 }
 
 /**
  * Visualizes the learned topic tree (README "Topics") and lets the user set a
- * per-topic **priority** — the same `interest` weight the `TopicScorer` reads
- * (`idf · (interest − parentInterest)`). The tree is rendered as a collapsible
- * hierarchy; clicking a node selects it and reveals a slider to nudge its
- * priority. Changes persist to the portable PROFILE tier via `TopicStore`.
+ * per-topic **affinity** on a simple 5-level scale (Hide … Love) — the same
+ * `interest` value (0..1) the `TopicScorer` reads. Each row shows an affinity
+ * heat-bar and a 🔒 lock toggle that freezes automatic learning for that topic.
+ * Changes persist to the portable PROFILE tier via `TopicStore`.
  *
  * Kept deliberately dependency-free: the hierarchy is shallow and the dataset
  * small, so a plain nested-list widget is more portable across the dev page /
@@ -107,6 +109,7 @@ export class InterestsDialog {
     seen.add(node.id);
     const expandable = children.length > 0;
     const isCollapsed = this.collapsed.has(node.id);
+    const s = getStrings().interests;
 
     const row = document.createElement("div");
     row.className = "topic__row";
@@ -115,16 +118,22 @@ export class InterestsDialog {
     row.innerHTML = `
       <span class="topic__twisty">${expandable ? (isCollapsed ? "&#9656;" : "&#9662;") : ""}</span>
       <span class="topic__label">${escapeHtml(node.label)}</span>
-      <span class="topic__df" title="${escapeHtml(format(getStrings().interests.dfTitle, { count: node.df }))}">${node.df}</span>
-      ${priorityChip(node.interest)}`;
+      <span class="topic__df" title="${escapeHtml(format(s.dfTitle, { count: node.df }))}">${node.df}</span>
+      ${heatBar(node.interest)}
+      <button type="button" class="topic__lock ${node.locked ? "is-locked" : ""}"
+        aria-pressed="${node.locked}" title="${escapeHtml(node.locked ? s.unlock : s.lock)}">${node.locked ? "&#128274;" : "&#128275;"}</button>`;
 
     row.addEventListener("click", (e) => {
-      // A click on the twisty toggles; anywhere else selects.
+      // A click on the twisty toggles; anywhere else (bar the lock) selects.
       if (expandable && (e.target as HTMLElement).classList.contains("topic__twisty")) {
         this.toggle(node.id);
       } else {
         this.select(node.id);
       }
+    });
+    row.querySelector<HTMLButtonElement>(".topic__lock")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.setLock(node.id, !node.locked);
     });
     li.appendChild(row);
 
@@ -150,10 +159,9 @@ export class InterestsDialog {
     this.renderEditor();
   }
 
-  /** The slider/number editor for the currently selected node. */
+  /** The 5-level affinity picker for the currently selected node. */
   private renderEditor(): void {
     const s = getStrings().interests;
-    const { priorityMin, priorityMax, priorityStep } = getConfig().ui.interests;
     const editor = this.editorEl();
     const node = this.selected ? this.tree[this.selected] : null;
     if (!node) {
@@ -168,54 +176,49 @@ export class InterestsDialog {
         ? escapeHtml(s.lineageTopLevel)
         : escapeHtml(s.lineageStandalone);
 
+    const levels = getConfig().ui.interests.levels;
+    const labels = levelLabels();
+    const activeIdx = nearestLevel(node.interest, levels);
+    const buttons = levels
+      .map((u, i) => {
+        const active = i === activeIdx ? " is-active" : "";
+        return `<button type="button" class="interests__level${active}" data-u="${u}">${escapeHtml(labels[i] ?? String(u))}</button>`;
+      })
+      .join("");
+
     editor.innerHTML = `
       <div class="interests__editor-head">
         <span class="interests__editor-name">${escapeHtml(node.label)}</span>
         <span class="interests__editor-lineage">${lineage}</span>
       </div>
-      <div class="interests__slider-row">
-        <span class="interests__slider-end">${escapeHtml(s.sliderDown)}</span>
-        <input
-          id="interests-range"
-          class="interests__slider"
-          type="range"
-          min="${priorityMin}"
-          max="${priorityMax}"
-          step="${priorityStep}"
-          value="${node.interest}"
-        />
-        <span class="interests__slider-end">${escapeHtml(s.sliderUp)}</span>
-        <input
-          id="interests-number"
-          class="interests__number"
-          type="number"
-          min="${priorityMin}"
-          max="${priorityMax}"
-          step="${priorityStep}"
-          value="${round1(node.interest)}"
-        />
+      ${node.locked ? `<p class="interests__locked-note">${escapeHtml(s.lockedNote)}</p>` : ""}
+      <div class="interests__levels" role="group" aria-label="${escapeHtml(s.title)}">
+        ${buttons}
       </div>`;
 
-    const range = editor.querySelector<HTMLInputElement>("#interests-range")!;
-    const number = editor.querySelector<HTMLInputElement>("#interests-number")!;
-    const apply = (raw: number): void => {
-      const value = clamp(raw);
-      range.value = String(value);
-      number.value = String(round1(value));
-      this.setInterest(node.id, value);
-    };
-    range.addEventListener("input", () => apply(Number(range.value)));
-    number.addEventListener("change", () => apply(Number(number.value) || 0));
+    editor.querySelectorAll<HTMLButtonElement>(".interests__level").forEach((btn) => {
+      btn.addEventListener("click", () => this.setInterest(node.id, Number(btn.dataset["u"])));
+    });
   }
 
-  /** Update the in-memory node, refresh its chip, and persist. */
+  /** Update the in-memory node, refresh the row + editor, and persist. */
   private setInterest(id: TopicId, value: number): void {
     const node = this.tree[id];
-    if (!node) return;
+    if (!node || Number.isNaN(value)) return;
     node.interest = value;
-    // Refresh just this row's chip without collapsing the user's place.
     this.renderTree();
+    this.renderEditor();
     this.opts.onChangeInterest(id, value);
+  }
+
+  /** Toggle the learning lock, refresh, and persist. */
+  private setLock(id: TopicId, locked: boolean): void {
+    const node = this.tree[id];
+    if (!node) return;
+    node.locked = locked;
+    this.renderTree();
+    if (this.selected === id) this.renderEditor();
+    this.opts.onToggleLock(id, locked);
   }
 }
 
@@ -225,18 +228,29 @@ function byUsefulness(a: TopicNode, b: TopicNode): number {
   return a.label.localeCompare(b.label);
 }
 
-function priorityChip(interest: number): string {
-  if (Math.abs(interest) < 1e-9) return "";
-  const dir = interest > 0 ? "up" : "down";
-  const sign = interest > 0 ? "+" : "";
-  return `<span class="topic__prio topic__prio--${dir}">${sign}${round1(interest)}</span>`;
+/** The affinity-level labels, low → high, matching `ui.interests.levels`. */
+function levelLabels(): string[] {
+  const s = getStrings().interests;
+  return [s.levelHide, s.levelLess, s.levelNeutral, s.levelMore, s.levelLove];
 }
 
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
+/** Index of the configured level nearest to `u`. */
+function nearestLevel(u: number, levels: number[]): number {
+  let best = 0;
+  let bestDist = Infinity;
+  levels.forEach((v, i) => {
+    const d = Math.abs(v - u);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  });
+  return best;
 }
 
-function clamp(n: number): number {
-  const { priorityMin, priorityMax } = getConfig().ui.interests;
-  return Math.min(priorityMax, Math.max(priorityMin, n));
+/** A small affinity heat-bar (0..1) tinted toward like/dislike. */
+function heatBar(u: number): string {
+  const pct = Math.round(Math.min(1, Math.max(0, u)) * 100);
+  const tone = u >= 0.6 ? "up" : u <= 0.4 ? "down" : "mid";
+  return `<span class="topic__heat topic__heat--${tone}" title="${pct}%"><span class="topic__heat-fill" style="width:${pct}%"></span></span>`;
 }

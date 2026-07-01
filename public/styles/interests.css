@@ -88,23 +88,52 @@
   padding: 0 7px;
 }
 
-.topic__prio {
-  flex: 0 0 auto;
-  font-size: 0.72rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+/* Affinity heat-bar (0..1), tinted toward like / dislike. */
+.topic__heat {
+  flex: 0 0 56px;
+  height: 6px;
   border-radius: 999px;
-  padding: 0 7px;
+  background: var(--surface-2);
+  overflow: hidden;
 }
 
-.topic__prio--up {
-  color: #b9f6c2;
-  background: rgba(20, 110, 50, 0.5);
+.topic__heat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text-dim);
 }
 
-.topic__prio--down {
-  color: #ffc9c9;
-  background: rgba(140, 30, 30, 0.5);
+.topic__heat--up .topic__heat-fill {
+  background: #57c97e;
+}
+
+.topic__heat--down .topic__heat-fill {
+  background: #e06666;
+}
+
+/* Per-topic learning lock. */
+.topic__lock {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 6px;
+  opacity: 0.55;
+}
+
+.topic__lock:hover {
+  background: var(--surface-2);
+  opacity: 1;
+}
+
+.topic__lock.is-locked {
+  color: var(--accent);
+  opacity: 1;
 }
 
 /* Editor for the selected node. */
@@ -132,36 +161,39 @@
   font-size: 0.8rem;
 }
 
-.interests__slider-row {
+/* 5-level affinity picker (Hide … Love) for the selected topic. */
+.interests__levels {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
-.interests__slider {
-  flex: 1 1 auto;
-  accent-color: var(--accent);
-}
-
-.interests__slider-end {
-  color: var(--text-dim);
-  font-size: 0.78rem;
-}
-
-.interests__number {
-  width: 64px;
+.interests__level {
+  flex: 1 1 0;
+  border: 1px solid var(--surface-2);
   background: var(--surface-2);
   color: var(--text);
-  border: 1px solid transparent;
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 8px 6px;
   font: inherit;
-  text-align: right;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-.interests__number:focus {
-  outline: none;
+.interests__level:hover {
   border-color: var(--accent);
+}
+
+.interests__level.is-active {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.interests__locked-note {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 0.8rem;
 }
 
 .interests__actions {

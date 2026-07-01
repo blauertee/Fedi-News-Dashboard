@@ -4,6 +4,7 @@ import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import type { TopicKnobs } from "../config/settings.js";
 import { SEED_TOPIC_ROOTS } from "../domain/taxonomy.js";
 import { topicLabel } from "./TagNormalizer.js";
+import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("topics");
@@ -77,6 +78,7 @@ export class TopicHierarchy {
     }
 
     // Assemble the tree, preserving learned interest and emitting seed roots.
+    const neutral = getConfig().ui.interests.neutral;
     const tree: TopicTree = {};
     const ensure = (id: TopicId): TopicNode => {
       const node =
@@ -87,7 +89,9 @@ export class TopicHierarchy {
           parents: [],
           children: [],
           df: df[id] ?? 0,
-          interest: existing[id]?.interest ?? 0,
+          // Preserve the user's learned affinity + lock across recomputes.
+          interest: existing[id]?.interest ?? neutral,
+          locked: existing[id]?.locked ?? false,
         });
       return node;
     };

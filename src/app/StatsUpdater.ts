@@ -3,7 +3,7 @@ import type { TopicStore } from "../topics/TopicStore.js";
 import type { NewsItem, MastodonStatus, Engagement } from "../domain/models.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { Ranker } from "../pipeline/stages/Ranker.js";
-import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
+import { OutletBaselineStore, GLOBAL_KEY } from "../pipeline/OutletBaselineStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
@@ -81,6 +81,7 @@ export class StatsUpdater {
         );
         const popularity = ranker.popularity(
           stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
+          stats[GLOBAL_KEY] ?? { count: 0, mean: 0, m2: 0 },
           engagement,
         );
         const next: NewsItem = {

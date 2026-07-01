@@ -61,7 +61,7 @@ _Storage seam_
 - [x] Implement setting to fetch Custom List instead of home timeline
 - [x] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [x] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
-- [x] Per-outlet rolling baseline (Welford) + z-score `popularity`; `score = W_POP·popularity + W_TOPIC·topicScore`
+- [x] Per-outlet rolling baseline (Welford) on `ln(1+E)` → sigmoid → normalized `popularity p∈(0,1)`; `score = p + BETA·r` (idf-weighted, bounded convex interest response)
 - [x] For Debugging: Make Tiles for which no topics could be extracted with a bright red frame and a css grayscale filter (If they are few we'll just throw them out later)
 - [x] Implement Storage Backend Per-Outlet Popularity baseline
 - [x] Implement `TagNormalizer` (algorithmic camelCase canonicalization)

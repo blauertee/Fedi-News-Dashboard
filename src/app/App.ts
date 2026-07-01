@@ -278,6 +278,7 @@ export class App {
     const dialog = new InterestsDialog(this.root, {
       loadTree: () => this.topicStore.getTree(),
       onChangeInterest: (id, value) => void this.topicStore.setInterest(id, value),
+      onToggleLock: (id, locked) => void this.topicStore.setLocked(id, locked),
     });
     this.root
       .querySelector<HTMLButtonElement>("#interests-btn")

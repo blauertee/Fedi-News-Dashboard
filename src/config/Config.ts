@@ -116,9 +116,10 @@ export interface AppConfig {
     };
     /** ui/InterestsDialog.ts */
     interests: {
-      priorityMin: number;
-      priorityMax: number;
-      priorityStep: number;
+      /** Neutral affinity on the 0..1 scale; learning and manual picks centre here. */
+      neutral: number;
+      /** Discrete affinity levels the dialog offers (u values), low → high. */
+      levels: number[];
     };
     /** ui/Skeleton.ts */
     skeleton: {
@@ -144,13 +145,14 @@ export interface AppConfig {
   };
   /** topics/InterestLearner.ts — learning per-topic interest from behaviour. */
   learning: {
-    /** Interest added to each topic of a clicked (opened) tile — positive
-     *  reinforcement. idf weighting in `TopicScorer` makes a niche click count
-     *  for more than a broad one, so a flat step suffices. */
+    /** Click step α: on open, each topic moves a fraction of the remaining
+     *  distance to 1 — `u ← u + α·(1 − u)` — so it stays in [0,1] and a single
+     *  open nudges an item ≈1 rank on a nominal feed. */
     CLICK_STEP: number;
-    /** Interest added to the involved topic(s) on "not interested" — a large
-     *  negative ("devalue by a lot"); clamped at `ui.interests.priorityMin`. */
-    NOT_INTERESTED_STEP: number;
+    /** Dismiss decay ρ: on "not interested", each topic decays toward 0 —
+     *  `u ← u·(1 − ρ)` — large enough that one dismiss ejects the item from the
+     *  visible ranks on reload. */
+    DISMISS_DECAY: number;
   };
 }
 
@@ -215,10 +217,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   ranking: {
     K_BOOST: 2,
-    W_POP: 1,
-    W_TOPIC: 1,
-    BASELINE_MODE: "zscore",
     MIN_SAMPLE: 8,
+    BETA: 1,
+    CONVEXITY: 2,
   },
   topics: {
     SUBSUMPTION_MIN: 0.8,
@@ -254,9 +255,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxVisible: 20,
     },
     interests: {
-      priorityMin: -2,
-      priorityMax: 2,
-      priorityStep: 0.1,
+      neutral: 0.5,
+      levels: [0, 0.25, 0.5, 0.75, 1],
     },
     skeleton: {
       placeholderCount: 12,
@@ -274,8 +274,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
   },
   learning: {
-    CLICK_STEP: 1,
-    NOT_INTERESTED_STEP: -8,
+    CLICK_STEP: 0.03,
+    DISMISS_DECAY: 0.9,
   },
 };
 

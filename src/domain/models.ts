@@ -92,9 +92,10 @@ export interface NewsItem {
   /** Normalized topic ids for this item; the leaves it sits under in the tree. */
   topics: TopicId[];
   engagement: Engagement;
-  /** Z-score vs the outlet's own baseline. */
+  /** Normalized popularity in (0,1): sigmoid of the log-engagement z-score vs
+   *  the outlet's own baseline. */
   popularity: number;
-  /** W_POP * popularity + W_TOPIC * topicScore(topics). */
+  /** Final ranking score `p + BETA · topicResponse(topics)`. */
   score: number;
   read: boolean;
 }

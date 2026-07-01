@@ -72,8 +72,17 @@ export interface Strings {
     lineageRelative: string;
     lineageTopLevel: string;
     lineageStandalone: string;
-    sliderDown: string;
-    sliderUp: string;
+    /** The 5 affinity levels, low → high (match `ui.interests.levels`). */
+    levelHide: string;
+    levelLess: string;
+    levelNeutral: string;
+    levelMore: string;
+    levelLove: string;
+    /** Lock toggle title (freeze / resume automatic learning). */
+    lock: string;
+    unlock: string;
+    /** Shown in the editor when the selected topic is locked. */
+    lockedNote: string;
     /** `{count}` */
     dfTitle: string;
   };

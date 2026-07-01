@@ -64,7 +64,7 @@ owns it**, so opening the file reads as a map of the codebase:
 
 ```jsonc
 {
-  "ranking":   { "K_BOOST": 2, "W_POP": 1, "W_TOPIC": 1, "MIN_SAMPLE": 8 },
+  "ranking":   { "K_BOOST": 2, "MIN_SAMPLE": 8, "BETA": 1, "CONVEXITY": 2 },
   "pipeline":  { "metadataEnricher": { "fetchTimeoutMs": 8000, "mentionCap": 5 } },
   "ui":        { "tile": { "hotThreshold": 1.5, "warmThreshold": 0.5 } },
   "discovery": { "concurrency": 25, "wikidataEndpoint": "https://query.wikidata.org/sparql" }
@@ -305,7 +305,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
-| **P — Profile** | learned topic tree + **per-topic interest scores** (learned from opens / "not interested"), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `W_POP`, `W_TOPIC`, `BASELINE_MODE`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
+| **P — Profile** | learned topic tree + **per-topic affinity `u∈[0,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baselines, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -345,8 +345,8 @@ TAG: normalize the harvested tags into an open topic vocabulary, learn the
      tree from how tags co-occur (no fixed list, no LLM)
    │
    ▼
-RANK: popularity = zscore vs per-outlet rolling baseline
-      score = W_POP·popularity + W_TOPIC·topicScore(topic)
+RANK: popularity p = sigmoid(zscore of ln(1+E) vs per-outlet baseline) ∈ (0,1)
+      score = p + BETA·r(topics)   (r ∈ [-1,1]: idf-weighted convex interest)
    │
    ▼
 RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in new tab (v1)
@@ -424,38 +424,37 @@ stream is progressive, so [`TopicHierarchy`](src/topics/TopicHierarchy.ts)
 recomputes the tree in **batches** off the accumulated
 [`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) rather than per item.
 
-**3 — Scoring that respects the tree.** Naively, the broad tag wins every time
-(it's on every post), so two things keep a niche interest visible
-([`TopicScorer`](src/topics/TopicScorer.ts)):
+**3 — Interest response that respects the tree.** Naively, the broad tag wins
+every time (it's on every post), so [`TopicScorer`](src/topics/TopicScorer.ts)
+turns per-topic **affinity** into a single bounded response `r ∈ [−1,1]`:
 
-- **Specificity weighting** — each topic's contribution is weighted by
-  `idf(t) = log(N / df(t))`, so `politics` (almost everywhere) is damped versus
-  the rare `socialDemocrats`.
-- **Conditional preference** — interest in a child is measured *relative to its
-  parent* ("does the user open `socialDemocrats` items more than the average
-  `politics` item?"), so a niche taste shows through even when the parent is
-  lukewarm.
+- **Affinity `u ∈ [0,1]`** per topic (0.5 = neutral) lives in the PROFILE tree.
+- **Specificity weighting** — each topic is weighted by `idf(t) = ln(N / df(t))`,
+  so `politics` (on ~everything, idf≈0) barely counts versus the rare
+  `socialDemocrats`. The idf-weighted mean of the centred affinities is
+  `a = Σ idf·(2u−1) / Σ idf ∈ [−1,1]`.
+- **Bounded convex response** — `r = (a + c·a³)/(1+c)`: near neutral it is ~linear
+  (so one open nudges an item ≈1 rank), near the extremes the cubic term makes a
+  *loved* or *hidden* topic disproportionately strong — and `r` can never leave
+  `[−1,1]`, so interest can't run away.
 
-The result is the single `topicScore(item.topics)` the [ranker](#ranking)
-consumes. **Per-topic interest is now learned from behaviour**
-([`InterestLearner`](src/topics/InterestLearner.ts)): **opening a tile** nudges
-the `interest` of each of its topics up by a small step, and the hover
-**"Not interested"** control nudges it sharply down (see [UI](#ui)). Because the
-score already weights every topic by `idf(t)`, a flat nudge automatically counts
-a click on the rare `socialDemocrats` for far more than one on ubiquitous
-`politics`, and the conditional-preference term keeps it meaningful relative to
-the parent — so the learner stays a simple, transparent nudge and the structure
-above lands it at the right granularity. Interest shares the manual
-[Interests](src/ui/InterestsDialog.ts) slider scale (`ui.interests.priorityMin…
-priorityMax`); the learned value persists in the portable PROFILE tree and tiles
-re-rank on the next background [refresh](#continuous-updates-background-refresh).
+**Interest is learned from behaviour** ([`InterestLearner`](src/topics/InterestLearner.ts)),
+with bounded approach-to-target updates: **opening a tile** moves each of its
+topics a fraction toward 1 (`u ← u + α(1−u)`); the hover **"Not interested"**
+control decays them toward 0 (`u ← u·(1−ρ)`, ρ large so one dismiss ejects the
+item on reload). A topic the user **locks** in the [Interests dialog](#ui) is
+skipped by learning. All of this (affinity + lock) persists in the portable
+PROFILE tree; tiles re-rank on the next
+[refresh](#continuous-updates-background-refresh)/reload.
 
 ### Ranking
 
 ```
 E = favourites_count + K_BOOST * reblogs_count      // summed across distinct sharers
-popularity = (E - outlet.mean) / outlet.stddev      // Welford rolling baseline
-score      = W_POP * popularity + W_TOPIC * topicScore(item.topics)
+x = ln(1 + E)                                       // tame the heavy tail (few virals, broad middle, long tail)
+z = (x - outlet.mean) / outlet.stddev               // Welford rolling baseline, on log-engagement
+p = 1 / (1 + e^-z)               ∈ (0,1)            // normalized popularity
+score = p + BETA * r(item.topics)                   // r ∈ [-1,1] is the interest response
 ```
 
 `E` sums every distinct status that links the article (a tile keeps all of them);
@@ -463,15 +462,16 @@ boosts resolve to the same original status, so each status id is counted **once*
 `E` is not fixed at first sight — engagement keeps federating in, so a tile's
 popularity and `score` are recomputed on each [refresh](#continuous-updates-background-refresh).
 
-Per-outlet **z-score** (not raw mean) so one viral post doesn't poison an outlet,
-and so feed-bots and staffed accounts are each judged against themselves.
-`BASELINE_MODE = "mean_ratio" | "zscore"`; below `MIN_SAMPLE` posts, fall back to
-raw `E`. The linear, transparent `score` is the substrate for later learning: a
-future learner just nudges `topicScore` (and eventually the weights) from
-observed opens/dwell/dismissals — no rewrite. This `score` is also exactly what the
-UI orders by; see [Progressive loading & ordering](#progressive-loading--ordering)
-for how a tile reaches (and later converges on) its ranked slot without the wall
-jumping.
+Per-outlet **z-score of `ln(1+E)`** (not raw mean) so one viral post doesn't
+poison an outlet, and so feed-bots and staffed accounts are each judged against
+themselves; the **sigmoid** then maps it to a bounded `p ∈ (0,1)` where the few
+virals saturate near 1, the broad middle sits near 0.5, and the long tail sinks
+toward 0. Below `MIN_SAMPLE` samples an outlet falls back to a pooled **global**
+baseline (neutral 0.5 until even that has data). Both terms of `score = p + BETA·r`
+are bounded, so interest can promote a niche favourite above viral noise or sink a
+dismissed topic, but never runs to infinity. This `score` is exactly what the UI
+orders by; see [Progressive loading & ordering](#progressive-loading--ordering)
+for how a tile reaches its ranked slot without the wall jumping.
 
 ### Continuous updates (background refresh)
 
@@ -534,8 +534,12 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   the outlet entirely (by domain)**. Blocked domains live in a new PROFILE-tier
   [`BlockedOutletStore`](src/app/BlockedOutletStore.ts) and are filtered out of
   the [pipeline](#data-pipeline) and the cached wall. Opening a tile is the
-  positive signal (raises interest). The dropdown is rendered into `<body>` so the
+  positive signal (raises affinity). The dropdown is rendered into `<body>` so the
   tile's `overflow`/hover-`transform` can't clip it.
+- **Interests dialog.** The learned topic tree, where each topic has an affinity
+  set on a 5-level scale — **Hide · Less · Neutral · More · Love** — plus a 🔒
+  **lock** toggle that freezes automatic learning for that topic. Rows show an
+  affinity heat-bar; everything (affinity + locks) persists in the PROFILE tree.
 - **Reorder & removal animate as a card flip, never a wiggle.** Converging toward
   ranked order and dismissing a tile **swap tile *content* in fixed grid slots**
   (a Y-axis `rotateY` flip — the new item appears to turn in on the tile's
@@ -598,7 +602,7 @@ stabilize the visible region and rank the tail.
 
 Each post tracks three distinct things:
 
-- **score** — its computed value (`W_POP·popularity + W_TOPIC·topicScore`).
+- **score** — its computed value (`p + BETA·r`, popularity plus interest response).
 - **UI rank** — where it currently sits on the wall (its displayed position).
 - **global rank** — where its current score says it *should* sit among all loaded
   items.

@@ -3,8 +3,13 @@ import type { OutletBaselineStats } from "../domain/models.js";
 import { OutletBaseline } from "./OutletBaseline.js";
 
 const KEY = "outletBaselines";
-/** Bump when the stored baseline shape changes (see AGENTS.md). */
-const REVISION = 1;
+/** Bump when the stored baseline shape changes (see AGENTS.md). Rev 2: the
+ *  baseline now tracks log-engagement `ln(1+E)` rather than raw `E`. */
+const REVISION = 2;
+
+/** Reserved pseudo-domain for the pooled, all-outlets baseline (used as the
+ *  fallback for outlets below `MIN_SAMPLE`). Never a real hostname. */
+export const GLOBAL_KEY = "*";
 
 /**
  * Persistent home for the per-outlet engagement baselines the `Ranker` turns
@@ -46,6 +51,8 @@ export class OutletBaselineStore {
       const all = await this.getAll();
       for (const { domain, value } of samples) {
         all[domain] = OutletBaseline.update(all[domain] ?? OutletBaseline.empty(), value);
+        // Also fold into the pooled baseline so new outlets have a fallback.
+        all[GLOBAL_KEY] = OutletBaseline.update(all[GLOBAL_KEY] ?? OutletBaseline.empty(), value);
       }
       await this.storage.set("CACHE", KEY, all, REVISION);
       return all;

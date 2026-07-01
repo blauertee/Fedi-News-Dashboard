@@ -8,18 +8,17 @@
  * project `AGENTS.md` for how to add a new parameter.
  */
 
-export type BaselineMode = "mean_ratio" | "zscore";
-
 export interface RankingKnobs {
   /** Weight of a boost relative to a favourite in the engagement score. */
   K_BOOST: number;
-  /** Weight of popularity in the final score. */
-  W_POP: number;
-  /** Weight of per-topic interest in the final score. */
-  W_TOPIC: number;
-  BASELINE_MODE: BaselineMode;
-  /** Below this many samples, fall back to raw engagement. */
+  /** Below this many outlet samples, fall back to the global baseline. */
   MIN_SAMPLE: number;
+  /** Interest strength β: how far full interest (r=±1) shifts the [0,1]
+   *  popularity in the final score `S = p + β·r`. */
+  BETA: number;
+  /** Convexity c of the cubic interest response `r = (a + c·a³)/(1+c)`, which
+   *  makes affinities near the extremes disproportionately strong. */
+  CONVEXITY: number;
 }
 
 export interface TopicKnobs {

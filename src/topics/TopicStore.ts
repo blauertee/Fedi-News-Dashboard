@@ -1,20 +1,23 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
+import { getConfig } from "../config/Config.js";
 import { topicLabel } from "./TagNormalizer.js";
 
 const TREE_KEY = "topics:tree";
-/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). */
-const TREE_REVISION = 1;
+/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). Rev 2:
+ *  `interest` is now a 0..1 affinity (neutral 0.5) and nodes carry `locked`. */
+const TREE_REVISION = 2;
 
 /**
- * The persistent backend for the topic tree and each topic's interest/priority
- * value. Lives in the portable PROFILE tier (export/import, syncs across
+ * The persistent backend for the topic tree and each topic's affinity + lock
+ * state. Lives in the portable PROFILE tier (export/import, syncs across
  * devices). The tree *structure* (parents/children) is filled in by
  * `TopicHierarchy.recompute`; this store owns persistence and the per-node
- * `df` snapshot + `interest` value.
+ * `df` snapshot, `interest` (0..1 affinity), and `locked` flag.
  *
- * Writes are serialized so concurrent `observe`/`setInterest` calls (enrichment
- * runs in parallel) don't clobber each other through read-modify-write races.
+ * Writes are serialized so concurrent `observe`/`setInterest`/`setLocked` calls
+ * (enrichment runs in parallel) don't clobber each other through read-modify-
+ * write races.
  */
 export class TopicStore {
   private chain: Promise<void> = Promise.resolve();
@@ -46,11 +49,12 @@ export class TopicStore {
     });
   }
 
+  /** A topic's affinity (0..1), or the neutral default if unseen. */
   async getInterest(id: TopicId): Promise<number> {
-    return (await this.getTree())[id]?.interest ?? 0;
+    return (await this.getTree())[id]?.interest ?? neutral();
   }
 
-  /** Set a topic's interest/priority, creating the node if needed. */
+  /** Set a topic's affinity (0..1), creating the node if needed. */
   async setInterest(id: TopicId, value: number): Promise<void> {
     if (!id) return;
     await this.serialize(async () => {
@@ -62,7 +66,24 @@ export class TopicStore {
     });
   }
 
-  /** All interests as a flat map, for the scorer. */
+  /** Whether automatic learning is frozen for this topic. */
+  async isLocked(id: TopicId): Promise<boolean> {
+    return (await this.getTree())[id]?.locked ?? false;
+  }
+
+  /** Pin/unpin a topic so learning leaves its affinity untouched. */
+  async setLocked(id: TopicId, locked: boolean): Promise<void> {
+    if (!id) return;
+    await this.serialize(async () => {
+      const tree = await this.getTree();
+      const node = tree[id] ?? newNode(id);
+      node.locked = locked;
+      tree[id] = node;
+      await this.setTree(tree);
+    });
+  }
+
+  /** All affinities as a flat map, for the scorer. */
   async interests(): Promise<Record<TopicId, number>> {
     const tree = await this.getTree();
     const out: Record<TopicId, number> = {};
@@ -80,6 +101,19 @@ export class TopicStore {
   }
 }
 
+/** The neutral affinity from config (0.5 by default). */
+function neutral(): number {
+  return getConfig().ui.interests.neutral;
+}
+
 function newNode(id: TopicId): TopicNode {
-  return { id, label: topicLabel(id), parents: [], children: [], df: 0, interest: 0 };
+  return {
+    id,
+    label: topicLabel(id),
+    parents: [],
+    children: [],
+    df: 0,
+    interest: neutral(),
+    locked: false,
+  };
 }
