@@ -110,6 +110,9 @@ export interface AppConfig {
       descriptionMaxChars: number;
       /** Half-duration (ms) of the card-flip swap; one full flip is twice this. */
       flipDurationMs: number;
+      /** Max tiles rendered on the wall at once (top-N by score); the rest are
+       *  held in reserve and flipped in when a visible tile is dismissed. */
+      maxVisible: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -248,6 +251,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       warmThreshold: 0.5,
       descriptionMaxChars: 280,
       flipDurationMs: 180,
+      maxVisible: 20,
     },
     interests: {
       priorityMin: -2,

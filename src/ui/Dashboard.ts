@@ -86,16 +86,59 @@ export class Dashboard {
     return new Set(this.items.map((i) => i.canonicalUrl));
   }
 
-  /** Warm start: paint cached tiles (including stale ones) immediately. */
+  /** How many tiles the wall renders at once; the rest stay in reserve. */
+  private get maxVisible(): number {
+    return getConfig().ui.tile.maxVisible;
+  }
+
+  /** The subset of `items` currently rendered as tiles (in `items` order). */
+  private visibleItems(): NewsItem[] {
+    return this.items.filter((i) => this.wall.has(i.canonicalUrl));
+  }
+
+  /** Highest-scoring item not currently rendered and not blocked (rank 21+). */
+  private bestReserve(): NewsItem | null {
+    let best: NewsItem | null = null;
+    for (const item of this.items) {
+      if (this.wall.has(item.canonicalUrl)) continue;
+      if (this.opts.isBlocked?.(item.outletDomain)) continue;
+      if (!best || item.score > best.score) best = item;
+    }
+    return best;
+  }
+
+  /** Backfill a just-freed visible slot with the best reserve item (flip-in),
+   *  or leave an empty placeholder when the reserve is exhausted. */
+  private backfillSlot(freedUrl: string): void {
+    const next = this.bestReserve();
+    if (next) this.wall.replaceTile(freedUrl, next);
+    else this.wall.emptySlot(freedUrl);
+  }
+
+  /** Grow the window toward `maxVisible` and fill any empty placeholders from
+   *  reserve — used after new items arrive. */
+  private topUp(): void {
+    while (this.wall.slotCount < this.maxVisible || this.wall.hasPlaceholder()) {
+      const next = this.bestReserve();
+      if (!next) break;
+      if (this.wall.hasPlaceholder()) this.wall.fillPlaceholder(next);
+      else this.wall.append(next);
+    }
+  }
+
+  /** Warm start: paint the top-N cached tiles immediately; rest go to reserve. */
   seed(items: NewsItem[]): void {
-    const visible = items.filter((i) => !this.opts.isBlocked?.(i.outletDomain));
-    if (visible.length === 0) return;
-    const sorted = [...visible].sort((a, b) => b.score - a.score);
+    const allowed = items.filter((i) => !this.opts.isBlocked?.(i.outletDomain));
+    if (allowed.length === 0) return;
+    const sorted = [...allowed].sort((a, b) => b.score - a.score);
     this.items.push(...sorted);
-    this.wall.paint(sorted);
+    this.wall.paint(sorted.slice(0, this.maxVisible));
     this.startReconcile();
     this.opts.onItemsChanged?.(this.items);
-    log.info("seeded from cache", { tiles: sorted.length });
+    log.info("seeded from cache", {
+      tiles: Math.min(sorted.length, this.maxVisible),
+      reserve: Math.max(0, sorted.length - this.maxVisible),
+    });
   }
 
   /** Cold start: stream the pipeline with first-paint gating (no cache). */
@@ -111,9 +154,9 @@ export class Dashboard {
       painted = true;
       const sorted = [...kept].sort((a, b) => b.score - a.score);
       this.items.push(...sorted);
-      this.wall.paint(sorted);
+      this.wall.paint(sorted.slice(0, this.maxVisible));
       this.startReconcile();
-      log.info("first paint", { tiles: sorted.length });
+      log.info("first paint", { tiles: Math.min(sorted.length, this.maxVisible) });
     };
 
     const timer = setTimeout(() => {
@@ -146,8 +189,10 @@ export class Dashboard {
           paint();
         }
       } else if (event.item) {
-        this.wall.append(event.item);
+        // Post-first-paint arrivals join the reserve; only render if the visible
+        // window still has room (it usually filled at first paint).
         this.items.push(event.item);
+        if (this.wall.slotCount < this.maxVisible) this.wall.append(event.item);
       }
     }
 
@@ -158,7 +203,8 @@ export class Dashboard {
     this.opts.onItemsChanged?.(this.items);
   }
 
-  /** Merge background-refresh results: append genuinely new items to the tail. */
+  /** Merge background-refresh results: new items join the reserve, then top up
+   *  the window / fill placeholders from the best of the reserve. */
   appendItems(items: NewsItem[]): void {
     const known = this.knownUrls();
     let added = 0;
@@ -166,13 +212,13 @@ export class Dashboard {
       if (known.has(item.canonicalUrl)) continue;
       if (this.opts.isBlocked?.(item.outletDomain)) continue;
       this.items.push(item);
-      this.wall.append(item);
       added++;
     }
     if (added > 0) {
+      this.topUp();
       this.startReconcile();
       this.opts.onItemsChanged?.(this.items);
-      log.info("appended new items", { added, total: this.items.length });
+      log.info("appended new items", { added, total: this.items.length, visible: this.wall.size });
     }
   }
 
@@ -185,7 +231,9 @@ export class Dashboard {
       const next = byUrl.get(this.items[i]!.canonicalUrl);
       if (!next) continue;
       this.items[i] = next;
-      this.wall.append(next); // present → Tile.update() in place (no relayout)
+      // Only touch the wall for items actually rendered; reserve items just
+      // update their data (they'd otherwise get spuriously appended as tiles).
+      if (this.wall.has(next.canonicalUrl)) this.wall.append(next);
       changed++;
     }
     if (changed > 0) {
@@ -194,7 +242,8 @@ export class Dashboard {
     }
   }
 
-  /** Drop items whose source post aged past the TTL (keeps hovered tiles). */
+  /** Drop items whose source post aged past the TTL (keeps hovered tiles);
+   *  each aged-out visible slot backfills from reserve, so nothing shifts. */
   pruneExpired(): void {
     const maxAge = getConfig().cache.maxItemAgeMs;
     const frozen = this.wall.frozenUrls();
@@ -203,42 +252,53 @@ export class Dashboard {
     );
     if (expired.length === 0) return;
     const drop = new Set(expired.map((i) => i.canonicalUrl));
+    const visibleDropped = expired
+      .filter((i) => this.wall.has(i.canonicalUrl))
+      .map((i) => i.canonicalUrl);
+    // Remove from the model first so backfill never re-selects an expired item.
     this.items.splice(0, this.items.length, ...this.items.filter((i) => !drop.has(i.canonicalUrl)));
-    this.wall.removeTiles(drop);
+    for (const url of visibleDropped) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
     log.info("pruned expired tiles", { dropped: drop.size, total: this.items.length });
   }
 
-  /** Drop a single dismissed tile ("not interested") with a flip, no reflow. */
+  /** Dismiss a tile ("not interested"): flip the best reserve item into its slot
+   *  (or leave a placeholder if the reserve is empty) — nothing else moves. */
   removeByUrl(url: string): void {
     const idx = this.items.findIndex((i) => i.canonicalUrl === url);
     if (idx === -1) return;
+    const wasVisible = this.wall.has(url);
     this.items.splice(idx, 1);
-    this.wall.removeTiles([url]);
+    if (wasVisible) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
-    log.info("tile dismissed", { url, total: this.items.length });
+    log.info("tile dismissed", { url, visible: this.wall.size, total: this.items.length });
   }
 
-  /** Drop every tile from a blocked outlet domain (with flips, no reflow). */
+  /** Remove every item from a blocked outlet; backfill each freed visible slot. */
   removeByDomain(domain: string): void {
-    const drop = this.items.filter((i) => i.outletDomain === domain).map((i) => i.canonicalUrl);
-    if (drop.length === 0) return;
+    const matches = this.items.filter((i) => i.outletDomain === domain);
+    if (matches.length === 0) return;
+    const visibleDropped = matches
+      .filter((i) => this.wall.has(i.canonicalUrl))
+      .map((i) => i.canonicalUrl);
     this.items.splice(0, this.items.length, ...this.items.filter((i) => i.outletDomain !== domain));
-    this.wall.removeTiles(drop);
+    for (const url of visibleDropped) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
-    log.info("outlet tiles removed", { domain, dropped: drop.length, total: this.items.length });
+    log.info("outlet tiles removed", { domain, dropped: matches.length, total: this.items.length });
   }
 
-  /** Re-sort the whole wall by score and drop stale tiles (user-confirmed). */
+  /** Re-sort by score and repaint the top-N (user-confirmed); drops stale tiles. */
   reorderAll(): void {
     const maxAge = getConfig().cache.maxItemAgeMs;
-    const fresh = this.items.filter((i) => !isOlderThan(i.sourcePostCreatedAt, maxAge));
+    const fresh = this.items.filter(
+      (i) => !isOlderThan(i.sourcePostCreatedAt, maxAge) && !this.opts.isBlocked?.(i.outletDomain),
+    );
     fresh.sort((a, b) => b.score - a.score);
     this.items.splice(0, this.items.length, ...fresh);
-    this.wall.paint(fresh);
+    this.wall.paint(fresh.slice(0, this.maxVisible));
     this.lastNotifiedAt = 0;
     this.opts.onItemsChanged?.(this.items);
-    log.info("wall reordered", { tiles: fresh.length });
+    log.info("wall reordered", { visible: Math.min(fresh.length, this.maxVisible), total: fresh.length });
   }
 
   stop(): void {
@@ -248,14 +308,17 @@ export class Dashboard {
   private startReconcile(): void {
     if (this.reconcileTimer) return;
     this.reconcileTimer = setInterval(() => {
+      // Reconcile orders only the rendered window among itself; reserve items
+      // have no UI rank, so ranking over the visible subset keeps the cap useful.
+      const visible = this.visibleItems();
       const swaps = this.orderer.swapCandidates(
-        this.items,
+        visible,
         this.wall.orderRanks(),
         this.wall.frozenUrls(),
         getConfig().progressive.RECONCILE_CAP,
       );
       if (swaps.length > 0) {
-        this.wall.reconcile(this.orderer.globalRank(this.items), swaps);
+        this.wall.reconcile(this.orderer.globalRank(visible), swaps);
       }
       this.checkDivergence();
     }, this.opts.reconcileMs);
@@ -278,14 +341,15 @@ export class Dashboard {
   private checkDivergence(): void {
     const { REORDER_DIVERGENCE_PER_TILE, REORDER_MIN_ITEMS, REORDER_COOLDOWN_MS } =
       getConfig().progressive;
-    const count = this.items.length;
+    const visible = this.visibleItems();
+    const count = visible.length;
     if (count < REORDER_MIN_ITEMS) return;
 
     const uiRank = this.wall.orderRanks();
-    const globalRank = this.orderer.globalRank(this.items);
+    const globalRank = this.orderer.globalRank(visible);
     const maxAge = getConfig().cache.maxItemAgeMs;
     let total = 0;
-    for (const item of this.items) {
+    for (const item of visible) {
       total += isOlderThan(item.sourcePostCreatedAt, maxAge)
         ? count
         : Math.abs((uiRank.get(item.canonicalUrl) ?? 0) - (globalRank.get(item.canonicalUrl) ?? 0));

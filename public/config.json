@@ -93,7 +93,8 @@
       "hotThreshold": 1.5,
       "warmThreshold": 0.5,
       "descriptionMaxChars": 280,
-      "flipDurationMs": 180
+      "flipDurationMs": 180,
+      "maxVisible": 20
     },
     "interests": {
       "priorityMin": -2,

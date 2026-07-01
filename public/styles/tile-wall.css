@@ -5,10 +5,20 @@
  */
 .tile-wall {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--gap);
   padding: 20px;
   overflow-anchor: auto;
+  /* At most 4 columns no matter how wide the screen: cap the grid so a 5th
+     320px column never fits, and centre it (tiles stay a sane size on ultrawide;
+     the grid still drops to 3/2/1 columns as the viewport narrows). The trailing
+     40px is this element's own 20px horizontal padding (box-sizing: border-box),
+     which would otherwise eat into the 4-column track width. */
+  width: 100%; /* definite cross size: without it, margin-inline:auto disables the
+                  flex stretch and the grid sizes to max-content (overflows narrow). */
+  max-width: calc(320px * 4 + var(--gap) * 3 + 40px);
+  margin-inline: auto;
+  box-sizing: border-box;
   /* 3D context so a tile's reorder/removal reads as a Y-axis card flip rather
      than the whole grid reflowing (see TileWall.flipReveal). */
   perspective: 1000px;
@@ -32,6 +42,25 @@
   transform: scale(1.06);
   z-index: 5;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/*
+ * Empty placeholder left when a tile is dismissed and the reserve is exhausted.
+ * It still occupies its grid slot (so nothing repositions) but shows nothing and
+ * ignores hover/clicks. It stretches to the row height set by sibling tiles;
+ * min-height covers the rare all-placeholder row.
+ */
+.tile--placeholder {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
+  min-height: 180px;
+}
+
+.tile--placeholder:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .tile__thumb {

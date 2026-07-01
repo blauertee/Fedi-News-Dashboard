@@ -59,23 +59,66 @@ export class TileWall {
     this.addTile(item);
   }
 
-  /**
-   * Remove tiles by canonical URL (items aged out of the cache, or dismissed as
-   * "not interested"). Done with a forward content-shift so no node moves in the
-   * middle of the grid: the dismissed slot flips to the next item, the slots
-   * below shift their content up, and only the now-spare **tail** node is dropped
-   * — and removing the tail reflows nothing visible.
-   */
-  removeTiles(urls: Iterable<string>): void {
-    for (const url of urls) this.removeOne(url);
+  /** Whether `url` is currently rendered as a tile (vs held in the Dashboard reserve). */
+  has(url: string): boolean {
+    return this.tiles.has(url);
   }
 
   get size(): number {
     return this.tiles.size;
   }
 
+  /** Total grid cells, including empty placeholders left by dismissals. */
+  get slotCount(): number {
+    return this.container.children.length;
+  }
+
+  hasPlaceholder(): boolean {
+    return this.container.querySelector(".tile--placeholder") !== null;
+  }
+
   isEmpty(): boolean {
     return this.tiles.size === 0;
+  }
+
+  /**
+   * Replace a dismissed tile's slot in place with a new item (the best reserve
+   * item flipping in), animated as a card flip. The slot's DOM node stays put, so
+   * nothing around it shifts.
+   */
+  replaceTile(oldUrl: string, item: NewsItem): void {
+    const tile = this.tiles.get(oldUrl);
+    if (!tile) return;
+    this.tiles.delete(oldUrl);
+    this.flipping.delete(oldUrl);
+    this.tiles.set(item.canonicalUrl, tile);
+    this.flipReveal(tile, item);
+  }
+
+  /**
+   * Blank a dismissed tile's slot (reserve exhausted): swap the node for an empty
+   * placeholder cell that still occupies the grid slot, so no other tile moves.
+   */
+  emptySlot(oldUrl: string): void {
+    const tile = this.tiles.get(oldUrl);
+    if (!tile) return;
+    this.tiles.delete(oldUrl);
+    this.flipping.delete(oldUrl);
+    const placeholder = document.createElement("article");
+    placeholder.className = "tile tile--placeholder";
+    this.container.replaceChild(placeholder, tile.element);
+    this.swingIn(placeholder);
+  }
+
+  /** Turn the first empty placeholder back into a real tile (in place). */
+  fillPlaceholder(item: NewsItem): boolean {
+    const placeholder = this.container.querySelector<HTMLElement>(".tile--placeholder");
+    if (!placeholder) return false;
+    const tile = this.makeTile(item);
+    this.container.replaceChild(tile.element, placeholder);
+    this.tiles.set(item.canonicalUrl, tile);
+    this.swingIn(tile.element);
+    return true;
   }
 
   /** Current DOM order: url -> index. */
@@ -138,12 +181,19 @@ export class TileWall {
    */
   private flipReveal(tile: Tile, item: NewsItem): void {
     tile.update(item);
-    const el = tile.element;
-    el.dataset["url"] = item.canonicalUrl;
-    if (prefersReducedMotion()) return;
-    const dur = getConfig().ui.tile.flipDurationMs;
+    tile.element.dataset["url"] = item.canonicalUrl;
     const url = item.canonicalUrl;
     this.flipping.add(url);
+    this.swingIn(tile.element, () => this.flipping.delete(url));
+  }
+
+  /** The raw Y-axis swing-in animation on a bare element (content already set). */
+  private swingIn(el: HTMLElement, onDone?: () => void): void {
+    if (prefersReducedMotion()) {
+      onDone?.();
+      return;
+    }
+    const dur = getConfig().ui.tile.flipDurationMs;
     el.style.transition = "none";
     el.style.transform = flipTransform(el, 90);
     void el.offsetWidth; // force the edge-on start to stick before transitioning back
@@ -154,64 +204,25 @@ export class TileWall {
       () => {
         el.style.transition = "";
         el.style.transform = "";
-        this.flipping.delete(url);
+        onDone?.();
       },
       { once: true },
     );
   }
 
-  private removeOne(url: string): void {
-    const order = Array.from(this.container.children) as HTMLElement[];
-    const idx = order.findIndex((el) => el.dataset["url"] === url);
-    if (idx === -1) {
-      const tile = this.tiles.get(url);
-      tile?.element.remove();
-      this.tiles.delete(url);
-      return;
-    }
-    const slotTiles = order.map((el) => this.tiles.get(el.dataset["url"]!)!);
-    const last = order.length - 1;
-
-    if (idx === last) {
-      // Dismissing the tail: nothing shifts, no reflow — just drop it.
-      order[last]!.remove();
-    } else {
-      // Shift content up: slot k takes slot k+1's item. Flip the dismissed slot;
-      // the rest update instantly (no node moves, so no wiggle).
-      const items = slotTiles.map((t) => t.newsItem);
-      for (let k = idx; k < last; k++) {
-        const dest = slotTiles[k]!;
-        const next = items[k + 1]!;
-        if (k === idx) {
-          this.flipReveal(dest, next);
-        } else {
-          dest.update(next);
-          dest.element.dataset["url"] = next.canonicalUrl;
-        }
-      }
-      order[last]!.remove();
-    }
-
-    this.rebuildIndex(slotTiles.slice(0, last));
-    this.flipping.delete(url);
-  }
-
-  /** Rebuild the url->tile map from the surviving slots' current content. */
-  private rebuildIndex(tiles: Tile[]): void {
-    this.tiles.clear();
-    for (const tile of tiles) {
-      const url = tile.element.dataset["url"];
-      if (url) this.tiles.set(url, tile);
-    }
-  }
-
-  private addTile(item: NewsItem): void {
+  /** Build a wired tile (dataset + open-on-click) without inserting it. */
+  private makeTile(item: NewsItem): Tile {
     const tile = new Tile(item, this.actions);
     tile.element.dataset["url"] = item.canonicalUrl;
     tile.element.addEventListener("click", () => {
       this.actions.onOpen(tile.newsItem);
       window.open(tile.newsItem.canonicalUrl, "_blank", "noopener");
     });
+    return tile;
+  }
+
+  private addTile(item: NewsItem): void {
+    const tile = this.makeTile(item);
     this.tiles.set(item.canonicalUrl, tile);
     this.container.appendChild(tile.element);
   }

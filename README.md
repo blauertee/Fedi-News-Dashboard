@@ -517,10 +517,17 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 
 ## UI
 
-- **Tile wall**: CSS grid; **hover enlarges** the tile via `transform: scale()`
-  with a transition and raised `z-index` so it grows over neighbors without
-  reflowing the grid. Tiles show thumbnail, title, outlet, topic chip, popularity
-  indicator, and a ▶ marker for video.
+- **Tile wall**: CSS grid, **at most 4 columns** (the grid width is capped and
+  centered so tiles stay a sane size on ultrawide, dropping to 3/2/1 columns as the
+  viewport narrows). It shows only the **top `ui.tile.maxVisible` (20) items by
+  score**; the rest are held in a **reserve** (still in memory / the wall cache).
+  **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
+  grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
+  outlet, topic chip, popularity indicator, and a ▶ marker for video.
+- **Dismissing backfills, never shifts.** When a visible tile is dismissed (or an
+  outlet blocked), the **best reserve item (rank 21) flips into that exact slot**;
+  every other tile stays put. If the reserve is empty the freed slot becomes an
+  empty placeholder — the slot is never structurally removed, so nothing repositions.
 - **Interest feedback (hover-only).** On hover a tile reveals a **"Not
   interested"** split-button. Its main part **devalues every topic** on the tile;
   the **▾ caret** opens a dropdown to devalue **one specific topic** or to **block
