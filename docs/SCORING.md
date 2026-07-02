@@ -1,10 +1,10 @@
 # Scoring & interest learning — design & rationale
 
 How the wall ranks items and how it learns each user's interests. This is the design
-reference for the work on `claude/scoring-rework`; the user-facing goals live in
+reference for the scoring work; the user-facing goals live in
 [ROADMAP.md](../ROADMAP.md) ("Personalized scoring & interest learning"). Every decision
-below is stated with **why** — the alternatives were considered and rejected for the
-reasons given.
+below is stated with **why**, so a future change has to argue with the reason, not just
+the formula.
 
 ---
 
@@ -15,22 +15,25 @@ score = (p + boost) · gate
 ```
 
 - **`p` — popularity**, normalized to `(0,1)`.
-- **`boost` — positive interest**, additive and idf-weighted, bounded to `[0, β]`.
-- **`gate` — negative interest / hide**, multiplicative and un-damped, in `[0,1]`; `gate → 0`
-  is a guaranteed hide.
+- **`boost` — positive interest**, additive and specificity-weighted, bounded to `[0, β]`.
+- **`gate` — negative interest / hide**, multiplicative and un-damped, in `[0,1]`.
+  Items whose `gate` falls below `GATE_HIDE_EPS` are **filtered out of the wall
+  entirely**, not tail-ranked.
 
 Everything is bounded (`score ∈ [0, 1+β]`), so nothing runs away, and the two interest
 channels are deliberately asymmetric because *love* and *hide* have opposite requirements
-(explained in §3–§4).
+(explained in §3–§4). Ties (common on a cold start, where every `p` is neutral) are broken
+deterministically by recency (`created_at` descending), so equal-score walls don't
+reshuffle between refreshes.
 
 ---
 
 ## 1. Popularity `p` — a bounded, outlet-relative signal
 
 ```
-E = favourites + K_BOOST · reblogs           # raw engagement
+E = favourites + K_BOOST · reblogs           # raw engagement, summed across sharers
 x = ln(1 + E)                                # log-compress
-z = (x − μ_outlet) / σ_outlet                # per-outlet Welford baseline
+z = (x − μ̂) / σ̂                              # against the blended outlet baseline (below)
 p = σ(z) = 1 / (1 + e^−z)   ∈ (0,1)          # sigmoid
 ```
 
@@ -39,21 +42,62 @@ broad middle around 10–20, and a long tail at 0–3. Raw `E` lets the handful 
 any average or z-score. `ln(1+E)` compresses the tail (200→5.3, 15→2.8, 1→0.7, 0→0) so the
 middle and tail keep resolution.
 
-**Why per-outlet, and z-score.** A wire service posts 50 items/day, a niche blog one a week;
-comparing their raw counts is meaningless. Judging each outlet against *its own* rolling
-baseline (Welford, online, survives sessions) means "unusually popular *for this outlet*",
-which is what we actually want to surface. Rejected: a single global mean (drowns small
-outlets), raw ratios (still tail-sensitive).
+**Why per-outlet.** A wire service posts 50 items/day, a niche blog one a week; comparing
+their raw counts is meaningless. Judging each outlet against *its own* baseline means
+"unusually popular *for this outlet*", which is what we actually want to surface. A single
+global mean would drown small outlets.
 
 **Why the sigmoid.** We need popularity on the same bounded scale as the interest terms so the
 final score is comparable and can't be dominated by one runaway component. `z` is ~N(0,1) per
 outlet, so `σ(z)` lands the broad middle near 0.5, saturates the virals toward 1, and sinks the
 tail toward 0 — a faithful, bounded picture of the described distribution.
 
-**Why a global fallback.** A brand-new outlet has no baseline yet. Below `MIN_SAMPLE` samples we
-fall back to a pooled all-outlets baseline; with no data anywhere, `p = 0.5` (neutral) so
-ordering defers to interest until a baseline forms. Rejected: showing raw `E` for new outlets
-(inconsistent scale, tail-sensitive).
+### The baseline is a ring buffer, and it updates
+
+Engagement keeps federating in after an item is first seen, and `StatsUpdater` re-reads
+every tile's engagement on each refresh. A baseline built once from *first-sight* values
+would therefore be compared against ever-*maturing* values — every tile would drift "hot"
+as it aged, purely mechanically. So the baseline is **updatable by construction**:
+
+- Per outlet, a **ring buffer** of the last `BASELINE_WINDOW` (default 50) log-engagement
+  values `x`, keyed by canonical URL, in the CACHE tier.
+- **First sight** of an item inserts its `x` (evicting the oldest entry when full).
+- On each refresh, `StatsUpdater` **overwrites** the item's buffered entry with its
+  re-fetched `x` (if the entry is still in the window) — replacement is a keyed write,
+  so nothing is ever double-counted.
+- `μ` and `σ` are computed on demand over the buffer — at ≤50 floats per outlet this is
+  trivially cheap, numerically exact, and needs no incremental-statistics machinery.
+
+Because the updater refreshes the **whole wall in one batch** (seconds between fetches),
+the buffered baseline and the items compared against it always carry engagement observed
+at effectively the same moment — item and baseline maturity move in lockstep, and the
+drift bias never appears. This also self-heals the cold-insert problem: a two-minute-old
+post's near-zero `x` doesn't permanently drag the outlet's mean down, because the next
+refresh overwrites it with the matured value.
+
+### Blending, not switching: the shrinkage baseline
+
+A brand-new outlet has no baseline yet. Rather than hard-switching between "outlet" and
+"global" stats at a sample-count threshold — which would make `p` jump discontinuously the
+moment an outlet crosses it, a spurious reorder event on an otherwise calm wall — the
+baseline **blends** outlet and pooled statistics by sample weight:
+
+```
+n       = outlet buffer size
+μ_g, σ_g = pooled stats over ALL outlets' buffers     # derived, no separate store
+μ̂       = (n·μ_o + SHRINKAGE_K·μ_g) / (n + SHRINKAGE_K)
+σ̂²      = (n·σ_o² + SHRINKAGE_K·σ_g²) / (n + SHRINKAGE_K)
+σ̂       = max(σ̂, SIGMA_MIN)                           # variance floor
+```
+
+A fresh outlet is judged almost entirely against the pool; as its buffer fills, its own
+behaviour smoothly takes over — no cliff, no jump. With no data anywhere, `p = 0.5`
+(neutral) so ordering defers to interest until a baseline forms.
+
+**Why the variance floor.** A small outlet whose posts all get 0–2 favourites has
+`σ_o ≈ 0`; without a floor, its first slightly-engaged post produces an exploding z-score
+and a fake viral. `SIGMA_MIN` (log-space, default 0.3) caps how "surprised" the baseline
+is allowed to be by one data point.
 
 ---
 
@@ -66,95 +110,141 @@ portable PROFILE topic tree.
 be the natural far end of the same dial they use to express "less / more", reachable
 continuously by disliking a topic repeatedly — not a distinct boolean. A single signed,
 bounded spectrum captures love → neutral → hide in one number, is symmetric, and can't grow
-without bound. Rejected: an unbounded evidence accumulator (needs an extra squashing step and
-can drift arbitrarily); a boolean mute (discontinuous, and splits one concept into two
-controls).
+without bound. An unbounded evidence accumulator would need an extra squashing step and can
+drift arbitrarily; a boolean mute is discontinuous and splits one concept into two controls.
+
+**One canonical scale.** `a ∈ [−1,1]` is the *stored* form in `TopicStore` (a stored-shape
+change bumps the tree's schema revision; stale data resets to neutral). Every formula in
+this document is written in `a`-space and the code stores it as-is — there is no second
+internal scale and no conversion boundary to get subtly wrong.
 
 ---
 
-## 3. `boost` — positive interest, idf-weighted and additive
+## 3. `boost` — positive interest, specificity-weighted
 
 ```
-posAgg = Σ_t idf(t)·max(0, a_t) / Σ_t idf(t)      # idf-weighted mean of the positive affinities
-boost  = β · shape(posAgg)                        # convex; ∈ [0, β]
-idf(t) = ln(N / df(t))
+w(t)   = idf(t) / IDF_MAX                  # specificity ∈ [0,1]
+idf(t) = ln(N / df(t));  IDF_MAX = ln(N / MIN_TAG_DF)
+posAgg = max_t  w(t) · max(0, a_t)         # the strongest specificity-weighted love
+boost  = β · posAgg^CONVEXITY              # convex; ∈ [0, β]
 ```
 
-**Why idf-weighting *here*.** Without it, loving a broad root ("politics", on a large share of
-items) would lift *every* politics item and flood the wall — a takeover. idf down-weights broad
-topics in the boost, so loving a niche tag shows through strongly while loving a root nudges
-only gently. idf-weighting *also* prevents the opposite failure — dilution: because a loved
-niche has high idf, it dominates both numerator and denominator, so its love isn't averaged
-away by neutral co-tags (e.g. niche `a=1, idf=3` with a neutral root `idf=0.7` → `posAgg≈0.81`,
-still strong). Rejected: plain mean (dilutes a lone strong interest); max-magnitude (removes the
-anti-takeover damping — a loved root saturates every item that mentions it).
+**Why a specificity-weighted max, not a weighted mean.** Two failure modes have to die at
+once. *Takeover:* loving a broad root ("politics", on a large share of items) must not lift
+every politics item and flood the wall — `w(t)` handles that directly: a root's low idf
+damps its contribution on **every** item, whether or not co-tags exist to dilute it.
+*Dilution:* news pages routinely emit 10–15 rare keywords, and any formula that averages
+over the whole tag set lets a crowd of neutral rare co-tags wash a loved niche tag out.
+The max is immune by construction — the loved tag's contribution doesn't depend on what
+else happens to be stuffed into the page's `keywords`. Multiple loved topics on one item
+don't stack, but the strongest is already near the cap, which is the behaviour we want
+from a *nudge*. Vocabulary entry requires `df ≥ MIN_TAG_DF`, so `w ∈ [0,1]` naturally;
+unknown topics (`df = 0`) carry no signal and are skipped.
 
 **Why additive and bounded (`≤ β`).** Love should *nudge* ranking, not dominate it without
 limit. Adding a bounded term to `p` means a fully-loved niche item can out-rank a viral neutral
 one, but the effect is capped at `β` — no runaway. `β` is the single dial for "how much interest
 can override raw popularity" (default balanced, ≈1).
 
-**Why convex (`shape`).** A topic you *really* like should count disproportionately more than one
-you mildly like, so the response is convex (strong preferences pull harder). It stays within
-`[0,1]` before scaling by `β`.
+**Why convex.** A topic you *really* like should count disproportionately more than one you
+mildly like, so the response curve is `posAgg^CONVEXITY` (γ default 2): near-neutral affinities
+barely register, strong preferences pull hard, and the result stays in `[0,1]` before scaling
+by `β`. The exponent form is the whole spec — there is deliberately no second shaping curve.
 
 ---
 
-## 4. `gate` — hiding, multiplicative and un-damped
+## 4. `gate` — hiding, multiplicative, un-damped, tree-aware
 
 ```
-gate = 1 + min(0, min_t a_t)     ∈ [0,1]      # driven by the item's most-disliked topic
+a_eff(t) = min( a_t , min over ancestors(t) of a )    # a hidden root hides its subtree
+gate     = 1 + min(0, min_t a_eff(t))     ∈ [0,1]     # driven by the worst effective topic
+gate < GATE_HIDE_EPS  ⇒  item is filtered from the wall
 ```
 
 **Why multiplicative (and not additive / `−∞`).** A hide must win regardless of how popular an
 item is — a viral post on a topic you've hidden should still disappear. Only multiplication
 guarantees that: `gate = 0` forces `score = 0` whatever `p` and `boost` are, and every value in
 between is a smooth *partial* suppression, giving the continuous slide-to-hide the user asked
-for. A `−∞` additive sentinel was rejected: it can't express partial suppression, and it
-poisons any averaging/sorting math with `NaN`/`Infinity`.
+for. A `−∞` additive sentinel can't express partial suppression and poisons any
+averaging/sorting math with `NaN`/`Infinity`.
 
 **Why un-damped (no idf here).** This is the deliberate asymmetry with §3. Hiding a *root* is a
-feature we want; if idf damped the gate the way it damps the boost, a broad topic could never be
-hidden (its low idf would wash the hide out) — which is exactly the flaw in the pre-rework
-scorer. So the gate ignores idf: any topic, broad or niche, can pull the score to zero.
+feature we want; if specificity damped the gate the way it damps the boost, a broad topic could
+never be hidden — its low idf would wash the hide out. So the gate ignores idf: any topic,
+broad or niche, can pull the score to zero.
+
+**Why tree-aware.** Affinities are stored per topic, but "hide politics" means the *subtree*,
+not the literal tag: an item tagged only `socialDemocrats` must not slip past a hidden
+`politics` just because the publisher omitted the parent tag (subsumption makes that co-tag
+*likely*, not guaranteed — and emergent niche tags would escape entirely). `a_eff` walks each
+item topic's ancestor chain in the learned tree and takes the minimum, so hiding a root is
+airtight. The boost deliberately does **not** propagate the same way: love of a root is
+already expressed through the root tag the item actually carries, and propagating it downward
+would re-open the takeover hole the specificity weight exists to close.
 
 **Why `min` over topics, not a product.** A product would over-compound several *mild* dislikes
-into an unintended near-hide. Taking the single most-disliked topic (`min a_t`) means an item is
-suppressed by its worst match and hidden only when some topic actually reaches `a = −1` — matching
-the intuition "hide this item because of *that* topic."
+into an unintended near-hide. Taking the single most-disliked effective topic means an item is
+suppressed by its worst match — matching the intuition "hide this item because of *that* topic."
+
+**Why an explicit hide threshold.** Behavioural learning approaches `a = −1` geometrically
+(§5) but never lands exactly on it, so without a threshold a "hidden-by-behaviour" topic's
+items would still exist at `gate ≈ 0.05`, ranked at the tail — and a thin feed's visible
+window would still show them. `GATE_HIDE_EPS` (default 0.1) turns "effectively hidden" into
+*actually gone*: the pipeline drops the item before the wall ever sees it.
 
 ---
 
 ## 5. Learning — slow for broad topics, non-linear toward the extremes
 
 ```
-g(t) = D0 / (D0 + df(t))                      # seen-confidence: rarely-seen → ~1, often-seen → ~0
+g(t) = R0 / (R0 + df(t)/N)                    # breadth-confidence: niche → ~1, broad → ~0
 open   : a ← a + α · g(t) · (1 − a)           # approach +1
 dismiss: a ← a − ρ · g(t) · (a + 1)           # approach −1
 ```
 
-**Why scale by `df` (how often the tag was seen).** It is unlikely a user means to retrain a
-topic they've seen thousands of times from a single click, whereas one interaction with a rare
-tag is strong evidence. `g = D0/(D0+df)` makes an often-seen/broad topic move only a little per
-interaction and a rare/niche one move freely. This is what fixes the reported bug (a loved
-`politics` collapsing from one dismiss) *without* damping broad topics in the score itself — the
-breadth correction lives in the **learning rate**, not the ranking.
+**Why scale by breadth — and by the breadth *fraction*, not the raw count.** It is unlikely a
+user means to retrain a topic that appears on half their feed from a single click, whereas one
+interaction with a rare tag is strong evidence. `g` makes a broad topic move a little per
+interaction and a niche one move freely. The input must be the *fraction* `df/N` (share of
+items carrying the tag), not raw `df`: a raw count grows monotonically for the life of the
+corpus, so `g = R0/(R0+df)` would decay **every** long-lived topic's learning rate toward
+zero and an old profile would become untrainable. `df/N` is scale-free — it measures how broad
+a tag *is*, not how long the app has been running — so learning speed stays stable as the
+corpus grows.
 
 **Why proportional approach (move a *fraction* of the way to the target).** It keeps `a` inside
 `[−1,1]` by construction (no clamps), and its steps shrink as `a` nears an extreme — a built-in
 non-linearity that (a) prevents one dismiss from lurching straight to a hide, and (b) makes the
-final approach to a *safe hide* require sustained disinterest. Because `gate = 1 + a`, the gate
-then decays geometrically per dismiss: a niche tag reaches an effective hide in ~3 dismisses, a
-broad root in ~10 (df-scaled) — "expresses disinterest in a root REALLY often ⇒ it hides."
-Rejected: fixed-size steps (linear; ignore the gate's non-linearity and can over/undershoot).
+final approach to a hide require sustained disinterest. Because `gate = 1 + a` (for `a < 0`),
+each dismiss multiplies the gate by `(1 − ρ·g)` — geometric decay.
+
+**The defaults, and what they mean.** With `ρ = 0.6`: a niche tag (`g ≈ 1`) goes
+1 → 0.4 → 0.16 → 0.06 — under `GATE_HIDE_EPS` in **3 dismisses**, and a *single* dismiss
+already suppresses it by 60%. That aggressiveness is intentional (a dismissal is a strong,
+deliberate signal about a specific subject), but it is a consequence of the default, not of
+the formula — `ρ` is the dial. A broad root (`df/N ≈ 0.3–0.5`, `g ≈ 0.1–0.25`) needs
+**tens of dismissals** to reach the threshold: "expresses disinterest in a root REALLY
+often ⇒ it hides." `α` (default 0.1) is calibrated against the nominal feed (§6) so one
+open ≈ one rank.
+
+**Collateral, transparency, undo.** A whole-tile dismiss updates *every* topic on the tile,
+and breadth-scaling makes the rarest tags — sometimes incidental ones (a journalist's name,
+a one-off keyword) — move fastest toward the gate. We deliberately do **not** damp this in
+the learner (that would undo the "specific subjects learn fast" property); the safety valve
+is transparency: the tile's interest badge (§7) names the topic that is suppressing the item,
+and both it and the Interests dialog offer a one-click reset back to neutral. A wrong
+inference must be *visible and reversible*, not merely rare.
 
 **Why manual and learned hide differ.** Setting *Hide* in the Interests dialog is an explicit,
 deliberate act, so it sets `a = −1` immediately. Behavioural learning is noisier, so it only
-reaches `−1` gradually via the approach above — you can't be accidentally trained into hiding a
-topic.
+approaches `−1` gradually — you can't be accidentally trained into an instant hide.
 
 **Locking.** A per-topic lock freezes automatic learning for topics the user has set by hand, so
 behavioural drift can't override an explicit choice. (Stored on the topic node, in PROFILE.)
+
+**Batched writes.** One interaction touches every topic on the item; the learner computes all
+nudges and commits them through a single bulk `TopicStore` update, not one storage round-trip
+per topic — a click on a ten-tag item is one write, not twenty.
 
 ---
 
@@ -163,9 +253,19 @@ behavioural drift can't override an explicit choice. (Stored on the topic node, 
 All magic numbers are config (`ranking`, `learning`, `ui.*`), so behaviour is tunable and
 testable rather than baked in:
 
-- `β` (interest strength), `CONVEXITY` (boost curve), `K_BOOST`, `MIN_SAMPLE`.
-- `α` (open step), `ρ` (dismiss step), `D0` (seen-confidence).
-- Badge thresholds (§7).
+| Knob | Where | Default | Meaning |
+|---|---|---|---|
+| `K_BOOST` | `ranking` | 2 | Reblog weight in `E` |
+| `BASELINE_WINDOW` | `ranking` | 50 | Ring-buffer capacity per outlet |
+| `SHRINKAGE_K` | `ranking` | 8 | Pooled-baseline weight (pseudo-samples) |
+| `SIGMA_MIN` | `ranking` | 0.3 | Variance floor (log-space) |
+| `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
+| `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent |
+| `GATE_HIDE_EPS` | `ranking` | 0.1 | Gate below this ⇒ item filtered out |
+| `CLICK_STEP` (α) | `learning` | 0.1 | Open step toward +1 |
+| `DISMISS_DECAY` (ρ) | `learning` | 0.6 | Dismiss step toward −1 |
+| `R0` | `learning` | 0.1 | Breadth-confidence half-point (`g = ½` at `df/N = R0`) |
+| Badge thresholds | `ui.tile` | — | 🔥 hot/warm cutoffs on the `p ∈ [0,1]` scale (§7) |
 
 **Why calibrate against a *nominal* feed, not the live wall.** "One click ≈ one rank higher on
 reload" only has meaning relative to how densely items are packed in score-space, which varies
@@ -173,6 +273,18 @@ with what's loaded. Tuning `α` against a fixed nominal feed size gives a stable
 "feel" (≈1 rank on a typical feed, a little more/less on a much larger/smaller one) instead of an
 effect that silently changes with the current wall. The design never reads the live wall to
 decide how far to nudge.
+
+**Lock the feel with tests.** The calibration and the hard guarantees are encoded, not
+folklore:
+
+- a **golden test** over a synthetic nominal-feed fixture asserting the ≈1-rank-per-click
+  feel, so retuning `α/ρ/β/R0` is an explicit, reviewed change;
+- **property tests** for the invariants: `score ∈ [0, 1+β]`; any `a_eff = −1` ⇒ the item is
+  filtered; raising any `a_t` never lowers an item's score (monotonicity); the gate is
+  unaffected by idf; `p` is continuous in the outlet's sample count (no shrinkage cliff).
+
+The `npm run debug` CLI is the instrument for tuning against *real* feeds (dump ranked items,
+affinities, and baselines live); the fixture tests are what keep the tuned values honest.
 
 ---
 
@@ -182,21 +294,31 @@ A tile shows **two** at-a-glance badges so the user can see *why* it ranks:
 
 - **Popularity** (🔥): from `p`, on a `[0,1]` scale (hot / warm / cold thresholds).
 - **Interest**: from a stored `interestSignal ∈ [−1,1]` — positive (loved) tinted up, negative
-  (being suppressed) tinted down and deeper as it nears a hide, hidden near neutral.
+  (being suppressed) tinted down and deeper as it nears a hide, hidden near neutral. When the
+  signal is negative, the badge also **names the topic driving the suppression** (the argmin
+  of §4) with a one-click reset — the transparency half of §5's collateral story.
 
 **Why store `interestSignal` rather than derive it.** With `score = (p + boost)·gate`, the score
 no longer inverts to a single interest number from `(score, p)` alone (two hidden channels). So
-the ranker emits one combined display value (`gate < 1 ? −(1−gate) : boost/β`) and the tile just
-renders it. Rejected: recomputing in the UI (the view layer would need the topic tree, breaking
-the one-directional layering).
+the ranker emits one combined display value (`gate < 1 ? −(1−gate) : boost/β`) plus the gating
+topic id, and the tile just renders them. Recomputing in the UI would hand the view layer the
+topic tree, breaking the one-directional layering. When an item is both boosted and partially
+gated, the badge shows the suppression — that is deliberately lossy: the gate is the signal the
+user can act on.
 
 ---
 
 ## 8. Persistence & related mechanisms
 
-- **Affinity, lock, and the learned topic tree** live in the **PROFILE** tier — portable,
+- **Affinity `a`, lock, and the learned topic tree** live in the **PROFILE** tier — portable,
   exported/imported, synced across devices — because they are the user's personalization.
   Stored-shape changes bump the tree's schema revision (stale data resets to neutral).
+- **Baseline ring buffers** (per outlet; pooled stats are derived, no separate store) and
+  **tag `df`/co-occurrence counts** live in **CACHE**: they are reconstructible observations,
+  not personalization. One accepted consequence: an exported profile carries affinities but
+  not `df`, so on a fresh device breadth-confidence `g` briefly runs high (everything looks
+  niche) until the co-occurrence store repopulates — learning is momentarily faster, never
+  wrong-direction, and it self-corrects within a few sessions.
 - **Blocked outlets** (by domain) are a separate hard filter in the same spirit as a hidden
   topic, also in PROFILE.
 - **Wall stability** is handled elsewhere (top-N visible window, flip-in backfill, gentle
@@ -207,7 +329,19 @@ the one-directional layering).
 
 ## Status
 
-Popularity normalization, bounded interest, per-topic lock, the Interests dialog, and the
-not-interested / block-outlet controls are implemented on `claude/scoring-rework`. The
-multiplicative **gate** hide model (§4), the **df-scaled non-linear learner** (§5), and the
-**two-badge** display (§7) are the remaining pieces of this design to build.
+Implemented on `claude/scoring-rework`: sigmoid-normalized popularity, a bounded convex
+interest response, per-topic lock, the Interests dialog, and the not-interested /
+block-outlet controls.
+
+Remaining to build (or align with this document):
+
+- ring-buffer baseline with keyed overwrite from `StatsUpdater`, shrinkage blend, and the
+  `SIGMA_MIN` floor (§1);
+- the `a ∈ [−1,1]` canonical affinity scale in `TopicStore` (schema-revision bump) (§2);
+- the specificity-weighted **max** boost (§3);
+- the multiplicative, tree-aware **gate** with `GATE_HIDE_EPS` filtering (§4);
+- the breadth-scaled non-linear learner (`df/N`, proportional approach) with batched
+  `TopicStore` writes (§5);
+- the recency tie-break in the ranker;
+- the **two-badge** display incl. the gating-topic callout (§7);
+- the nominal-feed golden test and the property-test suite (§6).
