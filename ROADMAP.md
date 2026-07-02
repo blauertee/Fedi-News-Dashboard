@@ -112,3 +112,50 @@ _Storage seam_
 - [x] Behavioral signals → learned topic scores: opening a tile reinforces its topics, a hover **"Not interested"** control devalues a topic (whole-tile or one specific) and can **block an outlet by domain** (`InterestLearner` + `BlockedOutletStore`). _(dwell-time signals still later)_
 - [x] Gentle reconciliation: the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
 - [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S
+
+## Personalized scoring & interest learning — _goals (design in progress on `claude/scoring-rework`)_
+
+Reworking how the wall ranks so it visibly adapts to the individual, stays bounded and
+predictable, and lets the user steer it — including turning topics off entirely. Goals only
+here; the maths/knobs live in the design doc, not this list.
+
+_Learning from behaviour_
+
+- [ ] Opening a tile raises interest in its topics — on reload that tile sits, on average,
+      about one rank higher.
+- [ ] "Not interested" on a tile lowers interest in its topics; repeated disinterest keeps
+      pushing them down.
+- [ ] Interest is a **continuous per-topic spectrum** from *hidden → neutral → loved*, not a
+      flat flag.
+- [ ] Effects are **wall-independent**: a click/dismiss means the same thing regardless of what
+      happens to be loaded right now (calibrated against a nominal feed, not the live wall).
+
+_Broad vs niche fairness_
+
+- [ ] Broad / top-level (root) topics keep a **meaningful influence on ranking** — they are not
+      damped out of the score just for being common.
+- [ ] Broad topics are **affected by learning more slowly** than niche ones: a topic you've seen
+      thousands of times barely moves per interaction, a rare one moves fast.
+- [ ] No single topic can **take over the whole wall** from a positive preference alone.
+
+_Hiding topics_
+
+- [ ] The user can **hide any topic — including a root** — not just niche tags.
+- [ ] Hiding is reachable **continuously through sustained disinterest**: expressing "not
+      interested" in a topic often enough slides it all the way to a **guaranteed ("safe")
+      hide** that removes its items from view, however popular they are.
+- [ ] Setting a topic to *Hide* in the Interests dialog hides it **immediately**; learning
+      reaches the same state gradually.
+
+_User control & transparency_
+
+- [ ] An **Interests dialog** to set each topic's affinity on an intuitive scale (Hide … Love).
+- [ ] A per-topic **lock** to freeze automatic learning for topics the user has set by hand.
+- [ ] **Block an outlet** entirely by domain.
+- [ ] Every tile shows **two at-a-glance indicators**: how popular it is, and how it matches
+      the user's interests (including when it's being suppressed).
+- [ ] Scores stay **bounded and stable** — no runaway values, and the wall never reshuffles
+      under the user (backfills/animates instead).
+
+- [ ] **Done when:** clicking tiles measurably reshapes the next load, disliking a broad topic
+      enough reliably hides it, and each tile clearly shows its popularity and interest fit.
