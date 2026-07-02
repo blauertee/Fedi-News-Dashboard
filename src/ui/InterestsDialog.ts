@@ -248,9 +248,11 @@ function nearestLevel(u: number, levels: number[]): number {
   return best;
 }
 
-/** A small affinity heat-bar (0..1) tinted toward like/dislike. */
-function heatBar(u: number): string {
-  const pct = Math.round(Math.min(1, Math.max(0, u)) * 100);
-  const tone = u >= 0.6 ? "up" : u <= 0.4 ? "down" : "mid";
+/** A small affinity heat-bar for the signed −1..1 scale, tinted toward
+ *  like/dislike; the fill maps −1→0% … +1→100%. */
+function heatBar(a: number): string {
+  const clamped = Math.min(1, Math.max(-1, a));
+  const pct = Math.round(((clamped + 1) / 2) * 100);
+  const tone = clamped >= 0.2 ? "up" : clamped <= -0.2 ? "down" : "mid";
   return `<span class="topic__heat topic__heat--${tone}" title="${pct}%"><span class="topic__heat-fill" style="width:${pct}%"></span></span>`;
 }

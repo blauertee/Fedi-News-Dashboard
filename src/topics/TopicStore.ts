@@ -4,16 +4,17 @@ import { getConfig } from "../config/Config.js";
 import { topicLabel } from "./TagNormalizer.js";
 
 const TREE_KEY = "topics:tree";
-/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). Rev 2:
- *  `interest` is now a 0..1 affinity (neutral 0.5) and nodes carry `locked`. */
-const TREE_REVISION = 2;
+/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). Rev 3:
+ *  `interest` is now a signed −1..1 affinity (neutral 0), replacing the 0..1
+ *  scale — stale data resets to neutral rather than mis-reading as disliked. */
+const TREE_REVISION = 3;
 
 /**
  * The persistent backend for the topic tree and each topic's affinity + lock
  * state. Lives in the portable PROFILE tier (export/import, syncs across
  * devices). The tree *structure* (parents/children) is filled in by
  * `TopicHierarchy.recompute`; this store owns persistence and the per-node
- * `df` snapshot, `interest` (0..1 affinity), and `locked` flag.
+ * `df` snapshot, `interest` (−1..1 affinity, 0 neutral), and `locked` flag.
  *
  * Writes are serialized so concurrent `observe`/`setInterest`/`setLocked` calls
  * (enrichment runs in parallel) don't clobber each other through read-modify-
@@ -49,20 +50,49 @@ export class TopicStore {
     });
   }
 
-  /** A topic's affinity (0..1), or the neutral default if unseen. */
+  /** A topic's affinity (−1..1), or the neutral default if unseen. */
   async getInterest(id: TopicId): Promise<number> {
     return (await this.getTree())[id]?.interest ?? neutral();
   }
 
-  /** Set a topic's affinity (0..1), creating the node if needed. */
+  /** Set a topic's affinity (clamped to −1..1), creating the node if needed. */
   async setInterest(id: TopicId, value: number): Promise<void> {
     if (!id) return;
     await this.serialize(async () => {
       const tree = await this.getTree();
       const node = tree[id] ?? newNode(id);
-      node.interest = value;
+      node.interest = clampAffinity(value);
       tree[id] = node;
       await this.setTree(tree);
+    });
+  }
+
+  /**
+   * Apply an affinity update to many topics in a single read-modify-write (used
+   * by the learner, whose one interaction touches every topic on an item).
+   * `step(current, id)` returns the new affinity; locked topics are skipped and
+   * the result is clamped to −1..1. Missing nodes are created so a just-observed
+   * topic can still learn.
+   */
+  async updateInterests(
+    ids: TopicId[],
+    step: (current: number, id: TopicId) => number,
+  ): Promise<void> {
+    const uniq = [...new Set(ids)].filter(Boolean);
+    if (uniq.length === 0) return;
+    await this.serialize(async () => {
+      const tree = await this.getTree();
+      let changed = false;
+      for (const id of uniq) {
+        const node = tree[id] ?? newNode(id);
+        if (node.locked) continue; // user pinned this topic
+        const next = clampAffinity(step(node.interest, id));
+        if (next === node.interest && tree[id]) continue;
+        node.interest = next;
+        tree[id] = node;
+        changed = true;
+      }
+      if (changed) await this.setTree(tree);
     });
   }
 
@@ -101,9 +131,14 @@ export class TopicStore {
   }
 }
 
-/** The neutral affinity from config (0.5 by default). */
+/** The neutral affinity from config (0 by default). */
 function neutral(): number {
   return getConfig().ui.interests.neutral;
+}
+
+/** Keep an affinity inside the signed [−1,1] range. */
+function clampAffinity(value: number): number {
+  return Math.min(1, Math.max(-1, value));
 }
 
 function newNode(id: TopicId): TopicNode {

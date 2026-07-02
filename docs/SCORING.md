@@ -329,19 +329,20 @@ user can act on.
 
 ## Status
 
-Implemented on `claude/scoring-rework`: sigmoid-normalized popularity, a bounded convex
-interest response, per-topic lock, the Interests dialog, and the not-interested /
-block-outlet controls.
+The whole model above is implemented:
 
-Remaining to build (or align with this document):
+- ring-buffer baseline (`OutletBaselineStore`) with keyed overwrite from `StatsUpdater`,
+  shrinkage blend, and the `SIGMA_MIN` floor (§1);
+- the canonical `a ∈ [−1,1]` affinity scale in `TopicStore` (schema revision 3) (§2);
+- the specificity-weighted **max** boost and the multiplicative, tree-aware **gate** with
+  `GATE_HIDE_EPS` filtering in `TopicScorer` + `Ranker` (§3–4);
+- the breadth-scaled non-linear learner (`InterestLearner`, `df/N`, proportional approach)
+  with batched `TopicStore.updateInterests` writes (§5);
+- the recency tie-break (`byRank`) and the **two-badge** tile display incl. the
+  gating-topic reset callout (§7).
 
-- ring-buffer baseline with keyed overwrite from `StatsUpdater`, shrinkage blend, and the
-  `SIGMA_MIN` floor (§1);
-- the `a ∈ [−1,1]` canonical affinity scale in `TopicStore` (schema-revision bump) (§2);
-- the specificity-weighted **max** boost (§3);
-- the multiplicative, tree-aware **gate** with `GATE_HIDE_EPS` filtering (§4);
-- the breadth-scaled non-linear learner (`df/N`, proportional approach) with batched
-  `TopicStore` writes (§5);
-- the recency tie-break in the ranker;
-- the **two-badge** display incl. the gating-topic callout (§7);
-- the nominal-feed golden test and the property-test suite (§6).
+The calibration and the hard guarantees are locked by `npm test`
+(`scripts/scoring.test.mjs`): score bounds, the `a = −1 ⇒ filtered` invariant, gate
+idf-invariance, affinity monotonicity, popularity continuity, the learner's
+niche-hides-fast / root-hides-slow behaviour, and the nominal-feed one-click-≈-one-rank
+golden check (§6).

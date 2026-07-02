@@ -1,61 +1,129 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { OutletBaselineStats } from "../domain/models.js";
 import { OutletBaseline } from "./OutletBaseline.js";
+import { getConfig } from "../config/Config.js";
 
 const KEY = "outletBaselines";
-/** Bump when the stored baseline shape changes (see AGENTS.md). Rev 2: the
- *  baseline now tracks log-engagement `ln(1+E)` rather than raw `E`. */
-const REVISION = 2;
+/** Bump when the stored baseline shape changes (see AGENTS.md). Rev 3: the
+ *  baseline is now a per-outlet ring buffer of log-engagement values keyed by
+ *  canonical URL (was Welford `{count,mean,m2}`), so a refresh can overwrite an
+ *  item's sample with its matured engagement (see docs/SCORING.md §1). */
+const REVISION = 3;
 
-/** Reserved pseudo-domain for the pooled, all-outlets baseline (used as the
- *  fallback for outlets below `MIN_SAMPLE`). Never a real hostname. */
-export const GLOBAL_KEY = "*";
+/** One outlet's bounded log-engagement window: parallel arrays of the sampled
+ *  canonical URLs and their `ln(1+E)` values, oldest first. */
+interface RingBuffer {
+  /** Canonical URLs, in insertion order (oldest at index 0). */
+  u: string[];
+  /** Matching `ln(1+E)` samples. */
+  x: number[];
+}
+
+type Buffers = Record<string, RingBuffer>;
+
+/** One log-engagement observation to fold into the baselines. */
+export interface BaselineSample {
+  domain: string;
+  /** Canonical URL — the ring-buffer key, so a later refresh overwrites the
+   *  same slot instead of appending a duplicate. */
+  url: string;
+  /** `ln(1 + E)` for this item at observation time. */
+  value: number;
+}
 
 /**
- * Persistent home for the per-outlet engagement baselines the `Ranker` turns
- * into a `popularity` z-score. The baseline is **rolling**: each run folds its
- * items' engagement into the stored Welford stats, so an outlet is judged
- * against its own history across sessions, not just the current load. Bulky and
- * fully recomputable from the feed, so it lives in the CACHE tier (never
- * exported, dropped on logout).
+ * A read-only view over the buffers computed once per run: per-outlet stats on
+ * demand (memoized) and the pooled all-outlets stats. The `Ranker` reads this
+ * to blend an outlet against the pool and z-score an item.
+ */
+export class BaselineSnapshot {
+  private readonly outletCache = new Map<string, OutletBaselineStats>();
+  private pooledCache: OutletBaselineStats | null = null;
+
+  constructor(private readonly buffers: Buffers) {}
+
+  /** Stats over one outlet's window (empty stats if unseen). */
+  outlet(domain: string): OutletBaselineStats {
+    let stats = this.outletCache.get(domain);
+    if (!stats) {
+      stats = OutletBaseline.stats(this.buffers[domain]?.x ?? []);
+      this.outletCache.set(domain, stats);
+    }
+    return stats;
+  }
+
+  /** Stats pooled across every outlet's window (the fresh-outlet fallback). */
+  pooled(): OutletBaselineStats {
+    if (!this.pooledCache) {
+      const all: number[] = [];
+      for (const buf of Object.values(this.buffers)) all.push(...buf.x);
+      this.pooledCache = OutletBaseline.stats(all);
+    }
+    return this.pooledCache;
+  }
+}
+
+/**
+ * Persistent home for the per-outlet engagement ring buffers the `Ranker` turns
+ * into a `popularity` z-score. Each outlet keeps its last `BASELINE_WINDOW`
+ * log-engagement samples keyed by canonical URL:
  *
- * Writes are serialized so concurrent folds don't lose updates through a
- * read-modify-write race.
+ *   - **first sight** (`insertNew: true`, the pipeline) pushes a new sample,
+ *     evicting the oldest when the window is full;
+ *   - **refresh** (`insertNew: false`, the `StatsUpdater`) overwrites an
+ *     existing sample with the item's matured engagement, and ignores items
+ *     that have already aged out of the window.
+ *
+ * Keying by URL means an item is represented **once** — no double-count — and
+ * the baseline matures in lockstep with the items it is compared against. Bulky
+ * and fully recomputable from the feed, so it lives in the CACHE tier (never
+ * exported, dropped on logout). Writes are serialized so concurrent folds don't
+ * lose updates through a read-modify-write race.
  */
 export class OutletBaselineStore {
   private chain: Promise<void> = Promise.resolve();
 
   constructor(private readonly storage: StorageFacade) {}
 
-  /** Every outlet's stats (empty map if nothing stored yet). */
-  async getAll(): Promise<Record<string, OutletBaselineStats>> {
-    return (
-      (await this.storage.get<Record<string, OutletBaselineStats>>("CACHE", KEY, REVISION)) ?? {}
-    );
+  private async getBuffers(): Promise<Buffers> {
+    return (await this.storage.get<Buffers>("CACHE", KEY, REVISION)) ?? {};
   }
 
-  /** One outlet's stats, or an empty baseline if unseen. */
-  async get(domain: string): Promise<OutletBaselineStats> {
-    return (await this.getAll())[domain] ?? OutletBaseline.empty();
+  /** A snapshot over the current buffers without mutating anything. */
+  async snapshot(): Promise<BaselineSnapshot> {
+    return new BaselineSnapshot(await this.getBuffers());
   }
 
   /**
-   * Fold a batch of `domain -> engagement values` into the rolling baselines
-   * and persist, returning the updated snapshot so the caller can score against
-   * the same stats it just wrote.
+   * Fold a batch of samples into the ring buffers and persist, returning a
+   * snapshot over the updated buffers so the caller scores against exactly the
+   * stats it just wrote. `insertNew` distinguishes first-sight inserts (pipeline)
+   * from refresh overwrites (`StatsUpdater`), which never introduce new samples.
    */
-  async fold(
-    samples: Iterable<{ domain: string; value: number }>,
-  ): Promise<Record<string, OutletBaselineStats>> {
+  async record(
+    samples: Iterable<BaselineSample>,
+    opts: { insertNew: boolean },
+  ): Promise<BaselineSnapshot> {
     return this.serialize(async () => {
-      const all = await this.getAll();
-      for (const { domain, value } of samples) {
-        all[domain] = OutletBaseline.update(all[domain] ?? OutletBaseline.empty(), value);
-        // Also fold into the pooled baseline so new outlets have a fallback.
-        all[GLOBAL_KEY] = OutletBaseline.update(all[GLOBAL_KEY] ?? OutletBaseline.empty(), value);
+      const cap = Math.max(1, getConfig().ranking.BASELINE_WINDOW);
+      const buffers = await this.getBuffers();
+      for (const { domain, url, value } of samples) {
+        const buf = (buffers[domain] ??= { u: [], x: [] });
+        const at = buf.u.indexOf(url);
+        if (at >= 0) {
+          buf.x[at] = value; // same item, matured engagement — overwrite in place
+          continue;
+        }
+        if (!opts.insertNew) continue; // aged out of the window; refresh skips it
+        buf.u.push(url);
+        buf.x.push(value);
+        while (buf.u.length > cap) {
+          buf.u.shift();
+          buf.x.shift();
+        }
       }
-      await this.storage.set("CACHE", KEY, all, REVISION);
-      return all;
+      await this.storage.set("CACHE", KEY, buffers, REVISION);
+      return new BaselineSnapshot(buffers);
     });
   }
 

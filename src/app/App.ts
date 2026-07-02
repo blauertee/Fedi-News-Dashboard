@@ -2,6 +2,7 @@ import { bootstrapPlatform, type Platform } from "./Bootstrap.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { TopicStore } from "../topics/TopicStore.js";
+import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { InterestLearner } from "../topics/InterestLearner.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
@@ -53,7 +54,10 @@ export class App {
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
     this.settings = new SettingsStore(this.platform.storage);
     this.topicStore = new TopicStore(this.platform.storage);
-    this.learner = new InterestLearner(this.topicStore);
+    this.learner = new InterestLearner(
+      this.topicStore,
+      new CooccurrenceStore(this.platform.storage),
+    );
     this.blockedOutlets = new BlockedOutletStore(this.platform.storage);
     this.wallCache = new WallCacheStore(this.platform.storage);
   }
@@ -187,6 +191,8 @@ export class App {
       onOpen: (item) => void this.learner.reinforce(item.topics),
       onNotInterested: (item) => void this.learner.devalue(item.topics),
       onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
+      onResetTopic: (topic) =>
+        void this.topicStore.setInterest(topic, getConfig().ui.interests.neutral),
       onBlockOutlet: (item) => {
         this.blockedDomains.add(item.outletDomain);
         void this.blockedOutlets.block(item.outletDomain);

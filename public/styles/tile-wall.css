@@ -169,6 +169,53 @@
 }
 
 /*
+ * The second badge (docs/SCORING.md §7): interest, shown top-right. Positive
+ * (loved) tints up; negative (being suppressed) tints down, names the topic and
+ * offers a one-click reset. Near-neutral items render no badge at all.
+ */
+.tile__interest {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--text-dim);
+  backdrop-filter: blur(2px);
+}
+
+.tile__interest--up {
+  color: #ffc2d6;
+  background: rgba(150, 20, 70, 0.7);
+}
+
+.tile__interest--down {
+  color: #cfd6ff;
+  background: rgba(30, 40, 90, 0.75);
+}
+
+.tile__interest-reset {
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+  color: var(--text, #fff);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.tile__interest-reset:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+/*
  * Debug aid (README/ROADMAP 1C): tiles whose page yielded no topics are framed
  * bright red and desaturated, so a glance shows how much the tagger missed. If
  * they stay rare we just drop them later.

@@ -48,12 +48,13 @@ export interface Account {
   followersCount: number;
 }
 
-/** Per-outlet engagement baseline state (Welford rolling stats). */
+/** Summary stats derived from an engagement ring buffer (see `OutletBaseline`). */
 export interface OutletBaselineStats {
+  /** Number of buffered samples. */
   count: number;
   mean: number;
-  /** Sum of squared deviations from the mean. */
-  m2: number;
+  /** Sample variance of the buffered log-engagement values. */
+  variance: number;
 }
 
 export interface Outlet {
@@ -95,7 +96,14 @@ export interface NewsItem {
   /** Normalized popularity in (0,1): sigmoid of the log-engagement z-score vs
    *  the outlet's own baseline. */
   popularity: number;
-  /** Final ranking score `p + BETA · topicResponse(topics)`. */
+  /** Final ranking score `(p + BETA · boost01) · gate`. */
   score: number;
+  /** Combined interest display value ∈ [−1,1]: positive = loved (boost/β),
+   *  negative = being suppressed (−(1−gate)); ~0 = neutral. Emitted by the
+   *  ranker so the tile can render it without touching the topic tree. */
+  interestSignal: number;
+  /** The topic id driving a negative `interestSignal` (the effective-affinity
+   *  argmin), so the tile can name and offer to reset it. Null when not gated. */
+  gatingTopic: TopicId | null;
   read: boolean;
 }

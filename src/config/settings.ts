@@ -11,14 +11,38 @@
 export interface RankingKnobs {
   /** Weight of a boost relative to a favourite in the engagement score. */
   K_BOOST: number;
-  /** Below this many outlet samples, fall back to the global baseline. */
-  MIN_SAMPLE: number;
-  /** Interest strength β: how far full interest (r=±1) shifts the [0,1]
-   *  popularity in the final score `S = p + β·r`. */
+  /** Capacity of each outlet's log-engagement ring buffer. μ/σ are computed
+   *  over the last this-many samples, so an old outlet stays current. */
+  BASELINE_WINDOW: number;
+  /** Shrinkage weight (pseudo-samples) of the pooled all-outlets baseline: a
+   *  fresh outlet is judged against the pool, then blends toward its own stats
+   *  as its buffer fills — no hard sample-count switch. */
+  SHRINKAGE_K: number;
+  /** Variance floor (log-space σ) so a low-variance outlet can't produce an
+   *  exploding z-score from one slightly-engaged post. */
+  SIGMA_MIN: number;
+  /** Interest strength β: the maximum additive boost a fully-loved item gets
+   *  over its popularity in `score = (p + β·boost01)·gate`. */
   BETA: number;
-  /** Convexity c of the cubic interest response `r = (a + c·a³)/(1+c)`, which
-   *  makes affinities near the extremes disproportionately strong. */
+  /** Boost curve exponent γ: `boost01 = posAgg^γ`, so a strong preference pulls
+   *  disproportionately harder than a mild one (stays in [0,1]). */
   CONVEXITY: number;
+  /** Gate below which an item is filtered off the wall entirely (a learned or
+   *  manual hide that has reached, in effect, "gone"). */
+  GATE_HIDE_EPS: number;
+}
+
+export interface LearningKnobs {
+  /** Open step α: on open, each topic approaches +1 by `α·g·(1−a)`. Calibrated
+   *  so one open nudges an item ≈1 rank on a nominal feed. */
+  CLICK_STEP: number;
+  /** Dismiss step ρ: on "not interested", each topic approaches −1 by
+   *  `ρ·g·(a+1)` — geometric decay of the gate toward a hide. */
+  DISMISS_DECAY: number;
+  /** Breadth-confidence half-point: `g = R0/(R0 + df/N)`, so a tag on the
+   *  fraction `df/N = R0` of items learns at half speed. Scale-free (uses the
+   *  breadth fraction, not the raw count) so old profiles stay trainable. */
+  R0: number;
 }
 
 export interface TopicKnobs {

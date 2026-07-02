@@ -2,6 +2,7 @@ import type {
   RankingKnobs,
   TopicKnobs,
   FeedKnobs,
+  LearningKnobs,
   ProgressiveKnobs,
   DiscoveryKnobs,
 } from "./settings.js";
@@ -102,9 +103,9 @@ export interface AppConfig {
   ui: {
     /** ui/Tile.ts */
     tile: {
-      /** popularity z-score at/above which a tile reads as "hot". */
+      /** normalized popularity p∈[0,1] at/above which a tile reads as "hot". */
       hotThreshold: number;
-      /** popularity z-score at/above which a tile reads as "warm". */
+      /** normalized popularity p∈[0,1] at/above which a tile reads as "warm". */
       warmThreshold: number;
       /** Max length of the hover description (longer text is truncated). */
       descriptionMaxChars: number;
@@ -116,9 +117,9 @@ export interface AppConfig {
     };
     /** ui/InterestsDialog.ts */
     interests: {
-      /** Neutral affinity on the 0..1 scale; learning and manual picks centre here. */
+      /** Neutral affinity on the −1..1 scale; learning and manual picks centre here. */
       neutral: number;
-      /** Discrete affinity levels the dialog offers (u values), low → high. */
+      /** Discrete affinity levels the dialog offers (a values), low → high. */
       levels: number[];
     };
     /** ui/Skeleton.ts */
@@ -143,17 +144,8 @@ export interface AppConfig {
     /** Tiles whose source post is older than this are dropped from the wall. */
     maxItemAgeMs: number;
   };
-  /** topics/InterestLearner.ts — learning per-topic interest from behaviour. */
-  learning: {
-    /** Click step α: on open, each topic moves a fraction of the remaining
-     *  distance to 1 — `u ← u + α·(1 − u)` — so it stays in [0,1] and a single
-     *  open nudges an item ≈1 rank on a nominal feed. */
-    CLICK_STEP: number;
-    /** Dismiss decay ρ: on "not interested", each topic decays toward 0 —
-     *  `u ← u·(1 − ρ)` — large enough that one dismiss ejects the item from the
-     *  visible ranks on reload. */
-    DISMISS_DECAY: number;
-  };
+  /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
+  learning: LearningKnobs;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -217,9 +209,12 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   ranking: {
     K_BOOST: 2,
-    MIN_SAMPLE: 8,
+    BASELINE_WINDOW: 50,
+    SHRINKAGE_K: 8,
+    SIGMA_MIN: 0.3,
     BETA: 1,
     CONVEXITY: 2,
+    GATE_HIDE_EPS: 0.1,
   },
   topics: {
     SUBSUMPTION_MIN: 0.8,
@@ -248,15 +243,15 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   ui: {
     tile: {
-      hotThreshold: 1.5,
-      warmThreshold: 0.5,
+      hotThreshold: 0.75,
+      warmThreshold: 0.6,
       descriptionMaxChars: 280,
       flipDurationMs: 180,
       maxVisible: 20,
     },
     interests: {
-      neutral: 0.5,
-      levels: [0, 0.25, 0.5, 0.75, 1],
+      neutral: 0,
+      levels: [-1, -0.5, 0, 0.5, 1],
     },
     skeleton: {
       placeholderCount: 12,
@@ -274,8 +269,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
   },
   learning: {
-    CLICK_STEP: 0.03,
-    DISMISS_DECAY: 0.9,
+    CLICK_STEP: 0.1,
+    DISMISS_DECAY: 0.6,
+    R0: 0.1,
   },
 };
 

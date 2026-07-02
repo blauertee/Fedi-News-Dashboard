@@ -17,6 +17,8 @@ export interface TileActions {
   onNotInterested(item: NewsItem): void;
   /** "Not interested" in one specific topic from the dropdown. */
   onNotInterestedTopic(item: NewsItem, topic: TopicId): void;
+  /** Reset the topic suppressing this tile back to neutral (interest badge). */
+  onResetTopic(item: NewsItem, topic: TopicId): void;
   /** Block the tile's outlet entirely (by domain). */
   onBlockOutlet(item: NewsItem): void;
 }
@@ -79,6 +81,7 @@ export class Tile {
     this.element.innerHTML = `
       <div class="tile__thumb" style="${thumbStyle}">
         ${popularityBadge(popularity)}
+        ${interestBadge(this.item)}
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
         <div class="tile__ni">
           <button type="button" class="tile__ni-main">${escapeHtml(s.notInterested)}</button>
@@ -99,6 +102,16 @@ export class Tile {
       ?.addEventListener("click", (e) => e.stopPropagation());
 
     this.wireNotInterested();
+    this.wireInterestReset();
+  }
+
+  /** The interest badge's reset control (present only when suppressed). */
+  private wireInterestReset(): void {
+    this.element.querySelector(".tile__interest-reset")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const topic = this.item.gatingTopic;
+      if (topic) this.actions.onResetTopic(this.item, topic);
+    });
   }
 
   /** Wire the hover-only "Not interested" split-button and its dropdown caret. */
@@ -195,20 +208,44 @@ export class Tile {
 }
 
 /**
- * A corner badge showing the item's popularity — its engagement z-score against
- * the outlet's own baseline. Above-baseline items get a flame and a warm/hot
- * tint; at-or-below baseline shows a muted dot, so the eye can read relative
- * popularity at a glance (README "Ranking").
+ * A corner badge showing the item's normalized popularity `p ∈ [0,1]` — the
+ * sigmoid of its engagement z-score against the outlet's own baseline. Hot/warm
+ * items get a flame and a tint; cold ones a muted dot, so the eye can read
+ * relative popularity at a glance (docs/SCORING.md §7).
  */
 function popularityBadge(popularity: number): string {
   const { hotThreshold, warmThreshold } = getConfig().ui.tile;
-  const rounded = Math.round(popularity * 10) / 10;
+  const pct = Math.round(Math.min(1, Math.max(0, popularity)) * 100);
   const level =
     popularity >= hotThreshold ? "hot" : popularity >= warmThreshold ? "warm" : "cold";
-  const sign = rounded > 0 ? "+" : "";
   const glyph = level === "cold" ? "&#9679;" : "&#128293;"; // ● or 🔥
-  const title = escapeHtml(
-    format(getStrings().tile.popularityTitle, { sign, value: rounded }),
-  );
-  return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${sign}${rounded}</span>`;
+  const title = escapeHtml(format(getStrings().tile.popularityTitle, { value: pct }));
+  return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${pct}%</span>`;
+}
+
+/**
+ * The second badge (docs/SCORING.md §7): the item's stored `interestSignal`. A
+ * positive signal (loved) tints up; a negative one (being suppressed) tints
+ * down, names the topic driving it, and offers a one-click reset to neutral —
+ * the visible, reversible safety valve for a wrong learned inference. Near
+ * neutral there's no badge, keeping the wall quiet.
+ */
+function interestBadge(item: NewsItem): string {
+  const signal = item.interestSignal;
+  const s = getStrings().tile;
+  if (signal >= 0.05) {
+    const title = escapeHtml(s.interestLovedTitle);
+    return `<span class="tile__interest tile__interest--up" title="${title}">&#9829;</span>`;
+  }
+  if (signal <= -0.05) {
+    const topic = item.gatingTopic ? topicLabel(item.gatingTopic) : "";
+    const title = escapeHtml(format(s.interestSuppressedTitle, { topic }));
+    const reset = item.gatingTopic
+      ? `<button type="button" class="tile__interest-reset" title="${escapeHtml(
+          format(s.interestResetTitle, { topic }),
+        )}">${escapeHtml(s.interestReset)}</button>`
+      : "";
+    return `<span class="tile__interest tile__interest--down" title="${title}">&#8595; ${escapeHtml(topic)}${reset}</span>`;
+  }
+  return "";
 }

@@ -3,7 +3,7 @@ import type { TopicStore } from "../topics/TopicStore.js";
 import type { NewsItem, MastodonStatus, Engagement } from "../domain/models.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { Ranker } from "../pipeline/stages/Ranker.js";
-import { OutletBaselineStore, GLOBAL_KEY } from "../pipeline/OutletBaselineStore.js";
+import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBaselineStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
@@ -23,8 +23,10 @@ const log = createLogger("stats");
  * that were NOT in the timeline batch. New sharer ids seen in the timeline are
  * appended; ids that 404 (deleted) are dropped.
  *
- * The rolling per-outlet baseline is read read-only (`getAll`) and never folded:
- * an item was sampled once when first seen, so re-scoring must not double-count.
+ * Each item's buffered baseline sample is **overwritten** with its matured
+ * log-engagement (never a second insert), so the outlet baseline reflects the
+ * same items it re-scores against without double-counting; samples that have
+ * aged out of the window are left untouched (docs/SCORING.md §1).
  */
 export class StatsUpdater {
   constructor(
@@ -49,10 +51,11 @@ export class StatsUpdater {
     const hierarchy = new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics);
     const topicScorer = new TopicScorer(hierarchy, cooccurrence);
 
-    const stats = await baselines.getAll();
     const topicScore = await topicScorer.snapshot();
 
-    const updated = await Promise.all(
+    // Pass 1 — refresh each tile's engagement from its sharer statuses. Items
+    // whose statuses are all unreachable pass through unchanged (no sample).
+    const refreshed = await Promise.all(
       existing.map(async (item) => {
         const fromTimeline = knownStatuses.get(item.canonicalUrl) ?? [];
         const timelineIds = new Set(fromTimeline.map((s) => s.id));
@@ -64,7 +67,7 @@ export class StatsUpdater {
         );
 
         const all = [...fromTimeline, ...refetched.filter((s): s is MastodonStatus => s !== null)];
-        if (all.length === 0) return item; // nothing reachable — keep as-is
+        if (all.length === 0) return { item, next: null as NewsItem | null };
 
         // De-dupe by status id before summing: boosts of the same post resolve to
         // the same original, and pagination can repeat a status, so the same id
@@ -79,23 +82,38 @@ export class StatsUpdater {
           }),
           { favourites: 0, reblogs: 0 },
         );
-        const popularity = ranker.popularity(
-          stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
-          stats[GLOBAL_KEY] ?? { count: 0, mean: 0, m2: 0 },
-          engagement,
-        );
         const next: NewsItem = {
           ...item,
           engagement,
-          popularity,
-          score: 0,
           // Surviving ids: appends new sharers, drops any that 404'd.
           sourceStatusIds: [...byId.keys()],
         };
-        next.score = ranker.score(next, topicScore);
-        return next;
+        return { item, next };
       }),
     );
+
+    // Overwrite each refreshed item's buffered sample with its matured
+    // log-engagement, so the baseline it is re-scored against reflects the same
+    // items (docs/SCORING.md §1). Aged-out samples are ignored by `record`.
+    const samples: BaselineSample[] = [];
+    for (const { next } of refreshed) {
+      if (next) {
+        samples.push({
+          domain: next.outletDomain,
+          url: next.canonicalUrl,
+          value: ranker.logEngagement(next.engagement),
+        });
+      }
+    }
+    const snapshot = await baselines.record(samples, { insertNew: false });
+
+    // Pass 2 — re-score against the freshly-updated baseline.
+    const updated = refreshed.map(({ item, next }) => {
+      if (!next) return item; // nothing reachable — keep as-is
+      next.popularity = ranker.popularity(snapshot, next.outletDomain, next.engagement);
+      ranker.applyScore(next, topicScore);
+      return next;
+    });
     log.info("stats updated", { tiles: updated.length });
     return updated;
   }

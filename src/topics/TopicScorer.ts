@@ -3,22 +3,35 @@ import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId, TopicTree } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
 
-/** A resolved, synchronous topic-response function over an item's topics. */
-export type TopicScoreFn = (topics: TopicId[]) => number;
+/** The two interest channels + display read-out for one item's topics. */
+export interface InterestResponse {
+  /** Positive-interest boost, convex and specificity-weighted, ∈ [0,1] (pre-β). */
+  boost01: number;
+  /** Multiplicative hide gate ∈ [0,1]; `gate → 0` is an effective hide. */
+  gate: number;
+  /** Combined display signal ∈ [−1,1]: `gate<1 ? gate−1 : boost01`. */
+  signal: number;
+  /** Topic driving a negative signal (effective-affinity argmin), or null. */
+  gatingTopic: TopicId | null;
+}
+
+/** A resolved, synchronous interest-response function over an item's topics. */
+export type TopicScoreFn = (topics: TopicId[]) => InterestResponse;
 
 /**
- * Turns a user's per-topic affinity into the single interest **response**
- * `r ∈ [−1,1]` the `Ranker` adds to popularity (`S = p + BETA·r`). Two ideas
- * keep a broad tag from drowning a niche one and keep the response bounded:
+ * Turns a user's per-topic affinity `a ∈ [−1,1]` into the interest channels the
+ * `Ranker` folds into `score = (p + β·boost01)·gate`. The two channels are
+ * deliberately asymmetric (docs/SCORING.md §3–4):
  *
- *   - **Specificity weighting (idf).** Each topic's affinity is weighted by
- *     `idf(t) = ln(N / df(t))`, so `politics` (almost everywhere) barely counts
- *     versus the rare `socialDemocrats`.
- *   - **Bounded convex response.** The idf-weighted mean affinity `a ∈ [−1,1]`
- *     (centred so 0.5 → 0) is shaped by `r = (a + c·a³)/(1+c)`: near neutral it
- *     is ~linear (so one click nudges an item ≈1 rank), near the extremes the
- *     cubic term makes a "loved"/"hidden" topic disproportionately strong — and
- *     `r` can never leave `[−1,1]`, so interest can't run away.
+ *   - **boost** — a specificity-weighted **max** over the *positive* affinities:
+ *     `posAgg = max_t (idf(t)/IDF_MAX)·max(0,a_t)`, then `boost01 = posAgg^γ`.
+ *     idf-weighting damps a loved *broad* root (anti-takeover); the max (not a
+ *     mean) makes a loved niche tag immune to dilution by a page's stuffed
+ *     neutral keywords.
+ *   - **gate** — driven by the single most-disliked *effective* affinity, where
+ *     `a_eff(t) = min(a_t, min over ancestors a)` so hiding a root hides its
+ *     whole subtree. The gate ignores idf: any topic, broad or niche, can pull
+ *     the score to zero.
  *
  * Affinities live in the portable PROFILE tier (`TopicStore`); they are updated
  * by `InterestLearner` (opens / dismissals) and the Interests dialog.
@@ -40,38 +53,75 @@ export class TopicScorer {
     const total = Math.max(n, 1);
     const { neutral } = getConfig().ui.interests;
     const { CONVEXITY } = getConfig().ranking;
-    return (topics: TopicId[]) => topicResponse(topics, tree, df, total, neutral, CONVEXITY);
+    const { MIN_TAG_DF } = getConfig().topics;
+    const idfMax = Math.log(total / Math.max(1, MIN_TAG_DF));
+    return (topics: TopicId[]) =>
+      interestResponse(topics, tree, df, total, neutral, CONVEXITY, idfMax);
   }
 
   /** The interest response for one item's topics. Convenience over `snapshot`. */
-  async score(topics: TopicId[]): Promise<number> {
+  async score(topics: TopicId[]): Promise<InterestResponse> {
     return (await this.snapshot())(topics);
   }
 }
 
-function topicResponse(
+function interestResponse(
   topics: TopicId[],
   tree: TopicTree,
   df: Record<TopicId, number>,
   total: number,
   neutral: number,
   convexity: number,
-): number {
-  let weight = 0;
-  let acc = 0;
+  idfMax: number,
+): InterestResponse {
+  const affinity = (id: TopicId): number => tree[id]?.interest ?? neutral;
+
+  let posAgg = 0; // strongest specificity-weighted love
+  let worst = 0; // most-negative effective affinity (0 = nothing disliked)
+  let gatingTopic: TopicId | null = null;
+
   for (const t of new Set(topics)) {
-    const node = tree[t];
-    const d = df[t] ?? node?.df ?? 0;
-    if (d <= 0) continue;
-    const idf = Math.max(0, Math.log(total / d));
-    if (idf <= 0) continue; // a topic on ~every item carries no signal
-    const u = node?.interest ?? neutral;
-    const centered = 2 * u - 1; // 0..1 affinity → −1..1
-    weight += idf;
-    acc += idf * centered;
+    // Boost: specificity weight × positive affinity (unknown tags carry none).
+    const d = df[t] ?? tree[t]?.df ?? 0;
+    if (d > 0 && idfMax > 0) {
+      const idf = Math.max(0, Math.log(total / d));
+      const w = Math.min(1, idf / idfMax);
+      const contrib = w * Math.max(0, affinity(t));
+      if (contrib > posAgg) posAgg = contrib;
+    }
+
+    // Gate: the item topic's effective affinity = min of itself and its
+    // ancestors, so a hidden root suppresses items tagged only with its child.
+    let eff = affinity(t);
+    let effId = t;
+    for (const ancestor of ancestorAffinities(tree, t)) {
+      if (ancestor.a < eff) {
+        eff = ancestor.a;
+        effId = ancestor.id;
+      }
+    }
+    if (eff < worst) {
+      worst = eff;
+      gatingTopic = effId;
+    }
   }
-  if (weight <= 0) return 0;
-  const a = acc / weight; // idf-weighted mean affinity ∈ [−1,1]
-  // Cubic emphasis: ~linear near 0, disproportionate near ±1; stays in [−1,1].
-  return (a + convexity * a * a * a) / (1 + convexity);
+
+  const boost01 = Math.pow(posAgg, convexity);
+  const gate = 1 + Math.min(0, worst);
+  const signal = gate < 1 ? gate - 1 : boost01;
+  return { boost01, gate, signal, gatingTopic };
+}
+
+/** Affinities of a topic's ancestors (walking `parents[0]` up to a root). */
+function* ancestorAffinities(
+  tree: TopicTree,
+  id: TopicId,
+): Generator<{ id: TopicId; a: number }> {
+  const seen = new Set<TopicId>([id]);
+  let parent = tree[id]?.parents[0];
+  while (parent && !seen.has(parent) && tree[parent]) {
+    seen.add(parent);
+    yield { id: parent, a: tree[parent]!.interest };
+    parent = tree[parent]!.parents[0];
+  }
 }

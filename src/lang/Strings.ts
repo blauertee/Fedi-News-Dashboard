@@ -91,8 +91,16 @@ export interface Strings {
     untagged: string;
     untaggedTitle: string;
     viewPost: string;
-    /** `{sign}` `{value}` */
+    /** `{value}` — normalized popularity as a percentage. */
     popularityTitle: string;
+    /** Interest badge — item boosted by a loved topic. */
+    interestLovedTitle: string;
+    /** Interest badge — item suppressed by a disliked topic. `{topic}` */
+    interestSuppressedTitle: string;
+    /** Reset button label on the suppressed-interest badge. */
+    interestReset: string;
+    /** Reset button title. `{topic}` */
+    interestResetTitle: string;
     /** "Not interested" split-button (devalues all of the tile's topics). */
     notInterested: string;
     /** aria-label / title for the caret that opens the granular menu. */

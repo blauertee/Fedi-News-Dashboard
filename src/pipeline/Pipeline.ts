@@ -6,7 +6,6 @@ import type { MetadataEnricher } from "./stages/MetadataEnricher.js";
 import type { TopicTagger } from "./stages/TopicTagger.js";
 import type { Ranker } from "./stages/Ranker.js";
 import type { OutletBaselineStore } from "./OutletBaselineStore.js";
-import { GLOBAL_KEY } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
@@ -124,6 +123,8 @@ export class Pipeline {
           engagement: { favourites: 0, reblogs: 0 },
           popularity: 0,
           score: 0,
+          interestSignal: 0,
+          gatingTopic: null,
           read: false,
         },
         hashtags,
@@ -137,32 +138,30 @@ export class Pipeline {
     }
     log.info("candidates gathered", { seen, candidates: candidates.length });
 
-    // RANK part 1 — popularity. Engagement is final here, so fold every item
-    // into the rolling per-outlet baseline up front and z-score each against it.
+    // RANK part 1 — popularity. Engagement is final here, so fold every item's
+    // log-engagement into its outlet's ring buffer (keyed by URL, first sight)
+    // and z-score each against the freshly-updated baseline.
     const { ranker, baselines, hierarchy, topicScorer } = this.stages;
-    const stats = await baselines.fold(
+    const snapshot = await baselines.record(
       candidates.map(({ item }) => ({
         domain: item.outletDomain,
+        url: item.canonicalUrl,
         value: ranker.logEngagement(item.engagement),
       })),
+      { insertNew: true },
     );
-    const globalStats = stats[GLOBAL_KEY] ?? { count: 0, mean: 0, m2: 0 };
     for (const { item } of candidates) {
-      item.popularity = ranker.popularity(
-        stats[item.outletDomain] ?? { count: 0, mean: 0, m2: 0 },
-        globalStats,
-        item.engagement,
-      );
+      item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
     }
 
-    // RANK part 2 — topicScore. Recompute the tree from accumulated co-occurrence
+    // RANK part 2 — interest. Recompute the tree from accumulated co-occurrence
     // (a batch op, not per item) and snapshot the scorer, so every item is scored
     // against the same vocabulary. Hashtag topics are already known; page tags
     // merge in as each item enriches, and `score` is recomputed then.
     await hierarchy.recompute();
     const topicScore = await topicScorer.snapshot();
     for (const { item } of candidates) {
-      item.score = ranker.score(item, topicScore);
+      ranker.applyScore(item, topicScore);
     }
 
     yield { type: "total", count: candidates.length };
@@ -173,7 +172,7 @@ export class Pipeline {
     for await (const item of asSettled(tasks)) {
       if (item) {
         kept++;
-        item.score = ranker.score(item, topicScore);
+        ranker.applyScore(item, topicScore);
       } else {
         pruned++;
       }

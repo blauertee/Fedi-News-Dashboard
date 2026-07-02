@@ -4,6 +4,7 @@ import type { TopicId } from "../domain/taxonomy.js";
 import { TileWall } from "./TileWall.js";
 import type { TileActions } from "./Tile.js";
 import { ProgressiveOrderer } from "./ProgressiveOrderer.js";
+import { byRank, isHidden } from "../pipeline/stages/Ranker.js";
 import { getConfig } from "../config/Config.js";
 import { isOlderThan } from "../util/age.js";
 import { createLogger } from "../util/log.js";
@@ -28,6 +29,8 @@ export interface ProgressiveOptions {
   onNotInterested?: (item: NewsItem) => void;
   /** "Not interested" in one specific topic from the tile's dropdown. */
   onNotInterestedTopic?: (item: NewsItem, topic: TopicId) => void;
+  /** Reset a suppressing topic back to neutral (from the interest badge). */
+  onResetTopic?: (topic: TopicId) => void;
   /** Block the tile's outlet entirely — the App persists the domain block. */
   onBlockOutlet?: (item: NewsItem) => void;
   /** Whether an outlet domain is currently blocked (filters the cached wall). */
@@ -68,6 +71,14 @@ export class Dashboard {
         this.opts.onNotInterestedTopic?.(item, topic);
         this.removeByUrl(item.canonicalUrl);
       },
+      onResetTopic: (item, topic) => {
+        this.opts.onResetTopic?.(topic);
+        // Optimistically clear the suppression so the badge disappears at once;
+        // the exact score follows on the next refresh/reorder.
+        item.interestSignal = Math.max(0, item.interestSignal);
+        item.gatingTopic = null;
+        if (this.wall.has(item.canonicalUrl)) this.wall.append(item);
+      },
       onBlockOutlet: (item) => {
         this.opts.onBlockOutlet?.(item);
         this.removeByDomain(item.outletDomain);
@@ -96,13 +107,19 @@ export class Dashboard {
     return this.items.filter((i) => this.wall.has(i.canonicalUrl));
   }
 
+  /** An item that must never reach the wall: a blocked outlet or a topic the
+   *  user has (manually or by learning) driven past the hide gate. */
+  private excluded(item: NewsItem): boolean {
+    return Boolean(this.opts.isBlocked?.(item.outletDomain)) || isHidden(item);
+  }
+
   /** Highest-scoring item not currently rendered and not blocked (rank 21+). */
   private bestReserve(): NewsItem | null {
     let best: NewsItem | null = null;
     for (const item of this.items) {
       if (this.wall.has(item.canonicalUrl)) continue;
-      if (this.opts.isBlocked?.(item.outletDomain)) continue;
-      if (!best || item.score > best.score) best = item;
+      if (this.excluded(item)) continue;
+      if (!best || byRank(item, best) < 0) best = item;
     }
     return best;
   }
@@ -128,9 +145,9 @@ export class Dashboard {
 
   /** Warm start: paint the top-N cached tiles immediately; rest go to reserve. */
   seed(items: NewsItem[]): void {
-    const allowed = items.filter((i) => !this.opts.isBlocked?.(i.outletDomain));
+    const allowed = items.filter((i) => !this.excluded(i));
     if (allowed.length === 0) return;
-    const sorted = [...allowed].sort((a, b) => b.score - a.score);
+    const sorted = [...allowed].sort(byRank);
     this.items.push(...sorted);
     this.wall.paint(sorted.slice(0, this.maxVisible));
     this.startReconcile();
@@ -152,7 +169,7 @@ export class Dashboard {
     const paint = (): void => {
       if (painted) return;
       painted = true;
-      const sorted = [...kept].sort((a, b) => b.score - a.score);
+      const sorted = [...kept].filter((i) => !this.excluded(i)).sort(byRank);
       this.items.push(...sorted);
       this.wall.paint(sorted.slice(0, this.maxVisible));
       this.startReconcile();
@@ -190,9 +207,12 @@ export class Dashboard {
         }
       } else if (event.item) {
         // Post-first-paint arrivals join the reserve; only render if the visible
-        // window still has room (it usually filled at first paint).
+        // window still has room (it usually filled at first paint) and the item
+        // isn't excluded (blocked outlet / hidden topic).
         this.items.push(event.item);
-        if (this.wall.slotCount < this.maxVisible) this.wall.append(event.item);
+        if (!this.excluded(event.item) && this.wall.slotCount < this.maxVisible) {
+          this.wall.append(event.item);
+        }
       }
     }
 
@@ -210,7 +230,7 @@ export class Dashboard {
     let added = 0;
     for (const item of items) {
       if (known.has(item.canonicalUrl)) continue;
-      if (this.opts.isBlocked?.(item.outletDomain)) continue;
+      if (this.excluded(item)) continue;
       this.items.push(item);
       added++;
     }
@@ -227,18 +247,26 @@ export class Dashboard {
     if (items.length === 0) return;
     const byUrl = new Map(items.map((i) => [i.canonicalUrl, i]));
     let changed = 0;
+    const nowHidden: string[] = [];
     for (let i = 0; i < this.items.length; i++) {
       const next = byUrl.get(this.items[i]!.canonicalUrl);
       if (!next) continue;
       this.items[i] = next;
+      // A re-score can push a tile past the hide gate (interest learned from
+      // other tiles); drop it like a dismissal rather than render it.
+      if (isHidden(next)) {
+        nowHidden.push(next.canonicalUrl);
+        continue;
+      }
       // Only touch the wall for items actually rendered; reserve items just
       // update their data (they'd otherwise get spuriously appended as tiles).
       if (this.wall.has(next.canonicalUrl)) this.wall.append(next);
       changed++;
     }
-    if (changed > 0) {
+    for (const url of nowHidden) this.removeByUrl(url);
+    if (changed > 0 || nowHidden.length > 0) {
       this.opts.onItemsChanged?.(this.items);
-      log.info("applied score updates", { changed });
+      log.info("applied score updates", { changed, hidden: nowHidden.length });
     }
   }
 
@@ -291,9 +319,9 @@ export class Dashboard {
   reorderAll(): void {
     const maxAge = getConfig().cache.maxItemAgeMs;
     const fresh = this.items.filter(
-      (i) => !isOlderThan(i.sourcePostCreatedAt, maxAge) && !this.opts.isBlocked?.(i.outletDomain),
+      (i) => !isOlderThan(i.sourcePostCreatedAt, maxAge) && !this.excluded(i),
     );
-    fresh.sort((a, b) => b.score - a.score);
+    fresh.sort(byRank);
     this.items.splice(0, this.items.length, ...fresh);
     this.wall.paint(fresh.slice(0, this.maxVisible));
     this.lastNotifiedAt = 0;

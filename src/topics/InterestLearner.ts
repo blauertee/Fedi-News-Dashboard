@@ -1,4 +1,5 @@
 import type { TopicStore } from "./TopicStore.js";
+import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -6,52 +7,56 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("interest");
 
 /**
- * Turns user actions into per-topic affinity nudges — the behavioural-learning
- * seam the README/ROADMAP reserve ("Behavioral signals → learned topic scores").
+ * Turns user actions into per-topic affinity nudges (docs/SCORING.md §5) — the
+ * behavioural-learning seam the README/ROADMAP reserve. Affinity `a ∈ [−1,1]`
+ * (0 neutral) is updated by a **breadth-scaled proportional approach**:
  *
- * Affinity `u` lives on a bounded 0..1 scale (0.5 neutral), so updates are
- * *approach-to-target* and can never leave the range or run away:
+ *   g(t)     = R0 / (R0 + df(t)/N)              // niche → ~1, broad → ~0
+ *   open     : a ← a + α·g·(1 − a)              // approach +1
+ *   dismiss  : a ← a − ρ·g·(a + 1)              // approach −1
  *
- *   - open  (reinforce): `u ← u + α·(1 − u)` — step a fraction toward 1.
- *   - dismiss (devalue): `u ← u·(1 − ρ)`     — decay a fraction toward 0.
+ * Two properties fall out for free. The *proportional* form keeps `a` inside
+ * `[−1,1]` with no clamps and shrinks each step near the extremes, so one
+ * dismiss can't lurch straight to a hide. The `df/N` **breadth fraction** (not
+ * the raw count) makes a broad root move slowly and a niche tag move freely,
+ * *without* ossifying as the corpus grows — the fix for the "one dismiss
+ * collapses politics" bug that lives in the learning rate, not the ranking.
  *
- * `α` (small) makes one open nudge an item ≈1 rank; `ρ` (large) makes one
- * dismiss eject it. The `TopicScorer` applies idf weighting + a convex response,
- * so this stays a simple, transparent nudge. Topics the user **locked** are left
- * untouched. Writes go through the already-serialized `TopicStore`.
+ * Topics the user **locked** are left untouched. All of an item's nudges commit
+ * through a single batched `TopicStore` write, not one round-trip per topic.
  */
 export class InterestLearner {
-  constructor(private readonly topics: TopicStore) {}
+  constructor(
+    private readonly topics: TopicStore,
+    private readonly cooccurrence: CooccurrenceStore,
+  ) {}
 
-  /** Positive reinforcement on open: nudge each of the item's topics toward 1. */
+  /** Positive reinforcement on open: nudge each of the item's topics toward +1. */
   async reinforce(topics: TopicId[]): Promise<void> {
-    const alpha = getConfig().learning.CLICK_STEP;
-    await this.updateEach(topics, (u) => u + alpha * (1 - u));
+    await this.learn(topics, +1);
   }
 
-  /** "Not interested" on the whole tile: decay every involved topic toward 0. */
+  /** "Not interested" on the whole tile: nudge every involved topic toward −1. */
   async devalue(topics: TopicId[]): Promise<void> {
-    const rho = getConfig().learning.DISMISS_DECAY;
-    await this.updateEach(topics, (u) => u * (1 - rho));
+    await this.learn(topics, -1);
   }
 
   /** "Not interested" in one specific topic from the dropdown. */
   async devalueOne(topic: TopicId): Promise<void> {
-    await this.devalue([topic]);
+    await this.learn([topic], -1);
   }
 
-  private async updateEach(topics: TopicId[], step: (u: number) => number): Promise<void> {
-    for (const id of new Set(topics.filter(Boolean))) {
-      if (await this.topics.isLocked(id)) continue; // user pinned this topic
-      const current = await this.topics.getInterest(id);
-      const next = clamp01(step(current));
-      if (next === current) continue;
-      await this.topics.setInterest(id, next);
-      log.debug("affinity nudged", { topic: id, from: current, to: next });
-    }
+  private async learn(topics: TopicId[], dir: 1 | -1): Promise<void> {
+    const ids = [...new Set(topics.filter(Boolean))];
+    if (ids.length === 0) return;
+    const { CLICK_STEP: alpha, DISMISS_DECAY: rho, R0 } = getConfig().learning;
+    const { n, df } = await this.cooccurrence.snapshot();
+    const total = Math.max(n, 1);
+    await this.topics.updateInterests(ids, (a, id) => {
+      const g = R0 / (R0 + (df[id] ?? 0) / total); // breadth-confidence
+      const next = dir > 0 ? a + alpha * g * (1 - a) : a - rho * g * (a + 1);
+      log.debug("affinity nudged", { topic: id, from: a, to: next, g });
+      return next;
+    });
   }
-}
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
 }

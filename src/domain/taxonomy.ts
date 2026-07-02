@@ -40,8 +40,8 @@ export interface TopicNode {
   children: TopicId[];
   /** Document frequency: how many items have carried this topic. */
   df: number;
-  /** Per-topic affinity on a 0..1 scale (0.5 = neutral). Learned from opens /
-   *  dismissals and settable in the Interests dialog. */
+  /** Per-topic affinity on a −1..1 scale (0 = neutral, +1 loved, −1 hidden).
+   *  Learned from opens / dismissals and settable in the Interests dialog. */
   interest: number;
   /** When true, automatic learning leaves this topic's `interest` untouched
    *  (the user pinned it via the lock toggle). */
