@@ -117,7 +117,8 @@ _Storage seam_
 
 Reworking how the wall ranks so it visibly adapts to the individual, stays bounded and
 predictable, and lets the user steer it — including turning topics off entirely. Goals only
-here; the maths/knobs live in the design doc, not this list.
+here; the maths, knobs, and the reasoning behind each decision live in the design doc
+[docs/SCORING.md](docs/SCORING.md), not this list.
 
 _Learning from behaviour_
 
