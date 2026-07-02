@@ -346,7 +346,7 @@ TAG: normalize the harvested tags into an open topic vocabulary, learn the
    │
    ▼
 RANK: popularity p = sigmoid(zscore of ln(1+E) vs per-outlet baseline) ∈ (0,1)
-      score = p + BETA·r(topics)   (r ∈ [-1,1]: idf-weighted convex interest)
+      score = (p + BETA·boost)·gate   (boost: idf-weighted love; gate: tree-aware hide)
    │
    ▼
 RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in new tab (v1)

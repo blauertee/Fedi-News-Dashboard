@@ -24,6 +24,7 @@ src/                        TypeScript only — compiled to native ES modules
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
+    BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
     FeedRefresher.ts        DOM-free: builds + runs the pipeline, returns new items
     StatsUpdater.ts         Re-fetches existing tiles' statuses, re-scores their stats
     WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
@@ -49,20 +50,22 @@ src/                        TypeScript only — compiled to native ES modules
     MastodonApi.ts          Thin client over the Mastodon endpoints used
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
-    OutletBaseline.ts       Welford rolling per-outlet stats
+    OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
+    OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags
       TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
-      Ranker.ts             6. z-score popularity + score
+      Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
   topics/                   Open, learned topic vocabulary (no fixed taxonomy)
     TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
     CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE)
-    TopicStore.ts           Persisted topic tree + per-topic interest (tier PROFILE)
+    TopicStore.ts           Topic tree + per-topic affinity a∈[−1,1] + lock (PROFILE)
     TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
-    TopicScorer.ts          idf-weighted + conditional per-topic interest score
+    TopicScorer.ts          Specificity-weighted boost + tree-aware hide gate
+    InterestLearner.ts      Learn affinity from opens/dismissals (df-scaled)
   discovery/                Source discovery (Discover button)
     WikidataClient.ts       SPARQL -> news domains
     RelMeSweeper.ts         rel="me" homepage sweep
@@ -96,6 +99,7 @@ src/                        TypeScript only — compiled to native ES modules
 scripts/
   build-standalone.mjs      Bundle to one portable file:// HTML
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
+  scoring.test.mjs          Property + golden tests for the scoring model (npm test)
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
   tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
@@ -149,8 +153,9 @@ The wall stays live after the first load:
      sharer statuses, drawing counts from the statuses the timeline just returned
      (handed over from step 1) and individually re-fetching only the tile's stored
      ids that weren't in that batch (`GET /api/v1/statuses/:id`). New sharer ids
-     are appended; ids that 404 are dropped. The baseline is read read-only
-     (never re-folded), and popularity/score are recomputed.
+     are appended; ids that 404 are dropped. Each tile's buffered baseline
+     sample is **overwritten** with its matured `ln(1+E)` (never a second insert,
+     so no double-count), and popularity/score are recomputed against it.
 
   The gentle reconcile loop then nudges tiles toward the new ranked order.
 - **Reorder prompt.** The reconcile loop tracks mean per-tile drift between
@@ -180,6 +185,7 @@ tree). Seed a read token to run logged-in headlessly. See
 npm install        # typescript + tslog
 npm run build      # tsc -> public/dist
 npm run serve      # static server on :8080
+npm test           # tsc + scoring property/golden tests (scripts/scoring.test.mjs)
 ```
 
 Open the served page in a browser launched with web-security disabled so the

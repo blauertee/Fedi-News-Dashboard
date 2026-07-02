@@ -61,15 +61,15 @@ _Storage seam_
 - [x] Implement setting to fetch Custom List instead of home timeline
 - [x] Reverse metadata fetch (JSON-LD ▸ OG ▸ IPTC); render from card immediately, upgrade the tile when the scrape resolves; harvest all raw tags
 - [x] Tag onto the open topic vocabulary (normalize → tree by co-occurrence); no fixed taxonomy, no LLM (see [Dynamic topics](#dynamic-topics-open-learned-taxonomy))
-- [x] Per-outlet rolling baseline (Welford) on `ln(1+E)` → sigmoid → normalized `popularity p∈(0,1)`; `score = p + BETA·r` (idf-weighted, bounded convex interest response)
+- [x] Per-outlet ring-buffer baseline on `ln(1+E)` (pool-shrunk, σ-floored) → sigmoid → normalized `popularity p∈(0,1)`; `score = (p + BETA·boost)·gate` — specificity-weighted boost + tree-aware hide gate (see [docs/SCORING.md](docs/SCORING.md))
 - [x] For Debugging: Make Tiles for which no topics could be extracted with a bright red frame and a css grayscale filter (If they are few we'll just throw them out later)
 - [x] Implement Storage Backend Per-Outlet Popularity baseline
 - [x] Implement `TagNormalizer` (algorithmic camelCase canonicalization)
 - [x] Implement `CooccurrenceStore` (per-item `df`/`co` counts in tier CACHE)
-- [x] Implement `TopicStore` (PROFILE tree storage + per-topic interest/priority); merge post hashtags with page tags into topics
+- [x] Implement `TopicStore` (PROFILE tree storage + per-topic affinity `a∈[−1,1]` + lock); merge post hashtags with page tags into topics
 - [x] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
       tree; seeded roots + emergent roots)
-- [x] Implement `TopicScorer` (idf specificity weighting + conditional preference)
+- [x] Implement `TopicScorer` (specificity-weighted max boost + multiplicative, tree-aware hide gate) and `InterestLearner` (df-scaled affinity learning from opens/dismissals)
 - [ ] _(optional, later)_ LLM/embedding merge of semantic near-synonyms in
       `TagNormalizer` if too many duplicates survive trivial normalization
 - [x] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
@@ -113,50 +113,52 @@ _Storage seam_
 - [x] Gentle reconciliation: the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
 - [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S
 
-## Personalized scoring & interest learning — _goals (design in progress on `claude/scoring-rework`)_
+## Personalized scoring & interest learning — _implemented; design in [docs/SCORING.md](docs/SCORING.md)_
 
-Reworking how the wall ranks so it visibly adapts to the individual, stays bounded and
-predictable, and lets the user steer it — including turning topics off entirely. Goals only
-here; the maths, knobs, and the reasoning behind each decision live in the design doc
-[docs/SCORING.md](docs/SCORING.md), not this list.
+Reworked how the wall ranks so it visibly adapts to the individual, stays bounded and
+predictable, and lets the user steer it — including turning topics off entirely. Goals below,
+now delivered; the maths, knobs, and the reasoning behind each decision live in the design doc
+[docs/SCORING.md](docs/SCORING.md), and the invariants are locked by `npm test`.
 
 _Learning from behaviour_
 
-- [ ] Opening a tile raises interest in its topics — on reload that tile sits, on average,
+- [x] Opening a tile raises interest in its topics — on reload that tile sits, on average,
       about one rank higher.
-- [ ] "Not interested" on a tile lowers interest in its topics; repeated disinterest keeps
+- [x] "Not interested" on a tile lowers interest in its topics; repeated disinterest keeps
       pushing them down.
-- [ ] Interest is a **continuous per-topic spectrum** from *hidden → neutral → loved*, not a
-      flat flag.
-- [ ] Effects are **wall-independent**: a click/dismiss means the same thing regardless of what
+- [x] Interest is a **continuous per-topic spectrum** from *hidden → neutral → loved* (a signed
+      affinity `a∈[−1,1]`), not a flat flag.
+- [x] Effects are **wall-independent**: a click/dismiss means the same thing regardless of what
       happens to be loaded right now (calibrated against a nominal feed, not the live wall).
 
 _Broad vs niche fairness_
 
-- [ ] Broad / top-level (root) topics keep a **meaningful influence on ranking** — they are not
-      damped out of the score just for being common.
-- [ ] Broad topics are **affected by learning more slowly** than niche ones: a topic you've seen
-      thousands of times barely moves per interaction, a rare one moves fast.
-- [ ] No single topic can **take over the whole wall** from a positive preference alone.
+- [x] Broad / top-level (root) topics keep a **meaningful influence on ranking** — they are not
+      damped out of the score just for being common (the gate is idf-un-damped).
+- [x] Broad topics are **affected by learning more slowly** than niche ones: the learning rate
+      scales by the breadth fraction `df/N`, so a topic you've seen thousands of times barely
+      moves per interaction, a rare one moves fast.
+- [x] No single topic can **take over the whole wall** from a positive preference alone
+      (specificity-weighted, β-capped boost).
 
 _Hiding topics_
 
-- [ ] The user can **hide any topic — including a root** — not just niche tags.
-- [ ] Hiding is reachable **continuously through sustained disinterest**: expressing "not
+- [x] The user can **hide any topic — including a root** — not just niche tags.
+- [x] Hiding is reachable **continuously through sustained disinterest**: expressing "not
       interested" in a topic often enough slides it all the way to a **guaranteed ("safe")
-      hide** that removes its items from view, however popular they are.
-- [ ] Setting a topic to *Hide* in the Interests dialog hides it **immediately**; learning
+      hide** (gate under `GATE_HIDE_EPS`) that removes its items from view, however popular.
+- [x] Setting a topic to *Hide* in the Interests dialog hides it **immediately**; learning
       reaches the same state gradually.
 
 _User control & transparency_
 
-- [ ] An **Interests dialog** to set each topic's affinity on an intuitive scale (Hide … Love).
-- [ ] A per-topic **lock** to freeze automatic learning for topics the user has set by hand.
-- [ ] **Block an outlet** entirely by domain.
-- [ ] Every tile shows **two at-a-glance indicators**: how popular it is, and how it matches
-      the user's interests (including when it's being suppressed).
-- [ ] Scores stay **bounded and stable** — no runaway values, and the wall never reshuffles
-      under the user (backfills/animates instead).
+- [x] An **Interests dialog** to set each topic's affinity on an intuitive scale (Hide … Love).
+- [x] A per-topic **lock** to freeze automatic learning for topics the user has set by hand.
+- [x] **Block an outlet** entirely by domain.
+- [x] Every tile shows **two at-a-glance indicators**: how popular it is, and how it matches
+      the user's interests (including when it's being suppressed, with a one-click reset).
+- [x] Scores stay **bounded and stable** (`score ∈ [0, 1+β]`) — no runaway values, and the wall
+      never reshuffles under the user (backfills/animates instead).
 
-- [ ] **Done when:** clicking tiles measurably reshapes the next load, disliking a broad topic
+- [x] **Done when:** clicking tiles measurably reshapes the next load, disliking a broad topic
       enough reliably hides it, and each tile clearly shows its popularity and interest fit.
