@@ -303,6 +303,14 @@ folklore:
   within an outlet; the absolute-popularity floor (a viral post isn't buried, `W_ABS=0` inverts);
   **neutral interest ⇒ score === popularity** (the bridge); love bounded by β and niche ≫ broad;
   hide beats any popularity; and a learned root, once hidden, gates its subtree.
+- **close-to-use-case behavioural invariants** (`scripts/scoring.usecase.test.mjs`), driving the
+  real `InterestLearner` + scoring together — guarantees a user would phrase in plain language,
+  which must hold in every future version: a +20-boost neutral post always beats a once-clicked
+  root post; a few dismissals hide a rare niche (and its later viral post stays gone) while a
+  broad root resists them; one dismiss never hides but manual *Hide* does; hide beats a loved
+  co-topic; reading a niche a few times lifts it above an equal-popularity generic; one dismiss
+  dents a broad root far less than a niche. **If one of these fails, the scoring algorithm/knobs
+  are rediscussed — the invariant is not weakened.**
 
 Both run under `npm test`. The `npm run debug` CLI is the instrument for tuning against *real*
 feeds (dump ranked items, affinities, and baselines live); these tests keep the tuned values

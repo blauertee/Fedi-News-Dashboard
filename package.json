@@ -11,7 +11,7 @@
     "serve": "python3 -m http.server 8080 --directory public",
     "dev": "npm run watch & npm run serve",
     "standalone": "node scripts/build-standalone.mjs",
-    "test": "tsc && node scripts/scoring.test.mjs && node scripts/scoring.timeline.test.mjs",
+    "test": "tsc && node scripts/scoring.test.mjs && node scripts/scoring.timeline.test.mjs && node scripts/scoring.usecase.test.mjs",
     "debug": "node scripts/debug.mjs"
   },
   "devDependencies": {
