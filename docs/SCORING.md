@@ -292,14 +292,21 @@ decide how far to nudge.
 **Lock the feel with tests.** The calibration and the hard guarantees are encoded, not
 folklore:
 
-- a **golden test** over a synthetic nominal-feed fixture asserting the ≈1-rank-per-click
-  feel, so retuning `α/ρ/β/R0` is an explicit, reviewed change;
-- **property tests** for the invariants: `score ∈ [0, 1+β]`; any `a_eff = −1` ⇒ the item is
-  filtered; raising any `a_t` never lowers an item's score (monotonicity); the gate is
-  unaffected by idf; `p` is continuous in the outlet's sample count (no shrinkage cliff).
+- **unit property/golden tests** (`scripts/scoring.test.mjs`) over hand-built inputs: the
+  ≈1-rank-per-click feel; `score ∈ [0, 1+β]`; any `a_eff = −1` ⇒ the item is filtered; raising
+  any `a_t` never lowers an item's score (monotonicity); the gate is unaffected by idf; `p` is
+  continuous in the outlet's sample count (no shrinkage cliff); the `W_ABS` blend (relativity at
+  0, absolute at 1, monotonic between);
+- **end-to-end invariants over artificial timelines** (`scripts/scoring.timeline.test.mjs`),
+  driving the real `Deduplicator → OutletBaselineStore → Ranker` and
+  `CooccurrenceStore → TopicHierarchy → TopicScorer` paths: popularity monotonic in engagement
+  within an outlet; the absolute-popularity floor (a viral post isn't buried, `W_ABS=0` inverts);
+  **neutral interest ⇒ score === popularity** (the bridge); love bounded by β and niche ≫ broad;
+  hide beats any popularity; and a learned root, once hidden, gates its subtree.
 
-The `npm run debug` CLI is the instrument for tuning against *real* feeds (dump ranked items,
-affinities, and baselines live); the fixture tests are what keep the tuned values honest.
+Both run under `npm test`. The `npm run debug` CLI is the instrument for tuning against *real*
+feeds (dump ranked items, affinities, and baselines live); these tests keep the tuned values
+honest.
 
 ---
 
