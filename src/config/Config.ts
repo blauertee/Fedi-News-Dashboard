@@ -211,10 +211,11 @@ export const DEFAULT_CONFIG: AppConfig = {
     K_BOOST: 2,
     BASELINE_WINDOW: 50,
     SHRINKAGE_K: 8,
-    SIGMA_MIN: 0.3,
+    SIGMA_MIN: 0.5,
     BETA: 1,
     CONVEXITY: 2,
     GATE_HIDE_EPS: 0.1,
+    W_ABS: 0.5,
   },
   topics: {
     SUBSUMPTION_MIN: 0.8,

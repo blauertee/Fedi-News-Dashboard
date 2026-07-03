@@ -31,10 +31,11 @@ reshuffle between refreshes.
 ## 1. Popularity `p` — a bounded, outlet-relative signal
 
 ```
-E = favourites + K_BOOST · reblogs           # raw engagement, summed across sharers
-x = ln(1 + E)                                # log-compress
-z = (x − μ̂) / σ̂                              # against the blended outlet baseline (below)
-p = σ(z) = 1 / (1 + e^−z)   ∈ (0,1)          # sigmoid
+E     = favourites + K_BOOST · reblogs       # raw engagement, summed across sharers
+x     = ln(1 + E)                            # log-compress
+p_rel = σ((x − μ̂_outlet) / σ̂_outlet)         # z vs the blended outlet baseline (below)
+p_abs = σ((x − μ_pool) / σ_pool)             # z vs the pooled all-outlets baseline
+p     = (1 − W_ABS)·p_rel + W_ABS·p_abs   ∈ (0,1)
 ```
 
 **Why log-engagement.** Real engagement is heavy-tailed: a few viral posts at ~200 boosts, a
@@ -46,6 +47,19 @@ middle and tail keep resolution.
 their raw counts is meaningless. Judging each outlet against *its own* baseline means
 "unusually popular *for this outlet*", which is what we actually want to surface. A single
 global mean would drown small outlets.
+
+**Why also blend in an absolute term (`W_ABS`).** Pure per-outlet relativity has a sharp edge:
+once baselines are populated, a *modest* post from a normally-quiet outlet (well above its own
+low baseline) can outrank a *genuinely viral* post from an always-loud outlet (merely normal for
+it). Runtime-observed: a 6-share post beating a 100-share post. That is sometimes what you want
+and sometimes absurd, so popularity blends the outlet-relative `p_rel` with an **absolute**
+`p_abs` (the same log-engagement z-scored against the *pooled* baseline, ignoring the outlet's
+own history). `W_ABS ∈ [0,1]` is the relativity-vs-virality dial: `0` = pure per-outlet (the old
+behaviour), `1` = pure absolute, default `0.5` — calibrated on real timelines so a low-engagement
+post from a quiet outlet no longer buries a genuinely viral one, while a *real* outlet-relative
+outlier (decent absolute engagement that is unusual for its outlet) still surfaces. Both terms
+share the `SIGMA_MIN` variance floor so a low-variance outlet or pool can't produce a runaway
+z-score.
 
 **Why the sigmoid.** We need popularity on the same bounded scale as the interest terms so the
 final score is comparable and can't be dominated by one runaway component. `z` is ~N(0,1) per
@@ -258,7 +272,8 @@ testable rather than baked in:
 | `K_BOOST` | `ranking` | 2 | Reblog weight in `E` |
 | `BASELINE_WINDOW` | `ranking` | 50 | Ring-buffer capacity per outlet |
 | `SHRINKAGE_K` | `ranking` | 8 | Pooled-baseline weight (pseudo-samples) |
-| `SIGMA_MIN` | `ranking` | 0.3 | Variance floor (log-space) |
+| `SIGMA_MIN` | `ranking` | 0.5 | Variance floor (log-space) |
+| `W_ABS` | `ranking` | 0.5 | Absolute-popularity weight (relativity ↔ virality) |
 | `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
 | `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent |
 | `GATE_HIDE_EPS` | `ranking` | 0.1 | Gate below this ⇒ item filtered out |

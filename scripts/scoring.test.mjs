@@ -88,6 +88,45 @@ function item(popularity, topics, createdAt = "2026-07-01T00:00:00Z") {
   check("popularity has no discontinuity (max per-sample step < 0.25)", maxStep < 0.25);
 }
 
+// ---- 1b. W_ABS: absolute-popularity blend (relativity ↔ virality) ----------
+
+{
+  // Populated baselines: a quiet outlet (~0-1 shares) and an always-loud outlet
+  // (~viral). Reproduces the "6 shares beats 100 shares" report.
+  const quiet = { u: [], x: [] };
+  const loud = { u: [], x: [] };
+  for (let i = 0; i < 46; i++) {
+    quiet.u.push("q" + i);
+    quiet.x.push(Math.log1p(i % 2)); // E ~0-1
+    loud.u.push("l" + i);
+    loud.x.push(Math.log1p(150 + (i % 60))); // E ~150-210
+  }
+  const snap = new BaselineSnapshot({ "quiet.example": quiet, "loud.example": loud });
+  const modest = { favourites: 2, reblogs: 6 }; // 6 shares from the quiet outlet
+  const viral = { favourites: 60, reblogs: 100 }; // 100 shares from the loud outlet
+
+  const at = (w) => new Ranker({ ...ranking, W_ABS: w });
+  const q0 = at(0).popularity(snap, "quiet.example", modest);
+  const l0 = at(0).popularity(snap, "loud.example", viral);
+  check("W_ABS=0 reproduces per-outlet inversion (modest quiet > viral loud)", q0 > l0);
+
+  const q1 = at(1).popularity(snap, "quiet.example", modest);
+  const l1 = at(1).popularity(snap, "loud.example", viral);
+  check("W_ABS=1 gives absolute ordering (viral loud > modest quiet)", l1 > q1);
+
+  // The loud/viral post's popularity rises monotonically as W_ABS increases,
+  // so there is a single crossover — the blend is a smooth dial, not a jump.
+  let prev = -1;
+  let mono = true;
+  for (const w of [0, 0.25, 0.5, 0.75, 1]) {
+    const p = at(w).popularity(snap, "loud.example", viral);
+    if (p < prev - 1e-9) mono = false;
+    prev = p;
+  }
+  check("viral popularity is non-decreasing in W_ABS", mono);
+  check("default W_ABS in [0,1]", ranking.W_ABS >= 0 && ranking.W_ABS <= 1);
+}
+
 // ---- 2. OutletBaseline math ------------------------------------------------
 
 {

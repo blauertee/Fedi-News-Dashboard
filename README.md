@@ -345,7 +345,7 @@ TAG: normalize the harvested tags into an open topic vocabulary, learn the
      tree from how tags co-occur (no fixed list, no LLM)
    │
    ▼
-RANK: popularity p = sigmoid(zscore of ln(1+E) vs per-outlet baseline) ∈ (0,1)
+RANK: popularity p = blend(per-outlet zscore, absolute zscore) of ln(1+E) ∈ (0,1)
       score = (p + BETA·boost)·gate   (boost: idf-weighted love; gate: tree-aware hide)
    │
    ▼
@@ -456,8 +456,9 @@ portable PROFILE tree; tiles re-rank on the next
 ```
 E     = favourites_count + K_BOOST * reblogs_count   // summed across distinct sharers
 x     = ln(1 + E)                                    // tame the heavy tail (few virals, broad middle, long tail)
-z     = (x - μ̂) / σ̂                                  // per-outlet ring-buffer baseline, shrunk toward the pool
-p     = 1 / (1 + e^-z)               ∈ (0,1)         // normalized popularity
+p_rel = σ((x - μ̂) / σ̂)                               // z vs per-outlet ring-buffer baseline, shrunk toward the pool
+p_abs = σ((x - μ_pool) / σ_pool)                     // z vs the pooled all-outlets baseline (raw virality)
+p     = (1 - W_ABS)·p_rel + W_ABS·p_abs   ∈ (0,1)    // normalized popularity
 score = (p + β·boost01) · gate                       // boost01, gate ∈ [0,1] (see Topics)
 ```
 
@@ -472,8 +473,11 @@ same item's sample with its matured engagement, so the baseline always reflects
 the same items it judges (no age-drift, no double-count). μ/σ are computed over
 the buffer and **shrunk** toward the pooled all-outlets baseline by `SHRINKAGE_K`
 (a fresh outlet is judged against the pool, then smoothly takes over its own
-stats — no `MIN_SAMPLE` cliff), with σ floored at `SIGMA_MIN`. The **sigmoid**
-then maps `z` to a bounded `p ∈ (0,1)`. Because `p ∈ (0,1)`, `boost ≤ β`, and the
+stats — no `MIN_SAMPLE` cliff), with σ floored at `SIGMA_MIN`. Popularity then
+**blends** this outlet-relative sigmoid (`p_rel`, "unusual for this outlet") with
+an **absolute** one (`p_abs`, the same engagement z-scored against the pooled
+baseline) by `W_ABS`, so a genuinely viral post keeps a floor and a quiet
+outlet's modest post can't fully bury it. Because `p ∈ (0,1)`, `boost ≤ β`, and the
 gate only suppresses, `score ∈ [0, 1+β]` — interest can promote a niche favourite
 above viral noise or hide a topic, but never runs to infinity. This `score`
 (ties broken by recency) is exactly what the UI orders by; see

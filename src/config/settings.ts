@@ -21,6 +21,13 @@ export interface RankingKnobs {
   /** Variance floor (log-space σ) so a low-variance outlet can't produce an
    *  exploding z-score from one slightly-engaged post. */
   SIGMA_MIN: number;
+  /** Absolute-popularity weight ∈ [0,1]. Popularity is a blend of the per-outlet
+   *  z-score (`p_rel`, "unusual for this outlet") and an absolute z-score against
+   *  the pooled all-outlets baseline (`p_abs`, raw virality):
+   *  `p = (1−W_ABS)·p_rel + W_ABS·p_abs`. `0` = pure per-outlet (a quiet outlet's
+   *  modest post can bury a viral one); `1` = pure absolute. The relativity-vs-
+   *  virality dial. */
+  W_ABS: number;
   /** Interest strength β: the maximum additive boost a fully-loved item gets
    *  over its popularity in `score = (p + β·boost01)·gate`. */
   BETA: number;
