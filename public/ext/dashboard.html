@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fedi News Dashboard</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="app__bar">
+        <h1 class="app__title">Fedi News</h1>
+        <div class="app__actions">
+          <button id="discover-btn" class="btn">Discover</button>
+          <button id="interests-btn" class="btn">Interests</button>
+          <button id="settings-btn" class="btn">Settings</button>
+        </div>
+      </header>
+      <main id="tile-wall" class="tile-wall" aria-label="News tiles"></main>
+    </div>
+
+    <!-- One esbuild-bundled classic script (no ES-module imports, no importmap,
+         no inline code) so it satisfies the MV3 extension-page CSP. -->
+    <script src="./dashboard.js"></script>
+  </body>
+</html>

@@ -23,7 +23,9 @@ SOURCES := $(shell find src -name '*.ts') \
 
 MINIFY_FLAG := $(if $(MINIFY),--minify,)
 
-.PHONY: all app check clean
+EXT_DIR := dist-ext
+
+.PHONY: all app check clean extension ext ext-chrome ext-firefox ext-zip
 
 all: app
 
@@ -39,9 +41,26 @@ app: $(OUT)
 $(OUT): $(STAMP) $(SOURCES)
 	$(NODE) scripts/build-standalone.mjs $(MINIFY_FLAG)
 
+# Browser extension (MV3). `make extension` builds both browsers into
+# dist-ext/<browser>/ — load unpacked (chrome://extensions / about:debugging).
+# `make ext-zip` packages them for the Chrome Web Store / AMO. `MINIFY=1` for a
+# smaller bundle.
+extension ext: ext-chrome ext-firefox
+
+ext-chrome: $(STAMP)
+	$(NODE) scripts/build-extension.mjs --target=chrome $(MINIFY_FLAG)
+
+ext-firefox: $(STAMP)
+	$(NODE) scripts/build-extension.mjs --target=firefox $(MINIFY_FLAG)
+
+ext-zip: extension
+	cd $(EXT_DIR)/chrome  && zip -qr ../chrome.zip  . && cd - >/dev/null
+	cd $(EXT_DIR)/firefox && zip -qr ../firefox.zip . && cd - >/dev/null
+	@echo "wrote $(EXT_DIR)/chrome.zip and $(EXT_DIR)/firefox.zip"
+
 # Optional correctness gate — esbuild transpiles without type-checking.
 check: $(STAMP)
 	$(NPM) run typecheck
 
 clean:
-	rm -rf build
+	rm -rf build $(EXT_DIR)

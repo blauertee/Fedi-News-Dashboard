@@ -1,4 +1,5 @@
 import { bootstrapPlatform, type Platform } from "./Bootstrap.js";
+import type { AuthFlow } from "../auth/AuthFlow.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
 import { TopicStore } from "../topics/TopicStore.js";
@@ -33,6 +34,8 @@ const log = createLogger("app");
 export class App {
   private readonly platform: Platform;
   private readonly auth: OAuthClient;
+  /** Target-specific OAuth redirect strategy (redirect vs launchWebAuthFlow). */
+  private readonly authFlow: AuthFlow;
   private readonly settings: SettingsStore;
   /** Shared between the pipeline (writes the tree) and the Interests panel. */
   private readonly topicStore: TopicStore;
@@ -52,6 +55,7 @@ export class App {
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
+    this.authFlow = this.platform.authFlow;
     this.settings = new SettingsStore(this.platform.storage);
     this.topicStore = new TopicStore(this.platform.storage);
     this.learner = new InterestLearner(
@@ -66,37 +70,29 @@ export class App {
     log.info("app starting");
     this.applyShellStrings();
     this.installDebug();
-    const redirectUri = this.redirectUri();
 
-    // OAuth redirect return: exchange the `?code` for a token, then clean the URL.
-    const code = new URL(location.href).searchParams.get("code");
-    if (code) {
+    // OAuth redirect return (dev page / standalone): exchange the `?code` for a
+    // token, then clean the URL. The extension flow returns the code inline in
+    // `beginLogin` instead, so `codeFromReturn` is null there.
+    const returnedCode = this.authFlow.codeFromReturn();
+    if (returnedCode) {
       log.info("OAuth redirect detected; completing login");
       try {
-        await this.auth.completeLogin(code, redirectUri);
+        await this.auth.completeLogin(returnedCode, this.authFlow.redirectUri());
       } catch (err) {
         log.error("completeLogin failed", err);
       }
-      history.replaceState({}, "", redirectUri);
+      this.authFlow.clearReturn();
     }
 
     const session = await this.auth.currentSession();
     if (!session) {
-      this.showLogin(redirectUri);
+      this.showLogin();
       return;
     }
 
     // Logged in: load the timeline into the tile wall.
     await this.runDashboard(session.instance);
-  }
-
-  /**
-   * Dev-page redirect target: the origin root, stable whether the page is
-   * opened at `/` or `/index.html` (the registered, authorize, and token
-   * redirect_uri must all match exactly).
-   */
-  private redirectUri(): string {
-    return `${location.origin}/`;
   }
 
   /** Dev only: expose core services + live samples on window.__fedi. */
@@ -125,23 +121,25 @@ export class App {
     set("#settings-btn", s.settings);
   }
 
-  private showLogin(redirectUri: string): void {
+  private showLogin(): void {
     log.info("no session; showing login");
     const login = new FediLogin(this.root, (instance) => {
-      void this.beginLogin(instance, redirectUri, login);
+      void this.beginLogin(instance, login);
     });
     login.render();
   }
 
-  private async beginLogin(
-    instance: string,
-    redirectUri: string,
-    login: FediLogin,
-  ): Promise<void> {
+  private async beginLogin(instance: string, login: FediLogin): Promise<void> {
     try {
       login.setStatus("pending", format(getStrings().login.connecting, { instance }));
-      const url = await this.auth.beginLogin(instance, redirectUri);
-      location.assign(url); // full-page redirect to the instance's authorize page
+      const url = await this.auth.beginLogin(instance, this.authFlow.redirectUri());
+      // Dev page: navigates to the authorize page and never resolves (the code
+      // arrives on reload via `start`). Extension: resolves with the auth code.
+      const code = await this.authFlow.authorize(url);
+      if (code) {
+        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+        location.reload(); // re-boot with a fresh shell; `start` finds the session
+      }
     } catch (err) {
       log.error("beginLogin failed", err);
       login.setStatus("error", err instanceof Error ? err.message : String(err));
@@ -307,6 +305,6 @@ export class App {
     this.scheduler.stop();
     this.dashboard?.stop();
     await this.auth.logout();
-    location.assign(this.redirectUri());
+    location.reload(); // re-boot; `start` finds no session and shows login
   }
 }

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Fedi News Dashboard",
+  "description": "A news & video wall built from the accounts you follow on the Fediverse.",
+  "action": {
+    "default_title": "Fedi News"
+  },
+  "permissions": ["storage", "identity", "alarms", "unlimitedStorage"],
+  "host_permissions": ["<all_urls>"]
+}

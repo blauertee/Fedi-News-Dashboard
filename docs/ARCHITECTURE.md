@@ -30,6 +30,8 @@ src/                        TypeScript only — compiled to native ES modules
     WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
     RefreshScheduler.ts     Periodic background-refresh driver (interval + guards)
   platform/                 The two seams (the only target-specific code)
+    ext/                    WebExtension surface
+      webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
       FetchNetBackend.ts    Dev page + extension (plain fetch)
@@ -38,13 +40,17 @@ src/                        TypeScript only — compiled to native ES modules
       NetFacade.ts          Pool + auth injection + defaults (one entry point)
     storage/                Storage facade (tiers SECRET / PROFILE / CACHE)
       StorageBackend.ts     Interface + Tier
+      IdbKv.ts              Shared IndexedDB key/value store (dev + extension CACHE)
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
-      ExtensionBackend.ts   Browser extension — stub
+      ExtensionBackend.ts   Extension: local (SECRET) / sync (PROFILE) / IDB (CACHE)
       AndroidBackend.ts     Android (Keystore) — stub
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
       keys.ts               Storage keys + revisions shared across layers
+  ext/                      Extension background entry (bundled separately)
+    background.ts           SW/event page: opens the dashboard tab (alarms later)
   auth/
     Pkce.ts                 PKCE verifier/challenge
+    AuthFlow.ts             OAuth redirect seam: web redirect vs launchWebAuthFlow
     OAuthClient.ts          Per-instance OAuth (register, authorize, exchange)
   mastodon/
     MastodonApi.ts          Thin client over the Mastodon endpoints used
@@ -98,8 +104,15 @@ src/                        TypeScript only — compiled to native ES modules
 
 scripts/
   build-standalone.mjs      Bundle to one portable file:// HTML
+  build-extension.mjs       Bundle to an MV3 extension per browser (make extension)
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
   scoring.test.mjs          Property + golden tests for the scoring model (npm test)
+
+public/ext/                 Extension shell + manifests (copied/merged by the build)
+  dashboard.html            Extension page shell (external bundle, CSP-safe)
+  manifest.base.json        Shared MV3 manifest; per-browser overrides merged on top
+  manifest.chrome.json      Chrome: service_worker background
+  manifest.firefox.json     Firefox: scripts background + gecko id
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
   tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
@@ -192,3 +205,19 @@ Open the served page in a browser launched with web-security disabled so the
 cross-origin calls in Phase 1 work (see the README's Phase-1 dev-surface note).
 `npm run watch` recompiles on change. No bundler is involved — `tsc` emits native
 ES modules and the page imports them directly.
+
+## Build the browser extension (Phase 2)
+
+```bash
+make extension          # dist-ext/chrome/ and dist-ext/firefox/ (esbuild bundles)
+make ext-chrome         # just Chrome; make ext-firefox for Firefox; MINIFY=1 for smaller
+make ext-zip            # per-browser zips for the Chrome Web Store / AMO
+```
+
+The same `src/` builds the extension: `scripts/build-extension.mjs` esbuild-bundles
+`main.ts` → `dashboard.js` (one CSP-safe classic script), the stylesheet, and
+`ext/background.ts`, then copies `config.json`/`lang` and merges the manifest. At
+runtime `Bootstrap` feature-detects the extension (`platform/ext/webext.ts`) and
+selects `ExtensionBackend` + `ExtensionAuthFlow`. Load `dist-ext/chrome/` unpacked
+at `chrome://extensions` (or `dist-ext/firefox/manifest.json` via
+`about:debugging`). Icons are still TODO before store submission.
