@@ -200,16 +200,33 @@ export class App {
     this.dashboard = dashboard;
 
     // Warm start: paint cached tiles (even day-old ones) instantly — no loading
-    // screen — then refresh. Cold start: stream the pipeline with first-paint
-    // gating. Stale tiles are pruned only once a refresh brings fresher content.
+    // screen. Whether we ALSO fetch now depends on how long ago the feed was
+    // last fetched: on a quick reload within the refresh interval we keep the
+    // cached wall and defer the fetch, so reloading never re-hits the API more
+    // often than the interval. Cold start (no cache) always fetches. Stale tiles
+    // are pruned only once a refresh brings fresher content.
+    const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
+    const lastFetchAt = await this.wallCache.loadLastFetch();
+    const sinceLastFetch = lastFetchAt == null ? Infinity : Date.now() - lastFetchAt;
+    const withinInterval = interval > 0 && sinceLastFetch < interval;
+    let didFetch = true;
     try {
       const cached = await this.wallCache.load();
       if (cached.length > 0) {
         log.info("warm start from cache", { tiles: cached.length });
         dashboard.seed(cached);
-        await this.refreshFeed();
+        if (withinInterval) {
+          didFetch = false;
+          log.info("reload within refresh interval; deferring fetch", {
+            sinceLastFetchMs: Math.round(sinceLastFetch),
+            intervalMs: interval,
+          });
+        } else {
+          await this.refreshFeed();
+        }
       } else {
         await dashboard.load(this.refresher.buildPipeline());
+        await this.wallCache.saveLastFetch();
       }
     } catch (err) {
       log.error("dashboard failed", err);
@@ -217,7 +234,9 @@ export class App {
       return;
     }
 
-    this.startScheduler();
+    // If we deferred the fetch, schedule the first tick for when the interval
+    // since the last fetch elapses; otherwise use the normal full interval.
+    this.startScheduler(didFetch ? undefined : Math.max(0, interval - sinceLastFetch));
   }
 
   /**
@@ -239,16 +258,21 @@ export class App {
       dashboard.applyUpdates(updated);
       dashboard.appendItems(newItems);
       if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
+      // Record the fetch so a reload within the interval can skip re-fetching.
+      await this.wallCache.saveLastFetch();
     } catch (err) {
       log.warn("background refresh failed (keeping current wall)", err);
     }
   }
 
-  /** (Re)start the periodic refresh from the current saved interval. */
-  private startScheduler(): void {
-    this.scheduler.start(this.settings.progressiveKnobs.REFRESH_INTERVAL_MS, () =>
-      this.refreshFeed(),
-    );
+  /**
+   * (Re)start the periodic refresh from the current saved interval.
+   * `initialDelayMs` overrides when the first tick fires (default: a full
+   * interval); the reload-within-interval path passes the remaining time.
+   */
+  private startScheduler(initialDelayMs?: number): void {
+    const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
+    this.scheduler.start(interval, () => this.refreshFeed(), initialDelayMs ?? interval);
   }
 
   /** Wire the header Settings button to a dialog holding settings + logout. */

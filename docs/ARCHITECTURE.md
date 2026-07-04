@@ -154,6 +154,12 @@ The wall stays live after the first load:
   there's never a loading screen ("rather yesterday's tiles than a spinner").
   Stale tiles (source post > `cache.maxItemAgeMs`, 24h) are removed only *after* a
   refresh brings fresher content, or on a user-confirmed reorder.
+- **Reload doesn't re-hit the API.** `WallCacheStore` also records the last feed
+  fetch time. On open, if the last fetch was within `REFRESH_INTERVAL_MS`, the
+  wall paints from cache and the fetch is *deferred* — the scheduler's first tick
+  is set to when the interval actually elapses (via `RefreshScheduler.start`'s
+  `initialDelayMs`), so reloading the page never fetches more often than the
+  configured interval. A cold open (no cache) or a stale one fetches at once.
 - **Background refresh — two independent steps.** `RefreshScheduler` ticks on the
   configurable `progressive.REFRESH_INTERVAL_MS` (default 10 min; an *Advanced*
   setting) and runs:
