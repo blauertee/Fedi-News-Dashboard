@@ -105,14 +105,17 @@ _Storage seam_
       an extension page with no JS errors.
 - [x] Network seam → `FetchNetBackend` under `host_permissions: <all_urls>` (same code, now legitimate
       instead of security-disabled)
-- [x] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`,
-      `CACHE`→IndexedDB via the shared `IdbKv`); selected in `Bootstrap` by feature detection
+- [x] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`+`CACHE`→IndexedDB
+      via the shared `IdbKv`); selected in `Bootstrap` by feature detection. `storage.sync` is not
+      used — its hard quota (100 KB / 8 KB-per-item, not liftable by `unlimitedStorage`) can't hold
+      the learned topic tree; portability is via profile export/import
 - [x] OAuth via `identity.launchWebAuthFlow` behind an injectable `AuthFlow` capability
       (`ExtensionAuthFlow`); per-instance `client_secret` in isolated `storage.local`
 - [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) — _not needed yet: the
       dashboard runs the pipeline in-page with `DOMParser`; only required if enrichment moves to the SW_
 - [ ] Background `chrome.alarms` refresh writing the wall cache (background is currently a minimal
-      tab-opener); `storage.sync` profile-mirror quota handling; optional WebCrypto token-at-rest
+      tab-opener); optional cross-device profile sync of a **compact subset** (knobs +
+      blocked-outlet domains only, never the tree) via `storage.sync`; optional WebCrypto token-at-rest
 - [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
       Reader View — best-effort; new-tab stays the fallback
 - [ ] Package: `make ext-zip` per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission

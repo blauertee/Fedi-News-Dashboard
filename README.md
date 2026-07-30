@@ -295,7 +295,10 @@ onto the build targets:
   web-security-disabled profile is already unsafe. Never a real account here.
 - **`ExtensionBackend` — the browser plugin.** `SECRET` → `storage.local` (a context
   page JS can't reach — that isolation, not encryption, is the real protection;
-  optional WebCrypto at rest), `PROFILE` → `storage.sync`, `CACHE` → IndexedDB.
+  optional WebCrypto at rest), `PROFILE` and `CACHE` → IndexedDB (quota-free under
+  `unlimitedStorage`). `storage.sync` is deliberately **not** used: its hard caps
+  (100 KB total, 8 KB/item, unaffected by `unlimitedStorage`) can't hold the
+  learned topic tree — profile portability is via export/import instead.
 - **`AndroidBackend` — on the horizon.** Same interface; `SECRET` → OS Keystore
   secure storage, `PROFILE`/`CACHE` → IndexedDB/Preferences. Not built yet, but the
   facade already admits it with no app changes (see *Mobile (Android)*, below).
@@ -305,7 +308,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | IndexedDB | Preferences |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -316,9 +319,12 @@ dev page. Keep instance + client creds + scopes beside it; logout calls
 `/oauth/revoke`.
 
 **Profile (tier P) is the portable bit** — the user's interest scores and knobs.
-Canonical form is a versioned `profile.json` (export/import, works everywhere); the
-plugin additionally mirrors it into `storage.sync` for seamless cross-browser
-replication (whose tight quota conveniently refuses the bulky cache). Secrets and
+Canonical form is a versioned `profile.json` (export/import, works everywhere).
+The plugin keeps it in local IndexedDB rather than `storage.sync`: the learned
+topic tree quickly outgrows sync's hard 8 KB-per-item / 100 KB-total caps (which
+`unlimitedStorage` can't lift), so automatic cross-device sync is dropped in
+favour of export/import. (A future *compact-subset* sync — just the small knobs +
+blocked-outlet domains, never the tree — could restore it.) Secrets and
 cache are never exported or synced; `export()`/`import()` and logout-wipe are written
 once against the facade.
 
@@ -650,8 +656,8 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   `fetch` is cross-origin-allowed for anything in `host_permissions` — the same code
   as the dev page, now legitimate instead of security-disabled. (Content scripts
   can't fetch cross-origin, but the dashboard isn't one.)
-- **Storage →** `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`,
-  `CACHE`→IndexedDB).
+- **Storage →** `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`+`CACHE`→IndexedDB;
+  `storage.sync` avoided — its hard quota can't hold the topic tree).
 - **OAuth redirect →** `browser.identity.launchWebAuthFlow` (Chrome + Firefox);
   register its identity URL as the per-instance `redirect_uri`. Per-instance
   `client_secret`s now live in isolated extension storage, not page source.

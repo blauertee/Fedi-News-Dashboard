@@ -42,7 +42,7 @@ src/                        TypeScript only — compiled to native ES modules
       StorageBackend.ts     Interface + Tier
       IdbKv.ts              Shared IndexedDB key/value store (dev + extension CACHE)
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
-      ExtensionBackend.ts   Extension: local (SECRET) / sync (PROFILE) / IDB (CACHE)
+      ExtensionBackend.ts   Extension: storage.local (SECRET) / IndexedDB (PROFILE + CACHE)
       AndroidBackend.ts     Android (Keystore) — stub
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
       keys.ts               Storage keys + revisions shared across layers
