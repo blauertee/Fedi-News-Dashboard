@@ -195,9 +195,12 @@ function item(popularity, topics, createdAt = "2026-07-01T00:00:00Z") {
 
 {
   const N = 1000;
-  const loved = node("niche", 1, 4); // rare, loved
+  // A genuinely *attested* niche: rare enough to be specific (3% of the corpus)
+  // but seen often enough to be evidence, not noise. A tag seen 3-5 times is
+  // deliberately damped by the support term, so it can't stand in for a subject.
+  const loved = node("niche", 1, 30);
   const stuffed = {};
-  const df = { niche: 4 };
+  const df = { niche: 30 };
   stuffed.niche = loved;
   const topicsClean = ["niche"];
   const topicsStuffed = ["niche"];

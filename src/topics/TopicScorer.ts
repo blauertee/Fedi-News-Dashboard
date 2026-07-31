@@ -23,11 +23,17 @@ export type TopicScoreFn = (topics: TopicId[]) => InterestResponse;
  * `Ranker` folds into `score = (p + β·boost01)·gate`. The two channels are
  * deliberately asymmetric (docs/SCORING.md §3–4):
  *
- *   - **boost** — a specificity-weighted **max** over the *positive* affinities:
- *     `posAgg = max_t (idf(t)/IDF_MAX)·max(0,a_t)`, then `boost01 = posAgg^γ`.
- *     idf-weighting damps a loved *broad* root (anti-takeover); the max (not a
- *     mean) makes a loved niche tag immune to dilution by a page's stuffed
- *     neutral keywords.
+ *   - **boost** — a **max** over the *positive* affinities of topics that clear
+ *     the vocabulary floor, each weighted by `w(t) = specificity × confidence`:
+ *     `boost01 = max_t w(t)·max(0,a_t)^γ`.
+ *     *Specificity* (`idf(t)` capped at the `SPECIFICITY_REF` rarity) damps a
+ *     loved *broad* root — anti-takeover. *Confidence* (`df/(df+SUPPORT_K)`)
+ *     damps an *under-attested* tag, so a one-off keyword scraped off a single
+ *     page can't outrank the subject the user actually reads: together the
+ *     weight is an inverted-U peaking at genuinely attested niche topics.
+ *     Taking the max (not a mean) keeps a loved topic immune to dilution by a
+ *     page's stuffed neutral keywords; applying γ to the *affinity* (not to the
+ *     weighted product) keeps a well-learned interest visible in the score.
  *   - **gate** — driven by the single most-disliked *effective* affinity, where
  *     `a_eff(t) = min(a_t, min over ancestors a)` so hiding a root hides its
  *     whole subtree. The gate ignores idf: any topic, broad or niche, can pull
@@ -52,11 +58,18 @@ export class TopicScorer {
     const { n, df } = await this.cooccurrence.snapshot();
     const total = Math.max(n, 1);
     const { neutral } = getConfig().ui.interests;
-    const { CONVEXITY } = getConfig().ranking;
+    const { CONVEXITY, SPECIFICITY_REF, SPECIFICITY_EXP, SUPPORT_K } = getConfig().ranking;
     const { MIN_TAG_DF } = getConfig().topics;
-    const idfMax = Math.log(total / Math.max(1, MIN_TAG_DF));
+    // idf at which a topic counts as fully specific (SPECIFICITY_REF of the corpus).
+    const refIdf = Math.log(1 / Math.min(0.999, Math.max(1e-6, SPECIFICITY_REF)));
     return (topics: TopicId[]) =>
-      interestResponse(topics, tree, df, total, neutral, CONVEXITY, idfMax);
+      interestResponse(topics, tree, df, total, neutral, {
+        convexity: CONVEXITY,
+        refIdf,
+        specExp: SPECIFICITY_EXP,
+        supportK: SUPPORT_K,
+        minTagDf: MIN_TAG_DF,
+      });
   }
 
   /** The interest response for one item's topics. Convenience over `snapshot`. */
@@ -65,34 +78,47 @@ export class TopicScorer {
   }
 }
 
+interface ResponseKnobs {
+  convexity: number;
+  refIdf: number;
+  specExp: number;
+  supportK: number;
+  minTagDf: number;
+}
+
 function interestResponse(
   topics: TopicId[],
   tree: TopicTree,
   df: Record<TopicId, number>,
   total: number,
   neutral: number,
-  convexity: number,
-  idfMax: number,
+  knobs: ResponseKnobs,
 ): InterestResponse {
   const affinity = (id: TopicId): number => tree[id]?.interest ?? neutral;
 
-  let posAgg = 0; // strongest specificity-weighted love
+  let posAgg = 0; // strongest weighted love
   let worst = 0; // most-negative effective affinity (0 = nothing disliked)
   let gatingTopic: TopicId | null = null;
 
   for (const t of new Set(topics)) {
-    // Boost: specificity weight × positive affinity (unknown tags carry none).
+    // Boost: only topics that clear the vocabulary floor (the documented noise
+    // floor — a tag seen once or twice is not evidence of an interest), weighted
+    // by specificity × support-confidence, times the convex affinity.
     const d = df[t] ?? tree[t]?.df ?? 0;
-    if (d > 0 && idfMax > 0) {
-      const idf = Math.max(0, Math.log(total / d));
-      const w = Math.min(1, idf / idfMax);
-      const contrib = w * Math.max(0, affinity(t));
+    const a = affinity(t);
+    if (a > 0 && d >= knobs.minTagDf && knobs.refIdf > 0) {
+      const spec = Math.min(1, Math.max(0, Math.log(total / d)) / knobs.refIdf);
+      const conf = d / (d + knobs.supportK);
+      const w = Math.pow(spec, knobs.specExp) * conf;
+      const contrib = w * Math.pow(a, knobs.convexity);
       if (contrib > posAgg) posAgg = contrib;
     }
 
     // Gate: the item topic's effective affinity = min of itself and its
     // ancestors, so a hidden root suppresses items tagged only with its child.
-    let eff = affinity(t);
+    // Deliberately NOT df-gated: hiding must work for any topic the user turned
+    // down, however rare (§4).
+    let eff = a;
     let effId = t;
     for (const ancestor of ancestorAffinities(tree, t)) {
       if (ancestor.a < eff) {
@@ -106,7 +132,7 @@ function interestResponse(
     }
   }
 
-  const boost01 = Math.pow(posAgg, convexity);
+  const boost01 = posAgg; // convexity already applied per-topic, to the affinity
   const gate = 1 + Math.min(0, worst);
   const signal = gate < 1 ? gate - 1 : boost01;
   return { boost01, gate, signal, gatingTopic };

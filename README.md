@@ -435,11 +435,14 @@ signed **affinity `a ∈ [−1,1]`** (0 neutral, +1 loved, −1 hidden) in the P
 tree, and [`TopicScorer`](src/topics/TopicScorer.ts) turns it into two
 deliberately asymmetric channels (full rationale in [docs/SCORING.md](docs/SCORING.md)):
 
-- **boost** (love) — a specificity-weighted **max** over the positive affinities,
-  `posAgg = max_t (idf(t)/idf_max)·max(0,a_t)`, then `boost = β·posAgg^γ ∈ [0,β]`.
-  idf-weighting damps a loved *broad* root (anti-takeover); taking the **max**
-  (not a mean) makes a loved niche tag immune to dilution by a page's stuffed
-  neutral keywords.
+- **boost** (love) — a weighted **max** over the positive affinities of topics
+  that clear the `MIN_TAG_DF` noise floor:
+  `boost = β · max_t w(t)·max(0,a_t)^γ ∈ [0,β]`, where `w = specificity × support`.
+  *Specificity* (idf, capped at `SPECIFICITY_REF`) damps a loved *broad* root —
+  anti-takeover. *Support* (`df/(df+SUPPORT_K)`) damps an *under-attested* tag, so
+  a one-off keyword scraped off a single page can't stand in for the subject you
+  actually read. Taking the **max** (not a mean) keeps a loved topic immune to
+  dilution by a page's stuffed neutral keywords.
 - **gate** (hide) — `gate = 1 + min(0, min_t a_eff(t)) ∈ [0,1]`, driven by the
   most-disliked *effective* affinity `a_eff(t) = min(a_t, min over ancestors a)`,
   so hiding a **root** hides its whole subtree. The gate ignores idf, so any
@@ -448,11 +451,13 @@ deliberately asymmetric channels (full rationale in [docs/SCORING.md](docs/SCORI
 
 **Interest is learned from behaviour** ([`InterestLearner`](src/topics/InterestLearner.ts))
 by a breadth-scaled proportional approach: **opening a tile** moves each of its
-topics toward +1 (`a ← a + α·g·(1−a)`); the hover **"Not interested"** control
-moves them toward −1 (`a ← a − ρ·g·(a+1)`). The gain `g = R0/(R0 + df/N)` scales
+topics toward +1 (`a ← a + α·g·s·(1−a)`); the hover **"Not interested"** control
+moves them toward −1 (`a ← a − ρ·g·s·(a+1)`). The gain `g = R0/(R0 + df/N)` scales
 by how *broad* a tag is (its share of items), so a niche tag learns fast and a
 broad root only after sustained disinterest — the breadth correction lives in the
-**learning rate**, not the ranking. A topic the user **locks** in the
+**learning rate**, not the ranking. The split `s = k^(−CREDIT_SPLIT)` shares one
+interaction's credit across the item's `k` topics, so a click on a
+keyword-stuffed page can't mint a dozen full-strength interests. A topic the user **locks** in the
 [Interests dialog](#ui) is skipped by learning. Affinity + lock persist in the
 portable PROFILE tree; tiles re-rank on the next
 [refresh](#continuous-updates-background-refresh)/reload.

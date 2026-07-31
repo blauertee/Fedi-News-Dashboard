@@ -189,6 +189,71 @@ function baseFeed() {
   check("UC7 one dismiss damps a broad root far less than a niche topic", rootGate > nicheGate + 0.15);
 }
 
+// A feed where a genuine niche subject ("cycling", ~3%) coexists with one-off
+// keywords that a page happened to emit. `kwSeen*` are keywords the user brushed
+// past; each is attested exactly MIN_TAG_DF times, i.e. the best case for noise.
+function subjectFeed() {
+  const tl = [];
+  for (let i = 0; i < 20; i++) tl.push({ outlet: `c${i}.example`, fav: 9, reblogs: 3, topics: ["cycling"] });
+  for (let i = 0; i < 20; i++) {
+    // 20 junk keywords, each on exactly 3 items (df = MIN_TAG_DF).
+    for (let j = 0; j < 3; j++) tl.push({ outlet: `k${i}.example`, fav: 6, reblogs: 2, topics: ["kwSeen" + i, "world"] });
+  }
+  for (let i = 0; i < 400; i++) tl.push({ outlet: `g${i % 20}.example`, fav: 5 + (i % 9), reblogs: i % 4, topics: [i % 2 ? "politics" : "world"] });
+  return tl; // N = 600, cycling ~3%
+}
+
+// ===========================================================================
+// UC8 — "An article about the subject I actually read beats one that merely
+// shares an incidental keyword with something I clicked." The core of the
+// most-tags-wins bug: a one-off keyword must not stand in for a real interest.
+// ===========================================================================
+{
+  const w = await buildWorld(subjectFeed());
+  await w.learner.reinforce(["cycling", "kwSeen0"]); // a click on an article carrying both
+  for (let i = 0; i < 4; i++) await w.learner.reinforce(["cycling"]);
+  const subject = await w.scoreOf(0.5, ["cycling"]);
+  const incidental = await w.scoreOf(0.5, ["kwSeen0"]);
+  check("UC8 the real subject outranks an incidental clicked keyword", subject.score > incidental.score);
+  check("UC8 the incidental keyword barely moves the score", incidental.score - 0.5 < 0.02);
+  check("UC8 the real subject visibly moves the score", subject.score - 0.5 > 0.02);
+}
+
+// ===========================================================================
+// UC9 — "Stuffing an article with keywords doesn't win." At equal popularity and
+// with no real subject, a 15-tag article must not meaningfully outrank a 3-tag
+// one just because it holds more incidental keywords the user brushed past.
+// ===========================================================================
+{
+  const w = await buildWorld(subjectFeed());
+  // The user clicks one article that happened to carry five junk keywords.
+  await w.learner.reinforce(["kwSeen0", "kwSeen1", "kwSeen2", "kwSeen3", "kwSeen4"]);
+  const lean = await w.scoreOf(0.5, ["kwSeen0", "kwSeen10", "kwSeen11"]);          // 3 tags, 1 clicked
+  const stuffed = await w.scoreOf(0.5, [
+    "kwSeen0","kwSeen1","kwSeen2","kwSeen3","kwSeen4",                             // 15 tags, 5 clicked
+    "kwSeen10","kwSeen11","kwSeen12","kwSeen13","kwSeen14",
+    "kwSeen15","kwSeen16","kwSeen17","kwSeen18","kwSeen19",
+  ]);
+  check("UC9 a 15-tag article does not beat a 3-tag one by any real margin",
+        stuffed.score - lean.score < 0.01);
+  check("UC9 keyword stuffing does not lift an article on its own", stuffed.score - 0.5 < 0.02);
+}
+
+// ===========================================================================
+// UC10 — "A topic I hid stays hidden after the feed refreshes." The tree is
+// rebuilt from the vocabulary each run; an explicit choice on a rare topic must
+// survive that rebuild.
+// ===========================================================================
+{
+  const w = await buildWorld(subjectFeed());
+  await w.setInterest("kwSeen7", -1); // explicit Hide in the Interests dialog
+  const before = await w.scoreOf(0.9, ["kwSeen7"]);
+  await w.hierarchy.recompute(); // what every pipeline run does
+  const after = await w.scoreOf(0.9, ["kwSeen7"]);
+  check("UC10 an explicit Hide survives a feed refresh",
+        isHidden(before) && isHidden(after) && (await w.affinity("kwSeen7")) === -1);
+}
+
 if (failures.length) {
   console.error(`\nUSE-CASE SCORING TESTS FAILED (${failures.length}):`);
   for (const f of failures) console.error("  ✗ " + f);

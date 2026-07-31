@@ -31,9 +31,23 @@ export interface RankingKnobs {
   /** Interest strength β: the maximum additive boost a fully-loved item gets
    *  over its popularity in `score = (p + β·boost01)·gate`. */
   BETA: number;
-  /** Boost curve exponent γ: `boost01 = posAgg^γ`, so a strong preference pulls
-   *  disproportionately harder than a mild one (stays in [0,1]). */
+  /** Boost curve exponent γ, applied to the *affinity*: a topic's contribution is
+   *  `w(t)·a_t^γ`, so a strong preference pulls disproportionately harder than a
+   *  mild one without the specificity weight also being squared away. */
   CONVEXITY: number;
+  /** Corpus fraction at/below which a topic counts as fully specific (w's idf
+   *  ceiling). Anchoring this at a *meaningful* rarity — rather than at the
+   *  noise floor — stops every one-off keyword from saturating at w=1. */
+  SPECIFICITY_REF: number;
+  /** Exponent on the specificity term. >1 makes the anti-takeover damping steep,
+   *  so a loved *broad* root's contribution falls off much faster than a loved
+   *  niche's and can never overturn a clear popularity lead. */
+  SPECIFICITY_EXP: number;
+  /** Support half-point: a topic's confidence is `df/(df + SUPPORT_K)`, so a tag
+   *  seen a handful of times is treated as under-attested noise rather than as
+   *  maximally informative. Together with the specificity term this makes the
+   *  boost weight an inverted-U peaking at genuinely attested niche topics. */
+  SUPPORT_K: number;
   /** Gate below which an item is filtered off the wall entirely (a learned or
    *  manual hide that has reached, in effect, "gone"). */
   GATE_HIDE_EPS: number;
@@ -46,6 +60,11 @@ export interface LearningKnobs {
   /** Dismiss step ρ: on "not interested", each topic approaches −1 by
    *  `ρ·g·(a+1)` — geometric decay of the gate toward a hide. */
   DISMISS_DECAY: number;
+  /** How an interaction's credit is split across the item's topics: each step is
+   *  scaled by `k^-CREDIT_SPLIT` for a `k`-topic item (0 = no split, 0.5 = 1/√k,
+   *  1 = 1/k). Stops one click on a keyword-stuffed page from minting a dozen
+   *  full-strength affinities. */
+  CREDIT_SPLIT: number;
   /** Breadth-confidence half-point: `g = R0/(R0 + df/N)`, so a tag on the
    *  fraction `df/N = R0` of items learns at half speed. Scale-free (uses the
    *  breadth fraction, not the raw count) so old profiles stay trainable. */

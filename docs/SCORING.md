@@ -134,13 +134,13 @@ internal scale and no conversion boundary to get subtly wrong.
 
 ---
 
-## 3. `boost` — positive interest, specificity-weighted
+## 3. `boost` — positive interest, weighted by specificity **and support**
 
 ```
-w(t)   = idf(t) / IDF_MAX                  # specificity ∈ [0,1]
-idf(t) = ln(N / df(t));  IDF_MAX = ln(N / MIN_TAG_DF)
-posAgg = max_t  w(t) · max(0, a_t)         # the strongest specificity-weighted love
-boost  = β · posAgg^CONVEXITY              # convex; ∈ [0, β]
+spec(t) = min(1, idf(t) / ln(1/SPECIFICITY_REF))^SPECIFICITY_EXP   # rare ⇒ 1, broad ⇒ ~0
+conf(t) = df(t) / (df(t) + SUPPORT_K)                              # attested ⇒ 1, one-off ⇒ ~0
+w(t)    = spec(t) · conf(t)                                        # inverted-U ∈ [0,1]
+boost   = β · max over t with df(t) ≥ MIN_TAG_DF of  w(t)·max(0,a_t)^CONVEXITY
 ```
 
 **Why a specificity-weighted max, not a weighted mean.** Two failure modes have to die at
@@ -152,8 +152,32 @@ over the whole tag set lets a crowd of neutral rare co-tags wash a loved niche t
 The max is immune by construction — the loved tag's contribution doesn't depend on what
 else happens to be stuffed into the page's `keywords`. Multiple loved topics on one item
 don't stack, but the strongest is already near the cap, which is the behaviour we want
-from a *nudge*. Vocabulary entry requires `df ≥ MIN_TAG_DF`, so `w ∈ [0,1]` naturally;
-unknown topics (`df = 0`) carry no signal and are skipped.
+from a *nudge*.
+
+**Why a support term (`conf`), and why the specificity ceiling is not the noise floor.**
+This is the fix for the "whichever article has the most tags wins" failure. Weighting by
+idf *alone*, with the ceiling anchored at `MIN_TAG_DF`, made **every** tag seen ≤3 times
+saturate at full weight — so a one-off keyword scraped off a single page outweighed the
+subject the user actually reads (measured: 13× more boost for a `df=3` keyword than for a
+topic on 20% of the feed). Since `boost` is a `max`, each extra keyword was another lottery
+ticket, and articles with more tags simply held more of them (measured: 3× boost from 1 tag
+→ 20 tags, and a +0.29 correlation between tag count and score). Two changes kill it:
+`conf(t)` treats an under-attested tag as noise rather than as maximally informative, and
+the `df ≥ MIN_TAG_DF` floor — the noise floor the README always documented and the
+hierarchy already enforced, which the scorer used to ignore — keeps sub-floor tags out of
+the boost entirely. Together `w` becomes an **inverted-U**: near zero for one-off keywords,
+peaking at genuinely attested niche topics, falling away again for broad roots. After the
+fix the same measurement gives a +0.05 tag-count correlation and a 412× gain separation
+between the real subject and incidental keywords.
+
+**Why `γ` applies to the affinity, not to the weighted product.** Squaring `w·a` crushed
+both terms at once and left the whole interest channel at ~1% of its nominal strength
+(popularity correlated with the final score at 1.000 — interest was effectively off).
+Applying the convexity to `a` alone keeps "a topic you *really* like counts
+disproportionately" while letting a well-learned interest actually move the wall.
+
+Unknown topics (`df = 0`) and sub-floor tags carry no boost signal and are skipped; the
+**gate** (§4) deliberately has no such floor, because hiding must work for any topic.
 
 **Why additive and bounded (`≤ β`).** Love should *nudge* ranking, not dominate it without
 limit. Adding a bounded term to `p` means a fully-loved niche item can out-rank a viral neutral
@@ -211,10 +235,20 @@ window would still show them. `GATE_HIDE_EPS` (default 0.1) turns "effectively h
 ## 5. Learning — slow for broad topics, non-linear toward the extremes
 
 ```
-g(t) = R0 / (R0 + df(t)/N)                    # breadth-confidence: niche → ~1, broad → ~0
-open   : a ← a + α · g(t) · (1 − a)           # approach +1
-dismiss: a ← a − ρ · g(t) · (a + 1)           # approach −1
+g(t)   = R0 / (R0 + df(t)/N)                  # breadth-confidence: niche → ~1, broad → ~0
+s      = k^(−CREDIT_SPLIT)                    # credit split across the item's k topics
+open   : a ← a + α · g(t) · s · (1 − a)       # approach +1
+dismiss: a ← a − ρ · g(t) · s · (a + 1)       # approach −1
 ```
+
+**Why the credit is split across the item's topics.** One interaction is evidence about
+*the item*, not independent evidence about each of its tags. Without a split, a single click
+on a page that emits a dozen keywords minted a dozen full-strength affinities (measured: 6
+clicks created 36 positive incidental keywords, 30 clicks created 228) — the raw material
+for the tag-count bias in §3. Scaling each step by `k^(−CREDIT_SPLIT)` (default `0.5`, i.e.
+`1/√k`) keeps a focused single-topic click strong while damping a keyword-stuffed one.
+Per-topic actions (the dropdown's "not interested in *this* topic") have `k = 1` and are
+unaffected.
 
 **Why scale by breadth — and by the breadth *fraction*, not the raw count.** It is unlikely a
 user means to retrain a topic that appears on half their feed from a single click, whereas one
@@ -275,10 +309,14 @@ testable rather than baked in:
 | `SIGMA_MIN` | `ranking` | 0.5 | Variance floor (log-space) |
 | `W_ABS` | `ranking` | 0.5 | Absolute-popularity weight (relativity ↔ virality) |
 | `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
-| `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent |
+| `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent, applied to the affinity |
+| `SPECIFICITY_REF` | `ranking` | 0.02 | Corpus fraction that counts as fully specific |
+| `SPECIFICITY_EXP` | `ranking` | 2 | Steepness of the broad-topic (anti-takeover) damping |
+| `SUPPORT_K` | `ranking` | 10 | Support half-point — damps under-attested tags |
 | `GATE_HIDE_EPS` | `ranking` | 0.1 | Gate below this ⇒ item filtered out |
 | `CLICK_STEP` (α) | `learning` | 0.1 | Open step toward +1 |
 | `DISMISS_DECAY` (ρ) | `learning` | 0.6 | Dismiss step toward −1 |
+| `CREDIT_SPLIT` | `learning` | 0.5 | Splits an interaction's credit over its `k` topics (`k^-x`) |
 | `R0` | `learning` | 0.1 | Breadth-confidence half-point (`g = ½` at `df/N = R0`) |
 | Badge thresholds | `ui.tile` | — | 🔥 hot/warm cutoffs on the `p ∈ [0,1]` scale (§7) |
 
@@ -341,8 +379,11 @@ user can act on.
 ## 8. Persistence & related mechanisms
 
 - **Affinity `a`, lock, and the learned topic tree** live in the **PROFILE** tier — portable,
-  exported/imported, synced across devices — because they are the user's personalization.
-  Stored-shape changes bump the tree's schema revision (stale data resets to neutral).
+  exported/imported — because they are the user's personalization. Stored-shape changes bump
+  the tree's schema revision (stale data resets to neutral). The tree is rebuilt from the
+  vocabulary on every recompute, so nodes that are **locked or non-neutral are carried over
+  even when they fall below `MIN_TAG_DF`** — otherwise an explicit *Hide* on a rare topic
+  would silently revert to neutral on the next refresh.
 - **Baseline ring buffers** (per outlet; pooled stats are derived, no separate store) and
   **tag `df`/co-occurrence counts** live in **CACHE**: they are reconstructible observations,
   not personalization. One accepted consequence: an exported profile carries affinities but

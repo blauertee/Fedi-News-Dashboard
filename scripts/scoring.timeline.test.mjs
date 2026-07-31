@@ -216,12 +216,15 @@ const rankAt = (w) => new Ranker({ ...cfg.ranking, W_ABS: w });
  */
 async function topicWorld() {
   const tl = [];
-  // 4 items carry both politics + spd (niche always under the broad root).
-  for (let i = 0; i < 4; i++) tl.push({ outlet: `p${i}.example`, fav: 10 + i, reblogs: 3, topics: ["politics", "spd"] });
-  // 12 more items carry politics (broad).
-  for (let i = 0; i < 12; i++) tl.push({ outlet: `q${i}.example`, fav: 8, reblogs: 2, topics: ["politics"] });
-  // 8 unrelated items so N is realistic and idf(politics) < idf(spd).
-  for (let i = 0; i < 8; i++) tl.push({ outlet: `r${i}.example`, fav: 5, reblogs: 1, topics: ["sports"] });
+  // A realistically-sized corpus (N=400) so "niche" and "broad" are actually
+  // expressible: spd is 6% of the feed (specific AND attested), politics 40%.
+  // 24 items carry both politics + spd (niche always under the broad root).
+  for (let i = 0; i < 24; i++) tl.push({ outlet: `p${i}.example`, fav: 10 + (i % 5), reblogs: 3, topics: ["politics", "spd"] });
+  // 136 more items carry politics (broad).
+  for (let i = 0; i < 136; i++) tl.push({ outlet: `q${i}.example`, fav: 8, reblogs: 2, topics: ["politics"] });
+  // Unrelated items so N is realistic and idf(politics) < idf(spd).
+  for (let i = 0; i < 100; i++) tl.push({ outlet: `r${i}.example`, fav: 5, reblogs: 1, topics: ["sports"] });
+  for (let i = 0; i < 140; i++) tl.push({ outlet: `s${i}.example`, fav: 4, reblogs: 1, topics: ["world"] });
   return buildWorld(tl);
 }
 
