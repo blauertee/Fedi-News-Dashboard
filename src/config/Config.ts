@@ -53,6 +53,14 @@ export interface AppConfig {
     /** OAuth client_name registered on each instance. */
     appName: string;
     appWebsite: string;
+    /**
+     * Android only (auth/AuthFlow.ts `CapacitorAuthFlow`): the custom-scheme
+     * deep link the instance redirects to after authorization. Must match the
+     * intent-filter in `android/app/src/main/AndroidManifest.xml` byte for byte
+     * — it is registered with the instance, sent on the authorize URL, and
+     * re-sent at token exchange, and all three have to agree.
+     */
+    androidRedirectUri: string;
   };
   /** mastodon/MastodonApi.ts */
   mastodon: {
@@ -157,6 +165,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     scopes: "read read:statuses read:accounts read:follows",
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
+    androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
   },
   mastodon: {
     timelinePageLimit: 40,

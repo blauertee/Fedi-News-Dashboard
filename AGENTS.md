@@ -135,12 +135,28 @@ migration logic**: bumping a revision is how stale data is discarded.
 
 ## Cross-target note
 
-The app ships as a dev page, a bundled extension/Android build, and a single
-`file://` HTML (`npm run standalone`). The `file://` build can't `fetch`, so
-`scripts/build-standalone.mjs` inlines `config.json` and `en-US.json` as
-`globalThis.__APP_CONFIG__` / `globalThis.__APP_STRINGS__`, which the loaders
-read first. If you add a config/lang file that must reach the standalone build,
-wire it into that script too.
+The app ships as a dev page, a browser extension (`scripts/build-extension.mjs`),
+an Android APK (`scripts/build-android.mjs` + Capacitor), and a single `file://`
+HTML (`scripts/build-standalone.mjs`). Only the `file://` build can't `fetch`, so
+it inlines `config.json` and `en-US.json` as `globalThis.__APP_CONFIG__` /
+`globalThis.__APP_STRINGS__`, which the loaders read first; the other three fetch
+copies packaged beside the bundle. **If you add a config/lang file, wire it into
+all three build scripts** — and note that a missing lang file is fatal, since
+`loadStrings` throws where `loadConfig` falls back to its defaults.
+
+Two rules that keep the dev page working, both easy to break by accident:
+
+- **Never add a bare-specifier import that `main.ts` can reach.** The dev page has
+  no bundler and resolves bare specifiers through the import map in
+  `public/index.html`, which lists only `tslog`. This is why the `@capacitor/*`
+  packages are never imported by the JS — `platform/native/capacitor.ts` reads the
+  bridge off `globalThis`, exactly as `platform/ext/webext.ts` does for `chrome.*`.
+  Those packages are still real dependencies (Capacitor and Gradle consume them
+  from `node_modules`); don't remove them for looking unused.
+- **Never call `window.open` or render `target="_blank"` in app code.** In the
+  Android WebView that navigates the app away and destroys its state. Leaving the
+  app goes through the `Opener` seam (`platform/open/Opener.ts`), like every other
+  target-specific capability.
 
 ## Building the Android APK
 

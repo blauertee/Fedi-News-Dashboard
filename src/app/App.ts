@@ -74,7 +74,7 @@ export class App {
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
     // `beginLogin` instead, so `codeFromReturn` is null there.
-    const returnedCode = this.authFlow.codeFromReturn();
+    const returnedCode = await this.authFlow.codeFromReturn();
     if (returnedCode) {
       log.info("OAuth redirect detected; completing login");
       try {
@@ -187,6 +187,7 @@ export class App {
       onDivergent: () => banner.show(),
       onItemsChanged: (items) => void this.wallCache.save(items),
       onOpen: (item) => void this.learner.reinforce(item.topics),
+      onOpenExternal: (url) => this.platform.opener.open(url),
       onNotInterested: (item) => void this.learner.devalue(item.topics),
       onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
       onResetTopic: (topic) =>

@@ -25,6 +25,9 @@ export interface ProgressiveOptions {
   onItemsChanged?: (items: NewsItem[]) => void;
   /** Tile opened — the App reinforces interest in the item's topics. */
   onOpen?: (item: NewsItem) => void;
+  /** Send a URL out of the app via the platform's `Opener`. Required: without
+   *  it, clicking a tile would silently do nothing. */
+  onOpenExternal: (url: string) => void;
   /** "Not interested" on the whole tile — the App devalues all its topics. */
   onNotInterested?: (item: NewsItem) => void;
   /** "Not interested" in one specific topic from the tile's dropdown. */
@@ -63,6 +66,7 @@ export class Dashboard {
         item.read = true;
         this.opts.onOpen?.(item);
       },
+      onOpenExternal: (url) => this.opts.onOpenExternal(url),
       onNotInterested: (item) => {
         this.opts.onNotInterested?.(item);
         this.removeByUrl(item.canonicalUrl);

@@ -216,7 +216,7 @@ export class TileWall {
     tile.element.dataset["url"] = item.canonicalUrl;
     tile.element.addEventListener("click", () => {
       this.actions.onOpen(tile.newsItem);
-      window.open(tile.newsItem.canonicalUrl, "_blank", "noopener");
+      this.actions.onOpenExternal(tile.newsItem.canonicalUrl);
     });
     return tile;
   }

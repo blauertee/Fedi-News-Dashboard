@@ -5,7 +5,8 @@
   "auth": {
     "scopes": "read read:statuses read:accounts read:follows",
     "appName": "Fedi News Dashboard",
-    "appWebsite": "https://github.com/blauertee/fedi-news-dashboard"
+    "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
+    "androidRedirectUri": "de.jakobheinrich.fedinews://oauth"
   },
   "mastodon": {
     "timelinePageLimit": 40

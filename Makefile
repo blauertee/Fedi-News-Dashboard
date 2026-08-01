@@ -1,9 +1,12 @@
 # Build the Fedi News Dashboard's distributables from one source tree.
 #
-#   make            # everything: standalone build/index.html + extension zips
+#   make            # everything: standalone HTML + extension zips + Android APK
 #   make app        # just the self-contained build/index.html (open from disk)
 #   make extension  # just the unpacked extensions (dist-ext/chrome, dist-ext/firefox)
 #   make ext-zip    # just the per-browser extension zips (needs the `zip` CLI)
+#   make android    # just the Android web assets (dist-android/www)
+#   make apk        # debug APK -> build/fedi-news-debug.apk (needs an Android SDK)
+#   make apk-release# release APK, signed if a keystore is configured
 #   make MINIFY=1   # smaller, minified bundles (applies to all targets)
 #   make check      # type-check the sources (esbuild itself doesn't type-check)
 #   make clean      # remove all build output
@@ -11,7 +14,12 @@
 # The standalone target inlines the app's JS (TypeScript + tslog, bundled by
 # esbuild into a classic script) and CSS into one file, so there are no
 # cross-file ES-module or importmap loads — which browsers block from a file://
-# origin. The extension target emits an unpacked MV3 extension per browser.
+# origin. The extension target emits an unpacked MV3 extension per browser. The
+# Android target bundles the same web assets and lets Capacitor/Gradle wrap them.
+#
+# Only the APK needs anything beyond Node: a JDK and an Android SDK. So `apk`
+# **skips itself with a notice and succeeds** when no SDK is present, and plain
+# `make` keeps working on a Node-only machine.
 
 NPM   := npm
 NODE  := node
@@ -26,13 +34,22 @@ SOURCES := $(shell find src -name '*.ts') \
 
 MINIFY_FLAG := $(if $(MINIFY),--minify,)
 
-EXT_DIR := dist-ext
+EXT_DIR     := dist-ext
+ANDROID_DIR := android
+AWWW_DIR    := dist-android
+APK_DEBUG   := build/fedi-news-debug.apk
+APK_RELEASE := build/fedi-news-release.apk
 
-.PHONY: all app check clean extension ext ext-chrome ext-firefox ext-zip
+# An Android SDK is required only for the Gradle step. Either env var will do;
+# a local.properties written by Android Studio counts too.
+ANDROID_SDK := $(or $(ANDROID_HOME),$(ANDROID_SDK_ROOT))
 
-# Default: build every distributable — the standalone HTML and the per-browser
-# extension zips.
-all: app ext-zip
+.PHONY: all app check clean extension ext ext-chrome ext-firefox ext-zip \
+        android android-sync apk apk-release
+
+# Default: build every distributable — the standalone HTML, the per-browser
+# extension zips, and the Android APK (skipped when there's no Android SDK).
+all: app ext-zip apk
 
 # Install dev dependencies (esbuild, typescript) once; re-run if the manifest
 # changes. The stamp keeps `make` from reinstalling on every invocation.
@@ -63,9 +80,46 @@ ext-zip: extension
 	cd $(EXT_DIR)/firefox && zip -qr ../firefox.zip . && cd - >/dev/null
 	@echo "wrote $(EXT_DIR)/chrome.zip and $(EXT_DIR)/firefox.zip"
 
+# Android (Capacitor). `make android` bundles the web assets into
+# dist-android/www; `make apk` wraps them in the committed android/ project and
+# emits an installable APK (adb install -r build/fedi-news-debug.apk).
+android: $(STAMP)
+	$(NODE) scripts/build-android.mjs $(MINIFY_FLAG)
+
+# Copies the web assets into the native project and re-registers plugins. Needs
+# no Android SDK — only the Gradle step below does.
+android-sync: android
+	npx cap sync android
+
+apk: android-sync
+	@if [ -z "$(ANDROID_SDK)" ] && [ ! -f $(ANDROID_DIR)/local.properties ]; then \
+	  echo "skipping APK: no Android SDK — set ANDROID_HOME or ANDROID_SDK_ROOT (everything else built fine)"; \
+	else \
+	  cd $(ANDROID_DIR) && ./gradlew --quiet assembleDebug && cd - >/dev/null && \
+	  mkdir -p build && \
+	  cp $(ANDROID_DIR)/app/build/outputs/apk/debug/app-debug.apk $(APK_DEBUG) && \
+	  echo "wrote $(APK_DEBUG)"; \
+	fi
+
+# Signed when android/keystore.properties or the ANDROID_KEYSTORE* env vars are
+# set (see android/app/build.gradle); otherwise the APK is emitted unsigned.
+apk-release: android-sync
+	@if [ -z "$(ANDROID_SDK)" ] && [ ! -f $(ANDROID_DIR)/local.properties ]; then \
+	  echo "skipping release APK: no Android SDK — set ANDROID_HOME or ANDROID_SDK_ROOT"; \
+	else \
+	  cd $(ANDROID_DIR) && ./gradlew --quiet assembleRelease && cd - >/dev/null && \
+	  mkdir -p build && \
+	  src=$$(ls $(ANDROID_DIR)/app/build/outputs/apk/release/app-release*.apk | head -1) && \
+	  cp "$$src" $(APK_RELEASE) && \
+	  case "$$src" in *unsigned*) echo "wrote $(APK_RELEASE) (UNSIGNED — no keystore configured)";; \
+	                  *)          echo "wrote $(APK_RELEASE) (signed)";; esac; \
+	fi
+
 # Optional correctness gate — esbuild transpiles without type-checking.
 check: $(STAMP)
 	$(NPM) run typecheck
 
+# Removes build output only — never the committed android/ project itself.
 clean:
-	rm -rf build $(EXT_DIR)
+	rm -rf build $(EXT_DIR) $(AWWW_DIR) \
+	       $(ANDROID_DIR)/build $(ANDROID_DIR)/app/build $(ANDROID_DIR)/.gradle
