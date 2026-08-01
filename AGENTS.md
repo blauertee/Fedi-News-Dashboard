@@ -144,13 +144,6 @@ wire it into that script too.
 
 ## Building the Android APK
 
-The Capacitor `android/` project + the `make android` / `make apk` /
-`make apk-release` targets are not on every branch yet — as of this writing
-they live on `claude/mobile-responsive-css-v07a7r`, not `main`. Before
-building, confirm which checkout has them
-(`git ls-tree -r --name-only HEAD | grep '^android/build.gradle'`; if empty,
-check other branches).
-
 A sandboxed/CI session has a JDK and Gradle preinstalled but **no Android
 SDK** — `make apk` detects that and skips itself with a notice instead of
 failing, so plain `make`/`make all` stays safe to run anywhere. To actually
