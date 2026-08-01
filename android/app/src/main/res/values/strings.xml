@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fedi News</string>
+    <string name="title_activity_main">Fedi News</string>
+    <string name="package_name">de.jakobheinrich.fedinews</string>
+    <string name="custom_url_scheme">de.jakobheinrich.fedinews</string>
+</resources>

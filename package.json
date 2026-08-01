@@ -16,10 +16,16 @@
     "debug": "node scripts/debug.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@capacitor/android": "^8.5.0",
+    "@capacitor/app": "^8.1.1",
+    "@capacitor/browser": "^8.0.4",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/preferences": "^8.0.1",
     "tslog": "^4.10.2"
   }
 }
