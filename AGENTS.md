@@ -157,3 +157,15 @@ Two rules that keep the dev page working, both easy to break by accident:
   Android WebView that navigates the app away and destroys its state. Leaving the
   app goes through the `Opener` seam (`platform/open/Opener.ts`), like every other
   target-specific capability.
+
+## Building the Android APK
+
+A sandboxed/CI session has a JDK and Gradle preinstalled but **no Android
+SDK** — `make apk` detects that and skips itself with a notice instead of
+failing, so plain `make`/`make all` stays safe to run anywhere. To actually
+produce the APK, an Android SDK (`platform-tools` + the `platforms;android-N`
+and `build-tools;N` matching `android/variables.gradle`) has to be fetched
+from Google and pointed to via `android/local.properties` (gitignored, never
+committed). Full step-by-step for doing this from scratch — and for handing
+the resulting APK back to whoever asked — is in the `build-android-apk`
+project skill (`.claude/skills/build-android-apk/SKILL.md`).
