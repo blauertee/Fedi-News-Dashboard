@@ -1,0 +1,292 @@
+/*
+ * Mobile & touch overrides. Imported LAST from main.css on purpose: every rule
+ * here restates a selector from an earlier layer at the same specificity and
+ * wins on source order, so nothing needs `!important`.
+ *
+ * Two independent blocks:
+ *   A. `max-width: 768px` — one tile per row, laid out as a compact
+ *      Google-News-style row (headline left, small square thumb right).
+ *   B. `hover: none`      — touch affordances, at any width.
+ *
+ * Layout only. No behaviour changes: the DOM built by `ui/Tile.ts` is untouched,
+ * and so are the flip/reconcile animations driven from `ui/TileWall.ts`.
+ */
+
+/* ------------------------------------------------------------------ *
+ * A. Phones and small tablets — single column, compact rows
+ * ------------------------------------------------------------------ */
+@media (max-width: 768px) {
+  :root {
+    /* Side of the square thumbnail in a compact row; drives the row height. */
+    --tile-mobile-thumb: 112px;
+    /* Measured height of a populated compact row (thumb + padding + the meta
+       and post rows below it). Sizes the skeleton and placeholder slots so a
+       streaming tile lands at the height its slot already reserved. */
+    --tile-mobile-row: 188px;
+  }
+
+  /* --- The wall: exactly one column, no auto-fit, no width cap. --- */
+  .tile-wall {
+    grid-template-columns: 1fr;
+    max-width: none;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  /*
+   * --- The tile: flex column -> 2-column grid over the same DOM. ---
+   * The thumb spans the title+desc rows, so its fixed height sets the row
+   * height and short headlines leave calm whitespace underneath (Google News).
+   * Padding moves from the children onto the tile so the columns line up.
+   */
+  .tile {
+    display: grid;
+    grid-template-columns: 1fr var(--tile-mobile-thumb);
+    grid-template-areas:
+      "title thumb"
+      "desc  thumb"
+      "meta  meta"
+      "post  post";
+    /* The thumb spans rows 1-2, so its height is slack to hand out. Give it all
+       to the desc row (1fr), otherwise it is split across both rows and opens a
+       gap between the headline and the text under it. */
+    grid-template-rows: auto 1fr auto auto;
+    align-items: start;
+    column-gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    /* `content-visibility: auto` (tile-wall.css) otherwise guesses 0 height for
+       off-screen rows and makes the scrollbar jump on a long single column. */
+    contain-intrinsic-size: auto var(--tile-mobile-row);
+  }
+
+  .tile__thumb {
+    grid-area: thumb;
+    width: var(--tile-mobile-thumb);
+    aspect-ratio: 1;
+    align-self: start;
+    border-radius: 8px;
+    /* stays `position: relative` — the four overlays still anchor to it */
+  }
+
+  .tile__title {
+    grid-area: title;
+    padding: 0;
+    font-size: 0.98rem;
+  }
+
+  .tile__desc {
+    grid-area: desc;
+    padding: 4px 0 0;
+    /* Two lines, not four: a compact row has no vertical budget for more. */
+    -webkit-line-clamp: 2;
+    max-height: calc(1.4em * 2 + 4px);
+  }
+
+  /* Outlet and topic chips flow left-to-right and wrap, instead of being pushed
+     to opposite edges of a now much narrower row. */
+  .tile__meta {
+    grid-area: meta;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 0 0;
+  }
+
+  .tile__post {
+    grid-area: post;
+    padding: 6px 0 0;
+  }
+
+  /*
+   * --- Thumbnail overlays: re-placed for a 112px square. ---
+   * At 320px the thumb had room for all four; at 112px it does not, and
+   * `.tile__interest` and `.tile__ni` share the identical top-right inset (fine
+   * while NI is hover-only, a permanent occlusion once block B keeps it visible
+   * on touch). So: the two badges stack down the right-hand side, the video
+   * marker centres, and "Not interested" becomes a bar across the bottom.
+   * Nothing overhangs the thumb, so no overlay ever covers the headline.
+   */
+  .tile__pop {
+    inset: 4px auto auto 4px;
+    padding: 1px 6px;
+    font-size: 0.64rem;
+  }
+
+  /*
+   * Second row, so a named gating topic can't collide with the pop badge. The
+   * badge wraps rather than clips: a long topic label must never push the
+   * one-click reset — the visible, reversible safety valve for a wrong learned
+   * inference (docs/SCORING.md §7) — outside the badge and out of reach.
+   */
+  .tile__interest {
+    inset: 26px 4px auto auto;
+    max-width: calc(100% - 8px);
+    padding: 1px 6px;
+    font-size: 0.64rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .tile__interest-reset {
+    flex: 0 0 auto;
+  }
+
+  /* Centred play marker — the corners are all spoken for. */
+  .tile__play {
+    inset: 0;
+    margin: auto;
+    width: 30px;
+    height: 30px;
+    font-size: 0.75rem;
+  }
+
+  /*
+   * A bar across the bottom of the thumb: the only shape that fits the control
+   * at 112px without spilling over the headline. ~30px tall for a real tap
+   * target, and it shares the thumb's bottom corner radius.
+   */
+  .tile__ni {
+    inset: auto 0 0 0;
+    border-radius: 0 0 8px 8px;
+    font-size: 0.66rem;
+  }
+
+  .tile__ni-main {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tile__ni-caret {
+    flex: 0 0 auto;
+    padding: 6px 7px;
+  }
+
+  /*
+   * --- Streaming slots keep the compact row height. ---
+   * `.tile--skeleton` is 4:3 of the full width by default, which on a phone is a
+   * screen-filling block; `.tile--placeholder` reserves a 180px desktop row.
+   */
+  .tile--skeleton {
+    aspect-ratio: auto;
+    height: var(--tile-mobile-row);
+  }
+
+  .tile--placeholder {
+    min-height: var(--tile-mobile-row);
+  }
+
+  /* --- App bar: keep title + all three actions on one line. --- */
+  .app__bar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .app__title {
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app__actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    padding: 7px 10px;
+    font-size: 0.85rem;
+  }
+
+  /* The banner's 64px offset is hard-coded to the desktop bar height. */
+  .reorder-banner {
+    top: 56px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* --- Dialogs, login and the dev self-check panel. --- */
+  .settings,
+  .interests {
+    padding: 18px 16px;
+  }
+
+  .interests__level {
+    padding: 8px 2px;
+    font-size: 0.74rem;
+  }
+
+  .topic__heat {
+    flex: 0 0 40px;
+  }
+
+  .login,
+  .session {
+    padding: 20px 16px;
+    margin: 24px auto;
+  }
+
+  /* `flex: 1` alone can't shrink past a text input's intrinsic width, which
+     wraps the submit button onto its own line on a narrow screen. */
+  .login__input {
+    min-width: 0;
+  }
+
+  .foundation-check {
+    max-width: 100%;
+  }
+}
+
+/* Portrait tablets: same single column, but a bigger thumb so it isn't sparse. */
+@media (min-width: 560px) and (max-width: 768px) {
+  :root {
+    --tile-mobile-thumb: 160px;
+    --tile-mobile-row: 236px;
+  }
+}
+
+/*
+ * Very narrow phones (~320px): buy back enough width that the title and all
+ * three actions fit on one line without the title ellipsizing.
+ */
+@media (max-width: 380px) {
+  .app__bar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .app__title {
+    font-size: 0.9rem;
+  }
+
+  .btn {
+    padding: 6px 6px;
+    font-size: 0.72rem;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * B. Touch devices, at any width
+ * ------------------------------------------------------------------ */
+@media (hover: none) {
+  /* A tap latches :hover on touch, leaving the tile stuck at scale(1.06). */
+  .tile:hover {
+    transform: none;
+    z-index: auto;
+    box-shadow: none;
+  }
+
+  /* "Not interested" is revealed only on hover, so on a touchscreen the whole
+     devalue-topic / block-outlet control is unreachable. Same buttons, same
+     handlers — just always visible. */
+  .tile__ni {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

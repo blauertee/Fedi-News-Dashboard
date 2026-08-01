@@ -546,12 +546,22 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
   outlet, topic chip, popularity indicator, and a ▶ marker for video.
+- **Mobile: one tile per row, as a compact row.** At **≤768px** the grid collapses to
+  a single column and each tile re-lays out over the same DOM as a Google-News-style
+  row — headline left, small square thumbnail right, outlet and topic chips beneath —
+  so a phone screen holds ~4 stories instead of 1.5. The badges stack down the
+  thumbnail's right edge, the ▶ marker centres, and "Not interested" becomes a bar
+  across the thumbnail's bottom. Purely a layout change; it lives in
+  [`public/styles/responsive.css`](public/styles/responsive.css), imported last so its
+  overrides win on source order, and above 768px rendering is unchanged.
 - **Dismissing backfills, never shifts.** When a visible tile is dismissed (or an
   outlet blocked), the **best reserve item (rank 21) flips into that exact slot**;
   every other tile stays put. If the reserve is empty the freed slot becomes an
   empty placeholder — the slot is never structurally removed, so nothing repositions.
-- **Interest feedback (hover-only).** On hover a tile reveals a **"Not
-  interested"** split-button. Its main part **devalues every topic** on the tile;
+- **Interest feedback (hover, or always on touch).** On hover a tile reveals a **"Not
+  interested"** split-button — on a touchscreen (`hover: none`) it stays visible
+  instead, since there is no hover to reveal it with, and the sticky `:hover` scale
+  is dropped there for the same reason. Its main part **devalues every topic** on the tile;
   the **▾ caret** opens a dropdown to devalue **one specific topic** or to **block
   the outlet entirely (by domain)**. Blocked domains live in a new PROFILE-tier
   [`BlockedOutletStore`](src/app/BlockedOutletStore.ts) and are filtered out of
