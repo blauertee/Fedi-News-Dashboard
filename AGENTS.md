@@ -141,3 +141,22 @@ The app ships as a dev page, a bundled extension/Android build, and a single
 `globalThis.__APP_CONFIG__` / `globalThis.__APP_STRINGS__`, which the loaders
 read first. If you add a config/lang file that must reach the standalone build,
 wire it into that script too.
+
+## Building the Android APK
+
+The Capacitor `android/` project + the `make android` / `make apk` /
+`make apk-release` targets are not on every branch yet — as of this writing
+they live on `claude/mobile-responsive-css-v07a7r`, not `main`. Before
+building, confirm which checkout has them
+(`git ls-tree -r --name-only HEAD | grep '^android/build.gradle'`; if empty,
+check other branches).
+
+A sandboxed/CI session has a JDK and Gradle preinstalled but **no Android
+SDK** — `make apk` detects that and skips itself with a notice instead of
+failing, so plain `make`/`make all` stays safe to run anywhere. To actually
+produce the APK, an Android SDK (`platform-tools` + the `platforms;android-N`
+and `build-tools;N` matching `android/variables.gradle`) has to be fetched
+from Google and pointed to via `android/local.properties` (gitignored, never
+committed). Full step-by-step for doing this from scratch — and for handing
+the resulting APK back to whoever asked — is in the `build-android-apk`
+project skill (`.claude/skills/build-android-apk/SKILL.md`).
