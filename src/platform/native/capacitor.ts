@@ -54,10 +54,14 @@ export interface NativeBrowser {
 
 /** `App` — lifecycle + the deep-link delivery used by the OAuth return. */
 export interface NativeApp {
-  addListener(
-    event: "appUrlOpen",
-    cb: (data: { url: string }) => void,
-  ): Promise<{ remove(): Promise<void> }>;
+  /**
+   * Synchronous handle, NOT a promise — despite Capacitor's own TS types
+   * advertising `Promise<PluginListenerHandle> & PluginListenerHandle`, the
+   * on-device return value has no working `.then`. The hybrid type exists so
+   * callers *don't* have to await/then it: call `.remove()` straight off the
+   * return value.
+   */
+  addListener(event: "appUrlOpen", cb: (data: { url: string }) => void): { remove(): void };
   /** The URL that cold-started the app, when it was launched by a deep link. */
   getLaunchUrl(): Promise<{ url: string } | null>;
 }

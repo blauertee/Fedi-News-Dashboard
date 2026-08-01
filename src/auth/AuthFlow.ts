@@ -98,16 +98,22 @@ export class CapacitorAuthFlow implements AuthFlow {
 
     // Subscribe *before* opening: the OS can deliver the deep link faster than
     // this promise is awaited, and an event fired into no listener is lost.
+    // `addListener` returns its handle synchronously — not a promise, despite
+    // the type Capacitor advertises (see NativeApp) — so `.remove()` is called
+    // directly on it once we're done, never chained through `.then()`. `handle`
+    // is captured in an outer variable (not referenced from inside the
+    // executor) because a `Promise` executor runs synchronously, before its
+    // own `const` binding is initialized.
+    let handle: { remove(): void } | undefined;
     const code = new Promise<string | null>((resolve) => {
-      void App.addListener("appUrlOpen", ({ url }) => {
+      handle = App.addListener("appUrlOpen", ({ url }) => {
         resolve(codeFromUrl(url));
-      }).then((handle) => {
-        void code.finally(() => void handle.remove());
       });
     });
 
     await Browser.open({ url: authorizeUrl });
     const result = await code;
+    handle?.remove();
     await Browser.close().catch(() => {
       /* already dismissed by the redirect — nothing to close */
     });
