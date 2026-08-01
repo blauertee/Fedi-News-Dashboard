@@ -1,27 +1,64 @@
 import type { StorageBackend, Tier } from "./StorageBackend.js";
+import { IdbKv } from "./IdbKv.js";
+import { webext } from "../ext/webext.js";
 
 /**
  * Browser-extension backend (Phase 2). Routes each tier to where it belongs:
- *   SECRET  -> `storage.local` (a context page JS can't reach; that isolation,
- *              not encryption, is the real protection)
- *   PROFILE -> `storage.sync` (cross-browser replication)
- *   CACHE   -> IndexedDB
- * Present so the seam is real now; implemented when the extension lands.
+ *   SECRET  -> `storage.local` (reachable by the extension's own pages but not
+ *              by web pages / content scripts; that isolation, not encryption,
+ *              is the real protection). Tiny (token + client creds).
+ *   PROFILE -> IndexedDB (`fedi-news-profile`). The learned topic tree outgrows
+ *              `storage.sync`'s hard caps (100 KB total / 8 KB per item, which
+ *              `unlimitedStorage` cannot raise → `QuotaExceededError`), so the
+ *              profile lives in local IndexedDB (quota-free under
+ *              `unlimitedStorage`). Cross-device portability is via
+ *              `StorageFacade.exportProfile`/`importProfile` (`profile.json`),
+ *              not automatic sync.
+ *   CACHE   -> IndexedDB (`fedi-news-cache`). Bulky, local-only.
+ *
+ * The `StorageFacade` layers schema revisions, export/import, and logout-wipe on
+ * top of these primitives — this backend only decides *where* each tier lives.
+ * PROFILE and CACHE use separate IndexedDB databases so logout-wipe (which clears
+ * CACHE but keeps PROFILE) stays a clean per-database operation.
  */
 export class ExtensionBackend implements StorageBackend {
-  get(_tier: Tier, _key: string): Promise<unknown | null> {
-    throw new Error("ExtensionBackend not implemented (Phase 2)");
+  private readonly cache = new IdbKv("fedi-news-cache", "kv");
+  private readonly profile = new IdbKv("fedi-news-profile", "kv");
+
+  async get(tier: Tier, key: string): Promise<unknown | null> {
+    const db = this.idb(tier);
+    if (db) return db.get(key);
+    const res = await this.local().get(key);
+    return key in res ? (res[key] ?? null) : null;
   }
 
-  set(_tier: Tier, _key: string, _value: unknown): Promise<void> {
-    throw new Error("ExtensionBackend not implemented (Phase 2)");
+  async set(tier: Tier, key: string, value: unknown): Promise<void> {
+    const db = this.idb(tier);
+    if (db) return db.set(key, value);
+    await this.local().set({ [key]: value });
   }
 
-  delete(_tier: Tier, _key: string): Promise<void> {
-    throw new Error("ExtensionBackend not implemented (Phase 2)");
+  async delete(tier: Tier, key: string): Promise<void> {
+    const db = this.idb(tier);
+    if (db) return db.delete(key);
+    await this.local().remove(key);
   }
 
-  list(_tier: Tier, _prefix?: string): Promise<string[]> {
-    throw new Error("ExtensionBackend not implemented (Phase 2)");
+  async list(tier: Tier, prefix = ""): Promise<string[]> {
+    const db = this.idb(tier);
+    if (db) return db.keys(prefix);
+    const all = await this.local().get(null); // every key in storage.local
+    return Object.keys(all).filter((k) => k.startsWith(prefix));
+  }
+
+  /** The IndexedDB store for a tier, or null for SECRET (→ `storage.local`). */
+  private idb(tier: Tier): IdbKv | null {
+    if (tier === "CACHE") return this.cache;
+    if (tier === "PROFILE") return this.profile;
+    return null;
+  }
+
+  private local(): { get(k: string | null): Promise<Record<string, unknown>>; set(i: Record<string, unknown>): Promise<void>; remove(k: string): Promise<void> } {
+    return webext().storage.local;
   }
 }

@@ -32,23 +32,37 @@ export class Ranker {
   }
 
   /**
-   * Normalized popularity `p ∈ (0,1)`: the sigmoid of the log-engagement
-   * z-score against the outlet's baseline, shrunk toward the pooled all-outlets
-   * baseline by `SHRINKAGE_K` and floored at `SIGMA_MIN` (§1). With no data
-   * anywhere, popularity is neutral (0.5) so ordering defers to interest until a
-   * baseline forms.
+   * Normalized popularity `p ∈ (0,1)`, a blend of two log-engagement z-scores
+   * (§1):
+   *
+   *   p_rel = σ(z vs the outlet's own baseline, shrunk toward the pool)  — "unusual for this outlet"
+   *   p_abs = σ(z vs the pooled all-outlets baseline)                    — raw virality, outlet-agnostic
+   *   p     = (1 − W_ABS)·p_rel + W_ABS·p_abs
+   *
+   * `p_rel` alone lets a modest post from a normally-quiet outlet outrank a viral
+   * post from an always-loud one; `W_ABS` mixes in absolute popularity so a
+   * genuinely viral item keeps a floor and isn't buried. Both z-scores share the
+   * `SIGMA_MIN` variance floor. With no data anywhere, popularity is neutral
+   * (0.5) so ordering defers to interest until a baseline forms.
    */
   popularity(snapshot: BaselineSnapshot, domain: string, engagement: Engagement): number {
     const outlet = snapshot.outlet(domain);
     const pooled = snapshot.pooled();
     if (outlet.count === 0 && pooled.count === 0) return 0.5;
-    const { mean, sd } = OutletBaseline.blend(
+    const x = this.logEngagement(engagement);
+    const rel = OutletBaseline.blend(
       outlet,
       pooled,
       this.knobs.SHRINKAGE_K,
       this.knobs.SIGMA_MIN,
     );
-    return sigmoid((this.logEngagement(engagement) - mean) / sd);
+    const pRel = sigmoid((x - rel.mean) / rel.sd);
+    const w = this.knobs.W_ABS;
+    if (w <= 0) return pRel;
+    // Absolute term: z against the pooled baseline only (ignores outlet history).
+    const absSd = Math.max(Math.sqrt(Math.max(pooled.variance, 0)), this.knobs.SIGMA_MIN);
+    const pAbs = sigmoid((x - pooled.mean) / absSd);
+    return (1 - w) * pRel + w * pAbs;
   }
 
   /**

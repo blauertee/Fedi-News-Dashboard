@@ -98,14 +98,28 @@ _Storage seam_
 
 ## Phase 2 — Universal browser extension (MV3) — _needs Phase 1; swaps backends only_
 
-- [ ] MV3 shell, `browser.*` via `webextension-polyfill`, per-browser builds (Chrome / Firefox / Edge)
-- [ ] Network seam → `FetchNetBackend` under `host_permissions` (same code, now legitimate instead of security-disabled)
-- [ ] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`, `CACHE`→IndexedDB)
-- [ ] OAuth via `identity.launchWebAuthFlow`; per-instance `client_secret` in isolated storage
-- [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) / event page (Firefox)
-- [ ] `storage.sync` profile mirror; optional WebCrypto token-at-rest
-- [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify Reader View — best-effort; new-tab stays the fallback
-- [ ] Package: per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission justification)
+- [x] MV3 shell + per-browser builds (Chrome / Firefox; Edge = Chrome build) from the same source
+      tree via `make extension` (`scripts/build-extension.mjs`, esbuild). `browser.*` is read through a
+      tiny lazy facade (`platform/ext/webext.ts`) — Chrome MV3 APIs are already promise-based, so no
+      `webextension-polyfill` dependency is needed. Smoke-loaded headless: the dashboard page boots as
+      an extension page with no JS errors.
+- [x] Network seam → `FetchNetBackend` under `host_permissions: <all_urls>` (same code, now legitimate
+      instead of security-disabled)
+- [x] Storage seam → `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`+`CACHE`→IndexedDB
+      via the shared `IdbKv`); selected in `Bootstrap` by feature detection. `storage.sync` is not
+      used — its hard quota (100 KB / 8 KB-per-item, not liftable by `unlimitedStorage`) can't hold
+      the learned topic tree; portability is via profile export/import
+- [x] OAuth via `identity.launchWebAuthFlow` behind an injectable `AuthFlow` capability
+      (`ExtensionAuthFlow`); per-instance `client_secret` in isolated `storage.local`
+- [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) — _not needed yet: the
+      dashboard runs the pipeline in-page with `DOMParser`; only required if enrichment moves to the SW_
+- [ ] Background `chrome.alarms` refresh writing the wall cache (background is currently a minimal
+      tab-opener); optional cross-device profile sync of a **compact subset** (knobs +
+      blocked-outlet domains only, never the tree) via `storage.sync`; optional WebCrypto token-at-rest
+- [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
+      Reader View — best-effort; new-tab stays the fallback
+- [ ] Package: `make ext-zip` per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission
+      justification) — add extension icons before store submission
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 

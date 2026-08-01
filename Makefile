@@ -1,14 +1,17 @@
-# Build the Fedi News Dashboard into a single, self-contained HTML file that
-# runs by opening it from disk (File ▸ Open) — no dev server, no npm at runtime.
+# Build the Fedi News Dashboard's distributables from one source tree.
 #
-#   make            # produce build/index.html (readable, unminified)
-#   make MINIFY=1   # produce a smaller minified build/index.html
+#   make            # everything: standalone build/index.html + extension zips
+#   make app        # just the self-contained build/index.html (open from disk)
+#   make extension  # just the unpacked extensions (dist-ext/chrome, dist-ext/firefox)
+#   make ext-zip    # just the per-browser extension zips (needs the `zip` CLI)
+#   make MINIFY=1   # smaller, minified bundles (applies to all targets)
 #   make check      # type-check the sources (esbuild itself doesn't type-check)
-#   make clean      # remove the build output
+#   make clean      # remove all build output
 #
-# The output is one file with the app's JS (TypeScript + tslog, bundled by
-# esbuild into a classic script) and CSS inlined, so there are no cross-file
-# ES-module or importmap loads — which browsers block from a file:// origin.
+# The standalone target inlines the app's JS (TypeScript + tslog, bundled by
+# esbuild into a classic script) and CSS into one file, so there are no
+# cross-file ES-module or importmap loads — which browsers block from a file://
+# origin. The extension target emits an unpacked MV3 extension per browser.
 
 NPM   := npm
 NODE  := node
@@ -23,9 +26,13 @@ SOURCES := $(shell find src -name '*.ts') \
 
 MINIFY_FLAG := $(if $(MINIFY),--minify,)
 
-.PHONY: all app check clean
+EXT_DIR := dist-ext
 
-all: app
+.PHONY: all app check clean extension ext ext-chrome ext-firefox ext-zip
+
+# Default: build every distributable — the standalone HTML and the per-browser
+# extension zips.
+all: app ext-zip
 
 # Install dev dependencies (esbuild, typescript) once; re-run if the manifest
 # changes. The stamp keeps `make` from reinstalling on every invocation.
@@ -39,9 +46,26 @@ app: $(OUT)
 $(OUT): $(STAMP) $(SOURCES)
 	$(NODE) scripts/build-standalone.mjs $(MINIFY_FLAG)
 
+# Browser extension (MV3). `make extension` builds both browsers into
+# dist-ext/<browser>/ — load unpacked (chrome://extensions / about:debugging).
+# `make ext-zip` packages them for the Chrome Web Store / AMO. `MINIFY=1` for a
+# smaller bundle.
+extension ext: ext-chrome ext-firefox
+
+ext-chrome: $(STAMP)
+	$(NODE) scripts/build-extension.mjs --target=chrome $(MINIFY_FLAG)
+
+ext-firefox: $(STAMP)
+	$(NODE) scripts/build-extension.mjs --target=firefox $(MINIFY_FLAG)
+
+ext-zip: extension
+	cd $(EXT_DIR)/chrome  && zip -qr ../chrome.zip  . && cd - >/dev/null
+	cd $(EXT_DIR)/firefox && zip -qr ../firefox.zip . && cd - >/dev/null
+	@echo "wrote $(EXT_DIR)/chrome.zip and $(EXT_DIR)/firefox.zip"
+
 # Optional correctness gate — esbuild transpiles without type-checking.
 check: $(STAMP)
 	$(NPM) run typecheck
 
 clean:
-	rm -rf build
+	rm -rf build $(EXT_DIR)

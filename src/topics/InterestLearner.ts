@@ -49,13 +49,18 @@ export class InterestLearner {
   private async learn(topics: TopicId[], dir: 1 | -1): Promise<void> {
     const ids = [...new Set(topics.filter(Boolean))];
     if (ids.length === 0) return;
-    const { CLICK_STEP: alpha, DISMISS_DECAY: rho, R0 } = getConfig().learning;
+    const { CLICK_STEP: alpha, DISMISS_DECAY: rho, R0, CREDIT_SPLIT } = getConfig().learning;
     const { n, df } = await this.cooccurrence.snapshot();
     const total = Math.max(n, 1);
+    // Split the interaction's credit across the item's topics: one click on a
+    // page that emits a dozen keywords must not mint a dozen full-strength
+    // affinities (that is what let incidental keywords dominate the boost).
+    const split = Math.pow(ids.length, -CREDIT_SPLIT);
     await this.topics.updateInterests(ids, (a, id) => {
       const g = R0 / (R0 + (df[id] ?? 0) / total); // breadth-confidence
-      const next = dir > 0 ? a + alpha * g * (1 - a) : a - rho * g * (a + 1);
-      log.debug("affinity nudged", { topic: id, from: a, to: next, g });
+      const step = g * split;
+      const next = dir > 0 ? a + alpha * step * (1 - a) : a - rho * step * (a + 1);
+      log.debug("affinity nudged", { topic: id, from: a, to: next, g, split });
       return next;
     });
   }

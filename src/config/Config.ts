@@ -211,10 +211,14 @@ export const DEFAULT_CONFIG: AppConfig = {
     K_BOOST: 2,
     BASELINE_WINDOW: 50,
     SHRINKAGE_K: 8,
-    SIGMA_MIN: 0.3,
+    SIGMA_MIN: 0.5,
     BETA: 1,
     CONVEXITY: 2,
+    SPECIFICITY_REF: 0.02,
+    SPECIFICITY_EXP: 2,
+    SUPPORT_K: 10,
     GATE_HIDE_EPS: 0.1,
+    W_ABS: 0.5,
   },
   topics: {
     SUBSUMPTION_MIN: 0.8,
@@ -271,6 +275,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   learning: {
     CLICK_STEP: 0.1,
     DISMISS_DECAY: 0.6,
+    CREDIT_SPLIT: 0.5,
     R0: 0.1,
   },
 };

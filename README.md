@@ -295,7 +295,10 @@ onto the build targets:
   web-security-disabled profile is already unsafe. Never a real account here.
 - **`ExtensionBackend` — the browser plugin.** `SECRET` → `storage.local` (a context
   page JS can't reach — that isolation, not encryption, is the real protection;
-  optional WebCrypto at rest), `PROFILE` → `storage.sync`, `CACHE` → IndexedDB.
+  optional WebCrypto at rest), `PROFILE` and `CACHE` → IndexedDB (quota-free under
+  `unlimitedStorage`). `storage.sync` is deliberately **not** used: its hard caps
+  (100 KB total, 8 KB/item, unaffected by `unlimitedStorage`) can't hold the
+  learned topic tree — profile portability is via export/import instead.
 - **`AndroidBackend` — on the horizon.** Same interface; `SECRET` → OS Keystore
   secure storage, `PROFILE`/`CACHE` → IndexedDB/Preferences. Not built yet, but the
   facade already admits it with no app changes (see *Mobile (Android)*, below).
@@ -305,7 +308,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | `storage.sync` | Preferences |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | IndexedDB | Preferences |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -316,9 +319,12 @@ dev page. Keep instance + client creds + scopes beside it; logout calls
 `/oauth/revoke`.
 
 **Profile (tier P) is the portable bit** — the user's interest scores and knobs.
-Canonical form is a versioned `profile.json` (export/import, works everywhere); the
-plugin additionally mirrors it into `storage.sync` for seamless cross-browser
-replication (whose tight quota conveniently refuses the bulky cache). Secrets and
+Canonical form is a versioned `profile.json` (export/import, works everywhere).
+The plugin keeps it in local IndexedDB rather than `storage.sync`: the learned
+topic tree quickly outgrows sync's hard 8 KB-per-item / 100 KB-total caps (which
+`unlimitedStorage` can't lift), so automatic cross-device sync is dropped in
+favour of export/import. (A future *compact-subset* sync — just the small knobs +
+blocked-outlet domains, never the tree — could restore it.) Secrets and
 cache are never exported or synced; `export()`/`import()` and logout-wipe are written
 once against the facade.
 
@@ -345,7 +351,7 @@ TAG: normalize the harvested tags into an open topic vocabulary, learn the
      tree from how tags co-occur (no fixed list, no LLM)
    │
    ▼
-RANK: popularity p = sigmoid(zscore of ln(1+E) vs per-outlet baseline) ∈ (0,1)
+RANK: popularity p = blend(per-outlet zscore, absolute zscore) of ln(1+E) ∈ (0,1)
       score = (p + BETA·boost)·gate   (boost: idf-weighted love; gate: tree-aware hide)
    │
    ▼
@@ -429,11 +435,14 @@ signed **affinity `a ∈ [−1,1]`** (0 neutral, +1 loved, −1 hidden) in the P
 tree, and [`TopicScorer`](src/topics/TopicScorer.ts) turns it into two
 deliberately asymmetric channels (full rationale in [docs/SCORING.md](docs/SCORING.md)):
 
-- **boost** (love) — a specificity-weighted **max** over the positive affinities,
-  `posAgg = max_t (idf(t)/idf_max)·max(0,a_t)`, then `boost = β·posAgg^γ ∈ [0,β]`.
-  idf-weighting damps a loved *broad* root (anti-takeover); taking the **max**
-  (not a mean) makes a loved niche tag immune to dilution by a page's stuffed
-  neutral keywords.
+- **boost** (love) — a weighted **max** over the positive affinities of topics
+  that clear the `MIN_TAG_DF` noise floor:
+  `boost = β · max_t w(t)·max(0,a_t)^γ ∈ [0,β]`, where `w = specificity × support`.
+  *Specificity* (idf, capped at `SPECIFICITY_REF`) damps a loved *broad* root —
+  anti-takeover. *Support* (`df/(df+SUPPORT_K)`) damps an *under-attested* tag, so
+  a one-off keyword scraped off a single page can't stand in for the subject you
+  actually read. Taking the **max** (not a mean) keeps a loved topic immune to
+  dilution by a page's stuffed neutral keywords.
 - **gate** (hide) — `gate = 1 + min(0, min_t a_eff(t)) ∈ [0,1]`, driven by the
   most-disliked *effective* affinity `a_eff(t) = min(a_t, min over ancestors a)`,
   so hiding a **root** hides its whole subtree. The gate ignores idf, so any
@@ -442,11 +451,13 @@ deliberately asymmetric channels (full rationale in [docs/SCORING.md](docs/SCORI
 
 **Interest is learned from behaviour** ([`InterestLearner`](src/topics/InterestLearner.ts))
 by a breadth-scaled proportional approach: **opening a tile** moves each of its
-topics toward +1 (`a ← a + α·g·(1−a)`); the hover **"Not interested"** control
-moves them toward −1 (`a ← a − ρ·g·(a+1)`). The gain `g = R0/(R0 + df/N)` scales
+topics toward +1 (`a ← a + α·g·s·(1−a)`); the hover **"Not interested"** control
+moves them toward −1 (`a ← a − ρ·g·s·(a+1)`). The gain `g = R0/(R0 + df/N)` scales
 by how *broad* a tag is (its share of items), so a niche tag learns fast and a
 broad root only after sustained disinterest — the breadth correction lives in the
-**learning rate**, not the ranking. A topic the user **locks** in the
+**learning rate**, not the ranking. The split `s = k^(−CREDIT_SPLIT)` shares one
+interaction's credit across the item's `k` topics, so a click on a
+keyword-stuffed page can't mint a dozen full-strength interests. A topic the user **locks** in the
 [Interests dialog](#ui) is skipped by learning. Affinity + lock persist in the
 portable PROFILE tree; tiles re-rank on the next
 [refresh](#continuous-updates-background-refresh)/reload.
@@ -456,8 +467,9 @@ portable PROFILE tree; tiles re-rank on the next
 ```
 E     = favourites_count + K_BOOST * reblogs_count   // summed across distinct sharers
 x     = ln(1 + E)                                    // tame the heavy tail (few virals, broad middle, long tail)
-z     = (x - μ̂) / σ̂                                  // per-outlet ring-buffer baseline, shrunk toward the pool
-p     = 1 / (1 + e^-z)               ∈ (0,1)         // normalized popularity
+p_rel = σ((x - μ̂) / σ̂)                               // z vs per-outlet ring-buffer baseline, shrunk toward the pool
+p_abs = σ((x - μ_pool) / σ_pool)                     // z vs the pooled all-outlets baseline (raw virality)
+p     = (1 - W_ABS)·p_rel + W_ABS·p_abs   ∈ (0,1)    // normalized popularity
 score = (p + β·boost01) · gate                       // boost01, gate ∈ [0,1] (see Topics)
 ```
 
@@ -472,8 +484,11 @@ same item's sample with its matured engagement, so the baseline always reflects
 the same items it judges (no age-drift, no double-count). μ/σ are computed over
 the buffer and **shrunk** toward the pooled all-outlets baseline by `SHRINKAGE_K`
 (a fresh outlet is judged against the pool, then smoothly takes over its own
-stats — no `MIN_SAMPLE` cliff), with σ floored at `SIGMA_MIN`. The **sigmoid**
-then maps `z` to a bounded `p ∈ (0,1)`. Because `p ∈ (0,1)`, `boost ≤ β`, and the
+stats — no `MIN_SAMPLE` cliff), with σ floored at `SIGMA_MIN`. Popularity then
+**blends** this outlet-relative sigmoid (`p_rel`, "unusual for this outlet") with
+an **absolute** one (`p_abs`, the same engagement z-scored against the pooled
+baseline) by `W_ABS`, so a genuinely viral post keeps a floor and a quiet
+outlet's modest post can't fully bury it. Because `p ∈ (0,1)`, `boost ≤ β`, and the
 gate only suppresses, `score ∈ [0, 1+β]` — interest can promote a niche favourite
 above viral noise or hide a topic, but never runs to infinity. This `score`
 (ties broken by recency) is exactly what the UI orders by; see
@@ -646,8 +661,8 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   `fetch` is cross-origin-allowed for anything in `host_permissions` — the same code
   as the dev page, now legitimate instead of security-disabled. (Content scripts
   can't fetch cross-origin, but the dashboard isn't one.)
-- **Storage →** `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`→`storage.sync`,
-  `CACHE`→IndexedDB).
+- **Storage →** `ExtensionBackend` (`SECRET`→`storage.local`, `PROFILE`+`CACHE`→IndexedDB;
+  `storage.sync` avoided — its hard quota can't hold the topic tree).
 - **OAuth redirect →** `browser.identity.launchWebAuthFlow` (Chrome + Firefox);
   register its identity URL as the per-instance `redirect_uri`. Per-instance
   `client_secret`s now live in isolated extension storage, not page source.

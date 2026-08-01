@@ -31,10 +31,11 @@ reshuffle between refreshes.
 ## 1. Popularity `p` — a bounded, outlet-relative signal
 
 ```
-E = favourites + K_BOOST · reblogs           # raw engagement, summed across sharers
-x = ln(1 + E)                                # log-compress
-z = (x − μ̂) / σ̂                              # against the blended outlet baseline (below)
-p = σ(z) = 1 / (1 + e^−z)   ∈ (0,1)          # sigmoid
+E     = favourites + K_BOOST · reblogs       # raw engagement, summed across sharers
+x     = ln(1 + E)                            # log-compress
+p_rel = σ((x − μ̂_outlet) / σ̂_outlet)         # z vs the blended outlet baseline (below)
+p_abs = σ((x − μ_pool) / σ_pool)             # z vs the pooled all-outlets baseline
+p     = (1 − W_ABS)·p_rel + W_ABS·p_abs   ∈ (0,1)
 ```
 
 **Why log-engagement.** Real engagement is heavy-tailed: a few viral posts at ~200 boosts, a
@@ -46,6 +47,19 @@ middle and tail keep resolution.
 their raw counts is meaningless. Judging each outlet against *its own* baseline means
 "unusually popular *for this outlet*", which is what we actually want to surface. A single
 global mean would drown small outlets.
+
+**Why also blend in an absolute term (`W_ABS`).** Pure per-outlet relativity has a sharp edge:
+once baselines are populated, a *modest* post from a normally-quiet outlet (well above its own
+low baseline) can outrank a *genuinely viral* post from an always-loud outlet (merely normal for
+it). Runtime-observed: a 6-share post beating a 100-share post. That is sometimes what you want
+and sometimes absurd, so popularity blends the outlet-relative `p_rel` with an **absolute**
+`p_abs` (the same log-engagement z-scored against the *pooled* baseline, ignoring the outlet's
+own history). `W_ABS ∈ [0,1]` is the relativity-vs-virality dial: `0` = pure per-outlet (the old
+behaviour), `1` = pure absolute, default `0.5` — calibrated on real timelines so a low-engagement
+post from a quiet outlet no longer buries a genuinely viral one, while a *real* outlet-relative
+outlier (decent absolute engagement that is unusual for its outlet) still surfaces. Both terms
+share the `SIGMA_MIN` variance floor so a low-variance outlet or pool can't produce a runaway
+z-score.
 
 **Why the sigmoid.** We need popularity on the same bounded scale as the interest terms so the
 final score is comparable and can't be dominated by one runaway component. `z` is ~N(0,1) per
@@ -120,13 +134,13 @@ internal scale and no conversion boundary to get subtly wrong.
 
 ---
 
-## 3. `boost` — positive interest, specificity-weighted
+## 3. `boost` — positive interest, weighted by specificity **and support**
 
 ```
-w(t)   = idf(t) / IDF_MAX                  # specificity ∈ [0,1]
-idf(t) = ln(N / df(t));  IDF_MAX = ln(N / MIN_TAG_DF)
-posAgg = max_t  w(t) · max(0, a_t)         # the strongest specificity-weighted love
-boost  = β · posAgg^CONVEXITY              # convex; ∈ [0, β]
+spec(t) = min(1, idf(t) / ln(1/SPECIFICITY_REF))^SPECIFICITY_EXP   # rare ⇒ 1, broad ⇒ ~0
+conf(t) = df(t) / (df(t) + SUPPORT_K)                              # attested ⇒ 1, one-off ⇒ ~0
+w(t)    = spec(t) · conf(t)                                        # inverted-U ∈ [0,1]
+boost   = β · max over t with df(t) ≥ MIN_TAG_DF of  w(t)·max(0,a_t)^CONVEXITY
 ```
 
 **Why a specificity-weighted max, not a weighted mean.** Two failure modes have to die at
@@ -138,8 +152,32 @@ over the whole tag set lets a crowd of neutral rare co-tags wash a loved niche t
 The max is immune by construction — the loved tag's contribution doesn't depend on what
 else happens to be stuffed into the page's `keywords`. Multiple loved topics on one item
 don't stack, but the strongest is already near the cap, which is the behaviour we want
-from a *nudge*. Vocabulary entry requires `df ≥ MIN_TAG_DF`, so `w ∈ [0,1]` naturally;
-unknown topics (`df = 0`) carry no signal and are skipped.
+from a *nudge*.
+
+**Why a support term (`conf`), and why the specificity ceiling is not the noise floor.**
+This is the fix for the "whichever article has the most tags wins" failure. Weighting by
+idf *alone*, with the ceiling anchored at `MIN_TAG_DF`, made **every** tag seen ≤3 times
+saturate at full weight — so a one-off keyword scraped off a single page outweighed the
+subject the user actually reads (measured: 13× more boost for a `df=3` keyword than for a
+topic on 20% of the feed). Since `boost` is a `max`, each extra keyword was another lottery
+ticket, and articles with more tags simply held more of them (measured: 3× boost from 1 tag
+→ 20 tags, and a +0.29 correlation between tag count and score). Two changes kill it:
+`conf(t)` treats an under-attested tag as noise rather than as maximally informative, and
+the `df ≥ MIN_TAG_DF` floor — the noise floor the README always documented and the
+hierarchy already enforced, which the scorer used to ignore — keeps sub-floor tags out of
+the boost entirely. Together `w` becomes an **inverted-U**: near zero for one-off keywords,
+peaking at genuinely attested niche topics, falling away again for broad roots. After the
+fix the same measurement gives a +0.05 tag-count correlation and a 412× gain separation
+between the real subject and incidental keywords.
+
+**Why `γ` applies to the affinity, not to the weighted product.** Squaring `w·a` crushed
+both terms at once and left the whole interest channel at ~1% of its nominal strength
+(popularity correlated with the final score at 1.000 — interest was effectively off).
+Applying the convexity to `a` alone keeps "a topic you *really* like counts
+disproportionately" while letting a well-learned interest actually move the wall.
+
+Unknown topics (`df = 0`) and sub-floor tags carry no boost signal and are skipped; the
+**gate** (§4) deliberately has no such floor, because hiding must work for any topic.
 
 **Why additive and bounded (`≤ β`).** Love should *nudge* ranking, not dominate it without
 limit. Adding a bounded term to `p` means a fully-loved niche item can out-rank a viral neutral
@@ -197,10 +235,20 @@ window would still show them. `GATE_HIDE_EPS` (default 0.1) turns "effectively h
 ## 5. Learning — slow for broad topics, non-linear toward the extremes
 
 ```
-g(t) = R0 / (R0 + df(t)/N)                    # breadth-confidence: niche → ~1, broad → ~0
-open   : a ← a + α · g(t) · (1 − a)           # approach +1
-dismiss: a ← a − ρ · g(t) · (a + 1)           # approach −1
+g(t)   = R0 / (R0 + df(t)/N)                  # breadth-confidence: niche → ~1, broad → ~0
+s      = k^(−CREDIT_SPLIT)                    # credit split across the item's k topics
+open   : a ← a + α · g(t) · s · (1 − a)       # approach +1
+dismiss: a ← a − ρ · g(t) · s · (a + 1)       # approach −1
 ```
+
+**Why the credit is split across the item's topics.** One interaction is evidence about
+*the item*, not independent evidence about each of its tags. Without a split, a single click
+on a page that emits a dozen keywords minted a dozen full-strength affinities (measured: 6
+clicks created 36 positive incidental keywords, 30 clicks created 228) — the raw material
+for the tag-count bias in §3. Scaling each step by `k^(−CREDIT_SPLIT)` (default `0.5`, i.e.
+`1/√k`) keeps a focused single-topic click strong while damping a keyword-stuffed one.
+Per-topic actions (the dropdown's "not interested in *this* topic") have `k = 1` and are
+unaffected.
 
 **Why scale by breadth — and by the breadth *fraction*, not the raw count.** It is unlikely a
 user means to retrain a topic that appears on half their feed from a single click, whereas one
@@ -258,12 +306,17 @@ testable rather than baked in:
 | `K_BOOST` | `ranking` | 2 | Reblog weight in `E` |
 | `BASELINE_WINDOW` | `ranking` | 50 | Ring-buffer capacity per outlet |
 | `SHRINKAGE_K` | `ranking` | 8 | Pooled-baseline weight (pseudo-samples) |
-| `SIGMA_MIN` | `ranking` | 0.3 | Variance floor (log-space) |
+| `SIGMA_MIN` | `ranking` | 0.5 | Variance floor (log-space) |
+| `W_ABS` | `ranking` | 0.5 | Absolute-popularity weight (relativity ↔ virality) |
 | `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
-| `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent |
+| `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent, applied to the affinity |
+| `SPECIFICITY_REF` | `ranking` | 0.02 | Corpus fraction that counts as fully specific |
+| `SPECIFICITY_EXP` | `ranking` | 2 | Steepness of the broad-topic (anti-takeover) damping |
+| `SUPPORT_K` | `ranking` | 10 | Support half-point — damps under-attested tags |
 | `GATE_HIDE_EPS` | `ranking` | 0.1 | Gate below this ⇒ item filtered out |
 | `CLICK_STEP` (α) | `learning` | 0.1 | Open step toward +1 |
 | `DISMISS_DECAY` (ρ) | `learning` | 0.6 | Dismiss step toward −1 |
+| `CREDIT_SPLIT` | `learning` | 0.5 | Splits an interaction's credit over its `k` topics (`k^-x`) |
 | `R0` | `learning` | 0.1 | Breadth-confidence half-point (`g = ½` at `df/N = R0`) |
 | Badge thresholds | `ui.tile` | — | 🔥 hot/warm cutoffs on the `p ∈ [0,1]` scale (§7) |
 
@@ -277,14 +330,29 @@ decide how far to nudge.
 **Lock the feel with tests.** The calibration and the hard guarantees are encoded, not
 folklore:
 
-- a **golden test** over a synthetic nominal-feed fixture asserting the ≈1-rank-per-click
-  feel, so retuning `α/ρ/β/R0` is an explicit, reviewed change;
-- **property tests** for the invariants: `score ∈ [0, 1+β]`; any `a_eff = −1` ⇒ the item is
-  filtered; raising any `a_t` never lowers an item's score (monotonicity); the gate is
-  unaffected by idf; `p` is continuous in the outlet's sample count (no shrinkage cliff).
+- **unit property/golden tests** (`scripts/scoring.test.mjs`) over hand-built inputs: the
+  ≈1-rank-per-click feel; `score ∈ [0, 1+β]`; any `a_eff = −1` ⇒ the item is filtered; raising
+  any `a_t` never lowers an item's score (monotonicity); the gate is unaffected by idf; `p` is
+  continuous in the outlet's sample count (no shrinkage cliff); the `W_ABS` blend (relativity at
+  0, absolute at 1, monotonic between);
+- **end-to-end invariants over artificial timelines** (`scripts/scoring.timeline.test.mjs`),
+  driving the real `Deduplicator → OutletBaselineStore → Ranker` and
+  `CooccurrenceStore → TopicHierarchy → TopicScorer` paths: popularity monotonic in engagement
+  within an outlet; the absolute-popularity floor (a viral post isn't buried, `W_ABS=0` inverts);
+  **neutral interest ⇒ score === popularity** (the bridge); love bounded by β and niche ≫ broad;
+  hide beats any popularity; and a learned root, once hidden, gates its subtree.
+- **close-to-use-case behavioural invariants** (`scripts/scoring.usecase.test.mjs`), driving the
+  real `InterestLearner` + scoring together — guarantees a user would phrase in plain language,
+  which must hold in every future version: a +20-boost neutral post always beats a once-clicked
+  root post; a few dismissals hide a rare niche (and its later viral post stays gone) while a
+  broad root resists them; one dismiss never hides but manual *Hide* does; hide beats a loved
+  co-topic; reading a niche a few times lifts it above an equal-popularity generic; one dismiss
+  dents a broad root far less than a niche. **If one of these fails, the scoring algorithm/knobs
+  are rediscussed — the invariant is not weakened.**
 
-The `npm run debug` CLI is the instrument for tuning against *real* feeds (dump ranked items,
-affinities, and baselines live); the fixture tests are what keep the tuned values honest.
+Both run under `npm test`. The `npm run debug` CLI is the instrument for tuning against *real*
+feeds (dump ranked items, affinities, and baselines live); these tests keep the tuned values
+honest.
 
 ---
 
@@ -311,8 +379,11 @@ user can act on.
 ## 8. Persistence & related mechanisms
 
 - **Affinity `a`, lock, and the learned topic tree** live in the **PROFILE** tier — portable,
-  exported/imported, synced across devices — because they are the user's personalization.
-  Stored-shape changes bump the tree's schema revision (stale data resets to neutral).
+  exported/imported — because they are the user's personalization. Stored-shape changes bump
+  the tree's schema revision (stale data resets to neutral). The tree is rebuilt from the
+  vocabulary on every recompute, so nodes that are **locked or non-neutral are carried over
+  even when they fall below `MIN_TAG_DF`** — otherwise an explicit *Hide* on a rare topic
+  would silently revert to neutral on the next refresh.
 - **Baseline ring buffers** (per outlet; pooled stats are derived, no separate store) and
   **tag `df`/co-occurrence counts** live in **CACHE**: they are reconstructible observations,
   not personalization. One accepted consequence: an exported profile carries affinities but

@@ -1,6 +1,7 @@
 node_modules/
 public/dist/
 build/
+dist-ext/
 *.log
 .DS_Store
 .debug-profile/

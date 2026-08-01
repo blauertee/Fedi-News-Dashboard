@@ -8,6 +8,8 @@ const log = createLogger("wall-cache");
 const KEY = "wallItems";
 /** Bump when the cached NewsItem shape changes (see AGENTS.md). */
 const REVISION = 1;
+const FETCH_TS_KEY = "lastFetchAt";
+const FETCH_TS_REVISION = 1;
 
 /**
  * Persists the rendered wall to the CACHE tier so the next open paints instantly
@@ -36,6 +38,18 @@ export class WallCacheStore {
 
   async clear(): Promise<void> {
     await this.storage.set("CACHE", KEY, [], REVISION);
+  }
+
+  /** When the feed was last fetched (ms epoch), or null if never. Lets a reload
+   *  paint the cached wall without re-hitting the API until the refresh interval
+   *  has actually elapsed. */
+  async loadLastFetch(): Promise<number | null> {
+    return (await this.storage.get<number>("CACHE", FETCH_TS_KEY, FETCH_TS_REVISION)) ?? null;
+  }
+
+  /** Record a completed feed fetch (defaults to now). */
+  async saveLastFetch(at = Date.now()): Promise<void> {
+    await this.storage.set("CACHE", FETCH_TS_KEY, at, FETCH_TS_REVISION);
   }
 
   private serialize<T>(fn: () => Promise<T>): Promise<T> {

@@ -106,6 +106,18 @@ export class TopicHierarchy {
       if (!parentNode.children.includes(child)) parentNode.children.push(child);
     }
 
+    // Carry over the user's non-neutral or locked topics even when they fall
+    // below the vocabulary floor. The tree is rebuilt from `vocab` alone, so
+    // without this an explicit *Hide* on a rare topic (or any learned affinity
+    // on one) would silently revert to neutral on the next recompute. They are
+    // kept as position-less leaves — data, not structure.
+    for (const [id, node] of Object.entries(existing)) {
+      if (tree[id]) continue;
+      if (node.locked || node.interest !== neutral) {
+        tree[id] = { ...node, parents: [], children: [], df: df[id] ?? node.df };
+      }
+    }
+
     await this.topics.setTree(tree);
     log.info("hierarchy recomputed", {
       vocab: vocab.length,
