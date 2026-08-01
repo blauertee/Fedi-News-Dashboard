@@ -2,7 +2,7 @@
    bar, centered, above the tiles; never grabs focus. */
 .reorder-banner {
   position: fixed;
-  top: 64px;
+  top: calc(64px + var(--sa-top)); /* clears the app bar, itself inset-shifted */
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;

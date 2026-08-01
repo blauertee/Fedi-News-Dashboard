@@ -30,7 +30,10 @@
     grid-template-columns: 1fr;
     max-width: none;
     gap: 10px;
-    padding: 12px;
+    /* Keeps the safe-area insets from base.css — restating `padding` here
+       would otherwise drop them, since this file is imported last. */
+    padding: 12px calc(12px + var(--sa-right)) calc(12px + var(--sa-bottom))
+      calc(12px + var(--sa-left));
   }
 
   /*
@@ -177,7 +180,11 @@
 
   /* --- App bar: keep title + all three actions on one line. --- */
   .app__bar {
-    padding: 8px 12px;
+    /* Safe-area insets carried over from base.css — this is the surface that
+       renders under the status bar / camera cutout on an edge-to-edge phone,
+       so dropping them here would make the actions untappable. */
+    padding: calc(8px + var(--sa-top)) calc(12px + var(--sa-right)) 8px
+      calc(12px + var(--sa-left));
     gap: 8px;
   }
 
@@ -200,7 +207,7 @@
 
   /* The banner's 64px offset is hard-coded to the desktop bar height. */
   .reorder-banner {
-    top: 56px;
+    top: calc(56px + var(--sa-top));
     flex-wrap: wrap;
     gap: 10px;
   }
@@ -251,7 +258,9 @@
  */
 @media (max-width: 380px) {
   .app__bar {
-    padding: 8px 10px;
+    /* Safe-area insets carried over again — see the 768px tier. */
+    padding: calc(8px + var(--sa-top)) calc(10px + var(--sa-right)) 8px
+      calc(10px + var(--sa-left));
     gap: 6px;
   }
 

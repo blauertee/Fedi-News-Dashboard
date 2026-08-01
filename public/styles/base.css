@@ -11,6 +11,25 @@
   --gap: 16px;
   --tile-aspect: 4 / 3;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /*
+   * Safe-area insets, for anything pinned to a viewport edge.
+   *
+   * Android 15+ forces edge-to-edge for apps targeting SDK 35+ (we target 36),
+   * so the WebView is laid out *under* the status and navigation bars. `env()`
+   * alone does not solve it there: Capacitor's SystemBars plugin deliberately
+   * zeroes the native insets before Chromium sees them, then injects the true
+   * values as `--safe-area-inset-*` on <html> (its `insetsHandling: "css"`
+   * default, pinned in capacitor.config.ts). So read the injected variable
+   * first, fall back to `env()` for browsers with a notch, then to zero.
+   *
+   * Every one resolves to 0px off Android, so these can be applied
+   * unconditionally — no media query, no target-specific stylesheet.
+   */
+  --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
 *,
