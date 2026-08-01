@@ -29,28 +29,32 @@ src/                        TypeScript only — compiled to native ES modules
     StatsUpdater.ts         Re-fetches existing tiles' statuses, re-scores their stats
     WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
     RefreshScheduler.ts     Periodic background-refresh driver (interval + guards)
-  platform/                 The two seams (the only target-specific code)
+  platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
+    native/                 Capacitor (Android) surface
+      capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
+    open/                   Leaving the app (the v1 reader)
+      Opener.ts             New tab (web) vs Chrome Custom Tab (Android)
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
       FetchNetBackend.ts    Dev page + extension (plain fetch)
-      CapacitorNetBackend.ts  Android (native HTTP) — stub
+      CapacitorNetBackend.ts  Android (CapacitorHttp — native stack, no CORS)
       ConcurrencyPool.ts    Bounded in-flight pool
       NetFacade.ts          Pool + auth injection + defaults (one entry point)
     storage/                Storage facade (tiers SECRET / PROFILE / CACHE)
       StorageBackend.ts     Interface + Tier
-      IdbKv.ts              Shared IndexedDB key/value store (dev + extension CACHE)
+      IdbKv.ts              Shared IndexedDB key/value store (dev + extension + Android)
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
       ExtensionBackend.ts   Extension: storage.local (SECRET) / IndexedDB (PROFILE + CACHE)
-      AndroidBackend.ts     Android (Keystore) — stub
+      AndroidBackend.ts     Android: Preferences (SECRET) / IndexedDB (PROFILE + CACHE)
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
       keys.ts               Storage keys + revisions shared across layers
   ext/                      Extension background entry (bundled separately)
     background.ts           SW/event page: opens the dashboard tab (alarms later)
   auth/
     Pkce.ts                 PKCE verifier/challenge
-    AuthFlow.ts             OAuth redirect seam: web redirect vs launchWebAuthFlow
+    AuthFlow.ts             OAuth redirect seam: web redirect / launchWebAuthFlow / Custom Tab
     OAuthClient.ts          Per-instance OAuth (register, authorize, exchange)
   mastodon/
     MastodonApi.ts          Thin client over the Mastodon endpoints used

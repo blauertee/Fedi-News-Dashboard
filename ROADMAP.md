@@ -125,7 +125,21 @@ _Storage seam_
 
 - [x] Behavioral signals → learned topic scores: opening a tile reinforces its topics, a hover **"Not interested"** control devalues a topic (whole-tile or one specific) and can **block an outlet by domain** (`InterestLearner` + `BlockedOutletStore`). _(dwell-time signals still later)_
 - [x] Gentle reconciliation: the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
-- [ ] Android via Capacitor — `CapacitorNetBackend` (native HTTP, no CORS), deep-link / Custom-Tab OAuth, Keystore-backed tier S
+- [x] Android via Capacitor — the same web bundle in a WebView, shipped as an APK.
+      Four backends behind the existing seams, chosen in `Bootstrap` by `isNative()`:
+  - [x] `CapacitorNetBackend` over `CapacitorHttp` (native HTTP, no CORS); synthesizes
+        `ok`, lower-cases headers, keeps `Range` and the timeouts working
+  - [x] `AndroidBackend` — tier S in `Preferences` (app-private; it can enumerate its
+        keys, which `wipeSession`/`exportProfile` need), P and C in IndexedDB via the
+        shared `IdbKv`
+  - [x] `CapacitorAuthFlow` — Custom-Tab authorize + custom-scheme deep-link return,
+        including the cold-start launch URL; PKCE unchanged. Widened
+        `AuthFlow.codeFromReturn()` to a promise for it
+  - [x] `Opener` seam — `window.open`/`target="_blank"` would navigate the WebView
+        away and destroy the wall; on Android a tile opens a Custom Tab instead
+  - [x] `make apk` / `make apk-release` from the committed `android/` project, folded
+        into the default `make` and skipped with a notice when no Android SDK is present
+  - [ ] Release AAB + Play Store submission (icons, privacy policy, signing key)
 
 ## Personalized scoring & interest learning — _implemented; design in [docs/SCORING.md](docs/SCORING.md)_
 

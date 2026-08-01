@@ -5,16 +5,21 @@ import { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageBackend } from "../platform/storage/StorageBackend.js";
 import { DevIndexedDBBackend } from "../platform/storage/DevIndexedDBBackend.js";
 import { ExtensionBackend } from "../platform/storage/ExtensionBackend.js";
+import { AndroidBackend } from "../platform/storage/AndroidBackend.js";
 import { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { isExtension } from "../platform/ext/webext.js";
+import { isNative } from "../platform/native/capacitor.js";
 import type { AuthFlow } from "../auth/AuthFlow.js";
-import { WebRedirectAuthFlow, ExtensionAuthFlow } from "../auth/AuthFlow.js";
+import { WebRedirectAuthFlow, ExtensionAuthFlow, CapacitorAuthFlow } from "../auth/AuthFlow.js";
+import type { Opener } from "../platform/open/Opener.js";
+import { WebOpener, CapacitorBrowserOpener } from "../platform/open/Opener.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
   net: NetFacade;
   storage: StorageFacade;
   authFlow: AuthFlow;
+  opener: Opener;
 }
 
 /**
@@ -31,22 +36,33 @@ export function bootstrapPlatform(): Platform {
     concurrency: discovery.concurrency,
     userAgent: app.userAgent,
   });
-  return { net, storage, authFlow: selectAuthFlow() };
+  return { net, storage, authFlow: selectAuthFlow(), opener: selectOpener() };
 }
+
+// Every selector tests `isNative()` first: the Android WebView is neither a
+// plain page nor an extension, and `isExtension()` would not catch it.
 
 function selectNetBackend(): NetBackend {
   // Android WebView needs the native bridge; dev page + extension share fetch.
-  const isNative = typeof (globalThis as Record<string, unknown>)["Capacitor"] !== "undefined";
-  return isNative ? new CapacitorNetBackend() : new FetchNetBackend();
+  return isNative() ? new CapacitorNetBackend() : new FetchNetBackend();
 }
 
 function selectStorageBackend(): StorageBackend {
-  // Extension: isolated storage.local/sync + IndexedDB. Dev page: page-origin
-  // IndexedDB (zero isolation, dev-only). (Android/Capacitor: Phase 3.)
+  // Android: Preferences (SECRET) + IndexedDB. Extension: isolated
+  // storage.local + IndexedDB. Dev page: page-origin IndexedDB (zero isolation,
+  // dev-only).
+  if (isNative()) return new AndroidBackend();
   return isExtension() ? new ExtensionBackend() : new DevIndexedDBBackend();
 }
 
 function selectAuthFlow(): AuthFlow {
-  // Extension: identity.launchWebAuthFlow popup. Dev page: full-page redirect.
+  // Android: Custom Tab + deep link. Extension: identity.launchWebAuthFlow
+  // popup. Dev page: full-page redirect.
+  if (isNative()) return new CapacitorAuthFlow();
   return isExtension() ? new ExtensionAuthFlow() : new WebRedirectAuthFlow();
+}
+
+function selectOpener(): Opener {
+  // Android: a Custom Tab over the app. Everywhere else: a new browser tab.
+  return isNative() ? new CapacitorBrowserOpener() : new WebOpener();
 }

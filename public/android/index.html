@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fedi News</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="app__bar">
+        <h1 class="app__title">Fedi News</h1>
+        <div class="app__actions">
+          <button id="discover-btn" class="btn">Discover</button>
+          <button id="interests-btn" class="btn">Interests</button>
+          <button id="settings-btn" class="btn">Settings</button>
+        </div>
+      </header>
+      <main id="tile-wall" class="tile-wall" aria-label="News tiles"></main>
+    </div>
+
+    <!-- One esbuild-bundled classic script, like the extension page: the WebView
+         serves from https://localhost, so config.json and lang/*.json are
+         fetched at runtime rather than inlined. Capacitor's native bridge
+         injects `window.Capacitor` before this runs — see
+         src/platform/native/capacitor.ts. -->
+    <script src="./app.js"></script>
+  </body>
+</html>

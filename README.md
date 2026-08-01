@@ -26,8 +26,9 @@ so the same app runs as:
    layer swapped to real extension APIs, from one source tree across Chrome, Firefox,
    Edge, and other Chromium browsers.
 
-An **Android build via Capacitor** is deliberately kept reachable as a later target
-(see *Mobile (Android)*, below), not current scope.
+An **Android build via Capacitor** wraps that same bundle in a WebView and ships an
+APK (see *Mobile (Android)*, below); it is a packaging step plus four backend
+implementations, not a fork.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
 > design maps onto the directory structure.
@@ -245,10 +246,16 @@ interface NetBackend { request(req: NetRequest): Promise<NetResponse>; }
   WebView's `fetch` is CORS-blocked, so requests go through `CapacitorHttp.request()`
   (native stack, no CORS). Adapt its `{ data, status, headers, url }` onto
   `NetResponse`; `Range` rides as a request header (native honors it, but returns the
-  full body if the server ignores it).
+  full body if the server ignores it). It also synthesizes `ok` from `status`,
+  lower-cases the native header keys, and re-serializes an already-parsed JSON body
+  so `text()`/`json()` behave exactly as on the fetch backend.
 
-Selected once at boot by feature-detection (`Capacitor.isNativePlatform()` → native,
-else fetch).
+Selected once at boot by feature-detection (`isNative()` in
+[`platform/native/capacitor.ts`](src/platform/native/capacitor.ts), which asks
+`Capacitor.isNativePlatform()` → native, else fetch). The existence of the
+`Capacitor` global is **not** enough on its own: Capacitor injects it on its web
+target too. The global `CapacitorHttp` fetch/XHR patch stays disabled — it would
+shadow `fetch` underneath the facade instead of plugging into it.
 
 **The facade earns its keep by centralizing what the rest of the doc needs:**
 
@@ -299,23 +306,29 @@ onto the build targets:
   `unlimitedStorage`). `storage.sync` is deliberately **not** used: its hard caps
   (100 KB total, 8 KB/item, unaffected by `unlimitedStorage`) can't hold the
   learned topic tree — profile portability is via export/import instead.
-- **`AndroidBackend` — on the horizon.** Same interface; `SECRET` → OS Keystore
-  secure storage, `PROFILE`/`CACHE` → IndexedDB/Preferences. Not built yet, but the
-  facade already admits it with no app changes (see *Mobile (Android)*, below).
+- **`AndroidBackend` — Capacitor.** Same interface, same split as the extension:
+  `SECRET` → `Preferences` (app-private SharedPreferences), `PROFILE`/`CACHE` →
+  IndexedDB, which works unchanged in the WebView (so both IDB tiers reuse `IdbKv`
+  verbatim). Preferences rather than a Keystore-backed plugin, for the same reason
+  the extension uses `storage.local`: under the Android sandbox the store is already
+  unreachable by anything but this app, and *that* isolation is the protection.
+  It is also the practical choice — `wipeSession`/`exportProfile` need `list()`, and
+  most secure-storage plugins cannot enumerate their keys, which would force a
+  companion key index just to make logout work. `Preferences.keys()` enumerates.
 
 What each tier holds, and where it routes:
 
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
-| **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | Keystore |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | IndexedDB | Preferences |
+| **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
 the API wants an `Authorization: Bearer` header, and the secure `HttpOnly` variant is
 unreadable by the JS that must send it — so safety comes from an *isolated* store:
-page-unreachable in the plugin, Keystore-backed on Android, explicitly unsafe on the
-dev page. Keep instance + client creds + scopes beside it; logout calls
+page-unreachable in the plugin, app-private under the Android sandbox, explicitly
+unsafe on the dev page. Keep instance + client creds + scopes beside it; logout calls
 `/oauth/revoke`.
 
 **Profile (tier P) is the portable bit** — the user's interest scores and knobs.
@@ -546,12 +559,22 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
   outlet, topic chip, popularity indicator, and a ▶ marker for video.
+- **Mobile: one tile per row, as a compact row.** At **≤768px** the grid collapses to
+  a single column and each tile re-lays out over the same DOM as a Google-News-style
+  row — headline left, small square thumbnail right, outlet and topic chips beneath —
+  so a phone screen holds ~4 stories instead of 1.5. The badges stack down the
+  thumbnail's right edge, the ▶ marker centres, and "Not interested" becomes a bar
+  across the thumbnail's bottom. Purely a layout change; it lives in
+  [`public/styles/responsive.css`](public/styles/responsive.css), imported last so its
+  overrides win on source order, and above 768px rendering is unchanged.
 - **Dismissing backfills, never shifts.** When a visible tile is dismissed (or an
   outlet blocked), the **best reserve item (rank 21) flips into that exact slot**;
   every other tile stays put. If the reserve is empty the freed slot becomes an
   empty placeholder — the slot is never structurally removed, so nothing repositions.
-- **Interest feedback (hover-only).** On hover a tile reveals a **"Not
-  interested"** split-button. Its main part **devalues every topic** on the tile;
+- **Interest feedback (hover, or always on touch).** On hover a tile reveals a **"Not
+  interested"** split-button — on a touchscreen (`hover: none`) it stays visible
+  instead, since there is no hover to reveal it with, and the sticky `:hover` scale
+  is dropped there for the same reason. Its main part **devalues every topic** on the tile;
   the **▾ caret** opens a dropdown to devalue **one specific topic** or to **block
   the outlet entirely (by domain)**. Blocked domains live in a new PROFILE-tier
   [`BlockedOutletStore`](src/app/BlockedOutletStore.ts) and are filtered out of
@@ -695,13 +718,65 @@ privacy policy + per-permission justification); Firefox review is usually faster
 
 ---
 
-## Mobile (Android) — later, but keep the route open
+## Mobile (Android)
 
-**Not in scope now.** A native Android build via **Capacitor** (wrap the same web
-bundle in a WebView, ship an APK/AAB) is a plausible later target. It's only "easy
-later" if nothing built now hard-codes a browser-only assumption that would force a
-rewrite. So this section isn't a task — it's a set of **guardrails to respect while
-implementing everything else**:
+**Built.** `make apk` produces an installable APK: Capacitor wraps the same web
+bundle in a WebView, and four backends behind the existing seams make it a real
+client rather than a hosted web page. The guardrails below were the point — because
+they were respected, the port was those four backends plus a packaging step, not a
+rewrite. They still bind all future work.
+
+### Building it
+
+```bash
+make android      # web assets only -> dist-android/www
+make apk          # debug APK       -> build/fedi-news-debug.apk
+make apk-release  # release APK, signed if a keystore is configured
+adb install -r build/fedi-news-debug.apk
+```
+
+`make android` needs nothing but Node. **The Gradle step needs a JDK and an Android
+SDK** (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) — so `apk` *skips itself with a notice
+and still succeeds* when neither is present, which is why plain `make` keeps working
+on a Node-only machine.
+
+The `android/` project is **committed**, because two files in it are hand-edited: the
+deep-link `<intent-filter>` in `app/src/main/AndroidManifest.xml`, and the version +
+optional signing wiring in `app/build.gradle`. Everything generated (`build/`,
+`.gradle/`, `local.properties`, the copied web assets) is gitignored. Release signing
+is opt-in via `android/keystore.properties` or the `ANDROID_KEYSTORE*` environment
+variables; with neither, `assembleRelease` still succeeds and emits an unsigned APK.
+Signing material never enters the repo.
+
+### What the target adds
+
+- **Network** → `CapacitorNetBackend` over `CapacitorHttp` (see
+  [Network facade](#network--transport-facade)).
+- **Storage** → `AndroidBackend`: `Preferences` for tier S, IndexedDB for P and C
+  (see [storage](#client-side-storage)).
+- **OAuth** → `CapacitorAuthFlow`: the authorize page opens in a **Chrome Custom Tab**
+  (never the app's own WebView, which would tear the app down and which instances
+  rightly distrust), the instance redirects to the app's custom scheme
+  (`auth.androidRedirectUri` in `config.json`, which must match the manifest's
+  intent-filter byte for byte), and the `?code` returns through `appUrlOpen` — or
+  through the launch URL when the deep link cold-started the app. PKCE stays on, and
+  `server.androidScheme` **must** be `https`: `crypto.subtle` is only available on a
+  secure origin, and without it the S256 challenge cannot be derived.
+- **Opening articles** → an `Opener` seam. `window.open` / `target="_blank"` inside a
+  WebView either does nothing or navigates the app away, destroying the wall, so the
+  tile click and the "view post" link both route through `Opener` — a new tab on the
+  web, a Custom Tab on Android.
+
+The web bundle imports **no** `@capacitor/*` package: like `webext.ts` does for
+`chrome.*`, [`platform/native/capacitor.ts`](src/platform/native/capacitor.ts) reads
+the bridge lazily off `globalThis`. The dev page has no bundler and resolves bare
+specifiers through an import map listing only `tslog`, so a static Capacitor import
+anywhere reachable from `main.ts` would break it. The packages are still real
+dependencies — Capacitor discovers plugins from `package.json` and Gradle compiles
+them from `node_modules` — they are simply never imported by the JS. Don't "clean
+them up".
+
+### The guardrails (still binding)
 
 - **Never call third-party `fetch()` directly from app code.** Always go through the
   network/capability facade. Android's WebView enforces CORS just like a web page, so
@@ -732,17 +807,17 @@ implementing everything else**:
 Net: respect the capability-layer and storage-facade boundaries everywhere, and the
 Android target stays a few backend implementations away — not a rewrite.
 
-**Build target (the end goal).** One `make` emits *both* the browser extension and
-the Android APK/AAB from a single source tree — the same raw code that, with browser
-security lowered, runs directly as a static page. That static page stays the everyday
-development and functionality-checking surface while coding; the extension and Android
-builds are just packaging steps over identical logic.
+**Build target.** One `make` emits the browser extension *and* the Android APK from a
+single source tree — the same raw code that, with browser security lowered, runs
+directly as a static page. That static page stays the everyday development and
+functionality-checking surface while coding; the extension and Android builds are just
+packaging steps over identical logic.
 
 ---
 
 ## Running it
 
-Two ways, same app:
+Three ways, same app:
 
 - **Dev server (live edit):** `npm run dev` — `tsc --watch` plus a static server
   on `http://localhost:8080`. This is the everyday surface; ES modules and the
@@ -759,6 +834,11 @@ Two ways, same app:
   > full OAuth round-trip, `http://localhost` is friendlier than `file://`
   > (instances want a real redirect origin); `file://` is ideal for working on
   > the UI and pipeline offline.
+
+- **Android app:** `make apk` → `build/fedi-news-debug.apk`, then
+  `adb install -r build/fedi-news-debug.apk`. Unlike the two above, this one has no
+  CORS caveat at all — the native HTTP bridge isn't subject to it. Needs a JDK and an
+  Android SDK; see [Mobile (Android)](#mobile-android).
 
 ### Debugging with real data
 

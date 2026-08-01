@@ -13,6 +13,12 @@ import { topicLabel } from "../topics/TagNormalizer.js";
 export interface TileActions {
   /** Tile opened (clicked) — positive interest reinforcement. */
   onOpen(item: NewsItem): void;
+  /**
+   * Send a URL out of the app (the article, or the originating post). Routed
+   * through the `Opener` seam rather than `window.open`, because on Android a
+   * WebView navigation would tear the running app down; there it is a Custom Tab.
+   */
+  onOpenExternal(url: string): void;
   /** "Not interested" on the whole tile — devalue all its topics + remove it. */
   onNotInterested(item: NewsItem): void;
   /** "Not interested" in one specific topic from the dropdown. */
@@ -97,9 +103,13 @@ export class Tile {
       ${postLink}`;
 
     // Opening the post must not also trigger the tile's article-open handler.
-    this.element
-      .querySelector(".tile__post")
-      ?.addEventListener("click", (e) => e.stopPropagation());
+    // `preventDefault` because the anchor's own `target="_blank"` would bypass
+    // the opener seam — which on Android means navigating the app away.
+    this.element.querySelector(".tile__post")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (postUrl) this.actions.onOpenExternal(postUrl);
+    });
 
     this.wireNotInterested();
     this.wireInterestReset();

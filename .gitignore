@@ -2,6 +2,20 @@ node_modules/
 public/dist/
 build/
 dist-ext/
+dist-android/
+
+# The android/ project scaffold IS committed — the manifest's deep-link
+# intent-filter and the version/signing wiring in app/build.gradle are
+# hand-edited. Its generated output (build/, .gradle/, local.properties, the
+# copied web assets) is excluded by Capacitor's own android/.gitignore; only
+# these two are ours:
+android/version.properties
+
+# Signing material never enters the repo (android/.gitignore has these
+# commented out by default).
+*.keystore
+*.jks
+keystore.properties
 *.log
 .DS_Store
 .debug-profile/
