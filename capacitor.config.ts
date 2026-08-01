@@ -26,6 +26,17 @@ const config: CapacitorConfig = {
       // stays the single, visible place cross-origin access is granted.
       enabled: false,
     },
+
+    SystemBars: {
+      // Already the default, pinned because the CSS now depends on it. Android
+      // 15+ forces edge-to-edge at targetSdk 35+, and this plugin zeroes the
+      // native insets before Chromium sees them — so `env(safe-area-inset-*)`
+      // is always 0px here and the real values arrive only as the injected
+      // `--safe-area-inset-*` custom properties that `--sa-*` in base.css
+      // reads. Setting this to "disable" would silently push the app bar back
+      // under the status bar and make its buttons untappable.
+      insetsHandling: "css",
+    },
   },
 };
 

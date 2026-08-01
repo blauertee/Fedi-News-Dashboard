@@ -13,7 +13,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gap);
-  padding: 12px 20px;
+  /* Top inset keeps the title and buttons clear of the status bar / camera
+     cutout under edge-to-edge; padding rather than margin so the translucent
+     blurred background still fills the strip behind the status bar. */
+  padding: calc(12px + var(--sa-top)) calc(20px + var(--sa-right)) 12px
+    calc(20px + var(--sa-left));
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--surface-2);

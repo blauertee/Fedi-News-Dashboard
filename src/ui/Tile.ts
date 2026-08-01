@@ -190,7 +190,13 @@ export class Tile {
     return btn;
   }
 
-  /** Anchor the floating menu to the caret, clamped into the viewport. */
+  /**
+   * Anchor the floating menu to the caret, clamped into the *safe* viewport.
+   *
+   * Under edge-to-edge (Android 15+) `innerWidth`/`innerHeight` include the
+   * strips behind the system bars, so clamping to them alone can park the menu
+   * under the status or navigation bar, where taps never reach it.
+   */
   private positionMenu(): void {
     if (!this.menu) return;
     const caret = this.element.querySelector<HTMLElement>(".tile__ni-caret");
@@ -198,9 +204,14 @@ export class Tile {
     const rect = caret.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: h } = this.menu;
     const margin = 8;
-    const left = Math.max(margin, Math.min(rect.right - w, window.innerWidth - w - margin));
+    const safe = safeAreaInsets();
+    const minX = margin + safe.left;
+    const maxX = window.innerWidth - safe.right - w - margin;
+    const minY = margin + safe.top;
+    const maxY = window.innerHeight - safe.bottom - margin;
+    const left = Math.max(minX, Math.min(rect.right - w, maxX));
     let top = rect.bottom + 4;
-    if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - 4);
+    if (top + h > maxY) top = Math.max(minY, rect.top - h - 4);
     this.menu.style.left = `${left}px`;
     this.menu.style.top = `${top}px`;
   }
@@ -215,6 +226,23 @@ export class Tile {
     window.removeEventListener("scroll", this.onReflow, true);
     window.removeEventListener("resize", this.onReflow);
   }
+}
+
+/**
+ * The safe-area insets in CSS pixels, for positioning a `fixed` element that CSS
+ * can't place on its own. Reads the same `--sa-*` tokens `base.css` defines, so
+ * the Capacitor-injected values and the `env()` browser fallback are resolved in
+ * exactly one place. All zero off an edge-to-edge device.
+ */
+function safeAreaInsets(): { top: number; right: number; bottom: number; left: number } {
+  const styles = getComputedStyle(document.documentElement);
+  const px = (name: string): number => parseFloat(styles.getPropertyValue(name)) || 0;
+  return {
+    top: px("--sa-top"),
+    right: px("--sa-right"),
+    bottom: px("--sa-bottom"),
+    left: px("--sa-left"),
+  };
 }
 
 /**

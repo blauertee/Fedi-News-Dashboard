@@ -6,6 +6,10 @@
   color: var(--text);
   padding: 0;
   width: min(420px, 90vw);
+  /* A centred dialog taller than the safe box would run under the status and
+     navigation bars, putting its controls out of reach. */
+  max-height: calc(100dvh - var(--sa-top) - var(--sa-bottom) - 32px);
+  overflow-y: auto;
 }
 
 .settings-dialog::backdrop {

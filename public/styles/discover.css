@@ -3,7 +3,10 @@
   position: fixed;
   inset: 0 0 0 auto;
   width: min(420px, 100%);
-  padding: 20px;
+  /* Full-height fixed panel: inset on every edge so its content clears the
+     status bar at the top and the gesture navigation bar at the bottom. */
+  padding: calc(20px + var(--sa-top)) calc(20px + var(--sa-right))
+    calc(20px + var(--sa-bottom)) calc(20px + var(--sa-left));
   background: var(--surface);
   border-left: 1px solid var(--surface-2);
   overflow-y: auto;
