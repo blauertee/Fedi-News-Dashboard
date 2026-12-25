@@ -20,3 +20,10 @@ keystore.properties
 .DS_Store
 .debug-profile/
 .debug-session.json
+
+# Firefox signing (scripts/sign-firefox.mjs, docs/INSTALL-FIREFOX.md): the AMO
+# API credentials, web-ext's default output folder, and the signed .xpi files
+# + source archives (keep those somewhere safe yourself).
+.env.amo
+web-ext-artifacts/
+dist-ext/signed/

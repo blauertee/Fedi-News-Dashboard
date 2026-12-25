@@ -1,0 +1,5 @@
+{
+  "_about": "Every version of the Firefox extension sent to Mozilla for signing (scripts/sign-firefox.mjs appends to this; commit it after each run). Mozilla accepts each version number only once, so the script refuses to submit a version that is not higher than every one listed here. status: signed = the signed .xpi was downloaded; submitted = uploaded but held for manual review (download it later from the AMO developer hub).",
+  "addonId": "fedi-news-dashboard@blauertee.github.io",
+  "versions": []
+}

@@ -1,0 +1,10 @@
+{
+  "name": "fedi-news-dashboard-web-ext",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mozilla's web-ext, pinned for `make ext-lint` / `make ext-sign` only. Kept out of the app's own package.json so `npm ci` for building the app (and the AMO reviewers' rebuild) never installs it. Installed on demand by the Makefile.",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "web-ext": "10.10.0"
+  }
+}

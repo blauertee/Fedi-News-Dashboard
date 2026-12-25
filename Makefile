@@ -4,6 +4,8 @@
 #   make app        # just the self-contained build/index.html (open from disk)
 #   make extension  # just the unpacked extensions (dist-ext/chrome, dist-ext/firefox)
 #   make ext-zip    # just the per-browser extension zips (needs the `zip` CLI)
+#   make ext-lint   # Mozilla's add-on linter (web-ext lint) on the Firefox build
+#   make ext-sign   # get the Firefox build signed by Mozilla (docs/INSTALL-FIREFOX.md)
 #   make android    # just the Android web assets (dist-android/www)
 #   make apk        # debug APK -> build/fedi-news-debug.apk (needs an Android SDK)
 #   make apk-release# release APK, signed if a keystore is configured
@@ -31,6 +33,7 @@ SOURCES := $(shell find src -name '*.ts') \
            $(wildcard public/styles/*.css) \
            public/index.html \
            public/config.json \
+           public/icons/icon.svg \
            $(wildcard public/lang/*.json) \
            scripts/build-standalone.mjs
 
@@ -47,7 +50,7 @@ APK_RELEASE := build/fedi-news-release.apk
 ANDROID_SDK := $(or $(ANDROID_HOME),$(ANDROID_SDK_ROOT))
 
 .PHONY: all app check clean extension ext ext-chrome ext-firefox ext-zip \
-        android android-sync apk apk-release
+        ext-lint ext-sign android android-sync apk apk-release
 
 # Default: build every distributable — the standalone HTML, the per-browser
 # extension zips, and the Android APK (skipped when there's no Android SDK).
@@ -84,6 +87,27 @@ ext-zip: extension
 	cd $(EXT_DIR)/chrome  && zip -qr ../chrome.zip  . && cd - >/dev/null
 	cd $(EXT_DIR)/firefox && zip -qr ../firefox.zip . && cd - >/dev/null
 	@echo "wrote $(EXT_DIR)/chrome.zip and $(EXT_DIR)/firefox.zip"
+
+# Mozilla's web-ext, pinned with its own lockfile in tools/web-ext so the app's
+# `npm ci` (and the AMO reviewers' rebuild) never pulls it in. Installed on
+# first use only.
+WEBEXT_DIR := tools/web-ext
+WEBEXT     := $(WEBEXT_DIR)/node_modules/.bin/web-ext
+
+$(WEBEXT): $(WEBEXT_DIR)/package.json $(WEBEXT_DIR)/package-lock.json
+	$(NPM) ci --prefix $(WEBEXT_DIR) --no-audit --no-fund
+	@touch $@
+
+# The linter AMO runs on every upload. Fails on errors; the remaining warnings
+# are innerHTML templates whose values are all escaped (docs/INSTALL-FIREFOX.md).
+ext-lint: ext-firefox $(WEBEXT)
+	$(WEBEXT) lint --source-dir $(EXT_DIR)/firefox
+
+# Build, lint, archive the source, check it rebuilds identically, and submit
+# to Mozilla for unlisted signing. Needs .env.amo (or WEB_EXT_API_KEY/SECRET);
+# pass options through SIGN_ARGS, e.g. SIGN_ARGS=--dry-run.
+ext-sign: $(STAMP) $(WEBEXT)
+	$(NODE) scripts/sign-firefox.mjs $(SIGN_ARGS)
 
 # Android (Capacitor). `make android` bundles the web assets into
 # dist-android/www; `make apk` wraps them in the committed android/ project and
@@ -124,7 +148,9 @@ apk-release: android-sync
 check: $(STAMP)
 	$(NPM) run typecheck
 
-# Removes build output only — never the committed android/ project itself.
+# Removes build output only — never the committed android/ project itself, and
+# never dist-ext/signed (Mozilla-signed .xpi files can't be rebuilt locally).
 clean:
-	rm -rf build $(EXT_DIR) $(AWWW_DIR) \
+	rm -rf build $(AWWW_DIR) \
 	       $(ANDROID_DIR)/build $(ANDROID_DIR)/app/build $(ANDROID_DIR)/.gradle
+	@if [ -d $(EXT_DIR) ]; then find $(EXT_DIR) -mindepth 1 -maxdepth 1 ! -name signed -exec rm -rf {} +; fi
