@@ -39,6 +39,14 @@ deletes everything.
   picked), your lists (only when Settings is opened), and the current
   favourite/boost counts of posts on your wall. On sign-out it asks the server
   to revoke the token.
+- **When.** Only when a refresh is due (by default every 10 minutes at most)
+  — while a news tab is open, and in **Firefox** also in the background while
+  the browser is open, so a new tab shows fresh news straight away. The
+  background refresh makes exactly the same requests a tab would, never while
+  you are away from the computer (15 minutes without input, or the screen
+  locked) or offline, and can be switched off in Settings ("Keep news up to
+  date in the background"). The Chrome/Edge extension has no background
+  refresh.
 - Your server sees what it sees for any Mastodon app: your account, your IP
   address, when you refresh, and that you use this app (its registered name,
   and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Nothing the extension sends adds to
@@ -95,6 +103,8 @@ runs is in the package Mozilla reviewed.
 | Access your data for all websites (`<all_urls>`) | To read the linked news pages (titles, pictures, summaries), which can be on any site. Without it stories still appear, just without those details — a notice offers to allow it again. It is never used to read or change the pages you visit. |
 | `storage`, `unlimitedStorage` | To keep your sign-in, interests and the saved wall on your device. |
 | `identity` | To show your server's sign-in page in a window and receive its answer. |
+| `alarms` (Firefox) | To wake the background refresh when the next refresh is due, instead of keeping it running. |
+| `idle` (Firefox) | To skip the background refresh while you're away from the computer or the screen is locked. Only "active / away / locked" is read, nothing else. |
 | New tab page, home page | So the dashboard is what you see when you open a new tab or press Home. Firefox asks you to keep or undo this. |
 
 ## The data-collection label Firefox shows at install

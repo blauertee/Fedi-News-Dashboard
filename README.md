@@ -618,8 +618,8 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   network. A tab that missed the broadcast (frozen, discarded) sees the newer
   timestamp when it becomes visible and merges from the wall cache instead —
   never re-adding tiles it dismissed. The lock and message
-  ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are what a future extension
-  background refresher will use too.
+  ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are shared with the Firefox
+  extension's background refresher (below).
 - **Each tick is two steps sharing one request budget**
   (`refresh.statsUpdater.requestBudget`, default 40 API requests; timeline pages
   are capped separately by `pipeline.timelineSource.maxPages`):
@@ -677,11 +677,36 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   the wall when the Settings dialog closes (old items and both cursors belong to
   the old feed; other tabs follow the rebuild); the first-paint threshold and
   reconcile interval apply live, the refresh interval restarts the scheduler.
-- **Extension-ready.** `FeedRefresher`, `StatsUpdater`, and `WallCacheStore` are
-  **DOM-free**, so a future browser-extension background worker can keep the feed
-  warm on a `chrome.alarms` schedule — taking the same refresh lock and posting
-  the same broadcast — and every open tab paints instantly from cache — same data
-  path, only the scheduler differs.
+- **Fresh without an open tab (Firefox extension).** The extension's background
+  (an MV3 event page) keeps the wall warm so the *next* new tab is already
+  current: [`BackgroundRefresher`](src/app/BackgroundRefresher.ts) wakes on one
+  `alarms` alarm set for exactly when a refresh falls due (the shared timestamp +
+  the interval; a 30-min repeat as fallback), on browser start
+  (`runtime.onStartup`, after `refresh.background.startupDelayMinutes`) and when
+  the user comes back to the machine (`idle` → active). It runs **the same cycle a
+  tab runs** ([`runRefreshCycle`](src/app/RefreshCycle.ts)) on a view-less
+  [`HeadlessWall`](src/app/HeadlessWall.ts) built from the wall cache, under the
+  same lock (taken with `ifAvailable` — a tab refreshing, loading older or
+  rebuilding wins) and the same deadline, writing wall → cursor → timestamp and
+  posting the same broadcast, so open tabs merge it and a new tab paints it with
+  no request of its own. The rules ([`BackgroundPolicy`](src/app/BackgroundPolicy.ts),
+  pinned by `scripts/background.test.mjs`): only when due — never more often than
+  `refresh.background.minIntervalMs` (10 min) whatever the interval setting, and
+  not at all with the interval at 0 or the *"Keep news up to date in the
+  background"* switch (Settings, default on) off; not while signed out, offline,
+  idle for `idleThresholdSeconds` (15 min) or with the screen locked. Failures are
+  quiet — no notifications: a doubling back-off from `retryBaseMs` up to
+  `retryMaxMs` (never before a 429's reset), and after a rejected sign-in (401)
+  the background stays silent until a refresh succeeds again; the next tab's
+  status bar reports whatever is wrong. An event page is suspended after ~30 s
+  without extension events or API calls (fetches don't count), so a run in flight
+  makes a no-op API call every `keepAliveMs`. Battery saver isn't detectable in
+  Firefox extensions (no Battery API), so it isn't considered.
+  **Chrome/Edge have no background refresh**: their MV3 service worker has no
+  `DOMParser` for the enricher, and an offscreen document can't reach
+  `chrome.storage` (where the sign-in lives) — see
+  [`src/ext/background.ts`](src/ext/background.ts). There the dashboard tab
+  refreshes itself when due, as before.
 
 ---
 
@@ -849,9 +874,10 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
 
 **MV3 specifics the facades don't cover:**
 
-- **No DOM in the Chrome service worker** → parse fetched article HTML in an
-  **offscreen document** (Chrome) or an extension page; Firefox MV3 Event Pages keep
-  DOM access and don't need it. Service workers also lose in-memory state on idle, so
+- **No DOM in the Chrome service worker** → article HTML is parsed in the
+  dashboard page; the background refresh runs only in Firefox, whose MV3 event page
+  keeps DOM access (an offscreen document would be Chrome's route — not taken, see
+  [Continuous updates](#continuous-updates-background-refresh)). Service workers also lose in-memory state on idle, so
   anything that must survive goes through the storage facade, never module globals.
 - **Manifest differs per browser:**
   ```jsonc

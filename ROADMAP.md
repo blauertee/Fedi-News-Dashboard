@@ -130,12 +130,19 @@ _Storage seam_
       the learned topic tree; portability is via profile export/import
 - [x] OAuth via `identity.launchWebAuthFlow` behind an injectable `AuthFlow` capability
       (`ExtensionAuthFlow`); per-instance `client_secret` in isolated `storage.local`
-- [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) — _not needed yet: the
-      dashboard runs the pipeline in-page with `DOMParser`; only required if enrichment moves to the SW_
-- [ ] Background `chrome.alarms` refresh writing the wall cache — the cross-context protocol is ready
-      (take `REFRESH_LOCK`, write wall + timestamp, post `WALL_CHANNEL`; see `app/RefreshProtocol.ts`),
-      the background itself is still a minimal tab-opener; optional cross-device profile sync of a **compact subset** (knobs +
-      blocked-outlet domains only, never the tree) via `storage.sync`; optional WebCrypto token-at-rest
+- [x] Background refresh writing the wall cache — **Firefox** (MV3 event page with DOM): one `alarms`
+      alarm at the exact due time + `runtime.onStartup` warm-up + back-from-idle check; the tab's own
+      cycle (`app/RefreshCycle.ts`) on a `HeadlessWall`, under `REFRESH_LOCK` (`ifAvailable`) and the
+      task deadline, writing wall + cursor + timestamp and posting `WALL_CHANNEL`; quiet back-off,
+      401 parking, idle/locked/offline skips, keep-alive API calls during a run; Settings switch
+      "Keep news up to date in the background" (default on); `alarms` + `idle` permissions (no
+      install warning). Node suite `scripts/background.test.mjs`, real-Firefox check
+      `scripts/dev/verify-bg-firefox.mjs`
+- [ ] Chrome/Edge background refresh — _deliberately not done_: the service worker has no `DOMParser`
+      and an offscreen document can't use `chrome.storage` (the SECRET tier), so it would need a
+      storage proxy over messaging + the `offscreen` permission; the tab refreshes itself when due
+- [ ] Optional cross-device profile sync of a **compact subset** (knobs + blocked-outlet domains only,
+      never the tree) via `storage.sync`; optional WebCrypto token-at-rest
 - [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
       Reader View — best-effort; new-tab stays the fallback
 - [x] Firefox, installable for real: Mozilla **unlisted** signing via `make ext-sign`
