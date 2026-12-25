@@ -37,6 +37,9 @@ import { getStrings, getLocale, format } from "../lang/Strings.js";
 import { AUTO_LOCALE, browserLanguages, resolveLocale, type LocaleChoice } from "../lang/locale.js";
 import type { LanguagePickerState } from "../ui/languagePicker.js";
 import { LocaleStore } from "./LocaleStore.js";
+import { DiscoverController } from "./DiscoverController.js";
+import { DiscoverFlags } from "./DiscoverFlags.js";
+import { SourceSeeder } from "./SourceSeeder.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -84,6 +87,8 @@ export class App {
   /** The inline video player (one per page, outside the tile wall). */
   private player?: VideoPlayerDialog;
   private interestsDialog?: InterestsDialog;
+  /** Discover (find + follow news sources); its panel is built on first open. */
+  private discover?: DiscoverController;
   private instance = "";
   /** A "Load older" run is in flight in this tab. */
   private loadingOlder = false;
@@ -279,6 +284,7 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     this.installSettings(() => api.lists());
     this.installInterests();
+    this.installDiscover(api);
 
     this.refresher = new FeedRefresher(this.platform, this.settings, this.topicStore, instance);
     this.statsUpdater = new StatsUpdater(this.platform, this.topicStore, instance);
@@ -334,10 +340,7 @@ export class App {
       onLoadOlder: () => void this.loadOlder(),
       onOpenSettings: () => this.openSettings("coverage"),
       onOpenInterests: () => void this.interestsDialog?.open(),
-      // The instance's explore page lists trending news links and the accounts
-      // sharing them — the place to find outlets to follow (Discover comes later).
-      onFindAccounts: () =>
-        this.platform.opener.open(`https://${instance}${getConfig().app.findAccountsPath}`),
+      onFindAccounts: () => this.discover?.open(),
       onUnblockAll: () => void this.unblockAll(),
       emptyContext: () => ({
         hours: Math.round(this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS),
@@ -362,7 +365,8 @@ export class App {
     // refresh lock so two tabs opened together don't both do it. Stale tiles
     // are pruned only once a refresh brings fresher content.
     dashboard.setDismissed(await this.dismissed.load());
-    if (await this.seedFromCache()) {
+    const warm = await this.seedFromCache();
+    if (warm) {
       status.setUpdatedAt(this.syncedAt || null);
       dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
     } else if (!(await this.coldLoad())) {
@@ -370,6 +374,7 @@ export class App {
     }
 
     this.wallReady = true;
+    void this.maybeOpenDiscover(!warm);
     await this.startScheduler();
   }
 
@@ -401,10 +406,88 @@ export class App {
     return age >= 0 && age < interval;
   }
 
+  /** Wire Discover: the header button and the empty state's "Find news accounts". */
+  private installDiscover(api: MastodonApi): void {
+    const discover = new DiscoverController({
+      platform: this.platform,
+      api,
+      instance: this.instance,
+      settings: this.settings,
+      canFollow: () => this.auth.canFollow(),
+      onAllowFollowing: () => void this.allowFollowing(),
+      onFollowed: (ids) => void this.seedFromFollowed(api, ids),
+    });
+    this.discover = discover;
+    this.root.querySelector<HTMLButtonElement>("#discover-btn")?.addEventListener("click", () => discover.open());
+  }
+
+  /**
+   * Open Discover by itself when it helps: right after the "Allow following"
+   * sign-in, or once per sign-in when the first load (no cache) found no news —
+   * an account that follows no outlets yet. A warm start (the new-tab page)
+   * never opens it, so it adds no requests there.
+   */
+  private async maybeOpenDiscover(coldStart: boolean): Promise<void> {
+    const flags = new DiscoverFlags(this.platform.storage);
+    if (await flags.takeResume()) {
+      this.discover?.open();
+      return;
+    }
+    if (!coldStart || !getConfig().ui.discover.firstRunAutoOpen) return;
+    if ((this.dashboard?.currentItems.length ?? 0) > 0) return;
+    if (await flags.takeFirstRun()) this.discover?.open();
+  }
+
+  /**
+   * "Allow following": sign in again on the same instance asking for the
+   * configured scopes (the app is re-registered if its old registration was
+   * read-only). The profile, settings and wall stay; Discover reopens after.
+   */
+  private async allowFollowing(): Promise<void> {
+    const flags = new DiscoverFlags(this.platform.storage);
+    await flags.setResume();
+    // Refused or closed: Discover is still open here, a later tab needn't open it.
+    if (!(await this.signInAgain())) await flags.takeResume();
+  }
+
+  /**
+   * Fill the wall from newly followed accounts' recent posts (their older posts
+   * never reach the home timeline). Under the refresh lock and the task
+   * deadline, like a refresh; the new tiles are saved and posted to the other
+   * tabs as an append (`older` merges by `appendItems` there, which is exactly
+   * this).
+   */
+  private async seedFromFollowed(api: MastodonApi, ids: string[]): Promise<void> {
+    const dashboard = this.dashboard;
+    const refresher = this.refresher;
+    if (!dashboard || !refresher || ids.length === 0) return;
+    this.status?.setRefreshing();
+    try {
+      await this.platform.locks.run(REFRESH_LOCK, () =>
+        withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
+          // Another tab or the background may have refreshed while we waited:
+          // saving our wall without its stories would lose them (as in `loadOlder`).
+          await this.syncFromCache();
+          const items = await new SourceSeeder(api, refresher).seed(ids, dashboard.knownUrls());
+          throwIfAborted(signal);
+          if (items.length === 0) return;
+          dashboard.appendItems(items);
+          await this.wallCache.save(dashboard.currentItems);
+          this.wallChannel.post({ type: "older", items });
+        }),
+      );
+      this.status?.finish(null);
+    } catch (err) {
+      log.warn("seeding the wall from new sources failed", err);
+      this.status?.finish(toAppError(err));
+    }
+  }
+
   /** Retry a failed first load; once it works, the scheduler takes over. */
   private async retryColdLoad(): Promise<void> {
     if (await this.coldLoad()) {
       this.wallReady = true;
+      void this.maybeOpenDiscover(true);
       await this.startScheduler();
     }
   }
@@ -541,18 +624,22 @@ export class App {
     await this.scheduler.refreshNow();
   }
 
-  /** "Sign in again" (rejected token): re-run OAuth for the same instance. */
-  private async signInAgain(): Promise<void> {
+  /**
+   * "Sign in again" (rejected token, or a new permission): re-run OAuth for the
+   * same instance. True if it worked — the page is reloading then.
+   */
+  private async signInAgain(): Promise<boolean> {
     try {
       const url = await this.auth.beginLogin(this.instance, this.authFlow.redirectUri());
       const answer = await this.authFlow.authorize(url);
-      if (answer) {
-        await this.auth.completeLogin(answer, this.authFlow.redirectUri());
-        location.reload();
-      }
+      if (!answer) return false;
+      await this.auth.completeLogin(answer, this.authFlow.redirectUri());
+      location.reload();
+      return true;
     } catch (err) {
       log.error("sign-in again failed", err);
       this.status?.finish(toAppError(err));
+      return false;
     }
   }
 

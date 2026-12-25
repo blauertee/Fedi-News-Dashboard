@@ -17,7 +17,7 @@ public/                     Static assets served as-is (the dev surface)
     tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules, wall states + footer
     notification.css        The update pill ("3 new stories ↑")
     video.css               The inline video player dialog
-    discover.css            Discover slide-in panel
+    discover.css            Discover side sheet (full screen on phones)
   dist/                     tsc output (git-ignored)
 
 src/                        TypeScript only — compiled to native ES modules
@@ -43,6 +43,9 @@ src/                        TypeScript only — compiled to native ES modules
     BackgroundRefresher.ts  Background wake-up: decide, then run the cycle under lock + deadline
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
     PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks)
+    DiscoverController.ts   Discover glue: panel <-> discovery + following; built on first open
+    DiscoverFlags.ts        CACHE flags: Discover auto-opened once / reopen after "Allow following"
+    SourceSeeder.ts         Fill the wall from newly followed accounts' recent posts (budgeted)
   platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
@@ -85,7 +88,9 @@ src/                        TypeScript only — compiled to native ES modules
     AuthFlow.ts             OAuth redirect seam: web redirect / launchWebAuthFlow / Custom Tab
     OAuthClient.ts          Per-instance OAuth (register, authorize, exchange)
   mastodon/
-    MastodonApi.ts          Thin client over the Mastodon endpoints used
+    MastodonApi.ts          Thin client over the Mastodon endpoints used (timeline, lists, follow, search…)
+    accounts.ts             Full account / relationship shapes + mappers (shared with home-server lookups)
+    acct.ts                 Fediverse addresses: parse (@u@d, URLs), qualify, compare
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
@@ -94,6 +99,7 @@ src/                        TypeScript only — compiled to native ES modules
     OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
+      StatusListSource.ts   1'. Statuses fetched elsewhere (a new source's posts) through the same path
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
@@ -106,11 +112,14 @@ src/                        TypeScript only — compiled to native ES modules
     TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
     TopicScorer.ts          Specificity-weighted boost + tree-aware hide gate
     InterestLearner.ts      Learn affinity from opens/dismissals (df-scaled)
-  discovery/                Source discovery (Discover button)
-    WikidataClient.ts       SPARQL -> news domains
-    RelMeSweeper.ts         rel="me" homepage sweep
-    SourceDiscovery.ts      Orchestrates discover, streams outlets
-    FollowService.ts        Follow first, then add to list
+  discovery/                Source discovery (Discover button) — see README "Source discovery"
+    types.ts                OutletCandidate / DiscoveredOutlet + the CandidateProvider interface
+    WikidataClient.ts       Provider: SPARQL -> outlets with a Mastodon address (P4033), per language
+    DirectoryProvider.ts    Provider: profile directories of publisher-run servers (ard.social, …)
+    ProfileLookup.ts        Anonymous lookup on each account's home server (+ WebFinger), cached
+    SourceDiscovery.ts      Providers -> merge by address -> profiles; streams outlets (async generator)
+    FollowService.ts        Resolve on the user's server, follow/unfollow, then add to list; who's followed
+    TtlCache.ts             CACHE-tier values / maps with TTL and negative TTL
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
@@ -130,7 +139,7 @@ src/                        TypeScript only — compiled to native ES modules
     HostAccessBanner.ts     Extension: "allow access to websites again" notice + button
     dom.ts                  el(): build small DOM pieces without innerHTML
     statusText.ts           Error kind → message + action; "Updated X minutes ago"
-    DiscoverPanel.ts        Discover UI
+    DiscoverPanel.ts        Discover side sheet: filters, search, streamed rows, Follow / Follow all
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
@@ -162,11 +171,17 @@ scripts/
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
-  dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-profile browser checks;
+  discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
+  fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
+  dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-i18n / verify-profile
+                            browser checks (all through cdp.mjs's muted launcher);
                             verify-video (player, filter, every provider; dev page + Chrome ext);
+                            verify-discover.mjs: the Discover panel against a stubbed network;
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
-                            video-wall.mjs: the seeded wall of real videos both use
+                            video-wall.mjs: the seeded wall of real videos both use;
+                            discover-live.mjs: read-only live run of Wikidata + home-server lookups;
+                            wikidata-classes.mjs: regenerate `discovery.wikidata.classes`
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
 release/firefox-versions.json  Every version sent to Mozilla (each number is accepted once)

@@ -151,7 +151,7 @@ export interface Strings {
     emptyLoadOlder: string;
     /** Action: open Settings (time window / feed source). */
     emptySettings: string;
-    /** Action: open the instance's explore page to find news accounts. */
+    /** Action: open Discover to find news sources to follow. */
     emptyFollow: string;
     /** Empty state — every story is hidden by the user's own choices. */
     emptyHiddenTitle: string;
@@ -291,6 +291,94 @@ export interface Strings {
     errorNothingUsable: string;
     errorRead: string;
     errorWrite: string;
+  };
+  /** ui/DiscoverPanel.ts — finding and following news sources. */
+  discover: {
+    title: string;
+    intro: string;
+    close: string;
+    languageLabel: string;
+    countryLabel: string;
+    countryAll: string;
+    categoryLabel: string;
+    categoryAll: string;
+    /** Outlet types (`DiscoverCategory` in config). */
+    category: {
+      publicBroadcaster: string;
+      broadcast: string;
+      press: string;
+      online: string;
+      agency: string;
+    };
+    searchLabel: string;
+    searchPlaceholder: string;
+    /** Status while the candidate list is fetched. */
+    loadingSources: string;
+    /** `{done}` `{total}` — account checks while results stream in. */
+    checking: string;
+    /** `{count}` — sources in the list (no filter active). */
+    shown: Plural;
+    /** `{count}` of `{total}` — sources matching the filters. */
+    shownFiltered: Plural;
+    noResults: string;
+    noSources: string;
+    loadFailed: string;
+    /** Wikidata asked us to wait (HTTP 429). `{time}` */
+    loadBusy: string;
+    retry: string;
+    partial: string;
+    /** `{count}` */
+    followers: Plural;
+    /** `{ago}` — a relative time ("2 days ago"). */
+    lastPost: string;
+    lastPostToday: string;
+    inactive: string;
+    /** `{acct}` */
+    moved: string;
+    verified: string;
+    /** `{domain}` */
+    verifiedTitle: string;
+    follow: string;
+    /** `{name}` — the Follow button's accessible name. */
+    followName: string;
+    following: string;
+    requested: string;
+    unfollowTitle: string;
+    working: string;
+    /** `{count}` — follow every matching, not yet followed, active source (capped). */
+    followAll: Plural;
+    /** `{count}` */
+    followAllConfirm: Plural;
+    confirmYes: string;
+    confirmNo: string;
+    /** `{done}` `{total}` */
+    followingProgress: string;
+    /** `{count}` — after following; the wall is being filled. */
+    followedSummary: Plural;
+    /** `{instance}` `{time}` */
+    rateLimited: string;
+    /** `{name}` — following or unfollowing failed */
+    followFailed: string;
+    /** `{acct}` */
+    notFound: string;
+    permissionTitle: string;
+    /** `{instance}` */
+    permissionText: string;
+    permissionButton: string;
+    /** `{title}` — the list the wall reads (list mode). */
+    listNote: string;
+    /** `{title}` */
+    listCreate: string;
+    listCreateHint: string;
+    /** Title of the list Discover creates. */
+    newListTitle: string;
+    addTitle: string;
+    addLabel: string;
+    addPlaceholder: string;
+    addButton: string;
+    addInvalid: string;
+    sourceNote: string;
+    sourceLink: string;
   };
   /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
   hostAccess: {

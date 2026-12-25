@@ -1,14 +1,13 @@
 {
   "app": {
-    "userAgent": "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)",
-    "findAccountsPath": "/explore/links"
+    "userAgent": "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)"
   },
   "extension": {
     "hostOrigins": ["<all_urls>"],
     "embedReferer": "https://github.com/blauertee/fedi-news-dashboard"
   },
   "auth": {
-    "scopes": "read read:statuses read:accounts read:follows",
+    "scopes": "read write:follows write:lists",
     "appName": "Fedi News Dashboard",
     "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
     "androidRedirectUri": "de.jakobheinrich.fedinews://oauth",
@@ -219,11 +218,106 @@
     "REFRESH_INTERVAL_MIN_MS": 60000
   },
   "discovery": {
-    "concurrency": 25,
-    "perRequestTimeoutMs": 7000,
-    "rangeBytes": 102400,
-    "negativeCacheTtlMs": 604800000,
-    "wikidataEndpoint": "https://query.wikidata.org/sparql"
+    "wikidata": {
+      "endpoint": "https://query.wikidata.org/sparql",
+      "timeoutMs": 45000,
+      "cacheTtlMs": 604800000,
+      "maxCandidates": 600,
+      "logoWidthPx": 96,
+      "sourceUrl": "https://www.wikidata.org/wiki/Property:P4033",
+      "languages": {
+        "de": { "language": "Q188", "countries": { "DE": "Q183", "AT": "Q40", "CH": "Q39", "LI": "Q347", "LU": "Q32" } },
+        "en": { "language": "Q1860", "countries": { "US": "Q30", "GB": "Q145", "CA": "Q16", "AU": "Q408", "NZ": "Q664", "IE": "Q27" } },
+        "fr": { "language": "Q150", "countries": { "FR": "Q142", "BE": "Q31", "CH": "Q39", "LU": "Q32", "MC": "Q235" } },
+        "es": { "language": "Q1321", "countries": { "ES": "Q29", "MX": "Q96", "AR": "Q414", "CO": "Q739", "CL": "Q298" } },
+        "it": { "language": "Q652", "countries": { "IT": "Q38", "CH": "Q39", "SM": "Q238" } },
+        "nl": { "language": "Q7411", "countries": { "NL": "Q55", "BE": "Q31", "SR": "Q730" } }
+      },
+      "classes": {
+        "Q41298": "press",
+        "Q11032": "press",
+        "Q1153191": "online",
+        "Q14350": "broadcast",
+        "Q1002697": "press",
+        "Q17232649": "online",
+        "Q847906": "press",
+        "Q1110794": "press",
+        "Q685935": "press",
+        "Q1616075": "broadcast",
+        "Q72398691": "online",
+        "Q1193236": "online",
+        "Q1791899": "press",
+        "Q264238": "press",
+        "Q1179112": "broadcast",
+        "Q15265344": "broadcast",
+        "Q192283": "agency",
+        "Q141255096": "online",
+        "Q2961812": "broadcast",
+        "Q2305295": "press",
+        "Q184973": "broadcast",
+        "Q1802587": "publicBroadcaster",
+        "Q2586014": "press",
+        "Q1254874": "broadcast",
+        "Q3402519": "press",
+        "Q26398": "publicBroadcaster",
+        "Q1868552": "press",
+        "Q1911105": "press",
+        "Q1061197": "broadcast",
+        "Q1126006": "publicBroadcaster",
+        "Q1368848": "press",
+        "Q1824338": "press",
+        "Q5276122": "press",
+        "Q1404635": "press",
+        "Q1226505": "press",
+        "Q124801317": "broadcast",
+        "Q1868541": "broadcast",
+        "Q561068": "broadcast",
+        "Q15292273": "press",
+        "Q15206730": "press",
+        "Q442927": "press",
+        "Q11780435": "press",
+        "Q119400": "broadcast",
+        "Q126368951": "publicBroadcaster",
+        "Q1684600": "press",
+        "Q12340140": "press",
+        "Q106651372": "press",
+        "Q1416653": "press",
+        "Q9397629": "press",
+        "Q61851987": "press",
+        "Q141255352": "online",
+        "Q12016800": "press"
+      }
+    },
+    "publisherInstances": [
+      { "host": "ard.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster" },
+      { "host": "zdf.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster" },
+      { "host": "social.heise.de", "languages": ["de"], "countries": ["DE"], "category": "press" }
+    ],
+    "directory": {
+      "pageLimit": 80,
+      "timeoutMs": 10000,
+      "cacheTtlMs": 86400000
+    },
+    "profiles": {
+      "timeoutMs": 8000,
+      "cacheTtlMs": 86400000,
+      "negativeCacheTtlMs": 21600000,
+      "maxEntries": 2000
+    },
+    "inactiveAfterDays": 90,
+    "resolveCacheTtlMs": 604800000,
+    "following": {
+      "pageLimit": 80,
+      "maxPages": 10
+    },
+    "follow": {
+      "maxBatch": 20
+    },
+    "seed": {
+      "maxAccounts": 20,
+      "statusesPerAccount": 20,
+      "requestBudget": 25
+    }
   },
   "ui": {
     "tile": {
@@ -268,6 +362,11 @@
     },
     "statusBar": {
       "tickMs": 30000
+    },
+    "discover": {
+      "descriptionMaxChars": 160,
+      "avatarPx": 48,
+      "firstRunAutoOpen": true
     }
   },
   "i18n": {

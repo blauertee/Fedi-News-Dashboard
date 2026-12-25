@@ -159,7 +159,7 @@ function launchChrome(bin, url, headless) {
     "--remote-allow-origins=*",
     "--disable-dev-shm-usage",
     noSandbox ? "--no-sandbox" : "",
-    headless ? "--headless=new" : "",
+    ...(headless ? ["--headless=new", "--mute-audio"] : []), // unseen, so unheard too
     url,
   ].filter(Boolean);
   info(`launching ${headless ? "headless " : ""}chromium`);

@@ -122,7 +122,7 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
   const mnPort = await freePort();
   const bidiPort = await freePort();
   // Silent: a headless Firefox plays sound on the machine's speakers otherwise.
-  const all = { "marionette.port": mnPort, "media.volume_scale": "0.0", ...prefs };
+  const all = { ...prefs, "marionette.port": mnPort, "media.volume_scale": "0.0" };
   writeFileSync(
     join(profile, "user.js"),
     Object.entries(all)
@@ -155,6 +155,7 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
   );
   // Never leave a test browser behind, whatever happens to this script.
   process.once("exit", () => ff.exitCode === null && ff.kill("SIGKILL"));
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
   let stderr = "";
   ff.stderr.on("data", (d) => (stderr += d));
   const exited = new Promise((r) => ff.once("exit", r));

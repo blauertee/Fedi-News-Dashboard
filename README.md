@@ -73,7 +73,7 @@ owns it**, so opening the file reads as a map of the codebase:
   "ranking":   { "K_BOOST": 2, "BASELINE_WINDOW": 50, "SHRINKAGE_K": 8, "BETA": 1, "CONVEXITY": 2, "GATE_HIDE_EPS": 0.1 },
   "pipeline":  { "metadataEnricher": { "fetchTimeoutMs": 8000, "mentionCap": 5 } },
   "ui":        { "tile": { "hotThreshold": 0.75, "warmThreshold": 0.6 } },
-  "discovery": { "concurrency": 25, "wikidataEndpoint": "https://query.wikidata.org/sparql" }
+  "discovery": { "wikidata": { "endpoint": "https://query.wikidata.org/sparql", "cacheTtlMs": 604800000 }, "follow": { "maxBatch": 20 } }
 }
 ```
 
@@ -121,12 +121,15 @@ There is no global "Fediverse login" — auth is per **instance**:
 1. Ask the user for their instance domain (a handle like `@me@mastodon.social` or a
    profile address works too — the domain is taken out of it).
 2. `POST /api/v1/apps` on that instance → `client_id` / `client_secret` (dynamic
-   registration; reused for further attempts for `auth.registrationReuseMs` only, since
-   an old one may be gone on the server or lack a scope).
+   registration; reused for further attempts for `auth.registrationReuseMs` only, and
+   only for the scopes and redirect address it was made with — an old one may be gone
+   on the server, and a server refuses scopes the app wasn't registered for).
 3. OAuth2 Authorization Code flow with a random **`state`** (checked on return) and
    **PKCE** where supported.
-4. Exchange code → access token. Scopes: `read` (`read:statuses`, `read:accounts`,
-   `read:follows`).
+4. Exchange code → access token. Scopes (`auth.scopes`): `read`, plus
+   `write:follows` and `write:lists` so [Discover](#source-discovery) can follow
+   outlets and file them into a list. The granted scopes are stored with the token;
+   older read-only sessions get an "Allow following" sign-in, profile kept.
 5. Persist token + instance + client creds (see [Client-side storage](#client-side-storage)).
 
 **When it goes wrong, say so plainly.** Failures at the net / auth / API boundary
@@ -165,92 +168,115 @@ resolving the remote object) so "articles boosted by actors" are included.
 
 ## Source discovery
 
-A **Discover** button bootstraps the user's sources with no hand-maintained list.
-Flow:
+The wall is only as good as the accounts it reads. **Discover** (the header button,
+the empty wall's *"Find news accounts to follow"*, and — once per sign-in — by itself
+when the first load finds no news) fills an empty account with news outlets in a few
+clicks, with no hand-maintained list in the code.
 
-1. **Pick language(s).** A multi-select drives which Wikidata language items the
-   query filters on.
-2. **Pull news domains from Wikidata.** One SPARQL query to the public endpoint
-   returns every newspaper / news agency / online outlet that has an official
-   website and matches the chosen language(s).
+1. **Pick the outlets' language** (defaults to the UI language; `de`, `en`, `fr`,
+   `es`, `it`, `nl` in `discovery.wikidata.languages`), then optionally a country,
+   an outlet type (public broadcasters, radio & TV, newspapers & magazines, online
+   news, news agencies — only types present are offered) and a search over name,
+   address and description.
+2. **Candidates come from two providers** (`discovery/CandidateProvider`; both
+   run in parallel, one failing doesn't sink the other):
+   - **Wikidata** ([`WikidataClient`](src/discovery/WikidataClient.ts)): many news
+     organisations' items carry a **Mastodon address** (P4033) — community-maintained,
+     with references. One SPARQL query per language returns every item that has an
+     address, is of a news-media class (P31 in `discovery.wikidata.classes`) and is in
+     that language (P407) or — stating none, as broadcasters often don't — from one
+     of its countries (P17), with label, description, website (P856), logo (P154) and
+     its sitelink count. The query starts from the ~11k items with an address
+     (`hint:optimizer "None"`); starting from "everything in Germany" times out.
+   - **Publisher-run servers** ([`DirectoryProvider`](src/discovery/DirectoryProvider.ts)):
+     ARD's `ard.social`, ZDF's `zdf.social`, heise's `social.heise.de`
+     (`discovery.publisherInstances`) — every local account there is the
+     publisher's own, so the server's public profile directory
+     (`/api/v1/directory?local=true`) is a list of official accounts. This is how
+     **tagesschau** is found: its address sits on a Wikidata item with no language or
+     country. Which servers count is a fact about who runs them, not a ranking.
+3. **Each account is checked on its own server** ([`ProfileLookup`](src/discovery/ProfileLookup.ts)):
+   an anonymous `GET /api/v1/accounts/lookup` on the account's home server gives
+   followers, the last post day, moved/suspended flags and the profile links the
+   server **verified** (Mastodon's own rel="me" check — shown as *"Website confirmed"*
+   when one points at the outlet's Wikidata website). WebFinger finds the real
+   server when the address's domain only delegates. Asking the home servers (spread
+   over many hosts, through the scrape pool) instead of the user's server keeps
+   Discover from spending the user's API rate limit (300 requests / 5 min) on a list
+   of hundreds. Suspended accounts are dropped; **moved** ones show where they went
+   (Follow follows the new address); no post for `discovery.inactiveAfterDays` (90)
+   marks one **inactive** (dimmed, left out of "Follow all"). Results **stream** into
+   the panel as they arrive (an async generator; status *"Checking the accounts… 40
+   of 153"*).
+4. **Order: most followers first**, then notability (Wikidata sitelinks), then name.
+   No outlet is ranked by hand; the panel names its sources (*"Sources from
+   Wikidata, the free knowledge base, and from servers run by the publishers
+   themselves"*, with a link). An outlet that's missing needs a better Wikidata item
+   (a Mastodon address and a news class) — or the *"Follow any account"* field, which
+   takes any address or profile URL.
+5. **Follow / Unfollow, one click, optimistic** ([`FollowService`](src/discovery/FollowService.ts)):
+   the address is resolved on the user's server (`/api/v2/search?resolve=true`,
+   falling back to `/api/v1/accounts/lookup`; cached), then
+   `POST /api/v1/accounts/:id/follow`. Whom the user already follows is read once per
+   panel (`/api/v1/accounts/:id/following`, at most `discovery.following.maxPages`
+   pages), so those rows say *"Following"* without a request each. **"Follow all
+   shown (N)"** follows the filtered, not yet followed, active rows — at most
+   `discovery.follow.maxBatch` (20) per click, after an inline confirmation, one after
+   another with progress; a 429 stops it and says when it can continue.
+6. **Lists: follow first, then add.** In list mode the followed account is also added
+   to the wall's list (`POST /api/v1/lists/:id/accounts` — Mastodon only lists
+   accounts you follow, so the order matters; a locked account's pending request
+   isn't listed). Otherwise the panel offers to put new sources in their own list
+   (*"News"*, created once), which Settings can then show alone.
+7. **The wall fills at once** ([`SourceSeeder`](src/app/SourceSeeder.ts)): following
+   doesn't bring an account's earlier posts into the home timeline, and the refresh
+   only asks for statuses newer than its cursor. So when the panel closes (or a
+   "Follow all" ends) the newly followed accounts' recent posts
+   (`/api/v1/accounts/:id/statuses`, no replies, at most `discovery.seed.maxAccounts`
+   accounts and `discovery.seed.requestBudget` requests) run through the normal
+   pipeline under the refresh lock and are appended to the wall (and posted to the
+   other tabs).
 
-   Endpoint: `https://query.wikidata.org/sparql?format=json&query=…` (GET,
-   URL-encoded query). WDQS expects a descriptive `User-Agent` and enforces a
-   ~60 s query timeout, so keep the query lean.
+**Permission.** Following needs the `write:follows` and `write:lists` scopes on top
+of `read`; new sign-ins ask for them. A session from before Discover has a read-only
+token: the panel says so up front (*"One more step: allow following"*) and a Follow
+click points at the button, which signs in again on the same instance — the profile,
+settings and wall stay, and Discover reopens afterwards. The app is registered again
+because a server refuses scopes the registration didn't name (the cached
+registration now remembers its scopes). A 403 from a follow (a server granting less)
+shows the same prompt.
 
-   ```sparql
-   SELECT DISTINCT ?outlet ?outletLabel ?website WHERE {
-     VALUES ?type { wd:Q11032 wd:Q192283 wd:Q1153191 }  # newspaper, news agency, online newspaper
-     VALUES ?lang { wd:Q188 }                           # selected language(s): de=Q188, en=Q1860, fr=Q150 …
-     ?outlet wdt:P31/wdt:P279* ?type ;                  # P31/P279* also catches subclasses
-             wdt:P407 ?lang ;                           # language of work or name
-             wdt:P856 ?website .                        # official website
-     SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
-   }
-   ```
-   (Swap/add the `?lang` QIDs from the picker; extract the registrable domain from
-   `?website`.)
+**Cost.** Wikidata: one query per language and label language, ~1–20 s on the public
+endpoint (it is often busy; a 429 says when to retry), cached
+`discovery.wikidata.cacheTtlMs` (7 days). Publisher directories: one request per
+server, cached a day. Profile lookups: one anonymous request per account to its home
+server (~150 for German, ~160 for English), cached a day (definite misses 6 h). The
+user's server: one request for the own account, a page or two of follows, then two
+per follow (resolve + follow, +1 for a list) and one per new account when seeding.
+Measured 2026-12-25: German 153 candidates, first row after ~2 s, all checked in ~8 s;
+English 160 candidates, all checked in ~18 s.
 
-3. **Filter by `rel="me"`.** Fetch each domain's homepage and keep only those that
-   expose a fediverse verification link. Per Mastodon's rules the link sits in the
-   raw HTML (not behind JS, not in an iframe, within the first 1 MB), so scan
-   `<link rel="me">` / `<a rel="me">` and also harvest any `fediverse:creator` meta.
-   (Cross-origin fetch ⇒ extension `host_permissions`; the dev profile covers
-   Phase 1.)
-4. **Resolve account + follower count.** For each verified handle, fetch the account
-   from its home instance (webfinger → account, or the instance's public account
-   API) to read `followers_count`.
-5. **Show + order.** Target order is **followers descending**, but results stream
-   into the list **in arrival order** as each resolves (effectively random under
-   concurrency); the list re-sorts to followers-desc as counts land (or once the run
-   finishes). The user ticks which outlets to follow.
-6. **Add = follow (+ list).** Confirming a ticked outlet **follows the account via
-   the fediverse API** (`POST /api/v1/accounts/:id/follow`). If the dashboard is
-   currently running in **list mode** (revolving around a specific list rather than
-   the home timeline), the account is then also added to that list
-   (`POST /api/v1/lists/:list_id/accounts`). Order matters: Mastodon only lets you
-   add accounts you already follow to a list, so **follow first, then add to list**.
+**Why not a homepage `rel="me"` sweep (the original plan).** It would have meant
+fetching hundreds to thousands of outlet homepages (0.2–2 MB each, some refusing
+bots) to find links that are mostly not there. A spot check of 18 major German and
+English homepages found a `rel="me"` link on three (tagesschau, ZDF, ProPublica) —
+all already covered by Wikidata or a publisher directory; Zeit and the Guardian
+answered 403. The account's own server already performs that verification and
+reports it (`verified_at` on profile fields), which Discover shows. So the sweep was
+dropped; outlets missing from Wikidata are best fixed there, where every user gains.
 
-### Cost & how to make it not take forever
-
-The Wikidata query is cheap (~one request, a couple of seconds — mind the 60 s
-timeout on huge multi-language pulls). The real cost is the **N homepage fetches**,
-potentially hundreds to a few thousand domains.
-
-- **Educated latency guess:** ~0.3–2 s per homepage (DNS + TLS + TTFB + transfer),
-  ≈ 0.8 s average, with a slow/dead tail of 5–10 s. **Serial would be brutal:**
-  500 domains × ~1 s ≈ ~8 minutes.
-- **Bounded concurrency pool (the main win).** JS has no real threads, but network
-  I/O is async, so run a pool of ~20–30 in-flight fetches rather than true threads
-  (Web Workers wouldn't help — the bottleneck is the network, not CPU). 500 domains
-  at concurrency 20 ≈ ~25–40 s instead of 8 minutes. Tune the pool so you don't trip
-  the browser's per-host / global socket limits.
-- **Per-request timeout** via `AbortController` (~5–8 s) so one dead site can't pin
-  a worker for 30 s.
-- **Fetch only the head.** A `Range: bytes=0-102400` request (or aborting the stream
-  once `</head>` is seen) gets `rel="me"`/`fediverse:creator` without pulling whole
-  multi-MB pages. Caveat: outlets that put the Mastodon link only in the **footer**
-  need a full fetch, so fall back to a full GET when the capped read finds nothing.
-- **Throttle the resolve step per instance.** Homepage fetches naturally spread
-  across many hosts, but account/follower lookups cluster on popular instances
-  (e.g. mastodon.social) — add a per-host rate cap there.
-- **Cache results** (`domain → handle | none`, with a TTL on negatives) in the Cache
-  tier, so re-running Discover is instant and you don't re-hammer sites.
-
-**Rough total (one language, a few hundred domains):** Wikidata ~2 s + head-only
-homepage sweep at concurrency ~25 ≈ ~20–40 s + follower lookups for the much smaller
-verified subset ≈ a few seconds → well under a minute. Several large languages at
-once scales roughly linearly with domain count; cache + concurrency keep it bearable.
-
-> Coverage caveat: hit rates are high for German/European public-service and
-> independent media (some public broadcasters even run their own instances) and low
-> for large US commercial outlets, which mostly aren't on the fediverse.
+> Coverage: high for German public broadcasters and independent / tech media
+> (tagesschau, ZDF, NDR, BR, Deutsche Welle, FAZ, taz, heise, Der Standard,
+> netzpolitik.org), lower for large commercial outlets, many of which aren't on the
+> fediverse (Spiegel, Zeit, Süddeutsche, the Guardian have no address on Wikidata;
+> the BBC's own server is gone). About a third of the English addresses haven't
+> posted in 90 days — which is what the "inactive" flag is for.
 
 ---
 
 ## Network / transport facade
 
-Every HTTPS request — instance API calls, the `rel="me"` sweep, article scrapes —
+Every HTTPS request — instance API calls, Discover's lookups, article scrapes —
 goes through **one async facade**, the twin of the storage facade. It normalizes the
 *request* and the *response* (callers don't care that some routes return a real
 `Response` and others a plain object) and hosts the cross-cutting concerns; only the
@@ -263,7 +289,7 @@ interface NetRequest {
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;       // uniform AbortController / native timeout (headers + body)
-  rangeBytes?: number;      // cap the download (Range: bytes=0-N) — used by the rel=me sweep
+  rangeBytes?: number;      // cap the download (Range: bytes=0-N)
   responseType?: "text" | "json";
   maxBytes?: number;        // hard cap on what text() reads: streamed + cancelled (fetch) or Range (native)
   readUntil?: (soFar: string) => boolean;  // early stop for a streamed text() (fetch only)
@@ -306,8 +332,9 @@ shadow `fetch` underneath the facade instead of plugging into it.
   calls never queue behind slow article scrapes: `api()`/`request()` (the user's
   instance — `net.apiConcurrency`) and `scrape()` (third-party pages —
   `net.scrapeConcurrency`, plus a **per-host cap** `net.scrapePerHost` so a burst
-  of links to one outlet neither hammers it nor hogs the pool). This is also where
-  [Source discovery](#source-discovery)'s "~20–30 in-flight" sweep will live.
+  of links to one outlet neither hammers it nor hogs the pool).
+  [Source discovery](#source-discovery)'s Wikidata query, publisher directories and
+  per-account profile lookups go through the scrape pool too.
 - **Rate limits, in one place.** Every `api()` response feeds a per-host
   `RateLimitGate`: a 429 closes the host until `X-RateLimit-Reset` (corrected for a
   wrong local clock where the `Date` header is readable, never longer than
@@ -326,13 +353,13 @@ shadow `fetch` underneath the facade instead of plugging into it.
   ignores its timeout is abandoned and its pool slot freed. A hung call can no
   longer stall the refresh-lock holder and with it every other tab. No answer at
   all surfaces as a typed `NetworkError` (`network` / `timeout`).
-- **Defaults & cache** — the Wikidata `User-Agent`, default timeouts, and the
-  `domain → handle | none` negative-TTL cache all wrap here.
+- **Defaults** — the `User-Agent` and default timeouts wrap here (Wikidata also
+  gets `Api-User-Agent`, which browsers don't strip); Discover's caches, with
+  negative TTLs, live in the discovery classes, in the CACHE tier.
 
 One asymmetry to remember: fetch backends can truly stream-abort (`maxBytes` /
 `readUntil` cancel the download mid-body), while the native backend relies on
-`Range` alone (it turns `maxBytes` into a `Range` header and truncates) — which is
-why the `rel="me"` sweep keeps a full-GET fallback.
+`Range` alone (it turns `maxBytes` into a `Range` header and truncates).
 
 ---
 
@@ -810,9 +837,10 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 - **Empty states explain themselves.** No news in the window says *why* ("Nobody
   you follow has shared a news article or video in the last 3 hours") with buttons
   that lead somewhere: look further back, change the time span or list (opens
-  Settings at that field), find news accounts to follow (the instance's explore
-  page). A wall emptied by the user's own hiding says so too, with *Adjust my
-  interests* and — when blocked websites are the cause — *Show hidden websites again*.
+  Settings at that field), find news accounts to follow (opens
+  [Discover](#source-discovery)). A wall emptied by the user's own hiding says so
+  too, with *Adjust my interests* and — when blocked websites are the cause —
+  *Show hidden websites again*.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
   outlet, topic chip, popularity indicator, and for a video a large ▶ button
@@ -1215,6 +1243,10 @@ and 390px (see [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)
 browsers, the language switch and the stored choice, the German wall, dialogs,
 error and empty states (checking nothing overflows or gets cut off), and the
 standalone and extension builds coming up in German.
+`scripts/dev/verify-profile.mjs` saves the settings to a file and loads it back, and
+`scripts/dev/verify-discover.mjs` finds, follows and lists news sources against a
+stubbed Wikidata, publisher server and instance — both in German and English, wide
+and narrow.
 `scripts/dev/verify-firefox.mjs --firefox <path>` checks the Firefox build in a real,
 headless Firefox (release tarball, throwaway profile): install, new tab and home page,
 the login, a seeded wall painting without network, the refresh only when due, the
@@ -1225,6 +1257,8 @@ playback, teardown — `--offline` skips the parts that need the network).
 `scripts/dev/verify-video.mjs` does the same in Chrome — the resolver tables through the
 real `DOMParser`, the dev page (play buttons, filter, player dialog in English and
 German at 1280px and 390px, every provider playing) and the Chrome extension build.
+`scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
+local stub instance.
 
 ---
 

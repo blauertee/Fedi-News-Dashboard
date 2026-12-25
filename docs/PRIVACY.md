@@ -19,7 +19,7 @@ storage on Android), never sent anywhere:
 - the app registration your server issued to this device;
 - your learned interests (the topic tree), hidden websites, language and
   settings;
-- the saved wall of stories, refresh cursors and per-website statistics used
+- the saved wall of stories, the stories you sent away, refresh cursors and per-website statistics used
   for ranking.
 
 Signing out deletes the token and the saved wall; you choose whether your
@@ -40,11 +40,18 @@ shows what you like to read about.
   (name "Fedi News Dashboard", its website, and a redirect address that belongs
   to the extension), then opens **your server's own sign-in page**. You type
   your password there, never into the extension. The access it asks for is
-  **read-only** (`read`, `read:statuses`, `read:accounts`, `read:follows`).
+  **reading** (`read`) plus **following accounts and managing lists**
+  (`write:follows`, `write:lists`) — the latter only so that Discover (below)
+  can follow the news sources you pick. It can't post, delete, send messages
+  or change your profile. (Sign-ins from before Discover were read-only; the
+  extension asks again only when you want to follow from Discover.)
 - **Using it.** With that token it reads your home timeline (or the list you
-  picked), your lists (only when Settings is opened), and the current
-  favourite/boost counts of posts on your wall. On sign-out it asks the server
-  to revoke the token.
+  picked), your lists (only when Settings or Discover is opened), and the
+  current favourite/boost counts of posts on your wall. In Discover it reads
+  whom you follow, looks up the accounts you choose, follows or unfollows them
+  **only when you click**, adds them to a list if you asked for that, and reads
+  their latest posts to fill your wall. On sign-out it asks the server to
+  revoke the token.
 - **When.** Only when a refresh is due (by default every 10 minutes at most)
   — while a news tab is open, and in **Firefox** also in the background while
   the browser is open, so a new tab shows fresh news straight away. The
@@ -55,7 +62,8 @@ shows what you like to read about.
   refresh.
 - Your server sees what it sees for any Mastodon app: your account, your IP
   address, when you refresh, and that you use this app (its registered name,
-  and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Nothing the extension sends adds to
+  and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Apart
+  from the accounts you follow in Discover, nothing the extension sends adds to
   what your server already holds about you.
 
 ### 2. The websites your timeline links to
@@ -116,13 +124,26 @@ permission (see below).
 Other videos (Dailymotion, ZDF, sites not on the list above) aren't played in
 the page; their tile opens the video on its website, like a story.
 
-### 4. Coming in later versions (not in this one)
+### 4. When you open Discover (finding news sources to follow)
 
-- **Discover** (finding news outlets to follow) will query **Wikidata**
-  (`query.wikidata.org`) for news websites by language/region. Those queries
-  contain the topics or languages you search for, not your identity.
+Nothing of this happens on its own on the new-tab page: only when Discover is
+opened (by you, or once right after signing in when your page is still empty).
 
-This document will be updated when it arrives.
+- **Wikidata** (`query.wikidata.org`, run by the Wikimedia Foundation) is asked
+  for news outlets with a Mastodon address in the **language you picked**. The
+  query contains that language and nothing about you; Wikidata sees your IP
+  address and the app's name. The answer is kept on the device for a week.
+- **Servers run by publishers** (`ard.social`, `zdf.social`, `social.heise.de`)
+  are asked for their public list of accounts.
+- **Each listed account's own Mastodon server** is asked for that account's
+  public profile (followers, latest post). These requests carry no account
+  information and no cookies; the servers see your IP address. Answers are kept
+  for a day.
+- An address you type into *"Follow any account"* is looked up the same way
+  (on that account's server), and on your own server when you follow it.
+- The account pictures and logos in the list are ordinary image loads, from
+  those servers or from Wikimedia Commons.
+- Searching and filtering the list happens on your device.
 
 ### 5. Firefox and Mozilla
 
@@ -143,7 +164,7 @@ runs is in the package Mozilla reviewed.
 
 | Permission | Why |
 | --- | --- |
-| Access your data for all websites (`<all_urls>`) | To read the linked news pages (titles, pictures, summaries), which can be on any site. Without it stories still appear, just without those details — a notice offers to allow it again. It is never used to read or change the pages you visit. |
+| Access your data for all websites (`<all_urls>`) | To read the linked news pages (titles, pictures, summaries), which can be on any site, and in Discover the public profiles of news accounts on other servers. Without it stories still appear, just without those details — a notice offers to allow it again. It is never used to read or change the pages you visit. |
 | `storage`, `unlimitedStorage` | To keep your sign-in, interests and the saved wall on your device. |
 | `identity` | To show your server's sign-in page in a window and receive its answer. |
 | `declarativeNetRequestWithHostAccess` | Only to let YouTube videos play on the page: while one is playing, the dashboard tab sends YouTube's player the app's web address as `Referer` (section 3). It can only act on sites the extension already has access to, which is why Firefox and Chrome show no extra warning for it. It never blocks, reads or changes anything else. |
@@ -182,10 +203,11 @@ or file from its host, as embedding it on any web page would — a request you
 make, for content the host published, not data the extension collects or
 passes on. The extension sends the host nothing about you: the only thing it
 adds is the fixed app address as YouTube's `Referer`, which is the same for
-everyone. So the declaration stays at authentication information only.
-If a later version adds something that falls under another category (for
-example Discover's queries), the declaration — and Firefox's prompt on update —
-will say so.
+everyone. Discover adds no category either: its queries name an outlet
+language, never you, and the follows it sends go to your own server with the
+token already declared. So the declaration stays at authentication information
+only. If a later version adds something that falls under another category, the
+declaration — and Firefox's prompt on update — will say so.
 
 ## Contact
 

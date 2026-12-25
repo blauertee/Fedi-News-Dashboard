@@ -1,19 +1,423 @@
-/* Slide-in Discover panel (source discovery flow). */
+/* Discover: a side sheet (<dialog>) listing news sources to follow.
+   Full height on the right; full screen on phones (see the media query). */
 .discover {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(420px, 100%);
-  /* Full-height fixed panel: inset on every edge so its content clears the
-     status bar at the top and the gesture navigation bar at the bottom. */
-  padding: calc(20px + var(--sa-top)) calc(20px + var(--sa-right))
-    calc(20px + var(--sa-bottom)) calc(20px + var(--sa-left));
-  background: var(--surface);
+  margin: 0;
+  width: min(600px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 0;
+  border: none;
   border-left: 1px solid var(--surface-2);
-  overflow-y: auto;
-  transform: translateX(100%);
-  transition: transform 0.2s ease;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
 }
 
-.discover--open {
-  transform: translateX(0);
+.discover[open] {
+  display: flex;
+  flex-direction: column;
+  animation: discover-in 0.18s ease-out;
+}
+
+@keyframes discover-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discover[open] {
+    animation: none;
+  }
+}
+
+.discover::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.discover__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* Pinned to a viewport edge: clear the status bar / cutout on Android. */
+  padding: calc(14px + var(--sa-top)) calc(20px + var(--sa-right)) 12px 20px;
+  border-bottom: 1px solid var(--surface-2);
+}
+
+.discover__title {
+  font-size: 1.25rem;
+}
+
+.discover .discover__close {
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 6px 12px;
+}
+
+.discover__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px calc(20px + var(--sa-right)) calc(24px + var(--sa-bottom)) 20px;
+}
+
+.discover__intro,
+.discover__hint,
+.discover__source {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.discover__hint,
+.discover__source {
+  font-size: 0.9rem;
+}
+
+/* "Allow following": the one thing to do before following works. */
+.discover__permission {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.discover__permission[hidden] {
+  display: none;
+}
+
+.discover__permission-title {
+  font-size: 1.05rem;
+}
+
+.discover__permission-text {
+  margin: 0;
+}
+
+.discover__permission--flash {
+  animation: discover-flash 0.9s ease-out;
+}
+
+@keyframes discover-flash {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
+/* Language + country share a row; the type (the longest labels) gets its own. */
+.discover__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.discover__controls > .discover__field:last-child {
+  grid-column: 1 / -1;
+}
+
+.discover__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.discover__label {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.discover__input {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.discover__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.discover__add > summary {
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+
+.discover__add[open] > summary {
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.discover__add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.discover__add-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #f0a39c;
+  font-size: 0.9rem;
+}
+
+.discover__add-error:empty {
+  display: none;
+}
+
+/* Status line ("120 sources") + "Follow all shown" on one row, wrapping. */
+.discover__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--surface-2);
+}
+
+.discover__status {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-dim);
+}
+
+.discover__follow-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.discover__follow-all[hidden],
+.discover__follow-all [hidden] {
+  display: none;
+}
+
+.discover__confirm-box {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.discover__confirm {
+  font-weight: 600;
+}
+
+.discover__message {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.discover__message--warn {
+  border-left: 3px solid #e5a54b;
+}
+
+.discover__own-list {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.discover__own-list input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
+.discover__list-info {
+  display: grid;
+  gap: 4px;
+}
+
+.discover__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.discover-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--surface-2);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+.discover-row--manual {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+
+.discover-row--inactive .discover-row__avatar,
+.discover-row--moved .discover-row__avatar {
+  opacity: 0.55;
+}
+
+.discover-row__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.discover-row__avatar--initials {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--text-dim);
+}
+
+.discover-row__main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.discover-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.discover-row__name {
+  font-weight: 600;
+  font-size: 1.02rem;
+}
+
+.discover-row__acct {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.discover-row__desc {
+  margin: 0;
+  font-size: 0.92rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.discover-row__meta,
+.discover-row__flag {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.discover-row__flag {
+  color: #e5a54b;
+}
+
+.discover-row__verified {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #7fcf8f;
+}
+
+.discover-row__error {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #f0a39c;
+}
+
+.discover-row__follow {
+  min-width: 7.5em;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.discover-row__follow--on {
+  border-color: var(--surface-2);
+  color: var(--text);
+}
+
+.discover-row__follow--busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.discover__foot {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-2);
+}
+
+.discover__source-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Phones: full screen, one control per row, the button under the text. */
+@media (max-width: 600px) {
+  .discover {
+    border-left: none;
+  }
+
+  /* Country and type names run long ("Öffentlich-rechtliche Sender"):
+     one select per row so none is cut off. */
+  .discover__controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discover-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .discover-row__avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .discover-row__follow {
+    grid-column: 2;
+    justify-self: start;
+    min-height: 40px;
+  }
 }

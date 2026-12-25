@@ -438,7 +438,7 @@ async function coldLoad(w) {
   check("pendingInstance is null without a pending login", (await oauth.pendingInstance()) === null);
   status = 400;
   await storage.set("SECRET", "oauthInstance", "other.example", 1);
-  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b", redirectUri: "https://app/", scopes: "read", registeredAt: 0 }, 2);
+  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b", redirectUri: "https://app/", scopes: cfg.auth.scopes, registeredAt: 0 }, 3);
   await storage.set("SECRET", "pkceVerifier", "v", 1);
   await storage.set("SECRET", "oauthState", "s", 1);
   e = await kindOf(oauth.completeLogin({ code: "code", state: "s" }, "https://app/"));

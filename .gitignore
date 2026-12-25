@@ -19,6 +19,10 @@ keystore.properties
 *.log
 .DS_Store
 .debug-profile/
+
+# Worktrees of parallel agent work.
+.claude/worktrees/
+
 .debug-session.json
 
 # Firefox signing (scripts/sign-firefox.mjs, docs/INSTALL-FIREFOX.md): the AMO

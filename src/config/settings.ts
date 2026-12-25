@@ -101,13 +101,3 @@ export interface ProgressiveKnobs {
   /** How often the feed refreshes in the background, in ms (0 disables). */
   REFRESH_INTERVAL_MS: number;
 }
-
-export interface DiscoveryKnobs {
-  /** Bounded concurrency for the rel="me" homepage sweep. */
-  concurrency: number;
-  perRequestTimeoutMs: number;
-  /** Head-only read cap (Range: bytes=0-N). */
-  rangeBytes: number;
-  /** TTL for caching "this domain has no fediverse handle". */
-  negativeCacheTtlMs: number;
-}

@@ -499,10 +499,10 @@ async function world() {
   check("the state is used up", (await kindOf(oauth.completeLogin({ code: "c", state }, redirect))) === "signIn");
   const clientId = async () => new URL(await oauth.beginLogin("m.example", redirect)).searchParams.get("client_id");
   check("trying again soon needs no new app registration (servers allow few)", (await clientId()) === "id1");
-  cfg.auth.scopes += " write:follows";
+  cfg.auth.scopes += " write:bookmarks";
   check("a changed scope does", (await clientId()) === "id2");
-  const kept = await storage.get("SECRET", "client:m.example", 2);
-  await storage.set("SECRET", "client:m.example", { ...kept, registeredAt: Date.now() - cfg.auth.registrationReuseMs - 1 }, 2);
+  const kept = await storage.get("SECRET", "client:m.example", 3);
+  await storage.set("SECRET", "client:m.example", { ...kept, registeredAt: Date.now() - cfg.auth.registrationReuseMs - 1 }, 3);
   check("an old registration isn't trusted either", (await clientId()) === "id3");
   appsAnswer = () => resp(200, "<html>some website</html>");
   check("a website that isn't a Fediverse server → notFound", (await kindOf(oauth.beginLogin("shop.example", redirect))) === "notFound");

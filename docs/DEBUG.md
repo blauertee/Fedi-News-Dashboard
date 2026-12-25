@@ -24,7 +24,9 @@ The app normally logs in via OAuth in the browser. For headless inspection,
 seed a **personal access token** instead:
 
 1. On your instance: **Preferences → Development → New application**.
-2. Scope **`read`** is enough. Create it and copy the **access token**.
+2. Scope **`read`** is enough (Discover's Follow buttons then show the "allow
+   following" prompt; add `write:follows write:lists` to try following). Create it
+   and copy the **access token**.
 3. Either pass it per-command, set env vars, or drop a gitignored
    `.debug-session.json` at the repo root:
 
@@ -49,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh`, `discover` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -92,10 +94,18 @@ page may play here):
 npm run debug -- samples video 20
 ```
 
+The `discover` channel carries one `{stage:"candidates", language, count, failed}`
+per Discover run (`SourceDiscovery`: how many outlets the providers found, and
+which provider failed) and one `{stage:"seed", accounts, requests, statuses,
+recent, items, limited}` per wall seeding after follows (`SourceSeeder`).
+
 ## Browser checks without an instance
 
 `scripts/dev/` holds small CDP helpers (no npm dependencies; Node 21 needs
-`--experimental-websocket`, Chrome from `$CHROME` or `google-chrome`):
+`--experimental-websocket`, Chrome from `$CHROME` or `google-chrome`). Every
+browser they start is headless, has a throwaway profile, is **muted** and ends
+with the script: start new ones through `launch()` (`cdp.mjs`) or
+`launchFirefox()` (`marionette.mjs`) only, never directly.
 
 - `shot.mjs` — screenshot a URL, optionally after a page-side seed (`SEED=seed.js`
   plants a fake session + a 24-tile cached wall) and an `EVAL` expression.
@@ -138,6 +148,38 @@ expected text from `public/lang/en-US.json`.
 node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 ```
 
+- `verify-profile.mjs` — "Back up or move your settings": the Settings controls in
+  German and English at 1280 and 390 px, a real download of the profile file, and
+  loading it back (confirmation → replace → reload), with the file picker
+  answered over CDP.
+
+```bash
+node --experimental-websocket scripts/dev/verify-profile.mjs /tmp/profile-shots
+```
+
+- `verify-discover.mjs` — the Discover panel with every answer stubbed (Wikidata
+  from `scripts/fixtures/discover/sparql-de.json`, `ard.social`'s directory, each
+  account's home server with a delay so rows stream in, the instance's search /
+  follow / lists / account statuses), in German and English at 1280 and 390 px.
+  Scenarios: `firstRunDe` (empty first wall opens it; read-only session → the
+  "allow following" prompt), `followDe` (Follow, Unfollow, "Follow all" with
+  confirmation, the wall filling from the new sources), `pausedDe` (a 429 mid-way),
+  `listEn` (list mode, filters, search, follow-then-list order on the wire, the
+  address field, a warm start making no Wikidata request), `errorsEn` (Wikidata
+  failing + "Try again", an empty result). Chrome needs a short `$TMPDIR` (its
+  profile socket path is length-limited).
+- `discover-live.mjs` — **live, read-only**: the real Wikidata query, publisher
+  directories and home-server lookups through the compiled app code, printing
+  counts, how many accounts are inactive / moved, and the top rows per language
+  (`node scripts/dev/discover-live.mjs de en`). Nothing is followed.
+- `wikidata-classes.mjs` — maintenance: re-derive `discovery.wikidata.classes`
+  (the news-media classes the Discover query matches) from Wikidata's subclass
+  tree, which is too slow to walk live.
+
+```bash
+TMPDIR=/tmp/fd node --experimental-websocket scripts/dev/verify-discover.mjs /tmp/discover-shots
+```
+
 - `verify-firefox.mjs` — the Firefox build in a **real Firefox**, driven over
   Marionette (for the browser's own UI: opening a tab like Ctrl+T, the home-page
   setting, accepting Firefox's notices and permission prompt) and WebDriver BiDi
@@ -165,6 +207,17 @@ node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 ```bash
 make extension
 node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US] [--video [--offline]]
+```
+
+- `verify-bg-firefox.mjs` — the Firefox build's background refresh in the same kind
+  of Firefox, against a local HTTPS stub instance and a copy of the add-on with
+  short timings: an alarm refreshes with no tab open, the next tab paints that wall
+  without a request, a tab and the background never refresh at once, a run outlives
+  the event page's 30 s idle limit, and the Settings switch stops it. Takes a few
+  minutes.
+
+```bash
+node --experimental-websocket scripts/dev/verify-bg-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-bg
 ```
 
 - `verify-video.mjs` — inline video in Chrome. Scenarios: `fixtures` (the

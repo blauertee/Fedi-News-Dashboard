@@ -111,12 +111,26 @@ _Storage seam_
 
 **1F · Source discovery & following** — _needs 1B; intentionally last in Phase 1_
 
-- [ ] List mode: read `/api/v1/timelines/list/:id` as an alternative feed source
-- [ ] Discover: Wikidata SPARQL (language picker) → registrable domains
-- [ ] `rel="me"` sweep — head-only `Range` fetch, bounded concurrency pool (~20–30), per-host throttle, negative-TTL cache, full-GET fallback
-- [ ] Resolve `followers_count`; stream in arrival order, re-sort to followers-desc
-- [ ] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode
-- [ ] **Done when:** Discover bootstraps sources from empty, and ticking an outlet makes its articles appear in the wall.
+- [x] List mode: read `/api/v1/timelines/list/:id` as an alternative feed source (landed with 1C)
+- [x] Discover: Wikidata SPARQL (outlet-language picker) → outlets' **Mastodon addresses** (P4033) directly,
+      filtered by news-media class (P31, `discovery.wikidata.classes`, derived by `scripts/dev/wikidata-classes.mjs`)
+      and language (P407) or country (P17); plus **publisher-run servers'** directories (`ard.social`, `zdf.social`,
+      `social.heise.de`); pluggable `CandidateProvider`s, cached with TTLs in CACHE
+- [x] ~~`rel="me"` sweep~~ — **dropped**: 3 of 18 major homepages carry a `rel="me"` link, all already covered;
+      the account's server reports its own verification (`verified_at`), shown as "Website confirmed"
+      (evidence in README "Source discovery")
+- [x] Resolve followers / last post / moved / suspended on each account's **home server** (anonymous lookup, not the
+      user's rate limit); stream as they land; order followers → notability → name; flag inactive (90 days) and moved
+- [x] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode (or into Discover's own
+      list on request); Unfollow; "Follow all shown" (bounded, confirmed, stops on 429); follow any address
+- [x] OAuth scopes `read write:follows write:lists`; read-only sessions get a one-click "Allow following" sign-in
+      (registration redone, profile kept, Discover reopens)
+- [x] Newly followed accounts' recent posts seed the wall at once (`/accounts/:id/statuses` through the pipeline,
+      request-budgeted)
+- [x] Discover opens from the header, the empty wall, and once per sign-in when the first load finds no news
+- [x] **Done when:** Discover bootstraps sources from empty, and ticking an outlet makes its articles appear in the wall.
+      _(verified against a stubbed instance in `scripts/dev/verify-discover.mjs` and the live Wikidata / home-server
+      reads in `scripts/dev/discover-live.mjs`; following on a real account is still to be tried by hand)_
 
 ## Phase 2 — Universal browser extension (MV3) — _needs Phase 1; swaps backends only_
 
