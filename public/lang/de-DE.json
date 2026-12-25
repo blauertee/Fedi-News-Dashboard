@@ -450,9 +450,8 @@
       "off": "Keine",
       "terms": "Nutzungsbedingungen",
       "play": "▶ {title}, {time}",
-      "offer": "Möchten Sie „{title}“ jeden Tag oben auf dieser Seite sehen?",
-      "offerYes": "Ja, gern",
-      "offerNo": "Nein, danke"
+      "suggest": "Passt zu den Nachrichten auf dieser Seite: „{title}“.",
+      "turnOn": "Anzeigen"
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",

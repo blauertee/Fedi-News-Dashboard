@@ -48,7 +48,7 @@ export const SHORTCUTS = { key: "shortcuts", rev: 1 } as const;
  *  (`startpage/StartPagePrefs`); absent = weather is off. */
 export const WEATHER_PLACE = { key: "weatherPlace", rev: 1 } as const;
 /** The pinned daily clip: an id from `startPage.dailyClip.clips`, or "off"
- *  (`startpage/StartPagePrefs`); absent = never decided, so it may be offered. */
+ *  (`startpage/StartPagePrefs`); absent = never decided, so Settings may suggest one. */
 export const DAILY_CLIP = { key: "dailyClip", rev: 1 } as const;
 /** "Open articles in reader view", a boolean (`startpage/StartPagePrefs`). Only
  *  Firefox on a computer acts on it, but it is the person's choice: exported. */

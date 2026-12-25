@@ -163,6 +163,7 @@ const ARTICLES = [
   item(`${SITE}/fehlt`, "Verschwunden", 0.6),
   item("https://example.org/", "Kaum Text", 0.55),
   item(`${SITE}/video`, "Ein Video ohne Datei", 0.5, { kind: "video" }),
+  item("https://www.tagesschau.de/inland/meldung-100.html", "Eine Meldung der Tagesschau", 0.4, { outletDomain: "tagesschau.de" }),
 ];
 const seed = ({ items, profile = {}, cache = {} }) =>
   page(
@@ -297,10 +298,12 @@ try {
     console.log("\nsetup");
     await seed({ items: ARTICLES });
     await openDashboard();
-    check("nothing set up: no extra bar on the page", (await extrasText()) === "");
+    check("nothing set up: no extra bar on the page, not even with tagesschau stories on it", (await extrasText()) === "");
     await click("#settings-btn");
     await click(".start-settings > summary");
     await sleep(500);
+    const suggestion = L.startPage.clip.suggest.replace("{title}", config.startPage.dailyClip.clips[0].title);
+    check("Settings suggests the daily clip to the helper", (await page("return document.querySelector('.start-settings').textContent")).includes(suggestion));
     let t = Date.now();
     await type("#start-town", "Münster");
     await click("#start-town-search");

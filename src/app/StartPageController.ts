@@ -41,7 +41,6 @@ export class StartPageController {
     this.strip = new StartPageStrip({
       onOpenShortcut: (url) => platform.opener.openHere(url),
       onPlayClip: (clip) => deps.play(clipAsNewsItem(clip)),
-      onAnswerClip: (id) => void this.changed(this.services.clip.choose(id)),
       onWatchAll: () => deps.playAll(deps.shownVideos()),
       onOpenExternal: (url) => platform.opener.open(url),
     });
@@ -55,18 +54,12 @@ export class StartPageController {
   async render(): Promise<void> {
     const { shortcuts, weather, clip } = this.services;
     try {
-      const [list, glance, edition, offers] = await Promise.all([
-        shortcuts.list(),
-        weather.glance(),
-        clip.current(),
-        clip.offered({ outletDomains: this.deps.outletDomains() }),
-      ]);
+      const [list, glance, edition] = await Promise.all([shortcuts.list(), weather.glance(), clip.current()]);
       this.strip.render({
         shortcuts: list,
         weather: glance,
         weatherSourceUrl: weather.attributionUrl,
         clip: edition,
-        clipOffer: offers[0] ?? null,
         watchAll: this.deps.shownVideos().length > 1,
       });
     } catch (err) {
@@ -90,6 +83,7 @@ export class StartPageController {
         shortcuts: await shortcuts.list(),
         weather: { state: await weather.state(), place: await prefs.weatherPlace() },
         clipId: (await clip.chosen())?.id ?? null,
+        clipSuggestion: (await clip.offered({ outletDomains: this.deps.outletDomains() }))[0] ?? null,
         helperName: await prefs.helperName(),
         readerView: await prefs.readerView(),
       }),

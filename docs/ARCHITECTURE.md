@@ -528,7 +528,8 @@ and `ui/StartPageSettings` are deliberately plain views over it, and
   Germany; its price is *non-commercial use only* and the attribution link
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind
   `WeatherProvider`.
-- **Daily clip.** Opt-in; `offered()` suggests it when stories of the outlet are on
+- **Daily clip.** Opt-in, in Settings only — the page never asks its reader;
+  `offered()` lets the Settings block suggest it when stories of the outlet are on
   the wall (or an account list is passed in). `PodcastClipProvider` reads the
   outlet's **official video podcast feed**, not tagesschau's undocumented app
   interface (`/api2u/channels` carries the same files); any programme with such a

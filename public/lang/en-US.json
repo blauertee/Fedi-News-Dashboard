@@ -450,9 +450,8 @@
       "off": "None",
       "terms": "Terms of use",
       "play": "▶ {title}, {time}",
-      "offer": "Would you like “{title}” at the top of this page every day?",
-      "offerYes": "Yes, please",
-      "offerNo": "No, thanks"
+      "suggest": "Goes with the news on this page: “{title}”.",
+      "turnOn": "Show it"
     },
     "reader": {
       "label": "Open articles in reader view",

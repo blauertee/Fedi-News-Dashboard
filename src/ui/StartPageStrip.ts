@@ -13,8 +13,6 @@ export interface StartPageView {
   /** Where the weather attribution links to. */
   weatherSourceUrl: string;
   clip: DailyClip | null;
-  /** A clip to offer because its outlet is followed, or null. */
-  clipOffer: { id: string; title: string } | null;
   /** Show "Watch all" (the wall is showing its videos and there are several). */
   watchAll: boolean;
 }
@@ -22,8 +20,6 @@ export interface StartPageView {
 export interface StartPageStripOptions {
   onOpenShortcut(url: string): void;
   onPlayClip(clip: DailyClip): void;
-  /** The answer to the offered clip: its id, or null for "No, thanks". */
-  onAnswerClip(id: string | null): void;
   onWatchAll(): void;
   /** An outside link (the attribution) — through the platform `Opener`. */
   onOpenExternal(url: string): void;
@@ -49,7 +45,6 @@ export class StartPageStrip {
     if (view.shortcuts.length > 0) parts.push(this.shortcuts(view.shortcuts));
     if (view.weather) parts.push(this.weather(view.weather, view.weatherSourceUrl));
     if (view.clip) parts.push(this.clip(view.clip));
-    if (view.clipOffer) parts.push(this.offer(view.clipOffer));
     if (view.watchAll) {
       parts.push(button("btn btn--primary start-strip__watch-all", getStrings().video.playAll, () => this.opts.onWatchAll()));
     }
@@ -108,17 +103,6 @@ export class StartPageStrip {
     }
     play.append(el("span", "", label));
     return play;
-  }
-
-  private offer(offer: { id: string; title: string }): HTMLElement {
-    const s = getStrings().startPage.clip;
-    const box = el("div", "start-strip__offer");
-    box.append(
-      el("p", "", format(s.offer, { title: offer.title })),
-      button("btn btn--primary", s.offerYes, () => this.opts.onAnswerClip(offer.id)),
-      button("btn", s.offerNo, () => this.opts.onAnswerClip(null)),
-    );
-    return box;
   }
 }
 

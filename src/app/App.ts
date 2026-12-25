@@ -386,7 +386,6 @@ export class App {
     const warm = await this.seedFromCache();
     if (warm) {
       status.setUpdatedAt(this.syncedAt || null);
-      void startPage.render(); // now that the wall says which outlets are followed
       dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
     } else if (!(await this.coldLoad())) {
       return; // the error card offers "Try again" / "Sign in again"

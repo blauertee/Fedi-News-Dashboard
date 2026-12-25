@@ -14,6 +14,8 @@ export interface StartPageSettingsState {
   shortcuts: Shortcut[];
   weather: { state: WeatherState; place: WeatherPlace | null };
   clipId: string | null;
+  /** A clip worth suggesting because its outlet is followed, while nothing was decided; or null. */
+  clipSuggestion: { id: string; title: string } | null;
   helperName: string;
   readerView: boolean;
 }
@@ -61,6 +63,8 @@ export class StartPageSettings {
   private readonly submit: HTMLButtonElement;
   private readonly cancel: HTMLButtonElement;
   private readonly clipSelect = el("select", "settings__input");
+  private readonly clipSuggestion = el("div", "start-settings__row");
+  private readonly clipNote = note();
   private readonly helperInput: HTMLInputElement;
   private readonly reader: HTMLInputElement;
   /** The shortcut being changed, or null while the form adds a new one. */
@@ -116,16 +120,11 @@ export class StartPageSettings {
     // Daily clip
     this.clipSelect.id = "start-clip";
     this.clipSelect.append(option("", s.clip.off), ...opts.clips.map((c) => option(c.id, c.title)));
-    const clipNote = note();
-    this.clipSelect.addEventListener("change", () => {
-      const id = this.clipSelect.value || null;
-      clipNote.textContent = "";
-      void this.opts.chooseClip(id).then((shown) => (clipNote.textContent = shown || !id ? s.saved : s.savedLater));
-    });
+    this.clipSelect.addEventListener("change", () => void this.chooseClip(this.clipSelect.value || null));
     const terms = [...new Set(opts.clips.map((c) => c.termsUrl))].map((url) =>
       button(`${s.clip.terms} ↗`, () => opts.onOpenExternal(url), "btn btn--small"),
     );
-    this.element.append(field(s.clip.title, this.clipSelect), clipNote, hint(s.clip.hint), row(...terms));
+    this.element.append(field(s.clip.title, this.clipSelect), this.clipSuggestion, this.clipNote, hint(s.clip.hint), row(...terms));
 
     // Reader view
     this.reader = el("input", "");
@@ -155,9 +154,32 @@ export class StartPageSettings {
     this.renderShortcuts(state.shortcuts);
     this.renderWeather(state.weather);
     this.clipSelect.value = state.clipId ?? "";
+    this.renderClipSuggestion(state.clipSuggestion);
     this.reader.checked = state.readerView;
     if (document.activeElement !== this.helperInput) this.helperInput.value = state.helperName;
     if (this.editing === null) this.edit(null);
+  }
+
+  private async chooseClip(id: string | null): Promise<void> {
+    const s = getStrings().startPage;
+    this.clipNote.textContent = "";
+    this.renderClipSuggestion(null);
+    const shown = await this.opts.chooseClip(id);
+    this.clipNote.textContent = shown || !id ? s.saved : s.savedLater;
+  }
+
+  /** "Goes with the news here: …" with a button to switch it on. */
+  private renderClipSuggestion(clip: StartPageSettingsState["clipSuggestion"]): void {
+    const s = getStrings().startPage.clip;
+    this.clipSuggestion.replaceChildren();
+    if (!clip) return;
+    this.clipSuggestion.append(
+      hint(format(s.suggest, { title: clip.title })),
+      button(s.turnOn, () => {
+        this.clipSelect.value = clip.id;
+        void this.chooseClip(clip.id);
+      }),
+    );
   }
 
   private renderShortcuts(list: Shortcut[]): void {

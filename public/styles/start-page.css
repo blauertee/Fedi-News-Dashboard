@@ -17,8 +17,7 @@
   margin: 0;
 }
 
-.start-strip__shortcuts,
-.start-strip__offer {
+.start-strip__shortcuts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

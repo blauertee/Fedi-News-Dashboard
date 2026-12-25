@@ -584,10 +584,10 @@ export interface Strings {
       terms: string;
       /** `{title}` `{time}` — the button on the page */
       play: string;
-      /** `{title}` — offered once when the outlet is followed */
-      offer: string;
-      offerYes: string;
-      offerNo: string;
+      /** `{title}` — in Settings, when stories of the outlet are on the wall */
+      suggest: string;
+      /** Switches the suggested programme on. */
+      turnOn: string;
     };
     reader: {
       label: string;

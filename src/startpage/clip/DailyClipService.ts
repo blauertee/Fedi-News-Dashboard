@@ -17,8 +17,8 @@ const CACHE_REV = 1;
 
 /**
  * The pinned daily clip. Nothing is fetched until someone switches a clip on
- * (`choose`) — the page may offer one when the outlet is evidently followed
- * (`offered`). Then its feed is read inside the refresh cycle when due, and the
+ * (`choose`) — Settings suggests one when the outlet is evidently followed
+ * (`offered`); the page itself never asks. Then its feed is read inside the refresh cycle when due, and the
  * page shows the cached edition (`current`) without a request, still included;
  * the video itself loads only when play is pressed.
  */
@@ -44,7 +44,7 @@ export class DailyClipService {
     return getConfig().startPage.dailyClip.clips;
   }
 
-  /** Clips worth offering on the page: the outlet is followed and nothing was decided yet. */
+  /** Clips worth suggesting in Settings: the outlet is followed and nothing was decided yet. */
   async offered(evidence: FollowEvidence): Promise<DailyClipConfig[]> {
     return (await this.deps.prefs.dailyClip()) === null ? clipsToOffer(evidence) : [];
   }

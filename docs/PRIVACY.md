@@ -198,8 +198,8 @@ and data): nothing is sent from then on.
 
 ### 6. tagesschau — only if you switch the daily clip on
 
-The page may *offer* the daily video when there are tagesschau stories on it; that
-offer contacts nobody. Once you say yes, the programme's public podcast feed at
+Settings may *suggest* the daily video when there are tagesschau stories on the page;
+that contacts nobody. Once you switch it on, the programme's public podcast feed at
 `www.tagesschau.de` is read at most every 30 minutes, together with a news
 refresh, plus one small still picture per edition from `images.tagesschau.de`.
 tagesschau sees your IP address and that this app reads its feed — as with any

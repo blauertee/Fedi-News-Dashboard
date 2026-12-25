@@ -7,7 +7,7 @@ import { isWeatherPlace, type WeatherPlace } from "./weather/weather.js";
 
 const log = createLogger("start-page");
 
-/** The stored value of "no daily clip, and don't offer one". */
+/** The stored value of "no daily clip, and don't suggest one". */
 export const CLIP_OFF = "off";
 
 /**
@@ -31,7 +31,7 @@ export class StartPagePrefs {
       : this.storage.delete("PROFILE", WEATHER_PLACE.key);
   }
 
-  /** The pinned clip's id, `CLIP_OFF`, or null if never decided (then it may be offered). */
+  /** The pinned clip's id, `CLIP_OFF`, or null if never decided (then Settings may suggest one). */
   async dailyClip(): Promise<string | null> {
     const v = await this.storage.get<unknown>("PROFILE", DAILY_CLIP.key, DAILY_CLIP.rev);
     return isDailyClipChoice(v) ? v : null;
