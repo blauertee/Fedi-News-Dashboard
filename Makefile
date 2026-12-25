@@ -30,6 +30,8 @@ OUT   := build/index.html
 SOURCES := $(shell find src -name '*.ts') \
            $(wildcard public/styles/*.css) \
            public/index.html \
+           public/config.json \
+           $(wildcard public/lang/*.json) \
            scripts/build-standalone.mjs
 
 MINIFY_FLAG := $(if $(MINIFY),--minify,)

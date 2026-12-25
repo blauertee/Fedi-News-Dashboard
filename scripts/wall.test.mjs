@@ -22,9 +22,9 @@ const B = "../public/dist";
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
 
-globalThis.__APP_STRINGS__ = JSON.parse(
-  readFileSync(new URL("../public/lang/en-US.json", import.meta.url), "utf8"),
-);
+globalThis.__APP_STRINGS__ = {
+  "en-US": JSON.parse(readFileSync(new URL("../public/lang/en-US.json", import.meta.url), "utf8")),
+};
 const { loadStrings, getStrings } = await import(`${B}/lang/Strings.js`);
 await loadStrings();
 
@@ -463,9 +463,10 @@ async function coldLoad(w) {
   const now = Date.now();
   const ago = (ms) => T.updatedAgo(now - ms, now);
   check("updatedAgo: never / just now", T.updatedAgo(null, now).unit === "never" && ago(30_000).unit === "justNow");
-  check("updatedAgo: 1 minute / 5 minutes", ago(61_000).unit === "minute" && ago(5 * 60_000 + 1).count === 5);
-  check("updatedAgo: 1 hour / 3 hours / over a day", ago(HOUR + 1).unit === "hour" && ago(3 * HOUR + 1).count === 3 && ago(25 * HOUR).unit === "longAgo");
+  check("updatedAgo: 1 minute / 5 minutes", ago(61_000).unit === "minute" && ago(61_000).count === 1 && ago(5 * 60_000 + 1).count === 5);
+  check("updatedAgo: 1 hour / 3 hours / days", ago(HOUR + 1).unit === "hour" && ago(3 * HOUR + 1).count === 3 && ago(25 * HOUR).unit === "day" && ago(49 * HOUR).count === 2);
   check("updatedText fills the count", T.updatedText(now - 5 * 60_000 - 1, now) === "Updated 5 minutes ago");
+  check("updatedText: one minute / one hour / yesterday", T.updatedText(now - 61_000, now) === "Updated 1 minute ago" && T.updatedText(now - HOUR - 1, now) === "Updated 1 hour ago" && T.updatedText(now - 25 * HOUR, now) === "Updated yesterday");
 }
 
 // ---- 4. the update pill decision ---------------------------------------------

@@ -28,6 +28,11 @@
 
 .login__input {
   flex: 1;
+  /* No intrinsic width: an input's default size (~20 characters) plus a longer
+     button label ("Anmelden") would otherwise push the card past a phone's
+     width. It still grows to fill the row. */
+  width: 0;
+  min-width: 0;
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid transparent;
@@ -55,6 +60,33 @@
 
 .login__status[data-status="error"] {
   color: #e5534b;
+}
+
+/* The small language switch under the form (first run, before signing in). */
+.login__language {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.login__language-select {
+  max-width: 100%;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+}
+
+.login__language-select:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 .session__who {

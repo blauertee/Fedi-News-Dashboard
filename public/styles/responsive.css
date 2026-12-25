@@ -227,6 +227,8 @@
 
   .app__title {
     font-size: 1rem;
+    flex: 0 1 auto;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -261,12 +263,6 @@
   .session {
     padding: 20px 16px;
     margin: 24px auto;
-  }
-
-  /* `flex: 1` alone can't shrink past a text input's intrinsic width, which
-     wraps the submit button onto its own line on a narrow screen. */
-  .login__input {
-    min-width: 0;
   }
 
   .foundation-check {

@@ -3,6 +3,8 @@ import { escapeHtml } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
+import type { LocaleChoice } from "../lang/locale.js";
+import { languageSelectHtml, type LanguagePickerState } from "./languagePicker.js";
 
 const log = createLogger("settings-ui");
 
@@ -33,6 +35,10 @@ export interface SettingsDialogOptions {
   feedSource: FeedSource;
   /** The user's lists, offered as alternative feed sources. */
   lists: MastodonList[];
+  /** The language select's state (the choice is fixed for the page's lifetime). */
+  language: LanguagePickerState;
+  /** A new language was picked — the App persists it and reloads. */
+  onChangeLanguage: (choice: LocaleChoice) => void;
   onChangeMinHours: (hours: number) => void;
   onChangeFirstPaintPercent: (percent: number) => void;
   onChangeReconcileSeconds: (seconds: number) => void;
@@ -45,7 +51,7 @@ export interface SettingsDialogOptions {
 
 /**
  * Settings modal (`<dialog>`). Owns its own DOM (no separate HTML file); opened
- * from the header Settings button. Holds the feed coverage setting, an Advanced
+ * from the header Settings button. Holds the feed coverage setting, the language, an Advanced
  * section for progressive-loading tuning, and the logout action.
  */
 export class SettingsDialog {
@@ -83,6 +89,12 @@ export class SettingsDialog {
           />
         </label>
         <p class="settings__hint">${escapeHtml(s.minCoverageHint)}</p>
+
+        <label class="settings__field">
+          <span class="settings__label">${escapeHtml(getStrings().language.label)}</span>
+          ${languageSelectHtml("settings-language", "settings__input", opts.language)}
+        </label>
+        <p class="settings__hint">${escapeHtml(getStrings().language.hint)}</p>
 
         <details class="settings__advanced">
           <summary>${escapeHtml(s.advanced)}</summary>
@@ -142,6 +154,12 @@ export class SettingsDialog {
         value === "home" ? { kind: "home" } : { kind: "list", listId: value.slice("list:".length) };
       log.info("feed source changed", { source });
       this.opts.onChangeFeedSource(source);
+    });
+
+    const languageSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-language");
+    languageSelect?.addEventListener("change", () => {
+      log.info("language changed", { choice: languageSelect.value });
+      this.opts.onChangeLanguage(languageSelect.value);
     });
 
     this.onChange("#settings-min-hours", (n) => {

@@ -1,4 +1,4 @@
-import { getStrings, format } from "../lang/Strings.js";
+import { getStrings, plural } from "../lang/Strings.js";
 import { escapeHtml } from "../util/url.js";
 
 export interface UpdatePillOptions {
@@ -42,8 +42,7 @@ export class UpdatePill {
   /** Show (or update) the pill: `newCount` new stories, or 0 for "updated". */
   show(newCount: number): void {
     const s = getStrings().updates;
-    this.label.textContent =
-      newCount === 1 ? s.newOne : newCount > 1 ? format(s.newMany, { count: newCount }) : s.reordered;
+    this.label.textContent = newCount > 0 ? plural(s.newStories, newCount) : s.reordered;
     this.element.hidden = false;
   }
 

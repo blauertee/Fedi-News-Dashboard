@@ -133,6 +133,10 @@
       "tickMs": 30000
     }
   },
+  "i18n": {
+    "supportedLocales": ["en-US", "de-DE"],
+    "defaultLocale": "en-US"
+  },
   "logging": {
     "name": "fedi",
     "minLevel": 4,

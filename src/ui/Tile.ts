@@ -2,7 +2,7 @@ import type { NewsItem } from "../domain/models.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { escapeHtml, httpUrl } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format } from "../lang/Strings.js";
+import { getStrings, format, formatPercent } from "../lang/Strings.js";
 import { topicLabel } from "../topics/TagNormalizer.js";
 
 /**
@@ -266,12 +266,12 @@ function safeAreaInsets(): { top: number; right: number; bottom: number; left: n
  */
 function popularityBadge(popularity: number): string {
   const { hotThreshold, warmThreshold } = getConfig().ui.tile;
-  const pct = Math.round(Math.min(1, Math.max(0, popularity)) * 100);
+  const pct = formatPercent(Math.min(1, Math.max(0, popularity)));
   const level =
     popularity >= hotThreshold ? "hot" : popularity >= warmThreshold ? "warm" : "cold";
   const glyph = level === "cold" ? "&#9679;" : "&#128293;"; // ● or 🔥
   const title = escapeHtml(format(getStrings().tile.popularityTitle, { value: pct }));
-  return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${pct}%</span>`;
+  return `<span class="tile__pop tile__pop--${level}" title="${title}">${glyph} ${escapeHtml(pct)}</span>`;
 }
 
 /**

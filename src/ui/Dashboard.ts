@@ -17,7 +17,7 @@ import {
 } from "./wallLogic.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format } from "../lang/Strings.js";
+import { getStrings, plural } from "../lang/Strings.js";
 import { isItemExpired } from "../util/age.js";
 import { createLogger } from "../util/log.js";
 
@@ -569,7 +569,7 @@ export class Dashboard {
     if (this.hiddenCount > 0) {
       view = {
         title: s.emptyHiddenTitle,
-        text: format(s.emptyHidden, { count: this.hiddenCount }),
+        text: plural(s.emptyHidden, this.hiddenCount),
         actions: [{ label: s.emptyInterests, onClick: () => this.opts.onOpenInterests?.() }],
       };
       // Blocked websites aren't listed in Interests: offer the way back here.
@@ -584,7 +584,7 @@ export class Dashboard {
       }
       actions.push({ label: s.emptySettings, onClick: () => this.opts.onOpenSettings?.() });
       actions.push({ label: s.emptyFollow, onClick: () => this.opts.onFindAccounts?.() });
-      const reason = format(ctx.list ? s.emptyNoNewsList : s.emptyNoNews, { hours: ctx.hours });
+      const reason = plural(ctx.list ? s.emptyNoNewsList : s.emptyNoNews, ctx.hours);
       view = {
         title: s.emptyTitle,
         text: this.older.note ? `${reason} ${this.older.note}` : reason,

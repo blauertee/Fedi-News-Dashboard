@@ -1,4 +1,4 @@
-import { bootstrapPlatform, type Platform } from "./Bootstrap.js";
+import type { Platform } from "./Bootstrap.js";
 import type { AuthFlow } from "../auth/AuthFlow.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
@@ -25,7 +25,10 @@ import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
 import { toAppError, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format } from "../lang/Strings.js";
+import { getStrings, getLocale, format } from "../lang/Strings.js";
+import { AUTO_LOCALE, browserLanguages, resolveLocale, type LocaleChoice } from "../lang/locale.js";
+import type { LanguagePickerState } from "../ui/languagePicker.js";
+import { LocaleStore } from "./LocaleStore.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -35,13 +38,13 @@ const HOUR_MS = 60 * 60 * 1000;
 const log = createLogger("app");
 
 /**
- * Application entry point. Owns the lifecycle: bootstrap the platform, handle
- * the OAuth flow, and route to login or the tile wall — then keep the wall live
+ * Application entry point. Owns the lifecycle (the platform is bootstrapped and
+ * the locale loaded by `main.ts` before it is constructed): handle the OAuth
+ * flow, and route to login or the tile wall — then keep the wall live
  * (scheduled + manual refresh, cross-tab results, "Load older", settings that
  * apply at once) and the header status honest about all of it.
  */
 export class App {
-  private readonly platform: Platform;
   private readonly auth: OAuthClient;
   /** Target-specific OAuth redirect strategy (redirect vs launchWebAuthFlow). */
   private readonly authFlow: AuthFlow;
@@ -79,8 +82,16 @@ export class App {
   /** Settings writes in flight — awaited before a rebuild reads them. */
   private settingsWrites: Promise<void> = Promise.resolve();
 
-  constructor(private readonly root: HTMLElement) {
-    this.platform = bootstrapPlatform();
+  /** The user's language choice (PROFILE); changing it reloads the page. */
+  private readonly localeStore: LocaleStore;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly platform: Platform,
+    /** The stored language choice this page was booted with. */
+    private readonly localeChoice: LocaleChoice = AUTO_LOCALE,
+  ) {
+    this.localeStore = new LocaleStore(this.platform.storage);
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
     this.authFlow = this.platform.authFlow;
     this.settings = new SettingsStore(this.platform.storage);
@@ -146,9 +157,10 @@ export class App {
     });
   }
 
-  /** Fill the static shell (document title, header, buttons) from the locale. */
+  /** Fill the static shell (language, document title, header, buttons) from the locale. */
   private applyShellStrings(): void {
     const s = getStrings().app;
+    document.documentElement.lang = getLocale();
     document.title = s.documentTitle;
     const set = (selector: string, text: string): void => {
       const el = this.root.querySelector<HTMLElement>(selector);
@@ -158,13 +170,44 @@ export class App {
     set("#discover-btn", s.discover);
     set("#interests-btn", s.interests);
     set("#settings-btn", s.settings);
+    this.root.querySelector("#tile-wall")?.setAttribute("aria-label", s.wallAriaLabel);
+  }
+
+  /** The language selects' state: the stored choice and what "Automatic" gives today. */
+  private languageState(): LanguagePickerState {
+    const i18n = getConfig().i18n;
+    return {
+      choice: this.localeChoice,
+      autoLocale: resolveLocale(AUTO_LOCALE, browserLanguages(), i18n),
+      supported: i18n.supportedLocales,
+    };
+  }
+
+  /**
+   * A new language was picked (login screen or Settings): persist it and
+   * reload, so every view — including ones built once at startup — comes up in
+   * it. A feed-source / time-span change still waiting for the Settings dialog
+   * to close would be lost with the reload, so its wall is dropped first and
+   * the reloaded page builds it fresh.
+   */
+  private async changeLanguage(choice: LocaleChoice): Promise<void> {
+    if (choice === this.localeChoice) return;
+    await this.settingsWrites;
+    if (this.rebuildPending) {
+      this.rebuildPending = false;
+      await this.platform.locks.run(REFRESH_LOCK, () => this.wallCache.clear());
+    }
+    await this.localeStore.save(choice);
+    location.reload();
   }
 
   private showLogin(): FediLogin {
     log.info("no session; showing login");
-    const login = new FediLogin(this.root, (instance) => {
-      void this.beginLogin(instance, login);
-    });
+    const login = new FediLogin(
+      this.root,
+      (instance) => void this.beginLogin(instance, login),
+      { ...this.languageState(), onChange: (choice) => void this.changeLanguage(choice) },
+    );
     login.render();
     return login;
   }
@@ -661,6 +704,8 @@ export class App {
     const dialog = new SettingsDialog(this.root, {
       ...this.settingsValues(),
       lists,
+      language: this.languageState(),
+      onChangeLanguage: (choice) => void this.changeLanguage(choice),
       onChangeMinHours: (hours) => {
         if (hours * HOUR_MS === this.settings.feedKnobs.MIN_TIME_WINDOW_MS) return;
         this.rebuildPending = true;

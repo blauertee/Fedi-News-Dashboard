@@ -11,7 +11,7 @@
 // Usage:  node scripts/build-standalone.mjs [--minify]
 
 import { build } from "esbuild";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -36,14 +36,19 @@ const bundle = async (entry, loader) => {
 const js = await bundle("src/main.ts");
 const css = await bundle("public/styles/main.css");
 
-// A null `file://` origin can't `fetch` config.json / the locale, so inline
+// A null `file://` origin can't `fetch` config.json / the locales, so inline
 // them as globals the loaders read before falling back to fetch (see
-// config/Config.ts and lang/Strings.ts).
+// config/Config.ts and lang/Strings.ts). Every public/lang/<tag>.json goes in,
+// as a `{ tag: strings }` map, so the language choice works offline too.
 const config = await readFile(join(root, "public/config.json"), "utf8");
-const strings = await readFile(join(root, "public/lang/en-US.json"), "utf8");
+const locales = {};
+for (const f of (await readdir(join(root, "public/lang"))).sort()) {
+  if (!f.endsWith(".json")) continue;
+  locales[f.slice(0, -".json".length)] = JSON.parse(await readFile(join(root, "public/lang", f), "utf8"));
+}
 const prelude =
   `globalThis.__APP_CONFIG__ = ${config};\n` +
-  `globalThis.__APP_STRINGS__ = ${strings};\n`;
+  `globalThis.__APP_STRINGS__ = ${JSON.stringify(locales)};\n`;
 
 // `</script>` appearing inside the bundled JS would close the inline tag early;
 // the escaped form is equivalent to the parser but never terminates the block.

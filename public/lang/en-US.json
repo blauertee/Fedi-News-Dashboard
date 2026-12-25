@@ -5,82 +5,101 @@
     "discover": "Discover",
     "interests": "Interests",
     "settings": "Settings",
-    "timelineErrorTitle": "Couldn't load your timeline"
+    "wallAriaLabel": "News stories",
+    "timelineErrorTitle": "Couldn't load your news"
   },
   "login": {
-    "title": "Connect your Fediverse account",
-    "hint": "Enter your instance domain. You'll be sent there to authorize, then returned here.",
+    "title": "Sign in with your Mastodon account",
+    "hint": "Enter the address of your Mastodon or Fediverse server, for example mastodon.social. You'll sign in there and then come straight back here.",
     "instancePlaceholder": "mastodon.social",
-    "instanceAriaLabel": "Instance domain",
-    "submit": "Log in",
-    "missingInstance": "Please enter an instance domain.",
+    "instanceAriaLabel": "Server address",
+    "submit": "Sign in",
+    "missingInstance": "Please enter the address of your server.",
     "connecting": "Connecting to {instance}…"
+  },
+  "language": {
+    "label": "Language",
+    "auto": "Automatic ({language})",
+    "hint": "The page reloads in the language you choose."
   },
   "settings": {
     "title": "Settings",
-    "feedSourceLabel": "Feed source",
-    "feedSourceHint": "Read your whole home timeline, or revolve the dashboard around a single Mastodon list. The wall is rebuilt when you close this window.",
-    "homeOption": "Home timeline",
+    "feedSourceLabel": "Show news from",
+    "feedSourceHint": "Everyone you follow, or just the people in one of your Mastodon lists. The page is rebuilt when you close this window.",
+    "homeOption": "Everyone I follow",
     "listOption": "List: {title}",
-    "minCoverageLabel": "Time span to load (hours)",
-    "minCoverageHint": "Load enough of your timeline that the tiles span at least this many hours. The wall is rebuilt when you close this window.",
+    "minCoverageLabel": "How far back to look (hours)",
+    "minCoverageHint": "Show stories shared within at least this many hours. The page is rebuilt when you close this window.",
     "advanced": "Advanced",
-    "firstPaintLabel": "First-paint threshold (%)",
-    "firstPaintTitle": "Show the wall once this share of posts have finished loading, instead of waiting for the slowest.",
-    "firstPaintHint": "Show the wall once this share of posts have finished loading, instead of waiting for the slowest fetch.",
-    "reconcileLabel": "Auto-ordering interval (seconds)",
-    "reconcileTitle": "How often the wall nudges a few tiles toward their ranked position once scoring is on.",
-    "reconcileHint": "How often the wall nudges a few tiles toward their ranked position (active once scoring is on).",
-    "refreshLabel": "Background refresh interval (minutes)",
-    "refreshTitle": "How often the feed reloads in the background while the app is open.",
-    "refreshHint": "Lower intervals surface new posts sooner but use more data. Set to 0 to disable.",
-    "logout": "Log out",
+    "firstPaintLabel": "Show the page once this much has loaded (%)",
+    "firstPaintTitle": "Show the stories once this share of them has loaded, instead of waiting for the slowest.",
+    "firstPaintHint": "Show the stories once this share of them has loaded, instead of waiting for the slowest website.",
+    "reconcileLabel": "Re-sort stories every (seconds)",
+    "reconcileTitle": "How often a few stories move toward their place in the ranking.",
+    "reconcileHint": "How often a few stories move toward their place in the ranking.",
+    "refreshLabel": "Check for new stories every (minutes)",
+    "refreshTitle": "How often the app looks for new stories while it is open.",
+    "refreshHint": "Shorter times show new stories sooner but use more data. 0 turns this off.",
+    "logout": "Sign out",
     "done": "Done"
   },
   "interests": {
     "title": "Topic interests",
-    "hint": "Pick a topic and set how much you want to see it — from Hide to Love. The tool also learns this from what you open and dismiss; lock a topic to freeze it.",
-    "empty": "No topics learned yet — load your feed first, then come back.",
-    "editorEmpty": "Select a topic above to set how much you want to see it.",
+    "hint": "Pick a topic and choose how much of it you want to see, from Hide to Love. The app also learns from what you open and dismiss; lock a topic to keep your choice.",
+    "empty": "No topics yet. Once your news has loaded, come back here.",
+    "editorEmpty": "Pick a topic above to choose how much of it you want to see.",
     "done": "Done",
-    "lineageRelative": "Relative to {parent}",
-    "lineageTopLevel": "Top-level category",
-    "lineageStandalone": "Standalone topic",
+    "lineageRelative": "Part of {parent}",
+    "lineageTopLevel": "Main topic",
+    "lineageStandalone": "Separate topic",
     "levelHide": "Hide",
     "levelLess": "Less",
-    "levelNeutral": "Neutral",
+    "levelNeutral": "Normal",
     "levelMore": "More",
     "levelLove": "Love",
-    "lock": "Lock — stop learning this topic",
-    "unlock": "Unlock — resume learning this topic",
-    "lockedNote": "Locked — automatic learning is paused for this topic.",
-    "dfTitle": "Seen on {count} item(s)"
+    "lock": "Lock: stop learning this topic",
+    "unlock": "Unlock: learn this topic again",
+    "lockedNote": "Locked: the app won't change this topic by itself.",
+    "dfTitle": {
+      "one": "Seen in {count} story",
+      "other": "Seen in {count} stories"
+    },
+    "heatTitle": "Interest: {value}"
   },
   "tile": {
-    "viewPost": "View Fediverse post",
-    "popularityTitle": "Popularity {value}% vs this outlet's baseline",
-    "interestLovedTitle": "Boosted — you like this topic",
-    "interestSuppressedTitle": "Being shown less — you dismissed {topic}",
+    "viewPost": "Open the post",
+    "popularityTitle": "Popularity {value} compared with this website's usual stories",
+    "interestLovedTitle": "Shown more often: you like this topic",
+    "interestSuppressedTitle": "Shown less often: you dismissed {topic}",
     "interestReset": "Reset",
-    "interestResetTitle": "Stop suppressing {topic} (reset to neutral)",
+    "interestResetTitle": "Show {topic} normally again",
     "notInterested": "Not interested",
     "moreOptions": "More options",
     "notInterestedMenuTitle": "Not interested in:",
-    "blockOutlet": "Block {domain}"
+    "blockOutlet": "Hide everything from {domain}"
   },
   "tileWall": {
-    "loading": "Loading your feed…",
-    "loadingProgress": "Loading your feed… {done}/{total}",
+    "loading": "Loading your news…",
+    "loadingProgress": "Loading your news… {done} of {total}",
     "emptyTitle": "No news to show yet",
-    "emptyNoNews": "Nobody you follow has shared a news article or video in the last {hours} hours.",
-    "emptyNoNewsList": "Nobody in this list has shared a news article or video in the last {hours} hours.",
+    "emptyNoNews": {
+      "one": "Nobody you follow has shared a news article or video in the last hour.",
+      "other": "Nobody you follow has shared a news article or video in the last {count} hours."
+    },
+    "emptyNoNewsList": {
+      "one": "Nobody in this list has shared a news article or video in the last hour.",
+      "other": "Nobody in this list has shared a news article or video in the last {count} hours."
+    },
     "emptyLoadOlder": "Look further back",
     "emptySettings": "Change time span or list",
     "emptyFollow": "Find news accounts to follow",
     "emptyHiddenTitle": "Everything here is hidden",
-    "emptyHidden": "All {count} stories are about topics or from websites you chose to hide.",
+    "emptyHidden": {
+      "one": "The only story is about a topic or from a website you chose to hide.",
+      "other": "All {count} stories are about topics or from websites you chose to hide."
+    },
     "emptyInterests": "Adjust my interests",
-    "emptyUnblock": "Unblock all websites"
+    "emptyUnblock": "Show hidden websites again"
   },
   "status": {
     "refresh": "Refresh",
@@ -89,11 +108,7 @@
     "updatingProgress": "Updating… {done} of {total}",
     "updatedNever": "Not updated yet",
     "updatedJustNow": "Updated just now",
-    "updatedMinute": "Updated 1 minute ago",
-    "updatedMinutes": "Updated {count} minutes ago",
-    "updatedHour": "Updated 1 hour ago",
-    "updatedHours": "Updated {count} hours ago",
-    "updatedLongAgo": "Updated more than a day ago"
+    "updatedAgo": "Updated {ago}"
   },
   "errors": {
     "auth": "Your sign-in to {instance} has expired.",
@@ -101,33 +116,35 @@
     "network": "Can't reach {instance}. Please check your internet connection.",
     "timeout": "{instance} is taking too long to answer.",
     "server": "{instance} is having problems right now.",
-    "rateLimited": "Paused for a moment — {instance} asked us to slow down. Trying again at {time}.",
-    "notFound": "{instance} didn't recognise the request. Is the address right?",
+    "rateLimited": "Paused for a moment: {instance} asked us to slow down. Trying again at {time}.",
+    "notFound": "{instance} doesn't seem to be a Mastodon server. Is the address right?",
     "rejected": "{instance} turned the request down.",
     "unknown": "Something went wrong.",
-    "offline": "You're offline — showing the stories saved on this device.",
+    "offline": "You're offline. Showing the stories saved on this device.",
     "signInAgain": "Sign in again",
     "tryAgain": "Try again"
   },
   "updates": {
-    "newOne": "1 new story",
-    "newMany": "{count} new stories",
-    "reordered": "Stories updated — show the latest",
+    "newStories": {
+      "one": "{count} new story",
+      "other": "{count} new stories"
+    },
+    "reordered": "Stories updated: show the latest",
     "dismiss": "Dismiss"
   },
   "wallFooter": {
     "showMore": "Show more stories",
     "loadOlder": "Load older stories",
     "loadingOlder": "Loading older stories…",
-    "end": "You're all caught up — there are no older stories in your timeline.",
-    "noneFound": "No news in that stretch of your timeline. You can look further back."
+    "end": "You're all caught up. There are no older stories.",
+    "noneFound": "No news in that stretch of time. You can look further back."
   },
   "logout": {
-    "title": "Log out?",
+    "title": "Sign out?",
     "body": "You'll need to sign in to {instance} again to see your news.",
     "keep": "Keep my interests, hidden websites and settings on this device",
     "keepHint": "Untick this if someone else will use this device next.",
     "cancel": "Cancel",
-    "confirm": "Log out"
+    "confirm": "Sign out"
   }
 }

@@ -194,6 +194,18 @@ export interface AppConfig {
       tickMs: number;
     };
   };
+  /** lang/locale.ts + main.ts — which locale the UI speaks. */
+  i18n: {
+    /**
+     * BCP-47 tags of the locales the app ships (`public/lang/<tag>.json`). The
+     * browser's preferred languages are matched against this list (exact tag,
+     * then the first entry with the same primary subtag); the language pickers
+     * list them by their own names.
+     */
+    supportedLocales: string[];
+    /** Used when neither the stored choice nor the browser's languages match. */
+    defaultLocale: string;
+  };
   /** util/log.ts (applied at module load, so only the in-code default is used) */
   logging: {
     name: string;
@@ -439,6 +451,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     statusBar: {
       tickMs: 30_000,
     },
+  },
+  i18n: {
+    supportedLocales: ["en-US", "de-DE"],
+    defaultLocale: "en-US",
   },
   logging: {
     name: "fedi",

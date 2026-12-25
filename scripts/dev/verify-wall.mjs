@@ -14,14 +14,21 @@
  *
  * Scenarios: showMore, loadOlder, auth, server, rateLimit, coldError, hidden,
  * noNews, pill, autoApply, logout, rebuild (default: all).
+ *
+ * Locale-pinned: Chrome runs with --lang/--accept-lang en-US, so the app's
+ * "Automatic" language is English and the checks read English text (some
+ * straight from public/lang/en-US.json). The German UI is checked by
+ * scripts/dev/verify-i18n.mjs.
  */
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
+const LOCALE = "en-US";
+const L = JSON.parse(readFileSync(new URL(`../../public/lang/${LOCALE}.json`, import.meta.url), "utf8"));
 const [outDir = join(tmpdir(), "fedi-verify"), ...only] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 
@@ -142,7 +149,7 @@ const Q = {
 };
 
 async function session(name, { width = 1280, height = 900, seed, route } = {}) {
-  const browser = await launch({ width, height, args: ["--disable-web-security"], quiet: true });
+  const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${LOCALE}`, `--accept-lang=${LOCALE}`], quiet: true });
   const { send } = browser;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
   await send("Page.enable");
@@ -300,14 +307,16 @@ const scenarios = {
     const s = await session("coldError", { width: 390, seed: seedScript({ count: 0 }), route: fake.route });
     try {
       const title = await until(s.ev, Q.empty, (v) => v !== null);
-      check("first load failing → error card, not raw HTTP", title === "Couldn't load your timeline" && !/HTTP|503/.test(await s.ev("document.querySelector('.wall-empty').innerText")), title);
+      check("first load failing → error card, not raw HTTP", title === L.app.timelineErrorTitle && !/HTTP|503/.test(await s.ev("document.querySelector('.wall-empty').innerText")), title);
       check("…offering Try again", JSON.stringify(await s.ev(Q.emptyButtons)) === JSON.stringify(["Try again"]));
       await s.shot("card");
       fake.set({ apiStatus: 200, timeline: Array.from({ length: 12 }, (_, k) => rawStatus(300 + k, 5 + k)) });
       await s.click(".wall-empty button");
       const tiles = await until(s.ev, Q.tiles, (n) => n > 0, 15000);
       check("Try again loads the wall once the server is back", tiles === 12, `tiles=${tiles}`);
-      check("…and the header recovers", (await s.ev(Q.action)) === null && /Updated/.test(await s.ev(Q.status)), await s.ev(Q.status));
+      // Tiles stream in before the load finishes; give the header its moment.
+      const recovered = await until(s.ev, Q.status, (v) => /Updated/.test(v), 5000);
+      check("…and the header recovers", (await s.ev(Q.action)) === null && /Updated/.test(recovered), recovered);
       reportErrors(s);
     } finally {
       s.close();
@@ -319,7 +328,7 @@ const scenarios = {
     try {
       check("every cached story blocked → explained empty state (not a blank page)", (await s.ev(Q.empty)) === "Everything here is hidden");
       const buttons = await s.ev(Q.emptyButtons);
-      check("…offering to adjust interests or unblock the websites", JSON.stringify(buttons) === JSON.stringify(["Adjust my interests", "Unblock all websites"]), JSON.stringify(buttons));
+      check("…offering to adjust interests or unblock the websites", JSON.stringify(buttons) === JSON.stringify([L.tileWall.emptyInterests, L.tileWall.emptyUnblock]), JSON.stringify(buttons));
       check("…and no footer underneath", (await s.ev(Q.footer)) === "hidden");
       await s.shot("empty");
       await s.click(".wall-empty button");

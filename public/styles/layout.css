@@ -26,6 +26,9 @@
 .app__title {
   font-size: 1.1rem;
   letter-spacing: 0.02em;
+  /* A long status message (German runs long) wraps itself, never the name. */
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .app__actions {

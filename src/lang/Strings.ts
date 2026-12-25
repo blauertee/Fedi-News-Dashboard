@@ -2,14 +2,27 @@ import { deepMerge } from "../util/merge.js";
 
 /**
  * Every user-facing string in the app, grouped by the dialog / view that owns
- * it so the hierarchy in `lang/en-US.json` reads as a map of the UI. There is no
- * in-code copy of the prose: the JSON is the single source of truth, loaded at
- * boot (see `loadStrings`). Add a locale by dropping `lang/<bcp-47>.json` next to
- * `en-US.json`; missing keys fall back to the base locale.
+ * it so the hierarchy in `lang/<bcp-47>.json` reads as a map of the UI. There is
+ * no in-code copy of the prose: the JSON files are the single source of truth,
+ * loaded at boot (see `loadStrings`). Every locale file carries exactly the keys
+ * of the base locale (`en-US.json`) — `scripts/lang.test.mjs` enforces it — and
+ * a key missing at runtime falls back to the base locale's text.
  *
- * Strings may contain `{placeholder}` tokens — fill them with `format`.
+ * Strings may contain `{placeholder}` tokens — fill them with `format`. A value
+ * that depends on a count is a `Plural` — pick and fill it with `plural`.
  * See the project `AGENTS.md` for the rule on adding new strings.
  */
+
+/** A `Intl.PluralRules` category. */
+export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
+
+/**
+ * A count-dependent string: one text per plural category the locale uses
+ * (English and German: `one` + `other`; `other` is always required). Each form
+ * may use `{count}` and the key's other placeholders.
+ */
+export type Plural = Partial<Record<PluralCategory, string>> & { other: string };
+
 export interface Strings {
   /** App shell: header + document title (ui populated from index.html ids). */
   app: {
@@ -18,7 +31,9 @@ export interface Strings {
     discover: string;
     interests: string;
     settings: string;
-    /** App.ts renderError */
+    /** Accessible name of the tile wall (`#tile-wall` aria-label). */
+    wallAriaLabel: string;
+    /** App.ts renderColdError */
     timelineErrorTitle: string;
   };
   /** ui/FediLogin.ts + App.beginLogin status */
@@ -31,6 +46,14 @@ export interface Strings {
     missingInstance: string;
     /** `{instance}` */
     connecting: string;
+  };
+  /** ui/languagePicker.ts — the language select on the login screen and in Settings. */
+  language: {
+    label: string;
+    /** The "follow the browser" option. `{language}` — the language that gives today. */
+    auto: string;
+    /** Under the picker: what happens on a change. */
+    hint: string;
   };
   /** ui/SettingsDialog.ts */
   settings: {
@@ -77,13 +100,15 @@ export interface Strings {
     unlock: string;
     /** Shown in the editor when the selected topic is locked. */
     lockedNote: string;
-    /** `{count}` */
-    dfTitle: string;
+    /** `{count}` — how many stories mention the topic. */
+    dfTitle: Plural;
+    /** Title of a topic's affinity bar. `{value}` — a percentage. */
+    heatTitle: string;
   };
   /** ui/Tile.ts */
   tile: {
     viewPost: string;
-    /** `{value}` — normalized popularity as a percentage. */
+    /** `{value}` — normalized popularity, already formatted as a percentage. */
     popularityTitle: string;
     /** Interest badge — item boosted by a loved topic. */
     interestLovedTitle: string;
@@ -109,10 +134,10 @@ export interface Strings {
     loadingProgress: string;
     /** Empty state — the timeline had no news in the window. */
     emptyTitle: string;
-    /** `{hours}` — the time window, home timeline. */
-    emptyNoNews: string;
-    /** `{hours}` — the time window, a list feed. */
-    emptyNoNewsList: string;
+    /** `{count}` — the time window in hours, home timeline. */
+    emptyNoNews: Plural;
+    /** `{count}` — the time window in hours, a list feed. */
+    emptyNoNewsList: Plural;
     /** Action: page further back ("Load older"). */
     emptyLoadOlder: string;
     /** Action: open Settings (time window / feed source). */
@@ -121,14 +146,14 @@ export interface Strings {
     emptyFollow: string;
     /** Empty state — every story is hidden by the user's own choices. */
     emptyHiddenTitle: string;
-    /** `{count}` */
-    emptyHidden: string;
+    /** `{count}` — hidden stories. */
+    emptyHidden: Plural;
     /** Action: open the Interests dialog. */
     emptyInterests: string;
     /** Action: unblock every blocked website (shown when blocks emptied the wall). */
     emptyUnblock: string;
   };
-  /** ui/StatusBar.ts — header status area. */
+  /** ui/StatusBar.ts + ui/statusText.ts — header status area. */
   status: {
     /** Manual refresh button label + its tooltip. */
     refresh: string;
@@ -138,13 +163,8 @@ export interface Strings {
     updatingProgress: string;
     updatedNever: string;
     updatedJustNow: string;
-    updatedMinute: string;
-    /** `{count}` */
-    updatedMinutes: string;
-    updatedHour: string;
-    /** `{count}` */
-    updatedHours: string;
-    updatedLongAgo: string;
+    /** `{ago}` — a relative time from `Intl.RelativeTimeFormat` ("5 minutes ago"). */
+    updatedAgo: string;
   };
   /** ui/statusText.ts — failures, by error kind (platform/net/NetErrors.ts). */
   errors: {
@@ -170,9 +190,8 @@ export interface Strings {
   };
   /** ui/UpdatePill.ts — "N new stories ↑". */
   updates: {
-    newOne: string;
     /** `{count}` */
-    newMany: string;
+    newStories: Plural;
     /** The wall's order drifted (or holds aged-out stories) but nothing is new. */
     reordered: string;
     dismiss: string;
@@ -197,9 +216,16 @@ export interface Strings {
   };
 }
 
-export const DEFAULT_LOCALE = "en-US";
+/**
+ * The locale whose file is complete and that every other locale falls back to
+ * for a missing key. Structural (the parity test in `scripts/lang.test.mjs`
+ * holds every locale to its key set), not a tunable — which locale the user
+ * *gets* by default is `i18n.defaultLocale` in config.
+ */
+export const BASE_LOCALE = "en-US";
 
 let current: Strings | null = null;
+let currentLocale = BASE_LOCALE;
 
 /**
  * The active strings. Throws if called before `loadStrings` resolves — the
@@ -210,35 +236,96 @@ export function getStrings(): Strings {
   return current;
 }
 
+/** The BCP-47 tag of the loaded locale (the base locale if the requested one failed). */
+export function getLocale(): string {
+  return currentLocale;
+}
+
 /**
- * Load the requested locale, falling back to the base locale for any missing
- * keys. Call once at boot. The standalone `file://` build can't `fetch`, so the
- * build inlines the strings as `globalThis.__APP_STRINGS__` and we read that first.
+ * Load `locale` over the base locale (deep-merged, so a missing key falls back
+ * to the base text). Call once at boot. The standalone `file://` build can't
+ * `fetch`, so the build inlines every locale file as a `{ tag: strings }` map in
+ * `globalThis.__APP_STRINGS__`, which is read first. A locale that can't be
+ * loaded falls back to the base locale; the base locale failing is fatal.
  */
-export async function loadStrings(
-  locale = DEFAULT_LOCALE,
-  baseDir = "./lang",
-): Promise<Strings> {
-  const injected = (globalThis as Record<string, unknown>)["__APP_STRINGS__"];
-  if (injected) {
-    current = injected as Strings;
-    return current;
-  }
-  const base = await fetchJson(`${baseDir}/${DEFAULT_LOCALE}.json`);
+export async function loadStrings(locale = BASE_LOCALE, baseDir = "./lang"): Promise<Strings> {
+  const injected = (globalThis as Record<string, unknown>)["__APP_STRINGS__"] as
+    | Record<string, unknown>
+    | undefined;
+  const read = async (tag: string): Promise<unknown> =>
+    injected ? injected[tag] ?? null : fetchJson(`${baseDir}/${tag}.json`);
+
+  const base = await read(BASE_LOCALE);
+  if (!base) throw new Error(`strings load failed: base locale ${BASE_LOCALE} missing`);
   let data: unknown = base;
-  if (locale !== DEFAULT_LOCALE) {
-    const localized = await fetchJson(`${baseDir}/${locale}.json`).catch(() => null);
-    if (localized) data = deepMerge(base, localized);
+  let loaded = BASE_LOCALE;
+  if (locale !== BASE_LOCALE) {
+    const localized = await read(locale).catch(() => null);
+    if (localized) {
+      data = deepMerge(base, localized);
+      loaded = locale;
+    }
   }
   current = data as Strings;
+  currentLocale = loaded;
   return current;
 }
 
-/** Substitute `{key}` tokens in a template with values from `params`. */
+/**
+ * Substitute `{key}` tokens in a template with values from `params`. Numbers
+ * are written the active locale's way (`1,234` / `1.234`).
+ */
 export function format(template: string, params: Record<string, string | number> = {}): string {
-  return template.replace(/\{(\w+)\}/g, (_match, key: string) =>
-    key in params ? String(params[key]) : `{${key}}`,
-  );
+  return template.replace(/\{(\w+)\}/g, (_match, key: string) => {
+    if (!(key in params)) return `{${key}}`;
+    const value = params[key]!;
+    return typeof value === "number" ? formatNumber(value) : value;
+  });
+}
+
+/**
+ * Pick the plural form of `forms` for `count` by the active locale's rules
+ * (`Intl.PluralRules`) and fill it: `{count}` with the count, plus `params`.
+ * A category the locale file doesn't supply falls back to `other`.
+ */
+export function plural(
+  forms: Plural,
+  count: number,
+  params: Record<string, string | number> = {},
+): string {
+  const category = pluralRules().select(count);
+  return format(forms[category] ?? forms.other, { count, ...params });
+}
+
+/** A number in the active locale's notation. */
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat(currentLocale).format(n);
+}
+
+/** A 0..1 share as a whole percentage in the active locale (`42%` / `42 %`). */
+export function formatPercent(share: number): string {
+  return new Intl.NumberFormat(currentLocale, { style: "percent", maximumFractionDigits: 0 }).format(share);
+}
+
+/** A clock time (hours and minutes) in the active locale. */
+export function formatClock(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
+/**
+ * A relative time in the active locale — `-5, "minute"` → "5 minutes ago" /
+ * "vor 5 Minuten", `-1, "day"` → "yesterday" / "gestern".
+ */
+export function formatRelative(value: number, unit: Intl.RelativeTimeFormatUnit): string {
+  return new Intl.RelativeTimeFormat(currentLocale, { numeric: "auto" }).format(value, unit);
+}
+
+let rules: { locale: string; rules: Intl.PluralRules } | null = null;
+function pluralRules(): Intl.PluralRules {
+  if (rules?.locale !== currentLocale) {
+    rules = { locale: currentLocale, rules: new Intl.PluralRules(currentLocale) };
+  }
+  return rules.rules;
 }
 
 async function fetchJson(url: string): Promise<unknown> {

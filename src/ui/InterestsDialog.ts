@@ -2,7 +2,7 @@ import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { isSeedRoot } from "../domain/taxonomy.js";
 import { escapeHtml } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format } from "../lang/Strings.js";
+import { getStrings, format, plural, formatNumber, formatPercent } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("interests-ui");
@@ -118,7 +118,7 @@ export class InterestsDialog {
     row.innerHTML = `
       <span class="topic__twisty">${expandable ? (isCollapsed ? "&#9656;" : "&#9662;") : ""}</span>
       <span class="topic__label">${escapeHtml(node.label)}</span>
-      <span class="topic__df" title="${escapeHtml(format(s.dfTitle, { count: node.df }))}">${node.df}</span>
+      <span class="topic__df" title="${escapeHtml(plural(s.dfTitle, node.df))}">${escapeHtml(formatNumber(node.df))}</span>
       ${heatBar(node.interest)}
       <button type="button" class="topic__lock ${node.locked ? "is-locked" : ""}"
         aria-pressed="${node.locked}" title="${escapeHtml(node.locked ? s.unlock : s.lock)}">${node.locked ? "&#128274;" : "&#128275;"}</button>`;
@@ -252,8 +252,10 @@ function nearestLevel(u: number, levels: number[]): number {
  *  like/dislike; the fill maps −1→0% … +1→100%. */
 function heatBar(a: number): string {
   const clamped = Math.min(1, Math.max(-1, a));
-  const pct = Math.round(((clamped + 1) / 2) * 100);
+  const share = (clamped + 1) / 2;
+  const pct = Math.round(share * 100);
   const { heatToneThreshold: t } = getConfig().ui.interests;
   const tone = clamped >= t ? "up" : clamped <= -t ? "down" : "mid";
-  return `<span class="topic__heat topic__heat--${tone}" title="${pct}%"><span class="topic__heat-fill" style="width:${pct}%"></span></span>`;
+  const title = format(getStrings().interests.heatTitle, { value: formatPercent(share) });
+  return `<span class="topic__heat topic__heat--${tone}" title="${escapeHtml(title)}"><span class="topic__heat-fill" style="width:${pct}%"></span></span>`;
 }
