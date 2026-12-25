@@ -17,7 +17,7 @@ import { writeFileSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
+import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -94,8 +94,8 @@ async function session(locale, width) {
   await until(() => evaluate(send, "typeof window.__fedi?.storage"), (v) => v === "object", 15000);
   const seeded = await evaluate(send, seed);
   if (seeded !== "seeded") throw new Error(`seeding failed: ${JSON.stringify(seeded)}`);
-  await send("Page.reload");
-  await sleep(2500);
+  await reload(send);
+  await sleep(1500);
   const ev = (expr) => evaluate(send, expr);
   const shot = async (label) => {
     const r = await send("Page.captureScreenshot", { format: "png" });
@@ -254,10 +254,12 @@ for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
       const cutConfirm = await s.ev(clipped);
       check(`${tag} confirmation: no cut-off labels`, cutConfirm.length === 0, cutConfirm.join(" | "));
       await s.shot("confirm");
+      await leaving(s.send);
       await s.click("#transfer-confirm-replace");
       const done = await until(() => s.text("#settings-transfer-message"), (m) => m === t.importDone, 4000);
       check(`${tag} loaded message`, done === t.importDone, done);
-      await sleep(4500); // reload delay + boot
+      await started(s.send); // the page reloads itself after a moment
+      await sleep(1000);
       const after = await s.ev(readProfile);
       check(`${tag} topic tree restored (affinities + lock)`, prefs(after.tree) === prefs(TREE), prefs(after.tree));
       check(`${tag} topic tree restored (every node of the file)`, Object.keys(exportedTree ?? {}).every((id) => after.tree?.[id]), Object.keys(after.tree ?? {}).length);

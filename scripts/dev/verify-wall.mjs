@@ -23,7 +23,7 @@
 import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
+import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -281,9 +281,9 @@ const scenarios = {
       check("…with a calm message", /having problems/.test(await s.ev(Q.status)), await s.ev(Q.status));
       const before = fake.requests.length;
       await s.click(".status__action");
-      await sleep(2000);
+      for (let i = 0; i < 40 && fake.requests.length === before; i++) await sleep(200);
       check('"Try again" retries through the refresh path', fake.requests.length > before, `${before} → ${fake.requests.length}`);
-      check("…and lands back on the error state", (await s.ev(Q.action)) === "Try again");
+      check("…and lands back on the error state", (await until(s.ev, Q.action, (v) => v === "Try again")) === "Try again");
       await s.shot("header");
       reportErrors(s);
     } finally {
@@ -650,15 +650,19 @@ const scenarios = {
           // Wipe-everything path: untick, confirm → profile gone, login screen.
           await s.ev("window.__fedi.storage.set('PROFILE', 'blockedOutlets', ['x.example'], 1)");
           await s.ev("document.querySelector('#logout-keep').checked = false");
+          await leaving(s.send);
           await s.click("#logout-confirm");
-          await sleep(2500);
+          await started(s.send);
+          await sleep(500);
           check("unticked → profile wiped", (await s.ev("window.__fedi.storage.list('PROFILE')")).length === 0);
           check("…and back at the login screen", (await s.ev("!!document.querySelector('.login')")) === true);
         } else {
           await s.ev("window.__fedi.storage.set('PROFILE', 'blockedOutlets', ['x.example'], 1)");
           await s.ev("window.__fedi.storage.set('PROFILE', 'feedSource', { kind: 'list', listId: '7' }, 1)");
+          await leaving(s.send);
           await s.click("#logout-confirm");
-          await sleep(2500);
+          await started(s.send);
+          await sleep(500);
           const keys = await s.ev("window.__fedi.storage.list('PROFILE')");
           check("kept → interests/blocks survive logout", keys.includes("blockedOutlets"), JSON.stringify(keys));
           check("…but the account-bound list choice is reset", !keys.includes("feedSource"));

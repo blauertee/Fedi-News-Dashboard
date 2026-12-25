@@ -174,7 +174,10 @@ try {
   check("the confirmation opens", await until(() => page("return document.querySelector('#transfer-confirm').open")), await message());
   await click("#transfer-confirm-replace");
   check("the page says it worked", (await until(async () => (await message()) === L.importDone, 5000)) === true, await message());
-  await sleep(3000); // reload delay + start
+  // The page reloads itself after a moment, then starts.
+  await until(() => page("return document.querySelector('#transfer-confirm-replace') === null || !document.querySelector('#settings-transfer-message')?.textContent"), 15_000).catch(() => {});
+  await until(() => page("return document.querySelector('#tile-wall')?.childElementCount > 0"), 15_000);
+  await sleep(1000);
   check("the interests are back", JSON.stringify((await read("topics:tree"))?.tech) === JSON.stringify(TREE.tech), JSON.stringify((await read("topics:tree"))?.tech));
   check("the hidden websites are back", JSON.stringify(await read("blockedOutlets")) === '["tabloid.example"]');
   check("this tab was reloaded", (await page("return document.querySelector('#transfer-confirm-replace') === null")) === true);

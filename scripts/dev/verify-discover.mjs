@@ -27,7 +27,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
+import { launch, evaluate, sleep, stubNetwork, reload } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -229,7 +229,7 @@ async function session(name, { width, locale, seed, route }) {
   await send("Page.navigate", { url: URL_ });
   for (let i = 0; i < 100 && (await evaluate(send, "!!window.__fedi?.storage")) !== true; i++) await sleep(150);
   if ((await evaluate(send, seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
-  await send("Page.reload");
+  await reload(send);
   await sleep(1500);
   const ev = (expr) => evaluate(send, expr);
   const shot = async (label) => {
