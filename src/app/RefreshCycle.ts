@@ -39,6 +39,12 @@ export interface RefreshCycleDeps {
    * before the wall is saved. A tab needs no such check: a logout reloads it.
    */
   stillSignedIn?: () => Promise<boolean>;
+  /**
+   * The start page's share of the cycle: weather and the daily clip, if switched
+   * on and due (`startpage/services.ts`). Runs alongside the news, never throws,
+   * and is done before the other tabs are told.
+   */
+  startPage?: { refresh(signal?: AbortSignal): Promise<void> };
   now?: () => number;
 }
 
@@ -69,6 +75,21 @@ export async function runRefreshCycle(
   deps: RefreshCycleDeps,
   wall: RefreshWall,
   opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+): Promise<RefreshCycleResult> {
+  const startPage = deps.startPage?.refresh(opts.signal) ?? Promise.resolve();
+  try {
+    return await refreshNews(deps, wall, opts, startPage);
+  } finally {
+    // Also when the news failed: the forecast doesn't depend on the instance.
+    await startPage;
+  }
+}
+
+async function refreshNews(
+  deps: RefreshCycleDeps,
+  wall: RefreshWall,
+  opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void },
+  startPage: Promise<void>,
 ): Promise<RefreshCycleResult> {
   const { signal } = opts;
   const budget = new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
@@ -103,6 +124,7 @@ export async function runRefreshCycle(
   await deps.refresher.commitCursor();
   const at = (deps.now ?? Date.now)();
   await deps.wallCache.saveLastFetch(at);
+  await startPage;
   deps.channel.post({ type: "refreshed", at, newItems, updated });
   return { at, newItems, updated, requests: budget.spent };
 }

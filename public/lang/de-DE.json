@@ -127,7 +127,11 @@
     "viewPost": "Beitrag öffnen",
     "next": "Nächstes Video",
     "failedTitle": "Dieses Video kann hier nicht abgespielt werden",
-    "failedText": "Sie können es stattdessen auf {site} ansehen."
+    "failedText": "Sie können es stattdessen auf {site} ansehen.",
+    "playAll": "Alle nacheinander ansehen",
+    "queuePosition": "Video {number} von {total}",
+    "queueUpNext": "Gleich kommt: {title}",
+    "queueStop": "Stopp"
   },
   "status": {
     "refresh": "Aktualisieren",
@@ -289,6 +293,120 @@
     "addInvalid": "Bitte geben Sie eine Adresse wie @name@server.social ein.",
     "sourceNote": "Die Quellen stammen aus Wikidata, der freien Wissensdatenbank, und von Servern, die Medienhäuser selbst betreiben. Zuerst kommen die mit den meisten Followern.",
     "sourceLink": "Mehr über diese Daten"
+  },
+  "startPage": {
+    "heading": "Startseite",
+    "saved": "Gespeichert.",
+    "savedLater": "Gespeichert. Es erscheint, sobald der Dienst antwortet.",
+    "shortcuts": {
+      "title": "Meine Seiten",
+      "hint": "Große Knöpfe oben auf der Seite für die wichtigsten Webseiten. Sie öffnen sich im selben Tab; mit „Zurück“ kommen Sie wieder hierher.",
+      "nameLabel": "Name",
+      "addressLabel": "Internetadresse",
+      "symbolLabel": "Symbol (freiwillig)",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "edit": "Ändern",
+      "remove": "Entfernen",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "actionFor": "{action}: {name}",
+      "suggestions": "Vorschläge",
+      "suggest": "+ {name}",
+      "problem": {
+        "noLabel": "Bitte geben Sie einen Namen ein.",
+        "noUrl": "Bitte geben Sie eine Internetadresse ein.",
+        "badUrl": "Das ist keine Internetadresse. Beispiel: www.wikipedia.org",
+        "notHttps": "Es gehen nur sichere Adressen, die mit https:// beginnen.",
+        "tooLong": "Diese Adresse ist zu lang.",
+        "duplicate": "Diese Seite steht schon in der Liste.",
+        "full": {
+          "one": "Es ist nur Platz für {count} Seite.",
+          "other": "Es ist nur Platz für {count} Seiten. Bitte entfernen Sie zuerst eine."
+        },
+        "gone": "Diese Seite wurde inzwischen entfernt."
+      }
+    },
+    "weather": {
+      "title": "Wetter",
+      "hint": "Aus, bis Sie einen Ort auswählen. Der Ortsname wird dann einmal bei Open-Meteo.com nachgeschlagen; danach wird nur die ungefähre Lage dorthin geschickt, um die Vorhersage zu holen.",
+      "townLabel": "Ort",
+      "search": "Suchen",
+      "searching": "Wird gesucht …",
+      "choose": "Welcher Ort ist es?",
+      "noMatch": "Kein Ort mit diesem Namen gefunden.",
+      "failed": "Der Wetterdienst ist gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.",
+      "declined": "Ohne diese Erlaubnis bleibt das Wetter ausgeschaltet.",
+      "needsConsent": "Für das Wetter braucht der Browser Ihre Erlaubnis, die ungefähre Lage des Ortes zu senden.",
+      "allow": "Erlauben",
+      "current": "Wetter für {place}",
+      "turnOff": "Wetter ausschalten",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "range": "{min} bis {max}",
+      "precipitation": "Regenwahrscheinlichkeit {value}",
+      "attribution": "Wetterdaten von Open-Meteo.com",
+      "condition": {
+        "clear": "Klar",
+        "partlyCloudy": "Leicht bewölkt",
+        "cloudy": "Bewölkt",
+        "fog": "Nebel",
+        "drizzle": "Nieselregen",
+        "rain": "Regen",
+        "sleet": "Gefrierender Regen",
+        "snow": "Schnee",
+        "showers": "Schauer",
+        "thunderstorm": "Gewitter"
+      }
+    },
+    "clip": {
+      "title": "Kurznachrichten als Video",
+      "hint": "Zeigt oben auf der Seite die neueste Ausgabe. Sie wird nur abgespielt, wenn Sie auf den Knopf drücken.",
+      "off": "Keine",
+      "terms": "Nutzungsbedingungen",
+      "play": "▶ {title}, {time}",
+      "offer": "Möchten Sie „{title}“ jeden Tag oben auf dieser Seite sehen?",
+      "offerYes": "Ja, gern",
+      "offerNo": "Nein, danke"
+    },
+    "reader": {
+      "label": "Artikel in der Leseansicht öffnen",
+      "hint": "Artikel erscheinen in großer, schlichter Schrift. Zurück hierher kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal."
+    },
+    "helper": {
+      "label": "Wer hilft bei dieser Seite?",
+      "hint": "Ein Vorname genügt. Wenn etwas nicht mehr geht, steht auf der Seite, wem Sie Bescheid sagen können."
+    },
+    "status": {
+      "nothingNewSince": "Seit {since} kommen keine neuen Nachrichten.",
+      "nothingNew": "Im Moment kommen keine neuen Nachrichten.",
+      "waiting": "Die Seite versucht es von selbst weiter.",
+      "askHelper": "Bitte sagen Sie {helper} Bescheid.",
+      "askSomeone": "Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat.",
+      "offline": "Keine Internetverbindung. Sie sehen {edition}.",
+      "offlineNothing": "Keine Internetverbindung. Sobald sie wieder da ist, kommen die Nachrichten von selbst.",
+      "sinceToday": "heute {hour}",
+      "sinceYesterday": "gestern {hour}",
+      "sinceWeekday": "{weekday} {hour}",
+      "sinceDate": "dem {date}",
+      "editionToday": {
+        "night": "die Ausgabe von heute Nacht",
+        "morning": "die Ausgabe von heute Morgen",
+        "midday": "die Ausgabe von heute Mittag",
+        "afternoon": "die Ausgabe von heute Nachmittag",
+        "evening": "die Ausgabe von heute Abend"
+      },
+      "editionYesterday": {
+        "night": "die Ausgabe von gestern Nacht",
+        "morning": "die Ausgabe von gestern Morgen",
+        "midday": "die Ausgabe von gestern Mittag",
+        "afternoon": "die Ausgabe von gestern Nachmittag",
+        "evening": "die Ausgabe von gestern Abend"
+      },
+      "editionWeekday": "die Ausgabe von {weekday}",
+      "editionDate": "die Ausgabe vom {date}"
+    }
   },
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",

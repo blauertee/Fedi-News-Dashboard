@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>tagesschau</title>
+    <link>https://www.tagesschau.de/tagesschau_20_uhr/podcast-ts2000-video-100.html</link>
+    <description>Deutschlands erfolgreichste Nachrichtensendung als Video-Podcast.</description>
+    <language>de</language>
+    <copyright>ARD-aktuell / tagesschau.de</copyright>
+    <pubDate>Fri, 25 Dec 2026 20:28:04 +0100</pubDate>
+    <lastBuildDate>Fri, 25 Dec 2026 20:28:04 +0100</lastBuildDate>
+    <managingEditor>podcast@tagesschau.de</managingEditor>
+    <webMaster>podcast@tagesschau.de</webMaster>
+    <generator>manual</generator>
+    <ttl>360</ttl>
+    <itunes:owner>
+      <itunes:name>tagesschau</itunes:name>
+      <itunes:email>podcast@tagesschau.de</itunes:email>
+    </itunes:owner>
+    <itunes:author>tagesschau</itunes:author>
+    <itunes:image href="https://images.tagesschau.de/image/eb0b0d74-03ac-45ec-9300-0851fd6823d3/AAABohhFAFQ/AAABnSStX0g/1x1-big/sendungslogo-tagesschau-100.jpg?overlay=4b852895-4b65-4038-87ff-8b7536238128&amp;overlayModificationDate=AAABl3iUYys&amp;width=3000"/>
+    <image>
+      <title>Sendungsbild der tagesschau</title>
+      <url>https://images.tagesschau.de/image/eb0b0d74-03ac-45ec-9300-0851fd6823d3/AAABohhFAFQ/AAABnSStX0g/1x1-big/sendungslogo-tagesschau-100.jpg?overlay=4b852895-4b65-4038-87ff-8b7536238128&amp;overlayModificationDate=AAABl3iUYys&amp;width=3000</url>
+      <link>https://www.tagesschau.de/tagesschau_20_uhr/podcast-ts2000-video-100.html</link>
+      <width>3000</width>
+      <height>3000</height>
+    </image>
+    <item>
+      <title>tagesschau 20:00 Uhr, 25.12.2026</title>
+      <link>https://www.tagesschau.de/tagesschau_20_uhr/video-1706884.html</link>
+      <description><![CDATA[Waffenruhe zwischen Ukraine und Russland weitgehend eingehalten, Finnland wirft Russland Luftraumverletzung vor, Papst Leo XIV. ruft in seiner Weihnachtsbotschaft zu mehr Menschlichkeit auf, Mindestens 115 Tote durch Überschwemmungen und Erdrutsche in der Demokratischen Republik Kongo, Bilanz der Weihnachtsmärkte fällt gemischt aus, Das Wetter]]></description>
+      <pubDate>Fri, 25 Dec 2026 20:00:00 +0100</pubDate>
+      <enclosure url="https://tagesschau-progressive.ard-mcdn.de/video/2026/1225/TV-20261225-2013-0200.webxl.h264.mp4" type="video/mp4" length="37617421"/>
+      <guid>20f28753-376e-4615-9ffa-8e9ee5d70829-SENDUNGSVIDEO</guid>
+      <dc:date>2026-12-25T19:00:00Z</dc:date>
+      <content:encoded><![CDATA[Waffenruhe zwischen Ukraine und Russland weitgehend eingehalten, Finnland wirft Russland Luftraumverletzung vor, Papst Leo XIV. ruft in seiner Weihnachtsbotschaft zu mehr Menschlichkeit auf, Mindestens 115 Tote durch Überschwemmungen und Erdrutsche in der Demokratischen Republik Kongo, Bilanz der Weihnachtsmärkte fällt gemischt aus, Das Wetter]]></content:encoded>
+      <itunes:duration>00:08:54</itunes:duration>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://images.tagesschau.de/image/b7b83460-0c0b-48c1-a275-40234bc39dbf/AAABoq6k0f4/AAABnSStX0g/1x1-big/sendungsbild-1847868.jpg?overlay=4b852895-4b65-4038-87ff-8b7536238128&amp;overlayModificationDate=AAABl3iUYys&amp;width=3000"/>
+      <itunes:keywords>tagesschau 20 Uhr</itunes:keywords>
+      <itunes:summary>Waffenruhe zwischen Ukraine und Russland weitgehend eingehalten, Finnland wirft Russland Luftraumverletzung vor, Papst Leo XIV. ruft in seiner Weihnachtsbotschaft zu mehr Menschlichkeit auf, Mindestens 115 Tote durch Überschwemmungen und Erdrutsche in der Demokratischen Republik Kongo, Bilanz der Weihnachtsmärkte fällt gemischt aus, Das Wetter</itunes:summary>
+    </item>
+    <item>
+      <title>tagesschau 20:00 Uhr, 24.12.2026</title>
+      <link>https://www.tagesschau.de/tagesschau_20_uhr/video-1706648.html</link>
+      <description><![CDATA[Waffenruhe im russischen Angriffskrieg gegen die Ukraine scheint weitgehend zu halten, Schleppendes  Weihnachtsgeschäft für den Einzelhandel, Starkregen und Überflutungen in mehreren Ländern Südamerikas, In Bethlehem wird wieder Weihnachten gefeiert, Bundespräsident Steinmeier hält Weihnachtsansprache, Etwa 600 Wohnungslose feiern Weihnacht im Münchner Hofbräuhaus, Weihnachten erleben mit dem Thomanerchor aus Leipzig, "Gruß an Bord" vom NDR erreicht Seeleute an Weihnachten auf der ganzen Welt, Seltener Supermond erhellt Heiligabend, Das Wetter ]]></description>
+      <pubDate>Thu, 24 Dec 2026 20:00:00 +0100</pubDate>
+      <enclosure url="https://tagesschau-progressive.ard-mcdn.de/video/2026/1224/TV-20261224-2022-3500.webxl.h264.mp4" type="video/mp4" length="66481323"/>
+      <guid>642f8d7d-8ab6-4688-81c5-7c9491904151-SENDUNGSVIDEO</guid>
+      <dc:date>2026-12-24T19:00:00Z</dc:date>
+      <content:encoded><![CDATA[Waffenruhe im russischen Angriffskrieg gegen die Ukraine scheint weitgehend zu halten, Schleppendes  Weihnachtsgeschäft für den Einzelhandel, Starkregen und Überflutungen in mehreren Ländern Südamerikas, In Bethlehem wird wieder Weihnachten gefeiert, Bundespräsident Steinmeier hält Weihnachtsansprache, Etwa 600 Wohnungslose feiern Weihnacht im Münchner Hofbräuhaus, Weihnachten erleben mit dem Thomanerchor aus Leipzig, "Gruß an Bord" vom NDR erreicht Seeleute an Weihnachten auf der ganzen Welt, Seltener Supermond erhellt Heiligabend, Das Wetter ]]></content:encoded>
+      <itunes:duration>00:15:58</itunes:duration>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:image href="https://images.tagesschau.de/image/ed2bc127-4f87-43b1-b453-dd6efa59d6cf/AAABoqmH9Xc/AAABnSStX0g/1x1-big/sendungsbild-1847556.jpg?overlay=4b852895-4b65-4038-87ff-8b7536238128&amp;overlayModificationDate=AAABl3iUYys&amp;width=3000"/>
+      <itunes:keywords>tagesschau 20 Uhr</itunes:keywords>
+      <itunes:summary>Waffenruhe im russischen Angriffskrieg gegen die Ukraine scheint weitgehend zu halten, Schleppendes Weihnachtsgeschäft für den Einzelhandel, Starkregen und Überflutungen in mehreren Ländern Südamerikas, In Bethlehem wird wieder Weihnachten gefeiert, Bundespräsident Steinmeier hält Weihnachtsansprache, Etwa 600 Wohnungslose feiern Weihnacht im Münchner Hofbräuhaus, Weihnachten erleben mit dem Thomanerchor aus Leipzig, "Gruß an Bord" vom NDR erreicht Seeleute an Weihnachten auf der ganzen Welt, Seltener Supermond erhellt Heiligabend, Das Wetter</itunes:summary>
+    </item>
+    <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+    <dc:publisher>tagesschau.de</dc:publisher>
+    <dc:language>de</dc:language>
+    <dc:rights>ARD-aktuell / tagesschau.de</dc:rights>
+    <dc:source>tagesschau.de</dc:source>
+    <itunes:keywords>tagesschau</itunes:keywords>
+    <itunes:summary>Deutschlands erfolgreichste Nachrichtensendung als Video-Podcast.</itunes:summary>
+    <itunes:explicit>false</itunes:explicit>
+  </channel>
+</rss>

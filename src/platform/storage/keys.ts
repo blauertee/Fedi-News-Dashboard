@@ -36,3 +36,22 @@ export const FEED_SOURCE = { key: "feedSource", rev: 1 } as const;
 export const UI_LOCALE = { key: "uiLocale", rev: 1 } as const;
 /** The header's All / Articles / Videos choice, a `WallFilter` string (`app/WallFilterStore`). */
 export const WALL_FILTER = { key: "wallFilter", rev: 1 } as const;
+/** "My pages": the start page's shortcuts, a `Shortcut[]` (`startpage/ShortcutStore`). */
+export const SHORTCUTS = { key: "shortcuts", rev: 1 } as const;
+/** The town for the weather glance, a `WeatherPlace` with coarse coordinates
+ *  (`startpage/StartPagePrefs`); absent = weather is off. */
+export const WEATHER_PLACE = { key: "weatherPlace", rev: 1 } as const;
+/** The pinned daily clip: an id from `startPage.dailyClip.clips`, or "off"
+ *  (`startpage/StartPagePrefs`); absent = never decided, so it may be offered. */
+export const DAILY_CLIP = { key: "dailyClip", rev: 1 } as const;
+/** "Open articles in reader view", a boolean (`startpage/StartPagePrefs`). Only
+ *  Firefox on a computer acts on it, but it is the person's choice: exported. */
+export const READER_VIEW = { key: "readerView", rev: 1 } as const;
+/** Whom to ask when something is wrong, a name (`startpage/StartPagePrefs`). */
+export const HELPER_NAME = { key: "helperName", rev: 1 } as const;
+/** Simple mode, a boolean (`startpage/StartPagePrefs`). */
+export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
+/** Setup steps done or skipped on this device (`startpage/SetupStore`).
+ *  Account-bound: "signed in" and "sources followed" say nothing about another
+ *  device or account, so it is never exported. */
+export const SETUP_STATE = { key: "setupState", rev: 1 } as const;

@@ -14,7 +14,8 @@
       "id": "fedi-news-dashboard@blauertee.github.io",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["authenticationInfo"]
+        "required": ["authenticationInfo"],
+        "optional": ["locationInfo"]
       }
     },
     "gecko_android": {

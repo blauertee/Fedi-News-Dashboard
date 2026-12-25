@@ -195,6 +195,13 @@ export interface Strings {
     failedTitle: string;
     /** `{site}` */
     failedText: string;
+    /** ui/watchQueue.ts — play every video on the page, one after another. */
+    playAll: string;
+    /** `{number}` of `{total}` */
+    queuePosition: string;
+    /** `{title}` — announced for a few seconds before it starts */
+    queueUpNext: string;
+    queueStop: string;
   };
   /** ui/StatusBar.ts + ui/statusText.ts — header status area. */
   status: {
@@ -380,6 +387,146 @@ export interface Strings {
     sourceNote: string;
     sourceLink: string;
   };
+  /** The start page's own jobs: startpage/*, ui/StartPageStrip.ts, ui/StartPageSettings.ts, ui/plainStatus.ts. */
+  startPage: {
+    /** Heading of the block in Settings. */
+    heading: string;
+    /** Settings block: shown for a moment after a change. */
+    saved: string;
+    /** …when the weather service or the outlet hasn't answered yet. */
+    savedLater: string;
+    shortcuts: {
+      /** Heading, and the accessible name of the shortcut bar. */
+      title: string;
+      hint: string;
+      nameLabel: string;
+      addressLabel: string;
+      symbolLabel: string;
+      add: string;
+      /** Saves a changed shortcut. */
+      save: string;
+      cancel: string;
+      edit: string;
+      remove: string;
+      moveUp: string;
+      moveDown: string;
+      /** `{action}` `{name}` — accessible name of a row's button ("Remove: Bahn") */
+      actionFor: string;
+      suggestions: string;
+      /** `{name}` */
+      suggest: string;
+      /** Why an entry was refused (`ShortcutProblem`). */
+      problem: {
+        noLabel: string;
+        noUrl: string;
+        badUrl: string;
+        notHttps: string;
+        tooLong: string;
+        duplicate: string;
+        /** `{count}` — the limit */
+        full: Plural;
+        gone: string;
+      };
+    };
+    weather: {
+      title: string;
+      hint: string;
+      townLabel: string;
+      search: string;
+      searching: string;
+      choose: string;
+      noMatch: string;
+      failed: string;
+      /** The person said no when the browser asked about sending the location. */
+      declined: string;
+      /** A town is set, but the browser's consent is missing. */
+      needsConsent: string;
+      allow: string;
+      /** `{place}` */
+      current: string;
+      turnOff: string;
+      today: string;
+      tomorrow: string;
+      /** `{min}` `{max}` — temperatures */
+      range: string;
+      /** `{value}` — a percentage */
+      precipitation: string;
+      /** The provider's licence asks for this text, as a link, next to the weather. */
+      attribution: string;
+      condition: {
+        clear: string;
+        partlyCloudy: string;
+        cloudy: string;
+        fog: string;
+        drizzle: string;
+        rain: string;
+        sleet: string;
+        snow: string;
+        showers: string;
+        thunderstorm: string;
+      };
+    };
+    clip: {
+      title: string;
+      hint: string;
+      off: string;
+      terms: string;
+      /** `{title}` `{time}` — the button on the page */
+      play: string;
+      /** `{title}` — offered once when the outlet is followed */
+      offer: string;
+      offerYes: string;
+      offerNo: string;
+    };
+    reader: {
+      label: string;
+      hint: string;
+    };
+    helper: {
+      label: string;
+      hint: string;
+    };
+    /** ui/plainStatus.ts — for the person reading, not for a technician. */
+    status: {
+      /** `{since}` */
+      nothingNewSince: string;
+      nothingNew: string;
+      waiting: string;
+      /** `{helper}` */
+      askHelper: string;
+      askSomeone: string;
+      /** `{edition}` */
+      offline: string;
+      offlineNothing: string;
+      /** `{hour}` — "5 PM"; the phrases fill `{since}` */
+      sinceToday: string;
+      /** `{hour}` */
+      sinceYesterday: string;
+      /** `{weekday}` `{hour}` */
+      sinceWeekday: string;
+      /** `{date}` */
+      sinceDate: string;
+      /** The phrases fill `{edition}` */
+      editionToday: {
+        night: string;
+        morning: string;
+        midday: string;
+        afternoon: string;
+        evening: string;
+      };
+      editionYesterday: {
+        night: string;
+        morning: string;
+        midday: string;
+        afternoon: string;
+        evening: string;
+      };
+      /** `{weekday}` */
+      editionWeekday: string;
+      /** `{date}` */
+      editionDate: string;
+    };
+  };
   /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
   hostAccess: {
     title: string;
@@ -499,6 +646,30 @@ export function formatDuration(seconds: number): string {
 /** A clock time (hours and minutes) in the active locale. */
 export function formatClock(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
+/** The hour alone, as people say it ("17 Uhr", "5 PM"). */
+export function formatHour(at: number): string {
+  // German pads the hour ("06 Uhr") even when asked not to; nobody says it that way.
+  return new Intl.DateTimeFormat(currentLocale, { hour: "numeric" })
+    .formatToParts(at)
+    .map((p) => (p.type === "hour" ? p.value.replace(/^0(?=\d)/, "") : p.value))
+    .join("");
+}
+
+/** The day of the week ("Montag"). */
+export function formatWeekday(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { weekday: "long" }).format(at);
+}
+
+/** A day without its year ("3. Dezember", "December 3"). */
+export function formatDate(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { day: "numeric", month: "long" }).format(at);
+}
+
+/** Whole degrees Celsius ("-3 °C"), the locale's way. */
+export function formatTemperature(celsius: number): string {
+  return new Intl.NumberFormat(currentLocale, { style: "unit", unit: "celsius", maximumFractionDigits: 0 }).format(celsius);
 }
 
 /** A calendar date with clock time in the active locale ("25 Dec 2026, 10:00"). */

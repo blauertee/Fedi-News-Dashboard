@@ -4,7 +4,13 @@
   },
   "extension": {
     "hostOrigins": ["<all_urls>"],
-    "embedReferer": "https://github.com/blauertee/fedi-news-dashboard"
+    "embedReferer": "https://github.com/blauertee/fedi-news-dashboard",
+    "readerView": {
+      "checkTimeoutMs": 10000,
+      "checkMaxBytes": 1048576,
+      "minTextChars": 600,
+      "minParagraphChars": 40
+    }
   },
   "auth": {
     "scopes": "read write:follows write:lists",
@@ -338,7 +344,8 @@
       "referrerPolicy": "strict-origin",
       "defaultAspect": 1.7777777777777777,
       "minAspect": 0.5,
-      "maxAspect": 2.4
+      "maxAspect": 2.4,
+      "queueGapMs": 5000
     },
     "interests": {
       "neutral": 0,
@@ -419,6 +426,82 @@
     "maxPairs": 30000,
     "pruneToFraction": 0.8,
     "flushDebounceMs": 2000
+  },
+  "startPage": {
+    "shortcuts": {
+      "maxShortcuts": 8,
+      "maxLabelChars": 24,
+      "maxUrlChars": 2048,
+      "maxSymbolChars": 2,
+      "icon": {
+        "timeoutMs": 15000,
+        "maxPageBytes": 262144,
+        "maxIconBytes": 32768
+      },
+      "suggestions": {
+        "de": [
+          { "label": "ARD Mediathek", "url": "https://www.ardmediathek.de/" },
+          { "label": "ZDF", "url": "https://www.zdf.de/" },
+          { "label": "Wikipedia", "url": "https://de.wikipedia.org/" },
+          { "label": "Deutsche Bahn", "url": "https://www.bahn.de/" }
+        ],
+        "en": [
+          { "label": "Wikipedia", "url": "https://en.wikipedia.org/" },
+          { "label": "BBC iPlayer", "url": "https://www.bbc.co.uk/iplayer" }
+        ]
+      }
+    },
+    "weather": {
+      "forecastUrl": "https://api.open-meteo.com/v1/forecast",
+      "geocodingUrl": "https://geocoding-api.open-meteo.com/v1/search",
+      "attributionUrl": "https://open-meteo.com/",
+      "timeoutMs": 15000,
+      "gridDegrees": 0.1,
+      "cacheTtlMs": 7200000,
+      "negativeCacheTtlMs": 1800000,
+      "forecastDays": 3,
+      "maxPlaces": 5,
+      "minQueryChars": 2,
+      "maxNameChars": 80
+    },
+    "dailyClip": {
+      "minRefreshMs": 1800000,
+      "negativeCacheTtlMs": 1800000,
+      "maxAgeMs": 129600000,
+      "timeoutMs": 15000,
+      "maxFeedBytes": 65536,
+      "posterWidthPx": 512,
+      "maxPosterBytes": 81920,
+      "clips": [
+        {
+          "id": "tagesschau100",
+          "sourceName": "tagesschau",
+          "title": "tagesschau in 100 Sekunden",
+          "feedUrl": "https://www.tagesschau.de/multimedia/sendung/tagesschau_in_100_sekunden/podcast-ts100-video-100~podcast.xml",
+          "homeUrl": "https://www.tagesschau.de/multimedia/sendung/tagesschau_in_100_sekunden",
+          "termsUrl": "https://www.tagesschau.de/infoservices/rssfeeds",
+          "titlePattern": "^tagesschau in 100 Sekunden",
+          "outletDomains": ["tagesschau.de"],
+          "outletAccts": ["tagesschau@ard.social"]
+        },
+        {
+          "id": "tagesschau20",
+          "sourceName": "tagesschau",
+          "title": "tagesschau, 20 Uhr",
+          "feedUrl": "https://www.tagesschau.de/multimedia/sendung/tagesschau_20_uhr/podcast-ts2000-video-100~podcast.xml",
+          "homeUrl": "https://www.tagesschau.de/multimedia/sendung/tagesschau_20_uhr",
+          "termsUrl": "https://www.tagesschau.de/infoservices/rssfeeds",
+          "titlePattern": "^tagesschau 20:00 Uhr",
+          "outletDomains": ["tagesschau.de"],
+          "outletAccts": ["tagesschau@ard.social"]
+        }
+      ]
+    },
+    "plainStatus": {
+      "quietMs": 10800000,
+      "askHelperAfterMs": 86400000,
+      "maxHelperNameChars": 40
+    }
   },
   "refresh": {
     "scheduler": {

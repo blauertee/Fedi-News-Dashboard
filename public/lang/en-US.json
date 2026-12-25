@@ -127,7 +127,11 @@
     "viewPost": "View post",
     "next": "Next video",
     "failedTitle": "This video can't be played here",
-    "failedText": "You can watch it on {site} instead."
+    "failedText": "You can watch it on {site} instead.",
+    "playAll": "Watch all, one after another",
+    "queuePosition": "Video {number} of {total}",
+    "queueUpNext": "Coming up: {title}",
+    "queueStop": "Stop"
   },
   "status": {
     "refresh": "Refresh",
@@ -289,6 +293,120 @@
     "addInvalid": "Please enter an address like @name@server.social.",
     "sourceNote": "Sources from Wikidata, the free knowledge base, and from servers run by the publishers themselves. Most followers first.",
     "sourceLink": "More about this data"
+  },
+  "startPage": {
+    "heading": "Start page",
+    "saved": "Saved.",
+    "savedLater": "Saved. It will appear as soon as the service answers.",
+    "shortcuts": {
+      "title": "My pages",
+      "hint": "Large buttons at the top of the page for the websites used most. They open in the same tab; the browser's Back button returns here.",
+      "nameLabel": "Name",
+      "addressLabel": "Web address",
+      "symbolLabel": "Symbol (optional)",
+      "add": "Add",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Change",
+      "remove": "Remove",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "actionFor": "{action}: {name}",
+      "suggestions": "Suggestions",
+      "suggest": "+ {name}",
+      "problem": {
+        "noLabel": "Please enter a name.",
+        "noUrl": "Please enter a web address.",
+        "badUrl": "That isn't a web address. Example: www.wikipedia.org",
+        "notHttps": "Only secure addresses that begin with https:// can be added.",
+        "tooLong": "That address is too long.",
+        "duplicate": "That page is already in the list.",
+        "full": {
+          "one": "There is only room for {count} page.",
+          "other": "There is only room for {count} pages. Please remove one first."
+        },
+        "gone": "That page has been removed in the meantime."
+      }
+    },
+    "weather": {
+      "title": "Weather",
+      "hint": "Off until you choose a town. The town's name is then looked up once at Open-Meteo.com; after that only its rough position is sent there, to fetch the forecast.",
+      "townLabel": "Town",
+      "search": "Search",
+      "searching": "Searching…",
+      "choose": "Which one is it?",
+      "noMatch": "No town by that name was found.",
+      "failed": "The weather service can't be reached right now. Please try again later.",
+      "declined": "Without this permission the weather stays off.",
+      "needsConsent": "To show the weather, the browser needs your permission to send the town's rough position.",
+      "allow": "Allow",
+      "current": "Weather for {place}",
+      "turnOff": "Turn weather off",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "range": "{min} to {max}",
+      "precipitation": "Chance of rain {value}",
+      "attribution": "Weather data by Open-Meteo.com",
+      "condition": {
+        "clear": "Clear",
+        "partlyCloudy": "Partly cloudy",
+        "cloudy": "Cloudy",
+        "fog": "Fog",
+        "drizzle": "Drizzle",
+        "rain": "Rain",
+        "sleet": "Freezing rain",
+        "snow": "Snow",
+        "showers": "Showers",
+        "thunderstorm": "Thunderstorm"
+      }
+    },
+    "clip": {
+      "title": "The news in brief, as a video",
+      "hint": "Shows the latest edition at the top of the page. It plays only when you press the button.",
+      "off": "None",
+      "terms": "Terms of use",
+      "play": "▶ {title}, {time}",
+      "offer": "Would you like “{title}” at the top of this page every day?",
+      "offerYes": "Yes, please",
+      "offerNo": "No, thanks"
+    },
+    "reader": {
+      "label": "Open articles in reader view",
+      "hint": "Articles appear in large, plain text. To come back here, close the tab. Pages without readable text open normally."
+    },
+    "helper": {
+      "label": "Who helps with this page?",
+      "hint": "A first name is enough. If something stops working, the page says whom to tell."
+    },
+    "status": {
+      "nothingNewSince": "There have been no new stories since {since}.",
+      "nothingNew": "No new stories are arriving at the moment.",
+      "waiting": "The page keeps trying by itself.",
+      "askHelper": "Please let {helper} know.",
+      "askSomeone": "Please let the person who set up this page know.",
+      "offline": "No internet connection. You are seeing {edition}.",
+      "offlineNothing": "No internet connection. The news will appear by itself once it is back.",
+      "sinceToday": "{hour} today",
+      "sinceYesterday": "{hour} yesterday",
+      "sinceWeekday": "{hour} on {weekday}",
+      "sinceDate": "{date}",
+      "editionToday": {
+        "night": "last night's edition",
+        "morning": "this morning's edition",
+        "midday": "today's midday edition",
+        "afternoon": "this afternoon's edition",
+        "evening": "this evening's edition"
+      },
+      "editionYesterday": {
+        "night": "the edition from the night before last",
+        "morning": "yesterday morning's edition",
+        "midday": "yesterday's midday edition",
+        "afternoon": "yesterday afternoon's edition",
+        "evening": "yesterday evening's edition"
+      },
+      "editionWeekday": "{weekday}'s edition",
+      "editionDate": "the edition of {date}"
+    }
   },
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",

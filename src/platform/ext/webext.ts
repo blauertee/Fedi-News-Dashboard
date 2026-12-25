@@ -35,6 +35,22 @@ export interface DnrRule {
 export interface PermissionSet {
   origins?: string[];
   permissions?: string[];
+  /** Firefox: data categories from the manifest's `data_collection_permissions`. */
+  data_collection?: string[];
+}
+
+/** What the app reads of its own manifest. */
+export interface ExtManifest {
+  permissions?: string[];
+  browser_specific_settings?: {
+    gecko?: { data_collection_permissions?: { required?: string[]; optional?: string[] } };
+  };
+}
+
+/** The subset of a tab the app looks at. `url` is set only for sites the extension may access. */
+export interface ExtTab {
+  id?: number;
+  url?: string;
 }
 
 export interface WebExt {
@@ -44,9 +60,21 @@ export interface WebExt {
     getRedirectURL(path?: string): string;
   };
   tabs: {
-    create(props: { url: string }): Promise<unknown>;
+    /**
+     * None of these needs the "tabs" permission. `openInReaderMode` is
+     * Firefox's; Chrome rejects unknown properties, so only pass it where
+     * `toggleReaderMode` exists (see `platform/open/ReaderOpener.ts`).
+     */
+    create(props: { url: string; openerTabId?: number; openInReaderMode?: boolean }): Promise<ExtTab | undefined>;
     /** The tab this extension page is showing in (no "tabs" permission needed). */
-    getCurrent?(): Promise<{ id?: number } | undefined>;
+    getCurrent?(): Promise<ExtTab | undefined>;
+    get?(id: number): Promise<ExtTab>;
+    /** `loadReplace` (Firefox): the new page takes the old one's place in the tab's history. */
+    update?(id: number, props: { url: string; loadReplace?: boolean }): Promise<unknown>;
+    /** Fires for every tab; without access to its site only the load status is reported. */
+    onUpdated?: WebExtEvent<[id: number, change: { status?: string }]>;
+    /** Firefox only — its presence tells that reader mode exists. */
+    toggleReaderMode?(id?: number): Promise<void>;
   };
   /**
    * Header rules (MV3). Only session rules are used — they live in memory and
@@ -64,7 +92,7 @@ export interface WebExt {
     onInstalled?: WebExtEvent<[details: { reason: string; temporary?: boolean }]>;
     /** A browser profile with the extension installed started. */
     onStartup?: WebExtEvent<[]>;
-    getManifest?(): { permissions?: string[] };
+    getManifest?(): ExtManifest;
     /** A cheap no-op API call (the background's keep-alive). */
     getPlatformInfo?(): Promise<unknown>;
   };
