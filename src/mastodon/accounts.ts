@@ -10,6 +10,9 @@
  * default here, so a missing `last_status_at` reads as "unknown", never "dead".
  */
 
+import { getConfig } from "../config/Config.js";
+import { stripBidiControls } from "../util/url.js";
+
 /** A fediverse account as Discover shows and follows it. */
 export interface FediProfile {
   /** Id on the server that answered (only meaningful there). */
@@ -19,7 +22,7 @@ export interface FediProfile {
   username: string;
   /** Display name with custom-emoji shortcodes (`:blobcat:`) removed. */
   displayName: string;
-  /** The bio, as HTML (render as text only). */
+  /** The bio, as HTML (render as text only); cut to `discovery.profiles.noteMaxChars`. */
   note: string;
   /** Profile page URL on the home server. */
   url: string;
@@ -27,8 +30,10 @@ export interface FediProfile {
   avatar: string;
   followersCount: number;
   statusesCount: number;
-  /** Day of the latest post (`YYYY-MM-DD`), or null if the server doesn't say. */
-  lastStatusAt: string | null;
+  /** Day of the latest post (`YYYY-MM-DD`); null = it has none; absent = the server doesn't say. */
+  lastStatusAt?: string | null;
+  /** When the account was created (ISO date), or null if the server doesn't say. */
+  createdAt: string | null;
   bot: boolean;
   /** Follow requests need approval (a follow ends up "requested"). */
   locked: boolean;
@@ -61,6 +66,7 @@ export interface RawFullAccount {
   followers_count?: number;
   statuses_count?: number;
   last_status_at?: string | null;
+  created_at?: string;
   bot?: boolean;
   locked?: boolean;
   suspended?: boolean;
@@ -75,17 +81,20 @@ export interface RawRelationship {
 }
 
 export function mapProfile(a: RawFullAccount): FediProfile {
+  const { nameMaxChars, noteMaxChars } = getConfig().discovery.profiles;
+  const name = stripBidiControls(stripShortcodes(a.display_name ?? ""));
   return {
     id: String(a.id),
     acct: a.acct,
     username: a.username ?? a.acct.split("@")[0] ?? a.acct,
-    displayName: stripShortcodes(a.display_name ?? "") || (a.username ?? a.acct),
-    note: a.note ?? "",
+    displayName: name.slice(0, nameMaxChars) || (a.username ?? a.acct),
+    note: (a.note ?? "").slice(0, noteMaxChars),
     url: a.url ?? "",
     avatar: a.avatar_static || a.avatar || "",
     followersCount: num(a.followers_count),
     statusesCount: num(a.statuses_count),
-    lastStatusAt: a.last_status_at ?? null,
+    ...(a.last_status_at === undefined ? {} : { lastStatusAt: a.last_status_at }),
+    createdAt: a.created_at ?? null,
     bot: a.bot === true,
     locked: a.locked === true,
     suspended: a.suspended === true,

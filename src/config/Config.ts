@@ -115,6 +115,13 @@ export interface PublisherInstance {
   countries: string[];
   /** The outlet type its accounts are listed under. */
   category: DiscoverCategory;
+  /**
+   * Whether staff have personal accounts there next to the outlet's own. A
+   * Mastodon account doesn't say which of the two it is, so on such a server
+   * only accounts something identifies (Wikidata, the "automated" flag) are
+   * listed as outlets; the rest go to the journalists' group.
+   */
+  staffAccounts: boolean;
 }
 
 /** discovery/* — finding and following news sources (the Discover panel). */
@@ -143,6 +150,15 @@ export interface DiscoveryConfig {
      * left out on purpose — they aren't news outlets.
      */
     classes: Record<string, DiscoverCategory>;
+    /**
+     * "Field of work" (P101) values that count as well: some newsrooms (e.g.
+     * ProPublica, Correctiv) are only classed as "nonprofit organization".
+     */
+    fieldsOfWork: Record<string, DiscoverCategory>;
+    /** Classes (P31) or genres (P136) that mark satire — labelled and listed last. */
+    satireClasses: string[];
+    /** Classes that rule an item out whatever else it is: academic journals. */
+    excludedClasses: string[];
   };
   /** discovery/DirectoryProvider.ts — servers run by publishers themselves. */
   publisherInstances: PublisherInstance[];
@@ -152,6 +168,8 @@ export interface DiscoveryConfig {
     timeoutMs: number;
     /** How long a server's directory is reused before asking again. */
     cacheTtlMs: number;
+    /** Most bytes read of one answer. */
+    maxBytes: number;
   };
   /** discovery/ProfileLookup.ts — public profile lookups on each account's own server. */
   profiles: {
@@ -162,9 +180,24 @@ export interface DiscoveryConfig {
     negativeCacheTtlMs: number;
     /** Cap on remembered profiles; the oldest are dropped first. */
     maxEntries: number;
+    /** Accounts looked up at once — below `net.scrapeConcurrency`, so the wall's own page fetches still get through. */
+    concurrency: number;
+    /** Most bytes read of one answer (any server can be behind an address). */
+    maxBytes: number;
+    /** Longest display name / bio (HTML) kept of an account. */
+    nameMaxChars: number;
+    noteMaxChars: number;
   };
+  /** Host suffixes never contacted for a lookup: names of a home or office network. */
+  privateHostSuffixes: string[];
   /** No post for this many days marks an account as inactive (left out of "Follow all"). */
   inactiveAfterDays: number;
+  /**
+   * An account younger than this that nothing confirms is marked as new and
+   * left out of "Follow all": Wikidata can be edited by anyone, and an
+   * impostor's account is usually a fresh one.
+   */
+  newAccountDays: number;
   /** discovery/FollowService.ts: how long an address -> account id resolution on the user's server is reused. */
   resolveCacheTtlMs: number;
   /** discovery/FollowService.ts — reading whom the user already follows. */
@@ -177,6 +210,8 @@ export interface DiscoveryConfig {
   follow: {
     /** Most accounts one "Follow all shown" click follows. */
     maxBatch: number;
+    /** "Follow all" gives up after this many failures in a row (connection gone, server trouble). */
+    maxFailuresInARow: number;
   };
   /** app/SourceSeeder.ts — filling the wall from newly followed accounts' recent posts. */
   seed: {
@@ -426,6 +461,12 @@ export interface AppConfig {
       avatarPx: number;
       /** Open Discover by itself once per sign-in when the first load finds no news. */
       firstRunAutoOpen: boolean;
+      /** While results stream in, rows are re-sorted at most this often. */
+      reorderMs: number;
+      /** ...and not at all until this long after the list was last touched or scrolled. */
+      reorderHoldMs: number;
+      /** A click on a row that moved this recently is ignored: it was aimed at another one. */
+      misclickGuardMs: number;
     };
   };
   /** lang/locale.ts + main.ts — which locale the UI speaks. */
@@ -755,20 +796,30 @@ export const DEFAULT_CONFIG: AppConfig = {
         Q1126006: "publicBroadcaster",
         Q192283: "agency",
       },
+      fieldsOfWork: { Q1127717: "online" },
+      satireClasses: ["Q2943864", "Q19046104", "Q111914189", "Q122754119", "Q128758"],
+      excludedClasses: ["Q737498", "Q5633421", "Q1371849"],
     },
     publisherInstances: [],
     directory: {
       pageLimit: 80,
       timeoutMs: 10_000,
       cacheTtlMs: 24 * 60 * 60 * 1000,
+      maxBytes: 2 * 1024 * 1024,
     },
     profiles: {
       timeoutMs: 8000,
       cacheTtlMs: 24 * 60 * 60 * 1000,
       negativeCacheTtlMs: 6 * 60 * 60 * 1000,
       maxEntries: 2000,
+      concurrency: 8,
+      maxBytes: 256 * 1024,
+      nameMaxChars: 100,
+      noteMaxChars: 2000,
     },
+    privateHostSuffixes: ["local", "localhost", "internal", "intranet", "lan", "home", "corp", "private", "arpa", "fritz.box"],
     inactiveAfterDays: 90,
+    newAccountDays: 90,
     resolveCacheTtlMs: 7 * 24 * 60 * 60 * 1000,
     following: {
       pageLimit: 80,
@@ -776,6 +827,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     follow: {
       maxBatch: 20,
+      maxFailuresInARow: 3,
     },
     seed: {
       maxAccounts: 20,
@@ -833,6 +885,9 @@ export const DEFAULT_CONFIG: AppConfig = {
       descriptionMaxChars: 160,
       avatarPx: 48,
       firstRunAutoOpen: true,
+      reorderMs: 1000,
+      reorderHoldMs: 4000,
+      misclickGuardMs: 500,
     },
   },
   i18n: {

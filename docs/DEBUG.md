@@ -97,7 +97,7 @@ npm run debug -- samples video 20
 The `discover` channel carries one `{stage:"candidates", language, count, failed}`
 per Discover run (`SourceDiscovery`: how many outlets the providers found, and
 which provider failed) and one `{stage:"seed", accounts, requests, statuses,
-recent, items, limited}` per wall seeding after follows (`SourceSeeder`).
+recent, items, left, limited}` per wall seeding after follows (`SourceSeeder`).
 
 ## Browser checks without an instance
 
@@ -168,12 +168,15 @@ node --experimental-websocket scripts/dev/verify-profile.mjs /tmp/profile-shots
   "allow following" prompt), `followDe` (Follow, Unfollow, "Follow all" with
   confirmation, the wall filling from the new sources), `pausedDe` (a 429 mid-way),
   `listEn` (list mode, filters, search, follow-then-list order on the wire, the
-  address field, a warm start making no Wikidata request), `errorsEn` (Wikidata
+  address field, a warm start making no Wikidata request), `carefulDe`
+  (double-clicks, unfollowing asks first, Stop, a refused account, closing ends the
+  lookups, a failed permission sign-in), `errorsEn` (Wikidata
   failing + "Try again", an empty result). Chrome needs a short `$TMPDIR` (its
   profile socket path is length-limited).
 - `discover-live.mjs` — **live, read-only**: the real Wikidata query, publisher
   directories and home-server lookups through the compiled app code, printing
-  counts, how many accounts are inactive / moved, and the top rows per language
+  counts, how many accounts are inactive / moved / confirmed, the top rows, the
+  satire and the journalists' group per language
   (`node scripts/dev/discover-live.mjs de en`). Nothing is followed.
 - `wikidata-classes.mjs` — maintenance: re-derive `discovery.wikidata.classes`
   (the news-media classes the Discover query matches) from Wikidata's subclass

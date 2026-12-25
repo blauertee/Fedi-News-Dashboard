@@ -414,8 +414,8 @@ export class App {
       instance: this.instance,
       settings: this.settings,
       canFollow: () => this.auth.canFollow(),
-      onAllowFollowing: () => void this.allowFollowing(),
-      onFollowed: (ids) => void this.seedFromFollowed(api, ids),
+      onAllowFollowing: () => this.allowFollowing(),
+      onFollowed: (ids) => this.seedFromFollowed(api, ids),
     });
     this.discover = discover;
     this.root.querySelector<HTMLButtonElement>("#discover-btn")?.addEventListener("click", () => discover.open());
@@ -455,12 +455,13 @@ export class App {
    * never reach the home timeline). Under the refresh lock and the task
    * deadline, like a refresh; the new tiles are saved and posted to the other
    * tabs as an append (`older` merges by `appendItems` there, which is exactly
-   * this).
+   * this). Returns the ids it couldn't do yet.
    */
-  private async seedFromFollowed(api: MastodonApi, ids: string[]): Promise<void> {
+  private async seedFromFollowed(api: MastodonApi, ids: string[]): Promise<string[]> {
+    let left = ids;
     const dashboard = this.dashboard;
     const refresher = this.refresher;
-    if (!dashboard || !refresher || ids.length === 0) return;
+    if (!dashboard || !refresher || ids.length === 0) return left;
     this.status?.setRefreshing();
     try {
       await this.platform.locks.run(REFRESH_LOCK, () =>
@@ -468,8 +469,9 @@ export class App {
           // Another tab or the background may have refreshed while we waited:
           // saving our wall without its stories would lose them (as in `loadOlder`).
           await this.syncFromCache();
-          const items = await new SourceSeeder(api, refresher).seed(ids, dashboard.knownUrls());
+          const { items, left: rest } = await new SourceSeeder(api, refresher).seed(ids, dashboard.knownUrls());
           throwIfAborted(signal);
+          left = rest;
           if (items.length === 0) return;
           dashboard.appendItems(items);
           await this.wallCache.save(dashboard.currentItems);
@@ -481,6 +483,7 @@ export class App {
       log.warn("seeding the wall from new sources failed", err);
       this.status?.finish(toAppError(err));
     }
+    return left;
   }
 
   /** Retry a failed first load; once it works, the scheduler takes over. */

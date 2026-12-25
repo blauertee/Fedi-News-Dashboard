@@ -250,35 +250,54 @@
     "lastPostToday": "posted today",
     "inactive": "No posts for a long time",
     "moved": "Moved to {acct}",
-    "verified": "Website confirmed",
-    "verifiedTitle": "The account's server has confirmed that it belongs to {domain}.",
+    "unknown": "This account couldn't be checked",
+    "newAccount": "Careful: this account is new and not confirmed",
+    "verified": "Website confirmed: {domain}",
+    "verifiedTitle": "The account's server reports that the website {domain} links to this account.",
+    "ownServer": "Own server: {domain}",
+    "ownServerTitle": "The account is on {domain}, a server run by the publisher itself.",
+    "satire": "Satire",
+    "satireTitle": "These stories are made up and meant to be funny.",
+    "peopleTitle": "Journalists",
+    "peopleNote": "Personal accounts from the newsrooms, and accounts that may belong to an outlet or to a person.",
     "follow": "Follow",
     "followName": "Follow {name}",
     "following": "Following",
     "requested": "Requested",
     "unfollowTitle": "You follow this source. Click to unfollow.",
+    "unfollowConfirm": "Stop following?",
+    "unfollowYes": "Unfollow",
     "working": "One moment…",
     "followAll": {
       "one": "Follow the source shown",
-      "other": "Follow all {count} shown"
+      "other": "Follow {count} sources at once"
     },
     "followAllConfirm": {
       "one": "Follow this source?",
       "other": "Follow these {count} sources?"
     },
+    "stop": "Stop",
     "confirmYes": "Yes, follow",
     "confirmNo": "Cancel",
     "followingProgress": "Following… {done} of {total}",
     "followedSummary": {
-      "one": "You now follow {count} new source. Its latest stories are being added to your page.",
-      "other": "You now follow {count} new sources. Their latest stories are being added to your page."
+      "one": "You now follow {count} new source. Its stories will appear on your page bit by bit.",
+      "other": "You now follow {count} new sources. Their stories will appear on your page bit by bit."
+    },
+    "followAllFailed": {
+      "one": "One source didn't work; it is marked in the list.",
+      "other": "{count} sources didn't work; they are marked in the list."
     },
     "rateLimited": "Paused: {instance} asked us to slow down. You can continue at {time}.",
     "followFailed": "That didn't work for {name}. Please try again.",
+    "unfollowFailed": "That didn't work, you still follow {name}. Please try again.",
+    "followRefused": "{instance} doesn't let you follow {name}.",
+    "listFailed": "You now follow {name}, but adding it to your list didn't work. You can add it to the list in Mastodon yourself.",
     "notFound": "{acct} couldn't be found.",
     "permissionTitle": "One more step: allow following",
     "permissionText": "To follow sources from here, Fedi News needs your permission to follow accounts and manage lists on {instance}. You'll confirm it there once. Your settings and interests stay as they are.",
     "permissionButton": "Allow following",
+    "permissionFailed": "Permission wasn't given. You can try again at any time.",
     "listNote": "New sources are also added to your list “{title}”.",
     "listCreate": "Also put new sources in their own list “{title}”",
     "listCreateHint": "In Settings you can then show only this list.",
@@ -288,7 +307,7 @@
     "addPlaceholder": "@name@server.social",
     "addButton": "Look up",
     "addInvalid": "Please enter an address like @name@server.social.",
-    "sourceNote": "Sources from Wikidata, the free knowledge base, and from servers run by the publishers themselves. Most followers first.",
+    "sourceNote": "Sources from Wikidata, the free knowledge base, and from servers run by the publishers themselves. Most followers first, satire last. Anyone can edit Wikidata: check the address below the name.",
     "sourceLink": "More about this data"
   },
   "hostAccess": {

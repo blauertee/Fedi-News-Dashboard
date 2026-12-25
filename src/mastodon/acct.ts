@@ -4,7 +4,8 @@
  * (`https://domain/@user`, `https://domain/users/user`) — and servers answer
  * with addresses relative to themselves (`user` for their own accounts). Every
  * comparison goes through `acctKey`, so the same account is one key however it
- * was written.
+ * was written. Domains are kept in their ASCII form (`xn--…`), so a look-alike
+ * letter in a domain is visible wherever the address is shown.
  */
 
 const USER = "[A-Za-z0-9_][A-Za-z0-9_.-]*";
@@ -18,7 +19,7 @@ const PROFILE_PATH_RE = new RegExp(`^/(?:@|users/|u/|profile/)(${USER})/?$`);
  * domain is what makes it an address.
  */
 export function parseAcct(input: string): string | null {
-  const raw = input.trim().replace(/^acct:/i, "");
+  const raw = asciiDomain(input.trim().replace(/^acct:/i, ""));
   const plain = ACCT_RE.exec(raw);
   if (plain) return `${plain[1]}@${plain[2]!.toLowerCase()}`;
   if (/^https?:\/\//i.test(raw)) {
@@ -34,6 +35,17 @@ export function parseAcct(input: string): string | null {
     }
   }
   return null;
+}
+
+/** `user@münchen.example` -> `user@xn--mnchen-3ya.example`; anything else unchanged. */
+function asciiDomain(raw: string): string {
+  const at = raw.lastIndexOf("@");
+  if (at < 0 || /^https?:/i.test(raw) || !/[^\0-\x7f]/.test(raw.slice(at))) return raw;
+  try {
+    return raw.slice(0, at + 1) + new URL(`https://${raw.slice(at + 1)}`).hostname;
+  } catch {
+    return raw;
+  }
 }
 
 /** `user` (local to `domain`) or `user@x` -> `user@domain` / `user@x`. */

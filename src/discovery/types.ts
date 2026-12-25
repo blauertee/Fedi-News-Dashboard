@@ -5,6 +5,14 @@ import type { FediProfile } from "../mastodon/accounts.js";
 export type CandidateSource = "wikidata" | "publisher";
 
 /**
+ * Whose account it is, as far as the data says: `outlet` (a medium or one of
+ * its desks), `person` (Wikidata: a human — a journalist's own account), or
+ * `unclear` (an account on a publisher's server that also hosts its staff, and
+ * nothing says which it is). Only outlets are listed among the outlets.
+ */
+export type AccountKind = "outlet" | "person" | "unclear";
+
+/**
  * A news outlet's fediverse account as a provider describes it, before
  * anything about the account itself is known. One outlet with several
  * accounts (a newsroom and its tech desk) is one candidate per account.
@@ -21,6 +29,9 @@ export interface OutletCandidate {
   /** ISO country codes, limited to the language's countries. */
   countries: string[];
   category: DiscoverCategory | null;
+  kind: AccountKind;
+  /** Wikidata classes it as satire (`discovery.wikidata.satireClasses`). */
+  satire: boolean;
   /** Official website, if known. */
   website: string | null;
   /** Logo thumbnail URL (Wikimedia Commons), if known. */
@@ -47,11 +58,29 @@ export interface DiscoveredOutlet extends Omit<OutletCandidate, "profile"> {
   activity: ActivityState;
   /** Where a moved account went (qualified address), else null. */
   movedTo: string | null;
+  /** What ties the account to the outlet, or null when nothing does. */
+  confirmation: Confirmation | null;
   /**
-   * The account's home server verified a profile link to the outlet's
-   * website (Mastodon's rel="me" check) — the outlet confirms the account.
+   * Created less than `discovery.newAccountDays` ago with nothing confirming
+   * it — what an impostor's account in a vandalised Wikidata entry looks like.
    */
-  verified: boolean;
+  suspiciouslyNew: boolean;
+}
+
+/**
+ * A sign that the account really is the outlet's:
+ *  - `ownServer` — it lives on the outlet's own domain (or a server the
+ *    publisher runs, `discovery.publisherInstances`); only the domain's owner
+ *    can create accounts there;
+ *  - `link` — the account's server reports a verified link (rel="me" both ways)
+ *    to the outlet's website. True as long as that server is honest: one run by
+ *    an impostor could claim it.
+ * Neither helps against an edit of the *website* in Wikidata, so `domain` is
+ * always shown with it.
+ */
+export interface Confirmation {
+  by: "ownServer" | "link";
+  domain: string;
 }
 
 /** A source of candidates (Wikidata, publisher-run servers, …). */

@@ -245,8 +245,11 @@ Settings → "Keep news up to date in the background" turns that off.
 If the account doesn't follow any news outlets yet, the wall is empty and
 **Discover** ("Nachrichtenquellen finden") opens by itself: pick the language,
 click **Follow** ("Folgen") next to the outlets the user reads — or
-**Follow all shown** after narrowing by country or type — and close the panel;
-their latest stories land on the wall right away. It's always there under the
+**Follow … sources at once** ("… Quellen auf einmal folgen") after narrowing by
+country or type; it lists the names first — and close the panel. Their latest
+stories land on the wall right away, or with their next posts if your server
+didn't know the account yet. The list comes from Wikidata, which anyone can
+edit: look at the address under the name before following. It's always there under the
 **Discover** ("Entdecken") button in the header.
 
 If a notice under the header ever says **"Stories are missing their pictures

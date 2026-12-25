@@ -5,7 +5,7 @@ import type {
   MediaAttachment,
   PreviewCard,
 } from "../domain/models.js";
-import { HttpError, RateLimitedError } from "../platform/net/NetErrors.js";
+import { AppError, HttpError, RateLimitedError } from "../platform/net/NetErrors.js";
 import type { NetResponse } from "../platform/net/NetBackend.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -31,6 +31,19 @@ export type FeedSource =
 export interface MastodonList {
   id: string;
   title: string;
+}
+
+/**
+ * The user's server understood a follow but won't do it for this account (it is
+ * blocked, blocks the user, has moved, or its server is blocked) — Mastodon's
+ * other 403, next to "outside the authorized scopes". Asking for permission
+ * again wouldn't change it.
+ */
+export class FollowRefusedError extends AppError {
+  constructor(accountId: string) {
+    super(`the server refuses to follow ${accountId}`, "rejected");
+    this.name = "FollowRefusedError";
+  }
 }
 
 /**
@@ -126,15 +139,19 @@ export class MastodonApi {
    * home server if the server hasn't seen it yet
    * (`GET /api/v2/search?resolve=true&type=accounts`). Falls back to
    * `/api/v1/accounts/lookup` (known accounts only) when search isn't
-   * available. Null when nothing matches.
+   * available. Null when nothing matches: whatever the server answers, only the
+   * account asked for is returned — same address, or the same profile page
+   * (`profileUrl`; a server may know the account by its other address).
    */
-  async resolveAccount(acct: string): Promise<FediProfile | null> {
+  async resolveAccount(acct: string, profileUrl?: string): Promise<FediProfile | null> {
+    const wanted = (a: FediProfile): boolean =>
+      sameAcct(a.acct, acct, this.instance) || (!!profileUrl && sameUrl(a.url, profileUrl));
     const params = new URLSearchParams({ q: `@${acct}`, type: "accounts", resolve: "true", limit: "5" });
     const res = await this.net.api({ url: this.url(`/api/v2/search?${params.toString()}`), responseType: "json" });
     if (res.ok) {
       const body = await res.json<{ accounts?: RawFullAccount[] }>();
       const accounts = (body.accounts ?? []).map(mapProfile);
-      return accounts.find((a) => sameAcct(a.acct, acct, this.instance)) ?? null;
+      return accounts.find(wanted) ?? null;
     }
     if (res.status !== 404 && res.status !== 400) this.fail(res, "search");
     const lookup = await this.net.api({
@@ -143,7 +160,8 @@ export class MastodonApi {
     });
     if (lookup.status === 404) return null;
     if (!lookup.ok) this.fail(lookup, "lookup");
-    return mapProfile(await lookup.json<RawFullAccount>());
+    const found = mapProfile(await lookup.json<RawFullAccount>());
+    return wanted(found) ? found : null;
   }
 
   /** `GET /api/v1/accounts/relationships?id[]=…` — following / requested per id. */
@@ -202,7 +220,10 @@ export class MastodonApi {
     return { id: raw.id, title: raw.title };
   }
 
-  /** `POST /api/v1/lists/:list_id/accounts` — the accounts must be followed first. */
+  /**
+   * `POST /api/v1/lists/:list_id/accounts` — the accounts must be followed
+   * first. Mastodon answers 422 for one that is in the list already: fine too.
+   */
   async addToList(listId: string, accountIds: string[]): Promise<void> {
     const res = await this.net.api({
       url: this.url(`/api/v1/lists/${encodeURIComponent(listId)}/accounts`),
@@ -211,7 +232,7 @@ export class MastodonApi {
       body: JSON.stringify({ account_ids: accountIds }),
       responseType: "json",
     });
-    if (!res.ok) this.fail(res, "add to list");
+    if (!res.ok && res.status !== 422) this.fail(res, "add to list");
   }
 
   /**
@@ -235,6 +256,9 @@ export class MastodonApi {
       method: "POST",
       responseType: "json",
     });
+    if (res.status === 403 && !/scope|permission/i.test(await res.text().catch(() => "scope"))) {
+      throw new FollowRefusedError(accountId);
+    }
     if (!res.ok) this.fail(res, action);
     return mapRelationship(await res.json<RawRelationship>());
   }
@@ -250,6 +274,12 @@ export class MastodonApi {
   private url(path: string): string {
     return `https://${this.instance}${path}`;
   }
+}
+
+/** The same profile page (host and path; the case of `@User` doesn't matter). */
+function sameUrl(a: string, b: string): boolean {
+  const norm = (u: string): string => u.replace(/\/+$/, "").toLowerCase();
+  return a !== "" && norm(a) === norm(b);
 }
 
 /** The subset of a Mastodon account JSON the dashboard reads. */

@@ -41,7 +41,7 @@ const ROOTS = [
   ["broadcast", ["Q15265344", "Q14350", "Q1616075", "Q2001305", "Q15416"]], // broadcaster, radio/TV station, TV channel, TV programme
   ["online", ["Q1153191", "Q17232649"]], // online newspaper, news website
   ["press", ["Q11032", "Q41298", "Q1002697"]], // newspaper, magazine, periodical
-  ["online", ["Q1193236"]], // news media (catch-all, mostly web outlets)
+  ["online", ["Q1193236", "Q95155801", "Q166003"]], // news media (catch-all, mostly web outlets), fact-checking organisation, news ticker
 ];
 
 async function sparql(query, attempt = 0) {

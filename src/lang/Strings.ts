@@ -337,36 +337,66 @@ export interface Strings {
     inactive: string;
     /** `{acct}` */
     moved: string;
+    /** The account's own server couldn't be asked about it. */
+    unknown: string;
+    /** Created recently and nothing confirms it. */
+    newAccount: string;
+    /** `{domain}` — the outlet's website and the account link to each other. */
     verified: string;
     /** `{domain}` */
     verifiedTitle: string;
+    /** `{domain}` — the account is on the outlet's own server. */
+    ownServer: string;
+    /** `{domain}` */
+    ownServerTitle: string;
+    /** Label of satirical outlets. */
+    satire: string;
+    satireTitle: string;
+    /** Heading and explanation of the group below the outlets. */
+    peopleTitle: string;
+    peopleNote: string;
     follow: string;
     /** `{name}` — the Follow button's accessible name. */
     followName: string;
     following: string;
     requested: string;
     unfollowTitle: string;
+    /** Asked in the row before unfollowing. */
+    unfollowConfirm: string;
+    unfollowYes: string;
     working: string;
-    /** `{count}` — follow every matching, not yet followed, active source (capped). */
+    /** `{count}` — follow the first matching, not yet followed, active outlets (capped). */
     followAll: Plural;
-    /** `{count}` */
+    /** `{count}` — followed by their names. */
     followAllConfirm: Plural;
+    /** Ends a running "Follow all". */
+    stop: string;
     confirmYes: string;
     confirmNo: string;
     /** `{done}` `{total}` */
     followingProgress: string;
     /** `{count}` — after following; the wall is being filled. */
     followedSummary: Plural;
+    /** `{count}` — of a "Follow all", the ones that failed (each row says why). */
+    followAllFailed: Plural;
     /** `{instance}` `{time}` */
     rateLimited: string;
     /** `{name}` — following or unfollowing failed */
     followFailed: string;
+    /** `{name}` */
+    unfollowFailed: string;
+    /** `{instance}` `{name}` — the user's server doesn't allow this one. */
+    followRefused: string;
+    /** `{name}` — followed, but not in the list the wall reads / asked for. */
+    listFailed: string;
     /** `{acct}` */
     notFound: string;
     permissionTitle: string;
     /** `{instance}` */
     permissionText: string;
     permissionButton: string;
+    /** The sign-in for it was refused, closed or failed. */
+    permissionFailed: string;
     /** `{title}` — the list the wall reads (list mode). */
     listNote: string;
     /** `{title}` */

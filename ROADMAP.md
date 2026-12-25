@@ -117,12 +117,13 @@ _Storage seam_
       and language (P407) or country (P17); plus **publisher-run servers'** directories (`ard.social`, `zdf.social`,
       `social.heise.de`); pluggable `CandidateProvider`s, cached with TTLs in CACHE
 - [x] ~~`rel="me"` sweep~~ — **dropped**: 3 of 18 major homepages carry a `rel="me"` link, all already covered;
-      the account's server reports its own verification (`verified_at`), shown as "Website confirmed"
+      the account's server reports its own verification (`verified_at`), shown as "Website confirmed: …"
       (evidence in README "Source discovery")
 - [x] Resolve followers / last post / moved / suspended on each account's **home server** (anonymous lookup, not the
-      user's rate limit); stream as they land; order followers → notability → name; flag inactive (90 days) and moved
+      user's rate limit); stream as they land; order satire last, then followers → notability → name; journalists'
+      own accounts in a separate group; flag inactive (90 days) and moved
 - [x] Add = **follow first** (`POST /accounts/:id/follow`), then add to list if in list mode (or into Discover's own
-      list on request); Unfollow; "Follow all shown" (bounded, confirmed, stops on 429); follow any address
+      list on request); Unfollow (asks first); "Follow N at once" (bounded, names them, stoppable, stops on 429); follow any address
 - [x] OAuth scopes `read write:follows write:lists`; read-only sessions get a one-click "Allow following" sign-in
       (registration redone, profile kept, Discover reopens)
 - [x] Newly followed accounts' recent posts seed the wall at once (`/accounts/:id/statuses` through the pipeline,
