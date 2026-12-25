@@ -89,6 +89,10 @@ const STORY = "https://news.de/politik/ein-langer-titel-123456";
     ["javascript: hidden behind entities", a("&#106;avascript:alert(1)"), null],
     ["data:", a("data:text/html,&lt;script&gt;"), null],
     ["userinfo posing as a host", a("https://www.tagesschau.de@evil.example/a-b-c"), null],
+    ...["http://192.168.178.1/cgi/reboot-now-please?x=1", "http://127.0.0.1:8080/a-b-c", "http://2130706433/a-b-c", "http://0x7f.1/a-b-c", "http://[::1]/a-b-c", "http://router/a-b-c", "http://localhost/a-b-c", "http://fritz.box/a-b-c", "https://nas.local/a-b-c", "http://drucker.lan./a-b-c"].map((u) => [`an address in the home network: ${u}`, a(u), null]),
+    ["…is passed over for the article", `${a("http://192.168.178.1/a-b-c")} ${a(STORY)}`, STORY],
+    ["a look-alike letter shows as what it is", a("https://www.tagesschаu.de/inland/a-b-c-100.html"), "https://www.xn--tagesschu-7yh.de/inland/a-b-c-100.html"],
+    ["another scheme", a("ftp://news.de/a-b-c"), null],
     ["a relative link", a("/politik/a-b-c"), null],
     ["not a URL", a("https://"), null],
     ["a link in a comment", `<!-- ${a(STORY)} -->`, null],
@@ -343,6 +347,65 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   const sharers = w.items()[0].sharers;
   check("the boost's fresh counts reach the story", sharers["30"].favourites === 9);
   check("a new short link's post joins it", sharers["41"]?.favourites === 5 && sharers["41"].acct === "outlet@home.example", sharers);
+}
+
+// ---- where a link leads ----------------------------------------------------------
+
+{
+  const baseline = async (w, domain) => (await w.storage.get("CACHE", "outletBaselines", 3))?.[domain]?.u ?? [];
+  // The outlet's short form of its own address in a post, the long one in a card.
+  const short = "https://taz.de/!6238508";
+  const long = "https://taz.de/Klimaschutz-in-den-Staedten/!6238508";
+  for (const [name, order] of [["link first", [20, 21]], ["card first", [21, 20]]]) {
+    const w = await world([
+      raw(order[0], { content: link(`${short}/`, "Klimaschutz in den Städten kommt voran"), fav: 3 }),
+      raw(order[1], { card: `${long}/`, image: false, fav: 2, acct: "zwei@home.example" }),
+    ]);
+    for (const u of [short, long]) w.sites.set(u, () => answer(200, articlePage("Klimaschutz in den Städten"), `${long}/`));
+    await w.cold();
+    check(`short and long address of one article (${name}): one story`, w.items().length === 1 && w.items()[0].canonicalUrl === long, w.items().map((i) => i.canonicalUrl));
+    check(`…with both posts (${name})`, w.items()[0].engagement.favourites === 5 && Object.keys(w.items()[0].sharers).length === 2);
+  }
+  // …or the card in a later refresh.
+  const later = await world([raw(20, { content: link(`${short}/`, "Klimaschutz in den Städten kommt voran"), fav: 3 })]);
+  later.sites.set(short, () => answer(200, articlePage("Klimaschutz in den Städten"), `${long}/`));
+  await later.cold();
+  check("the story goes by the address it was read at", later.items()[0]?.canonicalUrl === long, later.items().map((i) => i.canonicalUrl));
+  check("…and counts once in its outlet's baseline", (await baseline(later, "taz.de")).join() === long, await baseline(later, "taz.de"));
+  later.timeline.push(raw(40, { card: `${long}/`, image: false, fav: 1 }));
+  await later.refresh();
+  check("…so a later post with a card joins it", later.items().length === 1 && Object.keys(later.items()[0].sharers).length === 2);
+
+  // What a redirect on the same site must not do.
+  const url = "https://news.de/politik/ein-langer-titel";
+  for (const [name, finalUrl] of [["to a page with a session in its query", `${url}?sid=8f3a`], ["to a landing page", "https://news.de/politik"]]) {
+    const w = await world([raw(1, { content: link(url, "Eine Meldung mit einem langen Titel") })]);
+    w.sites.set(url, () => answer(200, articlePage("Der Titel"), finalUrl));
+    await w.cold();
+    check(`a redirect ${name} leaves the address`, w.items()[0]?.canonicalUrl === url, w.items().map((i) => i.canonicalUrl));
+  }
+
+  // A redirect names the outlet: the site it ends at, never the one it starts from.
+  const open = "https://tagesschau.de/weiter/zu-einer-anderen-seite";
+  const w = await world([
+    raw(1, { content: link(open, "Unglaubliche Meldung von der Tagesschau") }),
+    raw(2, { content: link("https://t1p.de/abc", "Ein Router stellt sich als Nachricht vor") }),
+    raw(3, { card: "https://dlvr.it/xyz", image: false }),
+  ]);
+  w.sites.set(open, () => answer(200, articlePage("Gewinne jetzt"), "https://betrug.example/gewinne/jetzt-sofort-hier"));
+  w.sites.set("https://t1p.de/abc", () => answer(200, articlePage("FRITZ!Box"), "http://192.168.178.1/start/a-b-c"));
+  w.sites.set("https://dlvr.it/xyz", () => answer(200, articlePage("Titel"), "https://www.hz.de/lokales/ein-langer-titel"));
+  await w.cold();
+  const outlets = w.items().map((i) => i.outletDomain).sort().join();
+  check("an outlet's open redirect doesn't lend its name", outlets === "betrug.example,hz.de", outlets);
+  check("…nor is it counted in that outlet's baseline", (await baseline(w, "tagesschau.de")).length === 0 && (await baseline(w, "betrug.example")).length === 1, await baseline(w, "tagesschau.de"));
+  check("a link that ends in the home network is no story", !w.items().some((i) => i.title === "FRITZ!Box"));
+  check("a short link in a card names the paper too", w.items().some((i) => i.canonicalUrl === "https://www.hz.de/lokales/ein-langer-titel"));
+
+  const blocked = await world([raw(1, { card: "https://boulevard.example./a/b-c-d", image: false })]);
+  await blocked.storage.set("PROFILE", "blockedOutlets", ["boulevard.example"], 1);
+  await blocked.cold();
+  check("a trailing dot doesn't get past a block", blocked.items().length === 0);
 }
 
 // ---- a link post whose card never comes ----------------------------------------

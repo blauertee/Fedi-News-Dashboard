@@ -122,6 +122,8 @@ function check(name, cond, detail) {
     ["an Austrian outlet's economy stays economy", { url: "https://derstandard.at/wirtschaft/x" }, "economy", "url"],
     // outlets
     ["outlet default", { outletSection: "science" }, "science", "outlet"],
+    ["a kind of article is no section", { outletSection: "science", url: "https://arstechnica.com/features/2026/12/x-y-z/" }, "science", "outlet"],
+    ["nor is a language", { url: "https://news.example/it/notizie/x-y-z" }, null],
     ["a label beats the outlet default", { outletSection: "science", ldSections: ["Kultur"] }, "culture", "ld"],
     ["regional outlet without a label", { regional: true }, "region", "regional"],
     ["regional outlet with a label", { regional: true, url: "https://hz.de/sport/x-y" }, "sport", "url"],
@@ -218,6 +220,9 @@ function pageOf({ meta = {}, ld = [] }) {
   check("paywalled: the post's mark (HZ+)", on(F({ postText: "(HZ+)Diese Verbesserungen http://dlvr.it/x" })) === "paywalled");
   check("paywalled: the post's € before the link", on(F({ postText: "Leicht verletzt € https://www.ejz.de/x" })) === "paywalled");
   check("an amount of money is no mark", on(F({ postText: "Bußgeld von 150 € für einen Wecker" })) === "");
+  for (const postText of ["Strompreise steigen um 30 € https://news.de/x", "Umbau kostet 2,5 Mio. € https://news.de/x", "Gewinn: 3 Milliarden € https://news.de/x", "Gespendet: 5.000 €"]) {
+    check(`…nor at the end: ${postText}`, on(F({ postText })) === "");
+  }
   check("a page that says free beats the post's mark", on(F({ postText: "(HZ+) x", page: page({ freeToRead: true }) })) === "");
   check("Spiegel claims every story closed: ignored", on(F({ url: "https://www.spiegel.de/panorama/x", page: page({ freeToRead: false }) })) === "");
   check("…its own mark counts", on(F({ url: "https://www.spiegel.de/panorama/x", page: page({ freeToRead: false, paywalled: true }) })) === "paywalled");
@@ -242,7 +247,7 @@ function pageOf({ meta = {}, ld = [] }) {
     "News kompakt: Hollywood trauert", "Live: Die Pressekonferenz", "Newsticker (2489)",
   ];
   for (const title of live) check(`live: ${title}`, F({ title }).live === true);
-  for (const title of ["Die Lage in Gaza bleibt angespannt", "So lebt es sich in Köln", "Live-Musik im Park", "Warum die tagesschau umzieht", "Heute beginnt der Winter"]) {
+  for (const title of ["Die Lage in Gaza bleibt angespannt", "So lebt es sich in Köln", "Live-Musik im Park", "Warum die tagesschau umzieht", "Heute beginnt der Winter", "Die Lage am Arbeitsmarkt bleibt angespannt", "Das Wichtigste vom Parteitag", "Sperrung ab heute 19:00 Uhr"]) {
     check(`not live: ${title}`, F({ title }).live === undefined);
   }
   check("live: LiveBlogPosting", F({ page: page({ ldTypes: ["LiveBlogPosting"] }) }).live === true);

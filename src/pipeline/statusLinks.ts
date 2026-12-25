@@ -1,6 +1,6 @@
 import type { MastodonStatus } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
-import { hostMatches, httpUrl } from "../util/url.js";
+import { hostMatches, httpUrl, isPublicHost } from "../util/url.js";
 
 /**
  * What a post says about the article it links to when Mastodon has **no preview
@@ -31,7 +31,10 @@ const ATTR_RE = /([^\s=/>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/g;
  * the Fediverse to a page that can be an article. Left out are mentions and
  * hashtags, anything on the author's own server or that looks like a profile or
  * a post (quotes, "RE: …"), site front pages, app stores and social networks,
- * and an outlet's own appeals (donations, subscriptions, shop). Null when none
+ * and an outlet's own appeals (donations, subscriptions, shop) — and addresses
+ * that aren't on the public internet: the page is fetched next, and a post must
+ * not make the browser call a device in the home network. (A card's address has
+ * been fetched by the user's server, which refuses those itself.) Null when none
  * remains.
  */
 export function articleLink(status: MastodonStatus): string | null {
@@ -47,12 +50,19 @@ export function articleLink(status: MastodonStatus): string | null {
     if (!safe) continue;
     const url = new URL(safe);
     if (url.username || url.password) continue; // "https://tagesschau.de@evil.example/"
+    if (!isPublicUrl(safe)) continue;
     if (ownHosts.includes(url.hostname) || hostMatches(safe, cfg.ignoredHosts)) continue;
     if (url.pathname === "/" && !url.search) continue;
     if (fediversePaths.some((re) => re.test(url.pathname)) || ignoredPath.test(url.pathname)) continue;
     return safe;
   }
   return null;
+}
+
+/** Whether an address is on the public internet, by its host name (see `isPublicHost`). */
+export function isPublicUrl(url: string): boolean {
+  const host = hostOf(url);
+  return host !== null && isPublicHost(host, getConfig().discovery.privateHostSuffixes);
 }
 
 /** Whether the post links anywhere but to people and hashtags (a card may still come). */

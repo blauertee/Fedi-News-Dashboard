@@ -248,7 +248,7 @@
         "science": [
           "wissen", "wissenschaft", "wissenschaften", "forschung", "gesundheit", "medizin",
           "medizin-gesundheit", "digital", "digitales", "digitale-welt", "technik", "technologie",
-          "netzwelt", "netzpolitik", "internet", "computer", "it", "ki", "kuenstliche-intelligenz",
+          "netzwelt", "netzpolitik", "internet", "computer", "ki", "kuenstliche-intelligenz",
           "mobiles", "klima", "klimawandel", "klimaschutz", "umwelt", "natur", "natur-umwelt", "oekologie",
           "raumfahrt", "weltraum", "space", "astronomie", "psychologie", "archaeologie", "geschichte",
           "science", "science-environment", "health", "tech", "technology", "gadgets", "ai", "climate",
@@ -264,7 +264,7 @@
           "familie", "kinder", "partnerschaft", "liebe", "religion", "kirche", "glaube", "essen",
           "essen-trinken", "kulinarik", "genuss", "rezepte", "feuilleton", "zeitgeist", "kriminalitaet",
           "justiz", "tatort-und-polizeiruf", "culture", "arts", "entertainment-arts", "books", "music",
-          "movies", "television", "media", "travel", "life", "style", "food", "features"
+          "movies", "television", "media", "travel", "life", "style", "food"
         ],
         "sport": [
           "sport", "sports", "sportnachrichten", "fussball", "bundesliga", "2-bundesliga", "dfb-pokal",
@@ -402,9 +402,9 @@
         "\\+\\+\\+",
         "^live\\s*[:|+–]",
         "\\btagesschau\\b.*\\b(?:in 100 sekunden|\\d{1,2}(?::\\d{2})? uhr)\\b",
-        "\\bheute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
-        "\\bdie lage (?:am|zum) \\p{L}+",
-        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am|vom|des) \\p{L}+|der tag im überblick)\\b"
+        "^heute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
+        "\\bdie lage (?:am (?:morgen|mittag|abend|wochenende)|zum (?:morgen|abend))\\b",
+        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am (?:morgen|mittag|abend)|vom tage?|des tages)|der tag im überblick)\\b"
       ],
       "paywallClaimIgnoredHosts": ["spiegel.de"],
       "paywallPageMarkers": [{"host": "spiegel.de", "pattern": "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true"}],
@@ -413,7 +413,7 @@
         "^https://www\\.heise\\.de/(?:[^?#]*/)?heiseplus/",
         "^https://[^/]+/plus/[^?#]+"
       ],
-      "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|\\s)€\\s*(?:$|https?:)"]
+      "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"]
     },
     "outlets": {
       "regional": [
@@ -897,8 +897,8 @@
           "\\blive-?(blog|ticker)\\b",
           "\\bnews-?(blog|ticker)\\b",
           "^\\s*\\+\\+\\+",
-          "^die lage\\b",
-          "^(tagesschau|tagesthemen|heute journal)\\b",
+          "^die lage am (?:morgen|mittag|abend)\\b",
+          "^(?:tagesschau|tagesthemen|heute[ -]journal)\\s*(?:\\d|vom\\b|um\\b|am\\b|[-–:|]|$)",
           "podcast",
           "\\bnewsletter\\b",
           "\\bquiz\\b"

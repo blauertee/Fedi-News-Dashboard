@@ -12,7 +12,7 @@ import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -368,7 +368,12 @@ export class Pipeline {
     if (c.linkOnly) {
       if (!meta && (gone || !linkOnlyPresentable(c, finalUrl))) return this.prune(item, "unconfirmed-link");
       if (meta && !meta.title?.trim() && !statusTitle(c)) return this.prune(item, "no-title");
-      const settled = await this.settleUrl(c, canonicalUrl(finalUrl), run);
+    }
+    // Shortened although it has a card: a server that didn't follow the link names no outlet either.
+    if (c.linkOnly || c.shortened) {
+      // The post's own link was public (`articleLink`); where it leads need not be.
+      if (!isPublicUrl(finalUrl)) return this.prune(item, "private-address");
+      const settled = await this.settleUrl(c, canonicalUrl(finalUrl), meta !== null, run);
       if (settled) return settled;
     }
 
@@ -415,11 +420,16 @@ export class Pipeline {
    * A link-only item's page was reached at `url`. If that is another website
    * than the link named (a shortener), the item takes the real address and
    * outlet — or, if that story is already here, hands over its posts and goes.
-   * Null when the item stays.
+   * The same on the outlet's own site, where a post often has a short form of the
+   * address (`taz.de/!6238508`) and a preview card the long one — but only for a
+   * page that was read (`confirmed`) and still looks like one article, and not
+   * when nothing but the query differs. Null when the item stays.
    */
-  private async settleUrl(c: Candidate, url: string, run: RunState): Promise<Enriched | null> {
+  private async settleUrl(c: Candidate, url: string, confirmed: boolean, run: RunState): Promise<Enriched | null> {
     const { item } = c;
-    if (domainOf(url) === item.outletDomain) return null;
+    const sameSite = domainOf(url) === item.outletDomain;
+    if (url === item.canonicalUrl) return null;
+    if (sameSite && !(confirmed && looksLikeArticleUrl(url) && pageOf(url) !== pageOf(item.canonicalUrl))) return null;
     if (run.blocked.has(domainOf(url))) return this.prune(item, "blocked-outlet");
     if (run.knownUrls.has(url)) {
       log.debug("shortened link leads to a story on the wall", { link: item.canonicalUrl, url });
@@ -435,10 +445,11 @@ export class Pipeline {
     run.dedup.merge(item.canonicalUrl, url);
     run.owners.delete(item.canonicalUrl);
     run.owners.set(url, item);
+    const was = { domain: item.outletDomain, url: item.canonicalUrl };
     item.canonicalUrl = url;
     item.outletDomain = domainOf(url);
     const { baselines, ranker } = this.stages;
-    const snapshot = await baselines.record([this.baselineSample(item)], { insertNew: true });
+    const snapshot = await baselines.record([{ ...this.baselineSample(item), was }], { insertNew: true });
     item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
     return null;
   }
@@ -456,6 +467,11 @@ export class Pipeline {
     debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason });
     return { item: null };
   }
+}
+
+/** An address without its query. */
+function pageOf(url: string): string {
+  return url.split("?", 1)[0]!;
 }
 
 /** The headline a link post's own text gave ("" when none; the item then shows the domain). */

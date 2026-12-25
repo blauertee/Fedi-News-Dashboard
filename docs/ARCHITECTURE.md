@@ -326,7 +326,13 @@ must confirm it as an article like any other; if the page can't be read the item
 needs a headline of its own *and* an address that looks like an article's, or it
 is dropped. A link shortener (`url.shortenerHosts`) hides the outlet, so such an
 item gets its address, outlet and baseline sample only once its page was opened
-(`Pipeline.settleUrl`) — or joins the story it turns out to be. Posts already
+(`Pipeline.settleUrl`) — or joins the story it turns out to be. So does the
+outlet's own short form of an address (`taz.de/!6238508`), whose long form a post
+with a card has. Whatever a post claims, the site its link *ends* at is the
+outlet. Redirects are the browser's (it can't show them to us before following
+them; http(s) only, at most 20, within `fetchTimeoutMs`), so a link may still lead
+into the home network by a detour: that page is dropped, and a post that names
+such an address itself isn't followed at all (`isPublicHost`). Posts already
 counted on the wall are recognised by status id (`RunOptions.knownStatuses`), so
 the same short link isn't opened twice.
 
