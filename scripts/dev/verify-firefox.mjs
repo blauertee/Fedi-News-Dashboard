@@ -20,7 +20,8 @@
  *               that the address bar keeps the focus on new tabs
  *   login       the sign-in screen renders in the chosen locale, nothing focused
  *   warmWall    with a seeded session + cached wall (refresh not due), a new tab
- *               paints the wall from storage and makes no network request
+ *               paints the wall from storage and makes no network request (the
+ *               seeded stories have no pictures; those are the browser's to cache)
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmWall
  *   hostAccess  withdrawing "access your data for all websites" shows the banner

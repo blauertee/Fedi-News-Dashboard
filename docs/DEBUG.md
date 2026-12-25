@@ -103,7 +103,9 @@ node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots pill a
 ```
 
 Scenarios: `showMore`, `loadOlder`, `auth`, `server`, `rateLimit`, `coldError`, `hidden`,
-`noNews`, `pill`, `autoApply`, `logout`, `rebuild`. Each prints one line per check,
+`noNews`, `pill`, `autoApply`, `dismiss` (across two tabs and a reload), `startPage`
+(new tabs that must not fetch, and one opening during another's save), `missingList`,
+`logout`, `rebuild`. Each prints one line per check,
 saves screenshots (1280px and, for most, 390px) and exits non-zero on a failure.
 It is **locale-pinned** to en-US (`--lang`/`--accept-lang`) and reads some
 expected text from `public/lang/en-US.json`.

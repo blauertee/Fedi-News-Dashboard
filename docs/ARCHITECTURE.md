@@ -26,6 +26,7 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
+    DismissedStore.ts       Dismissed story URLs (CACHE, bounded): stay away in every tab
     FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
@@ -134,6 +135,7 @@ scripts/
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
+  regression.test.mjs       One reproducing test per defect found in review (npm test)
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks;
                             marionette.mjs + verify-firefox.mjs: the same for a real Firefox
 
@@ -211,7 +213,9 @@ The wall stays live after the first load:
   the wall, then the timestamp, then posts the delta on `WALL_CHANNEL`
   (`platform/sync/TabChannel`); other tabs merge it (`applyUpdates` +
   `appendItems`) with no network. A tab that missed it merges from the wall cache
-  when it becomes visible (its own dismissals stay dismissed). The cold load takes
+  when it becomes visible. A dismissal is remembered (`DismissedStore`) and posted
+  as `dismissed`, so it holds in every open and future tab. A tab opening reads
+  the timestamp *before* the wall and never writes back what it read. The cold load takes
   the same lock (waiting), so two tabs opened on an empty cache don't both fetch.
 - **Background refresh — two steps, one request budget.** Each tick creates a
   `RequestBudget(refresh.statsUpdater.requestBudget)`; timeline pages are bounded
@@ -247,7 +251,8 @@ The wall stays live after the first load:
   reveals `ui.wall.showMoreBatch` more from the reserve (also automatically near
   the end, up to `ui.wall.autoRevealLimit`), then "Load older":
   `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (set by
-  every full-window fetch, per feed source) for at most
+  every full-window fetch, per feed source; a delta that stopped above its
+  `since_id` adds the skipped stretch as the cursor's `gap`, filled first) for at most
   `pipeline.timelineSource.olderPagesPerClick` pages, under `REFRESH_LOCK` and the
   task deadline; results carry `backfilledAt` (ordered after live items, exempt
   from the age TTL for `cache.backfillKeepMs`) and are posted as an `older`

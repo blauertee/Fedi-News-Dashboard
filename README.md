@@ -118,10 +118,13 @@ loaders read first.
 
 There is no global "Fediverse login" — auth is per **instance**:
 
-1. Ask the user for their instance domain.
+1. Ask the user for their instance domain (a handle like `@me@mastodon.social` or a
+   profile address works too — the domain is taken out of it).
 2. `POST /api/v1/apps` on that instance → `client_id` / `client_secret` (dynamic
-   registration; cached per instance).
-3. OAuth2 Authorization Code flow with **PKCE** where supported.
+   registration; reused for further attempts for `auth.registrationReuseMs` only, since
+   an old one may be gone on the server or lack a scope).
+3. OAuth2 Authorization Code flow with a random **`state`** (checked on return) and
+   **PKCE** where supported.
 4. Exchange code → access token. Scopes: `read` (`read:statuses`, `read:accounts`,
    `read:follows`).
 5. Persist token + instance + client creds (see [Client-side storage](#client-side-storage)).
@@ -134,7 +137,8 @@ text plus the one action that helps ([`statusText.ts`](src/ui/statusText.ts)) �
 never a raw `Error.message`. A token exchange that fails after the redirect shows
 why on the login screen instead of landing there silently; a token the server
 rejects (401/403) turns into a **"Sign in again"** action that re-runs OAuth for the
-same instance.
+same instance. Saying no on the server's page, or closing it, ends the attempt with a
+message. A feed list that was deleted on the server falls back to the home timeline.
 
 **Logout asks what to keep.** The logout dialog offers *"Keep my interests, hidden
 websites and settings on this device"*, ticked by default (the same person signs
@@ -305,7 +309,9 @@ shadow `fetch` underneath the facade instead of plugging into it.
   of links to one outlet neither hammers it nor hogs the pool). This is also where
   [Source discovery](#source-discovery)'s "~20–30 in-flight" sweep will live.
 - **Rate limits, in one place.** Every `api()` response feeds a per-host
-  `RateLimitGate`: a 429 closes the host until `X-RateLimit-Reset` (else
+  `RateLimitGate`: a 429 closes the host until `X-RateLimit-Reset` (corrected for a
+  wrong local clock where the `Date` header is readable, never longer than
+  `net.rateLimit.maxBackoffMs`; else
   `Retry-After`, else an exponential backoff), and `X-RateLimit-Remaining` at the
   configured reserve (`net.rateLimit.minRemaining`) closes it pre-emptively so a
   background refresh never drains the user's 300-req/5-min window. While closed,
@@ -481,7 +487,9 @@ the head by then. JSON-LD that a CMS emits in the `<body>` (next to the article,
 or at the very end) is still caught: without a complete article node the read
 continues through the body up to the cap, which holds the whole document of
 nearly every news article page while keeping a multi-MB live blog or a
-mislabelled binary from stalling the parse.
+mislabelled binary from stalling the parse. The page is decoded in the charset it
+declares (byte-order mark, `Content-Type`, `<meta charset>`) — some German sites still
+serve ISO-8859-1. (The native Android bridge can't: it assumes UTF-8.)
 
 ### Topics
 
@@ -606,7 +614,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   `progressive.REFRESH_INTERVAL_MS` (default 10 min; a configurable *Advanced*
   setting) has elapsed since the last **successful** refresh — a timestamp in the
   shared CACHE tier, so it counts refreshes by *any* tab. Reloading, opening the
-  start page in more tabs, or switching back to a tab never fetches earlier;
+  start page in more tabs, or switching back to a tab never fetches earlier — also
+  when the feed holds no news, or when automatic refreshing is switched off (then
+  opening the page refreshes, at most once per default interval);
   hidden tabs don't refresh at all and catch up on becoming visible only if a
   refresh is actually due. A failed refresh backs off for
   `refresh.scheduler.retryMs` instead of retrying on every tab switch.
@@ -617,7 +627,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   items) on a `BroadcastChannel`; the other tabs merge it without touching the
   network. A tab that missed the broadcast (frozen, discarded) sees the newer
   timestamp when it becomes visible and merges from the wall cache instead —
-  never re-adding tiles it dismissed. The lock and message
+  never re-adding tiles it dismissed. Dismissals are shared too: announced to the
+  open tabs and remembered ([`DismissedStore`](src/app/DismissedStore.ts), CACHE,
+  `cache.dismissedKeepMs`) for the next ones. The lock and message
   ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are what a future extension
   background refresher will use too.
 - **Each tick is two steps sharing one request budget**
@@ -628,7 +640,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
      the last complete fetch saw (persisted per feed source). The cursor resets
      when the source changes or the wall cache is cold, and a fetch where a later
      page failed keeps what it got (page 1 failing still fails the run) but
-     doesn't advance it. Due [pending-card](#filtering-articles--videos-only)
+     doesn't advance it. When more was posted than one delta fetches (it stops at
+     the time window — think of a night), the skipped stretch is kept for "Load
+     older". Due [pending-card](#filtering-articles--videos-only)
      posts are re-checked first. URLs already on the wall aren't rebuilt or
      re-folded into the baseline (no double-count); only genuinely new articles
      are added, appended to the tail.
@@ -655,7 +669,7 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   tab is hidden at the top. Otherwise (scrolled down, hovering a tile, a menu or
   dialog open) a **"3 new stories ↑"** pill appears under the header and nothing
   moves; tapping it scrolls to the top and applies them. The same pill — worded
-  *"Stories updated — show the latest"* — replaces the old "wall order is out of
+  *"Stories updated: show the latest"* — replaces the old "wall order is out of
   date" banner when the order has drifted far from the ranking or holds aged-out
   tiles: one mechanism, never two competing banners
   ([`wallLogic.decideUpdate`](src/ui/wallLogic.ts), [`UpdatePill`](src/ui/UpdatePill.ts)).
@@ -698,7 +712,8 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   waits for a click (no endless doom-scroll). Once the reserve is empty, **"Load
   older stories"** pages further back in the timeline (`max_id` below the oldest
   status the wall covers, at most `pipeline.timelineSource.olderPagesPerClick`
-  pages per click, through the same pipeline, refresh lock and deadline); the
+  pages per click, through the same pipeline, refresh lock and deadline) — first
+  filling any stretch a refresh skipped since the wall was last covered; the
   results extend the wall at the bottom, ordered after today's stories, and stay
   for `cache.backfillKeepMs` despite their age. When the timeline has nothing
   older, the footer says so: *"You're all caught up."* Both only ever append below
@@ -708,7 +723,7 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   that lead somewhere: look further back, change the time span or list (opens
   Settings at that field), find news accounts to follow (the instance's explore
   page). A wall emptied by the user's own hiding says so too, with *Adjust my
-  interests* and — when blocked websites are the cause — *Unblock all websites*.
+  interests* and — when blocked websites are the cause — *Show hidden websites again*.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
   outlet, topic chip, popularity indicator, and a ▶ marker for video.
