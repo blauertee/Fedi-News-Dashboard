@@ -30,9 +30,22 @@ export class TopicStore {
     return (await this.storage.get<TopicTree>("PROFILE", TREE_KEY, TREE_REVISION)) ?? {};
   }
 
-  /** Replace the tree wholesale (used by the hierarchy recompute). */
+  /** Replace the tree wholesale. */
   async setTree(tree: TopicTree): Promise<void> {
     await this.storage.set("PROFILE", TREE_KEY, tree, TREE_REVISION);
+  }
+
+  /**
+   * Replace the tree with `build(current)` (used by the hierarchy recompute),
+   * serialized with the other writes: an affinity or lock the user sets around
+   * the same time is either in `current` or applied to the result, never lost.
+   */
+  async rebuild(build: (current: TopicTree) => TopicTree): Promise<TopicTree> {
+    return this.serialize(async () => {
+      const tree = build(await this.getTree());
+      await this.setTree(tree);
+      return tree;
+    });
   }
 
   /** Ensure each topic exists as a node and bump its df snapshot. */
