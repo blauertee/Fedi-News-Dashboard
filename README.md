@@ -764,7 +764,8 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are shared with the Firefox
   extension's background refresher (below).
 - **Each tick is two steps sharing one request budget**
-  (`refresh.statsUpdater.requestBudget`, default 40 API requests; timeline pages
+  (`refresh.statsUpdater.requestBudget`, default 40 API requests — 13 in the
+  background, `refresh.background.requestBudget`; timeline pages
   are capped separately by `pipeline.timelineSource.maxPages`):
   1. **Fetch new items** — [`FeedRefresher`](src/app/FeedRefresher.ts) runs the
      pipeline on a **`since_id` delta**: only statuses newer than the newest one
@@ -833,10 +834,12 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   [`HeadlessWall`](src/app/HeadlessWall.ts) built from the wall cache, under the
   same lock (taken with `ifAvailable` — a tab refreshing, loading older or
   rebuilding wins) and the same deadline, writing wall → cursor → timestamp and
-  posting the same broadcast, so open tabs merge it and a new tab paints it with
-  no request of its own. The rules ([`BackgroundPolicy`](src/app/BackgroundPolicy.ts),
+  posting the same broadcast, so open tabs merge it and a new tab paints it at
+  once and asks for something itself only when its own interval is up. The rules ([`BackgroundPolicy`](src/app/BackgroundPolicy.ts),
   pinned by `scripts/background.test.mjs`): only when due — never more often than
-  `refresh.background.minIntervalMs` (10 min) whatever the interval setting, and
+  `refresh.background.minIntervalMs` (30 min) whatever the interval setting — a tab
+  opened in between refreshes itself when that is due — with about a third of a tab's
+  request budget (nobody is looking at like counts), and
   not at all with the interval at 0 or the *"Keep news up to date in the
   background"* switch (Settings, default on) off; not while signed out, offline,
   or idle for `idleThresholdSeconds` (15 min; Firefox doesn't report a locked

@@ -238,8 +238,8 @@ following accounts and managing lists — for Discover). The window closes and
 the wall loads. That's it — from then on every new tab shows the news straight
 away from what was saved last time, and fetches new posts only when the refresh
 interval (10 minutes by default) has passed. While Firefox is open the add-on
-also refreshes in the background when that interval is up (not while nobody is
-at the computer), so the first new tab after a while is already current;
+also refreshes in the background, every 30 minutes (not while nobody is
+at the computer), so the first new tab after a while already shows recent news;
 Settings → "Keep news up to date in the background" turns that off.
 
 If the account doesn't follow any news outlets yet, the wall is empty and

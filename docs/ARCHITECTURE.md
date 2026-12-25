@@ -268,7 +268,8 @@ The wall stays live after the first load:
   the timestamp *before* the wall and never writes back what it read. The cold load takes
   the same lock (waiting), so two tabs opened on an empty cache don't both fetch.
 - **Background refresh — two steps, one request budget.** Each tick creates a
-  `RequestBudget(refresh.statsUpdater.requestBudget)`; timeline pages are bounded
+  `RequestBudget(refresh.statsUpdater.requestBudget)` — in the extension background
+  the smaller `refresh.background.requestBudget`; timeline pages are bounded
   separately by `pipeline.timelineSource.maxPages`. Then:
   1. **Fetch new items** — `FeedRefresher.refresh()` re-checks due pending-card
      posts (`PendingCardStore`, charged to the budget) and runs the pipeline on a
@@ -325,7 +326,8 @@ The wall stays live after the first load:
   / `onInstalled` (a warm-up `startupDelayMinutes` later) and `idle` → active.
   `BackgroundRefresher.tick` reads settings, session, the shared timestamp and its
   own CACHE state (`backgroundRefreshState`: failures, back-off, 401 time),
-  asks `BackgroundPolicy.decide`, and — only if a refresh is due, enabled,
+  asks `BackgroundPolicy.decide`, and — only if a refresh is due (at most every
+  `refresh.background.minIntervalMs`, whatever a tab's interval), enabled,
   signed in, online and the user isn't idle — takes `REFRESH_LOCK` with
   `ifAvailable`, re-checks due inside it, and runs `runRefreshCycle` (the very
   body `App.refreshFeed` runs) on a `HeadlessWall` from the wall cache and the

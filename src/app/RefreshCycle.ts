@@ -68,10 +68,15 @@ export interface RefreshCycleResult {
 export async function runRefreshCycle(
   deps: RefreshCycleDeps,
   wall: RefreshWall,
-  opts: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
+  opts: {
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+    /** API requests the two steps may spend; default: a tab's `refresh.statsUpdater.requestBudget`. */
+    requestBudget?: number;
+  } = {},
 ): Promise<RefreshCycleResult> {
   const { signal } = opts;
-  const budget = new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
+  const budget = new RequestBudget(opts.requestBudget ?? getConfig().refresh.statsUpdater.requestBudget);
   // Fetch new items first (this folds them into the baseline), then re-score
   // existing ones — passing the statuses the timeline already returned for
   // known URLs so the updater only re-fetches the gaps. Sequential so the

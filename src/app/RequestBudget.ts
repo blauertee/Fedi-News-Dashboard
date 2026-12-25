@@ -1,7 +1,8 @@
 /**
  * A per-tick allowance of API requests, shared by every optional request a
  * refresh tick makes (pending-card re-checks, then sharer-status re-fetches —
- * `refresh.statsUpdater.requestBudget`). Timeline pages aren't charged: they are
+ * `refresh.statsUpdater.requestBudget`, in the background
+ * `refresh.background.requestBudget`). Timeline pages aren't charged: they are
  * already bounded by `pipeline.timelineSource.maxPages`. One budget object is
  * created per tick and handed down, so the bound holds for the tick as a whole
  * however the work is split between stages.

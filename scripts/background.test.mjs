@@ -58,7 +58,7 @@ const base = (over = {}) => ({
   enabled: true,
   signedIn: true,
   intervalMs: 10 * MIN,
-  lastRefreshAt: NOW - 11 * MIN,
+  lastRefreshAt: NOW - BG.minIntervalMs - MIN,
   online: true,
   idle: "active",
   state: { ...P.INITIAL_STATE },
@@ -80,8 +80,9 @@ const reason = (i) => {
   );
   check(
     "a long user interval is respected",
-    reason(base({ intervalMs: 60 * MIN, lastRefreshAt: NOW - 30 * MIN })) === "notDue",
+    reason(base({ intervalMs: 60 * MIN, lastRefreshAt: NOW - 45 * MIN })) === "notDue",
   );
+  check("refreshed by a tab 20 min ago: the background leaves it", reason(base({ lastRefreshAt: NOW - 20 * MIN })) === "notDue");
   check("setting off: skip", reason(base({ enabled: false })) === "disabled");
   check("refresh interval 0 (turned off): skip", reason(base({ intervalMs: 0 })) === "intervalOff");
   check("signed out: skip", reason(base({ signedIn: false })) === "signedOut");
@@ -98,9 +99,9 @@ const reason = (i) => {
   const notDue = base({ lastRefreshAt: NOW - 3 * MIN });
   check(
     "not due: next check exactly when due",
-    P.nextCheckAt(notDue, P.decide(notDue)) === NOW - 3 * MIN + 10 * MIN,
+    P.nextCheckAt(notDue, P.decide(notDue)) === NOW - 3 * MIN + BG.minIntervalMs,
   );
-  const almost = base({ lastRefreshAt: NOW - 10 * MIN + 1000 });
+  const almost = base({ lastRefreshAt: NOW - BG.minIntervalMs + 1000 });
   check(
     "next check never sooner than minAlarmDelayMs",
     P.nextCheckAt(almost, P.decide(almost)) === NOW + BG.minAlarmDelayMs,
@@ -146,7 +147,7 @@ const reason = (i) => {
   check("signed out mid-run: clean slate, fallback alarm only", out.state.failures === 0 && out.state.retryAfter === 0 && out.next === null);
   const ok = P.afterRun(s, { type: "ran", at: NOW }, NOW, 10 * MIN);
   check("success clears the back-off", ok.state.failures === 0 && ok.state.retryAfter === 0);
-  check("success: next check one interval later", ok.next === NOW + 10 * MIN);
+  check("success: next check one interval later", ok.next === NOW + BG.minIntervalMs);
   const busy = P.afterRun(P.INITIAL_STATE, { type: "busy" }, NOW, 10 * MIN);
   check("lock busy: no failure counted, look again soon", busy.state.failures === 0 && busy.next === NOW + BG.minAlarmDelayMs);
 
@@ -159,7 +160,7 @@ const reason = (i) => {
   );
   check(
     "401: resumes once a tab refreshed after signing in again",
-    reason(base({ state: r.state, now: NOW + 30 * MIN, lastRefreshAt: NOW + 15 * MIN })) === "run",
+    reason(base({ state: r.state, now: NOW + 60 * MIN, lastRefreshAt: NOW + 15 * MIN })) === "run",
   );
 }
 
@@ -213,6 +214,7 @@ class FakeInstance {
   constructor() {
     this.timeline = [];
     this.requests = 0;
+    this.refetched = 0; // statuses asked for one by one (likes and boosts)
     this.mode = "ok";
     this.onTimeline = null;
   }
@@ -232,6 +234,7 @@ class FakeInstance {
     }
     const m = u.pathname.match(/^\/api\/v1\/statuses\/(\d+)$/);
     if (m) {
+      this.refetched++;
       const s = this.timeline.find((x) => x.id === m[1]);
       return s ? resp(200, s) : resp(404, {});
     }
@@ -323,8 +326,8 @@ async function world({ signedIn = true } = {}) {
   check("due again: runs a delta", t.outcome?.type === "ran" && (await w.wall.load()).length === 23);
   check("delta broadcast carries only the new stories", w.bus.posted.at(-1).newItems.length === 3);
   check(
-    "per-tick requests within budget",
-    w.fake.requests <= cfg.pipeline.timelineSource.maxPages + cfg.refresh.statsUpdater.requestBudget,
+    `of the 20 known stories only the background's share is asked for again (${w.fake.refetched})`,
+    w.fake.refetched === BG.requestBudget && BG.requestBudget < 20,
   );
 
   // Away from the machine: no request.
@@ -391,7 +394,7 @@ async function world({ signedIn = true } = {}) {
   check("401: hours later still quiet, zero requests", t.decision.reason === "authRejected" && w.fake.requests === 0);
   // The user signs in again in a tab, which refreshes.
   w.fake.mode = "ok";
-  await w.wall.saveLastFetch(w.now - 11 * MIN);
+  await w.wall.saveLastFetch(w.now - BG.minIntervalMs - MIN);
   t = await w.bg.tick("test");
   check("401: resumes after a tab's successful refresh", t.outcome?.type === "ran");
 }

@@ -52,10 +52,11 @@ shows what you like to read about.
   **only when you click**, adds them to a list if you asked for that, and reads
   their latest posts to fill your wall. On sign-out it asks the server to
   revoke the token.
-- **When.** Only when a refresh is due (by default every 10 minutes at most)
-  — while a news tab is open, and in **Firefox** also in the background while
-  the browser is open, so a new tab shows fresh news straight away. The
-  background refresh makes exactly the same requests a tab would, never while
+- **When.** Only when a refresh is due — by default every 10 minutes at most
+  while a news tab is open, and in **Firefox** also in the background while
+  the browser is open, every 30 minutes at most, so a new tab shows recent news
+  straight away. The background refresh makes the same kinds of requests a tab
+  would, but fewer (it checks a third as many posts for new likes), never while
   you are away from the computer (15 minutes without mouse or keyboard) or
   offline, and can be switched off in Settings ("Keep news up to date in the
   background") — a refresh that is running then stops asking for anything

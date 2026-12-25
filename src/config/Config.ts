@@ -746,9 +746,15 @@ export interface AppConfig {
     background: {
       /**
        * Never refresh from the background more often than this, whatever the
-       * (open-tab) refresh interval setting says — the background runs all day.
+       * (open-tab) refresh interval setting says — the background runs all day,
+       * and a tab that opens in between refreshes itself when that is due.
        */
       minIntervalMs: number;
+      /**
+       * `statsUpdater.requestBudget` for a background run: smaller, since nobody
+       * is looking at the like counts it spends most of it on.
+       */
+      requestBudget: number;
       /**
        * Period of the fallback alarm (minutes). The alarm is normally set for
        * the exact due time; this repeat only covers a lost re-arm.
@@ -1162,7 +1168,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxEntries: 200,
     },
     background: {
-      minIntervalMs: 10 * 60 * 1000,
+      minIntervalMs: 30 * 60 * 1000,
+      requestBudget: 13,
       alarmPeriodMinutes: 30,
       minAlarmDelayMs: 60 * 1000,
       startupDelayMinutes: 2,

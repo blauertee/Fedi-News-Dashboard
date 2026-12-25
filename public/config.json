@@ -530,7 +530,8 @@
       "maxEntries": 200
     },
     "background": {
-      "minIntervalMs": 600000,
+      "minIntervalMs": 1800000,
+      "requestBudget": 13,
       "alarmPeriodMinutes": 30,
       "minAlarmDelayMs": 60000,
       "startupDelayMinutes": 2,
