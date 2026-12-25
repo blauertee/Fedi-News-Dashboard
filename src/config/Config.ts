@@ -118,6 +118,106 @@ export interface PublisherInstance {
   category: DiscoverCategory;
 }
 
+/** The word lists of one language, for telling languages apart and weighing words. */
+export interface StoryLanguage {
+  /** Function words: they identify the language and never count as shared. Umlauts written as usual. */
+  stopwords: string[];
+  /**
+   * Everyday news words ("police", "dead", "government", weekdays, big powers).
+   * They count for less and never as rare, however few items of a small pool
+   * happen to use them. Compared by their first `prefixLength` letters.
+   */
+  commonWords: string[];
+  /** Word endings to ignore ("-en", "-er"), so that inflected forms match. */
+  endings: string[];
+}
+
+/** pipeline/StoryClusterer.ts — which items are obviously the same story. */
+export interface StoryClustererKnobs {
+  /**
+   * Score (0…1) at/above which two outlets' items are the same story: the cosine
+   * similarity of their words, discounted (see `scoreOf`). The one knob for
+   * "stricter" or "bolder"; scripts/dev/cluster-stats.mjs shows what it does.
+   */
+  threshold: number;
+  /**
+   * The same for two items of one outlet: only near-copies, as a follow-up is
+   * another story. Keep it above `certainThreshold`.
+   */
+  sameOutletThreshold: number;
+  /** From this similarity on there is no discount, and a single shared fact in the titles is enough. */
+  certainThreshold: number;
+  /** Published further apart than this: never the same story. */
+  windowMs: number;
+  /** The same for two items of one outlet (tomorrow's forecast reads like today's). */
+  sameOutletWindowMs: number;
+  /**
+   * Facts (a word, or a name of several words) both titles must share. Tags don't
+   * help here: some outlets stuff them.
+   */
+  minSharedTitle: number;
+  /** Rare facts both items must share. */
+  minSharedRare: number;
+  /**
+   * Similarity counts in full from this many shared facts on, and proportionally
+   * less with fewer — a rare fact counting as `rareFactWeight` facts.
+   */
+  enoughFacts: number;
+  rareFactWeight: number;
+  /** Share of the score lost by two items a whole `windowMs` apart; proportionally less if closer. */
+  apartDiscount: number;
+  /** A run of shared words up to this long is one name, so one fact; each word more is another. */
+  nameWords: number;
+  /**
+   * A word is rare if at most this many items of its language in the pool have it
+   * (and it isn't a common one). Keep it above the number of outlets somebody may
+   * follow: on the day everybody reports one event, its words must stay rare.
+   */
+  rareMaxItems: number;
+  /** Weigh words as if the pool had at least this many items: a tiny one says little about rarity. */
+  minPoolSize: number;
+  /** Cosine similarity every pair in a story must have, not only the ones that brought it together. */
+  linkSimilarity: number;
+  /** Most items one story takes — a safety net; a story has one article per outlet anyway. */
+  maxSize: number;
+  /** What a word counts for by where it stands; added up if it stands in several places. */
+  titleWeight: number;
+  teaserWeight: number;
+  tagWeight: number;
+  /** Factor on the weight of a `commonWords` word. */
+  commonWordFactor: number;
+  /** Words are compared by at most this many first letters, which matches related compounds. */
+  prefixLength: number;
+  /** An ending (`languages.*.endings`) is dropped only if at least this much of the word is left. */
+  minStemLength: number;
+  /** Shorter words are ignored … */
+  minWordLength: number;
+  /** … and so are numbers with fewer digits. */
+  minDigits: number;
+  /** Fewer stopwords of a language than this in an item: its language is unknown, and it stays alone. */
+  minLanguageHits: number;
+  /** The language needs this many times the stopwords of the runner-up. */
+  languageLead: number;
+  /** By BCP-47 primary language tag. Items in any other language stay alone. */
+  languages: Record<string, StoryLanguage>;
+  /**
+   * RegExp sources, matched against lower-case text like all patterns here, for
+   * titles of recurring or running formats: news in 100 seconds, live blogs,
+   * podcasts, comment. They read alike every day, or cover many events at once,
+   * so they stay alone.
+   */
+  formatPatterns: string[];
+  /**
+   * RegExp sources, one per kind of turn a story can take: undone ("overrides"),
+   * called off, prolonged, still ahead. An article with one in its title and an
+   * article that has none of the kind anywhere are not the same story, however
+   * alike they read. At most 31.
+   */
+  turnPatterns: string[];
+  /** RegExp sources for stock phrases cut out of teasers before comparing. */
+  boilerplatePatterns: string[];
+}
+
 /** discovery/* — finding and following news sources (the Discover panel). */
 export interface DiscoveryConfig {
   /** discovery/WikidataClient.ts — the primary source of candidate outlets. */
@@ -430,6 +530,8 @@ export interface AppConfig {
        */
       maxBytes: number;
     };
+    /** pipeline/StoryClusterer.ts */
+    storyClusterer: StoryClustererKnobs;
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
@@ -809,6 +911,208 @@ export const DEFAULT_CONFIG: AppConfig = {
       // article page (body JSON-LD included) while bounding pathological pages.
       maxBytes: 1024 * 1024,
     },
+    storyClusterer: {
+      threshold: 0.2,
+      sameOutletThreshold: 0.75,
+      certainThreshold: 0.7,
+      windowMs: 24 * 60 * 60 * 1000,
+      sameOutletWindowMs: 20 * 60 * 60 * 1000,
+      minSharedTitle: 2,
+      minSharedRare: 1,
+      nameWords: 3,
+      rareMaxItems: 30,
+      minPoolSize: 400,
+      enoughFacts: 18,
+      rareFactWeight: 4,
+      apartDiscount: 0.5,
+      linkSimilarity: 0.2,
+      maxSize: 24,
+      titleWeight: 2,
+      teaserWeight: 1,
+      tagWeight: 0.5,
+      commonWordFactor: 0.5,
+      prefixLength: 8,
+      minStemLength: 4,
+      minWordLength: 3,
+      minDigits: 3,
+      minLanguageHits: 2,
+      languageLead: 1.5,
+      languages: {
+        de: {
+          stopwords: [
+            "ab", "aber", "alle", "allem", "allen", "aller", "alles", "als", "also", "am", "an",
+            "andere", "anderem", "anderen", "anderer", "anderes", "ans", "auch", "auf", "aufs", "aus",
+            "außer", "bei", "beim", "bereits", "besonders", "bin", "bis", "bislang", "bleiben",
+            "bleibt", "da", "dabei", "dadurch", "dafür", "dagegen", "daher", "damit", "danach",
+            "dann", "daran", "darauf", "daraus", "darf", "darin", "darüber", "darum", "darunter",
+            "das", "dass", "davon", "davor", "dazu", "dein", "deine", "dem", "den", "denen", "denn",
+            "dennoch", "der", "deren", "des", "dessen", "deshalb", "desto", "dich", "die", "dies",
+            "diese", "diesem", "diesen", "dieser", "dieses", "dir", "doch", "dort", "du", "durch",
+            "dürfen", "eben", "ebenso", "eigentlich", "ein", "eine", "einem", "einen", "einer",
+            "eines", "einige", "einigen", "einmal", "einst", "er", "erneut", "erst", "erste",
+            "ersten", "erster", "erstes", "erstmals", "es", "etwa", "etwas", "euch", "euer", "für",
+            "fast", "ganz", "gar", "geben", "gegen", "gegenüber", "geht", "gehen", "gerade", "gibt",
+            "gilt", "habe", "haben", "hat", "hatte", "hatten", "her", "hier", "hin", "hinter", "ich",
+            "ihm", "ihn", "ihnen", "ihr", "ihre", "ihrem", "ihren", "ihrer", "im", "immer", "in",
+            "indem", "ins", "ist", "ja", "je", "jede", "jedem", "jeden", "jeder", "jedes", "jedoch",
+            "jetzt", "kann", "kaum", "kein", "keine", "keinem", "keinen", "keiner", "können",
+            "könnte", "könnten", "kommen", "kommt", "künftig", "lassen", "lässt", "laut", "machen",
+            "macht", "man", "manche", "mehr", "mein", "meine", "meisten", "mehrere", "mich", "mir",
+            "mit", "mittlerweile", "möglich", "muss", "müssen", "musste", "nach", "nachdem", "neben",
+            "nicht", "nichts", "nie", "noch", "nun", "nur", "ob", "obwohl", "oder", "offenbar",
+            "ohne", "per", "rund", "schon", "sehr", "sei", "seien", "sein", "seine", "seinem",
+            "seinen", "seiner", "seit", "selbst", "sich", "sie", "sind", "so", "sogar", "solche",
+            "soll", "sollen", "sollte", "sollten", "sondern", "sowie", "später", "statt", "teils",
+            "trotz", "über", "um", "und", "uns", "unser", "unsere", "unter", "viel", "viele",
+            "vielen", "vom", "von", "vor", "während", "war", "waren", "warum", "was", "weder",
+            "wegen", "weil", "weiter", "weitere", "weiteren", "weiterer", "weiterhin", "welche",
+            "welcher", "wenig", "wenige", "weniger", "wenn", "wer", "werden", "wie", "wieder", "will",
+            "wir", "wird", "wo", "wohl", "wollen", "worden", "wurde", "wurden", "zeigt", "zu",
+            "zudem", "zuletzt", "zum", "zur", "zwar", "zwischen", "neu", "neue", "neuen", "neuer",
+            "neues", "sagt", "sagte", "sagen", "heißt", "steht", "stehen", "jahr", "jahre", "jahren",
+            "jahres", "jährige", "jährigen", "jähriger", "tag", "tage", "tagen", "heute", "gestern",
+            "morgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
+            "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "sieht",
+            "findet", "kam", "gab", "stellt", "setzt", "hält", "nimmt", "bringt", "droht", "ruft",
+            "oft", "zuvor", "haus", "mal", "gut", "lang", "lange", "große", "großen", "großer",
+            "großes", "deutlich", "allerdings", "gleich", "weg", "zeit", "ende", "anfang", "teil",
+          ],
+          commonWords: [
+            "deutschland", "bundesregierung", "bundestag", "regierung", "minister", "ministerium",
+            "präsident", "kanzler", "bürgermeister", "politik", "politiker", "partei", "parlament",
+            "koalition", "opposition", "demokratie", "gesetz", "reform", "wahl", "wahlkampf",
+            "kommission", "gericht", "urteil", "justiz", "anwalt", "staat", "staatsanwaltschaft",
+            "behörde", "polizei", "feuerwehr", "ermittlungen", "festnahme", "festgenommen",
+            "verurteilt", "verdacht", "täter", "opfer", "angriff", "anschlag", "gewalt", "krieg",
+            "konflikt", "militär", "armee", "soldaten", "waffen", "drohnen", "raketen", "frieden",
+            "sicherheit", "verteidigung", "rüstung", "gefahr", "bedrohung", "tote", "tod",
+            "gestorben", "getötet", "stirbt", "verstorben", "verletzte", "schwer", "unfall", "brand",
+            "feuer", "explosion", "unglück", "katastrophe", "einsatz", "krankenhaus", "mann", "frau",
+            "männer", "frauen", "kinder", "jugendliche", "menschen", "familie", "mutter", "vater",
+            "personen", "bürger", "leben", "welt", "land", "länder", "landkreis", "stadt", "region",
+            "straße", "europa", "eu", "usa", "amerika", "russland", "russisch", "moskau", "kreml",
+            "ukraine", "kiew", "china", "israel", "gaza", "iran", "trump", "donald", "putin",
+            "selenskyj", "merz", "berlin", "bayern", "sachsen", "afd", "cdu", "csu", "spd", "grüne",
+            "linke", "fdp", "vereinte", "nationen", "un", "nato", "international", "national",
+            "weihnachten", "heiligabend", "silvester", "neujahr", "feiertage", "winter", "sommer",
+            "wetter", "schnee", "regen", "dezember", "januar", "2025", "2026", "2027", "000", "100",
+            "millionen", "milliarden", "tausende", "hunderte", "prozent", "euro", "dollar", "geld",
+            "kosten", "preise", "zahl", "zahlen", "mindestens", "wirtschaft", "unternehmen",
+            "konzern", "firma", "handel", "industrie", "markt", "arbeit", "export", "steuern",
+            "haushalt", "finanzen", "chef", "vorsitzender", "sprecher", "experten", "studie",
+            "forscher", "wissenschaft", "daten", "digital", "technik", "nutzer", "künstliche",
+            "intelligenz", "ki", "system", "modell", "produkt", "angebot", "verkauf", "fußball",
+            "spiel", "spieler", "sieg", "niederlage", "trainer", "verein", "bundesliga", "gewinnt",
+            "verliert", "sport", "film", "musik", "künstler", "schauspieler", "geschichte", "kirche",
+            "gesellschaft", "sozial", "schule", "bildung", "gesundheit", "pflege", "fordert",
+            "forderung", "warnt", "warnung", "kritisiert", "kritik", "erklärt", "meldet", "meldung",
+            "bericht", "berichtet", "bestätigt", "kündigt", "plant", "geplant", "beschließt",
+            "entscheidet", "entscheidung", "verlängert", "verlängerung", "verbietet", "verbot",
+            "streit", "debatte", "druck", "proteste", "folgen", "problem", "risiko", "hoffnung",
+            "sorge", "hilfe", "unterstützung", "vertrag", "verhandlungen", "gespräche", "treffen",
+            "besuch", "reise", "erwartet", "gefunden", "gesucht", "vermisst", "verschärft",
+            "verschiedene", "zurück", "zusammen", "gemeinsam", "öffentlich", "wichtig", "schnell",
+            "besser", "rekord", "historisch", "ehemalige", "frühere", "woche", "wochen", "monate",
+            "stunden", "nacht", "abend", "uhr", "beginn", "start", "informationen", "nachrichten",
+            "überblick", "thema", "medien", "zeitung", "interview", "podcast", "kommentar", "analyse",
+            "video", "bilder", "lesen", "zeigen", "frage", "fragen", "antwort", "grund", "gründe",
+            "plan", "pläne", "idee", "ziel", "erfolg",
+          ],
+          endings: ["ern", "em", "en", "er", "es", "e", "n", "s"],
+        },
+        en: {
+          stopwords: [
+            "a", "about", "after", "again", "against", "all", "almost", "also", "although", "am",
+            "amid", "among", "an", "and", "another", "any", "are", "around", "as", "at", "away",
+            "back", "be", "because", "been", "before", "being", "below", "between", "both", "but",
+            "by", "can", "could", "did", "do", "does", "doing", "down", "during", "each", "even",
+            "ever", "every", "few", "first", "for", "from", "further", "get", "gets", "getting", "go",
+            "goes", "going", "got", "had", "has", "have", "having", "he", "her", "here", "hers",
+            "him", "his", "how", "i", "if", "in", "into", "is", "it", "its", "itself", "just", "last",
+            "least", "less", "like", "likely", "made", "make", "makes", "many", "may", "me", "might",
+            "more", "most", "much", "must", "my", "near", "never", "no", "nor", "not", "now", "of",
+            "off", "on", "once", "one", "only", "or", "other", "others", "our", "out", "over", "own",
+            "per", "put", "puts", "said", "same", "say", "saying", "says", "see", "she", "should",
+            "since", "so", "some", "still", "such", "take", "takes", "than", "that", "the", "their",
+            "them", "then", "there", "these", "they", "this", "those", "though", "through", "to",
+            "together", "too", "toward", "towards", "two", "under", "until", "up", "upon", "us",
+            "use", "used", "very", "via", "want", "wants", "was", "way", "we", "well", "were", "what",
+            "when", "where", "whether", "which", "while", "who", "whom", "whose", "why", "will",
+            "with", "within", "without", "would", "yet", "you", "your", "new", "year", "years", "day",
+            "days", "today", "yesterday", "tomorrow", "monday", "tuesday", "wednesday", "thursday",
+            "friday", "saturday", "sunday", "three", "four", "five", "six", "seven", "eight", "nine",
+            "ten", "time", "times", "old", "big", "long", "part", "come", "comes", "called", "know",
+            "set", "found", "making",
+          ],
+          commonWords: [
+            "president", "minister", "ministry", "government", "governor", "officials", "authorities",
+            "administration", "parliament", "congress", "senate", "party", "election", "vote",
+            "campaign", "political", "politics", "democratic", "republican", "reform", "law", "legal",
+            "court", "judge", "ruling", "trial", "lawyer", "sentenced", "convicted", "charged",
+            "accused", "police", "officers", "investigation", "investigators", "arrested", "suspect",
+            "victims", "attack", "attacks", "strike", "strikes", "violence", "war", "conflict",
+            "ceasefire", "truce", "military", "army", "troops", "forces", "weapons", "missile",
+            "drone", "defence", "defense", "peace", "security", "threat", "threatens", "tensions",
+            "killed", "kills", "dead", "death", "deaths", "died", "deadly", "injured", "wounded",
+            "shot", "shooting", "crash", "fire", "blast", "explosion", "disaster", "emergency",
+            "rescue", "hospital", "health", "man", "woman", "men", "women", "children", "people",
+            "family", "mother", "father", "residents", "life", "world", "country", "countries",
+            "nation", "national", "state", "states", "city", "town", "region", "border", "local",
+            "south", "north", "east", "west", "home", "europe", "european", "eu", "uk", "britain",
+            "british", "england", "london", "united", "america", "american", "russia", "russian",
+            "moscow", "kremlin", "ukraine", "ukrainian", "kyiv", "china", "chinese", "israel",
+            "israeli", "gaza", "iran", "germany", "german", "france", "trump", "donald", "putin",
+            "zelensky", "zelenskyy", "un", "nato", "international", "christmas", "eve", "holiday",
+            "holidays", "festive", "winter", "summer", "weather", "snow", "rain", "storm", "flooding",
+            "december", "january", "2025", "2026", "2027", "000", "100", "million", "billion",
+            "thousands", "hundreds", "dozens", "percent", "dollars", "money", "cost", "costs",
+            "price", "prices", "record", "business", "company", "companies", "firm", "market",
+            "trade", "economy", "industry", "jobs", "workers", "tax", "bank", "deal", "agreement",
+            "talks", "meeting", "visit", "travel", "return", "report", "reports", "reported", "warns",
+            "warning", "calls", "call", "demand", "demands", "claims", "denies", "confirms",
+            "announces", "announced", "expected", "plans", "plan", "launch", "launched", "ban",
+            "banned", "support", "help", "leader", "leaders", "chief", "former", "boss", "spokesman",
+            "experts", "study", "researchers", "scientists", "data", "technology", "tech", "ai",
+            "system", "users", "online", "app", "internet", "football", "game", "match", "team",
+            "player", "players", "win", "wins", "won", "season", "league", "cup", "coach", "sport",
+            "sports", "film", "movie", "music", "star", "actor", "singer", "show", "history",
+            "church", "school", "students", "public", "power", "week", "weeks", "month", "months",
+            "hours", "morning", "night", "watch", "video", "photos", "live", "news", "story",
+            "stories", "update", "explained", "inside", "look", "need", "best", "top", "high",
+            "major", "large", "small", "young", "good", "future", "change", "problem", "crisis",
+            "risk", "fear", "hope", "concern", "critics", "critical", "right", "rights", "group",
+            "members", "service", "services", "open", "close", "start", "end", "left", "behind",
+          ],
+          endings: ["ing", "ed", "es", "s", "e", "y", "ies"],
+        },
+      },
+      formatPatterns: [
+        "\\+\\+\\+",
+        "(?:live|news)[\\s-]?(?:blog|ticker)|\\bticker\\b|livestream|live stream",
+        "^live\\b|\\blive:",
+        "\\b100 (?:sekunden|seconds)\\b",
+        "podcast|newsletter|\\bquiz\\b|horoskop|horoscope|kreuzworträtsel|crossword|wordle|lottozahlen",
+        "^(?:tagesschau|tagesthemen|heute[ -]journal|zib)\\s*(?:\\d|vom\\b|um\\b|am\\b|[-–:|]|$)",
+        "^(?:kommentar|meinung|glosse|leitartikel|opinion|comment)\\b|\\bkolumne\\b|\\bein kommentar\\b|[-–|] kommentar\\b",
+        "\\blage am (?:morgen|mittag|abend)\\b|\\bam (?:morgen|abend):|was (?:heute |jetzt )?wichtig (?:ist|wird|war)|nachrichtenüberblick|(?:morning|evening) briefing|^ki-update\\b",
+        "\\bbilder (?:des tages|des jahres|der woche)\\b|\\bin pictures\\b|\\bphotos of (?:the|20\\d\\d)\\b",
+        "^(?:das )?wetter\\b|wettervorhersage|wetteraussichten|weather forecast",
+        "jahresrückblick|year in review|^best of\\b",
+      ],
+      turnPatterns: [
+        "überstimm|\\bkipp|gekippt|aufgehoben|\\bhebt .* auf\\b|widerruf|overrid|overrul|overturn|\\brevers|\\blift(?:s|ed)\\b",
+        "abgesagt|zurückgezogen|\\bzieht .* zurück\\b|stopp(?:t|en)\\b|scheiter|abgelehnt|\\blehnt .* ab\\b|\\bcancel|scrapp|withdr[ae]w|\\bcalls? off\\b|\\breject",
+        "\\bverlänger|\\bextend",
+        "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b",
+      ],
+      boilerplatePatterns: [
+        "hier finden sie informationen zu dem thema[^.]*\\.",
+        "\\blesen sie (?:jetzt|mehr|hier)\\b",
+        "\\bmehr \\.\\.\\.|\\bmehr\\.\\.\\.",
+      ],
+    },
+
+
   },
   ranking: {
     K_BOOST: 2,
