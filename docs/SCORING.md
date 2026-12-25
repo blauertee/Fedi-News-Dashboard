@@ -68,26 +68,30 @@ tail toward 0 — a faithful, bounded picture of the described distribution.
 
 ### The baseline is a ring buffer, and it updates
 
-Engagement keeps federating in after an item is first seen, and `StatsUpdater` re-reads
-every tile's engagement on each refresh. A baseline built once from *first-sight* values
+Engagement keeps federating in after an item is first seen, and `StatsUpdater` keeps
+re-reading tiles' engagement on every refresh. A baseline built once from *first-sight* values
 would therefore be compared against ever-*maturing* values — every tile would drift "hot"
 as it aged, purely mechanically. So the baseline is **updatable by construction**:
 
 - Per outlet, a **ring buffer** of the last `BASELINE_WINDOW` (default 50) log-engagement
   values `x`, keyed by canonical URL, in the CACHE tier.
 - **First sight** of an item inserts its `x` (evicting the oldest entry when full).
-- On each refresh, `StatsUpdater` **overwrites** the item's buffered entry with its
-  re-fetched `x` (if the entry is still in the window) — replacement is a keyed write,
+- When a refresh re-reads an item, `StatsUpdater` **overwrites** its buffered entry with
+  the re-fetched `x` (if the entry is still in the window) — replacement is a keyed write,
   so nothing is ever double-counted.
 - `μ` and `σ` are computed on demand over the buffer — at ≤50 floats per outlet this is
   trivially cheap, numerically exact, and needs no incremental-statistics machinery.
 
-Because the updater refreshes the **whole wall in one batch** (seconds between fetches),
-the buffered baseline and the items compared against it always carry engagement observed
-at effectively the same moment — item and baseline maturity move in lockstep, and the
-drift bias never appears. This also self-heals the cold-insert problem: a two-minute-old
-post's near-zero `x` doesn't permanently drag the outlet's mean down, because the next
-refresh overwrites it with the matured value.
+The updater refreshes within a **per-tick request budget** (`refresh.statsUpdater`):
+the visible tiles every tick (as far as `visibleShare` of the budget covers them), the
+reserve in rotation, stalest first — so every buffered sample is re-observed within a
+few ticks, and buffer and items carry engagement of roughly the same maturity. The
+residual lag (a reserve item's `x` can be a rotation period old) only makes such an item
+look slightly *less* mature than it is, and it is bounded by the rotation, not by the
+item's age — the systematic "everything drifts hot as it ages" bias of a first-sight
+baseline still never appears. This also self-heals the cold-insert problem: a
+two-minute-old post's near-zero `x` doesn't permanently drag the outlet's mean down,
+because a later refresh overwrites it with the matured value.
 
 ### Blending, not switching: the shrinkage baseline
 
@@ -385,7 +389,9 @@ user can act on.
   even when they fall below `MIN_TAG_DF`** — otherwise an explicit *Hide* on a rare topic
   would silently revert to neutral on the next refresh.
 - **Baseline ring buffers** (per outlet; pooled stats are derived, no separate store) and
-  **tag `df`/co-occurrence counts** live in **CACHE**: they are reconstructible observations,
+  **tag `df`/co-occurrence counts** live in **CACHE** (the counts capped by
+  `cooccurrence.maxTags`/`maxPairs`, pruning the rarest — tags/pairs below `MIN_TAG_DF` /
+  the subsumption threshold, which no score depends on): they are reconstructible observations,
   not personalization. One accepted consequence: an exported profile carries affinities but
   not `df`, so on a fresh device breadth-confidence `g` briefly runs high (everything looks
   niche) until the co-occurrence store repopulates — learning is momentarily faster, never

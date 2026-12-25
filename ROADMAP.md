@@ -34,6 +34,8 @@ _Network seam_
 - [x] `platform/net/FetchNetBackend.ts` — dev-page + extension backend over `fetch` (AbortController timeout, `Range` header, lower-cased headers, copy `finalUrl`)
 - [x] `platform/net/ConcurrencyPool.ts` — bounded in-flight request pool
 - [x] `platform/net/NetFacade.ts` — single entry point: pool + auth injection (Bearer from tier S) + defaults (User-Agent, timeouts)
+- [x] Separate API vs scrape pools (`net.apiConcurrency` / `net.scrapeConcurrency`) + per-host scrape cap (`net.scrapePerHost`); shared `RateLimitGate` honouring 429 / `X-RateLimit-Remaining`/`-Reset` (fail fast while closed)
+- [x] Capped streamed reads (`NetRequest.maxBytes` / `readUntil`: fetch streams + cancels, native uses `Range`)
 
 _Storage seam_
 
@@ -77,7 +79,11 @@ _Storage seam_
 **1D · Progressive loading & ordering** — _needs 1B (richer once 1C lands)_
 
 - [x] Loading state with progress; first paint **gated** on a fraction of enrichment (default 60%) or a timeout — enrich before paint, so pruned candidates are never shown (no latent-prune reshuffle). Threshold + reconcile interval are user settings.
-- [ ] Bounded backfill via `since_id` deltas + a "load older" control; never "everything since last online" (time-window backfill done in 1B)
+- [x] Background refresh fetches `since_id` deltas (cursor per feed source, reset on source change / cold cache, never advanced past a partial fetch); a later page failing keeps the pages already fetched (time-window backfill done in 1B)
+- [ ] "Load older" control; never "everything since last online"
+- [x] Refresh safety: refresh only when the interval elapsed since the last successful refresh by **any** tab (shared timestamp; tab-visible no longer refreshes early); one tab refreshes under a Web Lock and broadcasts the delta to the others (cache-merge fallback); per-tick API request budget for sharer re-fetches + pending-card re-checks (visible tiles first, reserve in rotation); failure backoff
+- [x] Link posts whose preview card isn't generated yet are remembered and re-checked (bounded attempts/age/per tick) instead of being lost
+- [x] Enricher byte cap (1 MiB) with early stop at `</head>` once the needed JSON-LD is in hand; co-occurrence/topic-tree writes batched once per run, co-occurrence counts capped
 - [x] Freeze the visible region; late arrivals append to the tail; gentle FLIP reconciliation via `ProgressiveOrderer` (dormant until scoring lands) — "N more ↑" pill still TODO
 - [x] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
 - [x] **Done when:** an idle feed paints (at the threshold) and never reorders what you're currently looking at.
@@ -113,8 +119,9 @@ _Storage seam_
       (`ExtensionAuthFlow`); per-instance `client_secret` in isolated `storage.local`
 - [ ] Article-HTML parsing off the service worker: offscreen document (Chrome) — _not needed yet: the
       dashboard runs the pipeline in-page with `DOMParser`; only required if enrichment moves to the SW_
-- [ ] Background `chrome.alarms` refresh writing the wall cache (background is currently a minimal
-      tab-opener); optional cross-device profile sync of a **compact subset** (knobs +
+- [ ] Background `chrome.alarms` refresh writing the wall cache — the cross-context protocol is ready
+      (take `REFRESH_LOCK`, write wall + timestamp, post `WALL_CHANNEL`; see `app/RefreshProtocol.ts`),
+      the background itself is still a minimal tab-opener; optional cross-device profile sync of a **compact subset** (knobs +
       blocked-outlet domains only, never the tree) via `storage.sync`; optional WebCrypto token-at-rest
 - [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
       Reader View — best-effort; new-tab stays the fallback

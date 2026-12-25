@@ -24,10 +24,13 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
-    FeedRefresher.ts        DOM-free: builds + runs the pipeline, returns new items
-    StatsUpdater.ts         Re-fetches existing tiles' statuses, re-scores their stats
-    WallCacheStore.ts       Persists the rendered wall to CACHE (instant repaint)
-    RefreshScheduler.ts     Periodic background-refresh driver (interval + guards)
+    FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta, returns new items
+    StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
+    WallCacheStore.ts       Persists the wall, last-refresh time + delta cursor to CACHE
+    RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
+    RefreshProtocol.ts      Cross-tab lock name + broadcast message (shared with a future SW)
+    RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
+    PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks)
   platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
@@ -40,7 +43,12 @@ src/                        TypeScript only — compiled to native ES modules
       FetchNetBackend.ts    Dev page + extension (plain fetch)
       CapacitorNetBackend.ts  Android (CapacitorHttp — native stack, no CORS)
       ConcurrencyPool.ts    Bounded in-flight pool
-      NetFacade.ts          Pool + auth injection + defaults (one entry point)
+      RateLimitGate.ts      Per-host 429 / X-RateLimit-* handling (fail fast while closed)
+      NetErrors.ts          HttpError / RateLimitedError (typed failures)
+      NetFacade.ts          API + scrape pools, per-host cap, auth, rate limits (one entry point)
+    sync/                   Cross-context coordination
+      LockRunner.ts         Web Locks (navigator.locks) facade + in-tab fallback
+      TabChannel.ts         BroadcastChannel facade + no-op fallback
     storage/                Storage facade (tiers SECRET / PROFILE / CACHE)
       StorageBackend.ts     Interface + Tier
       IdbKv.ts              Shared IndexedDB key/value store (dev + extension + Android)
@@ -70,7 +78,7 @@ src/                        TypeScript only — compiled to native ES modules
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
   topics/                   Open, learned topic vocabulary (no fixed taxonomy)
     TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
-    CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE)
+    CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE; batched, capped)
     TopicStore.ts           Topic tree + per-topic affinity a∈[−1,1] + lock (PROFILE)
     TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
     TopicScorer.ts          Specificity-weighted boost + tree-aware hide gate
@@ -108,7 +116,8 @@ scripts/
   build-standalone.mjs      Bundle to one portable file:// HTML
   build-extension.mjs       Bundle to an MV3 extension per browser (make extension)
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
-  scoring.test.mjs          Property + golden tests for the scoring model (npm test)
+  scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
+  refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
 
 public/ext/                 Extension shell + manifests (copied/merged by the build)
   dashboard.html            Extension page shell (external bundle, CSP-safe)
@@ -156,27 +165,40 @@ The wall stays live after the first load:
   there's never a loading screen ("rather yesterday's tiles than a spinner").
   Stale tiles (source post > `cache.maxItemAgeMs`, 24h) are removed only *after* a
   refresh brings fresher content, or on a user-confirmed reorder.
-- **Reload doesn't re-hit the API.** `WallCacheStore` also records the last feed
-  fetch time. On open, if the last fetch was within `REFRESH_INTERVAL_MS`, the
-  wall paints from cache and the fetch is *deferred* — the scheduler's first tick
-  is set to when the interval actually elapses (via `RefreshScheduler.start`'s
-  `initialDelayMs`), so reloading the page never fetches more often than the
-  configured interval. A cold open (no cache) or a stale one fetches at once.
-- **Background refresh — two independent steps.** `RefreshScheduler` ticks on the
-  configurable `progressive.REFRESH_INTERVAL_MS` (default 10 min; an *Advanced*
-  setting) and runs:
-  1. **Fetch new items** — `FeedRefresher.refresh()` runs the pipeline. URLs
-     already on the wall aren't rebuilt or re-folded (no baseline double-count);
-     instead their fetched statuses are surfaced as `known` events. New tiles
-     append to the tail, each carrying every sharer's id (`sourceStatusIds`).
+- **Refresh only when due — by any tab.** `WallCacheStore` records the time of the
+  last *successful* refresh in CACHE, shared by every tab. `RefreshScheduler`
+  (driven by a timer armed for the exact due time, plus `visibilitychange`)
+  refreshes only once `progressive.REFRESH_INTERVAL_MS` has elapsed since then —
+  so a reload, a new tab or a tab switch never fetches early. Hidden tabs never
+  refresh; a failed attempt backs off for `refresh.scheduler.retryMs`. A cold open
+  (no cache) fetches at once.
+- **One tab refreshes; the rest listen.** The cycle runs under the Web Lock
+  `RefreshProtocol.REFRESH_LOCK` (`platform/sync/LockRunner`, taken with
+  `ifAvailable`; the timestamp is re-checked inside the lock). The holder saves
+  the wall, then the timestamp, then posts the delta on `WALL_CHANNEL`
+  (`platform/sync/TabChannel`); other tabs merge it (`applyUpdates` +
+  `appendItems`) with no network. A tab that missed it merges from the wall cache
+  when it becomes visible (its own dismissals stay dismissed). The cold load takes
+  the same lock (waiting), so two tabs opened on an empty cache don't both fetch.
+- **Background refresh — two steps, one request budget.** Each tick creates a
+  `RequestBudget(refresh.statsUpdater.requestBudget)`; timeline pages are bounded
+  separately by `pipeline.timelineSource.maxPages`. Then:
+  1. **Fetch new items** — `FeedRefresher.refresh()` re-checks due pending-card
+     posts (`PendingCardStore`, charged to the budget) and runs the pipeline on a
+     **`since_id` delta** from the cursor persisted per feed source (reset on a
+     source change or a cold wall; not advanced past a partial fetch —
+     `TimelineSource` keeps earlier pages when a later one fails). URLs already on
+     the wall aren't rebuilt or re-folded (no baseline double-count); instead their
+     fetched statuses are surfaced as `known` events. New tiles append to the tail,
+     each carrying every sharer's last counts (`sharers`).
   2. **Update existing tiles' stats** — `StatsUpdater` is the *sole* updater of
-     existing tiles. For each tile it sums engagement across all of an article's
-     sharer statuses, drawing counts from the statuses the timeline just returned
-     (handed over from step 1) and individually re-fetching only the tile's stored
-     ids that weren't in that batch (`GET /api/v1/statuses/:id`). New sharer ids
-     are appended; ids that 404 are dropped. Each tile's buffered baseline
-     sample is **overwritten** with its matured `ln(1+E)` (never a second insert,
-     so no double-count), and popularity/score are recomputed against it.
+     existing tiles. Counts from the delta's `known` statuses are free; the rest of
+     the budget re-fetches the stalest stored sharers (`GET /api/v1/statuses/:id`)
+     — visible tiles first up to `visibleShare`, the reserve in rotation. 404/410
+     drops a sharer; transient errors keep its counts; a 429 (via the shared
+     `RateLimitGate`) ends the tick's re-fetches. Each changed tile's buffered
+     baseline sample is **overwritten** with its matured `ln(1+E)` (never a second
+     insert, so no double-count), and every tile's popularity/score is recomputed.
 
   The gentle reconcile loop then nudges tiles toward the new ranked order.
 - **Reorder prompt.** The reconcile loop tracks mean per-tile drift between
@@ -184,10 +206,19 @@ The wall stays live after the first load:
   (drift = wall size). Past `progressive.REORDER_DIVERGENCE_PER_TILE` it raises a
   non-blocking `ReorderBanner`; **Reorder** re-sorts the wall and drops stale tiles.
 - **Extension seam (kept open).** `FeedRefresher`, `StatsUpdater`, and
-  `WallCacheStore` are **DOM-free**, so a future extension background service
-  worker can run the same refresh on `chrome.alarms` and write the cache for the
-  popup to paint — no app logic fork, just the existing
-  `Bootstrap.selectStorageBackend` seam.
+  `WallCacheStore` are **DOM-free** (and `StatsUpdater` picks its own priority set
+  when no visible set is given), so a future extension background service worker
+  can run the same refresh on `chrome.alarms` — taking `REFRESH_LOCK`, writing the
+  cache + timestamp and posting `WALL_CHANNEL` exactly like a tab — no app logic
+  fork, just the existing `Bootstrap` seams.
+- **Network budget per tick.** API calls and article scrapes use separate pools
+  (`net.apiConcurrency` / `net.scrapeConcurrency`, plus `net.scrapePerHost`), and
+  the enricher reads at most `pipeline.metadataEnricher.maxBytes` per page,
+  stopping at `</head>` once the needed JSON-LD is in hand.
+- **Co-occurrence writes are batched.** `TopicTagger` buffers each run's topic
+  sets; `CooccurrenceStore` and `TopicStore` are written once per pipeline run
+  (plus a debounce safety net) instead of once per item, and the counts are capped
+  (`cooccurrence.*`).
 
 ## Debugging with real data
 

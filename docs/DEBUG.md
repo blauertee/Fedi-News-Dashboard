@@ -49,7 +49,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `refresh` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -69,7 +69,16 @@ npm run debug -- tree
 
 # Watch the pipeline run live
 npm run debug -- open
+
+# Per-tick refresh accounting: delta vs full fetch, partial pages, pending-card
+# re-checks, and how many sharer re-fetches the stats budget allowed
+npm run debug -- samples refresh 10
 ```
+
+The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
+delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
+`FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
+rateLimited, fromTimeline}` from `StatsUpdater`.
 
 ## Environment knobs
 
@@ -84,7 +93,8 @@ npm run debug -- open
 ## Adding new sample channels
 
 Real-world samples are captured by `debug.sample("<channel>", value)` calls in
-the pipeline (see `src/pipeline/Pipeline.ts`). The call is a no-op unless the
+the pipeline (see `src/pipeline/Pipeline.ts`) and the refresh units
+(`src/app/FeedRefresher.ts`, `src/app/StatsUpdater.ts`). The call is a no-op unless the
 debug surface is enabled. When you add a pipeline stage worth inspecting, add a
 `debug.sample(...)` tap and document the channel here. Per `AGENTS.md`, debug
 code must never change production behaviour.

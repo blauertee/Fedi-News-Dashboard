@@ -221,9 +221,11 @@ interface NetRequest {
   method?: "GET" | "POST";
   headers?: Record<string, string>;
   body?: string;
-  timeoutMs?: number;       // uniform AbortController / native timeout
+  timeoutMs?: number;       // uniform AbortController / native timeout (headers + body)
   rangeBytes?: number;      // cap the download (Range: bytes=0-N) — used by the rel=me sweep
   responseType?: "text" | "json";
+  maxBytes?: number;        // hard cap on what text() reads: streamed + cancelled (fetch) or Range (native)
+  readUntil?: (soFar: string) => boolean;  // early stop for a streamed text() (fetch only)
 }
 interface NetResponse {
   finalUrl: string;         // after redirects — needed for canonical URLs
@@ -259,18 +261,29 @@ shadow `fetch` underneath the facade instead of plugging into it.
 
 **The facade earns its keep by centralizing what the rest of the doc needs:**
 
-- **Bounded concurrency pool + per-host throttle** in front of `backend.request()` —
-  this is where [Source discovery](#source-discovery)'s "~20–30 in-flight, cap
-  mastodon.social lookups" actually lives, shared by every caller.
+- **Two independent concurrency pools** in front of `backend.request()`, so API
+  calls never queue behind slow article scrapes: `api()`/`request()` (the user's
+  instance — `net.apiConcurrency`) and `scrape()` (third-party pages —
+  `net.scrapeConcurrency`, plus a **per-host cap** `net.scrapePerHost` so a burst
+  of links to one outlet neither hammers it nor hogs the pool). This is also where
+  [Source discovery](#source-discovery)'s "~20–30 in-flight" sweep will live.
+- **Rate limits, in one place.** Every `api()` response feeds a per-host
+  `RateLimitGate`: a 429 closes the host until `X-RateLimit-Reset` (else
+  `Retry-After`, else an exponential backoff), and `X-RateLimit-Remaining` at the
+  configured reserve (`net.rateLimit.minRemaining`) closes it pre-emptively so a
+  background refresh never drains the user's 300-req/5-min window. While closed,
+  `api()` throws `RateLimitedError` **without sending**, so a refresh tick stops
+  spending requests instead of queueing them.
 - **Auth injection** — a thin `api()` helper reads the `Bearer` token from the
   [storage facade](#client-side-storage) and attaches it, so the token is touched in
   exactly one place.
 - **Defaults & cache** — the Wikidata `User-Agent`, default timeouts, and the
   `domain → handle | none` negative-TTL cache all wrap here.
 
-One asymmetry to remember: fetch backends can truly stream-abort (stop reading at
-`</head>`), while the native backend relies on `Range` alone — which is why the
-`rel="me"` sweep keeps a full-GET fallback.
+One asymmetry to remember: fetch backends can truly stream-abort (`maxBytes` /
+`readUntil` cancel the download mid-body), while the native backend relies on
+`Range` alone (it turns `maxBytes` into a `Range` header and truncates) — which is
+why the `rel="me"` sweep keeps a full-GET fallback.
 
 ---
 
@@ -374,8 +387,9 @@ RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in 
 PERSIST: tiers S / P / C — the rendered wall is cached, so reopening repaints instantly
    │
    ▼
-REFRESH (every ~10 min): append new items, re-score existing tiles from fresh
-        interactions, prune > 24 h — see "Continuous updates" below
+REFRESH (every ~10 min, one tab at a time): since_id delta → append new items,
+        re-score existing tiles within a per-tick request budget, prune > 24 h —
+        see "Continuous updates" below
 ```
 
 ### Filtering (articles & videos only)
@@ -394,6 +408,16 @@ first; discard anything matching none:
 4. **Known video hosts**: link host ∈ video-platform list (YouTube, PeerTube,
    Vimeo, …).
 
+**Link posts without a card yet.** Mastodon generates preview cards
+asynchronously, so a post fetched seconds after it was written may link out but
+carry no card — it fits none of the rules above *yet*. Rather than lose it (a
+`since_id` delta never returns the same status again), the refresher remembers
+it as **pending card** ([`PendingCardStore`](src/app/PendingCardStore.ts)) and
+re-fetches it on later ticks — at most `refresh.pendingCards.maxPerTick` per
+tick, charged to the tick's request budget, `maxAttempts` times, and only while
+the post is younger than `maxAgeMs`. Once the card exists it enters the pipeline
+like any timeline status.
+
 ### Reverse metadata fetch
 
 Take the URL from the post, fetch the page, parse richest-wins: **JSON-LD**
@@ -404,6 +428,17 @@ to recover **section/tags** and confirm type — render from the card immediatel
 upgrade the tile when the scrape resolves. Every tag-like signal it finds
 (hashtags, `article:tag`/`article:section`, JSON-LD `keywords`/`articleSection`/
 `about`, IPTC keywords) is collected raw and handed to the [Topics](#topics) step.
+
+The download is **bounded** (it runs on a weak machine, many pages per cold
+start): at most `pipeline.metadataEnricher.maxBytes` (1 MiB of decoded HTML) is
+read, and the read **stops early** once `</head>` has been seen *and* a JSON-LD
+article/video node is in hand that either carries `articleSection`/`keywords`
+itself or comes with a `BreadcrumbList` — everything Open Graph/`<meta>` is in
+the head by then. JSON-LD that a CMS emits in the `<body>` (next to the article,
+or at the very end) is still caught: without a complete article node the read
+continues through the body up to the cap, which holds the whole document of
+nearly every news article page while keeping a multi-MB live blog or a
+mislabelled binary from stalling the parse.
 
 ### Topics
 
@@ -441,7 +476,12 @@ wall is legible from the first post, but the tree stays **open**: any tag past
 `ROOT_EMERGENCE_DF` that nothing subsumes becomes its **own emergent root**. The
 stream is progressive, so [`TopicHierarchy`](src/topics/TopicHierarchy.ts)
 recomputes the tree in **batches** off the accumulated
-[`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) rather than per item.
+[`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) rather than per item. The
+counts themselves are batched too: tagging an item only adds to an in-memory
+delta, written once per pipeline run (counts are additive, so this is exact), and
+the store is **bounded** — past `cooccurrence.maxTags` tags / `maxPairs` pairs the
+rarest (then oldest) entries are pruned, which is exactly the one-off long tail
+that can never clear `MIN_TAG_DF` or a subsumption test anyway.
 
 **3 — Two interest channels that respect the tree.** Each topic stores a single
 signed **affinity `a ∈ [−1,1]`** (0 neutral, +1 loved, −1 hidden) in the PROFILE
@@ -518,26 +558,52 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   ("rather yesterday's tiles than a spinner"). Stale tiles (source post older than
   `cache.maxItemAgeMs`, 24 h) are dropped only once a refresh has fresher content
   to replace them.
-- **Periodic refresh.** A scheduler ([`RefreshScheduler`](src/app/RefreshScheduler.ts))
-  re-runs on `progressive.REFRESH_INTERVAL_MS` (default 10 min; a configurable
-  *Advanced* setting; pauses while the tab is hidden). Each tick is **two
-  independent steps**:
+- **Periodic refresh — only when due, only one tab.** A scheduler
+  ([`RefreshScheduler`](src/app/RefreshScheduler.ts)) refreshes only when
+  `progressive.REFRESH_INTERVAL_MS` (default 10 min; a configurable *Advanced*
+  setting) has elapsed since the last **successful** refresh — a timestamp in the
+  shared CACHE tier, so it counts refreshes by *any* tab. Reloading, opening the
+  start page in more tabs, or switching back to a tab never fetches earlier;
+  hidden tabs don't refresh at all and catch up on becoming visible only if a
+  refresh is actually due. A failed refresh backs off for
+  `refresh.scheduler.retryMs` instead of retrying on every tab switch.
+- **Cross-tab coordination.** The whole cycle runs under one Web Lock
+  (`navigator.locks`, taken with `ifAvailable`; an in-tab mutex where the API is
+  missing), so with several dashboard tabs open exactly one refreshes. It saves
+  the wall cache, then the timestamp, then **broadcasts the delta** (new + re-scored
+  items) on a `BroadcastChannel`; the other tabs merge it without touching the
+  network. A tab that missed the broadcast (frozen, discarded) sees the newer
+  timestamp when it becomes visible and merges from the wall cache instead —
+  never re-adding tiles it dismissed. The lock and message
+  ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are what a future extension
+  background refresher will use too.
+- **Each tick is two steps sharing one request budget**
+  (`refresh.statsUpdater.requestBudget`, default 40 API requests; timeline pages
+  are capped separately by `pipeline.timelineSource.maxPages`):
   1. **Fetch new items** — [`FeedRefresher`](src/app/FeedRefresher.ts) runs the
-     pipeline. URLs already on the wall aren't rebuilt or re-folded into the
-     baseline (no double-count); only genuinely new articles are added, appended
-     to the tail.
+     pipeline on a **`since_id` delta**: only statuses newer than the newest one
+     the last complete fetch saw (persisted per feed source). The cursor resets
+     when the source changes or the wall cache is cold, and a fetch where a later
+     page failed keeps what it got (page 1 failing still fails the run) but
+     doesn't advance it. Due [pending-card](#filtering-articles--videos-only)
+     posts are re-checked first. URLs already on the wall aren't rebuilt or
+     re-folded into the baseline (no double-count); only genuinely new articles
+     are added, appended to the tail.
   2. **Update existing tiles** — [`StatsUpdater`](src/app/StatsUpdater.ts) is the
-     *sole* updater of tiles already shown. It refreshes each article's engagement
-     from its source statuses and recomputes popularity/`score`, reading the
-     baseline read-only (never re-folding) — so a post that gathers favourites or
+     *sole* updater of tiles already shown. Statuses the delta returned for known
+     URLs (new sharers, boosts of known posts) update counts for free; the rest
+     of the budget re-fetches the **stalest** sharer statuses — visible tiles get
+     first call on `visibleShare` of it, the remainder rotates through the reserve,
+     so over a few ticks every tile is refreshed and no tick can exceed the
+     allowance. It recomputes popularity/`score` (overwriting, never re-folding,
+     each refreshed tile's baseline sample) — so a post that gathers favourites or
      boosts after it first appeared climbs the ranking.
 - **Multi-sharer articles.** A tile keeps **all** the statuses that link its
-  article (`sourceStatusIds`) and sums engagement across distinct sharers. To
-  avoid fetching anything twice, the updater reuses the statuses the timeline
-  fetch just returned for known URLs and individually re-fetches only the stored
-  ids that weren't in that batch; newly-seen sharers are appended, deleted ones
-  (HTTP 404) dropped. Boosts resolve to one original status, so each id is summed
-  once.
+  article with their last observed counts (`sharers`) and sums engagement across
+  distinct sharers, so updating *some* sharers in a tick still sums correctly.
+  Newly-seen sharers are added, deleted ones (HTTP 404/410) dropped; a transient
+  failure keeps the last counts. Boosts resolve to one original status, so each id
+  is summed once.
 - **Reorder prompt, never a reshuffle.** New and updated scores change the correct
   order, but the wall still never reorders under you. The gentle reconcile loop
   (below) nudges a few tiles at a time; when the on-screen order has drifted far
@@ -545,8 +611,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   offers a one-click full reorder.
 - **Extension-ready.** `FeedRefresher`, `StatsUpdater`, and `WallCacheStore` are
   **DOM-free**, so a future browser-extension background worker can keep the feed
-  warm on a `chrome.alarms` schedule and the popup paints instantly from cache —
-  same data path, only the scheduler differs.
+  warm on a `chrome.alarms` schedule — taking the same refresh lock and posting
+  the same broadcast — and every open tab paints instantly from cache — same data
+  path, only the scheduler differs.
 
 ---
 

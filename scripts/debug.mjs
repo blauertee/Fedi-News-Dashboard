@@ -16,7 +16,7 @@
 //   logout                       Wipe the SECRET/CACHE session
 //   logs [--follow]              Print buffered log records
 //   items [n]                    Print the current NewsItems (default 10)
-//   samples <channel> [n]        status | card | meta | pruned | item
+//   samples <channel> [n]        status | card | meta | pruned | item | refresh
 //   tree                         Print the learned topic tree
 //   storage [tier] [--secrets]   Dump storage (SECRET/PROFILE/CACHE)
 //   eval "<expr>"                Evaluate JS in the page, print the result
@@ -373,7 +373,7 @@ async function cmdItems(send, positionals) {
 async function cmdSamples(send, positionals) {
   const channel = positionals[0];
   const n = Number(positionals[1] || 10);
-  if (!channel) throw new Error("samples needs a channel: status | card | meta | pruned | item");
+  if (!channel) throw new Error("samples needs a channel: status | card | meta | pruned | item | refresh");
   await waitForRun(send);
   const arr = (await evalExpr(send, `window.__fedi.samples[${JSON.stringify(channel)}] || []`)) || [];
   out(arr.slice(-n));
