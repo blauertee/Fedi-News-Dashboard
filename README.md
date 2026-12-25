@@ -413,7 +413,10 @@ FILTER: keep only article|video
    │
    ▼
 ENRICH (reverse fetch the linked page): JSON-LD ▸ OG ▸ IPTC
-        → title/desc/image/section/tags/type
+        → title/desc/image/section/tags/type + og:video / twitter:player / VideoObject
+   │
+   ▼
+VIDEO: VideoResolver — playable file or allowlisted player? (card + attachments + page)
    │
    ▼
 TAG: normalize the harvested tags into an open topic vocabulary, learn the
@@ -443,13 +446,20 @@ fetched volume — which is what keeps the
 first; discard anything matching none:
 
 1. **Mastodon card `type`** (free from the timeline): `video` → video;
-   `link`/`rich` → candidate article (confirm in 3); `photo` → discard.
-2. **Native Fediverse video**: post is/boosts a PeerTube `Video`, or has a
-   `video`/`gifv` media attachment.
-3. **Page metadata** (the reverse fetch): `og:type == article`, or JSON-LD
-   `@type` ∈ {`NewsArticle`,`Article`,`ReportageNewsArticle`,`VideoObject`,…}.
-4. **Known video hosts**: link host ∈ video-platform list (YouTube, PeerTube,
-   Vimeo, …).
+   `link`/`rich` → candidate article (confirm in 3) — unless the link's host is
+   a video platform (`pipeline.contentFilter.videoHosts`), then a video; `photo`
+   → discard.
+2. **Native Fediverse video**: a `video`/`gifv` media attachment on a post
+   without a link card.
+3. **Page metadata** (the reverse fetch): a page that calls itself a video
+   (`og:type video.*`) is a video; otherwise JSON-LD decides — an article node
+   (`NewsArticle`, `Article`, …) beats a `VideoObject`, so a news story that
+   merely embeds a clip **stays an article** (it may still offer the clip, see
+   [Inline video](#inline-video)) — else `og:type article`. A link-card page that
+   is neither is pruned.
+4. **Known video hosts** (no card at all): the link's host is one of
+   `videoHosts` or a subdomain of one — matched on the host name, never as a
+   substring (a URL merely *containing* "peertube" is not a video).
 
 **Link posts without a card yet.** Mastodon generates preview cards
 asynchronously, so a post fetched seconds after it was written may link out but
@@ -711,12 +721,15 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   interests* and — when blocked websites are the cause — *Unblock all websites*.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
-  outlet, topic chip, popularity indicator, and a ▶ marker for video.
+  outlet, topic chip, popularity indicator, and for a video a large ▶ button
+  with its length and host (it plays in the page, see [Inline video](#inline-video));
+  a video that can't play here keeps a small ▶ marker and opens the site.
 - **Mobile: one tile per row, as a compact row.** At **≤768px** the grid collapses to
   a single column and each tile re-lays out over the same DOM as a Google-News-style
   row — headline left, small square thumbnail right, outlet and topic chips beneath —
   so a phone screen holds ~4 stories instead of 1.5. The badges stack down the
-  thumbnail's right edge, the ▶ marker centres, and "Not interested" becomes a bar
+  thumbnail's right edge, the ▶ centres (a video's length moves to the top-right
+  corner), and "Not interested" becomes a bar
   across the thumbnail's bottom. Purely a layout change; it lives in
   [`public/styles/responsive.css`](public/styles/responsive.css), imported last so its
   overrides win on source order, and above 768px rendering is unchanged.
@@ -756,6 +769,69 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   framebusting, lazy/obfuscated DOMs, paywalled bodies that never reach the HTML),
   so neither approach will "just work" across outlets. New-tab stays the guaranteed
   fallback regardless.
+
+### Inline video
+
+Videos play **on the page**, in a player over the wall — more engaging than a
+new tab, and simple: press the big ▶ on a video tile, watch, close.
+
+- **What can play.** `pipeline/VideoResolver.ts` (pure, unit-tested) decides
+  from what the pipeline already holds — the card, the attachments, the page's
+  `og:video*` / `twitter:player*` / JSON-LD `VideoObject` (harvested by the
+  enricher) — and stores a typed `NewsItem.video` (`iframe` | `file`, src,
+  poster, size, duration, provider). **A progressive file beats a provider
+  player** wherever both are known (no third-party player, no Referer trick,
+  plays on every target): a native Mastodon attachment (poster: its
+  `preview_url`), a page's mp4 (tagesschau). Otherwise a player from the
+  **embed allowlist** (`pipeline.videoResolver.embedRules`): YouTube (always
+  rebuilt to `youtube-nocookie.com`), Vimeo (`player.vimeo.com`, `dnt=1`),
+  PeerTube `/videos/embed/` on any host *only* when the card names PeerTube
+  (P2P off), ARTE `/embeds/`, ARD Mediathek `/embed/`, tagesschau
+  `~player.html`. Dailymotion (its player answered 403) and ZDF (no embed)
+  open on the site. HLS (`.m3u8`) isn't played — Firefox has no native HLS and
+  no real source needed it (Mastodon serves mp4); such videos open on the site.
+- **Never provider HTML.** The card's oEmbed snippet is parsed into an inert
+  document, only the iframe's https `src` is read, matched by exact host + path
+  pattern, and the player URL is **rebuilt** from the rule's template with
+  whitelisted query parameters. `ui/VideoPlayerDialog.ts` builds the iframe
+  itself (`allow`, `sandbox`, `referrerpolicy` from `ui.videoPlayer`) and
+  re-checks the URL right before it loads.
+- **The player** (`<dialog>` + `showModal`, outside the tile wall, which
+  re-renders on every score update): the real aspect ratio (portrait phone
+  videos included), full-width on phones, fullscreen; title, outlet and
+  description under it, "View post", "Next video" (the next playable video in
+  wall order — never automatically), and an always-visible **"Video not
+  playing? Watch on …"** — a cross-origin frame can't report a refused embed or
+  a player-side error. A spinner until the player loads; an error or no load in
+  `ui.videoPlayer.loadTimeoutMs` turns into "can't be played here" with the way
+  to the site. ✕, Esc, a click on the backdrop and the browser's Back close it;
+  focus returns to the tile's ▶; the player is torn down completely (also on
+  logout and wall rebuilds). Playing counts as opening the story for interest
+  learning. (Esc can't reach the dialog while the keyboard focus is inside a
+  cross-origin player — the other ways still work.)
+- **Nothing before play.** A video tile shows only the poster the instance
+  already serves; no video host is contacted until ▶ is pressed
+  ([docs/PRIVACY.md](docs/PRIVACY.md#3-video-hosts--only-when-you-press-play)).
+- **Targets** (`platform/video/EmbedSupport.ts`, chosen in `Bootstrap`).
+  YouTube's player refuses to play without a Referer ("Error 153"); an
+  extension page sends none. The extension therefore installs, **on the first
+  YouTube play** (never at startup), a declarativeNetRequest *session* rule
+  that sets `extension.embedReferer` on `sub_frame` requests to
+  `youtube-nocookie.com/embed/`, scoped to the dashboard tab (`tabIds`), and
+  removes it when the player closes (permission
+  `declarativeNetRequestWithHostAccess`: no install warning, acts only where
+  host access exists). The dev page sends its origin (`referrerpolicy
+  strict-origin`). A `file://` page can't, so YouTube isn't offered there.
+  ARD Mediathek's player admits only web parents (`frame-ancestors *`), so the
+  Chrome-family extension opens it on the site (Firefox plays it). Android
+  plays files but no provider iframes (their own links could navigate the
+  WebView away) — those open in a Custom Tab.
+- **The wall filter** — All / Articles / Videos in the header — only hides:
+  nothing is refetched or dropped, the reserve and "Show more" follow it, an
+  empty slice explains itself ("No videos right now" → Show everything), and the
+  choice is remembered on the device (PROFILE `wallFilter`). "Articles" are the
+  stories to read (an article with a clip included), "Videos" the ones to watch
+  (video tiles and articles with a playable clip).
 
 ---
 
@@ -1047,7 +1123,13 @@ standalone and extension builds coming up in German.
 `scripts/dev/verify-firefox.mjs --firefox <path>` checks the Firefox build in a real,
 headless Firefox (release tarball, throwaway profile): install, new tab and home page,
 the login, a seeded wall painting without network, the refresh only when due, the
-host-permission banner, and no CSP violations or errors.
+host-permission banner, and no CSP violations or errors; with `--video` also inline
+playback in the extension page on a seeded wall of real videos (no video-host request
+before play, YouTube's Referer rule and header as sent, every provider reaching
+playback, teardown — `--offline` skips the parts that need the network).
+`scripts/dev/verify-video.mjs` does the same in Chrome — the resolver tables through the
+real `DOMParser`, the dev page (play buttons, filter, player dialog in English and
+German at 1280px and 390px, every provider playing) and the Chrome extension build.
 
 ---
 

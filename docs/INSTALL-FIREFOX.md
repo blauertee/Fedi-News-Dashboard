@@ -250,7 +250,9 @@ Make a new signed release (Part B, with a higher version), copy the new `.xpi`
 over and install it **the same way as in C.1** (Install Add-on From File). It
 replaces the old version in place: **the sign-in, interests, hidden websites,
 settings and the saved wall are all kept.** Firefox only asks again if a new
-version needs new permissions.
+version needs new permissions. (The version that plays videos on the page added
+one, `declarativeNetRequestWithHostAccess`, which carries no warning — so no
+question there either.)
 
 *Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data — the
 relative would have to sign in again.

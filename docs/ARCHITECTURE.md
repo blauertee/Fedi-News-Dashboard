@@ -16,6 +16,7 @@ public/                     Static assets served as-is (the dev surface)
     layout.css              App shell (sticky bar + content), header status area
     tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules, wall states + footer
     notification.css        The update pill ("3 new stories ↑")
+    video.css               The inline video player dialog
     discover.css            Discover slide-in panel
   dist/                     tsc output (git-ignored)
 
@@ -26,6 +27,7 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
+    WallFilterStore.ts      The header's All / Articles / Videos choice (PROFILE)
     FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
@@ -41,6 +43,9 @@ src/                        TypeScript only — compiled to native ES modules
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
       Opener.ts             New tab (web) vs Chrome Custom Tab (Android)
+    video/                  What the video player's provider iframes can do per target
+      EmbedSupport.ts       Dev page / file:// (origin as Referer or none), extension
+                            (tab-scoped DNR session rule for YouTube's Referer), Android (files only)
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
       FetchNetBackend.ts    Dev page + extension (plain fetch)
@@ -71,13 +76,15 @@ src/                        TypeScript only — compiled to native ES modules
     MastodonApi.ts          Thin client over the Mastodon endpoints used
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
+    VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
+                            (embed allowlist, rebuilt player URLs, progressive files; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
     OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video
-      MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags
+      MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
       TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
   topics/                   Open, learned topic vocabulary (no fixed taxonomy)
@@ -98,9 +105,12 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
     LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
     TileWall.ts             The grid; append-don't-insert; loading/empty states; in-place repaint
-    Tile.ts                 One tile, upgrades in place
+    Tile.ts                 One tile, upgrades in place; the ▶ play affordance
+    VideoPlayerDialog.ts    Inline video player (modal, outside the wall): build, play, tear down
+    WallFilterControl.ts    All / Articles / Videos switch in the header
     ProgressiveOrderer.ts   Three-ranks reconciliation
-    wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule
+    wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule,
+                            the wall filter
     WallFooter.ts           End of the wall: Show more / Load older / all caught up
     UpdatePill.ts           The one "N new stories ↑" / "stories updated" prompt
     StatusBar.ts            Header status: updated-ago, refresh button, offline, errors + actions
@@ -134,8 +144,12 @@ scripts/
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
+  video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
+  video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks;
-                            marionette.mjs + verify-firefox.mjs: the same for a real Firefox
+                            verify-video (player, filter, every provider; dev page + Chrome ext);
+                            marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
+                            video-wall.mjs: the seeded wall of real videos both use
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
 release/firefox-versions.json  Every version sent to Mozilla (each number is accepted once)
@@ -323,4 +337,9 @@ minified (Mozilla's reviewers rebuild and diff it). The page doubles as the
 new-tab page (and Firefox home page), so its startup must stay free of network
 work beyond the refresh protocol. `platform/ext/HostAccess.ts` is the one
 extension-only capability the UI uses (the website-access banner); `Bootstrap`
-hands the other targets `null`.
+hands the other targets `null`. `platform/video/EmbedSupport.ts` is chosen per
+target the same way: the extension's variant installs the declarativeNetRequest
+session rule that gives YouTube's player its Referer — lazily, on the first
+YouTube play, scoped to the tab, removed on close — so startup stays free of it
+too (permission `declarativeNetRequestWithHostAccess`, which carries no install
+warning).

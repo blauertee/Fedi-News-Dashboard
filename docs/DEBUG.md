@@ -49,7 +49,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `refresh` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -80,6 +80,17 @@ delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
 `FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
 newItems, exhausted, partial}` per "Load older" click.
+
+The `video` channel shows what the video resolver made of each item: `{url,
+stage:"card", video}` when the card or attachments already give a playable
+video, and `{url, stage:"page", page, video}` after the page's `og:video` /
+`twitter:player` / JSON-LD `VideoObject` were harvested (`page`, raw) and
+resolved (`video`, the sanitized `NewsItem.video`, or null when nothing on the
+page may play here):
+
+```bash
+npm run debug -- samples video 20
+```
 
 ## Browser checks without an instance
 
@@ -139,12 +150,43 @@ node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
   the instance when one is), the host-permission banner end to end, and no CSP
   violations or errors (with a deliberate violation as a control).
 
+  With `--video` it then plays every provider of the seeded video wall
+  (`video-wall.mjs`: YouTube, PeerTube, Vimeo, a native Mastodon mp4,
+  tagesschau's mp4, ARTE, ARD Mediathek, an article with a clip) inside the
+  `moz-extension://` page: no request to a video host before play, no Referer
+  rule before play, the YouTube rule tab-scoped and its `Referer` read off the
+  real channel (`http-on-examine-response`, i.e. after the rule), each player's
+  own `<video>` advancing (switching into the cross-origin frame), and the
+  player plus rule gone after Esc / ✕ / Back. These need the network;
+  `--offline` keeps only the checks before play.
+
 ```bash
 make extension
-node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US]
+node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US] [--video [--offline]]
 ```
+
+- `verify-video.mjs` — inline video in Chrome. Scenarios: `fixtures` (the
+  resolver tables of `scripts/video.fixtures.mjs` through the real `DOMParser`,
+  including trimmed real page heads), `wall` (dev page, en-US + de-DE at 1280px
+  and 390px: play buttons and badges, the filter applied without a fetch and
+  remembered, the dialog's built iframe attributes, every way of closing,
+  teardown, focus return, "Next video", the interest nudge, the filter's empty
+  state, no video-host request before play), `play` (every provider reaches
+  playback on the dev page; its Referer is the page origin only) and
+  `extension` (the Chrome build: the Referer rule, every provider, teardown).
+  `--offline` skips the network parts. Headless Chrome announces itself as
+  "HeadlessChrome" (user agent and client-hint brands), which Vimeo's bot check
+  refuses; the script presents a plain Chrome identity to the page and the
+  player frames.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures wall play extension]
+```
+
 The seeds write the stores directly, so they mirror the storage keys/revisions
-(`wallItems` rev 3, …) — bump them there when a revision changes (AGENTS.md Rule 4).
+(`wallItems` rev 4, `wallFilter` rev 1, …) — bump them there when a revision
+changes (AGENTS.md Rule 4).
 
 ## Environment knobs
 

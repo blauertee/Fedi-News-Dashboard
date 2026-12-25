@@ -157,6 +157,32 @@ _Storage seam_
 - [ ] Public store listings (Chrome Web Store, AMO listed, Edge Add-ons) — the zips are ready; Edge
       "hidden" listing is the documented fallback
 
+## Inline video — _work package 6_
+
+- [x] Data: card `html`/`embed_url`/size and media `preview_url`/`remote_url`/`meta` mapped; typed
+      `NewsItem.video` (iframe | file, src, poster, size, duration, provider); wall cache rev 4
+- [x] `pipeline/VideoResolver.ts` (pure): embed allowlist + rebuild rules in config
+      (`pipeline.videoResolver.embedRules`), provider HTML never injected (only the iframe's https
+      `src`, exact host + path, URL rebuilt), progressive files before players, HLS refused; the
+      enricher harvests `og:video*`, `twitter:player*`, JSON-LD `VideoObject`
+- [x] Classification: `og:type video.*` pages are videos, articles with a clip stay articles (with
+      a ▶ Video button), link cards to video hosts are videos, `videoHosts` matched on the host
+      (the "peertube" substring bug fixed); native videos get their post text as title and their
+      preview as poster, and skip the pointless enrichment fetch
+- [x] Player dialog: big ▶ with length/host on the tile, modal player at the real aspect, "Video not
+      playing? Watch on …", "View post", "Next video"; ✕ / Esc / backdrop / Back; focus returned;
+      torn down on close, logout and rebuilds; nothing loaded from a video host before play;
+      playing counts as an open for interest learning
+- [x] Wall filter All / Articles / Videos in the header (PROFILE, no refetch, reserve-aware)
+- [x] Extension: YouTube's Referer from a tab-scoped DNR session rule, installed on the first
+      YouTube play and removed on close (`declarativeNetRequestWithHostAccess`, no install warning);
+      ARD Mediathek not offered in the Chrome-family extension (its CSP admits only web parents);
+      Android plays files only; `file://` doesn't offer YouTube
+- [x] Verified in real browsers: `verify-firefox.mjs --video` (Firefox 162 extension) and
+      `verify-video.mjs` (dev page + Chrome extension): every provider reaches playback
+- [ ] Later: Dailymotion / ZDF if they become embeddable here; Android provider players behind a
+      vetted pop-up policy; HLS via a vendored hls.js if a real source ever needs it
+
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 
 - [x] Behavioral signals → learned topic scores: opening a tile reinforces its topics, a hover **"Not interested"** control devalues a topic (whole-tile or one specific) and can **block an outlet by domain** (`InterestLearner` + `BlockedOutletStore`). _(dwell-time signals still later)_

@@ -62,18 +62,54 @@ hosts them.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
   your browser's normal privacy settings.
 
-### 3. Coming in later versions (not in this one)
+### 3. Video hosts — only when you press play
+
+Videos play on the page itself, in a player window over the wall. **Nothing is
+loaded from a video host until you press ▶ on a video.** Before that, a video
+tile shows only its picture, which comes from your Mastodon server's copy (the
+same as any story picture) — so a video host can't even tell that a video was
+on your wall.
+
+When you press play, the player of that one video is loaded from its host,
+exactly as if you had opened the video on a website that embeds it:
+
+| Where the video is | What is contacted when you press play |
+| --- | --- |
+| YouTube | `www.youtube-nocookie.com` — YouTube's "privacy-enhanced mode" (by YouTube's own description, views there don't shape what YouTube recommends to you). Never `youtube.com` itself. |
+| Vimeo | `player.vimeo.com`, with Vimeo's "do not track" setting (`dnt=1`) |
+| PeerTube | the PeerTube server that hosts the video, with peer-to-peer sharing **off** (so other viewers never see your IP address) |
+| ARTE | `www.arte.tv` (its embed player) |
+| ARD Mediathek | `www.ardmediathek.de` (its embed player) |
+| tagesschau, and video files posted to Mastodon | the video file itself (e.g. `tagesschau-progressive.ard-mcdn.de`, or your Mastodon server's media), played by the browser's own player — no third-party player at all |
+
+That host then sees your IP address, that this video is being played, and
+whatever its own player does from there (for example YouTube's or Vimeo's own
+statistics about the play). The extension sends nothing about you or your
+Mastodon account. When you close the player, it is removed completely — it
+doesn't keep running or loading in the background.
+
+**The one header the extension sets.** YouTube's player refuses to play unless
+it is told which app embeds it (the `Referer` header), and a browser extension
+has no web address of its own to send. So, only when a YouTube video is about
+to play, the extension adds a temporary rule for its own tab that sends the
+project's website (`https://github.com/blauertee/fedi-news-dashboard`) as that
+header — the same for every user, so it identifies the app, never you. The rule
+is removed when the player closes and never applies to any other tab or site.
+That is why the extension asks for the `declarativeNetRequestWithHostAccess`
+permission (see below).
+
+Other videos (Dailymotion, ZDF, sites not on the list above) aren't played in
+the page; their tile opens the video on its website, like a story.
+
+### 4. Coming in later versions (not in this one)
 
 - **Discover** (finding news outlets to follow) will query **Wikidata**
   (`query.wikidata.org`) for news websites by language/region. Those queries
   contain the topics or languages you search for, not your identity.
-- **Watching videos inline** will load the player of the video's host
-  (e.g. YouTube in its privacy-enhanced "nocookie" mode, or a PeerTube server)
-  when you choose to play a video, which lets that host see the play.
 
-This document will be updated when those arrive.
+This document will be updated when it arrives.
 
-### 4. Firefox and Mozilla
+### 5. Firefox and Mozilla
 
 Like every Firefox add-on, Firefox itself checks with Mozilla
 (addons.mozilla.org) about add-ons it has installed — for blocklist and
@@ -95,6 +131,7 @@ runs is in the package Mozilla reviewed.
 | Access your data for all websites (`<all_urls>`) | To read the linked news pages (titles, pictures, summaries), which can be on any site. Without it stories still appear, just without those details — a notice offers to allow it again. It is never used to read or change the pages you visit. |
 | `storage`, `unlimitedStorage` | To keep your sign-in, interests and the saved wall on your device. |
 | `identity` | To show your server's sign-in page in a window and receive its answer. |
+| `declarativeNetRequestWithHostAccess` | Only to let YouTube videos play on the page: while one is playing, the dashboard tab sends YouTube's player the app's web address as `Referer` (section 3). It can only act on sites the extension already has access to, which is why Firefox and Chrome show no extra warning for it. It never blocks, reads or changes anything else. |
 | New tab page, home page | So the dashboard is what you see when you open a new tab or press Home. Firefox asks you to keep or undo this. |
 
 ## The data-collection label Firefox shows at install
@@ -117,6 +154,13 @@ Why nothing else: the extension does not transmit your browsing activity,
 the content of websites you visit, your interactions, search terms, location,
 or messages. It *receives* posts from your server and *downloads* public
 pages; what you click and what you hide is processed only on your device.
+
+Playing a video doesn't change that. Pressing play loads that video's player
+or file from its host, as embedding it on any web page would — a request you
+make, for content the host published, not data the extension collects or
+passes on. The extension sends the host nothing about you: the only thing it
+adds is the fixed app address as YouTube's `Referer`, which is the same for
+everyone. So the declaration stays at authentication information only.
 If a later version adds something that falls under another category (for
 example Discover's queries), the declaration — and Firefox's prompt on update —
 will say so.
