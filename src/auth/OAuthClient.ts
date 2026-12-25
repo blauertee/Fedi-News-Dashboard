@@ -13,12 +13,22 @@ const log = createLogger("oauth");
 const INSTANCE_REV = 1;
 const PKCE_VERIFIER_REV = 1;
 const OAUTH_INSTANCE_REV = 1;
-const CREDENTIALS_REV = 1;
+// 2: registrations remember their scopes (a read-only registration from
+// before following existed is dropped and the app registered again).
+const CREDENTIALS_REV = 2;
+const TOKEN_SCOPES_REV = 1;
 
 export interface InstanceCredentials {
   instance: string;
   clientId: string;
   clientSecret: string;
+  /** The scopes the app was registered with — the most a sign-in can grant. */
+  scopes: string;
+}
+
+/** Whether a granted scope list covers `write:follows` (`write`, or the legacy `follow`). */
+export function coversFollow(scopes: string[]): boolean {
+  return scopes.some((s) => s === "write:follows" || s === "write" || s === "follow");
 }
 
 export interface Session {
@@ -58,6 +68,17 @@ export class OAuthClient {
     return session;
   }
 
+  /**
+   * Whether the current token may follow accounts (Discover). Tokens from
+   * before following existed were granted `read` only and stored no scope
+   * list — they read as "no"; the fix is signing in again (same instance,
+   * profile kept), which asks for the configured scopes.
+   */
+  async canFollow(): Promise<boolean> {
+    const scopes = await this.storage.get<string[]>("SECRET", "tokenScopes", TOKEN_SCOPES_REV);
+    return scopes !== null && coversFollow(scopes);
+  }
+
   /** The instance a started-but-unfinished login is for (to name it in errors). */
   async pendingInstance(): Promise<string | null> {
     return this.storage.get<string>("SECRET", "oauthInstance", OAUTH_INSTANCE_REV);
@@ -93,8 +114,9 @@ export class OAuthClient {
     if (!verifier) throw new AppError("missing PKCE verifier", "signIn");
 
     log.info("completeLogin: exchanging authorization code", { instance });
-    const token = await this.exchangeCode(creds, code, redirectUri, verifier);
+    const { token, scopes } = await this.exchangeCode(creds, code, redirectUri, verifier);
     await this.storage.set("SECRET", ACCESS_TOKEN.key, token, ACCESS_TOKEN.rev);
+    await this.storage.set("SECRET", "tokenScopes", scopes, TOKEN_SCOPES_REV);
     await this.storage.set("SECRET", "instance", instance, INSTANCE_REV);
     await this.storage.delete("SECRET", "pkceVerifier");
     await this.storage.delete("SECRET", "oauthInstance");
@@ -131,13 +153,19 @@ export class OAuthClient {
 
   // --- primitives ---
 
-  /** `POST /api/v1/apps`, cached per instance in tier SECRET. */
+  /**
+   * `POST /api/v1/apps`, cached per instance in tier SECRET. A server refuses
+   * to authorize scopes the app wasn't registered with, so a cached
+   * registration for other scopes (e.g. read-only, from before following
+   * existed) is replaced by a fresh one.
+   */
   private async registerApp(
     instance: string,
     redirectUri: string,
   ): Promise<InstanceCredentials> {
+    const scopes = getConfig().auth.scopes;
     const cached = await this.loadCredentials(instance);
-    if (cached) {
+    if (cached && cached.scopes === scopes) {
       log.debug("using cached client credentials", { instance });
       return cached;
     }
@@ -150,7 +178,7 @@ export class OAuthClient {
       body: JSON.stringify({
         client_name: getConfig().auth.appName,
         redirect_uris: redirectUri,
-        scopes: getConfig().auth.scopes,
+        scopes,
         website: getConfig().auth.appWebsite,
       }),
     });
@@ -160,6 +188,7 @@ export class OAuthClient {
       instance,
       clientId: body.client_id,
       clientSecret: body.client_secret,
+      scopes,
     };
     await this.storage.set("SECRET", credentialsKey(instance), creds, CREDENTIALS_REV);
     log.debug("registered + cached client credentials", {
@@ -185,13 +214,17 @@ export class OAuthClient {
     return `https://${creds.instance}/oauth/authorize?${params.toString()}`;
   }
 
-  /** `POST /oauth/token`; returns the access token. */
+  /**
+   * `POST /oauth/token`; returns the access token and the scopes it was
+   * granted (the answer's `scope`; servers that leave it out granted what was
+   * asked for).
+   */
   private async exchangeCode(
     creds: InstanceCredentials,
     code: string,
     redirectUri: string,
     verifier: string,
-  ): Promise<string> {
+  ): Promise<{ token: string; scopes: string[] }> {
     const res = await this.net.request({
       url: `https://${creds.instance}/oauth/token`,
       method: "POST",
@@ -208,10 +241,11 @@ export class OAuthClient {
       }),
     });
     if (!res.ok) throw new HttpError(`token exchange failed: HTTP ${res.status}`, res.status);
-    const body = await res.json<{ access_token?: string }>();
+    const body = await res.json<{ access_token?: string; scope?: string }>();
     if (!body.access_token) throw new AppError("token exchange returned no access_token", "signIn");
-    log.debug("token exchange succeeded", { instance: creds.instance });
-    return body.access_token;
+    const scopes = (body.scope ?? getConfig().auth.scopes).split(/[\s,+]+/).filter(Boolean);
+    log.debug("token exchange succeeded", { instance: creds.instance, scopes });
+    return { token: body.access_token, scopes };
   }
 
   private loadCredentials(instance: string): Promise<InstanceCredentials | null> {

@@ -438,7 +438,7 @@ async function coldLoad(w) {
   check("pendingInstance is null without a pending login", (await oauth.pendingInstance()) === null);
   status = 400;
   await storage.set("SECRET", "oauthInstance", "other.example", 1);
-  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b" }, 1);
+  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b", scopes: cfg.auth.scopes }, 2);
   await storage.set("SECRET", "pkceVerifier", "v", 1);
   e = await kindOf(oauth.completeLogin("code", "https://app/"));
   check("a refused token exchange → HttpError kind rejected (not raw text)", e instanceof Errors.HttpError && e.kind === "rejected");
