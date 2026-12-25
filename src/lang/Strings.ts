@@ -214,6 +214,15 @@ export interface Strings {
     cancel: string;
     confirm: string;
   };
+  /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
+  hostAccess: {
+    title: string;
+    body: string;
+    /** The button that asks the browser for the permission again. */
+    grant: string;
+    /** Shown under the text after the user said no in the browser's prompt. */
+    declined: string;
+  };
 }
 
 /**

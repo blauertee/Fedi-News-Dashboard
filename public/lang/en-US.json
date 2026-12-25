@@ -146,5 +146,11 @@
     "keepHint": "Untick this if someone else will use this device next.",
     "cancel": "Cancel",
     "confirm": "Sign out"
+  },
+  "hostAccess": {
+    "title": "Stories are missing their pictures and summaries",
+    "body": "Fedi News is no longer allowed to read the news websites your stories link to. Allow it again to see each story's title, picture and summary.",
+    "grant": "Allow access to websites",
+    "declined": "Access was not allowed. You can try again at any time."
   }
 }

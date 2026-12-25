@@ -56,3 +56,50 @@
   opacity: 1;
   text-decoration: underline;
 }
+
+/* Extension only: the "allow access to websites again" notice, between the
+   app bar and the wall (ui/HostAccessBanner.ts). In the flow, not floating —
+   it pushes the wall down rather than covering stories. */
+.host-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 16px calc(20px + var(--sa-right)) 0 calc(20px + var(--sa-left));
+  padding: 14px 18px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.host-access[hidden] {
+  display: none;
+}
+
+.host-access__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.host-access__text p {
+  margin: 0;
+}
+
+.host-access__title {
+  font-weight: 600;
+}
+
+.host-access__text .host-access__body,
+.host-access__text .host-access__note {
+  margin-top: 4px;
+  color: var(--text-dim);
+}
+
+.host-access__grant {
+  flex: 0 0 auto;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b1a33;
+  font-weight: 600;
+}

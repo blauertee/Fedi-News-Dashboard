@@ -17,6 +17,8 @@ import type { LockRunner } from "../platform/sync/LockRunner.js";
 import { selectLockRunner } from "../platform/sync/LockRunner.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { selectTabChannel } from "../platform/sync/TabChannel.js";
+import type { HostAccess } from "../platform/ext/HostAccess.js";
+import { selectHostAccess } from "../platform/ext/HostAccess.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -28,6 +30,8 @@ export interface Platform {
   locks: LockRunner;
   /** Opens a named cross-tab message channel (BroadcastChannel, else a no-op). */
   channel<M>(name: string): TabChannel<M>;
+  /** The extension's withdrawable "read all websites" grant; null on other targets. */
+  hostAccess: HostAccess | null;
 }
 
 /**
@@ -55,6 +59,7 @@ export function bootstrapPlatform(): Platform {
     opener: selectOpener(),
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
+    hostAccess: selectHostAccess(!isNative() && isExtension()),
   };
 }
 

@@ -146,5 +146,11 @@
     "keepHint": "Entfernen Sie das Häkchen, wenn als Nächstes jemand anderes dieses Gerät benutzt.",
     "cancel": "Abbrechen",
     "confirm": "Abmelden"
+  },
+  "hostAccess": {
+    "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
+    "body": "Fedi News darf die Nachrichtenseiten, auf die Ihre Beiträge verweisen, nicht mehr lesen. Erlauben Sie es wieder, damit Sie zu jeder Nachricht Titel, Bild und Zusammenfassung sehen.",
+    "grant": "Zugriff auf Webseiten erlauben",
+    "declined": "Der Zugriff wurde nicht erlaubt. Sie können es jederzeit erneut versuchen."
   }
 }

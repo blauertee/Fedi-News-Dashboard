@@ -3,6 +3,9 @@
     "userAgent": "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)",
     "findAccountsPath": "/explore/links"
   },
+  "extension": {
+    "hostOrigins": ["<all_urls>"]
+  },
   "auth": {
     "scopes": "read read:statuses read:accounts read:follows",
     "appName": "Fedi News Dashboard",

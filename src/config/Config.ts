@@ -58,6 +58,16 @@ export interface AppConfig {
      */
     findAccountsPath: string;
   };
+  /** platform/ext/HostAccess.ts (browser extension only) */
+  extension: {
+    /**
+     * The host permissions article details need — what the manifest's
+     * `host_permissions` grants at install and the user can withdraw later.
+     * Checked at startup (and on every change); when missing, a banner offers
+     * to ask for them again. Must match `public/ext/manifest.base.json`.
+     */
+    hostOrigins: string[];
+  };
   /** auth/OAuthClient.ts */
   auth: {
     scopes: string;
@@ -319,6 +329,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     userAgent:
       "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)",
     findAccountsPath: "/explore/links",
+  },
+  extension: {
+    hostOrigins: ["<all_urls>"],
   },
   auth: {
     scopes: "read read:statuses read:accounts read:follows",

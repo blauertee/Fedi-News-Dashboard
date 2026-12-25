@@ -13,6 +13,7 @@ import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { UpdatePill } from "../ui/UpdatePill.js";
 import { StatusBar } from "../ui/StatusBar.js";
+import { HostAccessBanner } from "../ui/HostAccessBanner.js";
 import { errorText } from "../ui/statusText.js";
 import { SettingsStore } from "./SettingsStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
@@ -114,6 +115,9 @@ export class App {
     log.info("app starting");
     this.applyShellStrings();
     this.installDebug();
+    if (this.platform.hostAccess) {
+      void new HostAccessBanner(this.root, this.platform.hostAccess).check();
+    }
 
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
