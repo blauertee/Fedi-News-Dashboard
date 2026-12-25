@@ -139,8 +139,11 @@ export interface AppConfig {
   /** util/log.ts (applied at module load, so only the in-code default is used) */
   logging: {
     name: string;
+    /** tslog level for shipped builds (extension, Android, standalone, tests). */
     minLevel: number;
     type: string;
+    /** tslog level on the localhost dev page (see util/devPage.ts). */
+    devMinLevel: number;
   };
   /** util/url.ts */
   url: {
@@ -272,8 +275,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   logging: {
     name: "fedi",
-    minLevel: 0,
+    minLevel: 4, // WARN
     type: "pretty",
+    devMinLevel: 0, // SILLY
   },
   url: {
     trackingParams: ["utm_", "fbclid", "gclid"],

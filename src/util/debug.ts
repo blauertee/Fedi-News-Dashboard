@@ -2,6 +2,8 @@ import type { ILogObj } from "tslog";
 import { log } from "./log.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings } from "../lang/Strings.js";
+import { isDevPage } from "./devPage.js";
+import { isNative } from "../platform/native/capacitor.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { Tier } from "../platform/storage/StorageBackend.js";
 import type { OAuthClient } from "../auth/OAuthClient.js";
@@ -15,8 +17,8 @@ import type { NewsItem } from "../domain/models.js";
  * the Chrome DevTools Protocol.
  *
  * It is **inert unless enabled** (see `isDebugEnabled`): on the extension
- * (`chrome-extension://`) and the standalone (`file://`) builds the gate is
- * false, so nothing is exposed and `sample()` is a no-op — the debug surface
+ * (`chrome-extension://`), the standalone (`file://`) and the Android builds
+ * the gate is false, so nothing is exposed and `sample()` is a no-op — the debug surface
  * never ships. When enabled it keeps small ring buffers of real data sampled at
  * pipeline stages and a buffer of all log records, and exposes them (plus the
  * core services) on `window.__fedi`.
@@ -27,8 +29,10 @@ import type { NewsItem } from "../domain/models.js";
 
 function computeEnabled(): boolean {
   if (typeof window === "undefined" || typeof location === "undefined") return false;
-  const host = location.hostname;
-  if (host === "localhost" || host === "127.0.0.1") return true;
+  // Never on Android, whatever the URL/storage say: Capacitor serves from
+  // https://localhost, which would otherwise look like the dev page.
+  if (isNative()) return false;
+  if (isDevPage()) return true;
   try {
     if (new URLSearchParams(location.search).get("debug") === "1") return true;
     if (localStorage.getItem("fediDebug")) return true;

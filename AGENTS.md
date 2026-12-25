@@ -47,7 +47,8 @@ values win.
 ### Narrow, documented exceptions
 
 - **`util/log.ts`** is created at module load — before `loadConfig` resolves — so
-  it reads `DEFAULT_CONFIG.logging` directly. Change logging via those defaults.
+  it reads `DEFAULT_CONFIG.logging` directly (`minLevel` for shipped builds,
+  `devMinLevel` on the localhost dev page). Change logging via those defaults.
 - **`domain/`** is the bottom layer and depends on nothing; structural domain
   data that is coupled to types (e.g. `SEED_TOPIC_ROOTS` in
   `domain/taxonomy.ts`) stays in code, not config.

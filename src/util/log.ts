@@ -1,5 +1,6 @@
 import { Logger, type ILogObj } from "tslog";
 import { DEFAULT_CONFIG } from "../config/Config.js";
+import { isDevPage } from "./devPage.js";
 
 /**
  * App-wide logger. `tslog` is the only third-party runtime dependency; it is
@@ -9,10 +10,10 @@ import { DEFAULT_CONFIG } from "../config/Config.js";
  * `public/vendor/tslog/`; bundled targets (extension/Android) resolve it from
  * `node_modules` normally.
  *
- * minLevel 0 = SILLY — deliberately very verbose for now while the OAuth and
- * timeline flows are being brought up. Dial this up (e.g. 3 = INFO) once 1B is
- * stable. tslog levels: 0 silly · 1 trace · 2 debug · 3 info · 4 warn · 5 error
- * · 6 fatal.
+ * Shipped builds (extension, Android, standalone) log at `minLevel` (WARN), so
+ * a user's console stays quiet; the localhost dev page (`isDevPage`) logs at
+ * `devMinLevel` (SILLY) for full visibility. tslog levels: 0 silly · 1 trace ·
+ * 2 debug · 3 info · 4 warn · 5 error · 6 fatal.
  *
  * The logger is created at module load — before `loadConfig` resolves — so it
  * reads `DEFAULT_CONFIG.logging` (the in-code defaults) rather than the fetched
@@ -20,7 +21,7 @@ import { DEFAULT_CONFIG } from "../config/Config.js";
  */
 export const log: Logger<ILogObj> = new Logger<ILogObj>({
   name: DEFAULT_CONFIG.logging.name,
-  minLevel: DEFAULT_CONFIG.logging.minLevel,
+  minLevel: isDevPage() ? DEFAULT_CONFIG.logging.devMinLevel : DEFAULT_CONFIG.logging.minLevel,
   type: DEFAULT_CONFIG.logging.type as "pretty" | "json" | "hidden",
 });
 

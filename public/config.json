@@ -113,8 +113,9 @@
   },
   "logging": {
     "name": "fedi",
-    "minLevel": 0,
-    "type": "pretty"
+    "minLevel": 4,
+    "type": "pretty",
+    "devMinLevel": 0
   },
   "url": {
     "trackingParams": ["utm_", "fbclid", "gclid"]

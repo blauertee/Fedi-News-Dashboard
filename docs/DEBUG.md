@@ -10,7 +10,10 @@ to tune topics/ranking against real feeds.
 
 The app installs a **dev-only** hook, `window.__fedi`, when served from
 `localhost` (or with `?debug=1`). It's defined in `src/util/debug.ts` and is
-**inert on the extension and standalone `file://` builds** — it never ships. The
+**inert on the extension, standalone `file://` and Android builds** — it never
+ships (Android is excluded explicitly, since Capacitor serves from
+`https://localhost`). Only the dev page logs verbosely (SILLY); shipped builds
+log at WARN — see `logging` in `src/config/Config.ts`. The
 CLI builds the app, serves `public/`, launches your Chrome/Chromium with remote
 debugging, and reads that hook over the Chrome DevTools Protocol (via Node's
 built-in `WebSocket`). No npm dependencies are added.
