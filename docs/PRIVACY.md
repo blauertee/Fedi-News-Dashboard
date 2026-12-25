@@ -43,10 +43,11 @@ deletes everything.
   — while a news tab is open, and in **Firefox** also in the background while
   the browser is open, so a new tab shows fresh news straight away. The
   background refresh makes exactly the same requests a tab would, never while
-  you are away from the computer (15 minutes without input, or the screen
-  locked) or offline, and can be switched off in Settings ("Keep news up to
-  date in the background"). The Chrome/Edge extension has no background
-  refresh.
+  you are away from the computer (15 minutes without mouse or keyboard) or
+  offline, and can be switched off in Settings ("Keep news up to date in the
+  background") — a refresh that is running then stops asking for anything
+  further, as it does when you sign out. The Chrome/Edge extension has no
+  background refresh.
 - Your server sees what it sees for any Mastodon app: your account, your IP
   address, when you refresh, and that you use this app (its registered name,
   and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Nothing the extension sends adds to
@@ -67,6 +68,9 @@ hosts them.
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
   extension never looks at the websites you visit.
+- In Firefox the background refresh (above) reads these pages too, so a site can
+  see such a request while no news tab is open. Pictures and videos are never
+  loaded in the background.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
   your browser's normal privacy settings.
 
@@ -104,7 +108,7 @@ runs is in the package Mozilla reviewed.
 | `storage`, `unlimitedStorage` | To keep your sign-in, interests and the saved wall on your device. |
 | `identity` | To show your server's sign-in page in a window and receive its answer. |
 | `alarms` (Firefox) | To wake the background refresh when the next refresh is due, instead of keeping it running. |
-| `idle` (Firefox) | To skip the background refresh while you're away from the computer or the screen is locked. Only "active / away / locked" is read, nothing else. |
+| `idle` (Firefox) | To skip the background refresh while you're away from the computer. Only "active / away" is read, nothing else. |
 | New tab page, home page | So the dashboard is what you see when you open a new tab or press Home. Firefox asks you to keep or undo this. |
 
 ## The data-collection label Firefox shows at install

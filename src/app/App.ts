@@ -705,7 +705,10 @@ export class App {
         void write(this.settings.setRefreshIntervalMs(minutes * 60000)).then(() =>
           this.startScheduler(),
         ),
-      onChangeBackgroundRefresh: (enabled) => void write(this.settings.setBackgroundRefresh(enabled)),
+      onChangeBackgroundRefresh: (enabled) => {
+        void write(this.settings.setBackgroundRefresh(enabled));
+        if (!enabled) this.wallChannel.post({ type: "stopBackground" });
+      },
       onChangeFeedSource: (source) => {
         this.rebuildPending = true;
         void write(this.settings.setFeedSource(source));
@@ -746,6 +749,7 @@ export class App {
     log.info("logging out", { keepProfile });
     this.scheduler.stop();
     this.dashboard?.stop();
+    this.wallChannel.post({ type: "stopBackground" });
     await this.auth.logout();
     if (keepProfile) await this.settings.resetFeedSource();
     else await this.platform.storage.wipeProfile();

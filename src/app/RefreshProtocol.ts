@@ -45,5 +45,11 @@ export type WallMessage =
    * settings, empty their wall and re-seed from the cache once the lock frees.
    */
   | { type: "reset" }
+  /**
+   * The user is signing out, or turned the background refresh off: a background
+   * run in flight stops at once. Sent before anything is wiped, so nothing of
+   * the old account is written after it. Tabs ignore it.
+   */
+  | { type: "stopBackground" }
   /** The user logged out; every tab reloads (to the login screen). */
   | { type: "loggedOut" };

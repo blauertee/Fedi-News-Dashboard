@@ -277,7 +277,7 @@ The wall stays live after the first load:
   `BackgroundRefresher.tick` reads settings, session, the shared timestamp and its
   own CACHE state (`backgroundRefreshState`: failures, back-off, 401 time),
   asks `BackgroundPolicy.decide`, and — only if a refresh is due, enabled,
-  signed in, online and the user isn't idle/locked — takes `REFRESH_LOCK` with
+  signed in, online and the user isn't idle — takes `REFRESH_LOCK` with
   `ifAvailable`, re-checks due inside it, and runs `runRefreshCycle` (the very
   body `App.refreshFeed` runs) on a `HeadlessWall` from the wall cache, bounded by
   `refresh.scheduler.taskTimeoutMs`; a `loggedOut` broadcast aborts it before any
@@ -285,7 +285,9 @@ The wall stays live after the first load:
   The event page shares origin with the tabs (IndexedDB, Web Locks,
   BroadcastChannel) and has `DOMParser`; it is suspended after ~30 s without
   extension API calls, so a run makes a no-op `runtime.getPlatformInfo()` every
-  `keepAliveMs`. The page offers the Settings switch only when the manifest has
+  `keepAliveMs`. Signing out and switching it off post `stopBackground` (before
+  anything is wiped); then, as past its deadline, the run's own storage and
+  network refuse everything further. The page offers the Settings switch only when the manifest has
   `alarms` (`Platform.backgroundRefresh`). Chrome's service worker has no
   `DOMParser` and an offscreen document can't use `chrome.storage`, so the Chrome
   build has no background refresh (`ext/background.ts`).

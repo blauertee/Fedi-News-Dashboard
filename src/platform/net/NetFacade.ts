@@ -2,6 +2,7 @@ import type { NetBackend, NetRequest, NetResponse } from "./NetBackend.js";
 import { ConcurrencyPool } from "./ConcurrencyPool.js";
 import { RateLimitGate } from "./RateLimitGate.js";
 import { NetworkError, toAppError } from "./NetErrors.js";
+import { throwIfAborted } from "../sync/Deadline.js";
 import type { StorageFacade } from "../storage/StorageFacade.js";
 import { ACCESS_TOKEN } from "../storage/keys.js";
 
@@ -122,6 +123,7 @@ export class NetFacade {
    * timeout is abandoned, so the pool slot is released and the caller moves on.
    */
   private async send(req: NetRequest): Promise<NetResponse> {
+    throwIfAborted(req.signal);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const deadline =
       req.timeoutMs === undefined

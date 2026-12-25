@@ -21,7 +21,9 @@ import {
 } from "./BackgroundPolicy.js";
 import { OAuthClient } from "../auth/OAuthClient.js";
 import { TopicStore } from "../topics/TopicStore.js";
-import { withDeadline } from "../platform/sync/Deadline.js";
+import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
+import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import type { NetFacade } from "../platform/net/NetFacade.js";
 import { toAppError, retryAtOf } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -144,6 +146,7 @@ export class BackgroundRefresher {
     // A logout in a tab wipes the cache while we fetch: never write it back.
     const loggedOut = new AbortController();
     const unsubscribe = channel.subscribe((msg) => {
+      if (msg.type === "stopBackground") loggedOut.abort();
       if (msg.type === "loggedOut") loggedOut.abort();
     });
     try {
@@ -154,6 +157,7 @@ export class BackgroundRefresher {
           if (!isDue(intervalMs, await this.wallCache.loadLastFetch(), this.now())) return null;
           return withDeadline(taskTimeoutMs, async (deadline) => {
             const signal = anySignal(deadline, loggedOut.signal);
+            const platform = whileActive(this.env.platform, signal);
             const blocked = await new BlockedOutletStore(platform.storage).getBlocked();
             const wall = new HeadlessWall(await this.wallCache.load(), (d) => blocked.has(d));
             const topicStore = new TopicStore(platform.storage);
@@ -161,7 +165,7 @@ export class BackgroundRefresher {
               {
                 refresher: new FeedRefresher(platform, settings, topicStore, instance),
                 statsUpdater: new StatsUpdater(platform, topicStore, instance),
-                wallCache: this.wallCache,
+                wallCache: new WallCacheStore(platform.storage),
                 channel,
                 now: this.now,
               },
@@ -200,6 +204,30 @@ export class BackgroundRefresher {
   private async saveState(state: BackgroundState): Promise<void> {
     await this.env.platform.storage.set("CACHE", STATE_KEY, state, STATE_REV);
   }
+}
+
+/**
+ * The platform for one run: once `signal` aborts, it sends no further request
+ * and stores nothing more. The steps in between only notice an abandoned run at
+ * their end, and a tab in that state is reloaded; this page lives on, and would
+ * otherwise fetch article pages and write topics for an account that has signed
+ * out — into a profile that was just wiped.
+ */
+function whileActive(platform: Platform, signal: AbortSignal): Platform {
+  const { storage, net } = platform;
+  const guardedStorage = Object.create(storage) as StorageFacade;
+  guardedStorage.set = async (...args) => {
+    throwIfAborted(signal);
+    return storage.set(...args);
+  };
+  guardedStorage.delete = async (...args) => {
+    throwIfAborted(signal);
+    return storage.delete(...args);
+  };
+  const guardedNet = Object.create(net) as NetFacade;
+  guardedNet.api = (req) => net.api({ ...req, signal });
+  guardedNet.scrape = (req) => net.scrape({ ...req, signal });
+  return { ...platform, storage: guardedStorage, net: guardedNet };
 }
 
 /** An AbortSignal that aborts when either input does. */

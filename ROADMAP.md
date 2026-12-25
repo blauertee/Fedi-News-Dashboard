@@ -134,7 +134,7 @@ _Storage seam_
       alarm at the exact due time + `runtime.onStartup` warm-up + back-from-idle check; the tab's own
       cycle (`app/RefreshCycle.ts`) on a `HeadlessWall`, under `REFRESH_LOCK` (`ifAvailable`) and the
       task deadline, writing wall + cursor + timestamp and posting `WALL_CHANNEL`; quiet back-off,
-      401 parking, idle/locked/offline skips, keep-alive API calls during a run; Settings switch
+      401 parking, idle/offline skips, keep-alive API calls during a run; Settings switch
       "Keep news up to date in the background" (default on); `alarms` + `idle` permissions (no
       install warning). Node suite `scripts/background.test.mjs`, real-Firefox check
       `scripts/dev/verify-bg-firefox.mjs`

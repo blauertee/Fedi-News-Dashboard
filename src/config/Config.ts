@@ -344,7 +344,8 @@ export interface AppConfig {
       startupDelayMinutes: number;
       /**
        * The user counts as away after this long without input (seconds;
-       * `idle.queryState`). Away or screen locked: no background refresh.
+       * `idle.queryState`). Away: no background refresh. (Firefox reports no
+       * "locked" state; a locked screen counts as away once this time is up.)
        */
       idleThresholdSeconds: number;
       /**

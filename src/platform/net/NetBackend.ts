@@ -28,6 +28,8 @@ export interface NetRequest {
    * connection is cancelled). Ignored by backends that can't stream.
    */
   readUntil?: (soFar: string) => boolean;
+  /** Not sent any more once this aborts (`NetFacade`, when its turn in the queue comes). */
+  signal?: AbortSignal;
 }
 
 export interface NetResponse {
