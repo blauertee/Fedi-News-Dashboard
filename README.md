@@ -799,7 +799,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   `refresh.background.minIntervalMs` (10 min) whatever the interval setting, and
   not at all with the interval at 0 or the *"Keep news up to date in the
   background"* switch (Settings, default on) off; not while signed out, offline,
-  idle for `idleThresholdSeconds` (15 min) or with the screen locked. Failures are
+  or idle for `idleThresholdSeconds` (15 min; Firefox doesn't report a locked
+  screen, so locking counts once that time is up). Signing out or turning the
+  switch off stops a run in flight: it sends and stores nothing more. Failures are
   quiet — no notifications: a doubling back-off from `retryBaseMs` up to
   `retryMaxMs` (never before a 429's reset), and after a rejected sign-in (401)
   the background stays silent until a refresh succeeds again; the next tab's

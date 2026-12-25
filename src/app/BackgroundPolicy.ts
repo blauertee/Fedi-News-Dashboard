@@ -9,7 +9,7 @@ import { getConfig } from "../config/Config.js";
  * and acts on the answers.
  */
 
-/** What `idle.queryState` reports; `null` where the API is missing (Firefox for Android). */
+/** What `idle.queryState` reports (Firefox never says `locked`); `null` where the API is missing (Firefox for Android). */
 export type IdleState = "active" | "idle" | "locked" | null;
 
 /**

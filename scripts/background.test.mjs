@@ -16,6 +16,9 @@
  *     during the writes — keeps nothing; dismissed stories stay away; a quiet
  *     refresh doesn't age stories off; a story's video survives.
  *
+ * A run that is stopped or past its deadline neither stores nor fetches anything
+ * more; one cut off after any write leaves a state the next run repairs.
+ *
  * Run: `npm test` (built first).
  */
 
@@ -31,6 +34,7 @@ const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`)
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
+const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
 const { DismissedStore } = await import(`${B}/app/DismissedStore.js`);
 const { runRefreshCycle } = await import(`${B}/app/RefreshCycle.js`);
@@ -544,6 +548,103 @@ async function world({ signedIn = true } = {}) {
   wall.appendItems([item("https://a.example/old", { sourcePostCreatedAt: new Date(Date.now() - cfg.cache.maxItemAgeMs - MIN).toISOString() })]);
   wall.pruneExpired();
   check("headless prune drops aged-off items", wall.currentItems.length === 1);
+}
+
+{
+  // "Sign out and delete everything" in a tab while the background fetches: the
+  // tab announces it, then wipes. The run must not write anything after that —
+  // not the topics of the old account's posts either — nor fetch another page.
+  const w = await world();
+  await new TopicStore(w.storage).setInterest("politics", 0.5);
+  for (const s of w.fake.timeline) s.tags = [{ name: "politics" }];
+  w.fake.onTimeline = async () => {
+    w.bus.emit({ type: "stopBackground" });
+    await w.storage.wipeSession();
+    await w.storage.wipeProfile();
+  };
+  await w.bg.tick("test");
+  check("sign-out mid-run: the wiped profile stays empty", (await w.storage.list("PROFILE")).length === 0);
+  const left = (await w.storage.list("CACHE")).filter((k) => k !== "backgroundRefreshState" && k !== "wallItems");
+  check(`sign-out mid-run: nothing of the account in the cache (${left})`, left.length === 0 && (await w.wall.load()).length === 0);
+  check(`sign-out mid-run: no request after it (${w.fake.requests})`, w.fake.requests === 1);
+}
+
+{
+  // Switched off in Settings while article pages are being fetched: those still
+  // waiting their turn are not fetched any more.
+  const w = await world();
+  let pages = 0;
+  const request = w.fake.request.bind(w.fake);
+  w.fake.request = async (req) => {
+    const res = await request(req);
+    if (!req.url.includes(INSTANCE)) {
+      pages++;
+      w.bus.emit({ type: "stopBackground" });
+      await sleep(5);
+    }
+    return res;
+  };
+  await w.bg.tick("test");
+  check(`switched off mid-run: queued article pages are not fetched (${pages} of 20)`, pages > 0 && pages <= cfg.net.scrapeConcurrency);
+  check("switched off mid-run: no wall written", (await w.wall.load()).length === 0);
+}
+
+{
+  // A run past its deadline gave up the lock: whatever it still does is dropped.
+  const w = await world();
+  const limit = cfg.refresh.scheduler.taskTimeoutMs;
+  let answer;
+  w.fake.onTimeline = () => new Promise((r) => (answer = r));
+  cfg.refresh.scheduler.taskTimeoutMs = 20;
+  const t = await w.bg.tick("test");
+  cfg.refresh.scheduler.taskTimeoutMs = limit;
+  check("deadline: reported as a failure", t.outcome?.type === "failed" && t.outcome.kind === "timeout");
+  const before = JSON.stringify([await w.storage.list("PROFILE"), await w.storage.list("CACHE")]);
+  answer();
+  await sleep(50);
+  check("deadline: the abandoned run stores nothing more", JSON.stringify([await w.storage.list("PROFILE"), await w.storage.list("CACHE")]) === before);
+  check(`deadline: …and fetches nothing more (${w.fake.requests})`, w.fake.requests === 1);
+}
+
+{
+  // Firefox may suspend the page at any moment. Cut a refresh off after every
+  // single write and check what the next wake-up or tab finds: never a cursor
+  // past stories the wall doesn't have, never a timestamp without its cursor —
+  // and the next run completes the wall.
+  const wallKeys = ["wallItems", "timelineCursor", "olderCursor", "lastFetchAt"];
+  const order = [];
+  let cuts = 0;
+  let bad = [];
+  for (let allowed = 0; ; allowed++) {
+    const w = await world();
+    await w.bg.tick("test"); // 20 stories, cursor 1020
+    const firstAt = await w.wall.loadLastFetch();
+    for (let i = 1021; i <= 1023; i++) w.fake.timeline.push(rawStatus(i));
+    w.advance(P.backgroundIntervalMs(cfg.progressive.REFRESH_INTERVAL_MS));
+    const set = w.storage.set.bind(w.storage);
+    let writes = 0;
+    let suspended = false;
+    w.storage.set = async (tier, key, value, rev) => {
+      if (writes++ >= allowed) suspended = true;
+      if (suspended) throw new Error("page gone (simulated)");
+      if (wallKeys.includes(key)) order[allowed] = [...(order[allowed] ?? []), key];
+      return set(tier, key, value, rev);
+    };
+    await w.bg.tick("test");
+    w.storage.set = set;
+    const urls = (await w.wall.load()).length;
+    const cursor = (await w.storage.get("CACHE", "timelineCursor", 1))?.sinceId;
+    const at = await w.wall.loadLastFetch();
+    if (cursor === "1023" && urls !== 23) bad.push(`${allowed}: cursor without the stories`);
+    if (at !== firstAt && cursor !== "1023") bad.push(`${allowed}: timestamp without the cursor`);
+    if (!suspended) break;
+    cuts++;
+    w.advance(BG.retryMaxMs);
+    await w.bg.tick("test");
+    if ((await w.wall.load()).length !== 23) bad.push(`${allowed}: not repaired by the next run`);
+  }
+  check(`cut off after each of ${cuts} writes: always consistent, always repaired (${bad.join("; ")})`, cuts > 4 && bad.length === 0);
+  check(`committed in order: wall, cursor, timestamp (${order.at(-1)})`, order.at(-1)?.join() === "wallItems,timelineCursor,lastFetchAt");
 }
 
 if (failures.length) {
