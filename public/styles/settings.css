@@ -131,6 +131,12 @@
   gap: 4px;
 }
 
+/* Never let "Cancel" and "Replace" touch, however long the labels. */
+.transfer-confirm .settings__actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .transfer-confirm__skipped {
   color: var(--text-dim);
   font-size: 0.85rem;

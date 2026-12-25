@@ -107,7 +107,7 @@ _Storage seam_
 - [x] Strict import: size cap, app id, envelope version, key whitelist, value checks, per-key revision (other revisions skipped and named, no migration); confirmation, then replace under the refresh lock, other tabs reload
 - [x] "Back up or move your settings" in Settings (dev page, standalone, extension)
 - [ ] Android: needs a file-saving plugin (Filesystem/Share) — the buttons are hidden there for now
-- [x] **Done when:** export → wipe → import restores interests and knobs unchanged (`scripts/profile.test.mjs`, `scripts/dev/verify-profile.mjs`).
+- [x] **Done when:** export → wipe → import restores interests and knobs unchanged (`scripts/profile.test.mjs`, `scripts/dev/verify-profile.mjs`; in Firefox: `scripts/dev/verify-profile-firefox.mjs`).
 
 **1F · Source discovery & following** — _needs 1B; intentionally last in Phase 1_
 
