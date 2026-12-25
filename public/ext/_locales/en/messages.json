@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Fedi News Dashboard",
+    "description": "Extension name, shown in the browser's extension list and store."
+  },
+  "extDescription": {
+    "message": "A news and video page made from the accounts you follow on Mastodon and the Fediverse.",
+    "description": "Extension description, shown in the extension list and store."
+  },
+  "actionTitle": {
+    "message": "Open Fedi News",
+    "description": "Tooltip of the toolbar button that opens the dashboard."
+  }
+}

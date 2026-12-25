@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Fedi News Dashboard",
+    "description": "Name der Erweiterung in der Erweiterungsliste und im Store."
+  },
+  "extDescription": {
+    "message": "Eine Nachrichten- und Videoseite aus den Konten, denen Sie auf Mastodon und im Fediverse folgen.",
+    "description": "Beschreibung der Erweiterung in der Erweiterungsliste und im Store."
+  },
+  "actionTitle": {
+    "message": "Fedi News öffnen",
+    "description": "Hinweis am Symbolleisten-Knopf, der das Dashboard öffnet."
+  }
+}
