@@ -136,6 +136,8 @@ expected text from `public/lang/en-US.json`.
 node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 ```
 
+Every browser these checks launch is headless and muted.
+
 - `verify-firefox.mjs` — the Firefox build in a **real Firefox**, driven over
   Marionette (for the browser's own UI: opening a tab like Ctrl+T, the home-page
   setting, accepting Firefox's notices and permission prompt) and WebDriver BiDi
@@ -171,7 +173,10 @@ node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox
   and 390px: play buttons and badges, the filter applied without a fetch and
   remembered, the dialog's built iframe attributes, every way of closing,
   teardown, focus return, "Next video", the interest nudge, the filter's empty
-  state, no video-host request before play), `play` (every provider reaches
+  state, no video-host request before play), `hostile` (a site that only claims
+  to be PeerTube, framed: no top navigation, pop-up, dialog or microphone, and
+  its history entries don't break Back; drags and double clicks don't close the
+  player; late preparation, native close), `play` (every provider reaches
   playback on the dev page; its Referer is the page origin only) and
   `extension` (the Chrome build: the Referer rule, every provider, teardown).
   `--offline` skips the network parts. Headless Chrome announces itself as
@@ -181,7 +186,7 @@ node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox
 
 ```bash
 make extension
-node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures wall play extension]
+node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures wall hostile play extension]
 ```
 
 The seeds write the stores directly, so they mirror the storage keys/revisions

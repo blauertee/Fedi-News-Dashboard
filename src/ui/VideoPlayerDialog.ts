@@ -12,6 +12,11 @@ const log = createLogger("player");
 /** The history entry the open player pushes, so the browser's Back closes it. */
 const HISTORY_MARK = "fediVideoPlayer";
 
+/** The slice of the Navigation API used here (absent before Firefox 147). */
+interface NavigationLike {
+  back(): { committed: Promise<unknown>; finished: Promise<unknown> };
+}
+
 export interface VideoPlayerOptions {
   /** What provider iframes can do on this target (Referer rule, Android). */
   embeds: EmbedSupport;
@@ -134,16 +139,24 @@ export class VideoPlayerDialog {
       e.preventDefault();
       this.close();
     });
-    // A click on the backdrop lands on the <dialog> itself (the content fills it).
+    // The browser may close a <dialog> without a (cancelable) `cancel` first.
+    this.dialog.addEventListener("close", () => {
+      if (this.item && !this.dialog.open) this.close();
+    });
+    // A click on the backdrop closes — one that started there: dragging a
+    // slider or selecting text out of the dialog ends in a `click` on it too.
+    // Nor the second half of a double click on the ▶ that opened the player.
+    let pressedBackdrop = false;
+    this.dialog.addEventListener("mousedown", (e) => {
+      pressedBackdrop = this.onBackdrop(e);
+    });
     this.dialog.addEventListener("click", (e) => {
-      if (e.target === this.dialog) this.close();
+      if (pressedBackdrop && this.onBackdrop(e) && e.detail <= 1) this.close();
+      pressedBackdrop = false;
     });
     window.addEventListener("popstate", () => {
       if (this.backPending) {
-        // Our own `history.back()` from `close()` has landed.
-        this.backPending = false;
-        if (this.pushAfterBack && this.dialog.open) this.pushHistory();
-        this.pushAfterBack = false;
+        this.backLanded();
         return;
       }
       if (!this.historyPushed) return;
@@ -184,8 +197,20 @@ export class VideoPlayerDialog {
     this.play(item);
   }
 
+  /** Whether a mouse event hit the backdrop: the dialog element, outside its box. */
+  private onBackdrop(e: MouseEvent): boolean {
+    if (e.target !== this.dialog) return false;
+    const box = this.dialog.getBoundingClientRect();
+    return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  }
+
   /** A history entry for the open player, so the browser's (or Android's) Back closes it. */
   private pushHistory(): void {
+    // Already on such an entry (the page was reloaded with the player open).
+    if ((history.state as Record<string, unknown> | null)?.[HISTORY_MARK]) {
+      this.historyPushed = true;
+      return;
+    }
     try {
       history.pushState({ [HISTORY_MARK]: true }, "");
       this.historyPushed = true;
@@ -194,19 +219,47 @@ export class VideoPlayerDialog {
     }
   }
 
+  /**
+   * Leave the player's history entry. A player can add entries of its own
+   * (`pushState` inside the frame), which Chromium keeps after the frame is
+   * gone: a plain `history.back()` would only step over one of those and leave
+   * ours behind. The Navigation API steps by *this* page's entries. Without it
+   * (Firefox before 147) `history.back()` does: Firefox drops a removed frame's
+   * entries itself.
+   */
+  private popHistory(): void {
+    this.historyPushed = false;
+    this.backPending = true;
+    const nav = (window as { navigation?: NavigationLike }).navigation;
+    if (!nav) {
+      history.back();
+      return;
+    }
+    const { committed, finished } = nav.back();
+    committed.catch(() => undefined);
+    // Normally `popstate` came first; a refused traversal must not leave us waiting.
+    const settled = (): void => {
+      if (this.backPending) this.backLanded();
+    };
+    finished.then(settled, settled);
+  }
+
+  /** The step back from `popHistory` is done: push again if the player was reopened meanwhile. */
+  private backLanded(): void {
+    this.backPending = false;
+    if (this.pushAfterBack && this.dialog.open) this.pushHistory();
+    this.pushAfterBack = false;
+  }
+
   /** Stop playback, remove the player, close the dialog and give focus back. */
   close(): void {
-    const wasOpen = this.dialog.open;
+    const wasOpen = this.item !== null;
     this.teardown();
     this.item = null;
     if (!wasOpen) return;
     this.dialog.close();
     this.pushAfterBack = false;
-    if (this.historyPushed) {
-      this.historyPushed = false;
-      this.backPending = true;
-      history.back();
-    }
+    if (this.historyPushed) this.popHistory();
     this.restoreFocus();
   }
 
@@ -340,6 +393,7 @@ export class VideoPlayerDialog {
 
   /** The video can't be shown here: say so over the stage, offer the site. */
   private fail(): void {
+    this.session++; // a player still being prepared must not start behind the message
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const s = getStrings().video;
