@@ -73,6 +73,7 @@ const VIDEO_FILES = Object.values(VIDEOS).filter((v) => v.video.kind === "file")
 
 /** Dev-page seed through the debug hook (keys/revisions as the app writes them). */
 const devSeed = (items, extra = "") => `(async () => {
+  for (let i = 0; i < 100 && !window.__fedi?.storage; i++) await new Promise((r) => setTimeout(r, 200)); // a busy machine boots slowly
   const s = window.__fedi.storage;
   await s.set("SECRET", "instance", "${INSTANCE}", 1);
   await s.set("SECRET", "accessToken", "x", 1);
