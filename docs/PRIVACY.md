@@ -97,9 +97,11 @@ doesn't keep running or loading in the background.
 it is told which app embeds it (the `Referer` header), and a browser extension
 has no web address of its own to send. So, only when a YouTube video is about
 to play, the extension adds a temporary rule for its own tab that sends the
-project's website (`https://github.com/blauertee/fedi-news-dashboard`) as that
+app's name written as an address (`https://fedi-news-dashboard/`) as that
 header — the same for every user, so it identifies the app, never you. The rule
-is removed when the player closes and never applies to any other tab or site.
+is removed when the player closes. It only ever applies to a YouTube player
+that the dashboard page itself shows: not to other tabs, and not to websites you
+visit in the same tab afterwards.
 That is why the extension asks for the `declarativeNetRequestWithHostAccess`
 permission (see below).
 

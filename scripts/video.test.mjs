@@ -234,6 +234,59 @@ check("file:// page: prepare refuses what can't play", (await new PageEmbedSuppo
 check("Android: no provider iframes at all", !new NativeEmbedSupport().canEmbed(vimeo) && (await new NativeEmbedSupport().prepare(vimeo)) === false);
 check("ARD Mediathek is marked as admitting web parents only", rules.find((r) => r.id === "ardmediathek").webParentsOnly === true);
 
+// The extension: one rule, for exactly this tab's own YouTube frame, gone afterwards.
+{
+  const { ExtensionEmbedSupport } = await import(`${B}/platform/video/EmbedSupport.js`);
+  const sessionRules = new Map();
+  let access = true;
+  const asked = [];
+  const had = { chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { protocol: "chrome-extension:", hostname: "abcdefghijklmnop" };
+  const fakeTab = (id) => ({
+    runtime: { id: "x" },
+    tabs: { getCurrent: async () => ({ id }) },
+    permissions: { contains: async (p) => (asked.push(...p.origins), access) },
+    declarativeNetRequest: {
+      updateSessionRules: async ({ removeRuleIds = [], addRules = [] }) => {
+        for (const r of removeRuleIds) sessionRules.delete(r);
+        for (const r of addRules) {
+          if (sessionRules.has(r.id)) throw new Error("duplicate rule id");
+          sessionRules.set(r.id, r);
+        }
+      },
+    },
+  });
+  globalThis.chrome = fakeTab(0);
+  const one = new ExtensionEmbedSupport();
+  check("extension: nothing is installed for a player that needs no Referer", (await one.prepare(vimeo)) && sessionRules.size === 0);
+  check("extension: YouTube gets its rule", (await one.prepare(yt)) && sessionRules.size === 1);
+  const cond = [...sessionRules.values()][0].condition;
+  check("extension: …only for sub-frames of this tab", cond.tabIds.join() === "0" && cond.resourceTypes.join() === "sub_frame");
+  check("extension: …that this extension's own page embeds", cond.initiatorDomains.join() === "abcdefghijklmnop");
+  check("extension: …asking for access to the player's host only", asked.join() === "https://www.youtube-nocookie.com/*", asked.join());
+  globalThis.chrome = fakeTab(7);
+  const two = new ExtensionEmbedSupport();
+  await two.prepare(yt);
+  check("extension: a second dashboard tab has its own rule", sessionRules.size === 2);
+  await two.release();
+  check("extension: closing one tab's player leaves the other's rule", sessionRules.size === 1 && sessionRules.has(1));
+  globalThis.chrome = fakeTab(0);
+  // "Next video": release and prepare without waiting in between.
+  void one.release();
+  check("extension: next video re-installs the rule", (await one.prepare(yt)) && sessionRules.size === 1);
+  await one.release();
+  await one.release();
+  check("extension: released, nothing left", sessionRules.size === 0);
+  access = false;
+  check("extension: website access withdrawn → not prepared, no rule", !(await one.prepare(yt)) && sessionRules.size === 0);
+  globalThis.chrome = { ...fakeTab(3), declarativeNetRequest: undefined };
+  check("extension: without declarativeNetRequest YouTube isn't offered", !new ExtensionEmbedSupport().canEmbed(yt));
+  if (had.chrome === undefined) delete globalThis.chrome;
+  else globalThis.chrome = had.chrome;
+  if (had.location === undefined) delete globalThis.location;
+  else globalThis.location = had.location;
+}
+
 // ---- classification -------------------------------------------------------------------
 
 const filter = new ContentFilter();

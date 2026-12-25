@@ -52,17 +52,20 @@ export class PageEmbedSupport implements EmbedSupport {
  * The browser extension. A player that needs a Referer gets one from a
  * declarativeNetRequest **session** rule that sets `extension.embedReferer` on
  * sub-frame requests matching the rule's `refererFilter` — scoped to this tab
- * (`tabIds`), installed only when such a video is about to play (never at
- * startup), and removed again when the player closes. Session rules live in
- * memory only and vanish with the browser session, so nothing lingers. One
+ * (`tabIds`) and to frames this extension's own page embeds
+ * (`initiatorDomains`: the extension's origin), installed only when such a
+ * video is about to play (never at startup), and removed again when the player
+ * closes. When the tab leaves the page with the player open, Firefox no longer
+ * delivers the removal; the leftover rule then matches nothing a website in
+ * that tab does, and is replaced by the next play or gone with the session. One
  * rule per tab (its id derives from the tab id), so several dashboard tabs
  * never clobber each other's.
  *
  * Uses the `declarativeNetRequestWithHostAccess` permission: no install-time
  * warning in Firefox or Chrome, and it only acts where the extension already
  * has host access (the manifest's `<all_urls>`). If the user withdrew that
- * access, the rule has no effect and the player's "Video not playing?" link is
- * the way out.
+ * access, the rule would have no effect: `prepare` then answers false, and the
+ * player offers the site instead of YouTube's error page.
  *
  * A player whose CSP admits only web parents (`EmbedRule.webParentsOnly`) is
  * not offered in a `chrome-extension://` page, where Chromium would show its
@@ -99,6 +102,9 @@ export class ExtensionEmbedSupport implements EmbedSupport {
     const tabs = webext().tabs;
     if (!dnr || !tabs.getCurrent) return false;
     try {
+      const player = new URL(rule.embed.replace(/\{\w+\}/g, "x"));
+      const access = await webext().permissions?.contains({ origins: [`${player.origin}/*`] });
+      if (access === false) return false;
       const tab = await tabs.getCurrent();
       // Without a tab id the rule couldn't be scoped to this page: don't add one.
       if (tab?.id === undefined || tab.id < 0) return false;
@@ -113,7 +119,12 @@ export class ExtensionEmbedSupport implements EmbedSupport {
               type: "modifyHeaders",
               requestHeaders: [{ header: "referer", operation: "set", value: getConfig().extension.embedReferer }],
             },
-            condition: { urlFilter: rule.refererFilter, resourceTypes: ["sub_frame"], tabIds: [tab.id] },
+            condition: {
+              urlFilter: rule.refererFilter,
+              resourceTypes: ["sub_frame"],
+              tabIds: [tab.id],
+              initiatorDomains: [location.hostname],
+            },
           },
         ],
       });

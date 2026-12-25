@@ -5,7 +5,7 @@
   },
   "extension": {
     "hostOrigins": ["<all_urls>"],
-    "embedReferer": "https://github.com/blauertee/fedi-news-dashboard"
+    "embedReferer": "https://fedi-news-dashboard/"
   },
   "auth": {
     "scopes": "read read:statuses read:accounts read:follows",

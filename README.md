@@ -809,17 +809,22 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   focus returns to the tile's ▶; the player is torn down completely (also on
   logout and wall rebuilds). Playing counts as opening the story for interest
   learning. (Esc can't reach the dialog while the keyboard focus is inside a
-  cross-origin player — the other ways still work.)
-- **Nothing before play.** A video tile shows only the poster the instance
-  already serves; no video host is contacted until ▶ is pressed
+  cross-origin player — the other ways still work. Back can take several presses
+  if a player added history entries of its own.)
+- **Nothing before play.** No player or video file loads until ▶ is pressed,
+  and a video tile prefers the poster the instance already serves. A playable
+  video on a video platform (`videoHosts`: YouTube, Vimeo) isn't even enriched —
+  its page is never fetched, the card and the post's hashtags describe it. Other
+  video pages are read like any linked page
   ([docs/PRIVACY.md](docs/PRIVACY.md#3-video-hosts--only-when-you-press-play)).
 - **Targets** (`platform/video/EmbedSupport.ts`, chosen in `Bootstrap`).
   YouTube's player refuses to play without a Referer ("Error 153"); an
   extension page sends none. The extension therefore installs, **on the first
   YouTube play** (never at startup), a declarativeNetRequest *session* rule
   that sets `extension.embedReferer` on `sub_frame` requests to
-  `youtube-nocookie.com/embed/`, scoped to the dashboard tab (`tabIds`), and
-  removes it when the player closes (permission
+  `youtube-nocookie.com/embed/`, scoped to the dashboard tab (`tabIds`) and to
+  frames of its own page (`initiatorDomains`), and removes it when the player
+  closes (permission
   `declarativeNetRequestWithHostAccess`: no install warning, acts only where
   host access exists). The dev page sends its origin (`referrerpolicy
   strict-origin`). A `file://` page can't, so YouTube isn't offered there.
