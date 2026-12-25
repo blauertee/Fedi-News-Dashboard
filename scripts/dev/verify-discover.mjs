@@ -16,6 +16,10 @@
  *                with confirmation and a 429 mid-way, closing fills the wall.
  *   listEn     — English, list mode: the list note, filters + search, the
  *                address field, follow-then-list order on the wire.
+ *   carefulDe  — German: a double-click follows once, unfollowing asks first,
+ *                "Follow all" does exactly what it named, can be stopped, and
+ *                survives an account the server refuses; closing ends the
+ *                lookups; a failed permission sign-in is said in the panel.
  *   errorsEn   — English: Wikidata failing (retry works), an empty result.
  * Screenshots land in outDir (look at them).
  */
@@ -33,6 +37,22 @@ const DE = json("public/lang/de-DE.json");
 const EN = json("public/lang/en-US.json");
 const SPARQL = json("scripts/fixtures/discover/sparql-de.json");
 const ACCOUNTS = json("scripts/fixtures/discover/accounts.json");
+// Satire with most followers, and a fresh account in a famous outlet's entry.
+const wdRow = (id, acct, classes, label) => ({
+  item: { value: `http://www.wikidata.org/entity/${id}` }, acct: { value: acct }, sitelinks: { value: "40" },
+  classes: { value: classes }, countries: { value: "Q183" }, label: { value: label }, description: { value: `Eintrag zu ${label}` },
+});
+SPARQL.results.bindings.push(
+  wdRow("Q1196249", "derpostillon@mastodon.social", "Q1002697 Q2943864", "Der Postillon"),
+  wdRow("Q131478", "derspiegel_news@mastodon.social", "Q41298", "Der Spiegel"),
+);
+const HEISE = ["heiseonline", "redakteurin", "irgendwer"].map((u, i) => ({
+  id: String(70 + i), acct: u, username: u, display_name: u, followers_count: 90000 - i, statuses_count: 9, last_status_at: new Date().toISOString().slice(0, 10), url: `https://social.heise.de/@${u}`,
+}));
+const KINDS = { results: { bindings: [
+  { acct: { value: "heiseonline@social.heise.de" } },
+  { acct: { value: "redakteurin@social.heise.de" }, human: { value: "http://www.wikidata.org/entity/Q5" } },
+] } };
 const [outDir = join(tmpdir(), "fedi-discover"), ...only] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 
@@ -50,6 +70,7 @@ function profileFor(acct) {
   let h = 0;
   for (const c of acct) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const inactive = user.startsWith("vorwaerts");
+  if (user === "derpostillon") h = 59999;
   return {
     id: String(1000 + (h % 9000)),
     username: user,
@@ -61,6 +82,7 @@ function profileFor(acct) {
     followers_count: 500 + (h % 60000),
     statuses_count: 1000,
     last_status_at: inactive ? "2024-03-01" : new Date(Date.now() - (h % 5) * 86400000).toISOString().slice(0, 10),
+    created_at: user === "derspiegel_news" ? new Date(Date.now() - 5 * 86400000).toISOString() : "2022-11-01T00:00:00.000Z",
     fields: [],
   };
 }
@@ -91,7 +113,8 @@ function rawStatus(id, accountId) {
 
 /**
  * Route every request. `opts`: wikidata ("ok" | "fail" | "empty"), lookupDelayMs,
- * rateLimitAfter (the n-th follow answers 429), listId (list mode).
+ * rateLimitAfter (the n-th follow answers 429), refuseNth (…a 403 "not
+ * allowed"), followDelayMs, listId (list mode).
  */
 function makeRoute(opts = {}) {
   const wire = [];
@@ -101,6 +124,9 @@ function makeRoute(opts = {}) {
     const u = new URL(req.url);
     if (u.protocol === "data:" || u.host.startsWith("localhost") || u.host.startsWith("127.0.0.1")) return null;
     wire.push(`${req.method} ${u.host}${u.pathname}`);
+    if (u.host === "query.wikidata.org" && u.searchParams.get("query").includes("STRENDS")) {
+      return opts.wikidata === "fail" ? { status: 500, body: "" } : { status: 200, body: KINDS };
+    }
     if (u.host === "query.wikidata.org") {
       wikidataCalls++;
       await sleep(600);
@@ -111,6 +137,7 @@ function makeRoute(opts = {}) {
     if (u.host === "ard.social" && u.pathname === "/api/v1/directory") {
       return opts.wikidata === "empty" ? { status: 200, body: [] } : { status: 200, body: ACCOUNTS.directoryArd };
     }
+    if (u.host === "social.heise.de" && u.pathname === "/api/v1/directory") return { status: 200, body: HEISE };
     if (u.pathname === "/api/v1/accounts/lookup" && u.host !== INSTANCE) {
       await sleep(opts.lookupDelayMs ?? 150 + Math.random() * 900);
       const acct = `${u.searchParams.get("acct")}@${u.host}`;
@@ -137,6 +164,9 @@ function makeRoute(opts = {}) {
     if (follow && req.method === "POST") {
       if (follow[2] === "follow") {
         follows++;
+        const nth = follows;
+        if (opts.followDelayMs) await sleep(opts.followDelayMs);
+        if (nth === opts.refuseNth) return { status: 403, body: { error: "This action is not allowed" } };
         if (opts.rateLimitAfter && follows === opts.rateLimitAfter) {
           return { status: 429, body: { error: "Too many requests" }, headers: { "X-RateLimit-Reset": new Date(Date.now() + 15 * 60000).toISOString(), "X-RateLimit-Remaining": "0" } };
         }
@@ -191,14 +221,14 @@ function seedScript({ scopes = null, listId = null, wall = 0 } = {}) {
 
 async function session(name, { width, locale, seed, route }) {
   const height = width < 600 ? 844 : 900;
-  const browser = await launch({ width, height, quiet: true, args: ["--disable-web-security", `--lang=${locale}`, `--accept-lang=${locale}`] });
+  const browser = await launch({ width, height, quiet: true, args: ["--mute-audio", "--disable-web-security", `--lang=${locale}`, `--accept-lang=${locale}`] });
   const { send } = browser;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
   await send("Page.enable");
   await stubNetwork(browser, route);
   await send("Page.navigate", { url: URL_ });
-  await sleep(1500);
-  await evaluate(send, seed);
+  for (let i = 0; i < 100 && (await evaluate(send, "!!window.__fedi?.storage")) !== true; i++) await sleep(150);
+  if ((await evaluate(send, seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
   await send("Page.reload");
   await sleep(1500);
   const ev = (expr) => evaluate(send, expr);
@@ -208,7 +238,17 @@ async function session(name, { width, locale, seed, route }) {
   };
   const click = (selector) =>
     ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
-  return { ...browser, width, ev, shot, click };
+  /** A real mouse click (`times` = 2: a double-click), as opposed to `click()`. */
+  const mouse = async (selector, times = 1) => {
+    const at = await ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.scrollIntoView({ block: "center" }); const b = el?.getBoundingClientRect(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    if (!at) return false;
+    for (let clickCount = 1; clickCount <= times; clickCount++) {
+      for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount });
+      await sleep(120);
+    }
+    return true;
+  };
+  return { ...browser, width, ev, shot, click, mouse };
 }
 
 async function until(ev, expr, want, ms = 10000) {
@@ -233,6 +273,8 @@ const Q = {
   title: "document.querySelector('.discover__title')?.textContent ?? ''",
   buttons: (key) => `document.querySelector('.discover-row[data-key="${key}"] .discover-row__follow')?.textContent ?? null`,
   overflow: (width) => `document.documentElement.scrollWidth > ${width} || window.innerWidth > ${width} || (() => { const b = document.querySelector('.discover__body'); return !!b && b.scrollWidth > b.clientWidth + 1; })()`,
+  widest: `(() => { const b = document.querySelector('.discover__body'); const right = b.getBoundingClientRect().left + b.clientWidth - b.scrollLeft;
+    return [...b.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > right).map((el) => el.className || el.tagName).slice(0, 6).join(', '); })()`,
   clipped: `[...document.querySelectorAll('dialog.discover button, dialog.discover select, dialog.discover .discover__label')]
     .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0)
     .filter((el) => el.scrollWidth > el.clientWidth + 1)
@@ -241,7 +283,8 @@ const Q = {
 };
 
 async function fits(s, label) {
-  check(`${label}: no horizontal overflow`, (await s.ev(Q.overflow(s.width))) === false);
+  const over = await s.ev(Q.overflow(s.width));
+  check(`${label}: no horizontal overflow`, over === false, over ? String(await s.ev(Q.widest)) : "");
   const clipped = await s.ev(Q.clipped);
   check(`${label}: no cut-off labels`, clipped.length === 0, clipped.join(" | "));
 }
@@ -278,18 +321,34 @@ const scenarios = {
         const done = await until(s.ev, Q.status, (t) => /^\d+ Quellen$/.test(t), 15000);
         check(`[${width}] all rows in: "${done}"`, /^\d+ Quellen$/.test(done));
         const rows = await s.ev(Q.rows);
-        check(`[${width}] Wikidata + directory rows, merged by address`, rows >= 11, `rows ${rows}`);
+        check(`[${width}] Wikidata + directory rows, merged by address`, rows >= 14, `rows ${rows}`);
         const meta = await s.ev(Q.followers);
-        const counts = meta.map((m) => Number((/^([\d.]+) Follower/.exec(m)?.[1] ?? "-1").replace(/\./g, "")));
+        const names = await s.ev(Q.names);
+        const postillon = `[...document.querySelectorAll('.discover-row')].findIndex((r) => r.dataset.key === 'derpostillon@mastodon.social')`;
+        check(`[${width}] satire is labelled`, (await s.ev(`document.querySelector('.discover-row[data-key="derpostillon@mastodon.social"] .discover-row__tag')?.textContent`)) === DE.discover.satire);
+        check(`[${width}] …and last of the outlets, despite the most followers`, (await s.ev(postillon)) === (await s.ev("document.querySelector('.discover__list').children.length")) - 1);
+        check(`[${width}] journalists in their own group`, JSON.stringify(await s.ev("[...document.querySelectorAll('.discover__people .discover-row__name')].map((n) => n.textContent)")) === '["redakteurin","irgendwer"]');
+        check(`[${width}] heise online stays an outlet`, names.indexOf("heiseonline") >= 0 && names.indexOf("heiseonline") < names.indexOf("Der Postillon"), names.join());
+        check(`[${width}] a new, unconfirmed account is warned about`, (await s.ev(`document.querySelector('.discover-row[data-key="derspiegel_news@mastodon.social"] .discover-row__flag')?.textContent`)) === DE.discover.newAccount);
+        const outletMeta = meta.slice(0, meta.length - 3); // satire + two journalists
+        const counts = outletMeta.map((m) => Number((/^([\d.]+) Follower/.exec(m)?.[1] ?? "-1").replace(/\./g, "")));
         check(`[${width}] sorted by followers (German number format)`, counts.every((c, i) => i === 0 || counts[i - 1] >= c), meta.slice(0, 4).join(" / "));
         check(`[${width}] tagesschau (from ard.social's directory) is listed`, (await s.ev(Q.names)).includes("tagesschau"));
-        check(`[${width}] ZDF website confirmed`, (await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"] .discover-row__verified')?.textContent ?? ''`)).includes(DE.discover.verified));
+        check(`[${width}] ZDF website confirmed`, (await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"] .discover-row__verified')?.textContent ?? ''`)).endsWith("zdf.de"));
         check(`[${width}] inactive account flagged`, (await s.ev(`document.querySelector('.discover-row[data-key="vorwaerts@dju.social"] .discover-row__flag')?.textContent ?? ''`)) === DE.discover.inactive);
         check(`[${width}] already followed (BR24) shows "${DE.discover.following}"`, ((await s.ev(Q.buttons("br24@ard.social"))) ?? "").includes(DE.discover.following));
         check(`[${width}] read-only session → permission prompt`, (await s.ev(Q.permission)).includes(DE.discover.permissionTitle));
         check(`[${width}] source named`, (await s.ev("document.querySelector('.discover__source')?.textContent")) === DE.discover.sourceNote);
         await fits(s, `[${width}] list`);
         await s.shot("rows");
+        // The page's own header is wider than a phone at this size and would widen the panel with it.
+        await s.ev("document.querySelector('.app__bar').style.display = 'none'; document.documentElement.style.fontSize = '26px'; document.querySelector('.discover__list').scrollIntoView()");
+        await fits(s, `[${width}] large text`);
+        await s.shot("large-text");
+        await s.ev("document.querySelector('.discover__people').scrollIntoView(); document.documentElement.style.fontSize = ''; document.querySelector('.app__bar').style.display = ''");
+        await sleep(200);
+        await s.ev("document.querySelector('.discover-row[data-key=\"derpostillon@mastodon.social\"]').scrollIntoView()");
+        await s.shot("groups");
         await s.click('.discover-row[data-key="zdf@zdf.social"] .discover-row__follow');
         await sleep(400);
         check(`[${width}] Follow without permission focuses "Folgen erlauben"`, (await s.ev("document.activeElement?.id")) === "discover-allow");
@@ -316,21 +375,29 @@ const scenarios = {
         const state = await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => (t ?? "").includes(DE.discover.following), 4000);
         check(`[${width}] Follow → "${DE.discover.following}"`, (state ?? "").includes(DE.discover.following), state);
         const allLabel = await s.ev("document.querySelector('.discover__follow-all-btn')?.textContent ?? ''");
-        check(`[${width}] "Follow all" offers the rest, inactive left out`, /^Allen 9 angezeigten folgen$/.test(allLabel), allLabel);
+        check(`[${width}] "Follow all" offers the rest; inactive, satire, new and personal accounts left out`, allLabel === "10 Quellen auf einmal folgen", allLabel);
         await s.click(".discover__follow-all-btn");
         await sleep(200);
         check(`[${width}] asks first`, /Quellen folgen\?$/.test(await s.ev("document.querySelector('.discover__confirm')?.textContent ?? ''")));
+        const named = await s.ev("document.querySelector('.discover__confirm-names')?.textContent ?? ''");
+        check(`[${width}] …naming them`, named.split(", ").length === 10 && named.includes("tagesschau") && !/Spiegel|Postillon|redakteurin/.test(named), named);
+        check(`[${width}] …with the focus on Cancel`, (await s.ev("document.activeElement?.textContent")) === DE.discover.confirmNo);
         await fits(s, `[${width}] confirm`);
         await s.shot("confirm");
         await s.click(".discover__confirm-box .btn--primary");
         const msg = await until(s.ev, Q.message, (t) => t.startsWith("Sie folgen jetzt"), 10000);
-        check(`[${width}] summary after "Follow all"`, msg === "Sie folgen jetzt 9 neuen Quellen. Deren neueste Nachrichten kommen gerade auf Ihre Seite.", msg);
+        check(`[${width}] summary after "Follow all"`, msg === "Sie folgen jetzt 10 neuen Quellen. Deren Nachrichten erscheinen nach und nach auf Ihrer Seite.", msg);
         check(`[${width}] the button is gone (nothing left to follow)`, (await s.ev("document.querySelector('.discover__follow-all')?.hidden")) === true);
         await fits(s, `[${width}] after follow all`);
         await s.shot("followed");
         await s.click('.discover-row[data-key="zdf@zdf.social"] .discover-row__follow');
+        check(`[${width}] unfollowing asks first`, (await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"] .discover-row__question')?.textContent`)) === DE.discover.unfollowConfirm);
+        await fits(s, `[${width}] unfollow question`);
+        await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"]').scrollIntoView({ block: "center" })`);
+        await s.shot("unfollow");
+        await s.click('.discover-row[data-key="zdf@zdf.social"] .discover-row__unfollow');
         const off = await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => t === DE.discover.follow, 4000);
-        check(`[${width}] clicking "${DE.discover.following}" unfollows`, off === DE.discover.follow, off);
+        check(`[${width}] …then unfollows`, off === DE.discover.follow, off);
         await s.click(".discover__close");
         const tiles = await until(s.ev, Q.tiles, (n) => n > 0, 10000);
         check(`[${width}] the wall fills from the new sources' posts`, tiles > 0, `tiles ${tiles}`);
@@ -352,8 +419,11 @@ const scenarios = {
         await s.click(".discover__follow-all-btn");
         await sleep(200);
         await s.click(".discover__confirm-box .btn--primary");
-        const msg = await until(s.ev, Q.message, (t) => t.startsWith("Kurze Pause"), 10000);
-        check(`[${width}] 429 mid-way pauses with the time`, /^Kurze Pause: social\.invalid .* Ab \d\d:\d\d Uhr geht es weiter\.$/.test(msg), msg);
+        const msg = await until(s.ev, Q.message, (t) => t.includes("Kurze Pause"), 10000);
+        await until(s.ev, "document.querySelector('.discover__stop')?.hidden", (v) => v === true, 3000);
+        const said = await s.ev(Q.message);
+        check(`[${width}] …and says how many it managed`, said.startsWith("Sie folgen jetzt 3 neuen Quellen."), said);
+        check(`[${width}] 429 mid-way pauses with the time`, /Kurze Pause: social\.invalid .* Ab \d\d:\d\d Uhr geht es weiter\.$/.test(msg), msg);
         const following = await s.ev(`[...document.querySelectorAll('.discover-row__follow--on')].length`);
         check(`[${width}] the follows before the pause stuck, the rest untouched`, following === 4, `following ${following}`);
         const sent = net.wire.filter((w) => /\/follow$/.test(w)).length;
@@ -371,6 +441,7 @@ const scenarios = {
       await run(s, async () => {
         check(`[${width}] a warm start doesn't open Discover`, (await s.ev(Q.open)) === false);
         check(`[${width}] …nor ask Wikidata`, !net.wire.some((w) => w.includes("wikidata")));
+        await until(s.ev, Q.tiles, (n) => n > 0, 8000); // the wall is up, so the button is wired
         await s.click("#discover-btn");
         await until(s.ev, Q.open, (v) => v === true, 3000);
         await until(s.ev, Q.status, (t) => /^\d+ sources$/.test(t), 15000);
@@ -406,6 +477,74 @@ const scenarios = {
         check(`[${width}] address added on top`, (await s.ev("document.querySelector('.discover-row')?.dataset.key")) === "someone@mastodon.social");
         await fits(s, `[${width}] added`);
         await s.shot("added");
+      });
+    }
+  },
+
+  async carefulDe() {
+    const scopes = ["read", "write:follows", "write:lists"];
+    const zdf = '.discover-row[data-key="zdf@zdf.social"]';
+    for (const width of [1280, 390]) {
+      const net = makeRoute({ lookupDelayMs: 30, followDelayMs: 300, refuseNth: 3 });
+      const sent = (action) => net.wire.filter((w) => w.endsWith(`/${action}`)).length;
+      const s = await session("carefulDe", { width, locale: "de-DE", seed: seedScript({ scopes }), route: net.route });
+      await run(s, async () => {
+        await until(s.ev, Q.open, (v) => v === true, 6000);
+        await until(s.ev, Q.status, (t) => /^\d+ Quellen$/.test(t), 15000);
+        await sleep(700);
+        await s.mouse(`${zdf} .discover-row__follow`, 2);
+        await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => (t ?? "").includes(DE.discover.following), 4000);
+        await sleep(400);
+        check(`[${width}] a double-click on Follow follows once`, sent("follow") === 1 && sent("unfollow") === 0 && (await s.ev(Q.buttons("zdf@zdf.social"))).includes(DE.discover.following));
+        await s.mouse(`${zdf} .discover-row__follow`, 2);
+        await sleep(300);
+        check(`[${width}] a double-click on "${DE.discover.following}" only asks`, sent("unfollow") === 0 && (await s.ev(`!!document.querySelector('${zdf} .discover-row__question')`)));
+        await s.mouse(`${zdf} .discover-row__follow`);
+        await sleep(200);
+        check(`[${width}] Cancel is where the button was, and keeps following`, sent("unfollow") === 0 && (await s.ev(Q.buttons("zdf@zdf.social"))).includes(DE.discover.following));
+
+        await s.click(".discover__follow-all-btn");
+        await s.ev("(() => { const el = document.querySelector('#discover-search'); el.value = 'x'; el.dispatchEvent(new Event('input')); el.value = ''; el.dispatchEvent(new Event('input')); })()");
+        await sleep(300);
+        check(`[${width}] filtering withdraws the question`, (await s.ev("document.querySelector('.discover__confirm-box').hidden")) === true);
+        await s.click(".discover__follow-all-btn");
+        await sleep(100);
+        await s.click(".discover__confirm-box .btn--primary");
+        await until(s.ev, "document.querySelector('.discover__stop').hidden", (v) => v === false, 2000);
+        await s.shot("running");
+        await until(s.ev, "0", () => sent("follow") >= 4, 6000);
+        await s.click(".discover__stop");
+        await until(s.ev, "document.querySelector('.discover__stop').hidden", (v) => v === true, 4000);
+        const at = sent("follow");
+        await sleep(900);
+        check(`[${width}] Stop ends it after the current one`, at <= 5 && sent("follow") === at, `sent ${at} → ${sent("follow")}`);
+        const msg = await s.ev(Q.message);
+        check(`[${width}] says what worked and what didn't`, /^Sie folgen jetzt \d neuen Quellen\..*Bei einer Quelle hat es nicht geklappt/.test(msg), msg);
+        check(`[${width}] the refused account says so, no permission prompt`, (await s.ev("document.querySelector('.discover-row__error')?.textContent ?? ''")).startsWith("social.invalid lässt nicht zu") && (await s.ev(Q.permission)) === "");
+        await fits(s, `[${width}] stopped`);
+        await s.shot("stopped");
+      });
+
+      const slow = makeRoute({ lookupDelayMs: 1500 });
+      const s2 = await session("closeDe", { width, locale: "de-DE", seed: seedScript(), route: slow.route });
+      await run(s2, async () => {
+        await until(s2.ev, Q.open, (v) => v === true, 6000);
+        const lookups = () => slow.wire.filter((w) => w.endsWith("/accounts/lookup")).length;
+        await until(s2.ev, "0", () => lookups() > 0, 6000);
+        await s2.click(".discover__close");
+        await sleep(400);
+        const n = lookups();
+        await sleep(2500);
+        check(`[${width}] closing ends the lookups`, n <= 8 && lookups() === n, `${n} → ${lookups()}`);
+        await s2.click("#discover-btn");
+        const done = await until(s2.ev, Q.status, (t) => /^\d+ Quellen$/.test(t), 15000);
+        check(`[${width}] opening again finishes the list: ${done}`, /^\d+ Quellen$/.test(done));
+        // The instance has no /api/v1/apps here, so the sign-in for the permission fails.
+        await s2.click("#discover-allow");
+        const note = await until(s2.ev, "document.querySelector('.discover__permission-note').textContent", (t) => t === DE.discover.permissionFailed, 5000);
+        check(`[${width}] a failed permission sign-in is said in the panel`, note === DE.discover.permissionFailed, note);
+        await fits(s2, `[${width}] permission failed`);
+        await s2.shot("permission-failed");
       });
     }
   },

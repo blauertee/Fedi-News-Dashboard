@@ -47,7 +47,11 @@ const net = new NetFacade(new FetchNetBackend(), storage, {
   deadlineGraceMs: cfg.net.deadlineGraceMs,
 });
 const profiles = new ProfileLookup(net, storage);
-const discovery = new SourceDiscovery([new WikidataClient(net, storage), new DirectoryProvider(net, storage)], profiles);
+const wikidata = new WikidataClient(net, storage);
+const discovery = new SourceDiscovery(
+  [wikidata, new DirectoryProvider(net, storage, (hosts) => wikidata.accountKinds(hosts))],
+  profiles,
+);
 
 for (const language of languages) {
   const t0 = Date.now();
@@ -65,7 +69,7 @@ for (const language of languages) {
         firstOutletMs ||= Date.now() - t0;
         outlets.push(e.outlet);
       } else {
-        console.log(`[${language}] ${e.checked} checked, ${e.dropped} dropped (suspended) in ${Date.now() - t0} ms (first row after ${firstOutletMs} ms)`);
+        console.log(`[${language}] ${e.checked} checked, ${e.dropped} dropped (suspended, or listed under another address) in ${Date.now() - t0} ms (first row after ${firstOutletMs} ms)`);
       }
     }
   } catch (err) {
@@ -73,26 +77,34 @@ for (const language of languages) {
     continue;
   }
   const by = (k) => outlets.filter((o) => o.activity === k).length;
+  const confirmed = (by) => outlets.filter((o) => o.confirmation?.by === by).length;
   const sources = (s) => outlets.filter((o) => o.sources.includes(s)).length;
   console.log(
     `[${language}] active ${by("active")}, inactive ${by("inactive")}, moved ${by("moved")}, unknown ${by("unknown")}; ` +
-      `verified website ${outlets.filter((o) => o.verified).length}; from Wikidata ${sources("wikidata")}, from publisher servers ${sources("publisher")}`,
+      `own server ${confirmed("ownServer")}, verified link ${confirmed("link")}, new and unconfirmed ${outlets.filter((o) => o.suspiciouslyNew).length}; from Wikidata ${sources("wikidata")}, from publisher servers ${sources("publisher")}`,
   );
   const cats = {};
   for (const o of outlets) cats[o.category ?? "-"] = (cats[o.category ?? "-"] ?? 0) + 1;
   console.log(`[${language}] categories ${JSON.stringify(cats)}`);
-  outlets.sort((a, b) => (b.profile?.followersCount ?? -1) - (a.profile?.followersCount ?? -1) || b.sitelinks - a.sitelinks);
-  for (const o of outlets.slice(0, top)) {
+  outlets.sort((a, b) => a.satire - b.satire || (b.profile?.followersCount ?? -1) - (a.profile?.followersCount ?? -1) || b.sitelinks - a.sitelinks);
+  const line = (o) => {
     const f = o.profile ? String(o.profile.followersCount).padStart(7) : "      ?";
     const last = o.profile?.lastStatusAt ?? "?";
-    console.log(`  ${f}  ${o.activity.padEnd(8)} ${last.padEnd(10)} ${o.name.slice(0, 32).padEnd(32)} @${o.acct}${o.movedTo ? ` -> @${o.movedTo}` : ""}${o.verified ? " ✓" : ""}`);
-  }
+    console.log(`  ${f}  ${o.activity.padEnd(8)} ${last.padEnd(10)} ${o.name.slice(0, 32).padEnd(32)} @${o.acct}${o.movedTo ? ` -> @${o.movedTo}` : ""}${o.confirmation ? ` ✓ ${o.confirmation.by}` : ""}${o.satire ? " [satire]" : ""}${o.kind === "outlet" ? "" : ` [${o.kind}]`}${o.suspiciouslyNew ? " [new]" : ""}`);
+  };
+  outlets.filter((o) => o.kind === "outlet").slice(0, top).forEach(line);
+  const people = outlets.filter((o) => o.kind !== "outlet");
+  const satire = outlets.filter((o) => o.satire);
+  if (satire.length) console.log(`[${language}] satire (listed last)`);
+  satire.forEach(line);
+  if (people.length) console.log(`[${language}] journalists' group`);
+  people.forEach(line);
   // Well-known outlets, matched on the address's user part (exact, case-insensitive).
   const notable = {
     tagesschau: "tagesschau", ZDF: "zdf", "heise online": "heiseonline", taz: "tazgetroete", "Der Standard": "derstandard",
     FAZ: "faz", BR24: "br24", NDR: "ndr", "Deutsche Welle": "dw_innovation", "Der Spiegel": "derspiegel", "Die Zeit": "zeitonline",
     "Süddeutsche": "sz", BBC: "bbc", "The Guardian": "guardian", NPR: "npr", ProPublica: "propublica", "The Verge": "verge",
-    "Ars Technica": "arstechnica",
+    "Ars Technica": "arstechnica", Correctiv: "correctiv_org",
   };
   const users = new Set(outlets.map((o) => o.acct.split("@")[0].toLowerCase()));
   const found = Object.keys(notable).filter((name) => users.has(notable[name]));
