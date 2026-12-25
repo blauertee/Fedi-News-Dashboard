@@ -1075,7 +1075,8 @@
     "plainStatus": {
       "quietMs": 10800000,
       "askHelperAfterMs": 86400000,
-      "maxHelperNameChars": 40
+      "maxHelperNameChars": 40,
+      "dayPartHours": [5, 11, 14, 18]
     }
   },
   "refresh": {

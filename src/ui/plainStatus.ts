@@ -1,6 +1,7 @@
 import type { ErrorKind } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDate, formatHour, formatWeekday, getStrings, type Strings } from "../lang/Strings.js";
+import { daypartOf, daypartStart, editionDay } from "./editionLogic.js";
 import { errorText, type ErrorAction } from "./statusText.js";
 
 /**
@@ -21,6 +22,12 @@ export interface PlainStatusInput {
   signedIn: boolean;
   /** The last successful refresh by any tab or the background (epoch ms), or null. */
   lastRefreshAt: number | null;
+  /**
+   * When the edition on screen was composed (`Edition.composedAt`) — what the
+   * offline message names, in the words its own heading uses. Without editions
+   * the last refresh has to do.
+   */
+  editionAt?: number | null;
   now: number;
   /** `StartPagePrefs.helperName()`; "" = none given. */
   helperName: string;
@@ -66,8 +73,9 @@ export function plainStatus(input: PlainStatusInput): PlainStatus | null {
 }
 
 function plainText(situation: Exclude<PlainSituation, "fine">, input: PlainStatusInput, s: Strings["startPage"]["status"]): string {
-  const { lastRefreshAt: last, now, helperName } = input;
+  const { lastRefreshAt: last, editionAt, now, helperName } = input;
   if (situation === "offline") {
+    if (editionAt != null) return format(s.offline, { edition: printedPhrase(editionAt, now) });
     return last === null ? s.offlineNothing : format(s.offline, { edition: editionPhrase(last, now) });
   }
   const what = last === null ? s.nothingNew : format(s.nothingNewSince, { since: sincePhrase(last, now) });
@@ -95,13 +103,22 @@ export function sincePhrase(at: number, now: number): string {
 
 type DayPart = "night" | "morning" | "midday" | "afternoon" | "evening";
 
+/** In the order of `startPage.plainStatus.dayPartHours`; before the first of them it is night. */
+const DAY_PARTS: readonly DayPart[] = ["morning", "midday", "afternoon", "evening"];
+
 /** The part of the day people would name for an hour. */
 export function dayPart(hour: number): DayPart {
-  if (hour < 5) return "night";
-  if (hour < 11) return "morning";
-  if (hour < 14) return "midday";
-  if (hour < 18) return "afternoon";
-  return "evening";
+  const { dayPartHours } = getConfig().startPage.plainStatus;
+  return DAY_PARTS[dayPartHours.filter((h) => h <= hour).length - 1] ?? "night";
+}
+
+/** The same for an edition: its own day and part of the day, as `editionLogic` has them. */
+function printedPhrase(composedAt: number, now: number): string {
+  const s = getStrings().startPage.status;
+  const day = editionDay(composedAt, now);
+  if (day === "today") return s.editionToday[daypartOf(composedAt)];
+  if (day === "yesterday") return s.editionYesterday[daypartOf(composedAt)];
+  return editionPhrase(Math.max(daypartStart(composedAt), 0), now);
 }
 
 /** "die Ausgabe von gestern Abend" — which news the reader is looking at. */

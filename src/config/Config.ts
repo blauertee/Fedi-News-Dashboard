@@ -562,6 +562,8 @@ export interface StartPageConfig {
     /** …and the helper is suggested only after this long (ms). */
     askHelperAfterMs: number;
     maxHelperNameChars: number;
+    /** Hours at which morning, midday, afternoon and evening begin in what people say, ascending. */
+    dayPartHours: number[];
   };
 }
 
@@ -1921,6 +1923,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       quietMs: 3 * 60 * 60 * 1000,
       askHelperAfterMs: 24 * 60 * 60 * 1000,
       maxHelperNameChars: 40,
+      dayPartHours: [5, 11, 14, 18],
     },
   },
   refresh: {

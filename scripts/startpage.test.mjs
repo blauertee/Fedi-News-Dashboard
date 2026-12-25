@@ -273,6 +273,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("off: no glance", (await weather.state()) === "off" && (await weather.glance()) === null);
 
   consent = false;
+  check("nothing typed: nothing asked, not even for consent", same(await weather.searchPlaces(" M ", "de"), []));
   check("consent refused: no search", (await weather.searchPlaces("Münster", "de")) === null && urls.length === 0);
   consent = true;
   check("too short: no request", same(await weather.searchPlaces(" M ", "de"), []) && urls.length === 0);
@@ -525,6 +526,13 @@ const feed20 = fixture("tagesschau-20h.podcast.xml");
     ["a wrong clock isn't an outage", { error: "server", lastRefreshAt: at(26, 9) }, null],
   ];
   for (const [name, over, want] of cases) check(`plain (de): ${name}`, text(over) === want, text(over));
+  // With editions the message names the one on screen, not the last refresh.
+  const offline = (h, d, over = {}) => text({ offline: true, lastRefreshAt: at(25, 9), editionAt: at(d, h, 30), ...over });
+  const seen = (what) => `Keine Internetverbindung. Sie sehen die Ausgabe ${what}.`;
+  for (const [h, d, what] of [[17, 24, "von gestern Abend"], [8, 25, "von heute Morgen"], [16, 24, "von gestern Mittag"], [1, 25, "von gestern Abend"], [17, 22, "von Dienstag"], [2, 22, "von Montag"], [17, 3, "vom 3. Dezember"]]) {
+    check(`plain (de): the edition of ${d} December, ${h}:30`, offline(h, d) === seen(what), offline(h, d));
+  }
+  check("plain (de): also when no refresh is known", offline(8, 25, { lastRefreshAt: null }) === seen("von heute Morgen"));
   const t = P.plainStatus({ ...base, error: "auth" });
   check("the technical message and action stay available", t.situation === "askHelper" && t.technical.action === "signIn" && t.technical.text.includes("mastodon.social"), t);
   check("signed out: the action is signing in", P.plainStatus({ ...base, signedIn: false }).technical.action === "signIn");

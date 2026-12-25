@@ -629,7 +629,9 @@ and `ui/StartPageSettings` are deliberately plain views over it, and
   because Firefox sometimes drops an address set earlier.
 - **Plain messages.** `plainStatus(input)` turns error kind, offline, signed-out and
   the last refresh time into a sentence for the reader and keeps
-  `technical: { text, action }` for the helper. Not placed on the page yet.
+  `technical: { text, action }` for the helper. Pass the edition on screen as
+  `editionAt`, so that the offline message names it as its own heading does. Not
+  placed on the page yet.
 - **Setup state.** `SetupStore.progress()` for a checklist; `signedIn`, `sources`,
   `town`, `shortcuts` and `helperName` are marked by the controller, the rest by
   the views that will offer them. `StartPagePrefs.simpleMode` is stored, without
