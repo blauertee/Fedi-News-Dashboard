@@ -7,6 +7,9 @@
  * `launch()` also returns `on(method, handler)` for CDP events, and
  * `stubNetwork()` answers matching requests from a route function (the Fetch
  * domain) — how the verify script fakes a Mastodon instance and news pages.
+ * Commands and events can be scoped to an attached target (an out-of-process
+ * iframe, via `Target.setAutoAttach` with `flatten`): `send(method, params,
+ * sessionId)`, and handlers receive the event's `sessionId` as second argument.
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -67,7 +70,9 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       pending.delete(m.id);
       return;
     }
-    if (m.method === "Runtime.exceptionThrown") {
+    if (m.sessionId) {
+      // An attached iframe's events: only to explicit listeners, never reported.
+    } else if (m.method === "Runtime.exceptionThrown") {
       report("EXC " + JSON.stringify(m.params.exceptionDetails).slice(0, 400));
     } else if (
       m.method === "Runtime.consoleAPICalled" &&
@@ -76,17 +81,17 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       const args = m.params.args.map((a) => a.value ?? a.description);
       report("CONSOLE " + m.params.type + " " + JSON.stringify(args).slice(0, 300));
     }
-    for (const handler of listeners.get(m.method) ?? []) handler(m.params);
+    for (const handler of listeners.get(m.method) ?? []) handler(m.params, m.sessionId);
   });
   const on = (method, handler) => {
     if (!listeners.has(method)) listeners.set(method, new Set());
     listeners.get(method).add(handler);
   };
-  const send = (method, params = {}) =>
+  const send = (method, params = {}, sessionId) =>
     new Promise((r) => {
       const i = ++id;
       pending.set(i, r);
-      ws.send(JSON.stringify({ id: i, method, params }));
+      ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   await send("Runtime.enable");
 

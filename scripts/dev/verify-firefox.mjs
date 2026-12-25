@@ -4,7 +4,7 @@
  * the signed .xpi carries.
  *
  *   make extension
- *   node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox /path/to/firefox [--out dir] [--locale de-DE|en-US]
+ *   node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox /path/to/firefox [--out dir] [--locale de-DE|en-US] [--video [--offline]]
  *
  * Use an official Firefox release (the tarball from mozilla.org unpacked
  * anywhere works; a snap/flatpak Firefox can't use a temporary profile). It
@@ -26,6 +26,15 @@
  *   hostAccess  withdrawing "access your data for all websites" shows the banner
  *               (via permissions.onRemoved); its button opens Firefox's prompt;
  *               accepting it hides the banner again
+ *   video       (only with --video) inline playback in the moz-extension page,
+ *               on the seeded wall of scripts/dev/video-wall.mjs: no request to
+ *               any video host before play; no Referer rule before play; per
+ *               provider [network — skipped with --offline]: ▶ opens the player,
+ *               YouTube gets the tab-scoped Referer rule and its embed request
+ *               carries the Referer, every player reaches playback (its <video>
+ *               advances; a player that doesn't autoplay gets its own button
+ *               pressed), no "Error 153"; closing (Esc, ✕, Back) removes the
+ *               player and the rule
  *   console     no CSP violations or errors from the extension (a deliberate CSP
  *               violation at the end proves the listener catches them)
  *
@@ -37,6 +46,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
+import { VIDEOS, VIDEO_HOSTS, seedItems } from "./video-wall.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -48,6 +58,8 @@ const opt = (name, fallback) => {
 const binary = opt("firefox", process.env.FIREFOX);
 const outDir = opt("out", join(tmpdir(), "fedi-verify-firefox"));
 const locale = opt("locale", "de-DE");
+const video = args.includes("--video");
+const offline = args.includes("--offline");
 if (!binary) {
   console.error("usage: verify-firefox.mjs --firefox /path/to/firefox [--out dir] [--locale de-DE|en-US]");
   process.exit(2);
@@ -89,7 +101,7 @@ console.log(`Firefox ${ff.version}, add-on ${ID} ${manifest.version}, locale ${l
 const requests = [];
 const logs = [];
 bidi.on("network.beforeRequestSent", (p) => requests.push({ url: p.request.url, at: Date.now() }));
-bidi.on("log.entryAdded", (p) => logs.push({ level: p.level, text: p.text ?? "", url: p.source?.realm ?? "" }));
+bidi.on("log.entryAdded", (p) => logs.push({ level: p.level, text: p.text ?? "", url: p.source?.realm ?? "", context: p.source?.context ?? null }));
 await bidi.send("session.subscribe", { events: ["network.beforeRequestSent", "log.entryAdded"] });
 
 /** Chrome-context helpers. */
@@ -134,9 +146,9 @@ const openNewTab = async () => {
 };
 
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
-const seed = async ({ count, due }) => {
-  const items = [];
-  for (let i = 0; i < count; i++) {
+const seed = async ({ count, due, wall = null }) => {
+  const items = wall ? [...wall] : [];
+  for (let i = 0; i < (wall ? 0 : count); i++) {
     items.push({
       canonicalUrl: `https://news.example/a${i}`,
       postUrl: `https://${INSTANCE}/@n/${5000 + i}`,
@@ -159,7 +171,7 @@ const seed = async ({ count, due }) => {
   }
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" } };
   const cache = {
-    wallItems: { rev: 3, value: items },
+    wallItems: { rev: 4, value: items },
     lastFetchAt: { rev: 1, value: Date.now() - (due ? 2 * 3600_000 : 0) },
   };
   return page(
@@ -179,6 +191,176 @@ const seed = async ({ count, due }) => {
     [local, cache],
   );
 };
+
+const isVideoHost = (url) => {
+  try {
+    const host = new URL(url).hostname;
+    return VIDEO_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+};
+const VIDEO_FILES = Object.values(VIDEOS).filter((v) => v.video.kind === "file").map((v) => v.video.src);
+const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
+const sessionRules = () => page("return browser.declarativeNetRequest.getSessionRules()");
+/** A trusted click on the first element matching `selector` (a real user gesture). */
+const clickEl = async (selector) => {
+  const el = await page(`const e = document.querySelector(arguments[0]); if (e) e.scrollIntoView({ block: "center" }); return e;`, [selector]);
+  if (!el) return false;
+  await m.send("WebDriver:ElementClick", { id: el[ELEMENT] });
+  return true;
+};
+const pressEscape = async () => {
+  await m.context("content");
+  await m.send("WebDriver:PerformActions", {
+    actions: [{ type: "key", id: "kbd", actions: [{ type: "keyDown", value: "\uE00C" }, { type: "keyUp", value: "\uE00C" }] }],
+  });
+  await m.send("WebDriver:ReleaseActions");
+};
+/** Run `script` inside the player iframe (cross-origin: Marionette switches into it). */
+const inPlayerFrame = async (script) => {
+  const frame = await page("return document.querySelector('iframe.video-dialog__media')");
+  if (!frame) return null;
+  try {
+    await m.send("WebDriver:SwitchToFrame", { element: frame[ELEMENT] });
+    return await m.exec(script);
+  } catch (err) {
+    return { error: String(err.message ?? err).slice(0, 200) };
+  } finally {
+    await m.send("WebDriver:SwitchToParentFrame").catch(() => {});
+  }
+};
+const FRAME_PROBE = "const v = document.querySelector('video'); return { text: (document.body?.innerText ?? '').slice(0, 160), video: v ? { t: v.currentTime, paused: v.paused, ready: v.readyState } : null };";
+
+/** Inline video playback in the moz-extension page (--video). */
+async function videoChecks() {
+  console.log(`\nvideo${offline ? " (offline: no playback)" : ""}`);
+  // Response headers as Firefox actually sent them — after declarativeNetRequest.
+  await chrome(`
+    window.__fediHdr = [];
+    Services.obs.addObserver({ observe(s) {
+      try {
+        const ch = s.QueryInterface(Ci.nsIHttpChannel);
+        let referer = null;
+        try { referer = ch.getRequestHeader("Referer"); } catch {}
+        window.__fediHdr.push({ url: ch.URI.spec, referer, status: ch.responseStatus });
+      } catch {}
+    } }, "http-on-examine-response");`);
+  await useNewestDashboardTab();
+  check("seed session + the video wall", (await seed({ due: false, wall: seedItems(INSTANCE) })) === "seeded");
+  const t0 = Date.now();
+  await openNewTab();
+  await useNewestDashboardTab();
+  await waitFor(() => page("return document.querySelectorAll('.tile__play--big').length"), 6000);
+  await sleep(2500);
+  const big = await page("return document.querySelectorAll('.tile__play--big').length");
+  check("video tiles show the big ▶ (all seven providers)", big === 7, String(big));
+  check("…the article with a clip its ▶ Video button", (await page("return document.querySelectorAll('.tile__play--pill').length")) === 1);
+  const early = requests.filter((r) => r.at >= t0 && (isVideoHost(r.url) || VIDEO_FILES.includes(r.url)));
+  check("no request to any video host before play", early.length === 0, early.map((r) => r.url).join(", "));
+  check("no Referer rule before play", JSON.stringify(await sessionRules()) === "[]");
+  await shot("video-wall");
+  if (offline) {
+    console.log("  skip per-provider playback (--offline)");
+    return;
+  }
+
+  for (const [key, v] of Object.entries(VIDEOS)) {
+    const sel = `.tile[data-url="${v.canonicalUrl}"] .tile__play`;
+    const tPlay = Date.now();
+    await clickEl(sel);
+    await waitFor(() => page("return Boolean(document.querySelector('dialog.video-dialog[open]'))"), 4000);
+    if (key === "youtube") {
+      const rules = await sessionRules();
+      const tab = await page("return browser.tabs.getCurrent().then((t) => t.id)");
+      check("youtube: ▶ installs one Referer rule, scoped to this tab",
+        rules.length === 1 && rules[0].condition.tabIds?.[0] === tab && rules[0].action.requestHeaders[0].value === manifestReferer(), JSON.stringify(rules).slice(0, 300));
+    }
+    const state = await waitFor(async () => {
+      const st = await page("return document.querySelector('.video-dialog__stage')?.dataset.state");
+      return st === "playing" || st === "failed" ? st : null;
+    }, 25000);
+    check(`${key}: the player loads (state ${state})`, state === "playing");
+    let clickedIntoPlayer = false;
+    if (v.video.kind === "file") {
+      const vs = await waitFor(async () => {
+        const x = await page("const v = document.querySelector('video.video-dialog__media'); return v && { t: v.currentTime, paused: v.paused, err: v.error && v.error.code };");
+        return x && x.t > 0.5 ? x : null;
+      }, 20000);
+      check(`${key}: the mp4 plays (currentTime ${vs?.t?.toFixed(2)})`, Boolean(vs), JSON.stringify(vs));
+    } else {
+      await sleep(6000);
+      let frame = await inPlayerFrame(FRAME_PROBE);
+      check(`${key}: no player error page`, frame && !frame.error && !/Error 15\d|configuration error|Forbidden|refused/i.test(frame.text), JSON.stringify(frame)?.slice(0, 200));
+      if (!(frame?.video?.t > 0)) {
+        // A player that doesn't autoplay (ARD): press its own play button — the
+        // element in the middle of the player — as a person would.
+        // A player that doesn't autoplay (ARD): press its own play button — a
+        // real pointer click on the middle of the frame — as a person would.
+        // Its UI may still be settling, so up to three presses.
+        for (let attempt = 0; attempt < 3 && !(frame?.video?.t > 0); attempt++) {
+          const el = await page("return document.querySelector('iframe.video-dialog__media')");
+          if (!el) break;
+          await m.context("content");
+          await m.send("WebDriver:PerformActions", {
+            actions: [{
+              type: "pointer",
+              id: "mouse",
+              parameters: { pointerType: "mouse" },
+              actions: [
+                { type: "pointerMove", x: 0, y: 0, origin: { [ELEMENT]: el[ELEMENT] } },
+                { type: "pointerDown", button: 0 },
+                { type: "pointerUp", button: 0 },
+              ],
+            }],
+          });
+          await m.send("WebDriver:ReleaseActions");
+          await sleep(5000);
+          frame = await inPlayerFrame(FRAME_PROBE);
+        }
+        if (!(frame?.video?.t > 0)) {
+          // Marionette routes neither pointer actions nor (in a top-layer
+          // <dialog>) element clicks into an out-of-process frame reliably:
+          // press the player's own button from inside the frame instead.
+          await inPlayerFrame("const b = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (b) b.click(); return Boolean(b);");
+          await sleep(6000);
+          frame = await inPlayerFrame(FRAME_PROBE);
+          if (frame?.video?.t > 0) console.log(`  note ${key}: started by a scripted press of its own play button (headless Marionette can't click into the frame)`);
+        }
+        clickedIntoPlayer = true;
+      }
+      check(`${key}: reaches playback (video currentTime ${frame?.video?.t?.toFixed?.(2)}${clickedIntoPlayer ? ", after pressing the player's own ▶" : ", autoplayed"})`, frame?.video?.t > 0, JSON.stringify(frame?.video));
+      const hdr = (await chrome("return window.__fediHdr")).find((h) => h.url.startsWith(v.video.src.split("?")[0]));
+      if (key === "youtube") {
+        check("youtube: the embed request carried the Referer (as sent, after the rule)", hdr?.referer === manifestReferer(), String(hdr?.referer));
+      } else if (hdr) {
+        check(`${key}: no Referer rule needed (none sent from the extension page)`, hdr.referer === null, String(hdr.referer));
+      }
+    }
+    await shot(`video-${key}`);
+    if (key === "vimeo") {
+      await m.send("WebDriver:Back");
+      await sleep(800);
+      check("vimeo: the browser's Back closes the player (and stays on the dashboard)",
+        !(await page("return Boolean(document.querySelector('dialog.video-dialog[open]'))")) && (await page("return location.href")) === DASH);
+    } else if (clickedIntoPlayer) {
+      await clickEl(".video-dialog__close");
+    } else {
+      await pressEscape();
+    }
+    await sleep(700);
+    const left = await page("return { open: Boolean(document.querySelector('dialog.video-dialog[open]')), media: document.querySelectorAll('video, iframe').length }");
+    check(`${key}: closed and torn down`, !left.open && left.media === 0, JSON.stringify(left));
+    if (key === "youtube") check("youtube: …and the Referer rule is gone", JSON.stringify(await sessionRules()) === "[]");
+    void tPlay;
+  }
+  check("no Referer rule left behind", JSON.stringify(await sessionRules()) === "[]");
+}
+
+/** The Referer the extension sets (config.json, as packaged). */
+function manifestReferer() {
+  return JSON.parse(readFileSync(join(extDir, "config.json"), "utf8")).extension.embedReferer;
+}
 
 try {
   // Every console message in every process (content processes forward theirs).
@@ -217,10 +399,15 @@ try {
   console.log("\nnewTab / login");
   const url1 = await openNewTab();
   check("a new tab shows the dashboard", url1 === DASH, url1);
-  const notice = await chrome(`
+  // The panel opens a moment after the tab; poll for it rather than sample once.
+  const readNotice = () => chrome(`
     const n = document.getElementById("extension-new-tab-notification");
     const panel = document.getElementById("extension-notification-panel");
     return { shown: !!n && panel?.state === "open", label: n?.getAttribute("label"), button: n?.button?.label };`);
+  const notice = (await waitFor(async () => {
+    const n = await readNotice();
+    return n.shown ? n : null;
+  }, 5000)) ?? (await readNotice());
   check("Firefox shows its 'new tab has changed' notice", notice.shown, `${notice.label} [${notice.button}]`);
   if (notice.shown) await chrome(`document.getElementById("extension-new-tab-notification").button.click();`);
   await useNewestDashboardTab();
@@ -302,6 +489,9 @@ try {
   const granted = await page(`return browser.permissions.contains({ origins: ["<all_urls>"] })`);
   check("…and the permission is back", granted === true);
 
+  // ---- video ---------------------------------------------------------------------------
+  if (video) await videoChecks();
+
   // ---- console ------------------------------------------------------------------------
   console.log("\nconsole");
   const msgs = await chrome("return window.__fediMsgs");
@@ -312,7 +502,13 @@ try {
   // app logs that as a warning. Anything else is unexpected.
   const unexpected = ours.filter((x) => !x.warn && !/CSP/i.test(x.cat));
   check("no script errors from the extension", unexpected.length === 0, unexpected.map((x) => `${x.cat}: ${x.text}`).join(" | ").slice(0, 600));
-  const consoleErrors = logs.filter((l) => l.level === "error" && !/social\.invalid|NetworkError|network/i.test(l.text));
+  // Only the extension's own pages count: errors a third-party video player
+  // logs inside its own frame (--video) are that player's business.
+  const tree = await bidi.send("browsingContext.getTree", { maxDepth: 0 });
+  const topLevel = new Set(tree.contexts.map((c) => c.context));
+  const consoleErrors = logs.filter(
+    (l) => l.level === "error" && (!l.context || topLevel.has(l.context)) && !/social\.invalid|NetworkError|network/i.test(l.text),
+  );
   check("no console errors (beyond the expected failed refresh)", consoleErrors.length === 0, consoleErrors.map((l) => l.text).join(" | ").slice(0, 600));
   // Positive control: the listener does see a CSP violation on this page.
   await page(`const s = document.createElement("script"); s.textContent = "1"; document.head.appendChild(s); return 1;`);
