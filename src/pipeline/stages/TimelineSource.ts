@@ -17,6 +17,10 @@ const log = createLogger("timeline");
  * refresh only transfers what is new: paging stops at the first short page
  * (the cursor was reached), the time window, or the page cap — whichever comes
  * first. After iteration, `newestId` is the id to persist as the next cursor.
+ * If the window or the cap stopped it first (the browser was closed overnight),
+ * `gapLeft` says that statuses between `sinceId` and `oldestId` weren't fetched;
+ * advancing the cursor passes them by, so the caller keeps the stretch for
+ * "Load older".
  *
  * **Partial results.** Only a failure on the *first* page fails the fetch. A
  * later page failing (timeout, 5xx, rate limit) ends paging with what was
@@ -25,7 +29,7 @@ const log = createLogger("timeline");
  *
  * **Older pages ("Load older").** Constructed with `older: { maxId, maxPages }`
  * it pages backwards from below `maxId` for at most `maxPages` pages, ignoring
- * the time window. Every fetch records `oldestId` (where the next older page
+ * the time window (down to `sinceId` when filling such a gap). Every fetch records `oldestId` (where the next older page
  * starts) and `endReached` (an empty page with no `since_id` bound — the
  * timeline has nothing older; a merely short page doesn't prove it, since the
  * server may drop deleted statuses from a page).
@@ -35,6 +39,7 @@ export class TimelineSource {
   private oldest: string | undefined;
   private wasPartial = false;
   private reachedEnd = false;
+  private leftGap = false;
 
   constructor(
     private readonly api: MastodonApi,
@@ -63,6 +68,11 @@ export class TimelineSource {
     return this.reachedEnd;
   }
 
+  /** Whether the last `fetch` stopped (window, page cap or failure) above its `sinceId`. */
+  get gapLeft(): boolean {
+    return this.leftGap;
+  }
+
   async *fetch(sinceId?: string): AsyncGenerator<MastodonStatus> {
     let maxId: string | undefined = this.older?.maxId;
     let newestMs: number | undefined;
@@ -71,6 +81,7 @@ export class TimelineSource {
     this.oldest = undefined;
     this.wasPartial = false;
     this.reachedEnd = false;
+    this.leftGap = !!sinceId; // until the cursor is reached
 
     const maxPages = this.older?.maxPages ?? getConfig().pipeline.timelineSource.maxPages;
     const windowMs = this.older ? Infinity : this.minWindowMs;
@@ -90,6 +101,7 @@ export class TimelineSource {
         return;
       }
       if (statuses.length === 0) {
+        this.leftGap = false;
         if (!sinceId) {
           this.reachedEnd = true;
           log.info("end of timeline reached", { pages: page + 1, total });
@@ -118,6 +130,7 @@ export class TimelineSource {
       if (sinceId && statuses.length < pageLimit) {
         // A short page under a since_id bound means the cursor was reached —
         // asking for the next page would only return an empty one.
+        this.leftGap = false;
         log.info("delta complete", { pages: page + 1, total });
         return;
       }

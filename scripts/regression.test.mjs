@@ -22,6 +22,11 @@ const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`)
 const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
 const { readCapped } = await import(`${B}/platform/net/FetchNetBackend.js`);
+const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
+const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
+const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
+const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
+const { RefreshScheduler } = await import(`${B}/app/RefreshScheduler.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
@@ -60,6 +65,83 @@ function memBackend({ delay = 0 } = {}) {
       return [...m.keys()].filter((k) => k.startsWith(key(t, prefix))).map((k) => k.slice(t.length + 1));
     },
   };
+}
+
+const INSTANCE = "inst.example";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function resp(status, body, headers = {}) {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  return { finalUrl: "", status, ok: status >= 200 && status < 300, headers, text: async () => text, json: async () => JSON.parse(text) };
+}
+
+function rawStatus(id, minutesAgo) {
+  return {
+    id: String(id),
+    uri: `https://${INSTANCE}/s/${id}`,
+    url: `https://${INSTANCE}/@a/${id}`,
+    created_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    content: "",
+    favourites_count: 1,
+    reblogs_count: 0,
+    card: { type: "link", url: `https://news.example/story/${id}`, title: `T${id}`, description: "", image: null, provider_name: "" },
+    tags: [],
+    reblog: null,
+    media_attachments: [],
+    account: { id: "1", acct: "a", display_name: "", url: "", followers_count: 0 },
+  };
+}
+
+/** The app's refresh units over a scripted home timeline (`statuses`, any order). */
+async function world() {
+  const w = { statuses: [], requests: [], hold: null };
+  const backend = {
+    async request(req) {
+      const u = new URL(req.url);
+      if (u.host !== INSTANCE) return resp(404, "");
+      if (w.hold) await w.hold;
+      w.requests.push(u);
+      const since = u.searchParams.get("since_id");
+      const max = u.searchParams.get("max_id");
+      return resp(
+        200,
+        w.statuses
+          .filter((s) => (!since || +s.id > +since) && (!max || +s.id < +max))
+          .sort((a, b) => +b.id - +a.id)
+          .slice(0, Number(u.searchParams.get("limit"))),
+      );
+    },
+  };
+  w.storage = new StorageFacade(memBackend());
+  const net = new NetFacade(backend, w.storage, {
+    apiConcurrency: 4, scrapeConcurrency: 8, scrapePerHost: 8, userAgent: "t", apiTimeoutMs: 5000, deadlineGraceMs: 100,
+  });
+  const settings = new SettingsStore(w.storage);
+  await settings.load();
+  const platform = { net, storage: w.storage, locks: new LocalLockRunner(), channel: () => null };
+  w.refresher = new FeedRefresher(platform, settings, new TopicStore(w.storage), INSTANCE);
+  w.cache = new WallCacheStore(w.storage);
+  w.wall = [];
+  w.known = () => new Set(w.wall.map((i) => i.canonicalUrl));
+  /** One refresh (or cold load) as the App runs it: fetch, save the wall, commit. */
+  w.refresh = async (delta = true) => {
+    const items = [];
+    for await (const ev of w.refresher.stream({ delta, knownUrls: w.known() })) {
+      if (ev.type === "settled" && ev.item) items.push(ev.item);
+    }
+    w.wall = w.wall.concat(items);
+    await w.cache.save(w.wall);
+    await w.refresher.commitCursor();
+    return items;
+  };
+  w.older = async () => {
+    const r = await w.refresher.loadOlder(w.wall);
+    w.wall = w.wall.concat(r.newItems);
+    await w.cache.save(w.wall);
+    await w.refresher.commitOlderCursor();
+    return r;
+  };
+  return w;
 }
 
 // ---- topics: tags named like built-in object properties ------------------------
@@ -232,6 +314,114 @@ function memBackend({ delay = 0 } = {}) {
   );
   check("at most scrapeConcurrency pages download at once", maxReading === 3, `max ${maxReading}`);
   check("the page text is handed on", bodies.every((b) => b === "{}"));
+}
+
+// ---- a night away: what one delta doesn't fetch stays reachable ----------------------
+
+{
+  const w = await world();
+  // Yesterday evening: 60 posts, five minutes apart.
+  for (let i = 0; i < 60; i++) w.statuses.push(rawStatus(1000 + i, 16 * 60 + (60 - i) * 5));
+  await w.refresh(false);
+  const evening = w.wall.length;
+  // Overnight: 190 more, up to now. One refresh covers the time window (3 h).
+  for (let i = 0; i < 190; i++) w.statuses.push(rawStatus(2000 + i, (190 - i) * 5));
+  w.requests.length = 0;
+  const morning = await w.refresh();
+  check("the morning refresh stops at the time window", morning.length < 190 && w.requests.length < 5, `${morning.length} items`);
+  check("the skipped stretch counts as something older", (await w.refresher.olderExhausted()) === false);
+  const ids = () => new Set(w.wall.map((i) => Number(i.canonicalUrl.split("/").pop())));
+  let clicks = 0;
+  const night = Array.from({ length: 190 }, (_, i) => 2000 + i);
+  while (clicks < 10 && !night.every((id) => ids().has(id))) {
+    await w.older();
+    clicks++;
+  }
+  check(`"Load older" reaches every story of the night (${clicks} clicks)`, night.every((id) => ids().has(id)));
+  check("…newest first, before anything older than yesterday's wall", w.wall.length <= evening + 190 + 40);
+  let last;
+  for (let i = 0; i < 10 && !last?.exhausted; i++) last = await w.older();
+  check("…then goes on below yesterday's wall, to the end", last?.exhausted === true && w.wall.length === 250, `${w.wall.length}`);
+  check("no story is on the wall twice", ids().size === w.wall.length);
+}
+
+{
+  // Two nights in a row without "Load older": one joined gap, nothing lost.
+  const w = await world();
+  for (let i = 0; i < 40; i++) w.statuses.push(rawStatus(1000 + i, 3000 + (40 - i) * 5));
+  await w.refresh(false);
+  for (let i = 0; i < 100; i++) w.statuses.push(rawStatus(2000 + i, 1500 + (100 - i) * 5));
+  await w.refresh();
+  for (let i = 0; i < 100; i++) w.statuses.push(rawStatus(3000 + i, (100 - i) * 5));
+  await w.refresh();
+  for (let i = 0; i < 12; i++) if ((await w.older()).exhausted) break;
+  check("gaps of several refreshes are all filled", w.wall.length === 240, `${w.wall.length} of 240`);
+}
+
+// ---- a run abandoned at its deadline can't move the cursors later ---------------------
+
+{
+  const w = await world();
+  for (let i = 0; i < 10; i++) w.statuses.push(rawStatus(1000 + i, 60 - i));
+  await w.refresh(false);
+  w.statuses.push(rawStatus(1100, 2));
+  // Run A hangs in its fetch; it is abandoned, and run B starts and finishes.
+  let release;
+  w.hold = new Promise((r) => (release = r));
+  const abandoned = w.refresher.refresh(w.known());
+  await sleep(5);
+  w.hold = null;
+  w.wall = w.wall.concat((await w.refresher.refresh(w.known())).newItems);
+  // Now A completes (its items go nowhere) while B is still saving its wall.
+  w.statuses.push(rawStatus(1200, 1));
+  release();
+  await abandoned;
+  await w.cache.save(w.wall);
+  await w.refresher.commitCursor();
+  check("the committed cursor is the newer run's own", (await w.cache.loadCursor("home")) === "1100", await w.cache.loadCursor("home"));
+  check("so the story only the abandoned run saw still arrives", (await w.refresh()).length === 1);
+}
+
+// ---- scheduler: restarts, wrong clocks, very long intervals ----------------------------
+
+{
+  const visibility = { hidden: () => false, subscribe: () => () => {} };
+  const make = (lastRefreshAt) => new RefreshScheduler({ locks: new LocalLockRunner(), lastRefreshAt, visibility });
+
+  // The refresh interval changes in Settings while a refresh is running.
+  let last = null;
+  let runs = 0;
+  const task = async () => {
+    runs++;
+    await sleep(30);
+    last = Date.now();
+  };
+  const s1 = make(async () => last);
+  const first = s1.start(60_000, task);
+  await sleep(10);
+  await s1.start(50, task);
+  await first;
+  await sleep(150);
+  check("changing the interval during a refresh keeps the loop alive", runs >= 2, `${runs} runs`);
+  s1.stop();
+  const stoppedAt = runs;
+  await sleep(120);
+  check("stop() still stops it", runs === stoppedAt);
+
+  // The last refresh was recorded while the PC's clock was a year ahead.
+  let ran = 0;
+  const s2 = make(async () => (ran ? Date.now() : Date.now() + 365 * 86_400_000));
+  await s2.start(60_000, async () => void ran++);
+  check("a last-refresh time in the future doesn't stop refreshing", ran === 1);
+  s2.stop();
+
+  // 40 days exceed setTimeout's range, where it fires immediately.
+  let reads = 0;
+  const s3 = make(async () => (reads++, Date.now()));
+  await s3.start(40 * 86_400_000, async () => {});
+  await sleep(40);
+  check("a very long interval doesn't spin", reads <= 2, `${reads} checks in 40 ms`);
+  s3.stop();
 }
 
 // ---- report ----------------------------------------------------------------

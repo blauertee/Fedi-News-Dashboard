@@ -238,7 +238,7 @@ const scenarios = {
       check("older stories appended at the end of the wall", tiles === 64 && (await s.ev(Q.lastTitle)).startsWith("Older story"), `tiles=${tiles}`);
       check("the first tile never moved", (await s.ev(Q.firstTitle)).startsWith("Story 0 "));
       check("bottom of the timeline → clear end state", state === "end" && (await s.ev(Q.footerText)).includes("all caught up"), `state=${state}`);
-      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 1)");
+      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 2)");
       check("older cursor persisted as exhausted", cursor?.exhausted === true, JSON.stringify(cursor));
       await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
       await sleep(400);

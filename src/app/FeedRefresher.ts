@@ -47,8 +47,13 @@ const log = createLogger("refresh");
  *    card into the pipeline (`RunOptions.recheck`).
  *  - the **older cursor** — where "Load older" continues (`loadOlder`): the
  *    oldest raw timeline id a full-window fetch or a previous "Load older"
- *    covered, and whether the timeline has nothing older. Staged and committed
+ *    covered, and whether the timeline has nothing older. A delta that stopped
+ *    above its `since_id` (a night's worth of posts) adds the skipped stretch as
+ *    the cursor's `gap`, which "Load older" fills first. Staged and committed
  *    together with the delta cursor.
+ *
+ * A run abandoned at its deadline keeps running for a while; only the latest
+ * run may stage cursors, so it can't slip its own under a newer run's commit.
  */
 export class FeedRefresher {
   constructor(
@@ -67,6 +72,8 @@ export class FeedRefresher {
   private staged: TimelineCursor | null = null;
   /** The older cursor the last full fetch / `loadOlder` earned, awaiting `commitCursor`. */
   private stagedOlder: OlderCursor | null = null;
+  /** Counts `stream`/`loadOlder` runs; only the latest may stage a cursor. */
+  private runs = 0;
 
   /** A fresh pipeline (stages rebuilt per run; persistent stores reload state). */
   buildPipeline(source: TimelineSource = this.buildSource()): Pipeline {
@@ -95,6 +102,7 @@ export class FeedRefresher {
   async *stream(
     opts: { knownUrls?: Set<string>; delta?: boolean; budget?: RequestBudget } = {},
   ): AsyncGenerator<PipelineEvent> {
+    const run = this.beginRun();
     const sourceKey = feedSourceKey(this.settings.feedSource);
     const sinceId = opts.delta ? await this.cursors.loadCursor(sourceKey) : null;
     const recheck = opts.budget
@@ -120,13 +128,12 @@ export class FeedRefresher {
     // missing pages would otherwise never be fetched. It is staged, not saved:
     // the caller commits it once the resulting wall is persisted, so a crash in
     // between re-fetches the delta instead of losing its items.
-    this.staged =
-      source.newestId && !source.partial ? { source: sourceKey, sinceId: source.newestId } : null;
-    // A full-window fetch also tells "Load older" where to continue.
-    this.stagedOlder =
-      !sinceId && source.oldestId
-        ? { source: sourceKey, maxId: source.oldestId, exhausted: source.endReached }
-        : null;
+    const older = await this.olderCursorAfter(source, sourceKey, sinceId);
+    if (run === this.runs) {
+      this.staged =
+        source.newestId && !source.partial ? { source: sourceKey, sinceId: source.newestId } : null;
+      this.stagedOlder = older;
+    }
     const summary = {
       stage: "timeline",
       delta: !!sinceId,
@@ -137,6 +144,36 @@ export class FeedRefresher {
     };
     log.info("timeline run complete", summary);
     debug.sample("refresh", summary);
+  }
+
+  /** A new run starts: whatever an earlier one staged or still stages is void. */
+  private beginRun(): number {
+    this.staged = null;
+    this.stagedOlder = null;
+    return ++this.runs;
+  }
+
+  /**
+   * The older cursor a `stream` run earned, or null to leave the stored one: a
+   * full-window fetch says where "Load older" continues; a delta that stopped
+   * above `sinceId` leaves a gap for it to fill (joined with an unfilled one).
+   */
+  private async olderCursorAfter(
+    source: TimelineSource,
+    sourceKey: string,
+    sinceId: string | null,
+  ): Promise<OlderCursor | null> {
+    if (!source.oldestId) return null;
+    if (!sinceId) return { source: sourceKey, maxId: source.oldestId, exhausted: source.endReached };
+    // A partial delta isn't committed: the next one starts from `sinceId` again.
+    if (source.partial || !source.gapLeft) return null;
+    const stored = await this.cursors.loadOlderCursor(sourceKey);
+    return {
+      source: sourceKey,
+      maxId: stored?.maxId ?? sinceId,
+      exhausted: stored?.exhausted ?? false,
+      gap: { maxId: source.oldestId, sinceId: stored?.gap?.sinceId ?? sinceId },
+    };
   }
 
   /**
@@ -199,7 +236,7 @@ export class FeedRefresher {
   /** Whether "Load older" already knows the current feed has nothing older. */
   async olderExhausted(): Promise<boolean> {
     const cursor = await this.cursors.loadOlderCursor(feedSourceKey(this.settings.feedSource));
-    return cursor?.exhausted ?? false;
+    return (cursor?.exhausted ?? false) && !cursor?.gap;
   }
 
   /**
@@ -210,13 +247,16 @@ export class FeedRefresher {
    * The cursor is staged; `commitCursor()` persists it once the wall is saved.
    *
    * Without a stored cursor (e.g. the wall predates it) paging starts below the
-   * oldest sharer status id on the wall. An exhausted cursor makes no request.
+   * oldest sharer status id on the wall. A gap a refresh left is filled first,
+   * down to where the wall was covered before. An exhausted cursor makes no request.
    */
   async loadOlder(wall: NewsItem[]): Promise<{ newItems: NewsItem[]; exhausted: boolean }> {
+    const run = this.beginRun();
     const sourceKey = feedSourceKey(this.settings.feedSource);
     const cursor = await this.cursors.loadOlderCursor(sourceKey);
-    if (cursor?.exhausted) return { newItems: [], exhausted: true };
-    const maxId = cursor?.maxId ?? oldestSharerId(wall);
+    const gap = cursor?.gap;
+    if (cursor?.exhausted && !gap) return { newItems: [], exhausted: true };
+    const maxId = gap?.maxId ?? cursor?.maxId ?? oldestSharerId(wall);
     if (!maxId) return { newItems: [], exhausted: true };
 
     const source = this.buildSource({
@@ -226,13 +266,29 @@ export class FeedRefresher {
     const knownUrls = new Set(wall.map((i) => i.canonicalUrl));
     const newItems: NewsItem[] = [];
     const now = Date.now();
-    for await (const event of this.buildPipeline(source).run({ knownUrls })) {
+    for await (const event of this.buildPipeline(source).run({
+      knownUrls,
+      ...(gap ? { sinceId: gap.sinceId } : {}),
+    })) {
       if (event.type === "settled" && event.item) newItems.push({ ...event.item, backfilledAt: now });
     }
     // A page after the first failing keeps what was fetched and continues
     // from there next time; nothing fetched means the cursor stays put.
-    const exhausted = source.endReached && !source.partial;
-    this.stagedOlder = { source: sourceKey, maxId: source.oldestId ?? maxId, exhausted };
+    let next: OlderCursor;
+    if (cursor && gap) {
+      const { gap: _filled, ...below } = cursor;
+      next = source.gapLeft
+        ? { ...below, gap: { maxId: source.oldestId ?? maxId, sinceId: gap.sinceId } }
+        : below;
+    } else {
+      next = {
+        source: sourceKey,
+        maxId: source.oldestId ?? maxId,
+        exhausted: source.endReached && !source.partial,
+      };
+    }
+    const exhausted = next.exhausted && !next.gap;
+    if (run === this.runs) this.stagedOlder = next;
     const summary = { stage: "older", maxId, newItems: newItems.length, exhausted, partial: source.partial };
     log.info("load older complete", summary);
     debug.sample("refresh", summary);
