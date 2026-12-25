@@ -1,7 +1,7 @@
 import type { NewsItem, VideoInfo } from "../domain/models.js";
 import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
 import { revalidate } from "../pipeline/VideoResolver.js";
-import { getConfig } from "../config/Config.js";
+import { getConfig, type EmbedRule } from "../config/Config.js";
 import { getStrings, format, formatDuration } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
 import { el } from "./dom.js";
@@ -243,17 +243,18 @@ export class VideoPlayerDialog {
         this.fail();
         return;
       }
-      this.mount(this.buildFrame(checked.src, session));
+      this.mount(this.buildFrame(checked.src, rule, session));
     });
   }
 
-  private buildFrame(src: string, session: number): HTMLIFrameElement {
+  private buildFrame(src: string, rule: EmbedRule, session: number): HTMLIFrameElement {
     const cfg = getConfig().ui.videoPlayer;
+    const anyHost = rule.hosts.includes("*"); // a host nobody vetted: tighter
     const frame = document.createElement("iframe");
     frame.className = "video-dialog__media";
-    frame.setAttribute("allow", cfg.iframeAllow);
+    frame.setAttribute("allow", anyHost ? cfg.anyHostIframeAllow : cfg.iframeAllow);
     frame.setAttribute("allowfullscreen", "");
-    frame.setAttribute("sandbox", cfg.iframeSandbox);
+    frame.setAttribute("sandbox", anyHost ? cfg.anyHostIframeSandbox : cfg.iframeSandbox);
     frame.setAttribute("referrerpolicy", cfg.referrerPolicy);
     frame.setAttribute("title", this.item?.title ?? getStrings().video.dialogLabel);
     frame.addEventListener("load", () => {

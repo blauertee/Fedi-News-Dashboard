@@ -785,8 +785,9 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   `preview_url`), a page's mp4 (tagesschau). Otherwise a player from the
   **embed allowlist** (`pipeline.videoResolver.embedRules`): YouTube (always
   rebuilt to `youtube-nocookie.com`), Vimeo (`player.vimeo.com`, `dnt=1`),
-  PeerTube `/videos/embed/` on any host *only* when the card names PeerTube
-  (P2P off), ARTE `/embeds/`, ARD Mediathek `/embed/`, tagesschau
+  PeerTube `/videos/embed/` on the card's own host, *only* when the card names
+  PeerTube (P2P off; that name is the site's own claim, so its player gets a
+  tighter `sandbox` without pop-ups, `ui.videoPlayer.anyHostIframeSandbox`), ARTE `/embeds/`, ARD Mediathek `/embed/`, tagesschau
   `~player.html`. Dailymotion (its player answered 403) and ZDF (no embed)
   open on the site. HLS (`.m3u8`) isn't played — Firefox has no native HLS and
   no real source needed it (Mastodon serves mp4); such videos open on the site.

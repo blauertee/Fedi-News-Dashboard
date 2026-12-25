@@ -92,9 +92,9 @@ for (const c of resolverCases) {
 // ---- YouTube id validation -----------------------------------------------------------
 
 for (const [id, ok] of youtubeIdCases) {
-  const m = V.matchEmbed(`https://www.youtube.com/embed/${id}`, { peertube: false });
+  const m = V.matchEmbed(`https://www.youtube.com/embed/${id}`, { peertube: null });
   check(`YouTube id ${JSON.stringify(id)} ${ok ? "accepted" : "refused"}`, Boolean(m) === ok, JSON.stringify(m?.src));
-  const w = V.matchEmbed(`https://www.youtube.com/watch?v=${id}`, { peertube: false });
+  const w = V.matchEmbed(`https://www.youtube.com/watch?v=${id}`, { peertube: null });
   check(`YouTube watch?v=${JSON.stringify(id)} ${ok ? "accepted" : "refused"}`, Boolean(w) === ok);
 }
 
@@ -103,7 +103,7 @@ for (const [id, ok] of youtubeIdCases) {
 check("iframeSrcOf without a parser finds nothing (never regex-parses HTML)", V.iframeSrcOf('<iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe>') === null);
 check("iframeSrcOf ignores non-strings", V.iframeSrcOf(null, fakeParser) === null && V.iframeSrcOf(42, fakeParser) === null);
 check("iframeSrcOf refuses absurdly long snippets", V.iframeSrcOf(`<iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe>${" ".repeat(20000)}`, fakeParser) === null);
-check("a URL over the length cap is refused", V.matchEmbed(`https://www.youtube.com/embed/aaaaaaaaaaa?x=${"a".repeat(3000)}`, { peertube: false }) === null);
+check("a URL over the length cap is refused", V.matchEmbed(`https://www.youtube.com/embed/aaaaaaaaaaa?x=${"a".repeat(3000)}`, { peertube: null }) === null);
 
 // ---- durations ----------------------------------------------------------------------
 
@@ -138,6 +138,90 @@ check("revalidate: a PeerTube URL only as PeerTube", V.revalidate({ ...ytVideo, 
 check("revalidate: an any-host URL stored under another rule is refused", V.revalidate({ ...ytVideo, rule: "youtube", src: "https://evil.example/videos/embed/abcdefghij" }) === null);
 check("revalidate: a file must stay https", V.revalidate({ kind: "file", src: "javascript:alert(1)", rule: "file" }) === null);
 check("revalidate: an https file passes", V.revalidate({ kind: "file", src: "https://files.example/x.mp4", rule: "file" })?.rule === null);
+
+const shortLink = V.resolveVideo({ pageUrl: "https://youtu.be/zgWVsSY8yRk" }, fakeParser);
+check("revalidate: a youtu.be link's player still passes", V.revalidate(shortLink)?.src === shortLink.src && Boolean(V.revalidate(shortLink).rule.refererFilter));
+check("revalidate: a rule no longer in config is refused", V.revalidate({ ...ytVideo, rule: "gone" }) === null);
+for (const c of resolverCases.filter((x) => x.expect)) {
+  const got = V.resolveVideo(c.sources, fakeParser);
+  check(`revalidate accepts what the resolver produced: ${c.name}`, V.revalidate(got)?.src === got.src, JSON.stringify(got));
+}
+
+// ---- breaking the allowlist: hosts, URL tricks, template injection ---------------------
+
+const ID = "dQw4w9WgXcQ";
+for (const [name, url] of [
+  ["look-alike suffix", `https://www.youtube.com.evil.example/embed/${ID}`],
+  ["look-alike prefix", `https://evil-www.youtube.com/embed/${ID}`],
+  ["any other subdomain", `https://x.youtube.com/embed/${ID}`],
+  ["trailing dot", `https://www.youtube.com./embed/${ID}`],
+  ["Cyrillic о (punycode)", `https://www.y\u043eutube.com/embed/${ID}`],
+  ["punycode as text", `https://www.xn--yutube-wqf.com/embed/${ID}`],
+  ["userinfo host confusion", `https://www.youtube.com@evil.example/embed/${ID}`],
+  ["userinfo on the real host", `https://evil@www.youtube.com/embed/${ID}`],
+  ["backslash host confusion", `https://evil.example\\@www.youtube.com/embed/${ID}`],
+  ["port", `https://www.youtube.com:8443/embed/${ID}`],
+  ["http", `http://www.youtube.com/embed/${ID}`],
+  ["javascript:", `javascript:location='https://www.youtube.com/embed/${ID}'`],
+  ["data:", `data:text/html,https://www.youtube.com/embed/${ID}`],
+  ["blob:", `blob:https://www.youtube.com/embed/${ID}`],
+  ["view-source:", `view-source:https://www.youtube.com/embed/${ID}`],
+  ["moz-extension:", `moz-extension://www.youtube.com/embed/${ID}`],
+  ["filesystem:", `filesystem:https://www.youtube.com/embed/${ID}`],
+  ["percent-encoded slash in the id", "https://www.youtube.com/embed/..%2F..%2Fabcde"],
+  ["double-encoded traversal", "https://www.youtube.com/embed/%252e%252e%252f"],
+  ["traversal to another page", `https://www.youtube.com/embed/../redirect?q=${ID}`],
+  ["extra path", `https://www.youtube.com/embed/${ID}/../../logout`],
+  ["matrix parameter", `https://www.youtube.com/embed/${ID};x=1`],
+  ["encoded query in the id", `https://www.youtube.com/embed/${ID}%3Flist`],
+  ["relative URL", `/embed/${ID}`],
+  ["ARTE traversal", "https://www.arte.tv/embeds/de/../../123456-000-A"],
+  ["tagesschau traversal", "https://www.tagesschau.de/a/%2e%2e/b/video-1~player.html%23"],
+]) {
+  const m = V.matchEmbed(url, { peertube: null });
+  check(`allowlist refuses: ${name}`, m === null, m?.src);
+}
+for (const [name, url, want] of [
+  ["mixed-case scheme and host", `HTTPS://WWW.YouTube.COM/embed/${ID}`, `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`],
+  ["protocol-relative", `//www.youtube.com/embed/${ID}`, `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`],
+  ["default port", `https://www.youtube.com:443/embed/${ID}`, `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`],
+  ["own autoplay, origin, api and fragment dropped", `https://www.youtube.com/embed/${ID}?autoplay=0&enablejsapi=1&origin=https://evil.example&playlist=x&rel=1#evil`, `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`],
+  ["a kept parameter can't inject others", `https://www.youtube.com/embed/${ID}?start=1%26origin%3Devil`, `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&rel=0`],
+]) {
+  const m = V.matchEmbed(url, { peertube: null });
+  check(`allowlist rebuilds: ${name}`, m?.src === want, m?.src);
+}
+
+// The "PeerTube on any host" rule: the provider name is the site's own claim.
+const peerCard = (cardUrl, playerUrl) => ({
+  type: "video", url: cardUrl, title: "t", description: "", image: null, providerName: "PeerTube",
+  html: `<iframe src="${playerUrl}"></iframe>`, embedUrl: "", width: 0, height: 0,
+});
+const peer = (cardUrl, playerUrl) => V.resolveVideo({ pageUrl: cardUrl, card: peerCard(cardUrl, playerUrl) }, fakeParser);
+check("PeerTube: the card's own host may be framed", peer("https://tube.example/w/abcdefgh", "https://tube.example/videos/embed/abcdefgh")?.src === "https://tube.example/videos/embed/abcdefgh?autoplay=1&p2p=0");
+check("PeerTube: a card can't vouch for another host", peer("https://news.example/story", "https://evil.example/videos/embed/abcdefgh") === null);
+for (const host of ["192.168.1.1", "[::1]", "localhost", "0x7f000001", "tube.example.", "tube.example:8443"]) {
+  check(`PeerTube: ${host} is never framed`, peer(`https://${host}/w/abcdefgh`, `https://${host}/videos/embed/abcdefgh`) === null);
+}
+check("PeerTube: page metadata can't smuggle in a third host", V.resolveVideo({
+  pageUrl: "https://tube.example/x", card: { ...peerCard("https://tube.example/x", ""), html: "" },
+  page: { embeds: [{ url: "https://evil.example/videos/embed/abcdefgh" }], files: [], width: 0, height: 0, durationSec: 0 },
+}, fakeParser) === null);
+const vp = getConfig().ui.videoPlayer;
+check("a player on an unvetted host gets no pop-ups, forms, modals or top navigation", vp.anyHostIframeSandbox.split(" ").sort().join() === "allow-same-origin,allow-scripts");
+check("no player may navigate the page away or prompt", !/top-navigation|modals|downloads|forms|pointer-lock/.test(vp.iframeSandbox));
+check("no player gets a device permission", !/camera|microphone|geolocation|display-capture|clipboard|\*/.test(vp.iframeAllow + vp.anyHostIframeAllow));
+
+// Files: what <video> may load.
+for (const [name, url, type, ok] of [
+  ["http file", "http://files.example/x.mp4", "", false],
+  ["data: file", "data:video/mp4;base64,AAAA", "video/mp4", false],
+  ["blob: file", "blob:https://files.example/x.mp4", "video/mp4", false],
+  ["extension only in the query", "https://files.example/x?y=.mp4", "", false],
+  ["HLS declared as HLS", "https://files.example/x.m3u8", "application/x-mpegURL", false],
+  ["credentials", "https://a:b@files.example/x.mp4", "", false],
+  ["mp4 with a signed query", "https://files.example/x.MP4?sig=1", "", true],
+]) check(`file: ${name} ${ok ? "accepted" : "refused"}`, V.isVideoFile(url, type) === ok);
 
 // ---- targets: which players can play where -------------------------------------------
 

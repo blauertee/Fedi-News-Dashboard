@@ -250,6 +250,13 @@ export interface AppConfig {
       /** The player iframe's `sandbox` — as tight as the allowlisted players tolerate. */
       iframeSandbox: string;
       /**
+       * `allow` / `sandbox` for a player on a host nobody vetted (a rule with
+       * `hosts: ["*"]`: any site can call itself PeerTube). No pop-ups — the
+       * dialog has its own way to the site — and no DRM.
+       */
+      anyHostIframeAllow: string;
+      anyHostIframeSandbox: string;
+      /**
        * The player iframe's `referrerpolicy`. `strict-origin` hands over the page
        * origin only (never a path), which is what YouTube needs on the dev page.
        */
@@ -570,6 +577,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       loadTimeoutMs: 20_000,
       iframeAllow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
       iframeSandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+      anyHostIframeAllow: "autoplay; picture-in-picture; fullscreen",
+      anyHostIframeSandbox: "allow-scripts allow-same-origin",
       referrerPolicy: "strict-origin",
       defaultAspect: 16 / 9,
       minAspect: 0.5,
