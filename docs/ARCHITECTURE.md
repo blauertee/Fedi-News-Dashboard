@@ -27,22 +27,24 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
+    OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, regional, satire (SatireSources)
     WallFilterStore.ts      The header's All / Articles / Videos choice (PROFILE)
     LocaleStore.ts          The UI language choice (PROFILE)
     ProfileTransfer.ts      profile.json: export the portable PROFILE keys, strictly validate + apply a file
     version.ts              APP_VERSION (= package.json; written into profile files)
     DismissedStore.ts       Dismissed story URLs (CACHE, bounded): stay away in every tab
-    FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
+    FeedRefresher.ts        DOM-free: runs the pipeline on the recent window / a since_id delta / pages further back
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
     RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
     RefreshProtocol.ts      Cross-context lock name + broadcast message (tabs + the Firefox background)
-    RefreshCycle.ts         One refresh (timeline delta + stats, save, broadcast) — tab and background alike
+    RefreshCycle.ts         One refresh (timeline delta + stats, save, broadcast) — tab and background alike —
+                            and fillPool: completing the wall's time span in steps
     HeadlessWall.ts         The wall as data (the dashboard's model rules, no view) for the background
     BackgroundPolicy.ts     Pure background scheduling rules: due, skips, back-off, next alarm
     BackgroundRefresher.ts  Background wake-up: decide, then run the cycle under lock + deadline
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
-    PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks)
+    PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks, then taken by their link)
     DiscoverController.ts   Discover glue: panel <-> discovery + following; built on first open
     DiscoverFlags.ts        CACHE flags: Discover auto-opened once / reopen after "Allow following"
     SourceSeeder.ts         Fill the wall from newly followed accounts' recent posts (budgeted)
@@ -93,6 +95,8 @@ src/                        TypeScript only — compiled to native ES modules
     acct.ts                 Fediverse addresses: parse (@u@d, URLs), qualify, compare
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
+    statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
+    outletIdentity.ts       Who published an item (accounts + domain), and matching it against an outlet list
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
                             (embed allowlist, rebuilt player URLs, progressive files; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
@@ -101,9 +105,12 @@ src/                        TypeScript only — compiled to native ES modules
       TimelineSource.ts     1. Pull Create + Announce
       StatusListSource.ts   1'. Statuses fetched elsewhere (a new source's posts) through the same path
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
-      ContentFilter.ts      3. Keep article | video
+      ContentFilter.ts      3. Keep article | video (card, native video, or a link where no card will come)
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
       TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
+      StoryClassifier.ts    5b. NewsItem.section + flags: the two below, with the outlet looked up in the lists
+      SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
+      StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
   topics/                   Open, learned topic vocabulary (no fixed taxonomy)
     TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
@@ -172,7 +179,11 @@ scripts/
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
+  supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
+  sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
+  minidom.mjs               Just enough DOMParser for the page harvester in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
+  fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-i18n / verify-profile
                             browser checks (all through cdp.mjs's muted launcher);
                             verify-video (player, filter, every provider; dev page + Chrome ext);
@@ -236,6 +247,47 @@ the logger, any layer may read config/strings. **No new hard-coded parameter or
 string may be added to class logic** — see [`AGENTS.md`](../AGENTS.md) for the
 mandatory procedure.
 
+## What the front page reads from an item
+
+Beyond title, picture and score, a `NewsItem` says what kind of story it is and
+whose. All of it is set in the pipeline, so a tab and the background produce the
+same items (`HeadlessWall` and the wall cache just carry them).
+
+- **`section`** — `germany | world | region | economy | science | culture | sport`
+  (`SECTION_IDS` in `domain/models.ts`), or absent. `SectionClassifier` asks, in
+  this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
+  URL's directories, the outlet's default, and finally tags and headline words;
+  the first clear answer wins. "Politik" is settled by places and institutions in
+  tags and headline, "Panorama" by whether the headline is about somewhere
+  abroad. All words are in `pipeline.sectionClassifier`. No answer beats a wrong
+  one: 87 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
+  96 % of those a right one; `sections.test.mjs` holds the line.
+- **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
+  (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
+  are there to keep such stories out of the lead.
+- **Outlet identity** — `outletDomain` (host without `www.`) and
+  `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
+  the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,
+  ids)` compares them with a list: an account id matches exactly, a domain also
+  covers its subdomains.
+- **Outlet lists** (`app/OutletListStore`, PROFILE, in the profile file) —
+  `primarySources(storage)` (order = preference), `regionalOutlets(storage)` and
+  `SatireSources`. The last two extend `pipeline.outlets.regional` / `.satire`;
+  they are read at the start of every pipeline run, and `StatsUpdater` applies
+  later changes to stories already on the wall (`applyOutletLists`).
+
+**Posts without a card.** Mastodon makes no preview card for a post with a
+picture attached. `ContentFilter.linkOf` takes such a post by the first article
+link in its text (`statusLinks.articleLink`), with the attachment as picture and
+the post's headline-like line as title until the page supplies better. The page
+must confirm it as an article like any other; if the page can't be read the item
+needs a headline of its own *and* an address that looks like an article's, or it
+is dropped. A link shortener (`url.shortenerHosts`) hides the outlet, so such an
+item gets its address, outlet and baseline sample only once its page was opened
+(`Pipeline.settleUrl`) — or joins the story it turns out to be. Posts already
+counted on the wall are recognised by status id (`RunOptions.knownStatuses`), so
+the same short link isn't opened twice.
+
 ## Refresh & caching
 
 The wall stays live after the first load:
@@ -243,7 +295,7 @@ The wall stays live after the first load:
 - **Instant repaint.** `WallCacheStore` persists the rendered items to the CACHE
   tier; on open the Dashboard `seed()`s them immediately — even day-old ones — so
   there's never a loading screen ("rather yesterday's tiles than a spinner").
-  Stale tiles (source post > `cache.maxItemAgeMs`, 24h) are removed only *after* a
+  Stale tiles (source post > `cache.maxItemAgeMs`, 36h) are removed only *after* a
   refresh brings fresher content, or on a user-confirmed reorder.
 - **Refresh only when due — by any tab.** `WallCacheStore` records the time of the
   last *successful* refresh in CACHE, shared by every tab. `RefreshScheduler`
@@ -276,13 +328,28 @@ The wall stays live after the first load:
   2. **Update existing tiles' stats** — `StatsUpdater` is the *sole* updater of
      existing tiles. Counts from the delta's `known` statuses are free; the rest of
      the budget re-fetches the stalest stored sharers (`GET /api/v1/statuses/:id`)
-     — visible tiles first up to `visibleShare`, the reserve in rotation. 404/410
+     — visible tiles first up to `visibleShare`, the reserve in rotation. Stale is
+     measured against the post's age (`staleness`): with a pool of several hundred
+     stories a plain rotation takes hours, too long for a story in its first one. 404/410
      drops a sharer; transient errors keep its counts; a 429 (via the shared
      `RateLimitGate`) ends the tick's re-fetches. Each changed tile's buffered
      baseline sample is **overwritten** with its matured `ln(1+E)` (never a second
      insert, so no double-count), and every tile's popularity/score is recomputed.
 
   The gentle reconcile loop then nudges tiles toward the new ranked order.
+- **Recent first, then the rest of the span.** The wall covers
+  `feed.MIN_TIME_WINDOW_MS` (24 h; "How far back to look"), and keeps what it has
+  up to `cache.maxItemAgeMs` (36 h). No fetch does that in one go: a cold load and
+  a refresh fetch only the last `pipeline.timelineSource.recentWindowMs` (3 h),
+  save and show it, and then `fillPool` (`RefreshCycle.ts`) pages backwards from
+  the older cursor — a skipped stretch (`gap`) first — in steps of
+  `refresh.poolBackfill.pagesPerStep` pages, each saved, committed and posted
+  (`older`) before the next. A run ends at `maxPagesPerRun` pages or `maxRunMs`;
+  the next refresh continues from the cursor. On a covered wall it makes no
+  request. A first load without any story searches the span before saying so.
+  Cost, measured on real posts of 23 outlets: 8 more timeline pages and about 310
+  more article pages, once per cold start; afterwards a refresh costs what it did
+  before (1 timeline page, at most 40 status requests).
 - **One update rule.** `appendItems` (own refresh, a broadcast, a cache merge)
   marks arrivals *fresh*; fresh stories that rank within the wall's places but
   aren't shown are applied in place (`TileWall.repaintInPlace`: changed slots
@@ -295,9 +362,8 @@ The wall stays live after the first load:
 - **Growing the wall.** The window starts at `ui.tile.maxVisible`; `WallFooter`
   reveals `ui.wall.showMoreBatch` more from the reserve (also automatically near
   the end, up to `ui.wall.autoRevealLimit`), then "Load older":
-  `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (set by
-  every full-window fetch, per feed source; a delta that stopped above its
-  `since_id` adds the skipped stretch as the cursor's `gap`, filled first) for at most
+  `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (the end
+  of what `fillPool` covered, per feed source; its `gap`, if any, first) for at most
   `pipeline.timelineSource.olderPagesPerClick` pages, under `REFRESH_LOCK` and the
   task deadline; results carry `backfilledAt` (ordered after live items, exempt
   from the age TTL for `cache.backfillKeepMs`) and are posted as an `older`

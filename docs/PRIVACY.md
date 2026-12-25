@@ -82,6 +82,9 @@ site allows it).
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
   extension never looks at the websites you visit.
+- Some posts link through a link shortener (`dlvr.it`, `bit.ly`, …). The link is
+  then opened as posted, so the shortener's service sees the same kind of
+  request before passing it on to the article.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
   your browser's normal privacy settings.
 
