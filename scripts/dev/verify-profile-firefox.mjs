@@ -123,7 +123,7 @@ try {
     sourcePostCreatedAt: new Date().toISOString(), kind: "article", title: "Story", description: "", imageUrl: null, outletDomain: "news.example",
     tags: [], topics: [], engagement: { favourites: 1, reblogs: 1 }, popularity: 0.5, score: 1, interestSignal: 0, gatingTopic: null, read: false,
   };
-  await put("fedi-news-cache", [["wallItems", [item], 4], ["lastFetchAt", Date.now(), 1]]);
+  await put("fedi-news-cache", [["wallItems", [item], 5], ["lastFetchAt", Date.now(), 1]]);
   await put("fedi-news-profile", [["topics:tree", TREE, 3], ["blockedOutlets", ["tabloid.example"], 1]]);
 
   const other = await open(); // a second tab, left in the background

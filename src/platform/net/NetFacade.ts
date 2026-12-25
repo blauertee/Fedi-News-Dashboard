@@ -155,6 +155,11 @@ export class NetFacade {
     const res = await this.send(req);
     if (!res.ok) return res;
     try {
+      if (req.responseType === "bytes") {
+        const data = await res.bytes?.();
+        const { bytes: _read, ...rest } = res;
+        return data ? { ...rest, bytes: () => Promise.resolve(data) } : rest;
+      }
       const body = await res.text();
       return {
         ...res,

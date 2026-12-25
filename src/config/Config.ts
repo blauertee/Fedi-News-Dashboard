@@ -351,6 +351,102 @@ export interface EditionConfig {
   };
 }
 
+/** A ready-made shortcut the editor offers with one click. */
+export interface ShortcutSuggestion {
+  label: string;
+  url: string;
+}
+
+/** One short daily news video the start page can pin (startpage/clip). */
+export interface DailyClipConfig {
+  /** Stable id: stored as the user's choice (PROFILE `dailyClip`). */
+  id: string;
+  /** The outlet, as shown with the clip ("tagesschau"). */
+  sourceName: string;
+  /** The programme, shown where the clip is offered. */
+  title: string;
+  /** The outlet's own podcast feed (RSS 2.0 with a video `enclosure`). */
+  feedUrl: string;
+  /** The programme's page — where "watch on the site" goes if an entry has no page of its own. */
+  homeUrl: string;
+  /** The outlet's terms for its feeds, linked where the clip is switched on. */
+  termsUrl: string;
+  /** RegExp source (case-insensitive) an entry's title must match. */
+  titlePattern: string;
+  /** Offered when the wall has stories from one of these domains… */
+  outletDomains: string[];
+  /** …or the user follows one of these accounts (`user@server`, lower-case). */
+  outletAccts: string[];
+}
+
+/** startpage/* — the jobs of a browser start page: shortcuts, weather, the daily clip. */
+export interface StartPageConfig {
+  /** startpage/ShortcutStore.ts + startpage/shortcuts.ts — "My pages". */
+  shortcuts: {
+    maxShortcuts: number;
+    maxLabelChars: number;
+    maxUrlChars: number;
+    /** The tile's own symbol: an emoji or initials, at most this many characters as a reader counts them. */
+    maxSymbolChars: number;
+    /** startpage/SiteIcon.ts — the site's own icon, fetched once when a page is added. */
+    icon: {
+      timeoutMs: number;
+      /** How much of the site's page is read to find its icon (bytes). */
+      maxPageBytes: number;
+      /** Icons larger than this are ignored (bytes); the tile shows its initial instead. */
+      maxIconBytes: number;
+    };
+    /** One-click suggestions in the editor, by primary language tag. */
+    suggestions: Record<string, ShortcutSuggestion[]>;
+  };
+  /** startpage/weather/* */
+  weather: {
+    /** Open-Meteo's forecast endpoint. */
+    forecastUrl: string;
+    /** Open-Meteo's place search, asked only when a town is looked up in Settings. */
+    geocodingUrl: string;
+    /** The page the attribution must link to (CC BY 4.0, open-meteo.com/en/licence). */
+    attributionUrl: string;
+    timeoutMs: number;
+    /** Coordinates are rounded to this grid (degrees, ~11 km) before they are stored or sent. */
+    gridDegrees: number;
+    /** A forecast is reused for this long. */
+    cacheTtlMs: number;
+    /** After a failed attempt, wait this long before asking again. */
+    negativeCacheTtlMs: number;
+    forecastDays: number;
+    /** Matches offered for a town name. */
+    maxPlaces: number;
+    minQueryChars: number;
+    maxNameChars: number;
+  };
+  /** startpage/clip/* */
+  dailyClip: {
+    /** The feed is asked at most this often. */
+    minRefreshMs: number;
+    /** After a failed attempt, wait this long before asking again. */
+    negativeCacheTtlMs: number;
+    /** An edition older than this is no longer shown. */
+    maxAgeMs: number;
+    timeoutMs: number;
+    /** At most this much of the feed is read (bytes). */
+    maxFeedBytes: number;
+    /** Width (px) of the still asked for — the feed's own is 3000 px. */
+    posterWidthPx: number;
+    /** A still larger than this isn't kept for display without a request (bytes). */
+    maxPosterBytes: number;
+    clips: DailyClipConfig[];
+  };
+  /** ui/plainStatus.ts — messages for the person reading, not for a technician. */
+  plainStatus: {
+    /** A server or network hiccup is mentioned only once nothing new has come for this long (ms). */
+    quietMs: number;
+    /** …and the helper is suggested only after this long (ms). */
+    askHelperAfterMs: number;
+    maxHelperNameChars: number;
+  };
+}
+
 export interface AppConfig {
   /** app/Bootstrap.ts + app/App.ts */
   app: {
@@ -375,6 +471,21 @@ export interface AppConfig {
      * no repository — and belongs to no website (a name without a dot).
      */
     embedReferer: string;
+    /**
+     * platform/open/ReaderOpener.ts (Firefox desktop only) — after an article
+     * opened in the browser's reader view, its page is read once more to see
+     * whether the reader has anything to show; if not, the tab goes to the
+     * normal page.
+     */
+    readerView: {
+      checkTimeoutMs: number;
+      /** At most this much of the page is read for the check (bytes). */
+      checkMaxBytes: number;
+      /** Fewer characters of running text than this: not an article for the reader. */
+      minTextChars: number;
+      /** Paragraphs shorter than this (captions, teasers, buttons) don't count as running text. */
+      minParagraphChars: number;
+    };
   };
   /** auth/OAuthClient.ts */
   auth: {
@@ -638,6 +749,11 @@ export interface AppConfig {
       /** Clamp for a reported aspect ratio (portrait phone videos ~0.56). */
       minAspect: number;
       maxAspect: number;
+      /**
+       * ui/watchQueue.ts — in a queue the user started ("Watch all"), the next
+       * video is announced this long, with a Stop button, before it plays (ms).
+       */
+      queueGapMs: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -808,6 +924,8 @@ export interface AppConfig {
     /** Buffered counts are written at most this long after the last observation. */
     flushDebounceMs: number;
   };
+  /** startpage/* */
+  startPage: StartPageConfig;
   /** The background refresh cycle (app/RefreshScheduler.ts, StatsUpdater.ts, PendingCardStore.ts). */
   refresh: {
     /** app/RefreshScheduler.ts */
@@ -929,6 +1047,12 @@ export const DEFAULT_CONFIG: AppConfig = {
   extension: {
     hostOrigins: ["<all_urls>"],
     embedReferer: "https://fedi-news-dashboard/",
+    readerView: {
+      checkTimeoutMs: 10_000,
+      checkMaxBytes: 1024 * 1024,
+      minTextChars: 600,
+      minParagraphChars: 40,
+    },
   },
   auth: {
     scopes: "read write:follows write:lists",
@@ -1229,6 +1353,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       defaultAspect: 16 / 9,
       minAspect: 0.5,
       maxAspect: 2.4,
+      queueGapMs: 5000,
     },
     interests: {
       neutral: 0,
@@ -1392,6 +1517,82 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxPairs: 30_000,
     pruneToFraction: 0.8,
     flushDebounceMs: 2000,
+  },
+  startPage: {
+    shortcuts: {
+      maxShortcuts: 8,
+      maxLabelChars: 24,
+      maxUrlChars: 2048,
+      maxSymbolChars: 2,
+      icon: {
+        timeoutMs: 15000,
+        maxPageBytes: 256 * 1024,
+        maxIconBytes: 32 * 1024,
+      },
+      suggestions: {
+        de: [
+          { label: "ARD Mediathek", url: "https://www.ardmediathek.de/" },
+          { label: "ZDF", url: "https://www.zdf.de/" },
+          { label: "Wikipedia", url: "https://de.wikipedia.org/" },
+          { label: "Deutsche Bahn", url: "https://www.bahn.de/" },
+        ],
+        en: [
+          { label: "Wikipedia", url: "https://en.wikipedia.org/" },
+          { label: "BBC iPlayer", url: "https://www.bbc.co.uk/iplayer" },
+        ],
+      },
+    },
+    weather: {
+      forecastUrl: "https://api.open-meteo.com/v1/forecast",
+      geocodingUrl: "https://geocoding-api.open-meteo.com/v1/search",
+      attributionUrl: "https://open-meteo.com/",
+      timeoutMs: 15000,
+      gridDegrees: 0.1,
+      cacheTtlMs: 2 * 60 * 60 * 1000,
+      negativeCacheTtlMs: 30 * 60 * 1000,
+      forecastDays: 3,
+      maxPlaces: 5,
+      minQueryChars: 2,
+      maxNameChars: 80,
+    },
+    dailyClip: {
+      minRefreshMs: 30 * 60 * 1000,
+      negativeCacheTtlMs: 30 * 60 * 1000,
+      maxAgeMs: 36 * 60 * 60 * 1000,
+      timeoutMs: 15000,
+      maxFeedBytes: 64 * 1024,
+      posterWidthPx: 512,
+      maxPosterBytes: 80 * 1024,
+      clips: [
+        {
+          id: "tagesschau100",
+          sourceName: "tagesschau",
+          title: "tagesschau in 100 Sekunden",
+          feedUrl: "https://www.tagesschau.de/multimedia/sendung/tagesschau_in_100_sekunden/podcast-ts100-video-100~podcast.xml",
+          homeUrl: "https://www.tagesschau.de/multimedia/sendung/tagesschau_in_100_sekunden",
+          termsUrl: "https://www.tagesschau.de/infoservices/rssfeeds",
+          titlePattern: "^tagesschau in 100 Sekunden",
+          outletDomains: ["tagesschau.de"],
+          outletAccts: ["tagesschau@ard.social"],
+        },
+        {
+          id: "tagesschau20",
+          sourceName: "tagesschau",
+          title: "tagesschau, 20 Uhr",
+          feedUrl: "https://www.tagesschau.de/multimedia/sendung/tagesschau_20_uhr/podcast-ts2000-video-100~podcast.xml",
+          homeUrl: "https://www.tagesschau.de/multimedia/sendung/tagesschau_20_uhr",
+          termsUrl: "https://www.tagesschau.de/infoservices/rssfeeds",
+          titlePattern: "^tagesschau 20:00 Uhr",
+          outletDomains: ["tagesschau.de"],
+          outletAccts: ["tagesschau@ard.social"],
+        },
+      ],
+    },
+    plainStatus: {
+      quietMs: 3 * 60 * 60 * 1000,
+      askHelperAfterMs: 24 * 60 * 60 * 1000,
+      maxHelperNameChars: 40,
+    },
   },
   refresh: {
     scheduler: {

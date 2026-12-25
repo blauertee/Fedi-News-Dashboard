@@ -5,6 +5,7 @@ import { getConfig, type EmbedRule } from "../config/Config.js";
 import { getStrings, format, formatDuration } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
 import { el } from "./dom.js";
+import { IDLE, currentOf, queueStep, upNextOf, type QueueEvent, type QueueState } from "./watchQueue.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("player");
@@ -24,7 +25,7 @@ export interface VideoPlayerOptions {
   onOpenExternal(url: string): void;
   /** A video started in the player (also via "Next video") — counts as opening it. */
   onOpen(item: NewsItem): void;
-  /** The next playable video on the wall after this one, if any. */
+  /** The next playable video on the wall after this one, if any (outside a queue). */
   nextAfter?(item: NewsItem): NewsItem | null;
 }
 
@@ -49,6 +50,12 @@ export interface VideoPlayerOptions {
  *   cross-origin frame can't report a refused embed (X-Frame-Options) or a
  *   player-side error, "Video not playing? Watch on …" stays visible under
  *   every video.
+ * - **Watch all** (`openQueue`) plays a fixed list in order — the only case in
+ *   which a video starts without its own click, because the user asked for
+ *   the whole list. The rules live in `watchQueue.ts`; this class feeds it what
+ *   happens and shows its state: the next title with a Stop button before each
+ *   step, or a prominent "Next video" where a video's end can't be known, it
+ *   failed, or it is taking long to load.
  * - **Closing** — ✕, Esc, a click on the backdrop, the browser's Back — stops
  *   playback and removes the iframe/video completely (and the Referer rule),
  *   then returns focus to the tile's ▶. `close()` is also called on logout
@@ -68,6 +75,12 @@ export class VideoPlayerDialog {
   private readonly siteButton: HTMLButtonElement;
   private readonly postButton: HTMLButtonElement;
   private readonly nextButton: HTMLButtonElement;
+  /** The queue's line between player and info: what comes next, and Stop. */
+  private readonly upNext: HTMLElement;
+  private readonly upNextText: HTMLElement;
+  private readonly stopButton: HTMLButtonElement;
+  private queue: QueueState = IDLE;
+  private queueTimer: ReturnType<typeof setTimeout> | null = null;
   private item: NewsItem | null = null;
   private media: HTMLIFrameElement | HTMLVideoElement | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -134,7 +147,16 @@ export class VideoPlayerDialog {
     actions.append(help, right);
     info.append(this.title, this.meta, this.desc, actions);
 
-    inner.append(top, this.stage, info);
+    this.upNext = el("div", "video-dialog__queue");
+    this.upNext.hidden = true;
+    this.upNextText = el("p", "video-dialog__queue-text");
+    this.upNextText.setAttribute("role", "status");
+    this.stopButton = el("button", "btn btn--primary video-dialog__queue-stop", s.queueStop);
+    this.stopButton.type = "button";
+    this.stopButton.addEventListener("click", () => this.advance({ type: "stop" }));
+    this.upNext.append(this.upNextText, this.stopButton);
+
+    inner.append(top, this.stage, this.upNext, info);
     this.dialog.append(inner);
     root.appendChild(this.dialog);
 
@@ -172,7 +194,10 @@ export class VideoPlayerDialog {
     });
     // Leaving the page (tab closed, reload, navigation): stop and release the
     // Referer rule; a page restored from the back-forward cache starts closed.
-    window.addEventListener("pagehide", () => this.teardown());
+    window.addEventListener("pagehide", () => {
+      this.advance({ type: "stop" });
+      this.teardown();
+    });
     window.addEventListener("pageshow", (e) => {
       if (e.persisted && this.dialog.open) this.close();
     });
@@ -193,6 +218,22 @@ export class VideoPlayerDialog {
 
   /** Open the player on `item` and start its video. */
   open(item: NewsItem): void {
+    this.advance({ type: "stop" }); // choosing one video ends a queue
+    this.show(item);
+    this.play(item);
+  }
+
+  /**
+   * "Watch all": play these videos in order, once (those that can't play here
+   * are left out). Call it only from a click. Returns how many there are; with
+   * none the player stays closed.
+   */
+  openQueue(items: readonly NewsItem[]): number {
+    this.advance({ type: "start", items: items.filter((i) => this.canPlay(i)) });
+    return this.queue.phase === "idle" ? 0 : this.queue.items.length;
+  }
+
+  private show(item: NewsItem): void {
     if (!this.dialog.open) {
       const active = document.activeElement;
       this.returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
@@ -201,7 +242,48 @@ export class VideoPlayerDialog {
       if (this.backPending) this.pushAfterBack = true;
       else this.pushHistory();
     }
-    this.play(item);
+  }
+
+  /** Feed the queue an event and do what its new state asks for. */
+  private advance(event: QueueEvent): void {
+    const before = this.queue;
+    const after = (this.queue = queueStep(before, event));
+    if (after === before) return;
+    if (this.queueTimer) clearTimeout(this.queueTimer);
+    this.queueTimer = null;
+    if (after.phase === "announcing") {
+      // The Stop button must be visible, which it isn't behind a full-screen video.
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      this.queueTimer = setTimeout(() => this.advance({ type: "elapsed", now: after.until }), Math.max(0, after.until - Date.now()));
+    }
+    const item = currentOf(after);
+    const starts = event.type === "start" || event.type === "elapsed" || event.type === "next";
+    if (item && starts) {
+      this.show(item);
+      this.returnFocusUrl = item.canonicalUrl;
+      // Not `onOpen`: the list was chosen, not this story, so it teaches nothing about interests.
+      this.play(item, event.type === "next");
+    }
+    this.renderQueue();
+  }
+
+  /** The queue's line under the player, and the "Next video" button. */
+  private renderQueue(): void {
+    const s = getStrings().video;
+    const q = this.queue;
+    const next = upNextOf(q);
+    this.upNext.hidden = q.phase === "idle";
+    this.upNext.dataset["phase"] = q.phase;
+    if (q.phase !== "idle") {
+      const position = format(s.queuePosition, { number: q.index + 1, total: q.items.length });
+      this.upNextText.textContent =
+        q.phase === "announcing" && next ? format(s.queueUpNext, { title: next.title }) : position;
+    }
+    const target = next ?? (q.phase === "idle" && this.item ? (this.opts.nextAfter?.(this.item) ?? null) : null);
+    this.nextButton.textContent = `${s.next} ›`;
+    this.nextButton.hidden = target === null;
+    // The only way on when the end of this video can't be known.
+    this.nextButton.classList.toggle("btn--primary", next !== null && q.phase === "playing" && q.manual);
   }
 
   /** Whether a mouse event hit the backdrop: the dialog element, outside its box. */
@@ -261,6 +343,7 @@ export class VideoPlayerDialog {
   /** Stop playback, remove the player, close the dialog and give focus back. */
   close(): void {
     const wasOpen = this.item !== null;
+    this.advance({ type: "stop" });
     this.teardown();
     this.item = null;
     if (!wasOpen) return;
@@ -270,13 +353,14 @@ export class VideoPlayerDialog {
     this.restoreFocus();
   }
 
-  private play(item: NewsItem): void {
+  /** `chosen`: the user picked this video, so it counts as opening the story. */
+  private play(item: NewsItem, chosen = true): void {
     this.teardown();
     this.item = item;
     const session = this.session;
     const video = item.video!;
     this.renderInfo(item, video);
-    this.opts.onOpen(item);
+    if (chosen) this.opts.onOpen(item);
 
     const checked = revalidate(video);
     if (!checked) {
@@ -343,6 +427,13 @@ export class VideoPlayerDialog {
     el.addEventListener("error", () => {
       if (session === this.session) this.fail();
     });
+    el.addEventListener("ended", () => {
+      const { queueGapMs: gapMs } = getConfig().ui.videoPlayer;
+      if (session === this.session) this.advance({ type: "ended", now: Date.now(), gapMs });
+    });
+    el.addEventListener("play", () => {
+      if (session === this.session) this.advance({ type: "resumed" });
+    });
     el.src = src;
     return el;
   }
@@ -381,6 +472,7 @@ export class VideoPlayerDialog {
       if (session === this.session && this.stage.dataset["state"] === "loading") {
         log.info("player is taking long", { url: this.item?.canonicalUrl });
         this.offerSite("slow");
+        this.advance({ type: "slow" });
       }
     }, getConfig().ui.videoPlayer.loadTimeoutMs);
   }
@@ -396,6 +488,7 @@ export class VideoPlayerDialog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.stage.dataset["state"] = "playing";
+    this.advance({ type: "loaded" });
   }
 
   /** The video can't be shown here: say so over the stage, offer the site. */
@@ -406,6 +499,7 @@ export class VideoPlayerDialog {
     this.dropMedia();
     this.offerSite("failed");
     void this.opts.embeds.release();
+    this.advance({ type: "failed" });
   }
 
   /** The way to the site: in a bar while the player is still loading, or instead of it. */
@@ -435,9 +529,7 @@ export class VideoPlayerDialog {
     this.siteButton.textContent = `${ownPage ? s.viewPost : format(s.openOnSite, { site })} ↗`;
     this.postButton.textContent = `${s.viewPost} ↗`;
     this.postButton.hidden = ownPage || !item.postUrl || !httpUrl(item.postUrl);
-    const next = this.opts.nextAfter?.(item) ?? null;
-    this.nextButton.textContent = `${s.next} ›`;
-    this.nextButton.hidden = next === null;
+    this.renderQueue();
   }
 
   private siteName(item: NewsItem | null = this.item): string {
@@ -453,6 +545,10 @@ export class VideoPlayerDialog {
   }
 
   private playNext(): void {
+    if (this.queue.phase !== "idle") {
+      this.advance({ type: "next" });
+      return;
+    }
     const current = this.item;
     const next = current ? this.opts.nextAfter?.(current) : null;
     if (!next) return;

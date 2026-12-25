@@ -58,6 +58,8 @@ export interface SettingsDialogOptions {
   onClose?: () => void;
   /** "Back up or move your settings" (ui/ProfileTransferSection), above Advanced; absent where unsupported. */
   transferSection?: HTMLElement;
+  /** The start page's own settings (ui/StartPageSettings), above the backup block. */
+  startPageSection?: HTMLElement;
 }
 
 /**
@@ -161,6 +163,7 @@ ${opts.backgroundRefresh === undefined ? "" : backgroundFieldHtml(opts.backgroun
         </div>
       </form>`;
     root.appendChild(this.dialog);
+    if (opts.startPageSection) this.dialog.querySelector(".settings__advanced")?.before(opts.startPageSection);
     if (opts.transferSection) this.dialog.querySelector(".settings__advanced")?.before(opts.transferSection);
 
     const sourceSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");

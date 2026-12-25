@@ -1,0 +1,127 @@
+/* The start page's extras (ui/StartPageStrip.ts, ui/StartPageSettings.ts) and
+   the watch queue's line in the video player. Tidy, not designed: the page's
+   redesign decides how these look. */
+.start-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px 0;
+}
+
+.start-strip[hidden] {
+  display: none;
+}
+
+.start-strip p {
+  margin: 0;
+}
+
+.start-strip__shortcuts,
+.start-strip__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.start-strip__shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.start-strip__symbol {
+  width: 32px;
+  height: 32px;
+  font-size: 1.4rem;
+  line-height: 32px;
+  text-align: center;
+  object-fit: contain;
+}
+
+.start-strip__weather-now {
+  font-size: 1.1rem;
+}
+
+.start-strip__source {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.start-strip__clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.start-strip__clip-still {
+  width: 85px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.start-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.start-settings__heading {
+  margin: 8px 0 0;
+  font-size: 1rem;
+}
+
+.start-settings__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-settings__row,
+.start-settings__places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.start-settings__name {
+  flex: 1 1 8em;
+}
+
+.start-settings__note:empty {
+  display: none;
+}
+
+.video-dialog__queue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+}
+
+.video-dialog__queue[hidden] {
+  display: none;
+}
+
+.video-dialog__queue-text {
+  margin: 0;
+}
+
+.video-dialog__queue[data-phase="announcing"] {
+  font-size: 1.2rem;
+}
+
+.video-dialog__queue[data-phase="announcing"] .video-dialog__queue-stop {
+  min-width: 140px;
+  min-height: 56px;
+  font-size: 1.2rem;
+}

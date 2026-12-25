@@ -258,13 +258,47 @@ Zusammenfassungen"), the website permission from C.1 was switched off (e.g. in
 the add-on's settings). Click **Allow access to websites** ("Zugriff auf Webseiten erlauben") and confirm in
 Firefox's prompt; the notice disappears.
 
-### C.4 Updating later
+### C.4 Setting it up for someone — the helper's list
+
+Everything here is optional, takes ten minutes, and is done once. **Settings**
+("Einstellungen") → **Start page** ("Startseite") holds most of it.
+
+1. **Sign in** (C.3) and **follow the news sources** the person actually reads
+   (**Discover** / "Entdecken").
+2. **My pages** ("Meine Seiten"). The dashboard replaces Firefox's own new-tab page
+   and with it the shortcuts that were there. Add the handful of websites used
+   daily (up to 8): name and address, or a suggestion with one click. They become
+   large buttons at the top. They open **in the same tab**; the browser's Back
+   button returns to the dashboard.
+3. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
+   may send the **location** — click **Allow**. Then pick the right town from the
+   matches. Only a rounded position is stored and sent
+   ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)).
+4. **The news in brief** ("Kurznachrichten als Video"): *tagesschau in 100 Sekunden*
+   or the 20 Uhr edition as a button that is there every day. Please read the
+   linked terms once: tagesschau allows **private, non-commercial** use.
+5. **Reader view** ("Artikel in der Leseansicht öffnen") is already on: articles open
+   as large, plain text in Firefox's reader. Show the person **once** that closing the
+   tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout** button sets
+   the text size; Firefox remembers it. Pages without readable text — and stories
+   for subscribers only — open normally by themselves.
+6. **Who helps with this page?** ("Wer hilft bei dieser Seite?"). Enter your first
+   name. It is stored for messages that tell the person whom to ask when something
+   stops working.
+7. Open a new tab and check: buttons, weather and video are there straight away.
+8. **Save a backup:** Settings → **Save my settings to a file**. It contains all of
+   the above (but not the sign-in), so a new computer is set up by loading it. On the
+   new computer Firefox asks for the location permission again: Settings → Start page →
+   Weather → **Allow**.
+
+### C.5 Updating later
 
 Make a new signed release (Part B, with a higher version), copy the new `.xpi`
 over and install it **the same way as in C.1** (Install Add-on From File). It
 replaces the old version in place: **the sign-in, interests, hidden websites,
 settings and the saved wall are all kept.** Firefox only asks again if a new
-version needs new permissions that come with a warning. (The ones added so far
+version needs new permissions that come with a warning. (The weather's location
+permission is optional and asked for only when a town is searched.) (The ones added so far
 don't: `declarativeNetRequestWithHostAccess` for playing videos on the page,
 `alarms` and `idle` for the background refresh.)
 
@@ -275,7 +309,7 @@ relative would have to sign in again.
 
 ## Part D — optional: automatic updates
 
-Without this, nothing ever updates by itself (C.4 is the way). With it, the
+Without this, nothing ever updates by itself (C.5 is the way). With it, the
 relative's Firefox checks a small file on the web once a day and installs newer
 signed versions automatically.
 

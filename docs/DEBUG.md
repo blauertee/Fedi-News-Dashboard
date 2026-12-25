@@ -261,6 +261,20 @@ make extension
 node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US] [--video [--offline]]
 ```
 
+- `verify-start-page.mjs` — the start page's services in the same kind of headless
+  Firefox (in German): with shortcuts, weather and the daily clip cached, a new tab
+  shows all of it with **zero** requests; articles from a local test site open in
+  the reader view next to the page, closing returns to it, and pages the reader
+  can't show end up on the normal page; and, over the network, setup through the
+  Settings dialog (Firefox's location consent before anything is sent, rounded
+  coordinates, a shortcut's icon from its own site), the clip playing, and the
+  "Watch all" queue. `--offline` skips the network parts.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-start-page.mjs --firefox ~/firefox/firefox --out /tmp/sp-shots [--offline]
+```
+
 - `verify-bg-firefox.mjs` — the Firefox build's background refresh in the same kind
   of Firefox, against a local HTTPS stub instance and a copy of the add-on with
   short timings: an alarm refreshes with no tab open, the next tab paints that wall

@@ -40,6 +40,8 @@ import { LocaleStore } from "./LocaleStore.js";
 import { DiscoverController } from "./DiscoverController.js";
 import { DiscoverFlags } from "./DiscoverFlags.js";
 import { SourceSeeder } from "./SourceSeeder.js";
+import { StartPageController } from "./StartPageController.js";
+import type { NewsItem } from "../domain/models.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -89,6 +91,8 @@ export class App {
   private interestsDialog?: InterestsDialog;
   /** Discover (find + follow news sources); its panel is built on first open. */
   private discover?: DiscoverController;
+  /** Shortcuts, weather and the daily clip (startpage/). */
+  private startPage?: StartPageController;
   private instance = "";
   /** A "Load older" run is in flight in this tab. */
   private loadingOlder = false;
@@ -282,6 +286,14 @@ export class App {
     // the first refresh ("Sign in again"); the user's lists, which only the
     // feed-source picker needs, are fetched when Settings is first opened.
     const api = new MastodonApi(this.platform.net, instance);
+    const startPage = (this.startPage = new StartPageController(this.root, {
+      platform: this.platform,
+      play: (item) => this.player?.open(item),
+      playAll: (items) => this.player?.openQueue(items),
+      shownVideos: () => (filterControl.value === "videos" ? this.shownVideos() : []),
+      outletDomains: () => (this.dashboard?.currentItems ?? []).map((i) => i.outletDomain),
+      onChanged: () => this.wallChannel.post({ type: "startPage" }),
+    }));
     this.installSettings(() => api.lists());
     this.installInterests();
     this.installDiscover(api);
@@ -296,6 +308,7 @@ export class App {
     const filter = await filterStore.load();
     const filterControl = new WallFilterControl(bar, filter, (next) => {
       this.dashboard?.setFilter(next);
+      void startPage.render();
       void filterStore.save(next);
     });
     // Playing a video counts as opening it, exactly like opening an article.
@@ -321,9 +334,10 @@ export class App {
       filter,
       onFilterChange: (next) => {
         filterControl.set(next);
+        void startPage.render();
         void filterStore.save(next);
       },
-      onOpenExternal: (url) => this.platform.opener.open(url),
+      onOpenExternal: (url) => this.openStory(url),
       onNotInterested: (item) => void this.learner.devalue(item.topics),
       onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
       onDismissed: (url) => {
@@ -354,7 +368,9 @@ export class App {
     // A tab that was frozen/discarded may have missed broadcasts: catch up from
     // the shared wall cache whenever it becomes visible again.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) void this.syncFromCache();
+      if (document.hidden) return;
+      void this.syncFromCache();
+      void startPage.render();
     });
 
     // Warm start: paint cached tiles (even day-old ones) instantly — no loading
@@ -365,9 +381,12 @@ export class App {
     // refresh lock so two tabs opened together don't both do it. Stale tiles
     // are pruned only once a refresh brings fresher content.
     dashboard.setDismissed(await this.dismissed.load());
+    // From storage, and before the tiles, so they don't jump down afterwards.
+    await startPage.render();
     const warm = await this.seedFromCache();
     if (warm) {
       status.setUpdatedAt(this.syncedAt || null);
+      void startPage.render(); // now that the wall says which outlets are followed
       dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
     } else if (!(await this.coldLoad())) {
       return; // the error card offers "Try again" / "Sign in again"
@@ -397,6 +416,24 @@ export class App {
     return true;
   }
 
+  /** A story was clicked (or its post): articles go to the reader view where there is one. */
+  private openStory(url: string): void {
+    const item = this.dashboard?.currentItems.find((i) => i.canonicalUrl === url);
+    if (item?.kind === "article") this.platform.opener.openArticle(url);
+    else this.platform.opener.open(url);
+  }
+
+  /** The playable videos among the tiles on the wall, in wall order. */
+  private shownVideos(): NewsItem[] {
+    const dashboard = this.dashboard;
+    const shown = dashboard?.visibleUrls() ?? new Set<string>();
+    const videos: NewsItem[] = [];
+    for (let v = dashboard?.nextVideo(""); v; v = dashboard?.nextVideo(v.canonicalUrl)) {
+      if (shown.has(v.canonicalUrl)) videos.push(v);
+    }
+    return videos;
+  }
+
   /** Whether a refresh at `at` is recent enough that opening the page needs no other. */
   private isRecent(at: number | null): boolean {
     // With periodic refresh off, the default interval still paces page openings.
@@ -416,7 +453,10 @@ export class App {
       settings: this.settings,
       canFollow: () => this.auth.canFollow(),
       onAllowFollowing: () => this.allowFollowing(),
-      onFollowed: (ids) => this.seedFromFollowed(api, ids),
+      onFollowed: (ids) => {
+        void this.startPage?.services.setup.mark("sources");
+        return this.seedFromFollowed(api, ids);
+      },
     });
     this.discover = discover;
     this.root.querySelector<HTMLButtonElement>("#discover-btn")?.addEventListener("click", () => discover.open());
@@ -522,6 +562,7 @@ export class App {
         this.syncedAt = at;
         if (dashboard.currentItems.length === 0) await fillPool(this.cycleDeps(), dashboard);
       });
+      void this.startPage?.refresh();
       this.status?.finish(null);
       this.status?.setUpdatedAt(this.syncedAt || null);
       dashboard.setOlderState({ exhausted: await refresher.olderExhausted() });
@@ -546,6 +587,7 @@ export class App {
       statsUpdater: this.statsUpdater!,
       wallCache: this.wallCache,
       channel: this.wallChannel,
+      ...(this.startPage ? { startPage: this.startPage.services } : {}),
     };
   }
 
@@ -636,6 +678,7 @@ export class App {
       status.setRefreshing();
       return;
     }
+    void this.startPage?.render(); // weather and clip come with the refresh, even a failed one
     if (event.outcome === "failed") {
       const error = toAppError(event.error);
       if (this.isListGone(error)) {
@@ -757,7 +800,11 @@ export class App {
         this.status?.setUpdatedAt(msg.at);
         this.status?.clearError();
         void this.syncOlderState();
+        void this.startPage?.render();
         log.info("merged another context's refresh", { new: msg.newItems.length });
+        return;
+      case "startPage":
+        void this.startPage?.render();
         return;
       case "older":
         dashboard.appendItems(msg.items); // backfilled: joins the reserve
@@ -946,6 +993,7 @@ export class App {
         void write(this.settings.setFeedSource(source));
       },
       onLogout: () => logout.open(),
+      startPageSection: this.startPage?.settingsSection(),
       transferSection: this.transferSection(),
       onClose: () => {
         if (!this.rebuildPending) return;
@@ -1026,8 +1074,12 @@ export class App {
     this.dashboard?.stop();
     this.wallChannel.post({ type: "stopBackground" });
     await this.auth.logout();
-    if (keepProfile) await this.settings.resetFeedSource();
-    else await this.platform.storage.wipeProfile();
+    if (keepProfile) {
+      await this.settings.resetFeedSource();
+      await this.startPage?.services.setup.resetAccountSteps();
+    } else {
+      await this.platform.storage.wipeProfile();
+    }
     this.wallChannel.post({ type: "loggedOut" });
     location.reload(); // re-boot; `start` finds no session and shows login
   }

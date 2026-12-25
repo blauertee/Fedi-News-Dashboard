@@ -13,6 +13,10 @@ import type { AuthFlow } from "../auth/AuthFlow.js";
 import { WebRedirectAuthFlow, ExtensionAuthFlow, CapacitorAuthFlow } from "../auth/AuthFlow.js";
 import type { Opener } from "../platform/open/Opener.js";
 import { WebOpener, CapacitorBrowserOpener } from "../platform/open/Opener.js";
+import { ReaderOpener, supportsReaderTabs } from "../platform/open/ReaderOpener.js";
+import type { DataConsent } from "../platform/ext/DataConsent.js";
+import { selectLocationConsent } from "../platform/ext/DataConsent.js";
+import { StartPagePrefs } from "../startpage/StartPagePrefs.js";
 import type { LockRunner } from "../platform/sync/LockRunner.js";
 import { selectLockRunner } from "../platform/sync/LockRunner.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
@@ -50,6 +54,10 @@ export interface Platform {
    * it is offered only then.
    */
   backgroundRefresh: boolean;
+  /** Articles can open in the browser's reader view (Firefox on a computer) — the switch for it is offered only then. */
+  readerView: boolean;
+  /** Consent to send the weather town's rough position (Firefox asks; elsewhere the click is the consent). */
+  locationConsent: DataConsent;
 }
 
 /**
@@ -70,17 +78,20 @@ export function bootstrapPlatform(): Platform {
     apiTimeoutMs: netConfig.apiTimeoutMs,
     deadlineGraceMs: netConfig.deadlineGraceMs,
   });
+  const readerView = !isNative() && isExtension() && supportsReaderTabs();
   return {
     net,
     storage,
     authFlow: selectAuthFlow(),
-    opener: selectOpener(),
+    opener: selectOpener(net, storage, readerView),
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
     embeds: selectEmbedSupport(),
     files: isNative() ? new UnsupportedFileTransfer() : new BrowserFileTransfer(),
     backgroundRefresh: hasBackgroundRefresh(),
+    readerView,
+    locationConsent: selectLocationConsent(!isNative() && isExtension()),
   };
 }
 
@@ -113,9 +124,13 @@ function hasBackgroundRefresh(): boolean {
   return permissions.includes("alarms");
 }
 
-function selectOpener(): Opener {
-  // Android: a Custom Tab over the app. Everywhere else: a new browser tab.
-  return isNative() ? new CapacitorBrowserOpener() : new WebOpener();
+function selectOpener(net: NetFacade, storage: StorageFacade, readerView: boolean): Opener {
+  // Android: a Custom Tab over the app. Everywhere else: a new browser tab —
+  // in Firefox on a computer with articles in the reader view, if wanted.
+  if (isNative()) return new CapacitorBrowserOpener();
+  if (!readerView) return new WebOpener();
+  const prefs = new StartPagePrefs(storage);
+  return new ReaderOpener({ tabs: webext().tabs, net, enabled: () => prefs.readerView() });
 }
 
 function selectEmbedSupport(): EmbedSupport {

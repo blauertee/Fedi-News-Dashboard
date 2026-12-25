@@ -104,7 +104,7 @@ const instanceRoute = async (req) => {
   const u = new URL(req.url);
   if (u.host === HOSTILE) return { status: 200, headers: { "Content-Type": "text/html" }, body: HOSTILE_PAGE };
   if (u.host === SLOW) {
-    if (u.pathname !== "/last.png") return { status: 200, headers: { "Content-Type": "text/html" }, body: SLOW_PAGE };
+    if (!["/last.png", "/clip.mp4"].includes(u.pathname)) return { status: 200, headers: { "Content-Type": "text/html" }, body: SLOW_PAGE };
     await sleep(SLOW_MS);
     return { status: 404, body: "" };
   }
@@ -596,6 +596,9 @@ const scenarios = {
             offer: [...bar.querySelectorAll("p, button")].filter((e) => e.offsetParent).map((e) => e.textContent).join(" "),
             // What a click in the lower part of the stage reaches.
             hit: document.elementFromPoint(x, y)?.localName, bar: bar.offsetHeight / stage.offsetHeight,
+            title: root.querySelector(".video-dialog__title").textContent,
+            queue: root.querySelector(".video-dialog__queue").hidden ? null : root.querySelector(".video-dialog__queue").dataset.phase,
+            next: root.querySelector(".video-dialog__next.btn--primary:not([hidden])") !== null,
           };
         };
         window.__late.open(${JSON.stringify(slow)});
@@ -616,6 +619,19 @@ const scenarios = {
       check("a player that fails after the timeout: the message, and nothing behind it", refused.state === "failed" && refused.media === 0 && refused.offer.startsWith(V.failedTitle), JSON.stringify(refused));
       await sleep(400);
       check("…for good", (await lateState()).media === 0);
+
+      // "Watch all" over a file that takes long and then turns out to be gone.
+      const file = { ...rest[1], canonicalUrl: `https://${SLOW}/clip`, title: "Slow clip", video: { kind: "file", src: `https://${SLOW}/clip.mp4`, poster: null, width: 0, height: 0, durationSec: 0, provider: "", rule: "file" } };
+      await s.ev(`window.__late.close(); window.__ready = true; window.__late.openQueue(${JSON.stringify([file, { ...slow, title: "After it" }])})`);
+      const stuck = await until(lateState, (x) => x.state === "slow", 2000);
+      check("queue: a clip that loads slowly offers its site and the next video", stuck.title === "Slow clip" && stuck.queue === "playing" && stuck.next && stuck.offer.startsWith(V.slowTitle), JSON.stringify(stuck));
+      const gone = await until(lateState, (x) => x.state === "failed", SLOW_MS + 4000);
+      await sleep(config.ui.videoPlayer.queueGapMs + 500);
+      const waits = await lateState();
+      check("queue: …then fails: it says so and waits for the click", gone.state === "failed" && waits.title === "Slow clip" && waits.queue === "playing" && waits.next, JSON.stringify(waits));
+      await s.ev("document.querySelector('#late .video-dialog__next').click()");
+      const after = await until(lateState, (x) => x.media === 1, 4000);
+      check("queue: 'Next video' goes on", after.title === "After it" && after.media === 1, JSON.stringify(after));
       const native = await s.ev(`(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const root = document.querySelector("#late");

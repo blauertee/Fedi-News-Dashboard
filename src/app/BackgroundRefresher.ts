@@ -26,6 +26,7 @@ import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NetFacade } from "../platform/net/NetFacade.js";
 import { toAppError, retryAtOf } from "../platform/net/NetErrors.js";
+import { createStartPageServices } from "../startpage/services.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -183,6 +184,7 @@ export class BackgroundRefresher {
                 wallCache: new WallCacheStore(platform.storage),
                 channel,
                 stillSignedIn,
+                startPage: createStartPageServices({ ...platform, now: this.now }),
                 now: this.now,
               },
               target,

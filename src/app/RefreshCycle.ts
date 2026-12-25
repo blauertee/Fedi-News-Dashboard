@@ -42,7 +42,26 @@ export interface RefreshCycleDeps {
    * before the wall is saved. A tab needs no such check: a logout reloads it.
    */
   stillSignedIn?: () => Promise<boolean>;
+  /**
+   * The start page's share of the cycle: weather and the daily clip, if switched
+   * on and due (`startpage/services.ts`). Runs alongside the news, never throws,
+   * and is done before the other tabs are told.
+   */
+  startPage?: { refresh(signal?: AbortSignal): Promise<void> };
   now?: () => number;
+}
+
+export interface RefreshCycleOptions {
+  signal?: AbortSignal;
+  onProgress?: (done: number, total: number) => void;
+  /** API requests the two steps may spend; default: a tab's `refresh.statsUpdater.requestBudget`. */
+  requestBudget?: number;
+  /**
+   * Timeline pages `fillPool` may fetch, paid for from `requestBudget` (they
+   * are set aside before the like counts are read). Default: a tab's own
+   * allowance, `refresh.poolBackfill.maxPagesPerRun`, outside the budget.
+   */
+  backfillPages?: number;
 }
 
 export interface RefreshCycleResult {
@@ -76,18 +95,22 @@ export interface RefreshCycleResult {
 export async function runRefreshCycle(
   deps: RefreshCycleDeps,
   wall: RefreshWall,
-  opts: {
-    signal?: AbortSignal;
-    onProgress?: (done: number, total: number) => void;
-    /** API requests the two steps may spend; default: a tab's `refresh.statsUpdater.requestBudget`. */
-    requestBudget?: number;
-    /**
-     * Timeline pages `fillPool` may fetch, paid for from `requestBudget` (they
-     * are set aside before the like counts are read). Default: a tab's own
-     * allowance, `refresh.poolBackfill.maxPagesPerRun`, outside the budget.
-     */
-    backfillPages?: number;
-  } = {},
+  opts: RefreshCycleOptions = {},
+): Promise<RefreshCycleResult> {
+  const startPage = deps.startPage?.refresh(opts.signal) ?? Promise.resolve();
+  try {
+    return await refreshNews(deps, wall, opts, startPage);
+  } finally {
+    // Also when the news failed: the forecast doesn't depend on the instance.
+    await startPage;
+  }
+}
+
+async function refreshNews(
+  deps: RefreshCycleDeps,
+  wall: RefreshWall,
+  opts: RefreshCycleOptions,
+  startPage: Promise<void>,
 ): Promise<RefreshCycleResult> {
   const { signal } = opts;
   const now = deps.now ?? Date.now;
@@ -127,6 +150,7 @@ export async function runRefreshCycle(
   await deps.refresher.commitCursor();
   const at = now();
   await deps.wallCache.saveLastFetch(at);
+  await startPage;
   deps.channel.post({ type: "refreshed", at, newItems, updated });
   const backfilled = await fillPool(deps, wall, {
     startedAt,

@@ -2,20 +2,30 @@ import type { StorageFacade, Versioned } from "../platform/storage/StorageFacade
 import {
   BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
+  DAILY_CLIP,
   FEED_KNOBS,
   FEED_SOURCE,
+  HELPER_NAME,
   PRIMARY_SOURCES,
   PROGRESSIVE_KNOBS,
+  READER_VIEW,
   REGIONAL_OUTLETS,
   SATIRE_SOURCES,
+  SETUP_STATE,
+  SHORTCUTS,
+  SIMPLE_MODE,
   TOPIC_TREE,
   UI_LOCALE,
   WALL_FILTER,
+  WEATHER_PLACE,
 } from "../platform/storage/keys.js";
 import { getConfig } from "../config/Config.js";
 import { AUTO_LOCALE } from "../lang/locale.js";
 import { WALL_FILTERS } from "../ui/wallLogic.js";
 import { isOutletIdList } from "./OutletListStore.js";
+import { isShortcutList } from "../startpage/shortcuts.js";
+import { isDailyClipId, isHelperName } from "../startpage/StartPagePrefs.js";
+import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { APP_VERSION } from "./version.js";
 import { createLogger } from "../util/log.js";
 import { MAX_TIMER_MS } from "../util/timer.js";
@@ -117,16 +127,23 @@ function transferRules(): Map<string, TransferRule> {
     [PRIMARY_SOURCES.key, { rev: PRIMARY_SOURCES.rev, part: "settings", valid: isOutletIdList }],
     [REGIONAL_OUTLETS.key, { rev: REGIONAL_OUTLETS.rev, part: "settings", valid: isOutletIdList }],
     [SATIRE_SOURCES.key, { rev: SATIRE_SOURCES.rev, part: "settings", valid: isOutletIdList }],
+    [SHORTCUTS.key, { rev: SHORTCUTS.rev, part: "settings", valid: isShortcutList }],
+    [WEATHER_PLACE.key, { rev: WEATHER_PLACE.rev, part: "settings", valid: isWeatherPlace }],
+    [DAILY_CLIP.key, { rev: DAILY_CLIP.rev, part: "settings", valid: isDailyClipId }],
+    [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
+    [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
+    [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
     [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
   ]);
 }
 
 /**
- * PROFILE keys that belong to the signed-in account rather than to the person:
- * never exported, and kept as they are when a file is loaded (the file may
- * come from another account, where e.g. a list id means nothing).
+ * PROFILE keys that belong to the signed-in account (or this device's setup)
+ * rather than to the person: never exported, and kept as they are when a file
+ * is loaded (the file may come from another account, where e.g. a list id means
+ * nothing).
  */
-export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key];
+export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key];
 
 /** Every PROFILE key this build knows (portable + account-bound), for the registry test. */
 export function knownProfileKeys(): string[] {
