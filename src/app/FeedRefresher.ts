@@ -30,10 +30,9 @@ const log = createLogger("refresh");
 /**
  * Builds and runs the pipeline. Deliberately **DOM-free**: it produces and ranks
  * `NewsItem`s and nothing more, so the same unit can drive both the dev-page
- * refresh loop and a future browser-extension background service worker (which
- * has no DOM — it would call `refresh()` on a `chrome.alarms` tick and write the
- * result to the wall cache for the popup to paint). The view layer (Dashboard)
- * consumes what this returns.
+ * refresh loop and the Firefox extension's background refresh (an `alarms` tick
+ * running `runRefreshCycle` on a `HeadlessWall`, writing the wall cache for the
+ * next new tab to paint). The view layer (Dashboard) consumes what this returns.
  *
  * Around each run it keeps two small pieces of CACHE state:
  *

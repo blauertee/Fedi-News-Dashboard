@@ -13,6 +13,9 @@ const FEED_SOURCE_KEY = "feedSource";
 const FEED_REV = 1;
 const PROGRESSIVE_REV = 1;
 const FEED_SOURCE_REV = 1;
+/** "Keep news up to date in the background" (extension background refresh). */
+const BACKGROUND_KEY = "backgroundRefresh";
+const BACKGROUND_REV = 1;
 
 /**
  * Loads and persists user-editable settings in the portable PROFILE tier,
@@ -23,6 +26,7 @@ export class SettingsStore {
   private feed: FeedKnobs = defaultFeedKnobs();
   private progressive: ProgressiveKnobs = defaultProgressiveKnobs();
   private source: FeedSource = { kind: "home" };
+  private background = true;
 
   constructor(private readonly storage: StorageFacade) {}
 
@@ -34,6 +38,8 @@ export class SettingsStore {
     if (prog) this.progressive = { ...defaultProgressiveKnobs(), ...prog };
     const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY, FEED_SOURCE_REV);
     if (source && (source.kind === "home" || source.kind === "list")) this.source = source;
+    const background = await this.storage.get<boolean>("PROFILE", BACKGROUND_KEY, BACKGROUND_REV);
+    if (typeof background === "boolean") this.background = background;
     log.debug("settings loaded", {
       feed: this.feed,
       progressive: this.progressive,
@@ -52,6 +58,17 @@ export class SettingsStore {
   /** The chosen feed source — the home timeline or a specific list. */
   get feedSource(): FeedSource {
     return this.source;
+  }
+
+  /** Whether the extension background may refresh the wall (default on). */
+  get backgroundRefresh(): boolean {
+    return this.background;
+  }
+
+  async setBackgroundRefresh(enabled: boolean): Promise<void> {
+    this.background = enabled;
+    await this.storage.set("PROFILE", BACKGROUND_KEY, enabled, BACKGROUND_REV);
+    log.info("background refresh saved", { enabled });
   }
 
   /** Persist the feed source; takes effect on the next dashboard load. */

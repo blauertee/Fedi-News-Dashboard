@@ -69,9 +69,16 @@ const bundle = async (entry, outfile, kind) => {
 await rm(outDir, { recursive: true, force: true });
 await mkdir(join(outDir, "lang"), { recursive: true });
 
-// Code: the dashboard page bundle, the background worker, and the stylesheet.
+// Code: the dashboard page bundle, the background, and the stylesheet. Firefox's
+// background is an event page with a DOM and runs the background refresh;
+// Chrome's is a service worker without DOMParser and doesn't (see the header of
+// src/ext/background.ts).
 await bundle("src/main.ts", "dashboard.js", "js");
-await bundle("src/ext/background.ts", "background.js", "js");
+await bundle(
+  target === "firefox" ? "src/ext/background-firefox.ts" : "src/ext/background.ts",
+  "background.js",
+  "js",
+);
 await bundle("public/styles/main.css", "dashboard.css", "css");
 
 // Page shell, and the icon (toolbar, add-ons list, tab favicon).
@@ -93,12 +100,16 @@ await cp(join(root, "public/ext/_locales"), join(outDir, "_locales"), { recursiv
 
 // Manifest: base deep-merged with the per-browser overrides (so e.g. Firefox's
 // `action.default_area` joins the base `action` instead of replacing it; arrays
-// are replaced, not concatenated); version from package.json — the one place a
-// release bumps it.
+// are replaced, not concatenated — except `permissions`, which the overrides
+// only add to, e.g. Firefox's `alarms` + `idle` for the background refresh);
+// version from package.json — the one place a release bumps it.
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const deepMerge = (a, b) => {
   const out = { ...a };
-  for (const [k, v] of Object.entries(b)) out[k] = isObject(v) && isObject(a[k]) ? deepMerge(a[k], v) : v;
+  for (const [k, v] of Object.entries(b)) {
+    if (k === "permissions" && Array.isArray(v) && Array.isArray(a[k])) out[k] = [...new Set([...a[k], ...v])];
+    else out[k] = isObject(v) && isObject(a[k]) ? deepMerge(a[k], v) : v;
+  }
   return out;
 };
 const base = JSON.parse(await readFile(join(root, "public/ext/manifest.base.json"), "utf8"));

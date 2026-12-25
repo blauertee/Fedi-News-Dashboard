@@ -38,6 +38,26 @@ export interface WebExt {
     getURL(path: string): string;
     /** `reason` is "install", "update", "browser_update", … */
     onInstalled?: WebExtEvent<[details: { reason: string; temporary?: boolean }]>;
+    /** A browser profile with the extension installed started. */
+    onStartup?: WebExtEvent<[]>;
+    getManifest?(): { permissions?: string[] };
+    /** A cheap no-op API call (the background's keep-alive). */
+    getPlatformInfo?(): Promise<unknown>;
+  };
+  /** Present only when the manifest asks for `alarms` (the Firefox build). */
+  alarms?: {
+    create(
+      name: string,
+      info: { when?: number; delayInMinutes?: number; periodInMinutes?: number },
+    ): void | Promise<void>;
+    get(name: string): Promise<{ name: string; scheduledTime: number } | undefined>;
+    onAlarm: WebExtEvent<[alarm: { name: string; scheduledTime: number }]>;
+  };
+  /** Present only when the manifest asks for `idle` (not on Firefox for Android). */
+  idle?: {
+    queryState(detectionIntervalInSeconds: number): Promise<"active" | "idle" | "locked">;
+    setDetectionInterval(seconds: number): void;
+    onStateChanged: WebExtEvent<[state: "active" | "idle" | "locked"]>;
   };
   /**
    * Optional-permission control. Host permissions are granted at install but

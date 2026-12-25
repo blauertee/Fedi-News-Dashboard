@@ -321,6 +321,43 @@ export interface AppConfig {
       /** Upper bound on remembered posts (oldest dropped first). */
       maxEntries: number;
     };
+    /**
+     * app/BackgroundRefresher.ts (+ app/BackgroundPolicy.ts) — the extension
+     * background's alarm-driven refresh, so a new tab finds a fresh wall
+     * without a dashboard tab having been open (Firefox build only; see
+     * ext/background-firefox.ts).
+     */
+    background: {
+      /**
+       * Never refresh from the background more often than this, whatever the
+       * (open-tab) refresh interval setting says — the background runs all day.
+       */
+      minIntervalMs: number;
+      /**
+       * Period of the fallback alarm (minutes). The alarm is normally set for
+       * the exact due time; this repeat only covers a lost re-arm.
+       */
+      alarmPeriodMinutes: number;
+      /** Never arm the alarm sooner than this from now (browsers clamp short alarms). */
+      minAlarmDelayMs: number;
+      /** Warm-up check this long after the browser starts (minutes). */
+      startupDelayMinutes: number;
+      /**
+       * The user counts as away after this long without input (seconds;
+       * `idle.queryState`). Away or screen locked: no background refresh.
+       */
+      idleThresholdSeconds: number;
+      /**
+       * While a run is in flight, make a no-op extension API call this often:
+       * an idle Firefox event page is suspended after ~30 s, and only extension
+       * API calls and events reset that timer (fetches don't).
+       */
+      keepAliveMs: number;
+      /** First back-off after a failed background run (doubles per failure). */
+      retryBaseMs: number;
+      /** Upper bound of that back-off. */
+      retryMaxMs: number;
+    };
   };
 }
 
@@ -521,6 +558,16 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxAttempts: 3,
       maxAgeMs: 30 * 60 * 1000,
       maxEntries: 200,
+    },
+    background: {
+      minIntervalMs: 10 * 60 * 1000,
+      alarmPeriodMinutes: 30,
+      minAlarmDelayMs: 60 * 1000,
+      startupDelayMinutes: 2,
+      idleThresholdSeconds: 15 * 60,
+      keepAliveMs: 20 * 1000,
+      retryBaseMs: 5 * 60 * 1000,
+      retryMaxMs: 60 * 60 * 1000,
     },
   },
 };

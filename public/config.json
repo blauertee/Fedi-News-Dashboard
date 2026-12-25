@@ -192,6 +192,16 @@
       "maxAttempts": 3,
       "maxAgeMs": 1800000,
       "maxEntries": 200
+    },
+    "background": {
+      "minIntervalMs": 600000,
+      "alarmPeriodMinutes": 30,
+      "minAlarmDelayMs": 60000,
+      "startupDelayMinutes": 2,
+      "idleThresholdSeconds": 900,
+      "keepAliveMs": 20000,
+      "retryBaseMs": 300000,
+      "retryMaxMs": 3600000
     }
   }
 }

@@ -1,6 +1,6 @@
 /**
  * Fire-and-forget messaging between same-origin contexts (dashboard tabs, and
- * later the extension background). Backed by `BroadcastChannel`; where that is
+ * the Firefox extension background). Backed by `BroadcastChannel`; where that is
  * missing the channel is a no-op and receivers fall back to re-reading the
  * shared wall cache (see `App.syncFromCache`). A sender never receives its own
  * messages.

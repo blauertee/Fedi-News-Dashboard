@@ -43,7 +43,7 @@ export interface SchedulerDeps {
   locks: LockRunner;
   /**
    * The persisted time of the last *successful* refresh (shared by every tab
-   * and, later, the extension background). The task is expected to write it on
+   * and the Firefox extension background). The task is expected to write it on
    * success; the scheduler only reads it.
    */
   lastRefreshAt: () => Promise<number | null>;
@@ -65,7 +65,7 @@ export interface SchedulerDeps {
  *  - Hidden tabs don't refresh (don't burn data in the background); they catch
  *    up on becoming visible if a refresh is due.
  *  - The task runs under the cross-tab `REFRESH_LOCK` (Web Locks) taken with
- *    `ifAvailable`: if another tab — or a future extension background refresher
+ *    `ifAvailable`: if another tab — or the Firefox extension's background refresher
  *    taking the same lock — is already refreshing, this tab skips the tick
  *    (picking the result up from the holder's broadcast / the wall cache) and
  *    re-checks after `refresh.scheduler.retryMs` — by then the holder has
