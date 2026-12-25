@@ -35,6 +35,11 @@ export class WallFilterControl {
     this.render();
   }
 
+  /** The filter in effect. */
+  get value(): WallFilter {
+    return this.current;
+  }
+
   /** Reflect a change made elsewhere (e.g. the empty state's "Show everything"). */
   set(filter: WallFilter): void {
     this.current = filter;

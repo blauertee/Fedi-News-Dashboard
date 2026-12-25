@@ -24,6 +24,7 @@ import { OAuthClient, type Session } from "../auth/OAuthClient.js";
 import { TopicStore } from "../topics/TopicStore.js";
 import { withDeadline } from "../platform/sync/Deadline.js";
 import { toAppError, retryAtOf } from "../platform/net/NetErrors.js";
+import { createStartPageServices } from "../startpage/services.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -176,6 +177,7 @@ export class BackgroundRefresher {
                 wallCache: this.wallCache,
                 channel,
                 stillSignedIn,
+                startPage: createStartPageServices({ ...platform, now: this.now }),
                 now: this.now,
               },
               target,

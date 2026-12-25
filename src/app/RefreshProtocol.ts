@@ -39,6 +39,8 @@ export type WallMessage =
     }
   /** "Load older" results (already saved to the wall cache); receivers add them to their reserve. */
   | { type: "older"; items: NewsItem[] }
+  /** The start page's shortcuts, weather or daily clip changed (already stored); receivers show them anew. */
+  | { type: "startPage" }
   /** The user dismissed a story (already remembered in `DismissedStore`); receivers drop it too. */
   | { type: "dismissed"; url: string }
   /**
