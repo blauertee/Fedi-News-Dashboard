@@ -2,12 +2,11 @@ import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
 import { topicLabel } from "./TagNormalizer.js";
+import { TOPIC_TREE } from "../platform/storage/keys.js";
 
-const TREE_KEY = "topics:tree";
-/** Bump when the TopicTree/TopicNode shape changes (see AGENTS.md). Rev 3:
- *  `interest` is now a signed −1..1 affinity (neutral 0), replacing the 0..1
- *  scale — stale data resets to neutral rather than mis-reading as disliked. */
-const TREE_REVISION = 3;
+/** Key + revision live in the shared registry (`platform/storage/keys.ts`);
+ *  bump the revision there when the TopicTree/TopicNode shape changes. */
+const { key: TREE_KEY, rev: TREE_REVISION } = TOPIC_TREE;
 
 /**
  * The persistent backend for the topic tree and each topic's affinity + lock
