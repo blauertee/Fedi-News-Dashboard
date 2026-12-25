@@ -113,10 +113,11 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
  * `{ url, method, headers }` and returns `{ status, body, headers }` to fulfil
  * the request (body: string or JSON-able), or null to let it through. Call
  * before navigating. Returns the log of routed requests (`{ url, status }`).
+ * An attached iframe is covered once `Fetch.enable` was sent to its session.
  */
 export async function stubNetwork({ send, on }, route) {
   const routed = [];
-  on("Fetch.requestPaused", async ({ requestId, request }) => {
+  on("Fetch.requestPaused", async ({ requestId, request }, sid) => {
     let answer = null;
     try {
       answer = await route(request);
@@ -124,7 +125,7 @@ export async function stubNetwork({ send, on }, route) {
       answer = { status: 500, body: String(err) };
     }
     if (!answer) {
-      await send("Fetch.continueRequest", { requestId });
+      await send("Fetch.continueRequest", { requestId }, sid);
       return;
     }
     const body = typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body ?? "");
@@ -135,7 +136,7 @@ export async function stubNetwork({ send, on }, route) {
       responseCode: answer.status,
       responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value: String(value) })),
       body: Buffer.from(body).toString("base64"),
-    });
+    }, sid);
   });
   await send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
   return routed;

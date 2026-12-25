@@ -266,7 +266,11 @@ export interface Strings {
     openOnSite: string;
     viewPost: string;
     next: string;
-    /** Shown over the player when it couldn't load. */
+    /** Shown above the player when it takes long to load (it goes on loading). */
+    slowTitle: string;
+    /** `{site}` */
+    slowText: string;
+    /** Shown instead of the player when it couldn't load. */
     failedTitle: string;
     /** `{site}` */
     failedText: string;

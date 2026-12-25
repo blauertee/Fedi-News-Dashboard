@@ -188,6 +188,8 @@
     "openOnSite": "Auf {site} ansehen",
     "viewPost": "Beitrag öffnen",
     "next": "Nächstes Video",
+    "slowTitle": "Das Video lädt noch …",
+    "slowText": "Sie können warten oder es auf {site} ansehen.",
     "failedTitle": "Dieses Video kann hier nicht abgespielt werden",
     "failedText": "Sie können es stattdessen auf {site} ansehen."
   },

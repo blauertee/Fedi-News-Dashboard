@@ -20,7 +20,7 @@
  *   hostile    dev page: a site that only claims to be PeerTube, played — it
  *              can't leave the page, open pop-ups, prompt or get a device, and
  *              its own history entries don't break Back; the ways a mouse must
- *              not close the player; a player that gets ready too late
+ *              not close the player; a player that is slow, or gets ready late
  *   play       [network] dev page: every provider in the seeded wall loads in
  *              the player; YouTube reaches playback (no "Error 153"); the
  *              mp4s play (currentTime advances)
@@ -94,10 +94,20 @@ const HOSTILE_PAGE = `<!doctype html><title>hostile</title><script>
   navigator.mediaDevices.getUserMedia({ audio: true }).then(() => report("microphone", "allowed"), (e) => report("microphone", e.name));
 </script><body style="margin:0;height:100vh;background:#a00">`;
 
+/** One that is usable long before it has finished loading. */
+const SLOW = "slow.example";
+const SLOW_PAGE = `<!doctype html><title>slow</title><body style="margin:0;height:100vh;background:#060"><img src="https://${SLOW}/last.png">`;
+const SLOW_MS = 4000;
+
 /** A fake instance: verify_credentials / lists / an empty timeline. */
-const instanceRoute = (req) => {
+const instanceRoute = async (req) => {
   const u = new URL(req.url);
   if (u.host === HOSTILE) return { status: 200, headers: { "Content-Type": "text/html" }, body: HOSTILE_PAGE };
+  if (u.host === SLOW) {
+    if (u.pathname !== "/last.png") return { status: 200, headers: { "Content-Type": "text/html" }, body: SLOW_PAGE };
+    await sleep(SLOW_MS);
+    return { status: 404, body: "" };
+  }
   if (u.host !== INSTANCE) return null;
   if (u.pathname.endsWith("/verify_credentials")) return { status: 200, body: { id: "1", acct: "me", display_name: "", url: "", followers_count: 0 } };
   if (u.pathname.includes("/timelines/")) return { status: 200, body: [] };
@@ -151,6 +161,7 @@ async function session(name, { width = 1280, height = 900, locale = "en-US", ext
     frames.set(p.sessionId, p.targetInfo.url);
     await send("Emulation.setUserAgentOverride", ua, p.sessionId);
     await send("Network.enable", {}, p.sessionId);
+    if (!ext) await send("Fetch.enable", { patterns: [{ urlPattern: `https://${SLOW}/*` }] }, p.sessionId);
     await send("Runtime.runIfWaitingForDebugger", {}, p.sessionId);
   });
   on("Target.detachedFromTarget", (p) => frames.delete(p.sessionId));
@@ -560,38 +571,66 @@ const scenarios = {
       await sleep(500);
       check("closed", !(await open()) && (await s.ev(Q.anyMedia)) === 0);
 
-      // A target whose preparation outlasts the timeout, or a dialog the browser closes itself.
-      const late = await s.ev(`(async () => {
+      // A player that takes longer than the timeout: the site is offered, the
+      // player stays. Then one that fails after it, and a dialog the browser closes itself.
+      const slow = { ...rest[0], ...evil, canonicalUrl: `https://${SLOW}/w/abcdefgh`, outletDomain: SLOW, video: { ...evil.video, src: evil.video.src.replace(HOSTILE, SLOW) } };
+      await s.ev(`(async () => {
         const { VideoPlayerDialog } = await import("./dist/ui/VideoPlayerDialog.js");
         const { getConfig } = await import("./dist/config/Config.js");
-        const cfg = getConfig().ui.videoPlayer;
-        const normal = cfg.loadTimeoutMs;
-        cfg.loadTimeoutMs = 100;
+        getConfig().ui.videoPlayer.loadTimeoutMs = 300;
         const root = document.createElement("div");
+        root.id = "late";
         document.body.append(root);
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const player = new VideoPlayerDialog(root, {
-          embeds: { canEmbed: () => true, prepare: () => wait(500).then(() => true), release: async () => {} },
+        window.__ready = true;
+        window.__late = new VideoPlayerDialog(root, {
+          embeds: { canEmbed: () => true, prepare: () => new Promise((r) => setTimeout(() => r(window.__ready), 1000)), release: async () => {} },
           onOpenExternal() {}, onOpen() {},
         });
-        player.open(${JSON.stringify({ ...rest[0], ...evil })});
-        await wait(900);
-        const out = { state: root.querySelector(".video-dialog__stage").dataset.state, media: root.querySelectorAll("iframe, video").length };
-        cfg.loadTimeoutMs = normal;
-        player.close();
+        window.__lateState = () => {
+          const stage = root.querySelector(".video-dialog__stage");
+          const bar = stage.querySelector(".video-dialog__status");
+          const r = stage.getBoundingClientRect();
+          const [x, y] = [r.left + r.width / 2, r.bottom - r.height * 0.25];
+          return {
+            state: stage.dataset.state, media: stage.querySelectorAll("iframe, video").length,
+            offer: [...bar.querySelectorAll("p, button")].filter((e) => e.offsetParent).map((e) => e.textContent).join(" "),
+            // What a click in the lower part of the stage reaches.
+            hit: document.elementFromPoint(x, y)?.localName, bar: bar.offsetHeight / stage.offsetHeight,
+          };
+        };
+        window.__late.open(${JSON.stringify(slow)});
+      })()`);
+      const lateState = () => s.ev("window.__lateState()");
+      const V = lang("en-US").video;
+      const offer = [V.slowTitle, V.slowText, V.openOnSite].join(" ").replaceAll("{site}", evil.video.provider);
+      const waiting = await until(lateState, (x) => x.state === "slow", 900);
+      check("not ready in time: offers the site prominently", waiting.state === "slow" && waiting.media === 0 && waiting.offer === offer, JSON.stringify(waiting));
+      const shown = await until(lateState, (x) => x.media === 1, 3000);
+      check("…and still starts the player, in view and in reach under the offer", shown.state === "slow" && shown.media === 1 && shown.hit === "iframe" && shown.offer === offer, JSON.stringify(shown));
+      await sleep(500);
+      await s.shot("slow");
+      const ready = await until(lateState, (x) => x.state === "playing", SLOW_MS + 5000);
+      check("…once it is ready the offer goes and the player stays", ready.state === "playing" && ready.media === 1 && ready.offer === "" && ready.hit === "iframe", JSON.stringify(ready));
+      await s.ev(`window.__late.close(); window.__ready = false; window.__late.open(${JSON.stringify(slow)})`);
+      const refused = await until(lateState, (x) => x.state === "failed", 4000);
+      check("a player that fails after the timeout: the message, and nothing behind it", refused.state === "failed" && refused.media === 0 && refused.offer.startsWith(V.failedTitle), JSON.stringify(refused));
+      await sleep(400);
+      check("…for good", (await lateState()).media === 0);
+      const native = await s.ev(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const root = document.querySelector("#late");
+        window.__late.close();
         await wait(300);
-        player.open(${JSON.stringify({ ...rest[3] })});
+        window.__late.open(${JSON.stringify({ ...rest[3] })});
         await wait(200);
-        out.playing = root.querySelectorAll("video").length;
+        const playing = root.querySelectorAll("video").length;
         root.querySelector("dialog").close();
         await wait(300);
-        out.afterNativeClose = root.querySelectorAll("video").length;
-        out.state2 = history.state;
+        const after = root.querySelectorAll("video").length;
         root.remove();
-        return out;
+        return { playing, after, history: history.state };
       })()`);
-      check("a player ready only after the timeout doesn't start behind the message", late.state === "failed" && late.media === 0, JSON.stringify(late));
-      check("a dialog the browser closes itself is torn down too", late.playing === 1 && late.afterNativeClose === 0 && late.state2 === null, JSON.stringify(late));
+      check("a dialog the browser closes itself is torn down too", native.playing === 1 && native.after === 0 && native.history === null, JSON.stringify(native));
     } finally {
       s.close();
     }

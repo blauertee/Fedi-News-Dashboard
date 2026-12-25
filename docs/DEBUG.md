@@ -257,7 +257,7 @@ node --experimental-websocket scripts/dev/verify-bg-firefox.mjs --firefox ~/fire
   state, no video-host request before play), `hostile` (a site that only claims
   to be PeerTube, framed: no top navigation, pop-up, dialog or microphone, and
   its history entries don't break Back; drags and double clicks don't close the
-  player; late preparation, native close), `play` (every provider reaches
+  player; slow preparation, a slow or refused player, native close), `play` (every provider reaches
   playback on the dev page; its Referer is the page origin only) and
   `extension` (the Chrome build: the Referer rule, every provider, teardown).
   `--offline` skips the network parts. Headless Chrome announces itself as

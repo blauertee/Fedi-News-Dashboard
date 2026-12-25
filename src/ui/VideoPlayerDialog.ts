@@ -41,8 +41,11 @@ export interface VideoPlayerOptions {
  *   and `referrerpolicy`. A player that needs a Referer first gets the target's
  *   preparation (`EmbedSupport.prepare` — the extension's tab-scoped rule).
  * - **Never a dead black box.** A spinner over the poster until the player has
- *   loaded; an error or no load within `ui.videoPlayer.loadTimeoutMs` turns it
- *   into "can't be played here" with a button to the site. Because a
+ *   loaded. No load within `ui.videoPlayer.loadTimeoutMs` puts a bar with a
+ *   button to the site above it, but the player goes on loading, in view and
+ *   usable, and the bar goes once it is ready: on a weak computer it may just
+ *   be slow. An error removes the player and says it "can't be played here",
+ *   with the same button — nothing ever plays behind that message. Because a
  *   cross-origin frame can't report a refused embed (X-Frame-Options) or a
  *   player-side error, "Video not playing? Watch on …" stays visible under
  *   every video.
@@ -376,8 +379,8 @@ export class VideoPlayerDialog {
   private armTimeout(session: number): void {
     this.timer = setTimeout(() => {
       if (session === this.session && this.stage.dataset["state"] === "loading") {
-        log.info("player did not load in time", { url: this.item?.canonicalUrl });
-        this.fail();
+        log.info("player is taking long", { url: this.item?.canonicalUrl });
+        this.offerSite("slow");
       }
     }, getConfig().ui.videoPlayer.loadTimeoutMs);
   }
@@ -400,15 +403,20 @@ export class VideoPlayerDialog {
     this.session++; // a player still being prepared must not start behind the message
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.dropMedia();
+    this.offerSite("failed");
+    void this.opts.embeds.release();
+  }
+
+  /** The way to the site: in a bar while the player is still loading, or instead of it. */
+  private offerSite(state: "slow" | "failed"): void {
     const s = getStrings().video;
     const site = this.siteName();
-    this.dropMedia();
-    this.stage.dataset["state"] = "failed";
-    this.statusTitle.textContent = s.failedTitle;
-    this.statusText.textContent = format(s.failedText, { site });
+    this.stage.dataset["state"] = state;
+    this.statusTitle.textContent = state === "slow" ? s.slowTitle : s.failedTitle;
+    this.statusText.textContent = format(state === "slow" ? s.slowText : s.failedText, { site });
     this.statusAction.textContent = format(s.openOnSite, { site });
     this.statusAction.hidden = false;
-    void this.opts.embeds.release();
   }
 
   private renderInfo(item: NewsItem, video: VideoInfo): void {

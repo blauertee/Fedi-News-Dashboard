@@ -89,7 +89,8 @@
   background: #000;
 }
 
-/* Loading (spinner over the poster) and "can't be played here" (with the way out). */
+/* Loading (spinner over the poster), "still loading" (a bar above the player) and
+   "can't be played here" (instead of it), both with the way out. */
 .video-dialog__status {
   position: absolute;
   inset: 0;
@@ -104,6 +105,7 @@
 }
 
 .video-dialog__stage[data-state="loading"] .video-dialog__status,
+.video-dialog__stage[data-state="slow"] .video-dialog__status,
 .video-dialog__stage[data-state="failed"] .video-dialog__status {
   display: grid;
 }
@@ -112,6 +114,22 @@
   background: rgba(0, 0, 0, 0.85);
 }
 
+/* Only as high as its text: the player beneath stays in view and usable. */
+.video-dialog__stage[data-state="slow"] .video-dialog__status {
+  bottom: auto;
+  gap: 6px;
+  padding: 10px 16px 12px;
+  background: rgba(0, 0, 0, 0.85);
+}
+
+/* On a phone the bar would cover most of the player: the button says it too. */
+@media (max-width: 600px) {
+  .video-dialog__stage[data-state="slow"] .video-dialog__status-text {
+    display: none;
+  }
+}
+
+.video-dialog__stage[data-state="slow"] .video-dialog__spinner,
 .video-dialog__stage[data-state="failed"] .video-dialog__spinner {
   display: none;
 }

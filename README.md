@@ -970,8 +970,10 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   description under it, "View post", "Next video" (the next playable video in
   wall order — never automatically), and an always-visible **"Video not
   playing? Watch on …"** — a cross-origin frame can't report a refused embed or
-  a player-side error. A spinner until the player loads; an error or no load in
-  `ui.videoPlayer.loadTimeoutMs` turns into "can't be played here" with the way
+  a player-side error. A spinner until the player loads; if that takes longer than
+  `ui.videoPlayer.loadTimeoutMs`, a bar above it offers the site while the player
+  goes on loading (it stays visible and usable, and the bar goes when it is ready);
+  an error removes the player and turns into "can't be played here" with the way
   to the site. ✕, Esc, a click on the backdrop and the browser's Back close it;
   focus returns to the tile's ▶; the player is torn down completely (also on
   logout and wall rebuilds). Playing counts as opening the story for interest

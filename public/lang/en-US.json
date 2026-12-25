@@ -188,6 +188,8 @@
     "openOnSite": "Watch on {site}",
     "viewPost": "View post",
     "next": "Next video",
+    "slowTitle": "The video is still loading…",
+    "slowText": "You can wait, or watch it on {site}.",
     "failedTitle": "This video can't be played here",
     "failedText": "You can watch it on {site} instead."
   },

@@ -508,7 +508,7 @@ export interface AppConfig {
     videoPlayer: {
       /**
        * No `load` from the player frame (or no playable data from a file) within
-       * this long: say the video can't be shown here and offer the site instead.
+       * this long: offer the site as well. The player keeps loading.
        */
       loadTimeoutMs: number;
       /** The player iframe's `allow` (permissions policy). */
