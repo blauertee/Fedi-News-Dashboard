@@ -19,6 +19,7 @@ log.settings.minLevel = 6;
 const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 await loadConfig();
 const { clusterStories, sameStory, storyMatcher, why } = await import(`${B}/pipeline/StoryClusterer.js`);
+const { outletRank } = await import(`${B}/pipeline/outletIdentity.js`);
 const { compose, visibleStories } = await import(`${B}/ui/editionLogic.js`);
 
 let passed = 0;
@@ -313,6 +314,21 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   const again = item(...FLOOD, { popularity: 0.3, outletDomain: "best.example", ageH: 2 });
   const [story] = clusterStories([plain, flagged, best, again]);
   check("the lead has a picture and isn't flagged", story.leadUrl === best.canonicalUrl);
+  // The user's main sources ("Leitquellen") come before picture and popularity.
+  const lead = (items, ...main) => clusterStories(items, { leadRank: outletRank(main) });
+  const all = [plain, flagged, best, again];
+  const [preferred] = lead(all, plain.outletDomain);
+  check("a main source leads, even without a picture", preferred.leadUrl === plain.canonicalUrl);
+  check("…and the same articles are in the story", [...urls(preferred)].sort().join() === [...urls(story)].sort().join());
+  check("…the more preferred of two", lead(all, "best.example", plain.outletDomain)[0].leadUrl === best.canonicalUrl);
+  check("…also when the list names its account", lead([{ ...plain, sharers: { 1: { favourites: 0, reblogs: 0, at: 0, acct: "zeitung@news.example" } } }, best], "zeitung@news.example")[0].leadUrl === plain.canonicalUrl);
+  check("…but not with an article for subscribers only", lead(all, flagged.outletDomain)[0].leadUrl === best.canonicalUrl);
+  check("a main source that has nothing on it changes nothing", JSON.stringify(lead(all, "other.example")) === JSON.stringify([story]));
+  check("…in any order of the pool", JSON.stringify(lead(shuffled(all, rng(4)), plain.outletDomain)) === JSON.stringify([preferred]));
+  check("on the page the main source's article is shown", (() => {
+    const { cluster, sameStory: same } = storyMatcher(all, { leadRank: outletRank([plain.outletDomain]) });
+    return visibleStories(compose(all, null, { now: NOW, cluster, sameStory: same })).some((s) => s.leadUrl === plain.canonicalUrl);
+  })());
   check("another article of its outlet comes last", story.memberUrls.length === 3 && story.memberUrls[2] === again.canonicalUrl);
 }
 {

@@ -36,7 +36,7 @@ const newest = Math.max(...all.map(time));
 const pool = all.filter((i) => !hours || newest - time(i) <= Number(hours) * 3_600_000);
 
 const started = performance.now();
-const matcher = storyMatcher(pool, cfg);
+const matcher = storyMatcher(pool, {}, cfg);
 const ms = performance.now() - started;
 
 const byUrl = new Map(pool.map((i) => [i.canonicalUrl, i]));

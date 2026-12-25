@@ -20,7 +20,8 @@ import { debug, isDebugEnabled } from "../util/debug.js";
  * against a pool. `storyMatcher(pool)` weighs them once and answers everything
  * else from there; that is what a caller with a pool should use:
  *
- *   const stories = storyMatcher(pool);
+ *   const main = await primarySources(storage).list();
+ *   const stories = storyMatcher(pool, { leadRank: outletRank(main) });
  *   compose(pool, previous, { now, cluster: stories.cluster, sameStory: stories.sameStory });
  */
 
@@ -68,12 +69,23 @@ export interface StoryMatcher {
   why: (a: NewsItem, b: NewsItem) => Comparison;
 }
 
+/** What a caller may add; none of it changes which items are one story. */
+export interface MatcherOptions {
+  /**
+   * Which outlet's article should stand for a story: the lowest number leads.
+   * For the user's main sources, `outletRank` (pipeline/outletIdentity.ts).
+   * Must depend on nothing but the item. Default: no preference.
+   */
+  leadRank?: (item: NewsItem) => number;
+}
+
 /** Group `items` into stories, the words weighed against the items themselves. */
 export function clusterStories(
   items: readonly NewsItem[],
+  opts: MatcherOptions = {},
   cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
 ): Story[] {
-  return storyMatcher(items, cfg).cluster(items);
+  return storyMatcher(items, opts, cfg).cluster(items);
 }
 
 /**
@@ -85,7 +97,7 @@ export function sameStory(
   b: NewsItem,
   cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
 ): boolean {
-  return storyMatcher([a, b], cfg).sameStory(a, b);
+  return storyMatcher([a, b], {}, cfg).sameStory(a, b);
 }
 
 /** The words and numbers behind `sameStory`; `pool` as for `storyMatcher`. */
@@ -95,7 +107,7 @@ export function why(
   cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
   pool: readonly NewsItem[] = [a, b],
 ): Comparison {
-  return storyMatcher(pool, cfg).why(a, b);
+  return storyMatcher(pool, {}, cfg).why(a, b);
 }
 
 // ---- the matcher ----------------------------------------------------------------
@@ -125,6 +137,7 @@ interface Doc {
 /** Weigh the words of `pool` and find its stories. Everything returned answers from that. */
 export function storyMatcher(
   pool: readonly NewsItem[],
+  { leadRank = () => 0 }: MatcherOptions = {},
   cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
 ): StoryMatcher {
   const { docs, vocabulary } = index(pool, cfg);
@@ -166,7 +179,7 @@ export function storyMatcher(
       const known = stories
         .map((members) => members.filter((d) => wanted.delete(d.item.canonicalUrl)))
         .filter((members) => members.length > 0)
-        .map((members) => toStory(members.map((d) => d.item)));
+        .map((members) => toStory(members.map((d) => d.item), leadRank));
       // Not in the pool, so nothing is known about them: stories of their own.
       return [...known, ...[...wanted].sort(byText).map((leadUrl) => ({ leadUrl, memberUrls: [] }))];
     },
@@ -631,16 +644,18 @@ function storiesOf(docs: readonly Doc[], groups: readonly number[]): Doc[][] {
 
 /**
  * The article that stands for the story, then the others: one per further outlet
- * first (they are what "also at …" names), newest first. The lead is one that
- * can carry a front page — with a picture, and not flagged as opinion, satire or
- * paywalled while another isn't — and of those the most noticed.
+ * first (they are what "also at …" names), newest first. The lead isn't flagged
+ * as opinion, satire or paywalled while another isn't; of those it is the one of
+ * the outlet the reader prefers (`MatcherOptions.leadRank`), then one with a
+ * picture, then the most noticed.
  */
-function toStory(items: readonly NewsItem[]): Story {
+function toStory(items: readonly NewsItem[], leadRank: (item: NewsItem) => number): Story {
   const newest = (a: NewsItem, b: NewsItem): number =>
     byText(b.sourcePostCreatedAt, a.sourcePostCreatedAt) || byText(a.canonicalUrl, b.canonicalUrl);
   const [lead, ...others] = [...items].sort(
     (a, b) =>
       Number(isFlagged(a)) - Number(isFlagged(b)) ||
+      leadRank(a) - leadRank(b) ||
       Number(!a.imageUrl) - Number(!b.imageUrl) ||
       b.popularity - a.popularity ||
       newest(a, b),

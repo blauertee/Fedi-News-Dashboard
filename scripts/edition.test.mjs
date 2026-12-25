@@ -219,11 +219,12 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("importance: popularity is a minority term — all of it is worth less than half a day",
     imp([{ ...base, popularity: 1 }]) - imp([{ ...base, popularity: 0 }]) < imp([base]) / 3 &&
     imp([item(1, { popularity: 1, ageH: 13 })]) < imp([item(1, { popularity: 0, ageH: 1 })]));
-  const post = { ...base, postUrl: "https://ARD.social/@tagesschau/1155" };
+  const post = { ...base, sharers: { 1155: { favourites: 1, reblogs: 0, at: 0, acct: "tagesschau@ard.social" } } };
   check("importance: a primary source by domain or by account",
     imp([base], ctx({ primarySources: new Set(["o1.example"]) })) > imp([base]) &&
     imp([post], ctx({ primarySources: new Set(["tagesschau@ard.social"]) })) > imp([post]) &&
-    imp([{ ...base, postUrl: "https://a.example/users/ndr/statuses/77" }], ctx({ primarySources: new Set(["ndr@a.example"]) })) > imp([base]));
+    imp([{ ...base, outletDomain: "sport.o1.example" }], ctx({ primarySources: new Set(["o1.example"]) })) > imp([base]) &&
+    imp([post], ctx({ primarySources: new Set(["ndr@a.example"]) })) === imp([post]));
   check("importance: a date from the future or none at all is no advantage",
     imp([item(1, { ageH: -5 })]) <= imp([item(1, { ageH: 0 })]) && imp([{ ...base, sourcePostCreatedAt: "?" }]) < imp([base]));
 }

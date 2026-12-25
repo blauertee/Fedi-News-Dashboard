@@ -1,6 +1,6 @@
 import type { NewsItem, SectionId, StoryFlags } from "../domain/models.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
-import { acctKey, parseAcct } from "../mastodon/acct.js";
+import { matchesOutlet, outletIdentity } from "../pipeline/outletIdentity.js";
 import { isItemExpired } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
 import { debug } from "../util/debug.js";
@@ -86,7 +86,7 @@ export interface EditionContext {
   now: number;
   /** Blocked outlets, dismissed stories. (Hidden topics and expiry are checked here anyway.) */
   excluded?: (item: NewsItem) => boolean;
-  /** The user's primary sources ("Leitquellen"): outlet domains and/or `user@server`, lower-case. */
+  /** The user's primary sources ("Leitquellen"): outlet ids (`pipeline/outletIdentity`). */
   primarySources?: ReadonlySet<string>;
   /** Default: `item.section`. */
   sectionOf?: (item: NewsItem) => SectionId | null | undefined;
@@ -317,7 +317,8 @@ export function importance(
   const popularity = Math.max(...members.map((m) => m.popularity));
   const outlets = new Set(members.map((m) => m.outletDomain)).size;
   const sharers = new Set(members.flatMap((m) => Object.keys(m.sharers))).size;
-  const primary = members.some((m) => sourcesOf(m).some((s) => ctx.primarySources?.has(s)));
+  const { primarySources } = ctx;
+  const primary = primarySources !== undefined && members.some((m) => matchesOutlet(outletIdentity(m), primarySources));
   const weight =
     1 +
     briefing.popularityWeight * popularity +
@@ -325,12 +326,6 @@ export function importance(
     briefing.sharerWeight * Math.log1p(sharers) +
     (primary ? lead.primarySourceBonus : 0);
   return weight * decay(ageOf(members, ctx.now), briefing.recencyTauMs);
-}
-
-/** The outlet's domain, and the address of the account whose post brought the story. */
-function sourcesOf(item: NewsItem): string[] {
-  const account = parseAcct((item.postUrl ?? "").replace(/\/(?:statuses\/)?[^/@]+\/?$/, ""));
-  return [item.outletDomain.toLowerCase(), ...(account ? [acctKey(account)] : [])];
 }
 
 /** Age of the newest member; an unreadable date counts as old. */

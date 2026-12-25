@@ -515,9 +515,16 @@ event is on the page once, with the other outlets as `memberUrls` ("also at …"
 Not wired to the app yet; a caller passes both of its answers to `compose`:
 
 ```ts
-const stories = storyMatcher(pool);
-compose(pool, previous, { now, cluster: stories.cluster, sameStory: stories.sameStory });
+const main = await primarySources(storage).list();
+const stories = storyMatcher(pool, { leadRank: outletRank(main) });
+compose(pool, previous, {
+  now, primarySources: new Set(main), cluster: stories.cluster, sameStory: stories.sameStory,
+});
 ```
+
+`leadRank` decides which article stands for a story: one from the user's main
+sources before one with a picture or many likes (never one for subscribers only while
+another isn't). It doesn't change what is grouped.
 
 A wrong merge is much worse than a missed one: it hides a story — and with a read
 article in it, unread news. So it compares words only, and needs many reasons to say

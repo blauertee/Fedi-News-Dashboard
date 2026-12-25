@@ -53,11 +53,22 @@ export function matchesOutlet(outlet: OutletIdentity, ids: { has(id: string): bo
 
 /** The id that matched — accounts first, then the most specific domain — or null. */
 export function matchedOutletId(outlet: OutletIdentity, ids: { has(id: string): boolean }): string | null {
-  for (const acct of outlet.accounts) if (ids.has(acct)) return acct;
+  return idsOf(outlet).find((id) => ids.has(id)) ?? null;
+}
+
+/**
+ * How far up a list of outlets, most preferred first, an item's outlet stands:
+ * 0 for the first, the list's length for one that isn't on it. For the user's
+ * main sources (`primarySources(storage).list()` in app/OutletListStore).
+ */
+export function outletRank(list: readonly string[]): (item: Pick<NewsItem, "outletDomain" | "sharers">) => number {
+  const places = new Map(list.map((id, i) => [id, i]));
+  return (item) => Math.min(list.length, ...idsOf(outletIdentity(item)).map((id) => places.get(id) ?? list.length));
+}
+
+/** Every id a list may name an outlet by: its accounts, its domain and that domain's parents. */
+function idsOf(outlet: OutletIdentity): string[] {
   const labels = outlet.domain.split(".");
-  for (let i = 0; i <= labels.length - 2; i++) {
-    const domain = labels.slice(i).join(".");
-    if (ids.has(domain)) return domain;
-  }
-  return null;
+  const domains = labels.slice(0, -1).map((_, i) => labels.slice(i).join("."));
+  return [...outlet.accounts, ...domains];
 }
