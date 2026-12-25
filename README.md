@@ -106,6 +106,23 @@ There is no global "Fediverse login" — auth is per **instance**:
    `read:follows`).
 5. Persist token + instance + client creds (see [Client-side storage](#client-side-storage)).
 
+**When it goes wrong, say so plainly.** Failures at the net / auth / API boundary
+are typed `AppError`s with a `kind` (`auth`, `signIn`, `network`, `timeout`,
+`server`, `rateLimited`, `notFound`, `rejected`, `unknown` —
+[`NetErrors.ts`](src/platform/net/NetErrors.ts)), and the UI maps kinds to friendly
+text plus the one action that helps ([`statusText.ts`](src/ui/statusText.ts)) —
+never a raw `Error.message`. A token exchange that fails after the redirect shows
+why on the login screen instead of landing there silently; a token the server
+rejects (401/403) turns into a **"Sign in again"** action that re-runs OAuth for the
+same instance.
+
+**Logout asks what to keep.** The logout dialog offers *"Keep my interests, hidden
+websites and settings on this device"*, ticked by default (the same person signs
+back in): the session and cache are wiped, the learned profile stays — except the
+feed-source list choice, which belongs to the account. Unticked (someone else will
+use the device), the profile is wiped too. Every other open tab reloads to the
+login screen.
+
 **Feed source — home timeline or a list.** By default the app reads the user's
 home timeline (`/api/v1/timelines/home`); alternatively it can revolve around a
 specific Mastodon **list** (`/api/v1/timelines/list/:id`), so the dashboard covers
@@ -277,6 +294,12 @@ shadow `fetch` underneath the facade instead of plugging into it.
 - **Auth injection** — a thin `api()` helper reads the `Bearer` token from the
   [storage facade](#client-side-storage) and attaches it, so the token is touched in
   exactly one place.
+- **Timeouts, always.** Instance calls (`api()`, `request()`) get
+  `net.apiTimeoutMs` (15 s) unless they set their own, and every request with a
+  timeout also races a hard deadline (`+ net.deadlineGraceMs`) — a backend that
+  ignores its timeout is abandoned and its pool slot freed. A hung call can no
+  longer stall the refresh-lock holder and with it every other tab. No answer at
+  all surfaces as a typed `NetworkError` (`network` / `timeout`).
 - **Defaults & cache** — the Wikidata `User-Agent`, default timeouts, and the
   `domain → handle | none` negative-TTL cache all wrap here.
 
@@ -604,11 +627,36 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   Newly-seen sharers are added, deleted ones (HTTP 404/410) dropped; a transient
   failure keeps the last counts. Boosts resolve to one original status, so each id
   is summed once.
-- **Reorder prompt, never a reshuffle.** New and updated scores change the correct
-  order, but the wall still never reorders under you. The gentle reconcile loop
-  (below) nudges a few tiles at a time; when the on-screen order has drifted far
-  from the ranked order (or holds stale tiles), a small **non-blocking banner**
-  offers a one-click full reorder.
+- **New stories: a pill, never a reshuffle.** New and updated scores change the
+  correct order, but the wall never reorders under you. When a refresh — this
+  tab's, another tab's broadcast, or a cache merge — brings stories that rank onto
+  the wall, they're applied in place (changed slots flip) **only while nobody is
+  reading**: the page is at the top and the user idle for `ui.wall.idleMs`, or the
+  tab is hidden at the top. Otherwise (scrolled down, hovering a tile, a menu or
+  dialog open) a **"3 new stories ↑"** pill appears under the header and nothing
+  moves; tapping it scrolls to the top and applies them. The same pill — worded
+  *"Stories updated — show the latest"* — replaces the old "wall order is out of
+  date" banner when the order has drifted far from the ranking or holds aged-out
+  tiles: one mechanism, never two competing banners
+  ([`wallLogic.decideUpdate`](src/ui/wallLogic.ts), [`UpdatePill`](src/ui/UpdatePill.ts)).
+- **Header status.** [`StatusBar`](src/ui/StatusBar.ts) shows *"Updated 5 minutes
+  ago"* (live, from the shared last-refresh time, so it's right in every tab), a
+  **Refresh** button that goes through the same lock (disabled with progress —
+  *"Updating… 3 of 12"* — while it runs; if another tab finishes a refresh while
+  it waits, that result is adopted instead of fetching twice), the offline state
+  (`navigator.onLine`; coming back online catches up at once), and friendly errors:
+  **Sign in again** for a rejected token, **Try again** for network/server
+  failures, and a calm *"Paused … trying again at 14:05"* for a rate limit (the
+  scheduler waits until the server's reset rather than its usual retry delay).
+- **Hang-proof lock holder.** A refresh or "Load older" run holding the lock is
+  bounded by `refresh.scheduler.taskTimeoutMs`
+  ([`withDeadline`](src/platform/sync/Deadline.ts)): past it the run is abandoned —
+  it can no longer write the wall, cursor or timestamp — and the lock is released
+  for the other tabs.
+- **Settings apply at once.** Changing the feed source or the time span rebuilds
+  the wall when the Settings dialog closes (old items and both cursors belong to
+  the old feed; other tabs follow the rebuild); the first-paint threshold and
+  reconcile interval apply live, the refresh interval restarts the scheduler.
 - **Extension-ready.** `FeedRefresher`, `StatsUpdater`, and `WallCacheStore` are
   **DOM-free**, so a future browser-extension background worker can keep the feed
   warm on a `chrome.alarms` schedule — taking the same refresh lock and posting
@@ -621,8 +669,26 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 
 - **Tile wall**: CSS grid, **at most 4 columns** (the grid width is capped and
   centered so tiles stay a sane size on ultrawide, dropping to 3/2/1 columns as the
-  viewport narrows). It shows only the **top `ui.tile.maxVisible` (20) items by
+  viewport narrows). It starts with the **top `ui.tile.maxVisible` (20) items by
   score**; the rest are held in a **reserve** (still in memory / the wall cache).
+- **Endless enough, never jumpy.** At the end of the wall
+  ([`WallFooter`](src/ui/WallFooter.ts)) **"Show more stories"** reveals the next
+  `ui.wall.showMoreBatch` (12) from the reserve — also automatically as the end
+  nears the viewport, up to `ui.wall.autoRevealLimit` (68) tiles, after which it
+  waits for a click (no endless doom-scroll). Once the reserve is empty, **"Load
+  older stories"** pages further back in the timeline (`max_id` below the oldest
+  status the wall covers, at most `pipeline.timelineSource.olderPagesPerClick`
+  pages per click, through the same pipeline, refresh lock and deadline); the
+  results extend the wall at the bottom, ordered after today's stories, and stay
+  for `cache.backfillKeepMs` despite their age. When the timeline has nothing
+  older, the footer says so: *"You're all caught up."* Both only ever append below
+  what's shown.
+- **Empty states explain themselves.** No news in the window says *why* ("Nobody
+  you follow has shared a news article or video in the last 3 hours") with buttons
+  that lead somewhere: look further back, change the time span or list (opens
+  Settings at that field), find news accounts to follow (the instance's explore
+  page). A wall emptied by the user's own hiding says so too, with *Adjust my
+  interests* and — when blocked websites are the cause — *Unblock all websites*.
   **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
   grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
   outlet, topic chip, popularity indicator, and a ▶ marker for video.
@@ -685,9 +751,11 @@ Two constraints shape the approach:
 - **No count primitive.** Mastodon exposes no total/unread count for timelines or
   lists (markers exist only for home/notifications, and give a *position*, not a
   count), so you can't know how big the backfill will get. **Bound it:** fetch a
-  recent window (time-boxed or page-capped) first and offer "load older" for the
-  rest, using the locally stored `since_id` (lists have no server marker) as the
-  lower bound. Don't try to fetch "everything since last online."
+  recent window (time-boxed or page-capped) first and offer **"Load older"** for
+  the rest (built: a persisted per-source `max_id` cursor, bounded pages per click,
+  a clear end state), using the locally stored `since_id` (lists have no server
+  marker) as the lower bound for refreshes. Don't try to fetch "everything since
+  last online."
 - **Score-sorted order + progressive arrival = reordering,** and the cardinal rule
   is: never reorder what the user is currently looking at.
 
@@ -699,8 +767,8 @@ Approach:
 2. **Rank-and-show the first page immediately** — render tiles from the preview card,
    upgrade with topic/score as enrichment resolves. Fills the first screen fast.
 3. **Freeze the visible region.** Background backfill lands in the not-yet-seen tail
-   or behind an "N more ↑" pill; late higher-ranked arrivals are never spliced in
-   above the user.
+   or behind an "N new stories ↑" pill (built); late higher-ranked arrivals are
+   never spliced in above someone who is reading.
 4. **Stable layout.** Fixed `aspect-ratio` tiles (size known before images load) +
    `content-visibility`/`contain` + the browser's `overflow-anchor` scroll anchoring
    keep the wall from jumping when content is added.
@@ -729,12 +797,13 @@ UI rank diverges most from their global rank**, animated via FLIP — converging
 wall toward correct order in small, calm, bounded steps. Swaps per tick are capped
 (`RECONCILE_CAP`), and any tile currently hovered/enlarged is skipped.
 
-**Reorder prompt.** Background [refreshes](#continuous-updates-background-refresh)
+**Update pill.** Background [refreshes](#continuous-updates-background-refresh)
 can move scores faster than the calm reconcile keeps up — and stale tiles count as
 maximally out of place. When the mean UI-vs-global drift crosses
-`REORDER_DIVERGENCE_PER_TILE`, a non-blocking banner asks whether to reorder; one
-click re-sorts the whole wall and drops aged-out tiles. So the wall still never
-reshuffles under you — a full reorder only happens on your say-so.
+`REORDER_DIVERGENCE_PER_TILE`, the update pill offers *"Stories updated — show the
+latest"*; one tap re-sorts the wall in place and drops aged-out tiles. A drifted
+order is never rebuilt on its own — only new stories are, and only while nobody is
+reading (see [Continuous updates](#continuous-updates-background-refresh)).
 
 ---
 
@@ -926,6 +995,13 @@ npm run debug -- open               # headed; stream logs live
 The debug surface (`window.__fedi`) is **dev-only** — present only on
 `localhost`, never in the extension or standalone builds. Full guide:
 [docs/DEBUG.md](docs/DEBUG.md).
+
+No instance at hand? `scripts/dev/verify-wall.mjs` drives the dev page in headless
+Chrome with a seeded cache and a **stubbed network** (a fake instance and news
+pages answered over CDP) and checks the wall end to end — show more, load older to
+the end state, the 401 / 5xx / 429 header states, both empty states, the update
+pill and auto-apply, logout, and a settings rebuild — saving screenshots at 1280px
+and 390px (see [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
 
 ---
 

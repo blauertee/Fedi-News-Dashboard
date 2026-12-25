@@ -80,11 +80,16 @@ _Storage seam_
 
 - [x] Loading state with progress; first paint **gated** on a fraction of enrichment (default 60%) or a timeout — enrich before paint, so pruned candidates are never shown (no latent-prune reshuffle). Threshold + reconcile interval are user settings.
 - [x] Background refresh fetches `since_id` deltas (cursor per feed source, reset on source change / cold cache, never advanced past a partial fetch); a later page failing keeps the pages already fetched (time-window backfill done in 1B)
-- [ ] "Load older" control; never "everything since last online"
+- [x] "Load older" control; never "everything since last online" — `max_id` paging below a persisted per-source cursor, `olderPagesPerClick` pages per click under the refresh lock, older stories appended after today's (kept for `cache.backfillKeepMs`), and an "all caught up" end state
+- [x] Wall beyond the first 20: "Show more stories" from the reserve (also automatic near the end, up to `ui.wall.autoRevealLimit`), append-only
+- [x] Header status: "Updated X minutes ago" (shared timestamp), Refresh button through the lock with progress, offline state, typed error kinds (`AppError`) mapped to friendly text + "Sign in again" / "Try again" / "paused until HH:MM"
+- [x] Empty states that explain why and offer the next step (look further back, Settings, find accounts; adjust interests / unblock websites)
+- [x] API timeouts (`net.apiTimeoutMs` + hard deadline) and a deadline on lock-holding runs, so a hung call can't block every tab's refresh
+- [x] Settings apply immediately (feed source / time span rebuild the wall with reset cursors; other knobs live); logout asks whether to keep the profile on this device
 - [x] Refresh safety: refresh only when the interval elapsed since the last successful refresh by **any** tab (shared timestamp; tab-visible no longer refreshes early); one tab refreshes under a Web Lock and broadcasts the delta to the others (cache-merge fallback); per-tick API request budget for sharer re-fetches + pending-card re-checks (visible tiles first, reserve in rotation); failure backoff
 - [x] Link posts whose preview card isn't generated yet are remembered and re-checked (bounded attempts/age/per tick) instead of being lost
 - [x] Enricher byte cap (1 MiB) with early stop at `</head>` once the needed JSON-LD is in hand; co-occurrence/topic-tree writes batched once per run, co-occurrence counts capped
-- [x] Freeze the visible region; late arrivals append to the tail; gentle FLIP reconciliation via `ProgressiveOrderer` (dormant until scoring lands) — "N more ↑" pill still TODO
+- [x] Freeze the visible region; late arrivals append to the tail; gentle FLIP reconciliation via `ProgressiveOrderer`; "N new stories ↑" pill (one mechanism, also replacing the old reorder banner) — new top stories applied in place only while nobody is reading
 - [x] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
 - [x] **Done when:** an idle feed paints (at the threshold) and never reorders what you're currently looking at.
 

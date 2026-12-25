@@ -78,7 +78,35 @@ npm run debug -- samples refresh 10
 The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
 delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
 `FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
-rateLimited, fromTimeline}` from `StatsUpdater`.
+rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
+newItems, exhausted, partial}` per "Load older" click.
+
+## Browser checks without an instance
+
+`scripts/dev/` holds small CDP helpers (no npm dependencies; Node 21 needs
+`--experimental-websocket`, Chrome from `$CHROME` or `google-chrome`):
+
+- `shot.mjs` — screenshot a URL, optionally after a page-side seed (`SEED=seed.js`
+  plants a fake session + a 24-tile cached wall) and an `EVAL` expression.
+- `extshot.mjs` — load the unpacked Chrome extension and check it boots with no
+  debug hook.
+- `verify-wall.mjs` — end-to-end checks of the wall against the dev page with a
+  stubbed network: `cdp.mjs`'s `stubNetwork()` answers requests through the CDP
+  Fetch domain, so a fake instance (`social.invalid`, with `since_id`/`max_id`
+  paging, or a forced 401 / 503 / 429) and fake article pages stand in for the
+  real thing.
+
+```bash
+npm run build && npm run serve       # another terminal
+node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots          # all scenarios
+node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots pill auth  # some
+```
+
+Scenarios: `showMore`, `loadOlder`, `auth`, `server`, `rateLimit`, `coldError`, `hidden`,
+`noNews`, `pill`, `autoApply`, `logout`, `rebuild`. Each prints one line per check,
+saves screenshots (1280px and, for most, 390px) and exits non-zero on a failure.
+The seeds write the stores directly, so they mirror the storage keys/revisions
+(`wallItems` rev 3, …) — bump them there when a revision changes (AGENTS.md Rule 4).
 
 ## Environment knobs
 

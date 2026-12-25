@@ -12,8 +12,9 @@ public/                     Static assets served as-is (the dev surface)
     en-US.json              All user-facing strings, grouped by dialog/view
   styles/                   CSS only — one file per concern, composed by main.css
     base.css                Design tokens, reset, typography
-    layout.css              App shell (sticky bar + content)
-    tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules
+    layout.css              App shell (sticky bar + content), header status area
+    tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules, wall states + footer
+    notification.css        The update pill ("3 new stories ↑")
     discover.css            Discover slide-in panel
   dist/                     tsc output (git-ignored)
 
@@ -24,9 +25,9 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
-    FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta, returns new items
+    FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
-    WallCacheStore.ts       Persists the wall, last-refresh time + delta cursor to CACHE
+    WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
     RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
     RefreshProtocol.ts      Cross-tab lock name + broadcast message (shared with a future SW)
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
@@ -44,11 +45,12 @@ src/                        TypeScript only — compiled to native ES modules
       CapacitorNetBackend.ts  Android (CapacitorHttp — native stack, no CORS)
       ConcurrencyPool.ts    Bounded in-flight pool
       RateLimitGate.ts      Per-host 429 / X-RateLimit-* handling (fail fast while closed)
-      NetErrors.ts          HttpError / RateLimitedError (typed failures)
-      NetFacade.ts          API + scrape pools, per-host cap, auth, rate limits (one entry point)
+      NetErrors.ts          AppError taxonomy (kind: auth/network/timeout/server/rateLimited/…)
+      NetFacade.ts          API + scrape pools, per-host cap, auth, rate limits, timeouts (one entry point)
     sync/                   Cross-context coordination
       LockRunner.ts         Web Locks (navigator.locks) facade + in-tab fallback
       TabChannel.ts         BroadcastChannel facade + no-op fallback
+      Deadline.ts           withDeadline: backstop for lock holders (abandon + abort signal)
     storage/                Storage facade (tiers SECRET / PROFILE / CACHE)
       StorageBackend.ts     Interface + Tier
       IdbKv.ts              Shared IndexedDB key/value store (dev + extension + Android)
@@ -92,10 +94,15 @@ src/                        TypeScript only — compiled to native ES modules
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
     SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
-    TileWall.ts             The grid; append-don't-insert
+    LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
+    TileWall.ts             The grid; append-don't-insert; loading/empty states; in-place repaint
     Tile.ts                 One tile, upgrades in place
     ProgressiveOrderer.ts   Three-ranks reconciliation
-    ReorderBanner.ts        Non-blocking "wall is outdated — reorder?" prompt
+    wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule
+    WallFooter.ts           End of the wall: Show more / Load older / all caught up
+    UpdatePill.ts           The one "N new stories ↑" / "stories updated" prompt
+    StatusBar.ts            Header status: updated-ago, refresh button, offline, errors + actions
+    statusText.ts           Error kind → message + action; "Updated X minutes ago"
     DiscoverPanel.ts        Discover UI
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
@@ -118,6 +125,8 @@ scripts/
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
+  wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
+  dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks
 
 public/ext/                 Extension shell + manifests (copied/merged by the build)
   dashboard.html            Extension page shell (external bundle, CSP-safe)
@@ -201,10 +210,33 @@ The wall stays live after the first load:
      insert, so no double-count), and every tile's popularity/score is recomputed.
 
   The gentle reconcile loop then nudges tiles toward the new ranked order.
-- **Reorder prompt.** The reconcile loop tracks mean per-tile drift between
-  on-screen order and ranked order; a too-old tile counts as maximally divergent
-  (drift = wall size). Past `progressive.REORDER_DIVERGENCE_PER_TILE` it raises a
-  non-blocking `ReorderBanner`; **Reorder** re-sorts the wall and drops stale tiles.
+- **One update rule.** `appendItems` (own refresh, a broadcast, a cache merge)
+  marks arrivals *fresh*; fresh stories that rank within the wall's places but
+  aren't shown are applied in place (`TileWall.repaintInPlace`: changed slots
+  flip, nothing moves) only while nobody is reading — at the top and idle, or
+  hidden at the top — otherwise `UpdatePill` offers them ("3 new stories ↑";
+  tapping scrolls up and applies). The reconcile loop's drift check (a too-old
+  tile counts as maximally divergent; past
+  `progressive.REORDER_DIVERGENCE_PER_TILE`) raises the same pill ("Stories
+  updated"), never a rebuild on its own. `wallLogic.decideUpdate` is the rule.
+- **Growing the wall.** The window starts at `ui.tile.maxVisible`; `WallFooter`
+  reveals `ui.wall.showMoreBatch` more from the reserve (also automatically near
+  the end, up to `ui.wall.autoRevealLimit`), then "Load older":
+  `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (set by
+  every full-window fetch, per feed source) for at most
+  `pipeline.timelineSource.olderPagesPerClick` pages, under `REFRESH_LOCK` and the
+  task deadline; results carry `backfilledAt` (ordered after live items, exempt
+  from the age TTL for `cache.backfillKeepMs`) and are posted as an `older`
+  message. An empty page sets the cursor `exhausted` — the footer's end state.
+- **Hangs and failures.** API calls time out (`net.apiTimeoutMs` + a hard
+  deadline in `NetFacade`); a refresh / "Load older" run holding the lock is
+  bounded by `refresh.scheduler.taskTimeoutMs` (`withDeadline`: abandoned runs
+  can't commit and the lock is released). Failures are `AppError` kinds; the
+  scheduler reports runs to `StatusBar` (and waits for a rate limit's reset),
+  which maps kinds to text and actions.
+- **Rebuilds.** A feed-source or time-span change clears the wall cache (items,
+  both cursors, timestamp) under the lock, posts `reset` (other tabs reload
+  settings and re-seed once the lock frees) and cold-loads.
 - **Extension seam (kept open).** `FeedRefresher`, `StatsUpdater`, and
   `WallCacheStore` are **DOM-free** (and `StatsUpdater` picks its own priority set
   when no visible set is given), so a future extension background service worker
