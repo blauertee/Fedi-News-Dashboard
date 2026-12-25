@@ -433,14 +433,15 @@ async function coldLoad(w) {
   check("while the gate is closed, calls fail fast as rateLimited", e.kind === "rateLimited");
 
   const oauth = new OAuthClient(net, storage);
-  e = await kindOf(oauth.completeLogin("code", "https://app/"));
+  e = await kindOf(oauth.completeLogin({ code: "code", state: "s" }, "https://app/"));
   check("completeLogin without a pending login → kind signIn", e.kind === "signIn");
   check("pendingInstance is null without a pending login", (await oauth.pendingInstance()) === null);
   status = 400;
   await storage.set("SECRET", "oauthInstance", "other.example", 1);
-  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b" }, 1);
+  await storage.set("SECRET", "client:other.example", { instance: "other.example", clientId: "a", clientSecret: "b", redirectUri: "https://app/", scopes: "read", registeredAt: 0 }, 2);
   await storage.set("SECRET", "pkceVerifier", "v", 1);
-  e = await kindOf(oauth.completeLogin("code", "https://app/"));
+  await storage.set("SECRET", "oauthState", "s", 1);
+  e = await kindOf(oauth.completeLogin({ code: "code", state: "s" }, "https://app/"));
   check("a refused token exchange → HttpError kind rejected (not raw text)", e instanceof Errors.HttpError && e.kind === "rejected");
   check("pendingInstance names the instance for the error message", (await oauth.pendingInstance()) === "other.example");
 }

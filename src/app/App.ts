@@ -122,17 +122,22 @@ export class App {
 
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
-    // `beginLogin` instead, so `codeFromReturn` is null there.
+    // `beginLogin` instead, so `codeFromReturn` is null there. Without a login
+    // in progress a code is a leftover (Android keeps reporting the link that
+    // started the app; a bookmarked return address) and is ignored.
     let loginError: { error: AppError; instance: string } | null = null;
-    const returnedCode = await this.authFlow.codeFromReturn();
-    if (returnedCode) {
-      log.info("OAuth redirect detected; completing login");
-      try {
-        await this.auth.completeLogin(returnedCode, this.authFlow.redirectUri());
-      } catch (err) {
-        log.error("completeLogin failed", err);
-        // Don't land silently on the login screen: say what happened there.
-        loginError = { error: toAppError(err), instance: (await this.auth.pendingInstance()) ?? "" };
+    const returned = await this.authFlow.codeFromReturn();
+    const pending = returned && (await this.auth.pendingInstance());
+    if (returned) {
+      if (pending) {
+        log.info("OAuth redirect detected; completing login");
+        try {
+          await this.auth.completeLogin(returned, this.authFlow.redirectUri());
+        } catch (err) {
+          log.error("completeLogin failed", err);
+          // Don't land silently on the login screen: say what happened there.
+          loginError = { error: toAppError(err), instance: pending };
+        }
       }
       this.authFlow.clearReturn();
     }
@@ -225,10 +230,10 @@ export class App {
       login.setStatus("pending", format(getStrings().login.connecting, { instance }));
       const url = await this.auth.beginLogin(instance, this.authFlow.redirectUri());
       // Dev page: navigates to the authorize page and never resolves (the code
-      // arrives on reload via `start`). Extension: resolves with the auth code.
-      const code = await this.authFlow.authorize(url);
-      if (code) {
-        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+      // arrives on reload via `start`). Extension: resolves with the answer.
+      const answer = await this.authFlow.authorize(url);
+      if (answer) {
+        await this.auth.completeLogin(answer, this.authFlow.redirectUri());
         location.reload(); // re-boot with a fresh shell; `start` finds the session
       }
     } catch (err) {
@@ -468,9 +473,9 @@ export class App {
   private async signInAgain(): Promise<void> {
     try {
       const url = await this.auth.beginLogin(this.instance, this.authFlow.redirectUri());
-      const code = await this.authFlow.authorize(url);
-      if (code) {
-        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+      const answer = await this.authFlow.authorize(url);
+      if (answer) {
+        await this.auth.completeLogin(answer, this.authFlow.redirectUri());
         location.reload();
       }
     } catch (err) {

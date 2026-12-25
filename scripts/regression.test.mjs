@@ -22,6 +22,9 @@ const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`)
 const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
 const { readCapped } = await import(`${B}/platform/net/FetchNetBackend.js`);
+const { OAuthClient, normalizeInstance } = await import(`${B}/auth/OAuthClient.js`);
+const { ExtensionAuthFlow } = await import(`${B}/auth/AuthFlow.js`);
+const { WebOpener } = await import(`${B}/platform/open/Opener.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
@@ -422,6 +425,95 @@ async function world() {
   await sleep(40);
   check("a very long interval doesn't spin", reads <= 2, `${reads} checks in 40 ms`);
   s3.stop();
+}
+
+// ---- signing in ----------------------------------------------------------------------
+
+{
+  const typed = {
+    "mastodon.social": "mastodon.social",
+    " https://Mastodon.Social/ ": "mastodon.social",
+    "@oma@mastodon.social": "mastodon.social",
+    "oma@mastodon.social": "mastodon.social",
+    "https://mastodon.social/@oma?x=1": "mastodon.social",
+    "mastodon.social/deck": "mastodon.social",
+    "social.example:8443": "social.example:8443",
+    "localhost:3000": "localhost:3000",
+    "münchen.social": "xn--mnchen-3ya.social",
+  };
+  for (const [input, want] of Object.entries(typed)) check(`server address from "${input}"`, normalizeInstance(input) === want);
+  for (const input of ["", "mastodon", "mein mastodon", "@oma", "https://"]) {
+    let kind = null;
+    try {
+      normalizeInstance(input);
+    } catch (err) {
+      kind = err.kind;
+    }
+    check(`"${input}" is refused as not a server`, kind === "notFound", String(kind));
+  }
+}
+
+{
+  const storage = new StorageFacade(memBackend());
+  const sent = [];
+  let apps = 0;
+  let appsAnswer = () => resp(200, { client_id: `id${++apps}`, client_secret: "sec" });
+  const backend = {
+    async request(req) {
+      sent.push(req);
+      if (req.url.endsWith("/api/v1/apps")) return appsAnswer();
+      if (req.url.endsWith("/oauth/token")) return resp(200, { access_token: "tok" });
+      return resp(404, "");
+    },
+  };
+  const net = new NetFacade(backend, storage, { apiConcurrency: 2, scrapeConcurrency: 1, scrapePerHost: 1, userAgent: "t", apiTimeoutMs: 1000, deadlineGraceMs: 10 });
+  const oauth = new OAuthClient(net, storage);
+  const kindOf = (p) => p.then(() => "ok", (e) => e.kind);
+  const redirect = "https://app.example/";
+  const url = new URL(await oauth.beginLogin("@me@m.example", redirect));
+  const state = url.searchParams.get("state");
+  check("the authorize URL is on the user's server, with a state", url.host === "m.example" && (state?.length ?? 0) >= 40);
+  check("an answer with a foreign state is refused", (await kindOf(oauth.completeLogin({ code: "attacker", state: "x" }, redirect))) === "signIn");
+  check("…as is one without a state", (await kindOf(oauth.completeLogin({ code: "attacker", state: null }, redirect))) === "signIn");
+  check("…before anything is sent", !sent.some((r) => r.url.endsWith("/oauth/token")));
+  check("the matching answer signs in", (await kindOf(oauth.completeLogin({ code: "c", state }, redirect))) === "ok" && (await oauth.currentSession())?.instance === "m.example");
+  check("the state is used up", (await kindOf(oauth.completeLogin({ code: "c", state }, redirect))) === "signIn");
+  const clientId = async () => new URL(await oauth.beginLogin("m.example", redirect)).searchParams.get("client_id");
+  check("trying again soon needs no new app registration (servers allow few)", (await clientId()) === "id1");
+  cfg.auth.scopes += " write:follows";
+  check("a changed scope does", (await clientId()) === "id2");
+  const kept = await storage.get("SECRET", "client:m.example", 2);
+  await storage.set("SECRET", "client:m.example", { ...kept, registeredAt: Date.now() - cfg.auth.registrationReuseMs - 1 }, 2);
+  check("an old registration isn't trusted either", (await clientId()) === "id3");
+  appsAnswer = () => resp(200, "<html>some website</html>");
+  check("a website that isn't a Fediverse server → notFound", (await kindOf(oauth.beginLogin("shop.example", redirect))) === "notFound");
+
+  // The extension's sign-in window: saying no there, or closing it, must end the attempt.
+  let answer = async () => "https://x.extensions.allizom.org/?error=access_denied&state=s";
+  globalThis.browser = { storage: { local: {} }, identity: { launchWebAuthFlow: () => answer(), getRedirectURL: () => redirect } };
+  const flow = new ExtensionAuthFlow();
+  check("denying access in the window fails the sign-in", (await kindOf(flow.authorize("https://m.example/"))) === "signIn");
+  answer = async () => {
+    throw new Error("User cancelled or denied access.");
+  };
+  check("so does closing the window", (await kindOf(flow.authorize("https://m.example/"))) === "signIn");
+  answer = async () => "https://x.extensions.allizom.org/?code=abc&state=s";
+  const ok = await flow.authorize("https://m.example/");
+  check("a granted answer carries code and state", ok.code === "abc" && ok.state === "s");
+  delete globalThis.browser;
+}
+
+// ---- only web addresses leave the app ----------------------------------------------------
+
+{
+  const opened = [];
+  globalThis.window = { open: (url) => opened.push(url) };
+  const opener = new WebOpener();
+  for (const url of ["javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "nonsense"]) opener.open(url);
+  check("javascript:, data:, file: and junk are never opened", opened.length === 0, opened.join());
+  opener.open("https://news.example/a");
+  check("http(s) links are", opened.join() === "https://news.example/a");
+  delete globalThis.window;
 }
 
 // ---- report ----------------------------------------------------------------

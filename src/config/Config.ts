@@ -82,6 +82,11 @@ export interface AppConfig {
      * re-sent at token exchange, and all three have to agree.
      */
     androidRedirectUri: string;
+    /**
+     * How long an app registration is reused for further sign-in attempts;
+     * after that signing in registers anew (Mastodon allows 5 per 10 minutes).
+     */
+    registrationReuseMs: number;
   };
   /** mastodon/MastodonApi.ts */
   mastodon: {
@@ -338,6 +343,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
+    registrationReuseMs: 60 * 60 * 1000, // 1 hour
   },
   mastodon: {
     timelinePageLimit: 40,

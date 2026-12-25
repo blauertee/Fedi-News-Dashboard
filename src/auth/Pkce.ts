@@ -5,12 +5,17 @@ export interface PkcePair {
 }
 
 export async function generatePkcePair(): Promise<PkcePair> {
-  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const verifier = randomToken();
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(verifier),
   );
   return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+/** 256 random bits, URL-safe — the PKCE verifier and the OAuth `state`. */
+export function randomToken(): string {
+  return base64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 function base64Url(bytes: Uint8Array): string {

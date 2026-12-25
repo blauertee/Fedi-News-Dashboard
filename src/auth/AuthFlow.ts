@@ -1,6 +1,14 @@
 import { webext } from "../platform/ext/webext.js";
 import { capacitor } from "../platform/native/capacitor.js";
+import { AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
+
+/** What the instance sent back to the redirect URI. */
+export interface AuthReturn {
+  code: string;
+  /** Echo of the `state` on the authorize URL; `OAuthClient` checks it. */
+  state: string | null;
+}
 
 /**
  * The OAuth *redirect* seam — the one auth detail that is genuinely
@@ -13,18 +21,19 @@ export interface AuthFlow {
   /** The `redirect_uri` to register with the instance and use in OAuth URLs. */
   redirectUri(): string;
   /**
-   * Send the user through the instance's authorize page and resolve with the
-   * auth `code`, or `null` when the mechanism completes out-of-band (the dev
-   * page's full-page redirect, where the code arrives on the next load via
-   * `codeFromReturn`).
+   * Send the user through the instance's authorize page and resolve with its
+   * answer, or `null` when the mechanism completes out-of-band (the dev page's
+   * full-page redirect, where the code arrives on the next load via
+   * `codeFromReturn`). Rejects (kind `signIn`) if the user closed the window or
+   * said no there.
    */
-  authorize(authorizeUrl: string): Promise<string | null>;
+  authorize(authorizeUrl: string): Promise<AuthReturn | null>;
   /**
-   * On startup: the auth `code` if this load is an OAuth return, else `null`.
-   * Async because Android may have been cold-started *by* the deep link, and
-   * the launch URL is only readable through an async bridge call.
+   * On startup: the instance's answer if this load is an OAuth return, else
+   * `null`. Async because Android may have been cold-started *by* the deep link,
+   * and the launch URL is only readable through an async bridge call.
    */
-  codeFromReturn(): Promise<string | null>;
+  codeFromReturn(): Promise<AuthReturn | null>;
   /** Clear the OAuth return marker from the URL (dev page); no-op elsewhere. */
   clearReturn(): void;
 }
@@ -38,13 +47,13 @@ export class WebRedirectAuthFlow implements AuthFlow {
     return `${location.origin}/`;
   }
 
-  async authorize(authorizeUrl: string): Promise<string | null> {
+  async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
     location.assign(authorizeUrl); // navigates away; the page unloads
-    return new Promise<string | null>(() => {}); // never resolves — code arrives on reload
+    return new Promise<AuthReturn | null>(() => {}); // never resolves — code arrives on reload
   }
 
-  async codeFromReturn(): Promise<string | null> {
-    return new URL(location.href).searchParams.get("code");
+  async codeFromReturn(): Promise<AuthReturn | null> {
+    return returnFromUrl(location.href);
   }
 
   clearReturn(): void {
@@ -63,12 +72,18 @@ export class ExtensionAuthFlow implements AuthFlow {
     return webext().identity.getRedirectURL();
   }
 
-  async authorize(authorizeUrl: string): Promise<string | null> {
-    const redirect = await webext().identity.launchWebAuthFlow({ url: authorizeUrl, interactive: true });
-    return new URL(redirect).searchParams.get("code");
+  async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
+    let redirect: string;
+    try {
+      redirect = await webext().identity.launchWebAuthFlow({ url: authorizeUrl, interactive: true });
+    } catch (err) {
+      // The browsers reject with a plain Error when the window is closed.
+      throw new AppError(`sign-in window: ${String(err)}`, "signIn");
+    }
+    return answerOrThrow(redirect);
   }
 
-  async codeFromReturn(): Promise<string | null> {
+  async codeFromReturn(): Promise<AuthReturn | null> {
     return null;
   }
 
@@ -93,7 +108,7 @@ export class CapacitorAuthFlow implements AuthFlow {
     return getConfig().auth.androidRedirectUri;
   }
 
-  async authorize(authorizeUrl: string): Promise<string | null> {
+  async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
     const { Browser, App } = capacitor().Plugins;
 
     // Subscribe *before* opening: the OS can deliver the deep link faster than
@@ -105,25 +120,23 @@ export class CapacitorAuthFlow implements AuthFlow {
     // executor) because a `Promise` executor runs synchronously, before its
     // own `const` binding is initialized.
     let handle: { remove(): void } | undefined;
-    const code = new Promise<string | null>((resolve) => {
-      handle = App.addListener("appUrlOpen", ({ url }) => {
-        resolve(codeFromUrl(url));
-      });
+    const returned = new Promise<string>((resolve) => {
+      handle = App.addListener("appUrlOpen", ({ url }) => resolve(url));
     });
 
     await Browser.open({ url: authorizeUrl });
-    const result = await code;
+    const url = await returned;
     handle?.remove();
     await Browser.close().catch(() => {
       /* already dismissed by the redirect — nothing to close */
     });
-    return result;
+    return answerOrThrow(url);
   }
 
   /** Cold start: the app was launched *by* the redirect, so read the launch URL. */
-  async codeFromReturn(): Promise<string | null> {
+  async codeFromReturn(): Promise<AuthReturn | null> {
     const launch = await capacitor().Plugins.App.getLaunchUrl();
-    return launch ? codeFromUrl(launch.url) : null;
+    return launch ? returnFromUrl(launch.url) : null;
   }
 
   clearReturn(): void {
@@ -131,11 +144,20 @@ export class CapacitorAuthFlow implements AuthFlow {
   }
 }
 
-/** Pull `?code` out of a deep-link URL, tolerating a custom scheme. */
-function codeFromUrl(url: string): string | null {
+/** The `?code` + `?state` of a redirect URL (any scheme), or null if it carries no code. */
+function returnFromUrl(url: string): AuthReturn | null {
   try {
-    return new URL(url).searchParams.get("code");
+    const params = new URL(url).searchParams;
+    const code = params.get("code");
+    return code ? { code, state: params.get("state") } : null;
   } catch {
     return null;
   }
+}
+
+/** The answer in a redirect URL; without a code the user said no (`?error=access_denied`). */
+function answerOrThrow(url: string): AuthReturn {
+  const answer = returnFromUrl(url);
+  if (!answer) throw new AppError("the instance returned no authorization code", "signIn");
+  return answer;
 }
