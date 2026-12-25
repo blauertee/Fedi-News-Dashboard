@@ -1,4 +1,5 @@
 import type { NewsItem } from "../domain/models.js";
+import { byWallRank } from "./wallLogic.js";
 
 /**
  * Tracks the three ranks per tile (score, UI rank, global rank) and decides
@@ -7,9 +8,9 @@ import type { NewsItem } from "../domain/models.js";
  * tile"). UI rank deliberately lags global rank; the drift is the signal.
  */
 export class ProgressiveOrderer {
-  /** Global rank = position by score among all loaded items. */
+  /** Global rank = position in wall order (by score; "Load older" items last). */
   globalRank(items: NewsItem[]): Map<string, number> {
-    const sorted = [...items].sort((a, b) => b.score - a.score);
+    const sorted = [...items].sort(byWallRank);
     return new Map(sorted.map((item, index) => [item.canonicalUrl, index]));
   }
 

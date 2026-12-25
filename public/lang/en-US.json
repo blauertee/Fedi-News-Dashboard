@@ -19,11 +19,11 @@
   "settings": {
     "title": "Settings",
     "feedSourceLabel": "Feed source",
-    "feedSourceHint": "Read your whole home timeline, or revolve the dashboard around a single Mastodon list. Applies on the next refresh.",
+    "feedSourceHint": "Read your whole home timeline, or revolve the dashboard around a single Mastodon list. The wall is rebuilt when you close this window.",
     "homeOption": "Home timeline",
     "listOption": "List: {title}",
-    "minCoverageLabel": "Minimum timeline coverage (hours)",
-    "minCoverageHint": "Load enough of your timeline that the tiles span at least this many hours. Applies on the next refresh.",
+    "minCoverageLabel": "Time span to load (hours)",
+    "minCoverageHint": "Load enough of your timeline that the tiles span at least this many hours. The wall is rebuilt when you close this window.",
     "advanced": "Advanced",
     "firstPaintLabel": "First-paint threshold (%)",
     "firstPaintTitle": "Show the wall once this share of posts have finished loading, instead of waiting for the slowest.",
@@ -36,11 +36,6 @@
     "refreshHint": "Lower intervals surface new posts sooner but use more data. Set to 0 to disable.",
     "logout": "Log out",
     "done": "Done"
-  },
-  "reorder": {
-    "message": "The wall order is out of date.",
-    "reorder": "Reorder",
-    "dismiss": "Dismiss"
   },
   "interests": {
     "title": "Topic interests",
@@ -76,6 +71,63 @@
   "tileWall": {
     "loading": "Loading your feed…",
     "loadingProgress": "Loading your feed… {done}/{total}",
-    "empty": "No news articles or videos in your timeline yet."
+    "emptyTitle": "No news to show yet",
+    "emptyNoNews": "Nobody you follow has shared a news article or video in the last {hours} hours.",
+    "emptyNoNewsList": "Nobody in this list has shared a news article or video in the last {hours} hours.",
+    "emptyLoadOlder": "Look further back",
+    "emptySettings": "Change time span or list",
+    "emptyFollow": "Find news accounts to follow",
+    "emptyHiddenTitle": "Everything here is hidden",
+    "emptyHidden": "All {count} stories are about topics or from websites you chose to hide.",
+    "emptyInterests": "Adjust my interests",
+    "emptyUnblock": "Unblock all websites"
+  },
+  "status": {
+    "refresh": "Refresh",
+    "refreshTitle": "Check for new stories now",
+    "updating": "Updating…",
+    "updatingProgress": "Updating… {done} of {total}",
+    "updatedNever": "Not updated yet",
+    "updatedJustNow": "Updated just now",
+    "updatedMinute": "Updated 1 minute ago",
+    "updatedMinutes": "Updated {count} minutes ago",
+    "updatedHour": "Updated 1 hour ago",
+    "updatedHours": "Updated {count} hours ago",
+    "updatedLongAgo": "Updated more than a day ago"
+  },
+  "errors": {
+    "auth": "Your sign-in to {instance} has expired.",
+    "signIn": "Signing in didn't finish. Please try again.",
+    "network": "Can't reach {instance}. Please check your internet connection.",
+    "timeout": "{instance} is taking too long to answer.",
+    "server": "{instance} is having problems right now.",
+    "rateLimited": "Paused for a moment — {instance} asked us to slow down. Trying again at {time}.",
+    "notFound": "{instance} didn't recognise the request. Is the address right?",
+    "rejected": "{instance} turned the request down.",
+    "unknown": "Something went wrong.",
+    "offline": "You're offline — showing the stories saved on this device.",
+    "signInAgain": "Sign in again",
+    "tryAgain": "Try again"
+  },
+  "updates": {
+    "newOne": "1 new story",
+    "newMany": "{count} new stories",
+    "reordered": "Stories updated — show the latest",
+    "dismiss": "Dismiss"
+  },
+  "wallFooter": {
+    "showMore": "Show more stories",
+    "loadOlder": "Load older stories",
+    "loadingOlder": "Loading older stories…",
+    "end": "You're all caught up — there are no older stories in your timeline.",
+    "noneFound": "No news in that stretch of your timeline. You can look further back."
+  },
+  "logout": {
+    "title": "Log out?",
+    "body": "You'll need to sign in to {instance} again to see your news.",
+    "keep": "Keep my interests, hidden websites and settings on this device",
+    "keepHint": "Untick this if someone else will use this device next.",
+    "cancel": "Cancel",
+    "confirm": "Log out"
   }
 }

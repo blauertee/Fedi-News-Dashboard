@@ -1,15 +1,35 @@
 import type { PipelineEvent } from "../pipeline/Pipeline.js";
 import type { NewsItem } from "../domain/models.js";
 import type { TopicId } from "../domain/taxonomy.js";
-import { TileWall } from "./TileWall.js";
+import { TileWall, type EmptyView } from "./TileWall.js";
 import type { TileActions } from "./Tile.js";
 import { ProgressiveOrderer } from "./ProgressiveOrderer.js";
-import { byRank, isHidden } from "../pipeline/stages/Ranker.js";
+import { WallFooter } from "./WallFooter.js";
+import {
+  byWallRank,
+  decideUpdate,
+  footerState,
+  newTopUrls,
+  planShowMore,
+  reserveOf,
+  shouldAutoReveal,
+  type FooterState,
+} from "./wallLogic.js";
+import { isHidden } from "../pipeline/stages/Ranker.js";
 import { getConfig } from "../config/Config.js";
-import { isOlderThan } from "../util/age.js";
+import { getStrings, format } from "../lang/Strings.js";
+import { isItemExpired } from "../util/age.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("dashboard");
+
+/** What the "no news" empty state should say about the current feed. */
+export interface EmptyContext {
+  /** The time window, in hours. */
+  hours: number;
+  /** Whether the feed is a list (vs the home timeline). */
+  list: boolean;
+}
 
 export interface ProgressiveOptions {
   /** Paint once this fraction (0–1) of candidates have settled. */
@@ -18,9 +38,11 @@ export interface ProgressiveOptions {
   reconcileMs: number;
   /** Paint anyway after this long, even below the fraction. */
   timeoutMs: number;
-  /** Called when the wall order has drifted far from ranked order (or holds
-   *  stale tiles) — the App raises the "reorder?" banner. */
-  onDivergent?: () => void;
+  /**
+   * New stories (or a drifted order) the user isn't seeing: show the update
+   * pill with `newCount` (0 = "stories updated"), or hide it (`null`).
+   */
+  onUpdates?: (newCount: number | null) => void;
   /** Called whenever the item set changes, so the App can persist the cache. */
   onItemsChanged?: (items: NewsItem[]) => void;
   /** Tile opened — the App reinforces interest in the item's topics. */
@@ -38,26 +60,63 @@ export interface ProgressiveOptions {
   onBlockOutlet?: (item: NewsItem) => void;
   /** Whether an outlet domain is currently blocked (filters the cached wall). */
   isBlocked?: (domain: string) => boolean;
+  /** "Load older stories" — the App fetches and calls `appendOlder`. */
+  onLoadOlder?: () => void;
+  /** Empty-state actions: open Settings (time span / list), Interests, or the
+   *  instance's explore page to find news accounts. */
+  onOpenSettings?: () => void;
+  onOpenInterests?: () => void;
+  onFindAccounts?: () => void;
+  /** Empty-state action when blocked websites emptied the wall: unblock them all. */
+  onUnblockAll?: () => void;
+  /** The current feed's window/source, for the empty-state wording. */
+  emptyContext?: () => EmptyContext;
 }
 
 /**
  * Top-level view controller. Two entry points: a cold `load()` that streams the
  * pipeline with first-paint gating, and a warm `seed()` that paints cached tiles
- * instantly (no loading screen). Afterward the wall stays live: `appendItems`
- * merges background-refresh results, the gentle reconcile loop nudges tiles
- * toward ranked order, `pruneExpired` drops day-old tiles once fresher ones
- * arrive, and a large UI-vs-ranked divergence raises the reorder prompt.
+ * instantly (no loading screen). Afterward the wall stays live:
+ *
+ *  - **Growing.** It starts at `ui.tile.maxVisible` tiles; the end-of-wall
+ *    footer reveals more from the reserve ("Show more stories", also automatic
+ *    near the end), then fetches older ones ("Load older stories"). Both only
+ *    append below what's shown.
+ *  - **Updates.** `appendItems` merges refresh results into the reserve. New
+ *    stories that rank onto the wall are applied in place only while nobody is
+ *    reading (at the top and idle, or hidden at the top); otherwise the update
+ *    pill offers them (`wallLogic.decideUpdate`). A drifted order or aged-out
+ *    tiles raise the same pill — never a rebuild on its own.
+ *  - The gentle reconcile loop nudges tiles toward ranked order, `pruneExpired`
+ *    drops day-old tiles once fresher ones arrive, and an empty wall explains
+ *    why, with buttons that lead somewhere useful.
  */
 export class Dashboard {
   private readonly wall: TileWall;
+  private readonly footer: WallFooter;
   private readonly orderer = new ProgressiveOrderer();
   private readonly items: NewsItem[] = [];
   /** URLs the user removed in this tab (dismissed, blocked outlet, pushed past
    *  the hide gate) — never re-added by a refresh or another tab's results.
    *  Expired tiles aren't listed: a merge prunes them again anyway. */
   private readonly removed = new Set<string>();
+  /** URLs that arrived by refresh since the wall was last rebuilt — the
+   *  candidates the update pill counts as "new stories". */
+  private readonly fresh = new Set<string>();
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
   private lastNotifiedAt = 0;
+  /** How many slots the wall shows; grows with "Show more" / "Load older". */
+  private visibleLimit = getConfig().ui.tile.maxVisible;
+  /** Items the last seed/load had to leave out (blocked / hidden) — for the empty state. */
+  private hiddenCount = 0;
+  /** …of which from a blocked outlet (offers "Unblock all websites"). */
+  private blockedCount = 0;
+  private older = { loading: false, exhausted: false, note: "" };
+  private footerShown: FooterState = "hidden";
+  /** The count the pill last showed — it's re-raised only when that changes,
+   *  so a dismissed pill stays dismissed until something new arrives. */
+  private pillCount: number | null = null;
+  private lastInputAt = 0;
 
   constructor(
     root: HTMLElement,
@@ -93,6 +152,19 @@ export class Dashboard {
       },
     };
     this.wall = new TileWall(container, actions);
+    this.footer = new WallFooter(container, {
+      onShowMore: () => this.showMore(),
+      onLoadOlder: () => this.opts.onLoadOlder?.(),
+      canAutoReveal: () =>
+        shouldAutoReveal(this.footerShown, this.wall.slotCount, getConfig().ui.wall.autoRevealLimit),
+    });
+    // Any input means someone is reading: updates then wait for the pill.
+    const touch = (): void => {
+      this.lastInputAt = Date.now();
+    };
+    for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"]) {
+      window.addEventListener(type, touch, { passive: true });
+    }
   }
 
   /** Final items currently held (first paint + late arrivals). Read by debug. */
@@ -110,9 +182,16 @@ export class Dashboard {
     return new Set(this.visibleItems().map((i) => i.canonicalUrl));
   }
 
-  /** How many tiles the wall renders at once; the rest stay in reserve. */
-  private get maxVisible(): number {
-    return getConfig().ui.tile.maxVisible;
+  /** Change progressive options live (Settings), without a reload. */
+  updateOptions(next: { fraction?: number; reconcileMs?: number }): void {
+    if (next.fraction !== undefined) this.opts.fraction = next.fraction;
+    if (next.reconcileMs !== undefined && next.reconcileMs !== this.opts.reconcileMs) {
+      this.opts.reconcileMs = next.reconcileMs;
+      if (this.reconcileTimer) {
+        this.stopReconcile();
+        this.startReconcile();
+      }
+    }
   }
 
   /** The subset of `items` currently rendered as tiles (in `items` order). */
@@ -122,17 +201,18 @@ export class Dashboard {
 
   /** An item that must never reach the wall: a blocked outlet or a topic the
    *  user has (manually or by learning) driven past the hide gate. */
-  private excluded(item: NewsItem): boolean {
-    return Boolean(this.opts.isBlocked?.(item.outletDomain)) || isHidden(item);
-  }
+  private excluded = (item: NewsItem): boolean =>
+    Boolean(this.opts.isBlocked?.(item.outletDomain)) || isHidden(item);
 
-  /** Highest-scoring item not currently rendered and not blocked (rank 21+). */
+  private isShown = (url: string): boolean => this.wall.has(url);
+
+  /** Highest-ranked item not currently rendered and not excluded. */
   private bestReserve(): NewsItem | null {
     let best: NewsItem | null = null;
     for (const item of this.items) {
       if (this.wall.has(item.canonicalUrl)) continue;
       if (this.excluded(item)) continue;
-      if (!best || byRank(item, best) < 0) best = item;
+      if (!best || byWallRank(item, best) < 0) best = item;
     }
     return best;
   }
@@ -145,10 +225,10 @@ export class Dashboard {
     else this.wall.emptySlot(freedUrl);
   }
 
-  /** Grow the window toward `maxVisible` and fill any empty placeholders from
-   *  reserve — used after new items arrive. */
+  /** Grow the rendered wall toward `visibleLimit` and fill any empty
+   *  placeholders from the reserve — only ever appending below what's shown. */
   private topUp(): void {
-    while (this.wall.slotCount < this.maxVisible || this.wall.hasPlaceholder()) {
+    while (this.wall.slotCount < this.visibleLimit || this.wall.hasPlaceholder()) {
       const next = this.bestReserve();
       if (!next) break;
       if (this.wall.hasPlaceholder()) this.wall.fillPlaceholder(next);
@@ -159,21 +239,30 @@ export class Dashboard {
   /** Warm start: paint the top-N cached tiles immediately; rest go to reserve. */
   seed(items: NewsItem[]): void {
     const allowed = items.filter((i) => !this.excluded(i));
-    if (allowed.length === 0) return;
-    const sorted = [...allowed].sort(byRank);
+    this.countHidden(items, allowed);
+    const sorted = [...allowed].sort(byWallRank);
     this.items.push(...sorted);
-    this.wall.paint(sorted.slice(0, this.maxVisible));
     this.startReconcile();
+    if (sorted.length === 0) {
+      // Every cached story is blocked or hidden: say so instead of a blank page.
+      this.showEmptyState();
+      this.refreshFooter();
+      return;
+    }
+    this.wall.paint(sorted.slice(0, this.visibleLimit));
     this.opts.onItemsChanged?.(this.items);
+    this.refreshFooter();
     log.info("seeded from cache", {
-      tiles: Math.min(sorted.length, this.maxVisible),
-      reserve: Math.max(0, sorted.length - this.maxVisible),
+      tiles: Math.min(sorted.length, this.visibleLimit),
+      reserve: Math.max(0, sorted.length - this.visibleLimit),
+      hidden: this.hiddenCount,
     });
   }
 
   /** Cold start: stream the pipeline with first-paint gating (no cache). */
   async load(events: AsyncIterable<PipelineEvent>): Promise<void> {
     this.wall.showLoading(0, 0);
+    this.refreshFooter();
     let total = 0;
     let settled = 0;
     let painted = false;
@@ -182,11 +271,13 @@ export class Dashboard {
     const paint = (): void => {
       if (painted) return;
       painted = true;
-      const sorted = [...kept].filter((i) => !this.excluded(i)).sort(byRank);
+      const allowed = kept.filter((i) => !this.excluded(i));
+      this.countHidden(kept, allowed);
+      const sorted = allowed.sort(byWallRank);
       this.items.push(...sorted);
-      this.wall.paint(sorted.slice(0, this.maxVisible));
+      if (sorted.length > 0) this.wall.paint(sorted.slice(0, this.visibleLimit));
       this.startReconcile();
-      log.info("first paint", { tiles: Math.min(sorted.length, this.maxVisible) });
+      log.info("first paint", { tiles: Math.min(sorted.length, this.visibleLimit) });
     };
 
     const timer = setTimeout(() => {
@@ -204,7 +295,6 @@ export class Dashboard {
           // Keep draining (don't `return`): the source finishes its own
           // bookkeeping (delta cursor, pending cards) after the last event.
           clearTimeout(timer);
-          this.wall.showEmpty();
           empty = true;
           continue;
         }
@@ -227,22 +317,23 @@ export class Dashboard {
         // window still has room (it usually filled at first paint) and the item
         // isn't excluded (blocked outlet / hidden topic).
         this.items.push(event.item);
-        if (!this.excluded(event.item) && this.wall.slotCount < this.maxVisible) {
-          this.wall.append(event.item);
-        }
+        if (this.excluded(event.item)) this.hiddenCount++;
+        else if (this.wall.slotCount < this.visibleLimit) this.wall.append(event.item);
       }
     }
 
     clearTimeout(timer);
-    if (empty) return;
-    if (!painted) paint();
+    if (!empty && !painted) paint();
+    if (empty) this.startReconcile();
     log.info("load complete", { tiles: this.wall.size });
-    if (this.wall.isEmpty()) this.wall.showEmpty();
+    if (this.wall.isEmpty()) this.showEmptyState();
     this.opts.onItemsChanged?.(this.items);
+    this.refreshFooter();
   }
 
-  /** Merge background-refresh results: new items join the reserve, then top up
-   *  the window / fill placeholders from the best of the reserve. */
+  /** Merge background-refresh results (own, another tab's, or the cache's):
+   *  new items join the reserve, the window's free room is topped up, and new
+   *  top stories are surfaced by the update rule (apply in place, or the pill). */
   appendItems(items: NewsItem[]): void {
     const known = this.knownUrls();
     let added = 0;
@@ -251,6 +342,7 @@ export class Dashboard {
       if (this.removed.has(item.canonicalUrl)) continue;
       if (this.excluded(item)) continue;
       this.items.push(item);
+      if (item.backfilledAt === undefined) this.fresh.add(item.canonicalUrl);
       added++;
     }
     if (added > 0) {
@@ -258,7 +350,57 @@ export class Dashboard {
       this.startReconcile();
       this.opts.onItemsChanged?.(this.items);
       log.info("appended new items", { added, total: this.items.length, visible: this.wall.size });
+      this.evaluateUpdates(false);
+      this.refreshFooter();
     }
+  }
+
+  /** "Load older" results: they extend the wall at the bottom straight away. */
+  appendOlder(items: NewsItem[]): void {
+    const known = this.knownUrls();
+    let added = 0;
+    for (const item of items) {
+      if (known.has(item.canonicalUrl) || this.removed.has(item.canonicalUrl)) continue;
+      if (this.excluded(item)) continue;
+      this.items.push(item);
+      added++;
+    }
+    if (added > 0) {
+      this.visibleLimit = Math.max(this.visibleLimit, this.wall.slotCount) + added;
+      this.topUp();
+      this.startReconcile();
+      this.opts.onItemsChanged?.(this.items);
+    }
+    log.info("appended older items", { added, visible: this.wall.size });
+    this.refreshFooter();
+  }
+
+  /** Reflect a "Load older" run: loading, the timeline exhausted, or a note
+   *  (a failure, or nothing found in that stretch). */
+  setOlderState(next: { loading?: boolean; exhausted?: boolean; note?: string }): void {
+    this.older = { ...this.older, note: "", ...next };
+    if (this.older.loading && this.wall.hasState()) this.wall.showLoading(0, 0);
+    if (!this.older.loading && this.wall.isEmpty() && this.wall.slotCount === 0) {
+      this.showEmptyState();
+    }
+    this.refreshFooter();
+  }
+
+  /** "Show more stories": reveal the next batch from the reserve, below the rest. */
+  showMore(): void {
+    const reserve = reserveOf(this.items, this.isShown, this.excluded);
+    const plan = planShowMore(
+      this.visibleLimit,
+      this.wall.slotCount,
+      reserve,
+      getConfig().ui.wall.showMoreBatch,
+    );
+    this.visibleLimit = plan.windowSize;
+    for (const item of plan.append) {
+      if (!this.wall.fillPlaceholder(item)) this.wall.append(item);
+    }
+    log.info("show more", { added: plan.append.length, visible: this.wall.size });
+    this.refreshFooter();
   }
 
   /** Apply re-scored existing tiles (fresh interaction counts) in place. */
@@ -293,14 +435,11 @@ export class Dashboard {
     }
   }
 
-  /** Drop items whose source post aged past the TTL (keeps hovered tiles);
-   *  each aged-out visible slot backfills from reserve, so nothing shifts. */
+  /** Drop items that aged off the wall (keeps hovered tiles); each aged-out
+   *  visible slot backfills from reserve, so nothing shifts. */
   pruneExpired(): void {
-    const maxAge = getConfig().cache.maxItemAgeMs;
     const frozen = this.wall.frozenUrls();
-    const expired = this.items.filter(
-      (i) => isOlderThan(i.sourcePostCreatedAt, maxAge) && !frozen.has(i.canonicalUrl),
-    );
+    const expired = this.items.filter((i) => isItemExpired(i) && !frozen.has(i.canonicalUrl));
     if (expired.length === 0) return;
     const drop = new Set(expired.map((i) => i.canonicalUrl));
     const visibleDropped = expired
@@ -310,6 +449,7 @@ export class Dashboard {
     this.items.splice(0, this.items.length, ...this.items.filter((i) => !drop.has(i.canonicalUrl)));
     for (const url of visibleDropped) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
+    this.refreshFooter();
     log.info("pruned expired tiles", { dropped: drop.size, total: this.items.length });
   }
 
@@ -323,6 +463,7 @@ export class Dashboard {
     this.removed.add(url);
     if (wasVisible) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
+    this.refreshFooter();
     log.info("tile dismissed", { url, visible: this.wall.size, total: this.items.length });
   }
 
@@ -337,29 +478,40 @@ export class Dashboard {
     this.items.splice(0, this.items.length, ...this.items.filter((i) => i.outletDomain !== domain));
     for (const url of visibleDropped) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
+    this.refreshFooter();
     log.info("outlet tiles removed", { domain, dropped: matches.length, total: this.items.length });
   }
 
-  /** Re-sort by score and repaint the top-N (user-confirmed); drops stale tiles. */
-  reorderAll(): void {
-    const maxAge = getConfig().cache.maxItemAgeMs;
-    const fresh = this.items.filter(
-      (i) => !isOlderThan(i.sourcePostCreatedAt, maxAge) && !this.excluded(i),
-    );
-    fresh.sort(byRank);
-    this.items.splice(0, this.items.length, ...fresh);
-    this.wall.paint(fresh.slice(0, this.maxVisible));
+  /**
+   * Bring the whole wall up to date (the update pill, or automatically while
+   * nobody is reading): re-sort, drop aged-out and excluded stories, and show
+   * the top of the new order in the existing slots — changed slots flip, the
+   * rest stay put, the wall keeps its length.
+   */
+  applyLatest(): void {
+    const current = this.items.filter((i) => !isItemExpired(i) && !this.excluded(i));
+    current.sort(byWallRank);
+    this.items.splice(0, this.items.length, ...current);
+    if (current.length > 0) this.wall.repaintInPlace(current.slice(0, this.visibleLimit));
+    else this.showEmptyState();
+    this.fresh.clear();
     this.lastNotifiedAt = 0;
+    this.pillCount = null;
+    this.opts.onUpdates?.(null);
     this.opts.onItemsChanged?.(this.items);
-    log.info("wall reordered", { visible: Math.min(fresh.length, this.maxVisible), total: fresh.length });
+    this.refreshFooter();
+    log.info("wall brought up to date", {
+      visible: Math.min(current.length, this.visibleLimit),
+      total: current.length,
+    });
   }
 
   /**
    * Adopt another context's refresh result from the shared wall cache (used when
    * this tab missed the leader's broadcast): known items take the cached
    * version (fresh counts/scores), unknown ones join as new — except URLs this
-   * tab removed itself. Nothing on screen moves; it's the same path as a
-   * refresh (`applyUpdates` + `appendItems`).
+   * tab removed itself. It's the same path as a refresh (`applyUpdates` +
+   * `appendItems`), so new top stories follow the same update rule.
    */
   mergeFrom(items: NewsItem[]): void {
     this.applyUpdates(items);
@@ -367,8 +519,116 @@ export class Dashboard {
     this.pruneExpired();
   }
 
+  /** Empty the wall for a rebuild (feed source / time span changed). Dismissals stay. */
+  reset(): void {
+    this.stopReconcile();
+    this.items.length = 0;
+    this.fresh.clear();
+    this.hiddenCount = 0;
+    this.blockedCount = 0;
+    this.visibleLimit = getConfig().ui.tile.maxVisible;
+    this.older = { loading: false, exhausted: false, note: "" };
+    this.lastNotifiedAt = 0;
+    this.pillCount = null;
+    this.wall.showLoading(0, 0);
+    this.opts.onUpdates?.(null);
+    this.refreshFooter();
+  }
+
   stop(): void {
     this.stopReconcile();
+  }
+
+  /** The wall couldn't load at all: an error card in place of the tiles. */
+  showError(view: EmptyView): void {
+    this.wall.showEmpty(view);
+    this.refreshFooter();
+  }
+
+  private countHidden(all: NewsItem[], allowed: NewsItem[]): void {
+    this.hiddenCount = all.length - allowed.length;
+    this.blockedCount = all.filter((i) => this.opts.isBlocked?.(i.outletDomain)).length;
+  }
+
+  /** Re-evaluate what the end-of-wall control offers. */
+  private refreshFooter(): void {
+    const state = footerState({
+      wallHasState: this.wall.hasState(),
+      reserveCount: reserveOf(this.items, this.isShown, this.excluded).length,
+      loadingOlder: this.older.loading,
+      olderExhausted: this.older.exhausted,
+    });
+    this.footerShown = state;
+    this.footer.render(state, this.older.note);
+  }
+
+  /** Replace the wall with the right empty state: everything hidden, or no news. */
+  private showEmptyState(): void {
+    const s = getStrings().tileWall;
+    let view: EmptyView;
+    if (this.hiddenCount > 0) {
+      view = {
+        title: s.emptyHiddenTitle,
+        text: format(s.emptyHidden, { count: this.hiddenCount }),
+        actions: [{ label: s.emptyInterests, onClick: () => this.opts.onOpenInterests?.() }],
+      };
+      // Blocked websites aren't listed in Interests: offer the way back here.
+      if (this.blockedCount > 0) {
+        view.actions.push({ label: s.emptyUnblock, onClick: () => this.opts.onUnblockAll?.() });
+      }
+    } else {
+      const ctx = this.opts.emptyContext?.() ?? { hours: 0, list: false };
+      const actions: EmptyView["actions"] = [];
+      if (!this.older.exhausted) {
+        actions.push({ label: s.emptyLoadOlder, onClick: () => this.opts.onLoadOlder?.() });
+      }
+      actions.push({ label: s.emptySettings, onClick: () => this.opts.onOpenSettings?.() });
+      actions.push({ label: s.emptyFollow, onClick: () => this.opts.onFindAccounts?.() });
+      const reason = format(ctx.list ? s.emptyNoNewsList : s.emptyNoNews, { hours: ctx.hours });
+      view = {
+        title: s.emptyTitle,
+        text: this.older.note ? `${reason} ${this.older.note}` : reason,
+        actions,
+      };
+    }
+    this.wall.showEmpty(view);
+  }
+
+  /**
+   * Surface updates the user isn't seeing, by the one rule in
+   * `wallLogic.decideUpdate`: apply in place while nobody is reading,
+   * otherwise show the pill (nothing moves).
+   */
+  private evaluateUpdates(outOfOrder: boolean): void {
+    const { autoApplyWhenIdle } = getConfig().ui.wall;
+    const newCount = newTopUrls(this.items, this.isShown, this.fresh, this.visibleLimit, this.excluded).length;
+    const decision = decideUpdate({
+      newCount,
+      outOfOrder,
+      atTop: this.atTop(),
+      hidden: document.hidden,
+      idle: this.idle(),
+      autoApply: autoApplyWhenIdle,
+    });
+    if (decision === "apply") {
+      log.info("applying new stories in place (nobody reading)", { newCount });
+      this.applyLatest();
+    } else if (decision === "pill" && (outOfOrder || newCount !== this.pillCount)) {
+      log.info("updates available; showing the pill", { newCount, outOfOrder });
+      this.pillCount = newCount;
+      this.opts.onUpdates?.(newCount);
+    }
+  }
+
+  private atTop(): boolean {
+    return window.scrollY <= getConfig().ui.wall.atTopPx;
+  }
+
+  /** Nobody reading: no recent input, no hovered tile, no open menu or dialog. */
+  private idle(): boolean {
+    if (Date.now() - this.lastInputAt < getConfig().ui.wall.idleMs) return false;
+    if (this.wall.frozenUrls().size > 0) return false;
+    return document.querySelector(".tile--menu-open, dialog[open]") === null;
   }
 
   private startReconcile(): void {
@@ -386,6 +646,8 @@ export class Dashboard {
       if (swaps.length > 0) {
         this.wall.reconcile(this.orderer.globalRank(visible), swaps);
       }
+      // New stories still waiting (pill shown): apply once nobody's reading.
+      if (this.fresh.size > 0) this.evaluateUpdates(false);
       this.checkDivergence();
     }, this.opts.reconcileMs);
   }
@@ -399,10 +661,9 @@ export class Dashboard {
 
   /**
    * Mean per-tile displacement between on-screen order and ranked order. A tile
-   * that is too old (shouldn't be on the wall at all) counts as maximally
-   * displaced — its drift is the wall size — so stale tiles reliably trip the
-   * prompt. When the mean exceeds the threshold the App is asked to offer a
-   * full reorder (rate-limited by a cooldown).
+   * that aged off the wall counts as maximally displaced — its drift is the
+   * wall size — so stale tiles reliably trip it. Past the threshold the update
+   * pill offers to bring the wall up to date (rate-limited by a cooldown).
    */
   private checkDivergence(): void {
     const { REORDER_DIVERGENCE_PER_TILE, REORDER_MIN_ITEMS, REORDER_COOLDOWN_MS } =
@@ -413,10 +674,9 @@ export class Dashboard {
 
     const uiRank = this.wall.orderRanks();
     const globalRank = this.orderer.globalRank(visible);
-    const maxAge = getConfig().cache.maxItemAgeMs;
     let total = 0;
     for (const item of visible) {
-      total += isOlderThan(item.sourcePostCreatedAt, maxAge)
+      total += isItemExpired(item)
         ? count
         : Math.abs((uiRank.get(item.canonicalUrl) ?? 0) - (globalRank.get(item.canonicalUrl) ?? 0));
     }
@@ -424,7 +684,7 @@ export class Dashboard {
     if (mean < REORDER_DIVERGENCE_PER_TILE) return;
     if (Date.now() - this.lastNotifiedAt < REORDER_COOLDOWN_MS) return;
     this.lastNotifiedAt = Date.now();
-    log.info("wall order diverged; prompting reorder", { mean: Math.round(mean * 10) / 10 });
-    this.opts.onDivergent?.();
+    log.info("wall order diverged", { mean: Math.round(mean * 10) / 10 });
+    this.evaluateUpdates(true);
   }
 }

@@ -8,21 +8,25 @@ import { InterestLearner } from "../topics/InterestLearner.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
-import { SettingsDialog } from "../ui/SettingsDialog.js";
+import { SettingsDialog, type SettingsValues } from "../ui/SettingsDialog.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
-import { ReorderBanner } from "../ui/ReorderBanner.js";
+import { LogoutDialog } from "../ui/LogoutDialog.js";
+import { UpdatePill } from "../ui/UpdatePill.js";
+import { StatusBar } from "../ui/StatusBar.js";
+import { errorText } from "../ui/statusText.js";
 import { SettingsStore } from "./SettingsStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
-import { RefreshScheduler } from "./RefreshScheduler.js";
+import { RefreshScheduler, type SchedulerEvent } from "./RefreshScheduler.js";
 import { RequestBudget } from "./RequestBudget.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
+import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
+import { toAppError, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
-import { escapeHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
 
@@ -32,7 +36,9 @@ const log = createLogger("app");
 
 /**
  * Application entry point. Owns the lifecycle: bootstrap the platform, handle
- * the OAuth flow, and route to login or the (eventually) tile wall.
+ * the OAuth flow, and route to login or the tile wall — then keep the wall live
+ * (scheduled + manual refresh, cross-tab results, "Load older", settings that
+ * apply at once) and the header status honest about all of it.
  */
 export class App {
   private readonly platform: Platform;
@@ -60,6 +66,18 @@ export class App {
   private dashboard?: Dashboard;
   private refresher?: FeedRefresher;
   private statsUpdater?: StatsUpdater;
+  private status?: StatusBar;
+  private settingsDialog?: SettingsDialog;
+  private interestsDialog?: InterestsDialog;
+  private instance = "";
+  /** A "Load older" run is in flight in this tab. */
+  private loadingOlder = false;
+  /** The wall loaded (seeded or cold-loaded) and the scheduler owns refreshes. */
+  private wallReady = false;
+  /** Settings changed that only a wall rebuild applies (source / time span). */
+  private rebuildPending = false;
+  /** Settings writes in flight — awaited before a rebuild reads them. */
+  private settingsWrites: Promise<void> = Promise.resolve();
 
   constructor(private readonly root: HTMLElement) {
     this.platform = bootstrapPlatform();
@@ -76,6 +94,7 @@ export class App {
     this.scheduler = new RefreshScheduler({
       locks: this.platform.locks,
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
+      onEvent: (event) => this.onSchedulerEvent(event),
     });
     this.wallChannel = this.platform.channel<WallMessage>(WALL_CHANNEL);
   }
@@ -88,6 +107,7 @@ export class App {
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
     // `beginLogin` instead, so `codeFromReturn` is null there.
+    let loginError: { error: AppError; instance: string } | null = null;
     const returnedCode = await this.authFlow.codeFromReturn();
     if (returnedCode) {
       log.info("OAuth redirect detected; completing login");
@@ -95,13 +115,18 @@ export class App {
         await this.auth.completeLogin(returnedCode, this.authFlow.redirectUri());
       } catch (err) {
         log.error("completeLogin failed", err);
+        // Don't land silently on the login screen: say what happened there.
+        loginError = { error: toAppError(err), instance: (await this.auth.pendingInstance()) ?? "" };
       }
       this.authFlow.clearReturn();
     }
 
     const session = await this.auth.currentSession();
     if (!session) {
-      this.showLogin();
+      const login = this.showLogin();
+      if (loginError) {
+        login.setStatus("error", errorText(loginError.error.kind, { instance: loginError.instance }).text);
+      }
       return;
     }
 
@@ -135,12 +160,13 @@ export class App {
     set("#settings-btn", s.settings);
   }
 
-  private showLogin(): void {
+  private showLogin(): FediLogin {
     log.info("no session; showing login");
     const login = new FediLogin(this.root, (instance) => {
       void this.beginLogin(instance, login);
     });
     login.render();
+    return login;
   }
 
   private async beginLogin(instance: string, login: FediLogin): Promise<void> {
@@ -156,24 +182,34 @@ export class App {
       }
     } catch (err) {
       log.error("beginLogin failed", err);
-      login.setStatus("error", err instanceof Error ? err.message : String(err));
+      login.setStatus("error", errorText(toAppError(err).kind, { instance }).text);
     }
   }
 
   private async runDashboard(instance: string): Promise<void> {
+    this.instance = instance;
     await this.settings.load();
     this.blockedDomains = await this.blockedOutlets.getBlocked();
 
-    // Friendly proof-of-token log line; non-blocking for the wall.
+    const bar = this.root.querySelector<HTMLElement>(".app__bar") ?? this.root;
+    const status = new StatusBar(bar, {
+      instance,
+      onRefresh: () => void this.manualRefresh(),
+      onSignIn: () => void this.signInAgain(),
+    });
+    this.status = status;
+    this.installOnlineState();
+
+    // Proof of token. A rejected token is worth saying right away (the cached
+    // wall still paints); anything else is left to the refresh to report.
     const api = new MastodonApi(this.platform.net, instance);
     try {
       const account = await api.verifyCredentials();
-      log.info("logged in", {
-        acct: account.acct,
-        followers: account.followersCount,
-      });
+      log.info("logged in", { acct: account.acct, followers: account.followersCount });
     } catch (err) {
       log.warn("verify_credentials failed (continuing to load timeline)", err);
+      const error = toAppError(err);
+      if (error.kind === "auth") status.finish(error);
     }
 
     // The user's lists populate the feed-source picker; best-effort.
@@ -190,15 +226,12 @@ export class App {
     this.statsUpdater = new StatsUpdater(this.platform, this.topicStore, instance);
 
     const prog = this.settings.progressiveKnobs;
-    const banner = new ReorderBanner(this.root, {
-      onReorder: () => this.dashboard?.reorderAll(),
-      onDismiss: () => {},
-    });
+    const pill = new UpdatePill(bar, { onApply: () => this.applyUpdates() });
     const dashboard = new Dashboard(this.root, {
       fraction: prog.FIRST_PAINT_FRACTION,
       reconcileMs: prog.RECONCILE_INTERVAL_MS,
       timeoutMs: getConfig().progressive.FIRST_PAINT_TIMEOUT_MS,
-      onDivergent: () => banner.show(),
+      onUpdates: (count) => (count === null ? pill.hide() : pill.show(count)),
       onItemsChanged: (items) => void this.wallCache.save(items),
       onOpen: (item) => void this.learner.reinforce(item.topics),
       onOpenExternal: (url) => this.platform.opener.open(url),
@@ -211,6 +244,18 @@ export class App {
         void this.blockedOutlets.block(item.outletDomain);
       },
       isBlocked: (domain) => this.blockedDomains.has(domain),
+      onLoadOlder: () => void this.loadOlder(),
+      onOpenSettings: () => this.openSettings("coverage"),
+      onOpenInterests: () => void this.interestsDialog?.open(),
+      // The instance's explore page lists trending news links and the accounts
+      // sharing them — the place to find outlets to follow (Discover comes later).
+      onFindAccounts: () =>
+        this.platform.opener.open(`https://${instance}${getConfig().app.findAccountsPath}`),
+      onUnblockAll: () => void this.unblockAll(),
+      emptyContext: () => ({
+        hours: Math.round(this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS),
+        list: this.settings.feedSource.kind === "list",
+      }),
     });
     this.dashboard = dashboard;
 
@@ -229,58 +274,94 @@ export class App {
     // than the interval. Cold start (no cache) always fetches, under the
     // refresh lock so two tabs opened together don't both do it. Stale tiles
     // are pruned only once a refresh brings fresher content.
-    try {
-      const cached = await this.wallCache.load();
-      if (cached.length > 0) {
-        log.info("warm start from cache", { tiles: cached.length });
-        dashboard.seed(cached);
-        this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
-      } else {
-        await this.coldLoad(dashboard);
-      }
-    } catch (err) {
-      log.error("dashboard failed", err);
-      this.renderError(err);
-      return;
+    const cached = await this.wallCache.load();
+    if (cached.length > 0) {
+      log.info("warm start from cache", { tiles: cached.length });
+      dashboard.seed(cached);
+      this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
+      status.setUpdatedAt(this.syncedAt || null);
+      dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
+    } else if (!(await this.coldLoad())) {
+      return; // the error card offers "Try again" / "Sign in again"
     }
 
+    this.wallReady = true;
     await this.startScheduler();
+  }
+
+  /** Retry a failed first load; once it works, the scheduler takes over. */
+  private async retryColdLoad(): Promise<void> {
+    if (await this.coldLoad()) {
+      this.wallReady = true;
+      await this.startScheduler();
+    }
   }
 
   /**
    * First load with an empty cache: stream the full pipeline into the wall. Held
    * under the refresh lock (waiting if needed); if another tab filled the cache
-   * while we waited, paint that instead of fetching again.
+   * while we waited, paint that instead of fetching again. Not deadline-bound:
+   * every request in it has its own timeout, so it always finishes. Returns
+   * false (after showing a friendly error card) if it failed.
    */
-  private async coldLoad(dashboard: Dashboard): Promise<void> {
+  private async coldLoad(): Promise<boolean> {
+    const dashboard = this.dashboard!;
     const refresher = this.refresher!;
-    // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
-    await this.platform.locks.run(REFRESH_LOCK, async () => {
-      const cached = await this.wallCache.load();
-      if (cached.length > 0) {
-        log.info("cache filled by another tab while waiting; seeding from it");
-        dashboard.seed(cached);
-        this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
-        return;
-      }
-      await dashboard.load(refresher.stream({ delta: false }));
-      await this.wallCache.save(dashboard.currentItems);
-      await refresher.commitCursor();
-      const at = Date.now();
-      await this.wallCache.saveLastFetch(at);
-      this.syncedAt = at;
-    });
+    this.status?.setRefreshing();
+    try {
+      // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
+      await this.platform.locks.run(REFRESH_LOCK, async () => {
+        const cached = await this.wallCache.load();
+        if (cached.length > 0) {
+          log.info("cache filled by another tab while waiting; seeding from it");
+          dashboard.seed(cached);
+          this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
+          return;
+        }
+        await dashboard.load(refresher.stream({ delta: false }));
+        await this.wallCache.save(dashboard.currentItems);
+        await refresher.commitCursor();
+        const at = Date.now();
+        await this.wallCache.saveLastFetch(at);
+        this.syncedAt = at;
+      });
+      this.status?.finish(null);
+      this.status?.setUpdatedAt(this.syncedAt || null);
+      dashboard.setOlderState({ exhausted: await refresher.olderExhausted() });
+      return true;
+    } catch (err) {
+      log.error("cold load failed", err);
+      const error = toAppError(err);
+      this.status?.finish(error);
+      this.renderColdError(error);
+      return false;
+    }
+  }
+
+  /** The wall couldn't load at all: a friendly card with the action that helps. */
+  private renderColdError(error: AppError): void {
+    const view = errorText(error.kind, { instance: this.instance });
+    const s = getStrings().errors;
+    const actions =
+      view.action === "signIn"
+        ? [{ label: s.signInAgain, onClick: () => void this.signInAgain() }]
+        : [
+            { label: s.tryAgain, onClick: () => void this.retryColdLoad() },
+          ];
+    this.dashboard?.showError({ title: getStrings().app.timelineErrorTitle, text: view.text, actions });
   }
 
   /**
-   * One background refresh (run by the scheduler under the cross-tab lock) —
-   * two steps sharing one request budget: (1) the pipeline fetches the timeline
-   * delta (plus due pending-card re-checks), (2) the stats updater re-scores
-   * existing tiles, re-fetching the stalest sharers within what's left of the
-   * budget. Then the result is persisted and broadcast to the other tabs.
+   * One background refresh (run by the scheduler under the cross-tab lock,
+   * bounded by `refresh.scheduler.taskTimeoutMs`) — two steps sharing one
+   * request budget: (1) the pipeline fetches the timeline delta (plus due
+   * pending-card re-checks), (2) the stats updater re-scores existing tiles,
+   * re-fetching the stalest sharers within what's left of the budget. Then the
+   * result is persisted and broadcast to the other tabs — unless the run was
+   * abandoned meanwhile (`signal`), when another tab may hold the lock.
    * Throws on failure so the scheduler backs off; the cached wall stays up.
    */
-  private async refreshFeed(): Promise<void> {
+  private async refreshFeed(signal?: AbortSignal): Promise<void> {
     const dashboard = this.dashboard;
     if (!dashboard || !this.refresher || !this.statsUpdater) return;
     // If another tab refreshed and we missed its broadcast, adopt that first so
@@ -291,33 +372,159 @@ export class App {
     // existing tiles — passing the statuses the timeline already returned for
     // known URLs so the updater only re-fetches the gaps. Sequential so the
     // updater never reads the topic tree / baseline mid-write.
-    const { newItems, knownStatuses } = await this.refresher.refresh(dashboard.knownUrls(), budget);
+    const { newItems, knownStatuses } = await this.refresher.refresh(
+      dashboard.knownUrls(),
+      budget,
+      (done, total) => this.status?.setRefreshing({ done, total }),
+    );
+    throwIfAborted(signal);
     const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses, {
       budget,
       visibleUrls: dashboard.visibleUrls(),
     });
+    throwIfAborted(signal);
     dashboard.applyUpdates(updated);
     dashboard.appendItems(newItems);
     if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
     // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
     await this.wallCache.save(dashboard.currentItems);
+    throwIfAborted(signal);
     await this.refresher.commitCursor();
     const at = Date.now();
     await this.wallCache.saveLastFetch(at);
     this.syncedAt = at;
+    this.status?.setUpdatedAt(at);
     this.wallChannel.post({ type: "refreshed", at, newItems, updated });
     log.info("refresh complete", { requests: budget.spent, new: newItems.length });
   }
 
-  /** Another tab finished a refresh: merge its delta (no network). */
+  /** Keep the header status in step with the scheduler's runs. */
+  private onSchedulerEvent(event: SchedulerEvent): void {
+    const status = this.status;
+    if (!status) return;
+    if (event.type === "started") {
+      status.setRefreshing();
+      return;
+    }
+    if (event.outcome === "failed") {
+      const error = toAppError(event.error);
+      // Offline explains itself (the status shows it); don't stack an error on it.
+      status.finish(navigator.onLine === false ? null : error);
+    } else {
+      status.finish(null);
+      if (event.outcome !== "ran") void this.syncFromCache();
+    }
+  }
+
+  /** The header's refresh button (and "Try again"): through the lock, never twice. */
+  private async manualRefresh(): Promise<void> {
+    if (!this.dashboard) return;
+    // No wall yet (the first load failed): retrying means loading it.
+    if (!this.wallReady) return this.retryColdLoad();
+    this.status?.setRefreshing();
+    await this.scheduler.refreshNow();
+  }
+
+  /** "Sign in again" (rejected token): re-run OAuth for the same instance. */
+  private async signInAgain(): Promise<void> {
+    try {
+      const url = await this.auth.beginLogin(this.instance, this.authFlow.redirectUri());
+      const code = await this.authFlow.authorize(url);
+      if (code) {
+        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+        location.reload();
+      }
+    } catch (err) {
+      log.error("sign-in again failed", err);
+      this.status?.finish(toAppError(err));
+    }
+  }
+
+  /**
+   * "Load older stories": page below the oldest status the wall covers, under
+   * the refresh lock (waiting — it's a user action) and the same deadline as a
+   * refresh. Results extend the wall at the bottom, are saved, and are posted
+   * to the other tabs.
+   */
+  private async loadOlder(): Promise<void> {
+    const dashboard = this.dashboard;
+    const refresher = this.refresher;
+    if (!dashboard || !refresher || this.loadingOlder) return;
+    this.loadingOlder = true;
+    dashboard.setOlderState({ loading: true });
+    try {
+      const result = await this.platform.locks.run(REFRESH_LOCK, () =>
+        withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
+          const older = await refresher.loadOlder(dashboard.currentItems);
+          throwIfAborted(signal);
+          dashboard.appendOlder(older.newItems);
+          await this.wallCache.save(dashboard.currentItems);
+          throwIfAborted(signal);
+          await refresher.commitOlderCursor();
+          if (older.newItems.length > 0) this.wallChannel.post({ type: "older", items: older.newItems });
+          return older;
+        }),
+      );
+      const older = result.acquired ? result.value : { newItems: [], exhausted: false };
+      const found = older.newItems.length > 0;
+      dashboard.setOlderState({
+        loading: false,
+        exhausted: older.exhausted,
+        note: found || older.exhausted ? "" : getStrings().wallFooter.noneFound,
+      });
+    } catch (err) {
+      log.warn("load older failed", err);
+      const error = toAppError(err);
+      dashboard.setOlderState({
+        loading: false,
+        note: errorText(error.kind, { instance: this.instance, retryAt: null }).text,
+      });
+    } finally {
+      this.loadingOlder = false;
+    }
+  }
+
+  /** Empty-state action: unblock every blocked website and bring their stories back. */
+  private async unblockAll(): Promise<void> {
+    for (const domain of [...this.blockedDomains]) await this.blockedOutlets.unblock(domain);
+    this.blockedDomains.clear();
+    this.dashboard?.mergeFrom(await this.wallCache.load());
+  }
+
+  /** The update pill: scroll to the top and bring the wall up to date. */
+  private applyUpdates(): void {
+    const reduce =
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    this.dashboard?.applyLatest();
+  }
+
+  /** Cross-tab messages (see RefreshProtocol). */
   private onWallMessage(msg: WallMessage): void {
     const dashboard = this.dashboard;
-    if (!dashboard || msg.type !== "refreshed" || msg.at <= this.syncedAt) return;
-    dashboard.applyUpdates(msg.updated);
-    dashboard.appendItems(msg.newItems);
-    if (msg.newItems.length > 0 || msg.updated.length > 0) dashboard.pruneExpired();
-    this.syncedAt = msg.at;
-    log.info("merged another tab's refresh", { new: msg.newItems.length });
+    if (!dashboard) return;
+    switch (msg.type) {
+      case "refreshed":
+        // Another tab finished a refresh: merge its delta (no network).
+        if (msg.at <= this.syncedAt) return;
+        dashboard.applyUpdates(msg.updated);
+        dashboard.appendItems(msg.newItems);
+        if (msg.newItems.length > 0 || msg.updated.length > 0) dashboard.pruneExpired();
+        this.syncedAt = msg.at;
+        this.status?.setUpdatedAt(msg.at);
+        this.status?.clearError();
+        log.info("merged another tab's refresh", { new: msg.newItems.length });
+        return;
+      case "older":
+        dashboard.appendItems(msg.items); // backfilled: joins the reserve
+        return;
+      case "reset":
+        void this.adoptRebuild();
+        return;
+      case "loggedOut":
+        location.reload();
+        return;
+    }
   }
 
   /** If the shared cache reflects a newer refresh than this wall, merge it in. */
@@ -328,6 +535,8 @@ export class App {
     if (at == null || at <= this.syncedAt) return;
     dashboard.mergeFrom(await this.wallCache.load());
     this.syncedAt = at;
+    this.status?.setUpdatedAt(at);
+    this.status?.clearError();
     log.info("merged a newer wall from the cache");
   }
 
@@ -339,42 +548,153 @@ export class App {
    */
   private async startScheduler(): Promise<void> {
     const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
-    const task = (): Promise<void> => this.refreshFeed();
+    const task = (signal: AbortSignal): Promise<void> => this.refreshFeed(signal);
     if (interval <= 0) {
-      this.scheduler.stop();
+      await this.scheduler.start(0, task); // registers the task for the manual button
       await this.scheduler.runNow(task);
       return;
     }
     await this.scheduler.start(interval, task);
   }
 
-  /** Wire the header Settings button to a dialog holding settings + logout. */
-  private installSettings(lists: MastodonList[]): void {
+  /** Online/offline: show it, and catch up as soon as the connection is back. */
+  private installOnlineState(): void {
+    const update = (): void => {
+      const offline = navigator.onLine === false;
+      this.status?.setOffline(offline);
+      if (!offline && this.dashboard) {
+        this.scheduler.resetBackoff();
+        void this.scheduler.check();
+      }
+    };
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    this.status?.setOffline(navigator.onLine === false);
+  }
+
+  /**
+   * Rebuild the wall from scratch for the current feed source / time span —
+   * what a source or time-span change needs (the old items and both cursors
+   * belong to the old feed). Under the refresh lock: clear the cache, tell the
+   * other tabs (they re-seed once the lock frees), then cold-load.
+   */
+  private async rebuildWall(): Promise<void> {
+    const dashboard = this.dashboard;
+    const refresher = this.refresher;
+    if (!dashboard || !refresher) return;
+    log.info("settings changed; rebuilding the wall");
+    this.scheduler.stop();
+    this.wallReady = false;
+    this.status?.setRefreshing();
+    try {
+      await this.platform.locks.run(REFRESH_LOCK, async () => {
+        await this.wallCache.clear();
+        this.wallChannel.post({ type: "reset" });
+        dashboard.reset();
+        await dashboard.load(refresher.stream({ delta: false }));
+        await this.wallCache.save(dashboard.currentItems);
+        await refresher.commitCursor();
+        const at = Date.now();
+        await this.wallCache.saveLastFetch(at);
+        this.syncedAt = at;
+      });
+      this.status?.finish(null);
+      this.status?.setUpdatedAt(this.syncedAt);
+      dashboard.setOlderState({ exhausted: await refresher.olderExhausted() });
+    } catch (err) {
+      log.error("rebuild failed", err);
+      const error = toAppError(err);
+      this.status?.finish(error);
+      this.renderColdError(error);
+      return;
+    }
+    this.wallReady = true;
+    await this.startScheduler();
+  }
+
+  /** Another tab rebuilt the wall: reload settings, re-seed from its result. */
+  private async adoptRebuild(): Promise<void> {
+    const dashboard = this.dashboard;
+    if (!dashboard) return;
+    log.info("another tab is rebuilding the wall; following");
+    this.scheduler.stop();
+    await this.settings.load();
+    dashboard.reset();
+    await this.platform.locks.run(REFRESH_LOCK, async () => {
+      const cached = await this.wallCache.load();
+      if (cached.length > 0) dashboard.seed(cached);
+      this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
+    });
+    this.status?.setUpdatedAt(this.syncedAt || null);
+    await this.startScheduler();
+  }
+
+  /** The values the Settings dialog shows, from the live settings. */
+  private settingsValues(): SettingsValues {
     const prog = this.settings.progressiveKnobs;
-    const dialog = new SettingsDialog(this.root, {
+    return {
       minHours: this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
       firstPaintPercent: Math.round(prog.FIRST_PAINT_FRACTION * 100),
       reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
       refreshMinutes: Math.round(prog.REFRESH_INTERVAL_MS / 60000),
       feedSource: this.settings.feedSource,
-      lists,
-      onChangeMinHours: (hours) =>
-        void this.settings.setMinTimeWindowMs(hours * HOUR_MS),
-      onChangeFirstPaintPercent: (percent) =>
-        void this.settings.setFirstPaintFraction(percent / 100),
-      onChangeReconcileSeconds: (seconds) =>
-        void this.settings.setReconcileIntervalMs(seconds * 1000),
-      onChangeRefreshMinutes: (minutes) =>
-        void this.settings.setRefreshIntervalMs(minutes * 60000).then(() => this.scheduler.start(
-          this.settings.progressiveKnobs.REFRESH_INTERVAL_MS,
-          () => this.refreshFeed(),
-        )),
-      onChangeFeedSource: (source) => void this.settings.setFeedSource(source),
-      onLogout: () => void this.handleLogout(),
+    };
+  }
+
+  private openSettings(focus?: "coverage"): void {
+    this.settingsDialog?.open(this.settingsValues(), focus);
+  }
+
+  /**
+   * Wire the header Settings button to a dialog holding settings + logout.
+   * Every change applies at once: progressive knobs live, the refresh interval
+   * by restarting the scheduler, and a feed-source or time-span change by
+   * rebuilding the wall once the dialog closes (so several edits cost one).
+   */
+  private installSettings(lists: MastodonList[]): void {
+    const write = (p: Promise<void>): Promise<void> =>
+      (this.settingsWrites = this.settingsWrites.then(() => p));
+    const logout = new LogoutDialog(this.root, {
+      instance: this.instance,
+      onConfirm: (keep) => void this.handleLogout(keep),
     });
+    const dialog = new SettingsDialog(this.root, {
+      ...this.settingsValues(),
+      lists,
+      onChangeMinHours: (hours) => {
+        if (hours * HOUR_MS === this.settings.feedKnobs.MIN_TIME_WINDOW_MS) return;
+        this.rebuildPending = true;
+        void write(this.settings.setMinTimeWindowMs(hours * HOUR_MS));
+      },
+      onChangeFirstPaintPercent: (percent) =>
+        void write(this.settings.setFirstPaintFraction(percent / 100)).then(() =>
+          this.dashboard?.updateOptions({ fraction: this.settings.progressiveKnobs.FIRST_PAINT_FRACTION }),
+        ),
+      onChangeReconcileSeconds: (seconds) =>
+        void write(this.settings.setReconcileIntervalMs(seconds * 1000)).then(() =>
+          this.dashboard?.updateOptions({
+            reconcileMs: this.settings.progressiveKnobs.RECONCILE_INTERVAL_MS,
+          }),
+        ),
+      onChangeRefreshMinutes: (minutes) =>
+        void write(this.settings.setRefreshIntervalMs(minutes * 60000)).then(() =>
+          this.startScheduler(),
+        ),
+      onChangeFeedSource: (source) => {
+        this.rebuildPending = true;
+        void write(this.settings.setFeedSource(source));
+      },
+      onLogout: () => logout.open(),
+      onClose: () => {
+        if (!this.rebuildPending) return;
+        this.rebuildPending = false;
+        void this.settingsWrites.then(() => this.rebuildWall());
+      },
+    });
+    this.settingsDialog = dialog;
     this.root
       .querySelector<HTMLButtonElement>("#settings-btn")
-      ?.addEventListener("click", () => dialog.open());
+      ?.addEventListener("click", () => this.openSettings());
   }
 
   /** Wire the header Interests button to the topic-tree priority editor. */
@@ -384,27 +704,26 @@ export class App {
       onChangeInterest: (id, value) => void this.topicStore.setInterest(id, value),
       onToggleLock: (id, locked) => void this.topicStore.setLocked(id, locked),
     });
+    this.interestsDialog = dialog;
     this.root
       .querySelector<HTMLButtonElement>("#interests-btn")
       ?.addEventListener("click", () => void dialog.open());
   }
 
-  private renderError(err: unknown): void {
-    const container = this.root.querySelector<HTMLElement>("#tile-wall");
-    if (!container) return;
-    const message = err instanceof Error ? err.message : String(err);
-    container.innerHTML = `
-      <section class="session">
-        <h2 class="session__title">${escapeHtml(getStrings().app.timelineErrorTitle)}</h2>
-        <p class="session__instance">${escapeHtml(message)}</p>
-      </section>`;
-  }
-
-  private async handleLogout(): Promise<void> {
-    log.info("logging out");
+  /**
+   * Log out: revoke + wipe the session (token, cache). `keepProfile` keeps the
+   * learned interests, blocked outlets and settings on this device (the feed
+   * source resets to Home — a list belongs to the account); otherwise the
+   * profile is wiped too. Every other tab reloads to the login screen.
+   */
+  private async handleLogout(keepProfile: boolean): Promise<void> {
+    log.info("logging out", { keepProfile });
     this.scheduler.stop();
     this.dashboard?.stop();
     await this.auth.logout();
+    if (keepProfile) await this.settings.resetFeedSource();
+    else await this.platform.storage.wipeProfile();
+    this.wallChannel.post({ type: "loggedOut" });
     location.reload(); // re-boot; `start` finds no session and shows login
   }
 }

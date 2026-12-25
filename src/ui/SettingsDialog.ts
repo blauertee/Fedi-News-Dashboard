@@ -6,6 +6,20 @@ import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
 
+/** The values the dialog shows; re-read on every `open` so they're never stale. */
+export interface SettingsValues {
+  /** Current minimum timeline coverage, in hours. */
+  minHours: number;
+  /** First-paint threshold, as a percentage (0–100). */
+  firstPaintPercent: number;
+  /** Reconcile-tick interval, in seconds. */
+  reconcileSeconds: number;
+  /** Background refresh interval, in minutes (0 disables). */
+  refreshMinutes: number;
+  /** The currently selected feed source. */
+  feedSource: FeedSource;
+}
+
 export interface SettingsDialogOptions {
   /** Current minimum timeline coverage, in hours. */
   minHours: number;
@@ -25,6 +39,8 @@ export interface SettingsDialogOptions {
   onChangeRefreshMinutes: (minutes: number) => void;
   onChangeFeedSource: (source: FeedSource) => void;
   onLogout: () => void;
+  /** The dialog closed — the App applies changes that need a wall rebuild once, here. */
+  onClose?: () => void;
 }
 
 /**
@@ -144,13 +160,31 @@ export class SettingsDialog {
       log.info("refresh interval changed", { minutes: n });
       this.opts.onChangeRefreshMinutes(Math.max(0, n));
     });
-    this.dialog
-      .querySelector<HTMLButtonElement>("#settings-logout")
-      ?.addEventListener("click", () => this.opts.onLogout());
+    this.dialog.querySelector<HTMLButtonElement>("#settings-logout")?.addEventListener("click", () => {
+      this.dialog.close();
+      this.opts.onLogout();
+    });
+    this.dialog.addEventListener("close", () => this.opts.onClose?.());
   }
 
-  open(): void {
+  /** Open with the current values; `focus: "coverage"` puts the cursor in the time-span field. */
+  open(values?: SettingsValues, focus?: "coverage" | "source"): void {
+    if (values) this.sync(values);
     this.dialog.showModal();
+    if (focus === "coverage") this.dialog.querySelector<HTMLInputElement>("#settings-min-hours")?.focus();
+    if (focus === "source") this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source")?.focus();
+  }
+
+  private sync(v: SettingsValues): void {
+    const set = (selector: string, value: string): void => {
+      const el = this.dialog.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+      if (el) el.value = value;
+    };
+    set("#settings-feed-source", v.feedSource.kind === "list" ? `list:${v.feedSource.listId}` : "home");
+    set("#settings-min-hours", String(v.minHours));
+    set("#settings-first-paint", String(v.firstPaintPercent));
+    set("#settings-reconcile", String(v.reconcileSeconds));
+    set("#settings-refresh", String(v.refreshMinutes));
   }
 
   private onChange(selector: string, handler: (value: number) => void): void {

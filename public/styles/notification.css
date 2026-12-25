@@ -1,33 +1,58 @@
-/* Non-blocking "your wall is outdated — reorder?" banner. Floats below the app
-   bar, centered, above the tiles; never grabs focus. */
-.reorder-banner {
-  position: fixed;
-  top: calc(64px + var(--sa-top)); /* clears the app bar, itself inset-shifted */
+/* The update pill ("3 new stories ↑"): hangs just below the sticky app bar
+   (it is a child of the bar, so it follows the bar's height on every layout),
+   centred, above the tiles; never grabs focus. */
+.update-pill {
+  position: absolute;
+  top: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 10px 14px;
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 9;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: calc(100vw - 32px);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0b1a33;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-weight: 600;
 }
 
-.reorder-banner[hidden] {
+.update-pill[hidden] {
   display: none;
 }
 
-.reorder-banner__text {
-  font-size: 0.9rem;
+.update-pill__apply,
+.update-pill__dismiss {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.reorder-banner__actions {
-  display: flex;
+.update-pill__apply {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin-left: auto;
+  padding: 9px 6px 9px 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-pill__arrow {
+  font-size: 1.05em;
+}
+
+.update-pill__dismiss {
+  padding: 0 14px 0 10px;
+  font-size: 1.15rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.update-pill__apply:hover,
+.update-pill__dismiss:hover {
+  opacity: 1;
+  text-decoration: underline;
 }

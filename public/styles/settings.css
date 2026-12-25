@@ -77,6 +77,22 @@
   margin-top: 8px;
 }
 
+.logout__keep {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.logout__keep input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
 .settings__logout {
   border-color: #e5534b;
   color: #e5534b;

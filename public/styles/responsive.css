@@ -178,7 +178,8 @@
     min-height: var(--tile-mobile-row);
   }
 
-  /* --- App bar: keep title + all three actions on one line. --- */
+  /* --- App bar: title + all three actions on one line; the status wraps
+         onto a second, full-width line below them. --- */
   .app__bar {
     /* Safe-area insets carried over from base.css — this is the surface that
        renders under the status bar / camera cutout on an edge-to-edge phone,
@@ -186,6 +187,42 @@
     padding: calc(8px + var(--sa-top)) calc(12px + var(--sa-right)) 8px
       calc(12px + var(--sa-left));
     gap: 8px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .status {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+
+  .status__text {
+    flex: 1 1 auto;
+    text-align: left;
+    font-size: 0.82rem;
+  }
+
+  /* While an error offers its action, the refresh button shrinks to its icon
+     (it keeps its aria-label) so the message has room. */
+  .status:has(.status__action:not([hidden])) .status__refresh-label {
+    display: none;
+  }
+
+  .update-pill {
+    top: calc(100% + 8px);
+    font-size: 0.92rem;
+  }
+
+  .wall-empty {
+    padding: 22px 18px;
+    margin: 24px auto;
+  }
+
+  .wall-footer__button {
+    width: 100%;
+    max-width: 420px;
+    min-width: 0;
   }
 
   .app__title {
@@ -203,13 +240,6 @@
   .btn {
     padding: 7px 10px;
     font-size: 0.85rem;
-  }
-
-  /* The banner's 64px offset is hard-coded to the desktop bar height. */
-  .reorder-banner {
-    top: calc(56px + var(--sa-top));
-    flex-wrap: wrap;
-    gap: 10px;
   }
 
   /* --- Dialogs, login and the dev self-check panel. --- */

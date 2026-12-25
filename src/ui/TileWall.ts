@@ -4,6 +4,15 @@ import { getStrings, format } from "../lang/Strings.js";
 import { getConfig } from "../config/Config.js";
 import { escapeHtml } from "../util/url.js";
 
+/** An empty-state card: why there's nothing to show, and what to do about it. */
+export interface EmptyView {
+  title: string;
+  text: string;
+  actions: { label: string; onClick: () => void }[];
+}
+
+const STATE_CLASS = "tile-wall__state";
+
 /**
  * The CSS-grid tile wall. The Dashboard gates the first paint, then appends
  * late arrivals to the tail and periodically asks for a gentle reconcile toward
@@ -29,24 +38,84 @@ export class TileWall {
   showLoading(done: number, total: number): void {
     const s = getStrings().tileWall;
     const label = total > 0 ? format(s.loadingProgress, { done, total }) : s.loading;
+    this.reset();
     this.container.innerHTML = `
-      <div class="loading">
+      <div class="${STATE_CLASS} loading" role="status">
         <div class="loading__spinner" aria-hidden="true"></div>
-        <p class="loading__label">${label}</p>
+        <p class="loading__label">${escapeHtml(label)}</p>
       </div>`;
   }
 
-  /** Replace the wall with an empty-state message (no matching items). */
-  showEmpty(): void {
-    this.container.innerHTML = `<p class="tile-wall__empty">${escapeHtml(getStrings().tileWall.empty)}</p>`;
+  /**
+   * Replace the wall with an empty-state card: a title, why there's nothing to
+   * show, and buttons that lead somewhere useful. The first tile to arrive
+   * later clears it.
+   */
+  showEmpty(view: EmptyView): void {
+    this.reset();
+    const section = document.createElement("section");
+    section.className = `${STATE_CLASS} wall-empty`;
+    section.innerHTML = `
+      <h2 class="wall-empty__title">${escapeHtml(view.title)}</h2>
+      <p class="wall-empty__text">${escapeHtml(view.text)}</p>
+      <div class="wall-empty__actions"></div>`;
+    const actions = section.querySelector<HTMLElement>(".wall-empty__actions")!;
+    view.actions.forEach((action, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = i === 0 ? "btn btn--primary" : "btn";
+      button.textContent = action.label;
+      button.addEventListener("click", action.onClick);
+      actions.appendChild(button);
+    });
+    this.container.appendChild(section);
+  }
+
+  /** Whether a loading/empty state is showing instead of tiles. */
+  hasState(): boolean {
+    return this.container.querySelector(`:scope > .${STATE_CLASS}`) !== null;
   }
 
   /** Paint the first sorted batch, replacing the loading state. */
   paint(items: NewsItem[]): void {
-    this.container.innerHTML = "";
+    this.reset();
+    for (const item of items) this.addTile(item);
+  }
+
+  /**
+   * Show `items` in slot order, reusing the existing slots: a slot whose item
+   * is unchanged just updates, one whose item changed flips to the new one, an
+   * empty placeholder swings a tile in, missing slots are appended and surplus
+   * ones dropped from the tail. No node moves, so the grid never reflows — the
+   * calm way to bring the whole wall up to date (applying new stories).
+   */
+  repaintInPlace(items: NewsItem[]): void {
+    if (this.hasState()) {
+      this.paint(items);
+      return;
+    }
+    const slots = Array.from(this.container.children) as HTMLElement[];
+    const tileOf = new Map<Element, Tile>();
+    for (const tile of this.tiles.values()) tileOf.set(tile.element, tile);
     this.tiles.clear();
     this.flipping.clear();
-    for (const item of items) this.addTile(item);
+    items.forEach((item, i) => {
+      const slot = slots[i];
+      const tile = slot ? tileOf.get(slot) : undefined;
+      if (tile) {
+        this.tiles.set(item.canonicalUrl, tile);
+        if (tile.newsItem.canonicalUrl === item.canonicalUrl) tile.update(item);
+        else this.flipReveal(tile, item);
+      } else if (slot) {
+        const fresh = this.makeTile(item);
+        this.container.replaceChild(fresh.element, slot);
+        this.tiles.set(item.canonicalUrl, fresh);
+        this.swingIn(fresh.element);
+      } else {
+        this.addTile(item);
+      }
+    });
+    for (const slot of slots.slice(items.length)) slot.remove();
   }
 
   /** Append one late-arriving item to the tail (or update if already present). */
@@ -70,7 +139,7 @@ export class TileWall {
 
   /** Total grid cells, including empty placeholders left by dismissals. */
   get slotCount(): number {
-    return this.container.children.length;
+    return this.container.querySelectorAll(":scope > .tile").length;
   }
 
   hasPlaceholder(): boolean {
@@ -114,6 +183,7 @@ export class TileWall {
   fillPlaceholder(item: NewsItem): boolean {
     const placeholder = this.container.querySelector<HTMLElement>(".tile--placeholder");
     if (!placeholder) return false;
+    this.clearState();
     const tile = this.makeTile(item);
     this.container.replaceChild(tile.element, placeholder);
     this.tiles.set(item.canonicalUrl, tile);
@@ -221,7 +291,20 @@ export class TileWall {
     return tile;
   }
 
+  /** Drop every tile and state (the container is rebuilt from scratch). */
+  private reset(): void {
+    this.container.innerHTML = "";
+    this.tiles.clear();
+    this.flipping.clear();
+  }
+
+  /** Remove a loading/empty state before the first tile lands. */
+  private clearState(): void {
+    for (const el of Array.from(this.container.querySelectorAll(`:scope > .${STATE_CLASS}`))) el.remove();
+  }
+
   private addTile(item: NewsItem): void {
+    this.clearState();
     const tile = this.makeTile(item);
     this.tiles.set(item.canonicalUrl, tile);
     this.container.appendChild(tile.element);

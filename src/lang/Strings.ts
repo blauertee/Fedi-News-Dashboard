@@ -55,12 +55,6 @@ export interface Strings {
     logout: string;
     done: string;
   };
-  /** ui/ReorderBanner.ts */
-  reorder: {
-    message: string;
-    reorder: string;
-    dismiss: string;
-  };
   /** ui/InterestsDialog.ts */
   interests: {
     title: string;
@@ -113,7 +107,93 @@ export interface Strings {
     loading: string;
     /** `{done}` `{total}` */
     loadingProgress: string;
-    empty: string;
+    /** Empty state — the timeline had no news in the window. */
+    emptyTitle: string;
+    /** `{hours}` — the time window, home timeline. */
+    emptyNoNews: string;
+    /** `{hours}` — the time window, a list feed. */
+    emptyNoNewsList: string;
+    /** Action: page further back ("Load older"). */
+    emptyLoadOlder: string;
+    /** Action: open Settings (time window / feed source). */
+    emptySettings: string;
+    /** Action: open the instance's explore page to find news accounts. */
+    emptyFollow: string;
+    /** Empty state — every story is hidden by the user's own choices. */
+    emptyHiddenTitle: string;
+    /** `{count}` */
+    emptyHidden: string;
+    /** Action: open the Interests dialog. */
+    emptyInterests: string;
+    /** Action: unblock every blocked website (shown when blocks emptied the wall). */
+    emptyUnblock: string;
+  };
+  /** ui/StatusBar.ts — header status area. */
+  status: {
+    /** Manual refresh button label + its tooltip. */
+    refresh: string;
+    refreshTitle: string;
+    updating: string;
+    /** `{done}` `{total}` */
+    updatingProgress: string;
+    updatedNever: string;
+    updatedJustNow: string;
+    updatedMinute: string;
+    /** `{count}` */
+    updatedMinutes: string;
+    updatedHour: string;
+    /** `{count}` */
+    updatedHours: string;
+    updatedLongAgo: string;
+  };
+  /** ui/statusText.ts — failures, by error kind (platform/net/NetErrors.ts). */
+  errors: {
+    /** `{instance}` */
+    auth: string;
+    signIn: string;
+    /** `{instance}` */
+    network: string;
+    /** `{instance}` */
+    timeout: string;
+    /** `{instance}` */
+    server: string;
+    /** `{instance}` `{time}` */
+    rateLimited: string;
+    /** `{instance}` */
+    notFound: string;
+    /** `{instance}` */
+    rejected: string;
+    unknown: string;
+    offline: string;
+    signInAgain: string;
+    tryAgain: string;
+  };
+  /** ui/UpdatePill.ts — "N new stories ↑". */
+  updates: {
+    newOne: string;
+    /** `{count}` */
+    newMany: string;
+    /** The wall's order drifted (or holds aged-out stories) but nothing is new. */
+    reordered: string;
+    dismiss: string;
+  };
+  /** ui/WallFooter.ts — end of the wall. */
+  wallFooter: {
+    showMore: string;
+    loadOlder: string;
+    loadingOlder: string;
+    end: string;
+    noneFound: string;
+  };
+  /** ui/LogoutDialog.ts */
+  logout: {
+    title: string;
+    /** `{instance}` */
+    body: string;
+    keep: string;
+    keepHint: string;
+    cancel: string;
+    confirm: string;
   };
 }
 
