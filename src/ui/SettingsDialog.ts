@@ -20,6 +20,8 @@ export interface SettingsValues {
   refreshMinutes: number;
   /** The currently selected feed source. */
   feedSource: FeedSource;
+  /** "Keep news up to date in the background"; undefined where the build has no background refresh. */
+  backgroundRefresh?: boolean;
 }
 
 export interface SettingsDialogOptions {
@@ -33,6 +35,9 @@ export interface SettingsDialogOptions {
   refreshMinutes: number;
   /** The currently selected feed source. */
   feedSource: FeedSource;
+  /** Offered only when defined (the build has a background refresh). */
+  backgroundRefresh?: boolean;
+  onChangeBackgroundRefresh?: (enabled: boolean) => void;
   /**
    * Fetch the user's lists, offered as alternative feed sources. Called the
    * first time the dialog opens (not at startup — opening the page should cost
@@ -104,6 +109,7 @@ export class SettingsDialog {
           ${languageSelectHtml("settings-language", "settings__input", opts.language)}
         </label>
         <p class="settings__hint">${escapeHtml(getStrings().language.hint)}</p>
+${opts.backgroundRefresh === undefined ? "" : backgroundFieldHtml(opts.backgroundRefresh)}
 
         <details class="settings__advanced">
           <summary>${escapeHtml(s.advanced)}</summary>
@@ -174,6 +180,12 @@ export class SettingsDialog {
       this.opts.onChangeLanguage(languageSelect.value);
     });
 
+    const background = this.dialog.querySelector<HTMLInputElement>("#settings-background");
+    background?.addEventListener("change", () => {
+      log.info("background refresh changed", { enabled: background.checked });
+      this.opts.onChangeBackgroundRefresh?.(background.checked);
+    });
+
     this.onChange("#settings-min-hours", (n) => {
       log.info("min coverage changed", { hours: n });
       this.opts.onChangeMinHours(Math.max(0, n));
@@ -234,6 +246,8 @@ export class SettingsDialog {
     set("#settings-first-paint", String(v.firstPaintPercent));
     set("#settings-reconcile", String(v.reconcileSeconds));
     set("#settings-refresh", String(v.refreshMinutes));
+    const background = this.dialog.querySelector<HTMLInputElement>("#settings-background");
+    if (background && v.backgroundRefresh !== undefined) background.checked = v.backgroundRefresh;
   }
 
   private onChange(selector: string, handler: (value: number) => void): void {
@@ -244,6 +258,17 @@ export class SettingsDialog {
       if (input.value.trim() !== "") handler(Number(input.value) || 0);
     });
   }
+}
+
+/** The "Keep news up to date in the background" switch and its hint. */
+function backgroundFieldHtml(checked: boolean): string {
+  const s = getStrings().settings;
+  return `
+        <label class="settings__check">
+          <input id="settings-background" type="checkbox"${checked ? " checked" : ""} />
+          <span class="settings__label">${escapeHtml(s.backgroundLabel)}</span>
+        </label>
+        <p class="settings__hint">${escapeHtml(s.backgroundHint)}</p>`;
 }
 
 /** Fill the feed-source select: Home plus each of the user's lists, `current` selected. */

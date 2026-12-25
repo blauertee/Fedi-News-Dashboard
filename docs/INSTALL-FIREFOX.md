@@ -236,7 +236,10 @@ their full handle, `@name@mastodon.social`, works too), click **Sign in**, log i
 read-only access. The window closes and the wall loads. That's it — from then
 on every new tab shows the news straight away from what was saved last time,
 and fetches new posts only when the refresh interval (10 minutes by default)
-has passed.
+has passed. While Firefox is open the add-on also refreshes in the background
+when that interval is up (not while nobody is at the computer), so the first
+new tab after a while is already current; Settings → "Keep news up to date in
+the background" turns that off.
 
 If a notice under the header ever says **"Stories are missing their pictures
 and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
@@ -250,9 +253,9 @@ Make a new signed release (Part B, with a higher version), copy the new `.xpi`
 over and install it **the same way as in C.1** (Install Add-on From File). It
 replaces the old version in place: **the sign-in, interests, hidden websites,
 settings and the saved wall are all kept.** Firefox only asks again if a new
-version needs new permissions. (The version that plays videos on the page added
-one, `declarativeNetRequestWithHostAccess`, which carries no warning — so no
-question there either.)
+version needs new permissions that come with a warning. (The ones added so far
+don't: `declarativeNetRequestWithHostAccess` for playing videos on the page,
+`alarms` and `idle` for the background refresh.)
 
 *Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data — the
 relative would have to sign in again.

@@ -62,6 +62,12 @@ export class WallCacheStore {
     return (await this.storage.get<NewsItem[]>("CACHE", KEY, REVISION)) ?? [];
   }
 
+  /** Whether a wall was saved at all — possibly without stories. An update that
+   *  changed the item shape discards the saved one (AGENTS.md Rule 4). */
+  async isSaved(): Promise<boolean> {
+    return (await this.storage.get("CACHE", KEY, REVISION)) !== null;
+  }
+
   async save(items: NewsItem[]): Promise<void> {
     await this.serialize(async () => {
       await this.storage.set("CACHE", KEY, items, REVISION);

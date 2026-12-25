@@ -75,6 +75,9 @@ export interface Strings {
     refreshLabel: string;
     refreshTitle: string;
     refreshHint: string;
+    /** Extension (Firefox) only: the background-refresh switch. */
+    backgroundLabel: string;
+    backgroundHint: string;
     logout: string;
     done: string;
   };

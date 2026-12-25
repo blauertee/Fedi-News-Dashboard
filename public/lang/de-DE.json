@@ -40,6 +40,8 @@
     "refreshLabel": "Zeit zwischen zwei Aktualisierungen (Minuten)",
     "refreshTitle": "Wie oft die App nach neuen Nachrichten sucht, solange sie geöffnet ist.",
     "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Mit 0 schalten Sie das automatische Aktualisieren aus.",
+    "backgroundLabel": "Nachrichten im Hintergrund aktuell halten",
+    "backgroundHint": "Sucht ab und zu nach neuen Nachrichten, solange der Browser geöffnet ist, auch wenn diese Seite gerade nicht offen ist. So sehen Sie in einem neuen Tab sofort aktuelle Nachrichten. Wenn Sie nicht am Computer sind, macht die App eine Pause.",
     "logout": "Abmelden",
     "done": "Fertig"
   },

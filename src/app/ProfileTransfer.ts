@@ -1,5 +1,6 @@
 import type { StorageFacade, Versioned } from "../platform/storage/StorageFacade.js";
 import {
+  BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
   FEED_KNOBS,
   FEED_SOURCE,
@@ -101,6 +102,7 @@ function transferRules(): Map<string, TransferRule> {
     [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validStringList }],
     [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
+    [BACKGROUND_REFRESH.key, { rev: BACKGROUND_REFRESH.rev, part: "settings", valid: isBoolean }],
     [WALL_FILTER.key, { rev: WALL_FILTER.rev, part: "settings", valid: validWallFilter }],
     [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
   ]);
@@ -233,6 +235,10 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
+function isBoolean(v: unknown): v is boolean {
+  return typeof v === "boolean";
+}
+
 /**
  * An id that reads (or, for `__proto__`, replaces) a built-in of every plain
  * object. `TagNormalizer` never makes one a topic, so our files never hold one.
@@ -255,7 +261,7 @@ function validTopicTree(v: unknown): boolean {
     const { df, interest, locked } = node;
     if (!isFiniteNumber(df) || df < 0) return false;
     if (!isFiniteNumber(interest) || interest < -1 || interest > 1) return false;
-    if (typeof locked !== "boolean") return false;
+    if (!isBoolean(locked)) return false;
   }
   return true;
 }

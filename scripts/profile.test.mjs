@@ -101,6 +101,7 @@ async function seededDevice() {
   await settings.setMinTimeWindowMs(12 * 3600_000);
   await settings.setRefreshIntervalMs(0);
   await settings.setFirstPaintFraction(0.9);
+  await settings.setBackgroundRefresh(false);
   await settings.setFeedSource({ kind: "list", listId: "4242" });
   await new LocaleStore(storage).save("de-DE");
   await new WallFilterStore(storage).save("videos");
@@ -122,6 +123,7 @@ async function readProfile(storage) {
     feed: settings.feedKnobs,
     progressive: settings.progressiveKnobs,
     source: settings.feedSource,
+    background: settings.backgroundRefresh,
     locale: await new LocaleStore(storage).load(),
     filter: await new WallFilterStore(storage).load(),
   };
@@ -142,7 +144,7 @@ async function readProfile(storage) {
   check("envelope: app version", file.appVersion === APP_VERSION);
   check(
     "entries: exactly the portable keys",
-    isDeepStrictEqual(Object.keys(file.entries).sort(), ["blockedOutlets", "feedKnobs", "progressiveKnobs", "topics:tree", "uiLocale", "wallFilter"]),
+    isDeepStrictEqual(Object.keys(file.entries).sort(), ["backgroundRefresh", "blockedOutlets", "feedKnobs", "progressiveKnobs", "topics:tree", "uiLocale", "wallFilter"]),
     Object.keys(file.entries),
   );
   check("entries carry their revision", file.entries["topics:tree"].rev === keys.TOPIC_TREE.rev);
@@ -166,6 +168,7 @@ async function readProfile(storage) {
   check("round trip restores feed knobs", isDeepStrictEqual(after.feed, before.feed));
   check("round trip restores progressive knobs", isDeepStrictEqual(after.progressive, before.progressive));
   check("round trip restores the language", after.locale === "de-DE");
+  check("round trip restores the background switch", after.background === false);
   check("round trip restores the wall filter", after.filter === "videos");
   check("secrets untouched by the import", (await storage.peek("SECRET", keys.ACCESS_TOKEN.key)) === "tok-SECRET-123");
 
@@ -257,6 +260,7 @@ async function readProfile(storage) {
     ["unknown feed knob", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { EVIL: 1 } } }), "damaged"],
     ["reconcile interval below the clamp", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { RECONCILE_INTERVAL_MS: 0 } } }), "damaged"],
     ["topic id that is an object built-in", withEntries({ ...good.entries, "topics:tree": { ...tree, value: { constructor: { ...tree.value.tech, id: "constructor" } } } }), "damaged"],
+    ["background switch as a string", withEntries({ ...good.entries, backgroundRefresh: { rev: 1, value: "yes" } }), "damaged"],
     ["unknown wall filter", withEntries({ ...good.entries, wallFilter: { rev: 1, value: "podcasts" } }), "damaged"],
     ["unsupported language", withEntries({ ...good.entries, uiLocale: { rev: 1, value: "xx-XX" } }), "damaged"],
     ["only wrong revisions", withEntries({ "topics:tree": { ...tree, rev: tree.rev + 1 }, uiLocale: { rev: 99, value: "de-DE" } }), "nothingUsable"],

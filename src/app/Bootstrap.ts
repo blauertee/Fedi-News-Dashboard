@@ -7,7 +7,7 @@ import { DevIndexedDBBackend } from "../platform/storage/DevIndexedDBBackend.js"
 import { ExtensionBackend } from "../platform/storage/ExtensionBackend.js";
 import { AndroidBackend } from "../platform/storage/AndroidBackend.js";
 import { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { isExtension } from "../platform/ext/webext.js";
+import { isExtension, webext } from "../platform/ext/webext.js";
 import { isNative } from "../platform/native/capacitor.js";
 import type { AuthFlow } from "../auth/AuthFlow.js";
 import { WebRedirectAuthFlow, ExtensionAuthFlow, CapacitorAuthFlow } from "../auth/AuthFlow.js";
@@ -44,6 +44,12 @@ export interface Platform {
   embeds: EmbedSupport;
   /** Saving a file for the user / picking one to load (profile backup). */
   files: FileTransfer;
+  /**
+   * The extension background refreshes the wall while no tab is open (the
+   * Firefox build, whose manifest asks for `alarms`) — the Settings switch for
+   * it is offered only then.
+   */
+  backgroundRefresh: boolean;
 }
 
 /**
@@ -74,6 +80,7 @@ export function bootstrapPlatform(): Platform {
     hostAccess: selectHostAccess(!isNative() && isExtension()),
     embeds: selectEmbedSupport(),
     files: isNative() ? new UnsupportedFileTransfer() : new BrowserFileTransfer(),
+    backgroundRefresh: hasBackgroundRefresh(),
   };
 }
 
@@ -98,6 +105,12 @@ function selectAuthFlow(): AuthFlow {
   // popup. Dev page: full-page redirect.
   if (isNative()) return new CapacitorAuthFlow();
   return isExtension() ? new ExtensionAuthFlow() : new WebRedirectAuthFlow();
+}
+
+function hasBackgroundRefresh(): boolean {
+  if (isNative() || !isExtension()) return false;
+  const permissions = webext().runtime.getManifest?.().permissions ?? [];
+  return permissions.includes("alarms");
 }
 
 function selectOpener(): Opener {

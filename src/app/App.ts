@@ -27,7 +27,7 @@ import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
 import { RefreshScheduler, type SchedulerEvent } from "./RefreshScheduler.js";
-import { RequestBudget } from "./RequestBudget.js";
+import { runRefreshCycle } from "./RefreshCycle.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
@@ -383,7 +383,8 @@ export class App {
   private async seedFromCache(): Promise<boolean> {
     const at = await this.wallCache.loadLastFetch();
     const cached = await this.wallCache.load();
-    if (cached.length === 0 && !this.isRecent(at)) return false;
+    // Nothing saved (an update discarded the old wall) isn't "nothing to show".
+    if (cached.length === 0 && !(this.isRecent(at) && (await this.wallCache.isSaved()))) return false;
     log.info("warm start from cache", { tiles: cached.length });
     this.dashboard!.seed(cached);
     this.syncedAt = at ?? 0;
@@ -470,52 +471,43 @@ export class App {
 
   /**
    * One background refresh (run by the scheduler under the cross-tab lock,
-   * bounded by `refresh.scheduler.taskTimeoutMs`) — two steps sharing one
-   * request budget: (1) the pipeline fetches the timeline delta (plus due
-   * pending-card re-checks), (2) the stats updater re-scores existing tiles,
-   * re-fetching the stalest sharers within what's left of the budget. Then the
-   * result is persisted and broadcast to the other tabs — unless the run was
-   * abandoned meanwhile (`signal`), when another tab may hold the lock.
-   * Throws on failure so the scheduler backs off; the cached wall stays up.
+   * bounded by `refresh.scheduler.taskTimeoutMs`): `runRefreshCycle` — the
+   * same cycle the extension background runs — on this tab's wall. Throws on
+   * failure so the scheduler backs off; the cached wall stays up.
    */
   private async refreshFeed(signal?: AbortSignal): Promise<void> {
     const dashboard = this.dashboard;
     if (!dashboard || !this.refresher || !this.statsUpdater) return;
-    // If another tab refreshed and we missed its broadcast, adopt that first so
-    // our known-URL set (and thus the delta handling) is current.
+    // If another context refreshed and we missed its broadcast, adopt that
+    // first so our known-URL set (and thus the delta handling) is current.
     await this.syncFromCache();
-    const budget = new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
-    // Fetch new items first (this folds them into the baseline), then re-score
-    // existing tiles — passing the statuses the timeline already returned for
-    // known URLs so the updater only re-fetches the gaps. Sequential so the
-    // updater never reads the topic tree / baseline mid-write.
-    const { newItems, knownStatuses } = await this.refresher.refresh(
-      dashboard.knownUrls(),
-      budget,
-      // An abandoned run goes on for a while; the header has moved on.
-      (done, total) => signal?.aborted || this.status?.setRefreshing({ done, total }),
+    const { at, newItems, requests } = await runRefreshCycle(
+      {
+        refresher: this.refresher,
+        statsUpdater: this.statsUpdater,
+        wallCache: this.wallCache,
+        channel: this.wallChannel,
+      },
+      dashboard,
+      {
+        ...(signal ? { signal } : {}),
+        onProgress: (done, total) => this.status?.setRefreshing({ done, total }),
+      },
     );
-    throwIfAborted(signal);
-    const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses, {
-      budget,
-      visibleUrls: dashboard.visibleUrls(),
-    });
-    throwIfAborted(signal);
-    dashboard.applyUpdates(updated);
-    dashboard.appendItems(newItems);
-    if (newItems.length > 0) dashboard.pruneExpired();
-    // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
-    await this.wallCache.save(dashboard.currentItems);
-    throwIfAborted(signal);
-    await this.refresher.commitCursor();
-    const at = Date.now();
-    await this.wallCache.saveLastFetch(at);
     this.syncedAt = at;
-    // This refresh may have left a stretch for "Load older" to fetch.
-    dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
+    await this.syncOlderState();
     this.status?.setUpdatedAt(at);
-    this.wallChannel.post({ type: "refreshed", at, newItems, updated });
-    log.info("refresh complete", { requests: budget.spent, new: newItems.length });
+    log.info("refresh complete", { requests, new: newItems.length });
+  }
+
+  /**
+   * A refresh — this tab's, another's, or the background's — may have left a
+   * stretch for "Load older" to fetch, so "all caught up" no longer holds.
+   */
+  private async syncOlderState(): Promise<void> {
+    if (!this.refresher) return;
+    const exhausted = await this.refresher.olderExhausted();
+    if (!this.loadingOlder) this.dashboard?.setOlderState({ exhausted });
   }
 
   /** Keep the header status in step with the scheduler's runs. */
@@ -642,7 +634,8 @@ export class App {
         this.syncedAt = msg.at;
         this.status?.setUpdatedAt(msg.at);
         this.status?.clearError();
-        log.info("merged another tab's refresh", { new: msg.newItems.length });
+        void this.syncOlderState();
+        log.info("merged another context's refresh", { new: msg.newItems.length });
         return;
       case "older":
         dashboard.appendItems(msg.items); // backfilled: joins the reserve
@@ -672,6 +665,7 @@ export class App {
     this.syncedAt = at;
     this.status?.setUpdatedAt(at);
     this.status?.clearError();
+    await this.syncOlderState();
     log.info("merged a newer wall from the cache");
   }
 
@@ -774,6 +768,7 @@ export class App {
       reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
       refreshMinutes: Math.round(prog.REFRESH_INTERVAL_MS / 60000),
       feedSource: this.settings.feedSource,
+      ...(this.platform.backgroundRefresh ? { backgroundRefresh: this.settings.backgroundRefresh } : {}),
     };
   }
 
@@ -818,6 +813,7 @@ export class App {
         void write(this.settings.setRefreshIntervalMs(minutes * 60000)).then(() =>
           this.startScheduler(),
         ),
+      onChangeBackgroundRefresh: (enabled) => void write(this.settings.setBackgroundRefresh(enabled)),
       onChangeFeedSource: (source) => {
         this.rebuildPending = true;
         void write(this.settings.setFeedSource(source));

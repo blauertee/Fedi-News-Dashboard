@@ -26,6 +26,9 @@ export const BLOCKED_OUTLETS = { key: "blockedOutlets", rev: 1 } as const;
 export const FEED_KNOBS = { key: "feedKnobs", rev: 1 } as const;
 /** User-edited `ProgressiveKnobs` (`app/SettingsStore`). */
 export const PROGRESSIVE_KNOBS = { key: "progressiveKnobs", rev: 1 } as const;
+/** "Keep news up to date in the background", a boolean (`app/SettingsStore`). Only
+ *  the Firefox extension acts on it, but it is the person's choice: exported. */
+export const BACKGROUND_REFRESH = { key: "backgroundRefresh", rev: 1 } as const;
 /** The feed source, home or a list id (`app/SettingsStore`). Account-bound:
  *  a list id means nothing to another account, so it is never exported. */
 export const FEED_SOURCE = { key: "feedSource", rev: 1 } as const;

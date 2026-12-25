@@ -36,7 +36,11 @@ src/                        TypeScript only — compiled to native ES modules
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
     RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
-    RefreshProtocol.ts      Cross-tab lock name + broadcast message (shared with a future SW)
+    RefreshProtocol.ts      Cross-context lock name + broadcast message (tabs + the Firefox background)
+    RefreshCycle.ts         One refresh (timeline delta + stats, save, broadcast) — tab and background alike
+    HeadlessWall.ts         The wall as data (the dashboard's model rules, no view) for the background
+    BackgroundPolicy.ts     Pure background scheduling rules: due, skips, back-off, next alarm
+    BackgroundRefresher.ts  Background wake-up: decide, then run the cycle under lock + deadline
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
     PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks)
   platform/                 The seams (the only target-specific code)
@@ -73,7 +77,9 @@ src/                        TypeScript only — compiled to native ES modules
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
       keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
-    background.ts           SW/event page: toolbar button + first-install tab (alarms later)
+    backgroundBase.ts       Toolbar button + first-install tab (every build)
+    background.ts           Chrome/Edge service worker entry: just the base (no background refresh — why: header)
+    background-firefox.ts   Firefox event page entry: base + alarms/onStartup/idle → BackgroundRefresher
   auth/
     Pkce.ts                 PKCE verifier/challenge
     AuthFlow.ts             OAuth redirect seam: web redirect / launchWebAuthFlow / Custom Tab
@@ -150,6 +156,7 @@ scripts/
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
+  background.test.mjs       Background scheduling rules + BackgroundRefresher over a fake instance (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
@@ -158,6 +165,7 @@ scripts/
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-profile browser checks;
                             verify-video (player, filter, every provider; dev page + Chrome ext);
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
+                            verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the seeded wall of real videos both use
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
@@ -169,7 +177,8 @@ public/ext/                 Extension shell + manifests (copied/merged by the bu
   manifest.base.json        Shared MV3 manifest (icons, new-tab override, permissions);
                             per-browser overrides deep-merged on top
   manifest.chrome.json      Chrome: service_worker background
-  manifest.firefox.json     Firefox: scripts background, gecko id + min version, data
+  manifest.firefox.json     Firefox: scripts background, + alarms/idle (added to the base's
+                            permissions), gecko id + min version, data
                             collection declaration, toolbar placement, home page
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
@@ -290,12 +299,29 @@ The wall stays live after the first load:
 - **Profile import.** Loading a saved profile file replaces PROFILE under the
   same lock (account-bound keys kept), clears the wall cache, posts
   `profileReplaced` and reloads; every other tab reloads on that message.
-- **Extension seam (kept open).** `FeedRefresher`, `StatsUpdater`, and
-  `WallCacheStore` are **DOM-free** (and `StatsUpdater` picks its own priority set
-  when no visible set is given), so a future extension background service worker
-  can run the same refresh on `chrome.alarms` — taking `REFRESH_LOCK`, writing the
-  cache + timestamp and posting `WALL_CHANNEL` exactly like a tab — no app logic
-  fork, just the existing `Bootstrap` seams.
+- **Background refresh (Firefox extension).** `ext/background-firefox.ts` wakes
+  on one `alarms` alarm (set for the exact due time, with a
+  `refresh.background.alarmPeriodMinutes` repeat as fallback), `runtime.onStartup`
+  / `onInstalled` (a warm-up `startupDelayMinutes` later) and `idle` → active.
+  `BackgroundRefresher.tick` reads settings, session, the shared timestamp and its
+  own CACHE state (`backgroundRefreshState`: failures, back-off, 401 time),
+  asks `BackgroundPolicy.decide`, and — only if a refresh is due, enabled,
+  signed in, online and the user isn't idle/locked — takes `REFRESH_LOCK` with
+  `ifAvailable`, re-checks due inside it, and runs `runRefreshCycle` (the very
+  body `App.refreshFeed` runs) on a `HeadlessWall` from the wall cache and the
+  remembered dismissals, bounded by `refresh.scheduler.taskTimeoutMs`. Without a
+  saved wall (an update changed its format) it fetches the whole time span, as a
+  tab's cold load does. A `loggedOut` broadcast aborts it, and it checks that the
+  account it started with is still signed in before saving, and once more after:
+  a wall that lost that race is dropped while the lock is still held. Result,
+  back-off and the next alarm come from `BackgroundPolicy.afterRun`.
+  The event page shares origin with the tabs (IndexedDB, Web Locks,
+  BroadcastChannel) and has `DOMParser`; it is suspended after ~30 s without
+  extension API calls, so a run makes a no-op `runtime.getPlatformInfo()` every
+  `keepAliveMs`. The page offers the Settings switch only when the manifest has
+  `alarms` (`Platform.backgroundRefresh`). Chrome's service worker has no
+  `DOMParser` and an offscreen document can't use `chrome.storage`, so the Chrome
+  build has no background refresh (`ext/background.ts`).
 - **Network budget per tick.** API calls and article scrapes use separate pools
   (`net.apiConcurrency` / `net.scrapeConcurrency`, plus `net.scrapePerHost`), and
   the enricher reads at most `pipeline.metadataEnricher.maxBytes` per page,
@@ -342,7 +368,8 @@ make ext-sign           # Mozilla-signed .xpi -> dist-ext/signed/ (docs/INSTALL-
 
 The same `src/` builds the extension: `scripts/build-extension.mjs` esbuild-bundles
 `main.ts` → `dashboard.js` (one CSP-safe classic script), the stylesheet, and
-`ext/background.ts`, then copies `config.json`/`lang` and merges the manifest. At
+the background (`ext/background-firefox.ts` for Firefox, `ext/background.ts` for
+Chrome), then copies `config.json`/`lang` and merges the manifest. At
 runtime `Bootstrap` feature-detects the extension (`platform/ext/webext.ts`) and
 selects `ExtensionBackend` + `ExtensionAuthFlow`. Load `dist-ext/chrome/` unpacked
 at `chrome://extensions` (or `dist-ext/firefox/manifest.json` via

@@ -1,6 +1,6 @@
 /**
  * Cross-context mutual exclusion — the seam that lets several dashboard tabs
- * (and, later, the extension's background event page) agree that only one of
+ * (and the Firefox extension's background event page) agree that only one of
  * them runs a refresh at a time.
  *
  * The real implementation is the Web Locks API (`navigator.locks`): a named

@@ -21,7 +21,7 @@ export interface StatsUpdateOptions {
   /**
    * URLs currently rendered as tiles — refreshed first. Defaults to the top
    * `ui.tile.maxVisible` items by rank (what a wall would show), so a headless
-   * caller (a future background refresher) gets the same priority.
+   * caller (the extension background, `BackgroundRefresher`) gets the same priority.
    */
   visibleUrls?: Set<string>;
 }

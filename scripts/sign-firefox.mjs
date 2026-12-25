@@ -289,7 +289,8 @@ running exactly these two commands on this archive in an empty directory):
 ## Where things are
 
 - \`src/main.ts\` — entry of the page (\`dashboard.html\`: new-tab page, home page, toolbar button)
-- \`src/ext/background.ts\` — entry of the background script
+- \`src/ext/background-firefox.ts\` — entry of the background script (toolbar
+  button, first-install tab, the alarm-driven background refresh)
 - \`src/\` — all TypeScript sources; \`public/\` — HTML shell, CSS, \`config.json\`,
   \`lang/*.json\` (UI text), icons, \`public/ext/\` (manifest parts, \`_locales\`)
 - \`scripts/build-extension.mjs\` — the complete build

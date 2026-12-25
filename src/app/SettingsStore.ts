@@ -3,7 +3,7 @@ import type { FeedSource } from "../mastodon/MastodonApi.js";
 import type { FeedKnobs, ProgressiveKnobs } from "../config/settings.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
-import { FEED_KNOBS, FEED_SOURCE, PROGRESSIVE_KNOBS } from "../platform/storage/keys.js";
+import { BACKGROUND_REFRESH, FEED_KNOBS, FEED_SOURCE, PROGRESSIVE_KNOBS } from "../platform/storage/keys.js";
 
 const log = createLogger("settings");
 
@@ -12,6 +12,7 @@ const log = createLogger("settings");
 const { key: FEED_KEY, rev: FEED_REV } = FEED_KNOBS;
 const { key: PROGRESSIVE_KEY, rev: PROGRESSIVE_REV } = PROGRESSIVE_KNOBS;
 const { key: FEED_SOURCE_KEY, rev: FEED_SOURCE_REV } = FEED_SOURCE;
+const { key: BACKGROUND_KEY, rev: BACKGROUND_REV } = BACKGROUND_REFRESH;
 
 /**
  * Loads and persists user-editable settings in the portable PROFILE tier,
@@ -22,6 +23,7 @@ export class SettingsStore {
   private feed: FeedKnobs = defaultFeedKnobs();
   private progressive: ProgressiveKnobs = defaultProgressiveKnobs();
   private source: FeedSource = { kind: "home" };
+  private background = true;
 
   constructor(private readonly storage: StorageFacade) {}
 
@@ -33,6 +35,8 @@ export class SettingsStore {
     if (prog) this.progressive = { ...defaultProgressiveKnobs(), ...prog };
     const source = await this.storage.get<FeedSource>("PROFILE", FEED_SOURCE_KEY, FEED_SOURCE_REV);
     if (source && (source.kind === "home" || source.kind === "list")) this.source = source;
+    const background = await this.storage.get<boolean>("PROFILE", BACKGROUND_KEY, BACKGROUND_REV);
+    if (typeof background === "boolean") this.background = background;
     log.debug("settings loaded", {
       feed: this.feed,
       progressive: this.progressive,
@@ -51,6 +55,17 @@ export class SettingsStore {
   /** The chosen feed source — the home timeline or a specific list. */
   get feedSource(): FeedSource {
     return this.source;
+  }
+
+  /** Whether the extension background may refresh the wall (default on). */
+  get backgroundRefresh(): boolean {
+    return this.background;
+  }
+
+  async setBackgroundRefresh(enabled: boolean): Promise<void> {
+    this.background = enabled;
+    await this.storage.set("PROFILE", BACKGROUND_KEY, enabled, BACKGROUND_REV);
+    log.info("background refresh saved", { enabled });
   }
 
   /** Persist the feed source; takes effect on the next dashboard load. */

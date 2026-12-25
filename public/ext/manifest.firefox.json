@@ -2,6 +2,7 @@
   "background": {
     "scripts": ["background.js"]
   },
+  "permissions": ["alarms", "idle"],
   "action": {
     "default_area": "navbar"
   },

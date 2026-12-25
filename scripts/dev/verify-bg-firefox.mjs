@@ -1,0 +1,470 @@
+/**
+ * Check the Firefox build's background refresh in a real Firefox, against a
+ * stubbed Mastodon instance — the counterpart of verify-firefox.mjs (same
+ * headless, throwaway-profile setup; read its header).
+ *
+ *   make extension
+ *   node --experimental-websocket scripts/dev/verify-bg-firefox.mjs --firefox /path/to/firefox [--out dir]
+ *
+ * The stub is a local HTTPS server (self-signed; the test session accepts it)
+ * standing in for both the instance (`127.0.0.1:<port>` is the signed-in
+ * instance) and the news sites its link cards point at (served pages carry
+ * `og:title` "Fresh story N", so a tile titled that proves the article page
+ * was fetched and parsed — the enricher's `DOMParser` — in the background).
+ *
+ * The add-on is a **copy** of dist-ext/firefox with shorter timings in its
+ * config.json (interval 60 s, alarms seconds apart) — dist-ext/firefox and
+ * public/config.json are never touched, so nothing short can ship.
+ *
+ * Checks:
+ *   alarm       with no dashboard tab open, an alarm fires and the background
+ *               fetches the timeline and the article pages
+ *   paint       a new tab then paints the fresh wall (titles from the parsed
+ *               article pages) and makes no request of its own
+ *   bgFirst     while the background holds the refresh lock (slow stub), a new
+ *               tab with the refresh due makes no request; it merges the
+ *               background's broadcast when that finishes
+ *   tabFirst    while a tab refreshes (slow stub), an alarm fires: the
+ *               background makes no request — never two refreshes at once
+ *   keepAlive   a background run longer than Firefox's 30 s event-page idle
+ *               timeout still completes and commits
+ *   (`--no-keepalive` is the control for keepAlive: without the keep-alive
+ *   calls Firefox suspends the event page mid-run and nothing is committed.)
+ *   disabled    with "Keep news up to date in the background" off, a due alarm
+ *               makes no request
+ */
+import { mkdirSync, readFileSync, writeFileSync, existsSync, cpSync, rmSync, mkdtempSync } from "node:fs";
+import { createServer } from "node:https";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { launchFirefox, sleep } from "./marionette.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../..");
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : fallback;
+};
+const binary = opt("firefox", process.env.FIREFOX);
+const outDir = opt("out", join(tmpdir(), "fedi-verify-bg-firefox"));
+if (!binary) {
+  console.error("usage: verify-bg-firefox.mjs --firefox /path/to/firefox [--out dir]");
+  process.exit(2);
+}
+const builtDir = join(root, "dist-ext/firefox");
+if (!existsSync(join(builtDir, "manifest.json"))) {
+  console.error("no dist-ext/firefox — run `make extension` first");
+  process.exit(2);
+}
+mkdirSync(outDir, { recursive: true });
+
+let failed = 0;
+function check(name, cond, detail = "") {
+  console.log(`${cond ? "  ok  " : "  FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+  if (!cond) failed++;
+}
+
+// ---- the add-on copy with short timings -----------------------------------------
+
+const work = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-bg-"));
+const extDir = join(work, "ext");
+cpSync(builtDir, extDir, { recursive: true });
+const INTERVAL_MS = 60_000;
+{
+  const cfg = JSON.parse(readFileSync(join(extDir, "config.json"), "utf8"));
+  cfg.progressive.REFRESH_INTERVAL_MS = INTERVAL_MS;
+  Object.assign(cfg.refresh.background, {
+    minIntervalMs: INTERVAL_MS,
+    alarmPeriodMinutes: 0.25,
+    minAlarmDelayMs: 3000,
+    startupDelayMinutes: 0.05,
+    // `--no-keepalive` (control): no keep-alive call within a run — expect keepAlive to fail.
+    keepAliveMs: args.includes("--no-keepalive") ? 3_600_000 : 5000,
+  });
+  writeFileSync(join(extDir, "config.json"), JSON.stringify(cfg, null, 2));
+}
+if (args.includes("--verbose")) {
+  // Diagnostics: the copy's background logs at every level (console.json in --out).
+  const bgFile = join(extDir, "background.js");
+  writeFileSync(bgFile, readFileSync(bgFile, "utf8").replace("DEFAULT_CONFIG.logging.minLevel", "0"));
+}
+const manifest = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8"));
+const ID = manifest.browser_specific_settings.gecko.id;
+const UUID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const DASH = `moz-extension://${UUID}/dashboard.html`;
+const ALARM = "fedi-news:refresh";
+
+// ---- the stub instance + news sites ---------------------------------------------
+
+execFileSync("openssl", [
+  "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1",
+  "-keyout", join(work, "key.pem"), "-out", join(work, "cert.pem"),
+], { stdio: "ignore" });
+
+const stub = {
+  timeline: [],
+  log: [], // { path, start, end }
+  timelineDelayMs: 0,
+  inFlight: 0,
+  maxInFlight: 0,
+};
+let PORT = 0;
+let INSTANCE = "";
+const status = (id) => ({
+  id: String(id),
+  uri: `https://${INSTANCE}/users/n/statuses/${id}`,
+  url: `https://${INSTANCE}/@n/${id}`,
+  created_at: new Date(Date.now() - (10_000 - id % 1000) * 1000).toISOString().replace(/\d\d\d\dZ$/, "000Z"),
+  content: "<p>news</p>",
+  favourites_count: 3 + (id % 5),
+  reblogs_count: 1,
+  card: {
+    type: "link",
+    url: `https://${INSTANCE}/article/${id}`,
+    title: `Card ${id}`,
+    description: "card description",
+    image: null,
+    provider_name: "",
+  },
+  tags: [],
+  reblog: null,
+  media_attachments: [],
+  account: { id: "7", acct: "news", display_name: "News", url: "", followers_count: 1000 },
+});
+const addStatuses = (from, to) => {
+  for (let id = from; id <= to; id++) stub.timeline.push(status(id));
+};
+
+const server = createServer(
+  { key: readFileSync(join(work, "key.pem")), cert: readFileSync(join(work, "cert.pem")) },
+  async (req, res) => {
+    const u = new URL(req.url, `https://${INSTANCE}`);
+    const entry = { path: u.pathname, start: Date.now(), end: 0 };
+    stub.log.push(entry);
+    const done = (code, type, body) => {
+      entry.end = Date.now();
+      res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*" });
+      res.end(body);
+    };
+    if (u.pathname === "/api/v1/timelines/home") {
+      stub.inFlight++;
+      stub.maxInFlight = Math.max(stub.maxInFlight, stub.inFlight);
+      if (stub.timelineDelayMs) await sleep(stub.timelineDelayMs);
+      stub.inFlight--;
+      const since = u.searchParams.get("since_id");
+      const max = u.searchParams.get("max_id");
+      const out = stub.timeline
+        .filter((s) => (!since || +s.id > +since) && (!max || +s.id < +max))
+        .sort((a, b) => +b.id - +a.id)
+        .slice(0, Number(u.searchParams.get("limit") || 40));
+      return done(200, "application/json", JSON.stringify(out));
+    }
+    const sm = u.pathname.match(/^\/api\/v1\/statuses\/(\d+)$/);
+    if (sm) {
+      const s = stub.timeline.find((x) => x.id === sm[1]);
+      return s ? done(200, "application/json", JSON.stringify(s)) : done(404, "application/json", "{}");
+    }
+    const am = u.pathname.match(/^\/article\/(\d+)$/);
+    if (am) {
+      return done(
+        200,
+        "text/html; charset=utf-8",
+        `<!doctype html><html><head><meta property="og:type" content="article">
+         <meta property="og:title" content="Fresh story ${am[1]}">
+         <meta property="og:description" content="Parsed from the article page.">
+         <title>Fresh story ${am[1]}</title></head><body><p>Body</p></body></html>`,
+      );
+    }
+    return done(404, "text/plain", "not found");
+  },
+);
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+PORT = server.address().port;
+INSTANCE = `127.0.0.1:${PORT}`;
+const timelineReqs = (since) => stub.log.filter((l) => l.path === "/api/v1/timelines/home" && l.start >= since);
+const anyReqs = (since) => stub.log.filter((l) => l.start >= since);
+
+// ---- browser ----------------------------------------------------------------------
+
+const ff = await launchFirefox({
+  binary,
+  prefs: {
+    "extensions.webextensions.uuids": JSON.stringify({ [ID]: UUID }),
+    "intl.accept_languages": "en-US, en",
+    "network.lna.enabled": false,
+  },
+});
+const { marionette: m } = ff;
+console.log(`Firefox ${ff.version}, add-on ${ID} ${manifest.version}, stub instance ${INSTANCE}`);
+
+const chrome = async (script, a = []) => {
+  await m.context("chrome");
+  return m.exec(script, a);
+};
+const waitFor = async (fn, ms = 10_000, every = 250) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v || Date.now() > end) return v;
+    await sleep(every);
+  }
+};
+const tabUrls = () => chrome("return gBrowser.tabs.map(t => t.linkedBrowser.currentURI.spec)");
+const dashboardTabs = async () => (await tabUrls()).filter((u) => u.startsWith(DASH)).length;
+/** Close every dashboard tab (an about:blank tab keeps the window open). */
+const closeDashboards = async () => {
+  await chrome(`
+    gBrowser.addTab("about:blank", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+    for (const t of [...gBrowser.tabs]) if (t.linkedBrowser.currentURI.spec.startsWith(${JSON.stringify(DASH)})) gBrowser.removeTab(t);
+    gBrowser.selectedTab = gBrowser.tabs[gBrowser.tabs.length - 1];`);
+  await sleep(300);
+};
+const openNewTab = async () => {
+  await chrome("BrowserCommands.openTab();");
+  await waitFor(async () => (await chrome("return gBrowser.selectedBrowser.currentURI.spec")) === DASH, 5000);
+  await m.context("content");
+  const handles = (await m.send("WebDriver:GetWindowHandles")).reverse();
+  for (const h of handles) {
+    await m.send("WebDriver:SwitchToWindow", { handle: h });
+    if ((await m.exec("return location.href")).startsWith(DASH) && (await m.exec("return document.visibilityState")) === "visible") return h;
+  }
+  throw new Error("no visible dashboard tab");
+};
+const page = async (script, a = []) => {
+  await m.context("content");
+  return m.exec(script, a);
+};
+const shot = async (name) => {
+  await m.context("content");
+  const res = await m.send("WebDriver:TakeScreenshot", {});
+  writeFileSync(join(outDir, `${name}.png`), Buffer.from(res.value, "base64"));
+};
+/** Run IndexedDB ops on the extension's CACHE/PROFILE store from a page of its origin. */
+const idb = (db, op, key, value) =>
+  page(
+    `const [db, op, key, value] = arguments;
+     return new Promise((resolve, reject) => {
+       const req = indexedDB.open(db, 1);
+       req.onupgradeneeded = () => req.result.createObjectStore("kv");
+       req.onerror = () => reject(String(req.error));
+       req.onsuccess = () => {
+         const d = req.result;
+         const tx = d.transaction("kv", op === "get" ? "readonly" : "readwrite");
+         const r = op === "get" ? tx.objectStore("kv").get(key) : tx.objectStore("kv").put(value, key);
+         tx.oncomplete = () => { d.close(); resolve(op === "get" ? r.result ?? null : "ok"); };
+         tx.onerror = () => reject(String(tx.error));
+       };
+     });`,
+    [db, op, key, value ?? null],
+  );
+const tileTitles = () =>
+  // textContent, not innerText: off-screen tiles skip rendering (content-visibility: auto).
+  page("return [...document.querySelectorAll('.tile')].map(t => (t.textContent.match(/(Fresh story|Card|Story) \\S+/) ?? [''])[0])");
+
+try {
+  await chrome(`
+    window.__fediMsgs = [];
+    Services.console.registerListener({ observe(msg) {
+      try {
+        const e = msg.QueryInterface(Ci.nsIScriptError);
+        window.__fediMsgs.push({ text: e.errorMessage, src: e.sourceName });
+      } catch { window.__fediMsgs.push({ text: msg.message, src: "" }); }
+    }});
+    // console.* calls (the app's logger) arrive through the Console API storage.
+    Services.obs.addObserver((subject) => {
+      const e = subject.wrappedJSObject;
+      const text = (e.arguments || []).map((a) => { try { return typeof a === "string" ? a : JSON.stringify(a); } catch { return String(a); } }).join(" ");
+      window.__fediMsgs.push({ text: e.level + ": " + text, src: e.filename || "" });
+    }, "console-api-log-event");`);
+  // ---- install, sign in (seeded), no dashboard tab ------------------------------------
+  console.log("\nsetup");
+  const installed = await m.send("Addon:Install", { path: extDir, temporary: true });
+  check("add-on installs (copy with short timings)", installed.value === ID);
+  await waitFor(async () => (await dashboardTabs()) === 1, 5000);
+  await openNewTab(); // a dashboard page to seed from (login screen: no requests)
+  addStatuses(9001, 9008);
+  const stale = Date.now() - 2 * 3600_000;
+  const oldItems = Array.from({ length: 6 }, (_, i) => ({
+    canonicalUrl: `https://old.example/a${i}`,
+    postUrl: `https://${INSTANCE}/@n/${5000 + i}`,
+    sharers: {},
+    sourcePostCreatedAt: new Date(Date.now() - 3600_000 - i * 60_000).toISOString(),
+    kind: "article",
+    title: `Story ${i} from yesterday's wall`,
+    description: "Old.",
+    imageUrl: null,
+    outletDomain: "old.example",
+    tags: [],
+    topics: [],
+    engagement: { favourites: 0, reblogs: 0 },
+    popularity: 0.1,
+    score: 0.01,
+    interestSignal: 0,
+    gatingTopic: null,
+    read: false,
+  }));
+  await page(
+    `return browser.storage.local.set({ instance: { rev: 1, value: arguments[0] }, accessToken: { rev: 1, value: "stub-token" } }).then(() => "ok")`,
+    [INSTANCE],
+  );
+  await idb("fedi-news-cache", "put", "wallItems", { rev: 4, value: oldItems });
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: stale });
+  await closeDashboards();
+  check("no dashboard tab open", (await dashboardTabs()) === 0, (await tabUrls()).join(", "));
+
+  // ---- alarm → background refresh -----------------------------------------------------
+  console.log("\nalarm / paint");
+  const tA = Date.now();
+  const fetched = await waitFor(() => anyReqs(tA).some((l) => l.path.startsWith("/article/")), 60_000, 500);
+  await waitFor(async () => {
+    const n = anyReqs(tA).length;
+    await sleep(2500);
+    return anyReqs(tA).length === n; // quiet: the run is over
+  }, 30_000, 0);
+  const bgReqs = anyReqs(tA);
+  check(
+    "an alarm fires with no tab open and the background fetches timeline + articles",
+    fetched && timelineReqs(tA).length > 0 && (await dashboardTabs()) === 0,
+    `${bgReqs.length} requests in ${Math.round((Date.now() - tA) / 1000)} s: ${[...new Set(bgReqs.map((l) => l.path.replace(/\d+/g, "N")))].join(", ")}`,
+  );
+  const tPaint = Date.now();
+  await openNewTab();
+  const titles = await waitFor(async () => {
+    const t = await tileTitles();
+    return t.length ? t : null;
+  }, 5000);
+  await sleep(2500);
+  const fresh = (titles ?? []).filter((t) => t.startsWith("Fresh story"));
+  check("a new tab paints the fresh wall written by the background", fresh.length === 8, `${fresh.length} "Fresh story" tiles of ${titles?.length}`);
+  check("…its titles come from the article pages (parsed in the background)", fresh.length > 0 && !(titles ?? []).some((t) => t.startsWith("Card")));
+  check("…and the tab makes no request of its own", anyReqs(tPaint).length === 0, anyReqs(tPaint).map((l) => l.path).join(", "));
+  const last = await idb("fedi-news-cache", "get", "lastFetchAt");
+  const cursor = await idb("fedi-news-cache", "get", "timelineCursor");
+  check("…timestamp and delta cursor were written by the background", last?.value > tA && cursor?.value?.sinceId === "9008", `cursor ${cursor?.value?.sinceId}`);
+  await shot("bg-paint");
+
+  // ---- bgFirst: the background holds the lock, a due tab opens -----------------------
+  console.log("\nbgFirst");
+  addStatuses(9009, 9011);
+  stub.timelineDelayMs = 8000;
+  stub.maxInFlight = 0;
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
+  await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 500 }); return 1;`);
+  await closeDashboards();
+  const tB = Date.now();
+  const bgStarted = await waitFor(() => timelineReqs(tB).length > 0, 30_000);
+  check("background started its run (timeline request in flight)", bgStarted && stub.inFlight === 1);
+  const tB2 = Date.now();
+  await openNewTab(); // refresh is due by the timestamp — but the lock is held
+  await sleep(1500);
+  const before = await tileTitles();
+  check("a due tab opened meanwhile makes no timeline request", timelineReqs(tB2).length === 0, timelineReqs(tB2).map((l) => l.path).join(", "));
+  const merged = await waitFor(async () => (await tileTitles()).some((t) => /Fresh story 90(09|10|11)/.test(t)), 25_000);
+  await sleep(3000);
+  const bState = await idb("fedi-news-cache", "get", "backgroundRefreshState");
+  const bLast = await idb("fedi-news-cache", "get", "lastFetchAt");
+  const bWall = await idb("fedi-news-cache", "get", "wallItems");
+  check(
+    "…it merges the background's broadcast when the run ends",
+    merged,
+    `tiles ${before.length} → ${(await tileTitles()).join(" / ")}; bg state ${JSON.stringify(bState?.value)}, ` +
+      `committed ${bLast ? Math.round((bLast.value - tB) / 1000) : "?"} s after start, cached ${bWall?.value?.length}; ` +
+      `requests ${anyReqs(tB).map((l) => l.path).join(" ")}`,
+  );
+  check("…one timeline request in flight at a time, from one run", stub.maxInFlight === 1 && timelineReqs(tB).length === 1, `${timelineReqs(tB).length} timeline requests`);
+  await shot("bg-first-merged");
+
+  // ---- tabFirst: a tab refreshes, an alarm fires ---------------------------------------
+  console.log("\ntabFirst");
+  addStatuses(9012, 9013);
+  stub.maxInFlight = 0;
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
+  const tC = Date.now();
+  await page("document.querySelector('.status-bar__refresh, [data-action=refresh], .status__refresh')?.click(); return 1;");
+  let tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 3000);
+  if (!tabStarted) {
+    // No button found by those selectors: let the tab's own due check run.
+    await page("document.dispatchEvent(new Event('visibilitychange')); return 1;");
+    tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 10_000);
+  }
+  check("the tab started a refresh (timeline request in flight)", tabStarted);
+  await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 200 }); return 1;`);
+  await sleep(1500);
+  const tabDone = await waitFor(() => stub.inFlight === 0, 20_000);
+  await sleep(5000); // the background re-checks minAlarmDelayMs later: not due by then
+  check("an alarm during the tab's refresh adds no request", tabDone && timelineReqs(tC).length === 1 && stub.maxInFlight === 1, `${timelineReqs(tC).length} timeline requests, max in flight ${stub.maxInFlight}`);
+  stub.timelineDelayMs = 0;
+
+  // ---- keepAlive: a run longer than the 30 s idle timeout ----------------------------
+  console.log("\nkeepAlive");
+  // 120 new statuses = three full timeline pages and an empty fourth, each page
+  // answered after 12 s (under net.apiTimeoutMs): ~50 s of fetching in one run.
+  addStatuses(9100, 9219);
+  stub.timelineDelayMs = 12_000;
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
+  await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 500 }); return 1;`);
+  await closeDashboards();
+  const tD = Date.now();
+  await waitFor(() => timelineReqs(tD).length > 0, 30_000);
+  await waitFor(() => timelineReqs(tD).length >= 4 && stub.inFlight === 0, 120_000, 1000);
+  await waitFor(async () => {
+    const n = anyReqs(tD).length;
+    await sleep(3000);
+    return anyReqs(tD).length === n;
+  }, 60_000, 0);
+  await openNewTab();
+  const lastD = await idb("fedi-news-cache", "get", "lastFetchAt");
+  const cursorD = await idb("fedi-news-cache", "get", "timelineCursor");
+  const spanD = Math.round((Math.max(...anyReqs(tD).map((l) => l.end)) - tD) / 1000);
+  check(
+    "a ~50 s background run outlives the 30 s event-page idle timeout and commits",
+    lastD?.value > tD + 35_000 && cursorD?.value?.sinceId === "9219",
+    `${timelineReqs(tD).length} timeline pages + ${anyReqs(tD).length - timelineReqs(tD).length} other requests over ${spanD} s; ` +
+      `committed ${Math.round((lastD?.value - tD) / 1000)} s after start, cursor ${cursorD?.value?.sinceId}`,
+  );
+  stub.timelineDelayMs = 0;
+
+  // ---- disabled -------------------------------------------------------------------------
+  console.log("\ndisabled");
+  await idb("fedi-news-profile", "put", "backgroundRefresh", { rev: 1, value: false });
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
+  await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 500 }); return 1;`);
+  await closeDashboards();
+  const tE = Date.now();
+  await sleep(6000);
+  check("setting off: a due alarm makes no request", anyReqs(tE).length === 0, anyReqs(tE).map((l) => l.path).join(", "));
+
+  // The switch in Settings shows the stored value and writes it back.
+  await openNewTab();
+  await page("document.querySelector('#settings-btn').click(); return 1;");
+  const box = await waitFor(() => page("const b = document.querySelector('#settings-background'); return b ? { checked: b.checked, label: b.closest('label').textContent.trim() } : null"), 4000);
+  check("Settings offers the switch, showing it off", box && box.checked === false, JSON.stringify(box));
+  await shot("settings");
+  await page("document.querySelector('#settings-background').click(); return 1;");
+  await sleep(500);
+  const stored = await idb("fedi-news-profile", "get", "backgroundRefresh");
+  check("…turning it on is stored", stored?.value === true, JSON.stringify(stored));
+} catch (err) {
+  console.log("  FAIL", err.stack ?? err);
+  failed++;
+} finally {
+  // The extension's console (background + pages), for diagnosing a failure.
+  try {
+    const all = await chrome("return window.__fediMsgs ?? null");
+    console.log(`    (${all?.length} console messages)`);
+    const msgs = (all ?? []).filter((x) => x.src.includes(UUID) || x.text.includes(UUID) || /fedi/i.test(x.text));
+    writeFileSync(join(outDir, "console.json"), JSON.stringify(msgs, null, 1));
+    if (failed) for (const x of msgs.slice(-40)) console.log(`    console: ${x.text.slice(0, 300)}`);
+  } catch {
+    // browser already gone
+  }
+  await ff.close();
+  server.close();
+  rmSync(work, { recursive: true, force: true });
+}
+
+console.log(`\n${failed ? `${failed} check(s) FAILED` : "all checks passed"} — screenshots in ${outDir}`);
+process.exit(failed ? 1 : 0);

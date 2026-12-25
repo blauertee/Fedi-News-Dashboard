@@ -1,9 +1,9 @@
 import type { NewsItem } from "../domain/models.js";
 
 /**
- * The cross-context refresh protocol — shared by every dashboard tab today and
- * meant to be shared by the extension's background event page later (a
- * `chrome.alarms` refresher takes the same lock and posts the same message).
+ * The cross-context refresh protocol — shared by every dashboard tab and the
+ * Firefox extension's background event page (`BackgroundRefresher`: takes the
+ * same lock, runs the same `runRefreshCycle`, posts the same message).
  * These names are coordination identifiers like storage keys, not tunables, so
  * they live in code (AGENTS.md Rule 1 covers parameters, not identifiers);
  * changing one breaks interop between contexts running different builds.
