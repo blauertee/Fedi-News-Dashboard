@@ -1,12 +1,13 @@
 import type { NetBackend, NetRequest, NetResponse } from "./NetBackend.js";
 import { capacitor } from "../native/capacitor.js";
+import { truncateUtf8 } from "./FetchNetBackend.js";
 
 /**
  * Android backend. The WebView's `fetch` is CORS-blocked, so requests go
  * through Capacitor's native HTTP plugin (`CapacitorHttp.request()`), which
  * adapts `{ data, status, headers, url }` onto `NetResponse`.
  *
- * Four things the native plugin does differently from `fetch`, all handled here
+ * Five things the native plugin does differently from `fetch`, all handled here
  * so callers can't tell the backends apart (compare `FetchNetBackend`):
  *
  *  - there is no `ok`, so it is synthesized from `status`;
@@ -17,6 +18,10 @@ import { capacitor } from "../native/capacitor.js";
  *  - `Range` rides as a plain request header (native honors it, but returns the
  *    full body if the server ignores it — which is why the `rel="me"` sweep
  *    keeps a full-GET fallback).
+ *  - the native plugin can't stream, so `maxBytes` is turned into the same
+ *    `Range` header (a server that honours it never sends the rest) and the
+ *    body is truncated to the cap afterwards; `readUntil` can't apply and is
+ *    ignored.
  *
  * The global `CapacitorHttp` fetch/XHR patch stays **disabled** in
  * `capacitor.config.ts`: it would shadow `fetch` underneath the facade rather
@@ -25,7 +30,8 @@ import { capacitor } from "../native/capacitor.js";
 export class CapacitorNetBackend implements NetBackend {
   async request(req: NetRequest): Promise<NetResponse> {
     const headers: Record<string, string> = { ...req.headers };
-    if (req.rangeBytes) headers["Range"] = `bytes=0-${req.rangeBytes - 1}`;
+    const rangeBytes = req.rangeBytes ?? req.maxBytes;
+    if (rangeBytes) headers["Range"] = `bytes=0-${rangeBytes - 1}`;
 
     const res = await capacitor().Plugins.CapacitorHttp.request({
       url: req.url,
@@ -47,7 +53,8 @@ export class CapacitorNetBackend implements NetBackend {
 
     // `responseType: "text"` should yield a string, but the plugin still parses
     // JSON bodies on some paths; normalize both shapes to text once.
-    const body = typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? "");
+    const raw = typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? "");
+    const body = req.maxBytes ? truncateUtf8(raw, req.maxBytes) : raw;
 
     return {
       finalUrl: res.url || req.url,

@@ -102,6 +102,12 @@ export interface AppConfig {
       homeLabels: string[];
       /** RegExp source matching Parse.ly-style editor codes (case-insensitive). */
       noisePrefixPattern: string;
+      /**
+       * Hard cap (bytes) on how much of an article page is downloaded and
+       * DOM-parsed. The read also stops early once `</head>` plus a usable
+       * JSON-LD article node is in hand (see `MetadataEnricher`).
+       */
+      maxBytes: number;
     };
   };
   /** pipeline/stages/Ranker.ts */
@@ -175,8 +181,21 @@ export interface AppConfig {
   learning: LearningKnobs;
   /** platform/net/NetFacade.ts (constructed in app/Bootstrap.ts) */
   net: {
-    /** Global cap on in-flight outbound requests (the facade's pool size). */
-    concurrency: number;
+    /** In-flight cap for calls to the user's instance (API + OAuth pool). */
+    apiConcurrency: number;
+    /** Global in-flight cap for article scrapes (separate pool from the API). */
+    scrapeConcurrency: number;
+    /** In-flight cap per scraped host (inside `scrapeConcurrency`). */
+    scrapePerHost: number;
+    /** platform/net/RateLimitGate.ts — honouring 429 / `X-RateLimit-*`. */
+    rateLimit: {
+      /** Pause API calls until `X-RateLimit-Reset` once `Remaining` falls to this. */
+      minRemaining: number;
+      /** First backoff after a 429 that carries no reset hint (doubles per repeat). */
+      defaultBackoffMs: number;
+      /** Ceiling for that exponential backoff. */
+      maxBackoffMs: number;
+    };
   };
 }
 
@@ -238,6 +257,9 @@ export const DEFAULT_CONFIG: AppConfig = {
         "início",
       ],
       noisePrefixPattern: "^(editor|author|byline|id|uid|tag)\\s*:",
+      // 1 MiB of decoded HTML holds the whole document of almost every news
+      // article page (body JSON-LD included) while bounding pathological pages.
+      maxBytes: 1024 * 1024,
     },
   },
   ranking: {
@@ -321,7 +343,14 @@ export const DEFAULT_CONFIG: AppConfig = {
     R0: 0.1,
   },
   net: {
-    concurrency: 25,
+    apiConcurrency: 6,
+    scrapeConcurrency: 12,
+    scrapePerHost: 2,
+    rateLimit: {
+      minRemaining: 10,
+      defaultBackoffMs: 60_000,
+      maxBackoffMs: 15 * 60 * 1000,
+    },
   },
 };
 

@@ -33,7 +33,9 @@ export function bootstrapPlatform(): Platform {
   const { app, net: netConfig } = getConfig();
   const storage = new StorageFacade(selectStorageBackend());
   const net = new NetFacade(selectNetBackend(), storage, {
-    concurrency: netConfig.concurrency,
+    apiConcurrency: netConfig.apiConcurrency,
+    scrapeConcurrency: netConfig.scrapeConcurrency,
+    scrapePerHost: netConfig.scrapePerHost,
     userAgent: app.userAgent,
   });
   return { net, storage, authFlow: selectAuthFlow(), opener: selectOpener() };

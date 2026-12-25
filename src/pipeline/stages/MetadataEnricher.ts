@@ -70,16 +70,32 @@ type LdNode = Record<string, unknown>;
  * Open Graph / `<meta>`. See the README "Topics" section. Parsing uses the
  * page's `DOMParser` (the dev page is a DOM context); Phase 2 routes the same
  * parse through an offscreen document.
+ *
+ * **Bounded download.** The page is fetched through the scrape pool with a hard
+ * byte cap (`maxBytes`, default 1 MiB of decoded HTML) and an early stop: the
+ * read ends as soon as `</head>` has been seen *and* the JSON-LD needed for a
+ * full harvest is in hand (`metadataProbe`). Everything Open Graph / `<meta>`
+ * lives in the head; JSON-LD may sit in the body (many CMSs emit it next to the
+ * article or at the end of `<body>`), so without a complete article node the
+ * read continues through the body up to the cap. The cap is sized to hold the
+ * whole document of typical news article pages (a few hundred KB of HTML; the
+ * heaviest mainstream pages run around 1 MB), so body JSON-LD isn't lost,
+ * while a pathological page (multi-MB live blog, a mislabelled binary) can't
+ * stall a weak machine. A truncated document still parses — `DOMParser` is
+ * lenient and an unfinished JSON-LD block is skipped like any malformed one.
  */
 export class MetadataEnricher {
   constructor(private readonly net: NetFacade) {}
 
   async enrich(url: string): Promise<PageMetadata> {
     log.debug("enriching", { url });
-    const res = await this.net.request({
+    const { fetchTimeoutMs, maxBytes } = getConfig().pipeline.metadataEnricher;
+    const res = await this.net.scrape({
       url,
       responseType: "text",
-      timeoutMs: getConfig().pipeline.metadataEnricher.fetchTimeoutMs,
+      timeoutMs: fetchTimeoutMs,
+      maxBytes,
+      readUntil: metadataProbe(),
     });
     if (!res.ok) throw new Error(`enrich fetch failed: HTTP ${res.status}`);
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
@@ -87,6 +103,57 @@ export class MetadataEnricher {
     log.debug("enriched", { url, section: meta.section, tags: meta.tags.length });
     return meta;
   }
+}
+
+/**
+ * A stateful early-stop predicate for a streamed page read: `true` once the
+ * text read so far contains `</head>` **and** a complete JSON-LD block with an
+ * article/video node that is "topically complete" — it carries
+ * `articleSection`/`keywords` itself, or a `BreadcrumbList` has been seen too
+ * (the two things a later body block could still add). Scans incrementally (each
+ * call only looks at text after the last complete block), so a 1 MB read costs
+ * one pass, not one per chunk.
+ */
+export function metadataProbe(): (soFar: string) => boolean {
+  const E = enricherConfig();
+  const blockRe = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
+  let scanFrom = 0;
+  let headScanFrom = 0;
+  let headClosed = false;
+  let primary = false;
+  let topical = false;
+  let breadcrumb = false;
+  return (soFar: string): boolean => {
+    if (!headClosed) {
+      const idx = soFar.slice(headScanFrom).search(/<\/head\s*>/i);
+      if (idx >= 0) headClosed = true;
+      else headScanFrom = Math.max(0, soFar.length - 8); // `</head >` may straddle chunks
+    }
+    blockRe.lastIndex = scanFrom;
+    for (let m = blockRe.exec(soFar); m; m = blockRe.exec(soFar)) {
+      scanFrom = blockRe.lastIndex;
+      let data: unknown;
+      try {
+        data = JSON.parse(m[1] ?? "");
+      } catch {
+        continue;
+      }
+      const { nodes } = poolNodes(data);
+      for (const n of nodes) {
+        if (ldTypes(n).includes("BreadcrumbList")) breadcrumb = true;
+        if (hasType(n, E.articleTypes) || hasType(n, E.videoTypes)) {
+          primary = true;
+          if (n["articleSection"] != null || n["keywords"] != null) topical = true;
+        }
+      }
+    }
+    // No complete ld+json block can start before the last `</script>` seen
+    // (it would have closed there and matched above), so skip that prefix on
+    // the next call — keeps pages without JSON-LD from being rescanned per chunk.
+    const lastClose = Math.max(soFar.lastIndexOf("</script"), soFar.lastIndexOf("</SCRIPT"));
+    if (lastClose > scanFrom && soFar.indexOf(">", lastClose) >= 0) scanFrom = lastClose;
+    return headClosed && primary && (topical || breadcrumb);
+  };
 }
 
 function parse(doc: Document): PageMetadata {
@@ -154,6 +221,21 @@ function parse(doc: Document): PageMetadata {
 
 /** Parse every ld+json block, deep-collect all object nodes, index by @id. */
 function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, LdNode> } {
+  const blocks: unknown[] = [];
+  for (const block of doc.querySelectorAll<HTMLScriptElement>(
+    'script[type="application/ld+json"]',
+  )) {
+    try {
+      blocks.push(JSON.parse(block.textContent ?? ""));
+    } catch {
+      continue;
+    }
+  }
+  return poolNodes(blocks);
+}
+
+/** Deep-collect every object node of parsed JSON-LD data, indexed by @id. */
+function poolNodes(data: unknown): { nodes: LdNode[]; index: Map<string, LdNode> } {
   const nodes: LdNode[] = [];
   const index = new Map<string, LdNode>();
   const visit = (v: unknown): void => {
@@ -171,17 +253,7 @@ function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, Ld
       visit(node[key]);
     }
   };
-  for (const block of doc.querySelectorAll<HTMLScriptElement>(
-    'script[type="application/ld+json"]',
-  )) {
-    let data: unknown;
-    try {
-      data = JSON.parse(block.textContent ?? "");
-    } catch {
-      continue;
-    }
-    visit(data);
-  }
+  visit(data);
   return { nodes, index };
 }
 

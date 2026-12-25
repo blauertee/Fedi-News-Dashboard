@@ -5,6 +5,7 @@ import type {
   MediaAttachment,
   PreviewCard,
 } from "../domain/models.js";
+import { HttpError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -24,7 +25,9 @@ export interface MastodonList {
 /**
  * Thin wrapper over the subset of the Mastodon API the dashboard uses. All
  * requests go through the authenticated `NetFacade.api()`, so the token is
- * touched in exactly one place.
+ * touched in exactly one place (and rate limits are honoured in one place).
+ * Non-2xx responses throw `HttpError` (with the status), so callers can tell a
+ * deleted status (404) from a transient failure.
  */
 export class MastodonApi {
   constructor(
@@ -38,7 +41,7 @@ export class MastodonApi {
       url: this.url("/api/v1/accounts/verify_credentials"),
       responseType: "json",
     });
-    if (!res.ok) throw new Error(`verify_credentials failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`verify_credentials failed: HTTP ${res.status}`, res.status);
     return mapAccount(await res.json<RawAccount>());
   }
 
@@ -48,7 +51,7 @@ export class MastodonApi {
       url: this.url("/api/v1/lists"),
       responseType: "json",
     });
-    if (!res.ok) throw new Error(`lists failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`lists failed: HTTP ${res.status}`, res.status);
     const raw = await res.json<RawList[]>();
     return raw.map((l) => ({ id: l.id, title: l.title }));
   }
@@ -76,7 +79,7 @@ export class MastodonApi {
       url: this.url(`${path}?${params.toString()}`),
       responseType: "json",
     });
-    if (!res.ok) throw new Error(`timeline failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`timeline failed: HTTP ${res.status}`, res.status);
     const raw = await res.json<RawStatus[]>();
     log.info("timeline fetched", { count: raw.length });
     return raw.map(mapStatus);
@@ -88,7 +91,7 @@ export class MastodonApi {
       url: this.url(`/api/v1/statuses/${id}`),
       responseType: "json",
     });
-    if (!res.ok) throw new Error(`status fetch failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`status fetch failed: HTTP ${res.status}`, res.status);
     return mapStatus(await res.json<RawStatus>());
   }
 

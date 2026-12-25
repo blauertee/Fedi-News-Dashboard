@@ -54,7 +54,8 @@
         "inicio",
         "início"
       ],
-      "noisePrefixPattern": "^(editor|author|byline|id|uid|tag)\\s*:"
+      "noisePrefixPattern": "^(editor|author|byline|id|uid|tag)\\s*:",
+      "maxBytes": 1048576
     }
   },
   "ranking": {
@@ -138,6 +139,13 @@
     "R0": 0.1
   },
   "net": {
-    "concurrency": 25
+    "apiConcurrency": 6,
+    "scrapeConcurrency": 12,
+    "scrapePerHost": 2,
+    "rateLimit": {
+      "minRemaining": 10,
+      "defaultBackoffMs": 60000,
+      "maxBackoffMs": 900000
+    }
   }
 }

@@ -14,6 +14,20 @@ export interface NetRequest {
   /** Cap the download with `Range: bytes=0-N` — used by the rel="me" sweep. */
   rangeBytes?: number;
   responseType?: "text" | "json";
+  /**
+   * Hard cap on the body bytes `text()` reads. Backends that can stream (fetch)
+   * stop reading — and cancel the download — once the cap is reached; backends
+   * that can't (the native bridge) send `Range: bytes=0-(maxBytes-1)` instead
+   * and truncate whatever comes back. The result is the decoded prefix, never
+   * an error. Unset = read the whole body.
+   */
+  maxBytes?: number;
+  /**
+   * Optional early stop for a streamed `text()`: called with the decoded text
+   * read so far after each chunk; returning `true` ends the read (the
+   * connection is cancelled). Ignored by backends that can't stream.
+   */
+  readUntil?: (soFar: string) => boolean;
 }
 
 export interface NetResponse {
