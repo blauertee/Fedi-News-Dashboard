@@ -4,7 +4,7 @@
   },
   "extension": {
     "hostOrigins": ["<all_urls>"],
-    "embedReferer": "https://github.com/blauertee/fedi-news-dashboard"
+    "embedReferer": "https://fedi-news-dashboard/"
   },
   "auth": {
     "scopes": "read write:follows write:lists",
@@ -335,6 +335,8 @@
       "loadTimeoutMs": 20000,
       "iframeAllow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
       "iframeSandbox": "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+      "anyHostIframeAllow": "autoplay; picture-in-picture; fullscreen",
+      "anyHostIframeSandbox": "allow-scripts allow-same-origin",
       "referrerPolicy": "strict-origin",
       "defaultAspect": 1.7777777777777777,
       "minAspect": 0.5,

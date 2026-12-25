@@ -17,6 +17,10 @@
  *              attributes, Esc / ✕ / backdrop / Back close it, focus returns,
  *              teardown, "Next video", the interest nudge) — and no request
  *              to any video host before play. Screenshots of each.
+ *   hostile    dev page: a site that only claims to be PeerTube, played — it
+ *              can't leave the page, open pop-ups, prompt or get a device, and
+ *              its own history entries don't break Back; the ways a mouse must
+ *              not close the player; a player that gets ready too late
  *   play       [network] dev page: every provider in the seeded wall loads in
  *              the player; YouTube reaches playback (no "Error 153"); the
  *              mp4s play (currentTime advances)
@@ -69,6 +73,7 @@ const VIDEO_FILES = Object.values(VIDEOS).filter((v) => v.video.kind === "file")
 
 /** Dev-page seed through the debug hook (keys/revisions as the app writes them). */
 const devSeed = (items, extra = "") => `(async () => {
+  for (let i = 0; i < 100 && !window.__fedi?.storage; i++) await new Promise((r) => setTimeout(r, 200)); // a busy machine boots slowly
   const s = window.__fedi.storage;
   await s.set("SECRET", "instance", "${INSTANCE}", 1);
   await s.set("SECRET", "accessToken", "x", 1);
@@ -78,9 +83,21 @@ const devSeed = (items, extra = "") => `(async () => {
   return "seeded";
 })()`;
 
+/** A site that calls itself PeerTube, and what it tries once it is framed. */
+const HOSTILE = "hostile.example";
+const HOSTILE_PAGE = `<!doctype html><title>hostile</title><script>
+  const report = (k, v) => parent.postMessage({ hostile: k, value: String(v) }, "*");
+  for (let i = 0; i < 3; i++) history.pushState({}, "", "#" + i);
+  try { top.location = "https://phish.example/"; report("topNavigation", "allowed"); } catch (e) { report("topNavigation", e.name); }
+  addEventListener("click", () => { let w = null; try { w = window.open("https://phish.example/"); } catch {} report("popup", w ? "allowed" : "blocked"); });
+  report("modal", confirm("x"));
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(() => report("microphone", "allowed"), (e) => report("microphone", e.name));
+</script><body style="margin:0;height:100vh;background:#a00">`;
+
 /** A fake instance: verify_credentials / lists / an empty timeline. */
 const instanceRoute = (req) => {
   const u = new URL(req.url);
+  if (u.host === HOSTILE) return { status: 200, headers: { "Content-Type": "text/html" }, body: HOSTILE_PAGE };
   if (u.host !== INSTANCE) return null;
   if (u.pathname.endsWith("/verify_credentials")) return { status: 200, body: { id: "1", acct: "me", display_name: "", url: "", followers_count: 0 } };
   if (u.pathname.includes("/timelines/")) return { status: 200, body: [] };
@@ -452,6 +469,134 @@ const scenarios = {
     }
   },
 
+  /** A hostile "PeerTube" site in the player, and the player's own rough edges. */
+  async hostile() {
+    const s = await session("hostile", { width: 1800, height: 1700 });
+    try {
+      await s.send("Page.navigate", { url: URL_ });
+      await sleep(1500);
+      const [youtube, peertube] = [VIDEOS.youtube, VIDEOS.peertube];
+      const evil = {
+        ...peertube,
+        canonicalUrl: `https://${HOSTILE}/w/abcdefgh`,
+        title: "Hostile",
+        outletDomain: HOSTILE,
+        video: { ...peertube.video, src: `https://${HOSTILE}/videos/embed/abcdefgh?autoplay=1&p2p=0` },
+      };
+      const short = {
+        ...youtube,
+        canonicalUrl: "https://youtu.be/zgWVsSY8yRk",
+        video: { ...youtube.video, rule: "youtu.be" },
+      };
+      const rest = seedItems(INSTANCE);
+      const items = rest.map((item, i) => (i === 0 ? { ...item, ...evil } : i === 1 ? { ...item, ...short } : item));
+      await s.ev(devSeed(items));
+      await s.send("Page.reload");
+      await until(() => s.ev(Q.tiles), (n) => n > 0);
+      await sleep(800);
+      await s.ev("window.__reports = {}; addEventListener('message', (e) => { if (e.data?.hostile) window.__reports[e.data.hostile] = e.data.value; }); 0");
+      const open = () => s.ev(Q.dialogOpen);
+      const start = async (item) => {
+        await s.realClick(playSel(item.canonicalUrl));
+        await until(open, Boolean, 3000);
+      };
+      check("a youtu.be link has its ▶", await s.ev(`Boolean(document.querySelector(${JSON.stringify(playSel(short.canonicalUrl))}))`));
+
+      await start(evil);
+      const vp = config.ui.videoPlayer;
+      const media = await until(() => s.ev(Q.media), Boolean, 3000);
+      check("an unvetted host gets the tighter sandbox / allow", media?.sandbox === vp.anyHostIframeSandbox && media?.allow === vp.anyHostIframeAllow, JSON.stringify(media));
+      await until(() => s.ev("Object.keys(window.__reports).length"), (n) => n >= 3, 6000);
+      await s.realClick(".video-dialog__stage");
+      const got = await until(() => s.ev("window.__reports"), (r) => r.popup, 4000);
+      check("…it can't navigate the page away", got.topNavigation === "SecurityError" && (await s.ev("location.href")) === URL_, JSON.stringify(got));
+      check("…nor open a pop-up, even on a click", got.popup === "blocked", got.popup);
+      check("…nor show a dialog", got.modal === "false", got.modal);
+      check("…nor get the microphone", got.microphone === "NotAllowedError", got.microphone);
+      const { result: trail } = await s.send("Page.getNavigationHistory");
+      check("(control) it added history entries of its own", trail.entries.length >= 5, String(trail.entries.length));
+      await s.realClick(".video-dialog__close");
+      await sleep(600);
+      check("closing leaves the player's history entry all the same", (await s.ev("history.state")) === null, JSON.stringify(await s.ev("history.state")));
+      await start(short);
+      await s.ev("history.back()");
+      await sleep(600);
+      check("…so Back closes the next video at once", !(await open()) && (await s.ev("location.href")) === URL_);
+
+      // Reload with the player open: no second entry piles up, Back still closes.
+      await start(short);
+      await s.send("Page.reload");
+      await until(() => s.ev(Q.tiles), (n) => n > 0);
+      await sleep(500);
+      const before = await s.ev("history.length");
+      await start(short);
+      check("reopened after a reload: no extra history entry", (await s.ev("history.length")) === before);
+      await s.ev("history.back()");
+      await sleep(600);
+      check("…and Back closes it", !(await open()));
+
+      // The mouse.
+      const mouse = (type, x, y, clickCount = 1) => s.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount });
+      await s.ev("scrollTo(0, 0)");
+      await start(short);
+      const title = await s.ev("(() => { const r = document.querySelector('.video-dialog__title').getBoundingClientRect(); return { x: r.left + 5, y: r.top + 5 }; })()");
+      await mouse("mousePressed", title.x, title.y);
+      await mouse("mouseMoved", 4, title.y);
+      await mouse("mouseReleased", 4, title.y);
+      await sleep(300);
+      check("a drag that ends on the backdrop doesn't close the player", await open());
+      await s.key("Escape");
+      await sleep(500);
+      await s.ev("scrollTo(0, 0)");
+      const edge = await s.ev(`(() => { const all = [...document.querySelectorAll('.tile__play--big')].map((b) => b.getBoundingClientRect()).filter((r) => r.top > 0 && r.bottom < innerHeight); const r = all.sort((a, b) => a.top - b.top)[0]; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      for (const n of [1, 2]) {
+        await mouse("mousePressed", edge.x, edge.y, n);
+        await mouse("mouseReleased", edge.x, edge.y, n);
+      }
+      await sleep(400);
+      const top = await s.ev("document.querySelector('.video-dialog').getBoundingClientRect().top");
+      check("a double click on ▶ opens the player and leaves it open", edge.y < top && (await open()), `▶ at y=${Math.round(edge.y)}, dialog from y=${Math.round(top)}`);
+      await s.key("Escape");
+      await sleep(500);
+      check("closed", !(await open()) && (await s.ev(Q.anyMedia)) === 0);
+
+      // A target whose preparation outlasts the timeout, or a dialog the browser closes itself.
+      const late = await s.ev(`(async () => {
+        const { VideoPlayerDialog } = await import("./dist/ui/VideoPlayerDialog.js");
+        const { getConfig } = await import("./dist/config/Config.js");
+        const cfg = getConfig().ui.videoPlayer;
+        const normal = cfg.loadTimeoutMs;
+        cfg.loadTimeoutMs = 100;
+        const root = document.createElement("div");
+        document.body.append(root);
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const player = new VideoPlayerDialog(root, {
+          embeds: { canEmbed: () => true, prepare: () => wait(500).then(() => true), release: async () => {} },
+          onOpenExternal() {}, onOpen() {},
+        });
+        player.open(${JSON.stringify({ ...rest[0], ...evil })});
+        await wait(900);
+        const out = { state: root.querySelector(".video-dialog__stage").dataset.state, media: root.querySelectorAll("iframe, video").length };
+        cfg.loadTimeoutMs = normal;
+        player.close();
+        await wait(300);
+        player.open(${JSON.stringify({ ...rest[3] })});
+        await wait(200);
+        out.playing = root.querySelectorAll("video").length;
+        root.querySelector("dialog").close();
+        await wait(300);
+        out.afterNativeClose = root.querySelectorAll("video").length;
+        out.state2 = history.state;
+        root.remove();
+        return out;
+      })()`);
+      check("a player ready only after the timeout doesn't start behind the message", late.state === "failed" && late.media === 0, JSON.stringify(late));
+      check("a dialog the browser closes itself is torn down too", late.playing === 1 && late.afterNativeClose === 0 && late.state2 === null, JSON.stringify(late));
+    } finally {
+      s.close();
+    }
+  },
+
   /** [network] Every provider of the seeded wall in the dev page's player. */
   async play() {
     if (offline) return skip("play");
@@ -517,8 +662,9 @@ const scenarios = {
       await until(() => s.ev(Q.media), Boolean, 5000);
       const rules = await s.ev("chrome.declarativeNetRequest.getSessionRules()");
       const tab = await s.ev("chrome.tabs.getCurrent().then((t) => t.id)");
-      check("[chrome ext] pressing ▶ on YouTube installs one tab-scoped Referer rule",
+      check("[chrome ext] pressing ▶ on YouTube installs one Referer rule, for this tab and this page's own frames only",
         rules.length === 1 && rules[0].condition.tabIds?.[0] === tab && rules[0].condition.urlFilter === "|https://www.youtube-nocookie.com/embed/" &&
+          rules[0].condition.initiatorDomains?.join() === id &&
           rules[0].action.requestHeaders[0].value === config.extension.embedReferer, JSON.stringify(rules));
       if (offline) {
         skip("[chrome ext] YouTube playback");

@@ -85,8 +85,13 @@ export interface EmbedMatch {
 
 /** Context a rule may require (see `EmbedRule.requires`). */
 export interface EmbedContext {
-  /** The item's card names PeerTube as its oEmbed provider. */
-  peertube: boolean;
+  /**
+   * The host of the shared page when its card names PeerTube as the oEmbed
+   * provider, else null. The provider name is the site's own claim, so it only
+   * ever vouches for that very host: the player that opens is the site the tile
+   * names, never a third one.
+   */
+  peertube: string | null;
 }
 
 /** A query value worth carrying over: short and free of anything that could break out. */
@@ -151,7 +156,7 @@ export function matchEmbed(raw: unknown, ctx: EmbedContext): EmbedMatch | null {
   for (const rule of getConfig().pipeline.videoResolver.embedRules) {
     const anyHost = rule.hosts.includes("*");
     if (anyHost) {
-      if (!rule.requires || !ctx[rule.requires] || !plausibleHost(host)) continue;
+      if (!rule.requires || ctx[rule.requires] !== host || !plausibleHost(host)) continue;
     } else if (!rule.hosts.includes(host)) {
       continue;
     }
@@ -257,10 +262,11 @@ function posterOf(...candidates: (string | null | undefined)[]): string | null {
 export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParser): VideoInfo | null {
   const { card, page } = sources;
   const attachments = sources.attachments ?? [];
-  const peertube = Boolean(
-    card && getConfig().pipeline.videoResolver.peertubeProviderNames.includes(card.providerName ?? ""),
-  );
-  const ctx: EmbedContext = { peertube };
+  const isPeertube =
+    card && getConfig().pipeline.videoResolver.peertubeProviderNames.includes(card.providerName ?? "");
+  const ctx: EmbedContext = {
+    peertube: isPeertube ? (safeHttpsUrl(card.url)?.hostname.toLowerCase() ?? null) : null,
+  };
   const pageDims = { width: dim(page?.width), height: dim(page?.height) };
   const cardDims = { width: dim(card?.width), height: dim(card?.height) };
   const duration = parseDuration(page?.durationSec);
@@ -326,15 +332,20 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
 /**
  * Check a stored video again right before it plays (the wall cache outlives
  * config changes): a file must still be a safe https URL; a player URL must
- * still be accepted — by the same rule — and is rebuilt. Returns what may be
- * loaded, with the rule (for its Referer needs), or null to open the site.
+ * still be accepted — by the same rule, or one that builds the same player (a
+ * youtu.be link's player URL is on youtube-nocookie.com, which the `youtube`
+ * rule accepts) — and is rebuilt. Returns what may be loaded, with the rule
+ * (for its Referer needs), or null to open the site.
  */
 export function revalidate(video: VideoInfo): { src: string; rule: EmbedRule | null } | null {
   if (video.kind === "file") {
     const url = safeHttpsUrl(video.src);
     return url ? { src: url.href, rule: null } : null;
   }
-  const match = matchEmbed(video.src, { peertube: video.rule === "peertube" });
-  if (!match || match.rule.id !== video.rule) return null;
-  return match;
+  const stored = embedRule(video.rule);
+  if (!stored) return null;
+  // The host was tied to the card's when the item was resolved (`EmbedContext`).
+  const host = safeHttpsUrl(video.src)?.hostname.toLowerCase() ?? null;
+  const match = matchEmbed(video.src, { peertube: stored.requires === "peertube" ? host : null });
+  return match && match.rule.embed === stored.embed ? match : null;
 }

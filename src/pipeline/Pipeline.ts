@@ -9,7 +9,7 @@ import type { OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
-import { domainOf, textFromHtml, truncate } from "../util/url.js";
+import { domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -239,12 +239,19 @@ export class Pipeline {
    * A fetch failure keeps the item with its card-only data + hashtag topics
    * (we can't disprove it). Videos pass through (already confirmed cheaply).
    * A native video (no link card) has no page of its own beyond the post on
-   * its server, so it isn't fetched at all.
+   * its server, so it isn't fetched at all. Neither is a playable video on a
+   * video platform (`contentFilter.videoHosts`): the card already names it, and
+   * the platform must not learn of it before the user presses play
+   * (docs/PRIVACY.md) — its page would add nothing either (YouTube's are over
+   * 1 MB, with the same generic keywords on every video).
    */
   private async enrich({ item, hashtags, card, attachments }: Candidate): Promise<NewsItem | null> {
-    if (!card && item.video?.kind === "file") {
-      debug.sample("item", item);
-      return item;
+    const { videoHosts } = getConfig().pipeline.contentFilter;
+    const onPlatform = item.video?.kind === "iframe" && hostMatches(item.canonicalUrl, videoHosts);
+    if (onPlatform || (!card && item.video?.kind === "file")) {
+      const own = { ...item, topics: await this.stages.tagger.tag(hashtags) };
+      debug.sample("item", own);
+      return own;
     }
     let meta;
     try {
@@ -280,12 +287,15 @@ export class Pipeline {
       }) ?? item.video;
     if (meta.video || video) debug.sample("video", { url: item.canonicalUrl, stage: "page", page: meta.video, video });
 
+    const kind = meta.contentKind ?? item.kind;
+    // A video keeps the picture its instance already serves over the host's own.
+    const image = kind === "video" ? (item.imageUrl ?? meta.imageUrl) : (meta.imageUrl ?? item.imageUrl);
     const enriched: NewsItem = {
       ...item,
-      kind: meta.contentKind ?? item.kind,
+      kind,
       title: meta.title?.trim() || item.title,
       description: meta.description?.trim() || item.description,
-      imageUrl: meta.imageUrl ?? item.imageUrl ?? video?.poster ?? null,
+      imageUrl: image ?? video?.poster ?? null,
       tags: rawTags,
       topics,
     };

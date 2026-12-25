@@ -274,8 +274,8 @@ async function videoChecks() {
     if (key === "youtube") {
       const rules = await sessionRules();
       const tab = await page("return browser.tabs.getCurrent().then((t) => t.id)");
-      check("youtube: ▶ installs one Referer rule, scoped to this tab",
-        rules.length === 1 && rules[0].condition.tabIds?.[0] === tab && rules[0].action.requestHeaders[0].value === manifestReferer(), JSON.stringify(rules).slice(0, 300));
+      check("youtube: ▶ installs one Referer rule, for this tab and this page's own frames only",
+        rules.length === 1 && rules[0].condition.tabIds?.[0] === tab && rules[0].condition.initiatorDomains?.join() === UUID && rules[0].action.requestHeaders[0].value === manifestReferer(), JSON.stringify(rules).slice(0, 300));
     }
     const state = await waitFor(async () => {
       const st = await page("return document.querySelector('.video-dialog__stage')?.dataset.state");

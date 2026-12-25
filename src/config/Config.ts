@@ -208,7 +208,9 @@ export interface AppConfig {
      * platform/video/EmbedSupport.ts — the Referer the extension sets (through a
      * declarativeNetRequest session rule, only on the dashboard tab, only while
      * the player is open) on requests matching an embed rule's `refererFilter`.
-     * An https URL identifying the app, as YouTube asks of embedding apps.
+     * YouTube's format for an app without a web address of its own: https plus
+     * an identifier of the app. It names the app only — no person, no account,
+     * no repository — and belongs to no website (a name without a dot).
      */
     embedReferer: string;
   };
@@ -351,6 +353,13 @@ export interface AppConfig {
       iframeAllow: string;
       /** The player iframe's `sandbox` — as tight as the allowlisted players tolerate. */
       iframeSandbox: string;
+      /**
+       * `allow` / `sandbox` for a player on a host nobody vetted (a rule with
+       * `hosts: ["*"]`: any site can call itself PeerTube). No pop-ups — the
+       * dialog has its own way to the site — and no DRM.
+       */
+      anyHostIframeAllow: string;
+      anyHostIframeSandbox: string;
       /**
        * The player iframe's `referrerpolicy`. `strict-origin` hands over the page
        * origin only (never a path), which is what YouTube needs on the dev page.
@@ -606,7 +615,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   extension: {
     hostOrigins: ["<all_urls>"],
-    embedReferer: "https://github.com/blauertee/fedi-news-dashboard",
+    embedReferer: "https://fedi-news-dashboard/",
   },
   auth: {
     scopes: "read write:follows write:lists",
@@ -790,6 +799,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       loadTimeoutMs: 20_000,
       iframeAllow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
       iframeSandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+      anyHostIframeAllow: "autoplay; picture-in-picture; fullscreen",
+      anyHostIframeSandbox: "allow-scripts allow-same-origin",
       referrerPolicy: "strict-origin",
       defaultAspect: 16 / 9,
       minAspect: 0.5,

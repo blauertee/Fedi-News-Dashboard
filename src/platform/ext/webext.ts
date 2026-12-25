@@ -28,7 +28,7 @@ export interface DnrRule {
     type: "modifyHeaders";
     requestHeaders: { header: string; operation: "set" | "remove"; value?: string }[];
   };
-  condition: { urlFilter: string; resourceTypes: string[]; tabIds?: number[] };
+  condition: { urlFilter: string; resourceTypes: string[]; tabIds?: number[]; initiatorDomains?: string[] };
 }
 
 /** What `permissions.contains/request` take and `onAdded/onRemoved` report. */
