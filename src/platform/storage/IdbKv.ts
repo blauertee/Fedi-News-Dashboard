@@ -17,13 +17,35 @@ export class IdbKv {
   }
 
   async set(key: string, value: unknown): Promise<void> {
-    const store = await this.store("readwrite");
-    await toPromise(store.put(value, key));
+    await this.transact(new Map([[key, value]]), []);
   }
 
   async delete(key: string): Promise<void> {
+    await this.transact(new Map(), [key]);
+  }
+
+  /**
+   * Write and delete in one transaction — all of it or nothing. Settles with the
+   * *transaction*, not its requests: a full disk may only show when it commits,
+   * after every single request has reported success.
+   */
+  async transact(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
     const store = await this.store("readwrite");
-    await toPromise(store.delete(key));
+    const tx = store.transaction;
+    const done = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error("storage transaction aborted"));
+    });
+    try {
+      for (const key of deletes) store.delete(key);
+      for (const [key, value] of puts) store.put(value, key);
+    } catch (err) {
+      // e.g. an uncloneable value: undo what was queued before it.
+      done.catch(() => undefined);
+      tx.abort();
+      throw err;
+    }
+    await done;
   }
 
   /** All stored keys that start with `prefix` (full keys, not stripped). */

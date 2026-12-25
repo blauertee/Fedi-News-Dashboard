@@ -1,3 +1,4 @@
+import { MAX_TIMER_MS } from "../util/timer.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
 import type { FeedKnobs, ProgressiveKnobs } from "../config/settings.js";
@@ -100,7 +101,7 @@ export class SettingsStore {
 
   async setReconcileIntervalMs(ms: number): Promise<void> {
     const minMs = getConfig().progressive.RECONCILE_INTERVAL_MIN_MS;
-    const clamped = Math.max(minMs, Math.round(ms));
+    const clamped = Math.min(MAX_TIMER_MS, Math.max(minMs, Math.round(ms)));
     this.progressive = { ...this.progressive, RECONCILE_INTERVAL_MS: clamped };
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("reconcile interval saved", { ms: clamped });
@@ -109,7 +110,7 @@ export class SettingsStore {
   /** Background refresh cadence; 0 disables. Takes effect on the next save tick. */
   async setRefreshIntervalMs(ms: number): Promise<void> {
     const minMs = getConfig().progressive.REFRESH_INTERVAL_MIN_MS;
-    const clamped = ms <= 0 ? 0 : Math.max(minMs, Math.round(ms));
+    const clamped = ms <= 0 ? 0 : Math.min(MAX_TIMER_MS, Math.max(minMs, Math.round(ms)));
     this.progressive = { ...this.progressive, REFRESH_INTERVAL_MS: clamped };
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("refresh interval saved", { ms: clamped });

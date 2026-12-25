@@ -10,8 +10,10 @@
  * never appear in the file; every refusal (wrong app id, newer/invalid format,
  * oversize, unknown or account-bound key, malformed value, wrong revision only,
  * non-JSON) leaves the profile byte-for-byte untouched; entries in another
- * revision are skipped and reported; a write failing midway restores the old
- * profile; every PROFILE key in the source is registered for transfer; the
+ * revision are skipped, reported and kept as they are on the device; hostile
+ * values (timer overflows, non-hosts, cyclic trees, extra fields) are refused or
+ * neutralised; a failing write leaves the old profile (the transaction itself is
+ * checked against a real IndexedDB in scripts/dev/verify-profile.mjs); every PROFILE key in the source is registered for transfer; the
  * app version matches package.json.
  *
  * Run: `npm test` (built first).
@@ -32,6 +34,8 @@ const { LocaleStore } = await import(`${B}/app/LocaleStore.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
 const { WallFilterStore } = await import(`${B}/app/WallFilterStore.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
+const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
+const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
 const { APP_VERSION } = await import(`${B}/app/version.js`);
 const keys = await import(`${B}/platform/storage/keys.js`);
 const { ProfileTransfer, PROFILE_APP_ID, PROFILE_FORMAT_VERSION, ACCOUNT_BOUND_KEYS, knownProfileKeys } =
@@ -48,26 +52,29 @@ function check(name, cond, detail) {
   else failures.push(detail === undefined ? name : `${name} — ${JSON.stringify(detail)}`);
 }
 
-function memBackend({ failSetAfter = Infinity } = {}) {
+function memBackend() {
   const m = new Map();
-  let sets = 0;
+  let full = false;
   return {
     m,
-    arm(n) {
-      sets = 0;
-      failSetAfter = n;
+    diskFull(on) {
+      full = on;
     },
     async get(t, k) {
       const v = m.get(t + "\u0001" + k);
       return v === undefined ? null : structuredClone(v);
     },
     async set(t, k, v) {
-      // Exactly one write fails, so the restore that follows can succeed.
-      if (++sets === failSetAfter + 1) throw new Error("disk full (simulated)");
+      if (full) throw new Error("disk full (simulated)");
       m.set(t + "\u0001" + k, structuredClone(v));
     },
     async delete(t, k) {
       m.delete(t + "\u0001" + k);
+    },
+    async transactProfile(puts, deletes) {
+      if (full && puts.size > 0) throw new Error("disk full (simulated)");
+      for (const k of deletes) m.delete("PROFILE\u0001" + k);
+      for (const [k, v] of puts) m.set("PROFILE\u0001" + k, structuredClone(v));
     },
     async list(t, prefix = "") {
       return [...m.keys()]
@@ -263,6 +270,17 @@ async function readProfile(storage) {
     ["background switch as a string", withEntries({ ...good.entries, backgroundRefresh: { rev: 1, value: "yes" } }), "damaged"],
     ["unknown wall filter", withEntries({ ...good.entries, wallFilter: { rev: 1, value: "podcasts" } }), "damaged"],
     ["unsupported language", withEntries({ ...good.entries, uiLocale: { rev: 1, value: "xx-XX" } }), "damaged"],
+    ["reconcile interval no timer can take (would fire nonstop)", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { RECONCILE_INTERVAL_MS: 2 ** 31 } } }), "damaged"],
+    ["refresh interval no timer can take", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { REFRESH_INTERVAL_MS: 1e300 } } }), "damaged"],
+    ["number overflowing to Infinity", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { MIN_TIME_WINDOW_MS: 0 } } }).replace('"MIN_TIME_WINDOW_MS":0', '"MIN_TIME_WINDOW_MS":1e999'), "damaged"],
+    ["negative time span", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { MIN_TIME_WINDOW_MS: -1 } } }), "damaged"],
+    ["negative topic frequency", withEntries({ ...good.entries, "topics:tree": { ...tree, value: { tech: { ...tree.value.tech, df: -3 } } } }), "damaged"],
+    ...["https://a.example/x", "a.example/path", "A.example", "a.example:8080", "user@a.example", "a b", "<img src=x onerror=alert(1)>", ""].map((d) => [
+      `blocked entry that is no host name: ${JSON.stringify(d)}`,
+      withEntries({ ...good.entries, blockedOutlets: { rev: 1, value: ["a.example", d] } }),
+      "damaged",
+    ]),
+    ["values nested 100,000 deep", withEntries({ ...good.entries, uiLocale: { rev: 1, value: 0 } }).replace('"value":0', `"value":${"[".repeat(1e5)}${"]".repeat(1e5)}`), "damaged"],
     ["only wrong revisions", withEntries({ "topics:tree": { ...tree, rev: tree.rev + 1 }, uiLocale: { rev: 99, value: "de-DE" } }), "nothingUsable"],
   ];
   for (const [name, text, problem] of cases) {
@@ -283,9 +301,85 @@ async function readProfile(storage) {
   check("wrong revision: reported as skipped", mixed.ok && isDeepStrictEqual(mixed.plan.skipped, ["interests"]), mixed.plan?.skipped);
   check("wrong revision: the rest is planned", mixed.ok && isDeepStrictEqual(mixed.plan.parts, ["blockedSites", "settings", "language"]));
   check("parsing alone wrote nothing", isDeepStrictEqual(await rawTier(backend, "PROFILE"), snapshot));
+
+  // …and loading it must not cost the interests this device has.
+  await transfer.apply(mixed.plan);
+  const kept = await rawTier(backend, "PROFILE");
+  check("wrong revision: the device's own interests are kept", isDeepStrictEqual(kept["topics:tree"], snapshot["topics:tree"]));
+  check("wrong revision: the usable parts are replaced", isDeepStrictEqual(kept.blockedOutlets, good.entries.blockedOutlets));
+
+  // Exactly at the size cap (in bytes) is fine, one byte more is not.
+  const base = JSON.stringify({ ...good, padding: "" });
+  const fill = "x".repeat(big - Buffer.byteLength(base));
+  check("a file of exactly the size cap is accepted", transfer.parse(JSON.stringify({ ...good, padding: fill })).ok);
+  check("one byte over the cap is refused", transfer.parse(JSON.stringify({ ...good, padding: fill + "x" })).problem === "tooLarge");
+
+  // The last of two equal keys is what JSON.parse yields, and what is checked.
+  const twice = `{"app":"${PROFILE_APP_ID}","format":1,"exportedAt":"${good.exportedAt}","appVersion":"x","entries":{"blockedOutlets":{"rev":1,"value":["fine.example"]},"blockedOutlets":{"rev":1,"value":[7]}}}`;
+  check("duplicate key: the value that counts is the one checked", transfer.parse(twice).problem === "damaged");
+
+  // Repeated hosts are stored (and counted) once.
+  const repeated = transfer.parse(withEntries({ blockedOutlets: { rev: 1, value: ["a.example", "a.example", "xn--bcher-kva.example", "[::1]"] } }));
+  check("repeated hidden websites count once", repeated.ok && repeated.plan.blockedCount === 3, repeated.plan?.blockedCount);
 }
 
-// ---- a failing write restores the previous profile --------------------------
+// ---- topic trees are rebuilt from known fields, broken links dropped ---------
+
+{
+  const transfer = new ProfileTransfer(new StorageFacade(memBackend()));
+  const node = (id, parents = [], children = [], more = {}) => ({ id, label: id, parents, children, df: 2, interest: 0.5, locked: false, ...more });
+  const load = (nodes) => {
+    const value = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const r = transfer.parse(JSON.stringify({ app: PROFILE_APP_ID, format: 1, exportedAt: new Date().toISOString(), appVersion: "x", entries: { "topics:tree": { rev: keys.TOPIC_TREE.rev, value } } }));
+    return r.ok ? r.plan.entries.get("topics:tree").value : r.problem;
+  };
+  const flat = (nodes) => Object.fromEntries(nodes.map((n) => [n.id, node(n.id)]));
+
+  const forest = [node("a", [], ["b", "c"]), node("b", ["a"], ["d"]), node("c", ["a"]), node("d", ["b"])];
+  check("a proper tree keeps its links", isDeepStrictEqual(load(forest), Object.fromEntries(forest.map((n) => [n.id, n]))));
+
+  // …and so does what the app itself builds: a tree with real links.
+  const real = new StorageFacade(memBackend());
+  const topics = new TopicStore(real);
+  const counts = new CooccurrenceStore(real);
+  for (let i = 0; i < 40; i++) {
+    const item = ["sports", ...(i % 2 ? ["football", ...(i % 4 === 1 ? ["bundesliga"] : [])] : [])];
+    await counts.observe(item);
+    await topics.observe(item);
+  }
+  await new TopicHierarchy(topics, counts, getConfig().topics).recompute();
+  const built = await topics.getTree();
+  check("the app's own hierarchy has levels", built.bundesliga?.parents[0] === "football" && built.football?.parents[0] === "sports", built.bundesliga?.parents);
+  check("the app's own hierarchy keeps its links", isDeepStrictEqual(load(Object.values(built)), built));
+
+  const last = getConfig().profileTransfer.maxTopicDepth;
+  const chain = Array.from({ length: last + 1 }, (_, i) => node(`t${i}`, i > 0 ? [`t${i - 1}`] : [], i < last ? [`t${i + 1}`] : []));
+  const broken = {
+    "a circle": [node("a", ["b"], ["b"]), node("b", ["a"], ["a"])],
+    "its own parent": [node("a", ["a"], ["a"])],
+    "a missing parent": [node("a", ["gone"])],
+    "a missing child": [node("a", [], ["gone"])],
+    "a built-in as child": [node("a", [], ["toString"])],
+    "a child listed twice": [node("a", [], ["b", "b"]), node("b", ["a"])],
+    "two parents": [node("a", [], ["c"]), node("b", [], ["c"]), node("c", ["a", "b"])],
+    "a parent that doesn't list it": [node("a"), node("b", ["a"])],
+    "too many levels": chain,
+  };
+  for (const [name, nodes] of Object.entries(broken)) {
+    check(`tree with ${name}: links dropped, affinities kept`, isDeepStrictEqual(load(nodes), flat(nodes)), load(nodes));
+  }
+  check("unknown node fields are not stored", isDeepStrictEqual(load([node("a", [], [], { evil: [[[]]], __html: "x" })]), flat([node("a")])));
+}
+
+// ---- file name: the user's own day ------------------------------------------
+
+{
+  const local = new Date(2026, 0, 5, 0, 30); // half past midnight, whatever the time zone
+  const { fileName } = await new ProfileTransfer(new StorageFacade(memBackend())).exportFile(local);
+  check("file name has the local date", fileName === "fedi-news-settings-2026-01-05.json", fileName);
+}
+
+// ---- a failing write leaves the previous profile ----------------------------
 
 {
   const { backend, storage } = await seededDevice();
@@ -293,16 +387,16 @@ async function readProfile(storage) {
   await new BlockedOutletStore(storage).block("device-only.example");
   const snapshot = await rawTier(backend, "PROFILE");
   const r = new ProfileTransfer(storage).parse(text);
-  backend.arm(2); // the third write fails
+  backend.diskFull(true);
   let threw = false;
   try {
     await new ProfileTransfer(storage).apply(r.plan);
   } catch {
     threw = true;
   }
-  backend.arm(Infinity);
+  backend.diskFull(false);
   check("write failure is reported", threw);
-  check("write failure: previous profile restored exactly", isDeepStrictEqual(await rawTier(backend, "PROFILE"), snapshot));
+  check("write failure: previous profile still there exactly", isDeepStrictEqual(await rawTier(backend, "PROFILE"), snapshot));
 }
 
 // ---- registry + version ------------------------------------------------------
@@ -334,6 +428,8 @@ async function readProfile(storage) {
   const written = await backend.list("PROFILE");
   const known = knownProfileKeys();
   check("every key the stores write is known to the transfer", written.every((k) => known.includes(k)), written);
+  const registered = Object.values(keys).filter((k) => k !== keys.ACCESS_TOKEN).map((k) => k.key);
+  check("every PROFILE key in keys.ts is known to the transfer", isDeepStrictEqual(registered.sort(), [...known].sort()), registered);
   check("feed source is account-bound", ACCOUNT_BOUND_KEYS.includes(keys.FEED_SOURCE.key));
 
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

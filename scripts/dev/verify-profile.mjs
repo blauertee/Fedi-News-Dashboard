@@ -81,7 +81,7 @@ async function session(locale, width) {
   const height = width < 600 ? 844 : 900;
   const browser = await launch({
     width, height, quiet: true,
-    args: ["--disable-web-security", `--lang=${locale}`, `--accept-lang=${locale}`],
+    args: ["--mute-audio", "--disable-web-security", `--lang=${locale}`, `--accept-lang=${locale}`],
   });
   const { send } = browser;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
@@ -149,7 +149,7 @@ function answerFileChooser(s, path) {
 
 /** The nodes a user can see and set, compared by affinity + lock (the hierarchy recompute adds seed roots). */
 const prefs = (tree) =>
-  JSON.stringify(Object.fromEntries(["tech", "sports"].map((id) => [id, [tree?.[id]?.interest, tree?.[id]?.locked]])));
+  JSON.stringify(Object.fromEntries(["tech", "sports"].map((id) => [id, [tree?.[id]?.interest ?? 0, tree?.[id]?.locked ?? false]])));
 
 for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
   const t = STRINGS[locale].profileTransfer;
@@ -207,9 +207,42 @@ for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
       await s.ev(`(async () => {
         const st = window.__fedi.storage;
         await st.set("PROFILE", "blockedOutlets", ["other.example"], 1);
-        await st.set("PROFILE", "topics:tree", {}, 3);
+        const other = ${JSON.stringify(TREE)};
+        other.tech.interest = -1;
+        other.tech.locked = false;
+        delete other.sports;
+        await st.set("PROFILE", "topics:tree", other, 3);
         await st.delete("PROFILE", "feedKnobs");
       })()`);
+
+      // A disk that fills up while importing: the third write throws, or — how a
+      // full disk really shows — every write "succeeds" and the commit fails.
+      // (Compared without the tree's seed roots: a refresh may add those any time.)
+      const profile = async () => {
+        const { tree, ...rest } = await s.ev(readProfile);
+        return JSON.stringify({ ...rest, prefs: prefs(tree) });
+      };
+      const changed = await profile();
+      for (const [name, patch] of [
+        ["a failing write", "if (++n === 3) throw new DOMException('disk full (simulated)', 'QuotaExceededError'); return put.apply(this, a);"],
+        ["a failing commit", "const r = put.apply(this, a); const tx = this.transaction; if (++n === 1) r.addEventListener('success', () => tx.abort()); return r;"],
+      ]) {
+        await s.ev(`(() => {
+          const put = (window.__put ??= IDBObjectStore.prototype.put);
+          let n = 0;
+          IDBObjectStore.prototype.put = function (...a) { if (!String(a[1]).startsWith("PROFILE:")) return put.apply(this, a); ${patch} };
+        })()`);
+        chosen = answerFileChooser(s, path);
+        await s.click("#settings-import");
+        await chosen;
+        await until(() => s.ev("document.querySelector('#transfer-confirm')?.open ?? false"), (v) => v === true);
+        await s.click("#transfer-confirm-replace");
+        const said = await until(() => s.text("#settings-transfer-message"), (m) => m === t.errorWrite || m === t.importDone);
+        await s.ev("IDBObjectStore.prototype.put = window.__put");
+        check(`${tag} ${name}: the user is told`, said === t.errorWrite, said);
+        check(`${tag} ${name}: the profile is untouched`, (await profile()) === changed, await profile());
+      }
+
       chosen = answerFileChooser(s, path);
       await s.click("#settings-import");
       check(`${tag} file picker answered`, await chosen);

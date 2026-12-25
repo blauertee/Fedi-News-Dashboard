@@ -26,6 +26,13 @@ export class DevIndexedDBBackend implements StorageBackend {
     const stripLength = `${tier}:`.length;
     return (await this.kv.keys(compositeKey(tier, prefix))).map((k) => k.slice(stripLength));
   }
+
+  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
+    return this.kv.transact(
+      new Map([...puts].map(([key, value]) => [compositeKey("PROFILE", key), value])),
+      deletes.map((key) => compositeKey("PROFILE", key)),
+    );
+  }
 }
 
 function compositeKey(tier: Tier, key: string): string {

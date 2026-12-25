@@ -51,6 +51,10 @@ export class ExtensionBackend implements StorageBackend {
     return Object.keys(all).filter((k) => k.startsWith(prefix));
   }
 
+  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
+    return this.profile.transact(puts, deletes);
+  }
+
   /** The IndexedDB store for a tier, or null for SECRET (→ `storage.local`). */
   private idb(tier: Tier): IdbKv | null {
     if (tier === "CACHE") return this.cache;

@@ -14,6 +14,8 @@ import { AUTO_LOCALE } from "../lang/locale.js";
 import { WALL_FILTERS } from "../ui/wallLogic.js";
 import { APP_VERSION } from "./version.js";
 import { createLogger } from "../util/log.js";
+import { MAX_TIMER_MS } from "../util/timer.js";
+import type { TopicNode, TopicTree } from "../domain/taxonomy.js";
 
 const log = createLogger("profile-transfer");
 
@@ -76,6 +78,8 @@ export interface ImportPlan {
   parts: ProfilePart[];
   /** Parts left out because the file has them in another revision (no migration). */
   skipped: ProfilePart[];
+  /** The keys behind `skipped`: what the device has under them now stays. */
+  skippedKeys: string[];
   /** Blocked-outlet count in the file (for the confirmation text). */
   blockedCount: number;
 }
@@ -87,6 +91,8 @@ interface TransferRule {
   part: ProfilePart;
   /** Strict shape/range check of an entry's value; a hostile file must not get past it. */
   valid: (value: unknown) => boolean;
+  /** Rebuild a valid value from its known fields only, before it is stored. */
+  clean?: (value: unknown) => unknown;
 }
 
 /** Display order of the parts. */
@@ -98,8 +104,8 @@ const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "settings", "lan
  */
 function transferRules(): Map<string, TransferRule> {
   return new Map<string, TransferRule>([
-    [TOPIC_TREE.key, { rev: TOPIC_TREE.rev, part: "interests", valid: validTopicTree }],
-    [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validStringList }],
+    [TOPIC_TREE.key, { rev: TOPIC_TREE.rev, part: "interests", valid: validTopicTree, clean: cleanTopicTree }],
+    [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validHostList, clean: (v) => [...new Set(v as string[])] }],
     [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
     [BACKGROUND_REFRESH.key, { rev: BACKGROUND_REFRESH.rev, part: "settings", valid: isBoolean }],
@@ -145,7 +151,9 @@ export class ProfileTransfer {
       appVersion: APP_VERSION,
       entries,
     };
-    const date = file.exportedAt.slice(0, "YYYY-MM-DD".length);
+    const pad = (n: number): string => String(n).padStart(2, "0");
+    // The user's own day, not UTC's: a file saved at 00:30 in Berlin is today's.
+    const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     const fileName = getConfig().profileTransfer.fileName.replace("{date}", date);
     log.info("profile exported", { keys: Object.keys(entries) });
     return { fileName, text: JSON.stringify(file, null, 2) };
@@ -177,6 +185,7 @@ export class ProfileTransfer {
     const accepted = new Map<string, Versioned<unknown>>();
     const parts = new Set<ProfilePart>();
     const skipped = new Set<ProfilePart>();
+    const skippedKeys: string[] = [];
     for (const key of Object.keys(entries)) {
       const rule = rules.get(key);
       if (!rule) return fail("damaged"); // unknown or account-bound key: not from us
@@ -186,10 +195,12 @@ export class ProfileTransfer {
       if (typeof rev !== "number" || !Number.isInteger(rev)) return fail("damaged");
       if (rev !== rule.rev) {
         skipped.add(rule.part);
+        skippedKeys.push(key);
         continue;
       }
       if (!rule.valid(entry["value"])) return fail("damaged");
-      accepted.set(key, { rev, value: entry["value"] });
+      const value = entry["value"];
+      accepted.set(key, { rev, value: rule.clean ? rule.clean(value) : value });
       parts.add(rule.part);
     }
     if (accepted.size === 0) return fail(skipped.size > 0 ? "nothingUsable" : "damaged");
@@ -201,19 +212,21 @@ export class ProfileTransfer {
       parts: PART_ORDER.filter((p) => parts.has(p)),
       // A part with one current and one stale key (settings) still counts as skipped.
       skipped: PART_ORDER.filter((p) => skipped.has(p)),
+      skippedKeys,
       blockedCount: Array.isArray(blocked) ? blocked.length : 0,
     };
     return { ok: true, plan };
   }
 
   /**
-   * Replace the profile with a validated plan's entries. Account-bound keys
-   * stay; everything else in PROFILE is cleared first, so parts missing from
-   * the file go back to their defaults. On failure the old profile is restored
-   * and the error rethrown.
+   * Replace the profile with a validated plan's entries, all or nothing (on
+   * failure the old profile is untouched and the error rethrown). Account-bound
+   * keys stay, and so does what the file only has in another revision — wiping
+   * the interests here because the file's can't be read would help nobody.
+   * Anything else the file doesn't have goes back to its default.
    */
   async apply(plan: ImportPlan): Promise<void> {
-    await this.storage.importProfile(plan.entries, ACCOUNT_BOUND_KEYS);
+    await this.storage.importProfile(plan.entries, [...ACCOUNT_BOUND_KEYS, ...plan.skippedKeys]);
     log.info("profile imported", { keys: [...plan.entries.keys()], skipped: plan.skipped });
   }
 }
@@ -247,8 +260,17 @@ function isBuiltInKey(id: string): boolean {
   return id in Object.prototype;
 }
 
-function validStringList(v: unknown): boolean {
-  return Array.isArray(v) && v.every((s) => typeof s === "string" && s.length > 0);
+/** Host names exactly as `domainOf()` yields them — no paths, ports or markup. */
+function validHostList(v: unknown): boolean {
+  return Array.isArray(v) && v.every((s) => typeof s === "string" && isHostName(s));
+}
+
+function isHostName(s: string): boolean {
+  try {
+    return s !== "" && new URL(`https://${s}`).hostname === s;
+  } catch {
+    return false;
+  }
 }
 
 function validTopicTree(v: unknown): boolean {
@@ -264,6 +286,49 @@ function validTopicTree(v: unknown): boolean {
     if (!isBoolean(locked)) return false;
   }
   return true;
+}
+
+/**
+ * The tree with only the fields a node has. Its links must form a proper forest
+ * (the hierarchy only ever builds one: a single, existing parent that lists the
+ * child, no cycles); if they don't, they are dropped and every topic stands on
+ * its own until the next refresh regroups them — affinities and locks, the part
+ * that is the user's, are kept.
+ */
+function cleanTopicTree(v: unknown): TopicTree {
+  const tree = v as TopicTree;
+  const keepLinks = isForest(tree);
+  const out: TopicTree = {};
+  for (const { id, label, parents, children, df, interest, locked } of Object.values(tree)) {
+    const node: TopicNode = { id, label, parents: [], children: [], df, interest, locked };
+    if (keepLinks) Object.assign(node, { parents, children });
+    out[id] = node;
+  }
+  return out;
+}
+
+function isForest(tree: TopicTree): boolean {
+  const { maxTopicDepth } = getConfig().profileTransfer;
+  const node = (id: string): TopicNode | undefined => (Object.hasOwn(tree, id) ? tree[id] : undefined);
+  // Walk down from the roots: a child must name its parent, and be reached once.
+  const reached = new Set<string>();
+  let level = Object.values(tree).filter((n) => n.parents.length === 0);
+  for (let depth = 1; level.length > 0; depth++) {
+    if (depth > maxTopicDepth) return false;
+    const next: TopicNode[] = [];
+    for (const parent of level) {
+      reached.add(parent.id);
+      for (const id of parent.children) {
+        const child = node(id);
+        if (!child || child.parents.length !== 1 || child.parents[0] !== parent.id) return false;
+        next.push(child);
+      }
+      if (new Set(parent.children).size !== parent.children.length) return false;
+    }
+    level = next;
+  }
+  // Anything not reached hangs below a missing topic, or in a circle.
+  return reached.size === Object.keys(tree).length;
 }
 
 /** Only known knob names, each a finite number ≥ 0. */
@@ -283,9 +348,9 @@ function validProgressiveKnobs(v: unknown): boolean {
     if (k === "FIRST_PAINT_FRACTION") {
       if (n < FIRST_PAINT_FRACTION_MIN || n > 1) return false;
     } else if (k === "RECONCILE_INTERVAL_MS") {
-      if (n < RECONCILE_INTERVAL_MIN_MS) return false;
+      if (n < RECONCILE_INTERVAL_MIN_MS || n > MAX_TIMER_MS) return false;
     } else if (k === "REFRESH_INTERVAL_MS") {
-      if (n !== 0 && n < REFRESH_INTERVAL_MIN_MS) return false;
+      if (n !== 0 && (n < REFRESH_INTERVAL_MIN_MS || n > MAX_TIMER_MS)) return false;
     } else {
       return false;
     }
