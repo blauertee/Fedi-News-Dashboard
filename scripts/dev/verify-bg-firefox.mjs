@@ -32,6 +32,8 @@
  *   calls Firefox suspends the event page mid-run and nothing is committed.)
  *   disabled    with "Keep news up to date in the background" off, a due alarm
  *               makes no request
+ *   signOut     signing out with "delete my settings" while the background is
+ *               fetching: it asks for nothing more and writes nothing back
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync, cpSync, rmSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:https";
@@ -195,6 +197,7 @@ const ff = await launchFirefox({
     "extensions.webextensions.uuids": JSON.stringify({ [ID]: UUID }),
     "intl.accept_languages": "en-US, en",
     "network.lna.enabled": false,
+    "media.volume_scale": "0.0", // never make a sound
   },
 });
 const { marionette: m } = ff;
@@ -285,6 +288,7 @@ try {
   check("add-on installs (copy with short timings)", installed.value === ID);
   await waitFor(async () => (await dashboardTabs()) === 1, 5000);
   await openNewTab(); // a dashboard page to seed from (login screen: no requests)
+  const tA = Date.now(); // once seeded a refresh is due: the alarm may come any time
   addStatuses(9001, 9008);
   const stale = Date.now() - 2 * 3600_000;
   const oldItems = Array.from({ length: 6 }, (_, i) => ({
@@ -317,7 +321,6 @@ try {
 
   // ---- alarm → background refresh -----------------------------------------------------
   console.log("\nalarm / paint");
-  const tA = Date.now();
   const fetched = await waitFor(() => anyReqs(tA).some((l) => l.path.startsWith("/article/")), 60_000, 500);
   await waitFor(async () => {
     const n = anyReqs(tA).length;
@@ -447,6 +450,36 @@ try {
   await sleep(500);
   const stored = await idb("fedi-news-profile", "get", "backgroundRefresh");
   check("…turning it on is stored", stored?.value === true, JSON.stringify(stored));
+
+  // ---- signOut, deleting everything, while the background is fetching --------------------
+  console.log("\nsignOut");
+  addStatuses(9300, 9310);
+  for (const s of stub.timeline) s.tags = [{ name: "Secretinterest" }];
+  stub.timelineDelayMs = 6000;
+  await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
+  await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 500 }); return 1;`);
+  await closeDashboards();
+  const tF = Date.now();
+  check("the background is fetching", (await waitFor(() => stub.inFlight === 1, 30_000)) === true);
+  await openNewTab();
+  await waitFor(() => page("return !!document.querySelector('#logout-confirm')"), 4000);
+  await page(`document.querySelector("#settings-btn").click(); document.querySelector("#settings-logout").click();
+    document.querySelector("#logout-keep").checked = false; document.querySelector("#logout-confirm").click(); return 1;`);
+  check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('.login__title')"), 4000));
+  await waitFor(() => stub.inFlight === 0, 20_000);
+  await sleep(4000);
+  const after = anyReqs(tF).map((l) => l.path).filter((p) => p !== "/oauth/revoke" && p !== "/api/v1/lists"); // the tab's own
+  check("…the background asks for nothing after its request in flight", after.length === 1, after.join(" "));
+  const left = await page(`
+    const keys = (db) => new Promise((resolve) => {
+      const req = indexedDB.open(db, 1);
+      req.onsuccess = () => {
+        const all = req.result.transaction("kv").objectStore("kv").getAllKeys();
+        all.onsuccess = () => { req.result.close(); resolve(all.result); };
+      };
+    });
+    return Promise.all([keys("fedi-news-profile"), keys("fedi-news-cache"), browser.storage.local.get(null).then(Object.keys)]);`);
+  check("…and nothing of the account is written back", left[0].length === 0 && left[1].every((k) => k === "backgroundRefreshState" || k === "wallItems") && !((await idb("fedi-news-cache", "get", "wallItems"))?.value?.length > 0) && left[2].length === 0, JSON.stringify(left));
 } catch (err) {
   console.log("  FAIL", err.stack ?? err);
   failed++;
