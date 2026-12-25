@@ -93,4 +93,9 @@ export class StorageFacade {
     for (const key of await this.list("SECRET")) await this.delete("SECRET", key);
     for (const key of await this.list("CACHE")) await this.delete("CACHE", key);
   }
+
+  /** Drop the portable profile too (topic tree, blocked outlets, settings) — "wipe everything". */
+  async wipeProfile(): Promise<void> {
+    for (const key of await this.list("PROFILE")) await this.delete("PROFILE", key);
+  }
 }

@@ -1,19 +1,21 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NewsItem } from "../domain/models.js";
-import { getConfig } from "../config/Config.js";
-import { isOlderThan } from "../util/age.js";
+import { isItemExpired } from "../util/age.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("wall-cache");
 const KEY = "wallItems";
 /** Bump when the cached NewsItem shape changes (see AGENTS.md). Rev 2:
- *  `sourceStatusIds: string[]` became per-sharer counts (`sharers`). */
-const REVISION = 2;
+ *  `sourceStatusIds: string[]` became per-sharer counts (`sharers`). Rev 3:
+ *  optional `backfilledAt` ("Load older" items). */
+const REVISION = 3;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;
 const CURSOR_KEY = "timelineCursor";
 const CURSOR_REVISION = 1;
+const OLDER_KEY = "olderCursor";
+const OLDER_REVISION = 1;
 
 /** The `since_id` cursor of the feed source the wall was last refreshed from. */
 export interface TimelineCursor {
@@ -21,6 +23,17 @@ export interface TimelineCursor {
   source: string;
   /** Newest timeline entry id the last complete fetch saw. */
   sinceId: string;
+}
+
+/**
+ * Where "Load older" continues for a feed source: the oldest raw timeline id the
+ * wall has covered (`max_id` for the next page) and whether the timeline has no
+ * more statuses below it.
+ */
+export interface OlderCursor {
+  source: string;
+  maxId: string;
+  exhausted: boolean;
 }
 
 /**
@@ -48,9 +61,14 @@ export class WallCacheStore {
     });
   }
 
+  /** Empty the wall and forget both cursors and the refresh time (a rebuild). */
   async clear(): Promise<void> {
-    await this.storage.set("CACHE", KEY, [], REVISION);
-    await this.storage.delete("CACHE", CURSOR_KEY);
+    await this.serialize(async () => {
+      await this.storage.set("CACHE", KEY, [], REVISION);
+      await this.storage.delete("CACHE", CURSOR_KEY);
+      await this.storage.delete("CACHE", OLDER_KEY);
+      await this.storage.delete("CACHE", FETCH_TS_KEY);
+    });
   }
 
   /** When the feed was last fetched (ms epoch), or null if never. Lets a reload
@@ -81,6 +99,18 @@ export class WallCacheStore {
     await this.storage.set("CACHE", CURSOR_KEY, cursor, CURSOR_REVISION);
   }
 
+  /** The "Load older" cursor for `source`, or null (none yet, other source, cold wall). */
+  async loadOlderCursor(source: string): Promise<OlderCursor | null> {
+    const cursor = await this.storage.get<OlderCursor>("CACHE", OLDER_KEY, OLDER_REVISION);
+    if (!cursor || cursor.source !== source) return null;
+    if ((await this.load()).length === 0) return null;
+    return cursor;
+  }
+
+  async saveOlderCursor(cursor: OlderCursor): Promise<void> {
+    await this.storage.set("CACHE", OLDER_KEY, cursor, OLDER_REVISION);
+  }
+
   private serialize<T>(fn: () => Promise<T>): Promise<T> {
     const run = this.chain.then(fn, fn);
     this.chain = run.then(
@@ -91,7 +121,7 @@ export class WallCacheStore {
   }
 }
 
-/** Whether an item's source post is older than the configured cache TTL (24h). */
+/** Whether an item has aged off the wall (see `isItemExpired`). */
 export function isExpired(item: NewsItem, now = Date.now()): boolean {
-  return isOlderThan(item.sourcePostCreatedAt, getConfig().cache.maxItemAgeMs, now);
+  return isItemExpired(item, now);
 }

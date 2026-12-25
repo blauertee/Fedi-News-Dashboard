@@ -116,4 +116,10 @@ export interface NewsItem {
    *  argmin), so the tile can name and offer to reset it. Null when not gated. */
   gatingTopic: TopicId | null;
   read: boolean;
+  /**
+   * Set (epoch ms) on items fetched by "Load older": they extend the wall
+   * downward — ordered after the live items — and are exempt from the age TTL
+   * for `cache.backfillKeepMs` after loading. Absent on regular items.
+   */
+  backfilledAt?: number;
 }

@@ -16,7 +16,7 @@ import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
-import { WallCacheStore, type TimelineCursor } from "./WallCacheStore.js";
+import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
 import type { RequestBudget } from "./RequestBudget.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
@@ -45,6 +45,10 @@ const log = createLogger("refresh");
  *  - **pending cards** — link posts that arrived before their preview card. A
  *    budgeted run re-fetches the due ones first and feeds those that now have a
  *    card into the pipeline (`RunOptions.recheck`).
+ *  - the **older cursor** — where "Load older" continues (`loadOlder`): the
+ *    oldest raw timeline id a full-window fetch or a previous "Load older"
+ *    covered, and whether the timeline has nothing older. Staged and committed
+ *    together with the delta cursor.
  */
 export class FeedRefresher {
   constructor(
@@ -61,6 +65,8 @@ export class FeedRefresher {
   private readonly pending: PendingCardStore;
   /** The cursor the last `stream` earned, awaiting `commitCursor`. */
   private staged: TimelineCursor | null = null;
+  /** The older cursor the last full fetch / `loadOlder` earned, awaiting `commitCursor`. */
+  private stagedOlder: OlderCursor | null = null;
 
   /** A fresh pipeline (stages rebuilt per run; persistent stores reload state). */
   buildPipeline(source: TimelineSource = this.buildSource()): Pipeline {
@@ -116,6 +122,11 @@ export class FeedRefresher {
     // between re-fetches the delta instead of losing its items.
     this.staged =
       source.newestId && !source.partial ? { source: sourceKey, sinceId: source.newestId } : null;
+    // A full-window fetch also tells "Load older" where to continue.
+    this.stagedOlder =
+      !sinceId && source.oldestId
+        ? { source: sourceKey, maxId: source.oldestId, exhausted: source.endReached }
+        : null;
     const summary = {
       stage: "timeline",
       delta: !!sinceId,
@@ -138,12 +149,19 @@ export class FeedRefresher {
   async refresh(
     knownUrls: Set<string> = new Set(),
     budget?: RequestBudget,
+    onProgress?: (done: number, total: number) => void,
   ): Promise<{ newItems: NewsItem[]; knownStatuses: Map<string, MastodonStatus[]> }> {
     const newItems: NewsItem[] = [];
     const knownStatuses = new Map<string, MastodonStatus[]>();
+    let total = 0;
+    let done = 0;
     for await (const event of this.stream({ knownUrls, delta: true, ...(budget ? { budget } : {}) })) {
-      if (event.type === "settled" && event.item) {
-        newItems.push(event.item);
+      if (event.type === "total") {
+        total = event.count;
+        onProgress?.(done, total);
+      } else if (event.type === "settled") {
+        onProgress?.(++done, total);
+        if (event.item) newItems.push(event.item);
       } else if (event.type === "known") {
         (knownStatuses.get(event.url) ?? knownStatuses.set(event.url, []).get(event.url)!).push(
           event.status,
@@ -164,15 +182,69 @@ export class FeedRefresher {
    */
   async commitCursor(): Promise<void> {
     const cursor = this.staged;
+    const older = this.stagedOlder;
     this.staged = null;
+    this.stagedOlder = null;
     if (cursor) await this.cursors.saveCursor(cursor);
+    if (older) await this.cursors.saveOlderCursor(older);
   }
 
-  private buildSource(): TimelineSource {
+  /** Persist only the older cursor `loadOlder` earned (the delta cursor is left alone). */
+  async commitOlderCursor(): Promise<void> {
+    const older = this.stagedOlder;
+    this.stagedOlder = null;
+    if (older) await this.cursors.saveOlderCursor(older);
+  }
+
+  /** Whether "Load older" already knows the current feed has nothing older. */
+  async olderExhausted(): Promise<boolean> {
+    const cursor = await this.cursors.loadOlderCursor(feedSourceKey(this.settings.feedSource));
+    return cursor?.exhausted ?? false;
+  }
+
+  /**
+   * "Load older": page backwards (`max_id`) below the oldest status the wall has
+   * covered — at most `pipeline.timelineSource.olderPagesPerClick` pages — and
+   * run what comes back through the same pipeline. Returns the items new to the
+   * wall (marked `backfilledAt`) and whether the timeline has nothing older.
+   * The cursor is staged; `commitCursor()` persists it once the wall is saved.
+   *
+   * Without a stored cursor (e.g. the wall predates it) paging starts below the
+   * oldest sharer status id on the wall. An exhausted cursor makes no request.
+   */
+  async loadOlder(wall: NewsItem[]): Promise<{ newItems: NewsItem[]; exhausted: boolean }> {
+    const sourceKey = feedSourceKey(this.settings.feedSource);
+    const cursor = await this.cursors.loadOlderCursor(sourceKey);
+    if (cursor?.exhausted) return { newItems: [], exhausted: true };
+    const maxId = cursor?.maxId ?? oldestSharerId(wall);
+    if (!maxId) return { newItems: [], exhausted: true };
+
+    const source = this.buildSource({
+      maxId,
+      maxPages: getConfig().pipeline.timelineSource.olderPagesPerClick,
+    });
+    const knownUrls = new Set(wall.map((i) => i.canonicalUrl));
+    const newItems: NewsItem[] = [];
+    const now = Date.now();
+    for await (const event of this.buildPipeline(source).run({ knownUrls })) {
+      if (event.type === "settled" && event.item) newItems.push({ ...event.item, backfilledAt: now });
+    }
+    // A page after the first failing keeps what was fetched and continues
+    // from there next time; nothing fetched means the cursor stays put.
+    const exhausted = source.endReached && !source.partial;
+    this.stagedOlder = { source: sourceKey, maxId: source.oldestId ?? maxId, exhausted };
+    const summary = { stage: "older", maxId, newItems: newItems.length, exhausted, partial: source.partial };
+    log.info("load older complete", summary);
+    debug.sample("refresh", summary);
+    return { newItems, exhausted };
+  }
+
+  private buildSource(older?: { maxId: string; maxPages: number }): TimelineSource {
     return new TimelineSource(
       new MastodonApi(this.platform.net, this.instance),
       this.settings.feedSource,
       this.settings.feedKnobs.MIN_TIME_WINDOW_MS,
+      older,
     );
   }
 
@@ -217,6 +289,20 @@ export class FeedRefresher {
     );
     return { statuses, retried, resolved };
   }
+}
+
+/** The smallest (oldest) sharer status id on the wall — Mastodon ids are numeric strings. */
+function oldestSharerId(items: NewsItem[]): string | null {
+  let oldest: string | null = null;
+  for (const item of items) {
+    for (const id of Object.keys(item.sharers)) {
+      if (!/^\d+$/.test(id)) continue;
+      if (oldest === null || id.length < oldest.length || (id.length === oldest.length && id < oldest)) {
+        oldest = id;
+      }
+    }
+  }
+  return oldest;
 }
 
 /** Stable identity of a feed source, for keying its delta cursor. */

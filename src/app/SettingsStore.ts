@@ -61,6 +61,15 @@ export class SettingsStore {
     log.info("feed source saved", { source });
   }
 
+  /**
+   * Back to the home timeline — on logout, since a list id belongs to the
+   * account that owns the list and means nothing to the next one.
+   */
+  async resetFeedSource(): Promise<void> {
+    this.source = { kind: "home" };
+    await this.storage.delete("PROFILE", FEED_SOURCE_KEY);
+  }
+
   async setMinTimeWindowMs(ms: number): Promise<void> {
     this.feed = { ...this.feed, MIN_TIME_WINDOW_MS: Math.max(0, Math.round(ms)) };
     await this.storage.set("PROFILE", FEED_KEY, this.feed, FEED_REV);

@@ -22,15 +22,25 @@ const log = createLogger("timeline");
  * later page failing (timeout, 5xx, rate limit) ends paging with what was
  * already yielded and sets `partial`, so one flaky page doesn't throw away a
  * whole refresh. The caller should not advance the cursor past a partial fetch.
+ *
+ * **Older pages ("Load older").** Constructed with `older: { maxId, maxPages }`
+ * it pages backwards from below `maxId` for at most `maxPages` pages, ignoring
+ * the time window. Every fetch records `oldestId` (where the next older page
+ * starts) and `endReached` (an empty page with no `since_id` bound — the
+ * timeline has nothing older; a merely short page doesn't prove it, since the
+ * server may drop deleted statuses from a page).
  */
 export class TimelineSource {
   private newest: string | undefined;
+  private oldest: string | undefined;
   private wasPartial = false;
+  private reachedEnd = false;
 
   constructor(
     private readonly api: MastodonApi,
     private readonly source: FeedSource,
     private readonly minWindowMs: number,
+    private readonly older?: { maxId: string; maxPages: number },
   ) {}
 
   /** Raw id of the newest timeline entry fetched by the last `fetch` (undefined if none). */
@@ -43,14 +53,27 @@ export class TimelineSource {
     return this.wasPartial;
   }
 
+  /** Raw id of the oldest timeline entry the last `fetch` got (the next `max_id`). */
+  get oldestId(): string | undefined {
+    return this.oldest;
+  }
+
+  /** Whether the last `fetch` hit the bottom of the timeline (nothing older exists). */
+  get endReached(): boolean {
+    return this.reachedEnd;
+  }
+
   async *fetch(sinceId?: string): AsyncGenerator<MastodonStatus> {
-    let maxId: string | undefined;
+    let maxId: string | undefined = this.older?.maxId;
     let newestMs: number | undefined;
     let total = 0;
     this.newest = undefined;
+    this.oldest = undefined;
     this.wasPartial = false;
+    this.reachedEnd = false;
 
-    const maxPages = getConfig().pipeline.timelineSource.maxPages;
+    const maxPages = this.older?.maxPages ?? getConfig().pipeline.timelineSource.maxPages;
+    const windowMs = this.older ? Infinity : this.minWindowMs;
     const pageLimit = getConfig().mastodon.timelinePageLimit;
     for (let page = 0; page < maxPages; page++) {
       let statuses: MastodonStatus[];
@@ -66,7 +89,13 @@ export class TimelineSource {
         });
         return;
       }
-      if (statuses.length === 0) break;
+      if (statuses.length === 0) {
+        if (!sinceId) {
+          this.reachedEnd = true;
+          log.info("end of timeline reached", { pages: page + 1, total });
+        }
+        break;
+      }
       // The raw entry id (a boost's own id, not the original's) is what
       // `since_id` compares against on the next refresh.
       this.newest ??= statuses[0]!.id;
@@ -80,8 +109,9 @@ export class TimelineSource {
       const oldest = statuses[statuses.length - 1]!;
       const spanMs = newestMs - Date.parse(oldest.createdAt);
       maxId = oldest.id;
+      this.oldest = oldest.id;
 
-      if (spanMs >= this.minWindowMs) {
+      if (spanMs >= windowMs) {
         log.info("time window covered", { pages: page + 1, total, spanMs, delta: !!sinceId });
         return;
       }
