@@ -106,6 +106,7 @@ src/                        TypeScript only — compiled to native ES modules
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
                             (embed allowlist, rebuilt player URLs, progressive files; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
+    StoryClusterer.ts       Which items are obviously the same story (pure; see "Same story")
     OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
@@ -202,6 +203,7 @@ scripts/
   background.test.mjs       Background scheduling rules + BackgroundRefresher over a fake instance (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
   edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
+  cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
@@ -215,6 +217,7 @@ scripts/
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
+  fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-i18n / verify-profile
                             browser checks (all through cdp.mjs's muted launcher);
                             verify-video (player, filter, every provider; dev page + Chrome ext);
@@ -226,7 +229,8 @@ scripts/
                             video-wall.mjs: the seeded wall of real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
                             wikidata-classes.mjs: regenerate `discovery.wikidata.classes`;
-                            edition-stats.mjs: compose an edition from a saved pool and print it
+                            edition-stats.mjs: compose an edition from a saved pool and print it;
+                            cluster-stats.mjs: the stories found in a saved pool, their scores, the near misses
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
 release/firefox-versions.json  Every version sent to Mozilla (each number is accepted once)
@@ -489,8 +493,8 @@ enter. Each story is claimed once, in this order:
    least `section.minStories` stories; ranked by the personal score, decayed.
 4. `more`: stories without a section, then what is left.
 
-`Story` can hold a cluster (`memberUrls`); without an injected `Clusterer` every
-item is its own story. No outlet fills more than `outletShareMax` of the visible
+`Story` can hold a cluster (`memberUrls`), as `pipeline/StoryClusterer` finds them
+(below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
 page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `Edition.relaxed`; blocks are never padded, and never empty.
 
@@ -503,6 +507,45 @@ story). Parts of the day are local calendar time; the evening lasts until mornin
 `previewUpdate` is the dry run behind the update line. New means *arrived* since:
 `Edition.known` holds a short hash of every address the pool had at composition, so
 older stories moving up behind read ones aren't announced as news.
+
+### Same story
+
+`pipeline/StoryClusterer.ts` finds items that are *obviously* the same story, so an
+event is on the page once, with the other outlets as `memberUrls` ("also at …").
+Not wired to the app yet; a caller passes both of its answers to `compose`:
+
+```ts
+const stories = storyMatcher(pool);
+compose(pool, previous, { now, cluster: stories.cluster, sameStory: stories.sameStory });
+```
+
+A wrong merge is much worse than a missed one: it hides a story — and with a read
+article in it, unread news. So it compares words only, and needs many reasons to say
+yes. All of it is tuned in `pipeline.storyClusterer`:
+
+1. **Words.** Title, teaser and tags, folded (ä → ae), without stopwords and common
+   endings, cut to 8 letters so compounds meet. The language is guessed from the
+   stopwords; items in different or unknown languages are never compared.
+2. **Weight.** TF-IDF against the pool, per language; the title counts double, tags
+   half, everyday news words ("police", "Trump") half.
+3. **Conditions.** Published within a day; no recurring format in the title (live
+   blog, "in 100 Sekunden", weather, comment); not one article before and one after a
+   turn of events (`turnPatterns`: a veto, and its override); two *facts* in common in
+   the titles — a run of neighbouring words is one fact, so two stories about "Alice
+   Weidel" share one.
+4. **Score.** Cosine similarity, discounted if it rests on few or on not very rare
+   facts, if a headline has words the other text never mentions, and with the hours
+   between the two.
+5. **Groups.** Best pairs first, joined only if every pair across the two groups is
+   somewhat alike, with one article per outlet: what an outlet publishes later is a
+   follow-up, hence another story, unless it is nearly a copy.
+
+`scripts/fixtures/cluster/headlines.json` holds real headlines with hand-made
+labels; the test allows no wrong merge on them and sets a floor on what is found
+(about half of the same-story pairs). What remains apart is mostly the same event
+told from another angle. Known limits: an early and a late article on a running
+story can end up together ("before the vote" / "after the vote"), and words are all
+it knows — two events reported in the same words on one day are one to it.
 
 ## Start page services
 

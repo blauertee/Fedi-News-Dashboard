@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -133,6 +133,25 @@ from the file (no browser needed; prints the page story by story and the report)
 ```bash
 npm run -s debug -- eval "window.__fedi.items()" > pool.json
 npm run build && node scripts/dev/edition-stats.mjs pool.json
+```
+
+The `clusters` channel carries one record per `storyMatcher`
+(`pipeline/StoryClusterer.ts`: which items are the same story): `{pool,
+unknownLanguage, formats, alike, stories}` — items looked at, items left alone
+because their language couldn't be told or their title is a recurring format,
+pairs alike enough, and the stories found, each a list of `"<outlet>: <title>"`.
+Empty until something on the page builds a matcher.
+
+```bash
+npm run debug -- samples clusters 1
+```
+
+Why two items are (not) one story is what `why(a, b)` answers: the first condition
+they fail, the score, and the words they share. For a whole saved pool, with the
+pairs that only just missed, and to try another threshold:
+
+```bash
+node scripts/dev/cluster-stats.mjs pool.json        # or: pool.json 0.18
 ```
 
 ## Browser checks without an instance
