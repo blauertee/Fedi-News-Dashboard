@@ -64,11 +64,16 @@ hosts them.
 
 ### 3. Video hosts — only when you press play
 
-Videos play on the page itself, in a player window over the wall. **Nothing is
-loaded from a video host until you press ▶ on a video.** Before that, a video
-tile shows only its picture, which comes from your Mastodon server's copy (the
-same as any story picture) — so a video host can't even tell that a video was
-on your wall.
+Videos play on the page itself, in a player window over the wall. **No video or
+player is loaded until you press ▶ on a video.** Before that, a video tile shows
+only its picture, from your Mastodon server's copy when it has one.
+
+For a **YouTube or Vimeo** video that can play here, nothing at all is contacted
+before you press play — not even the video's page — so they can't tell that the
+video was on your wall.
+The other places in the table below are websites like any other your timeline
+links to: the start of the video's page is read for its summary, as section 2
+describes (and its picture, if your server has no copy).
 
 When you press play, the player of that one video is loaded from its host,
 exactly as if you had opened the video on a website that embeds it:

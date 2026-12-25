@@ -171,6 +171,42 @@ for (const c of classifyCases) {
   const got = filter.classify({ ...baseStatus, ...c.status });
   check(`classify: ${c.name}`, got === c.expect, `got ${got}`);
 }
+
+// ---- the pipeline: what is fetched for a video before play ----------------------------
+
+{
+  const { Pipeline } = await import(`${B}/pipeline/Pipeline.js`);
+  const run = async (status, meta = { tags: ["generic"], contentKind: "video", title: "From the page", imageUrl: "https://i.host.example/x.jpg" }) => {
+    const fetched = [];
+    const pipeline = new Pipeline({
+      source: { async *fetch() { yield status; } },
+      dedup: { add: (s) => s.card?.url ?? s.url, engagementFor: () => ({ favourites: 0, reblogs: 0 }) },
+      filter: new ContentFilter(),
+      enricher: { enrich: async (u) => (fetched.push(u), meta) },
+      tagger: { normalize: (t) => t, tag: async (t) => t, flush: async () => {} },
+      ranker: { logEngagement: () => 0, popularity: () => 0.5, applyScore: () => {} },
+      baselines: { record: async () => ({}) },
+      hierarchy: { recompute: async () => {} },
+      topicScorer: { snapshot: async () => ({}) },
+      blockedOutlets: { getBlocked: async () => new Set() },
+    });
+    let item = null;
+    for await (const e of pipeline.run()) if (e.type === "settled") item = e.item;
+    return { item, fetched };
+  };
+  const IMG = "https://files.social.example/card.jpg";
+  const vcard = (url, extra = {}) => ({ type: "video", url, title: "Card title", description: "", image: IMG, providerName: "", html: "", embedUrl: "", width: 0, height: 0, ...extra });
+  const base = { ...baseStatus, hashtags: ["politics"] };
+  const youtube = await run({ ...base, card: vcard("https://www.youtube.com/watch?v=dQw4w9WgXcQ") });
+  check("pipeline: a YouTube video never contacts YouTube before play", youtube.fetched.length === 0, youtube.fetched.join());
+  check("pipeline: …shows the instance's picture and the card's title", youtube.item?.imageUrl === IMG && youtube.item.title === "Card title");
+  check("pipeline: …and keeps the post's hashtags as topics", youtube.item?.topics.join() === "politics" && youtube.item.video?.rule === "youtube");
+  const peertube = await run({ ...base, card: vcard("https://tube.example/w/abcdefgh", { providerName: "PeerTube" }) });
+  check("pipeline: another video keeps the instance's picture over the host's", peertube.fetched.length === 1 && peertube.item?.imageUrl === IMG);
+  const article = await run({ ...base, card: { ...vcard("https://news.example/a"), type: "link" } }, { tags: [], contentKind: "article", imageUrl: "https://news.example/big.jpg" });
+  check("pipeline: an article still takes its page's picture", article.item?.imageUrl === "https://news.example/big.jpg");
+}
+
 check("hostMatches: subdomain", hostMatches("https://m.youtube.com/x", ["youtube.com"]));
 check("hostMatches: no suffix-string match", !hostMatches("https://notyoutube.com/x", ["youtube.com"]));
 check("hostMatches: no trailing look-alike", !hostMatches("https://youtube.com.evil.tld/x", ["youtube.com"]));
