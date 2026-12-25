@@ -61,3 +61,7 @@ export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. */
 export const SETUP_STATE = { key: "setupState", rev: 1 } as const;
+/** Which profile this is: a random mark, new whenever the profile is replaced or
+ *  wiped (`StorageFacade`, the only one to read or write it). Belongs to this
+ *  device's storage, so it is never exported, and a file can't set it. */
+export const PROFILE_EPOCH = { key: "profileEpoch", rev: 1 } as const;

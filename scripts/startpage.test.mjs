@@ -56,9 +56,9 @@ function memStorage() {
     get: async (t, key) => structuredClone(m.get(k(t, key)) ?? null),
     set: async (t, key, v) => void m.set(k(t, key), structuredClone(v)),
     delete: async (t, key) => void m.delete(k(t, key)),
-    transactProfile: async (puts, deletes) => {
-      for (const key of deletes) m.delete(k("PROFILE", key));
-      for (const [key, v] of puts) m.set(k("PROFILE", key), structuredClone(v));
+    replaceProfile: async (entries, keep) => {
+      for (const x of [...m.keys()]) if (x.startsWith(k("PROFILE", "")) && !keep.some((key) => k("PROFILE", key) === x)) m.delete(x);
+      for (const [key, v] of entries) m.set(k("PROFILE", key), structuredClone(v));
     },
     list: async (t, prefix = "") => [...m.keys()].filter((x) => x.startsWith(k(t, prefix))).map((x) => x.slice(t.length + 1)),
   };

@@ -105,6 +105,9 @@ export class BackgroundRefresher {
 
   private async tickOnce(trigger: string): Promise<TickResult> {
     const { storage, net } = this.env.platform;
+    // This page isn't reloaded when a settings file replaces the profile. Every
+    // run reads all of it anew; one that a replacement overtakes fails and keeps nothing.
+    storage.renewProfile();
     const settings = new SettingsStore(storage);
     await settings.load();
     const session = await new OAuthClient(net, storage).currentSession();

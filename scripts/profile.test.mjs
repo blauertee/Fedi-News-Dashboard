@@ -13,8 +13,10 @@
  * revision are skipped, reported and kept as they are on the device; hostile
  * values (timer overflows, non-hosts, cyclic trees, extra fields) are refused or
  * neutralised; a failing write leaves the old profile (the transaction itself is
- * checked against a real IndexedDB in scripts/dev/verify-profile.mjs); every PROFILE key in the source is registered for transfer; the
- * app version matches package.json.
+ * checked against a real IndexedDB in scripts/dev/verify-profile.mjs); a page
+ * that read the old profile can't write it back after an import or a wipe;
+ * every PROFILE key in the source is registered for transfer; the app version
+ * matches package.json.
  *
  * Run: `npm test` (built first).
  */
@@ -22,13 +24,15 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { fakeIndexedDB } from "./fakeidb.mjs";
 
 const B = "../public/dist";
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
 
 const { getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
-const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { StorageFacade, ProfileReplacedError } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { DevIndexedDBBackend } = await import(`${B}/platform/storage/DevIndexedDBBackend.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { LocaleStore } = await import(`${B}/app/LocaleStore.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
@@ -71,10 +75,11 @@ function memBackend() {
     async delete(t, k) {
       m.delete(t + "\u0001" + k);
     },
-    async transactProfile(puts, deletes) {
-      if (full && puts.size > 0) throw new Error("disk full (simulated)");
-      for (const k of deletes) m.delete("PROFILE\u0001" + k);
-      for (const [k, v] of puts) m.set("PROFILE\u0001" + k, structuredClone(v));
+    async replaceProfile(entries, keep) {
+      if (full) throw new Error("disk full (simulated)");
+      const kept = new Set(keep.map((k) => "PROFILE\u0001" + k));
+      for (const k of [...m.keys()]) if (k.startsWith("PROFILE\u0001") && !kept.has(k)) m.delete(k);
+      for (const [k, v] of entries) m.set("PROFILE\u0001" + k, structuredClone(v));
     },
     async list(t, prefix = "") {
       return [...m.keys()]
@@ -161,7 +166,8 @@ async function readProfile(storage) {
 
   // Wiping this device and loading the file back restores everything.
   await storage.wipeProfile();
-  check("wipe emptied the profile", (await backend.list("PROFILE")).length === 0);
+  check("wipe emptied the profile", (await storage.list("PROFILE")).length === 0);
+  check("…all it leaves is the new epoch", (await backend.list("PROFILE")).join() === keys.PROFILE_EPOCH.key);
   const r = new ProfileTransfer(storage).parse(text);
   check("own export parses", r.ok, r.problem);
   check("plan lists the parts", isDeepStrictEqual(r.plan?.parts, ["interests", "blockedSites", "settings", "language"]), r.plan?.parts);
@@ -397,6 +403,91 @@ async function readProfile(storage) {
   backend.diskFull(false);
   check("write failure is reported", threw);
   check("write failure: previous profile still there exactly", isDeepStrictEqual(await rawTier(backend, "PROFILE"), snapshot));
+}
+
+// ---- late writes never bring the old profile back -----------------------------
+// Two pages over one (fake) IndexedDB with the real backend: the check has to
+// happen inside the write's transaction, which a plain map can't show.
+
+{
+  globalThis.indexedDB = fakeIndexedDB();
+  const stored = () => {
+    const all = globalThis.indexedDB.dump("fedi-news-dashboard");
+    return Object.fromEntries(Object.entries(all).filter(([k]) => k !== `PROFILE:${keys.PROFILE_EPOCH.key}`));
+  };
+  /** A page as the app has it: one facade, stores that live as long as the page. */
+  const page = async () => {
+    const storage = new StorageFacade(new DevIndexedDBBackend());
+    const p = { storage, topics: new TopicStore(storage), settings: new SettingsStore(storage), blocked: new BlockedOutletStore(storage), reloads: 0 };
+    storage.onProfileReplaced(() => p.reloads++);
+    await p.settings.load();
+    await p.topics.getTree();
+    return p;
+  };
+  const refused = (promise) => promise.then(() => false, (err) => err instanceof ProfileReplacedError);
+
+  const first = await page();
+  await first.topics.setInterest("tech", 0.9);
+  await first.settings.setMinTimeWindowMs(6 * 3600_000);
+  await first.settings.setFeedSource({ kind: "list", listId: "4" });
+  const { text } = await new ProfileTransfer(first.storage).exportFile();
+  await first.topics.setInterest("tech", -0.8);
+  await first.topics.setInterest("gossip", 0.4);
+  await first.settings.setMinTimeWindowMs(3600_000);
+
+  // The other tab reads the old topics before the import and writes after it.
+  const other = await page();
+  const transfer = new ProfileTransfer(first.storage);
+  const { plan } = transfer.parse(text);
+  const learning = other.topics.updateInterests(["tech", "gossip"], (a) => a - 0.1);
+  await Promise.all([transfer.apply(plan), learning.catch(() => undefined)]);
+  const imported = () => {
+    const now = stored();
+    return now["PROFILE:topics:tree"].value.tech.interest === 0.9 && !("gossip" in now["PROFILE:topics:tree"].value) && now["PROFILE:feedKnobs"].value.MIN_TIME_WINDOW_MS === 6 * 3600_000;
+  };
+  check("import while another tab learns: the file's topics stand", imported(), stored());
+  check("another tab's later learning is refused", await refused(other.topics.setInterest("tech", -1)));
+  check("…its other settings too", (await refused(other.blocked.block("late.example"))) && (await refused(other.settings.setRefreshIntervalMs(0))));
+  check("…and it is told to reload", other.reloads > 0);
+  const clicks = other.reloads;
+  check("a setting changed in the importing tab before it reloads is refused", await refused(first.settings.setMinTimeWindowMs(12 * 3600_000)));
+  check("…without cutting its message short with a reload", first.reloads === 0);
+  check("nothing of the old profile came back", imported() && !("PROFILE:blockedOutlets" in stored()), stored());
+  check("the account's feed source stayed", stored()["PROFILE:feedSource"].value.listId === "4");
+  check("CACHE is no part of it", await other.storage.set("CACHE", "wall", [], 1).then(() => true, () => false));
+
+  // Reloaded, everything works again; so does the background after renewing.
+  const reloaded = await page();
+  await reloaded.topics.setInterest("tech", 0.5);
+  check("a reloaded tab writes again", stored()["PROFILE:topics:tree"].value.tech.interest === 0.5 && reloaded.reloads === 0);
+  other.storage.renewProfile();
+  await other.topics.setInterest("tech", 0.6);
+  check("a page that lives on writes again once it has started over", stored()["PROFILE:topics:tree"].value.tech.interest === 0.6 && other.reloads === clicks);
+
+  // An entry in another revision is cleared on read — not by a page of the old profile, though.
+  const stale = await page();
+  await new ProfileTransfer(reloaded.storage).apply(plan);
+  check("a page of the old profile reads an unknown revision as missing and leaves it", (await stale.storage.get("PROFILE", "feedKnobs", 99)) === null && "PROFILE:feedKnobs" in stored());
+
+  // Signing out with "delete everything".
+  const leaving = await page();
+  const bystander = await page();
+  const late = bystander.topics.setInterest("politics", -1).catch(() => undefined);
+  await Promise.all([leaving.storage.wipeProfile(), late]);
+  check("wiped: a learning write on its way doesn't bring topics back", Object.keys(stored()).every((k) => !k.startsWith("PROFILE:")), stored());
+  check("wiped: nor does a later one", (await refused(bystander.topics.setInterest("politics", 1))) && (await refused(leaving.settings.setFirstPaintFraction(1))) && Object.keys(stored()).every((k) => !k.startsWith("PROFILE:")));
+  check("wiping leaves the other tiers alone", "CACHE:wall" in stored());
+
+  // A failed import changes nothing, and the page goes on working.
+  const same = await page();
+  await same.topics.setInterest("tech", 0.1);
+  const before = JSON.stringify(stored());
+  const broken = { ...plan, entries: new Map([...plan.entries, ["feedKnobs", { rev: 1, value: { bad: () => 1 } }]]) };
+  check("an import that can't be stored fails", await new ProfileTransfer(same.storage).apply(broken).then(() => false, () => true));
+  check("…leaves everything as it was", JSON.stringify(stored()) === before);
+  await same.topics.setInterest("tech", 0.2);
+  check("…and the page can still write", stored()["PROFILE:topics:tree"].value.tech.interest === 0.2);
+  delete globalThis.indexedDB;
 }
 
 // ---- registry + version ------------------------------------------------------

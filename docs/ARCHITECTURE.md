@@ -85,7 +85,7 @@ src/                        TypeScript only — compiled to native ES modules
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
       ExtensionBackend.ts   Extension: storage.local (SECRET) / IndexedDB (PROFILE + CACHE)
       AndroidBackend.ts     Android: Preferences (SECRET) / IndexedDB (PROFILE + CACHE)
-      StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
+      StorageFacade.ts      export/import profile, logout-wipe, per-object revisions, profile epochs
       keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
     backgroundBase.ts       Toolbar button + first-install tab (every build)
@@ -215,6 +215,7 @@ scripts/
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
+  fakeidb.mjs               Just enough IndexedDB (transactions, abort) for the storage backends in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related
@@ -422,7 +423,14 @@ The wall stays live after the first load:
   settings and re-seed once the lock frees) and cold-loads.
 - **Profile import.** Loading a saved profile file replaces PROFILE under the
   same lock (account-bound keys kept), clears the wall cache, posts
-  `profileReplaced` and reloads; every other tab reloads on that message.
+  `profileReplaced` and reloads; every other tab reloads on that message. What
+  any of them still wants to store until then builds on the old profile and is
+  refused: each replacement (and "delete everything" when signing out) stores a
+  new **profile epoch** in the same transaction, a page remembers the epoch it
+  started with, and `StorageFacade` lets a PROFILE write through only while that
+  is still the stored one — compared inside the write's own transaction. A page
+  that missed the message reloads at its first refused write (`main.ts`); the
+  extension background starts every run with the current epoch.
 - **Background refresh (Firefox extension).** `ext/background-firefox.ts` wakes
   on one `alarms` alarm (set for the exact due time, with a
   `refresh.background.alarmPeriodMinutes` repeat as fallback), `runtime.onStartup`

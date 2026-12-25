@@ -16,6 +16,7 @@ import { browserLanguages, resolveLocale } from "./lang/locale.js";
 async function main(): Promise<void> {
   await loadConfig();
   const platform = bootstrapPlatform();
+  platform.storage.onProfileReplaced(() => location.reload());
   const choice = await new LocaleStore(platform.storage).load();
   await loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n));
   const root = document.getElementById("app");

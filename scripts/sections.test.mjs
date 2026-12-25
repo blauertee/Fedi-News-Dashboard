@@ -279,9 +279,9 @@ function memBackend() {
     async delete(t, k) {
       m.delete(key(t, k));
     },
-    async transactProfile(puts, deletes) {
-      for (const k of deletes) m.delete(key("PROFILE", k));
-      for (const [k, v] of puts) m.set(key("PROFILE", k), structuredClone(v));
+    async replaceProfile(entries, keep) {
+      for (const k of [...m.keys()]) if (k.startsWith(key("PROFILE", "")) && !keep.some((x) => key("PROFILE", x) === k)) m.delete(k);
+      for (const [k, v] of entries) m.set(key("PROFILE", k), structuredClone(v));
     },
     async list(t, prefix = "") {
       return [...m.keys()].filter((k) => k.startsWith(key(t, prefix))).map((k) => k.slice(t.length + 1));

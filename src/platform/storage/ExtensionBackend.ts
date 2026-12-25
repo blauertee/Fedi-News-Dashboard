@@ -1,4 +1,4 @@
-import type { StorageBackend, Tier } from "./StorageBackend.js";
+import type { StorageBackend, Tier, WriteGuard } from "./StorageBackend.js";
 import { IdbKv } from "./IdbKv.js";
 import { webext } from "../ext/webext.js";
 
@@ -32,15 +32,15 @@ export class ExtensionBackend implements StorageBackend {
     return key in res ? (res[key] ?? null) : null;
   }
 
-  async set(tier: Tier, key: string, value: unknown): Promise<void> {
+  async set(tier: Tier, key: string, value: unknown, guard?: WriteGuard): Promise<void> {
     const db = this.idb(tier);
-    if (db) return db.set(key, value);
+    if (db) return db.set(key, value, guard);
     await this.local().set({ [key]: value });
   }
 
-  async delete(tier: Tier, key: string): Promise<void> {
+  async delete(tier: Tier, key: string, guard?: WriteGuard): Promise<void> {
     const db = this.idb(tier);
-    if (db) return db.delete(key);
+    if (db) return db.delete(key, guard);
     await this.local().remove(key);
   }
 
@@ -51,8 +51,8 @@ export class ExtensionBackend implements StorageBackend {
     return Object.keys(all).filter((k) => k.startsWith(prefix));
   }
 
-  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
-    return this.profile.transact(puts, deletes);
+  replaceProfile(entries: ReadonlyMap<string, unknown>, keep: readonly string[]): Promise<void> {
+    return this.profile.replace(entries, (key) => !keep.includes(key));
   }
 
   /** The IndexedDB store for a tier, or null for SECRET (→ `storage.local`). */

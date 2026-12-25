@@ -181,6 +181,10 @@ function memBackend() {
     async delete(t, k) {
       m.delete(t + "\u0001" + k);
     },
+    async replaceProfile(entries, keep) {
+      for (const k of await this.list("PROFILE")) if (!keep.includes(k)) await this.delete("PROFILE", k);
+      for (const [k, v] of entries) await this.set("PROFILE", k, v);
+    },
     async list(t, prefix = "") {
       return [...m.keys()].filter((k) => k.startsWith(t + "\u0001" + prefix)).map((k) => k.slice(t.length + 1));
     },

@@ -7,6 +7,7 @@ import {
   FEED_SOURCE,
   HELPER_NAME,
   PRIMARY_SOURCES,
+  PROFILE_EPOCH,
   PROGRESSIVE_KNOBS,
   READER_VIEW,
   REGIONAL_OUTLETS,
@@ -145,9 +146,9 @@ function transferRules(): Map<string, TransferRule> {
  */
 export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key];
 
-/** Every PROFILE key this build knows (portable + account-bound), for the registry test. */
+/** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {
-  return [...transferRules().keys(), ...ACCOUNT_BOUND_KEYS];
+  return [...transferRules().keys(), ...ACCOUNT_BOUND_KEYS, PROFILE_EPOCH.key];
 }
 
 /**
@@ -247,7 +248,9 @@ export class ProfileTransfer {
    * failure the old profile is untouched and the error rethrown). Account-bound
    * keys stay, and so does what the file only has in another revision — wiping
    * the interests here because the file's can't be read would help nobody.
-   * Anything else the file doesn't have goes back to its default.
+   * Anything else the file doesn't have goes back to its default. Afterwards no
+   * page that read the old profile — this one included — can write to the new
+   * one (`StorageFacade`, "Profile epochs"); the caller reloads.
    */
   async apply(plan: ImportPlan): Promise<void> {
     await this.storage.importProfile(plan.entries, [...ACCOUNT_BOUND_KEYS, ...plan.skippedKeys]);
