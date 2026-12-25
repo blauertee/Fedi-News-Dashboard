@@ -1,6 +1,7 @@
 import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { isSeedRoot } from "../domain/taxonomy.js";
 import { escapeHtml } from "../util/url.js";
+import { el } from "./dom.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format, plural, formatNumber, formatPercent } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
@@ -77,7 +78,7 @@ export class InterestsDialog {
     const container = this.treeEl();
     const roots = this.roots();
     if (roots.length === 0) {
-      container.innerHTML = `<p class="interests__empty">${escapeHtml(getStrings().interests.empty)}</p>`;
+      container.replaceChildren(el("p", "interests__empty", getStrings().interests.empty));
       return;
     }
     container.innerHTML = "";
@@ -165,7 +166,7 @@ export class InterestsDialog {
     const editor = this.editorEl();
     const node = this.selected ? this.tree[this.selected] : null;
     if (!node) {
-      editor.innerHTML = `<p class="interests__editor-empty">${escapeHtml(s.editorEmpty)}</p>`;
+      editor.replaceChildren(el("p", "interests__editor-empty", s.editorEmpty));
       return;
     }
 

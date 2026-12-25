@@ -1,5 +1,5 @@
 import { getStrings, plural } from "../lang/Strings.js";
-import { escapeHtml } from "../util/url.js";
+import { el } from "./dom.js";
 
 export interface UpdatePillOptions {
   /** Scroll to the top and bring the wall up to date. */
@@ -20,23 +20,27 @@ export class UpdatePill {
 
   constructor(bar: HTMLElement, opts: UpdatePillOptions) {
     const s = getStrings().updates;
-    this.element = document.createElement("div");
-    this.element.className = "update-pill";
+    this.element = el("div", "update-pill");
     this.element.hidden = true;
-    this.element.innerHTML = `
-      <button type="button" class="update-pill__apply">
-        <span class="update-pill__arrow" aria-hidden="true">↑</span>
-        <span class="update-pill__label" aria-live="polite"></span>
-      </button>
-      <button type="button" class="update-pill__dismiss" aria-label="${escapeHtml(s.dismiss)}" title="${escapeHtml(s.dismiss)}">×</button>`;
-    this.label = this.element.querySelector<HTMLElement>(".update-pill__label")!;
+    const apply = el("button", "update-pill__apply");
+    apply.type = "button";
+    const arrow = el("span", "update-pill__arrow", "↑");
+    arrow.setAttribute("aria-hidden", "true");
+    this.label = el("span", "update-pill__label");
+    this.label.setAttribute("aria-live", "polite");
+    apply.append(arrow, this.label);
+    const dismiss = el("button", "update-pill__dismiss", "×");
+    dismiss.type = "button";
+    dismiss.setAttribute("aria-label", s.dismiss);
+    dismiss.title = s.dismiss;
+    this.element.append(apply, dismiss);
     bar.appendChild(this.element);
 
-    this.element.querySelector(".update-pill__apply")?.addEventListener("click", () => {
+    apply.addEventListener("click", () => {
       this.hide();
       opts.onApply();
     });
-    this.element.querySelector(".update-pill__dismiss")?.addEventListener("click", () => this.hide());
+    dismiss.addEventListener("click", () => this.hide());
   }
 
   /** Show (or update) the pill: `newCount` new stories, or 0 for "updated". */

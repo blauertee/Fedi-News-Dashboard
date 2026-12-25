@@ -2,7 +2,7 @@ import type { NewsItem } from "../domain/models.js";
 import { Tile, type TileActions } from "./Tile.js";
 import { getStrings, format } from "../lang/Strings.js";
 import { getConfig } from "../config/Config.js";
-import { escapeHtml } from "../util/url.js";
+import { el } from "./dom.js";
 
 /** An empty-state card: why there's nothing to show, and what to do about it. */
 export interface EmptyView {
@@ -39,11 +39,12 @@ export class TileWall {
     const s = getStrings().tileWall;
     const label = total > 0 ? format(s.loadingProgress, { done, total }) : s.loading;
     this.reset();
-    this.container.innerHTML = `
-      <div class="${STATE_CLASS} loading" role="status">
-        <div class="loading__spinner" aria-hidden="true"></div>
-        <p class="loading__label">${escapeHtml(label)}</p>
-      </div>`;
+    const box = el("div", `${STATE_CLASS} loading`);
+    box.setAttribute("role", "status");
+    const spinner = el("div", "loading__spinner");
+    spinner.setAttribute("aria-hidden", "true");
+    box.append(spinner, el("p", "loading__label", label));
+    this.container.replaceChildren(box);
   }
 
   /**
@@ -53,13 +54,9 @@ export class TileWall {
    */
   showEmpty(view: EmptyView): void {
     this.reset();
-    const section = document.createElement("section");
-    section.className = `${STATE_CLASS} wall-empty`;
-    section.innerHTML = `
-      <h2 class="wall-empty__title">${escapeHtml(view.title)}</h2>
-      <p class="wall-empty__text">${escapeHtml(view.text)}</p>
-      <div class="wall-empty__actions"></div>`;
-    const actions = section.querySelector<HTMLElement>(".wall-empty__actions")!;
+    const section = el("section", `${STATE_CLASS} wall-empty`);
+    const actions = el("div", "wall-empty__actions");
+    section.append(el("h2", "wall-empty__title", view.title), el("p", "wall-empty__text", view.text), actions);
     view.actions.forEach((action, i) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -258,22 +255,22 @@ export class TileWall {
   }
 
   /** The raw Y-axis swing-in animation on a bare element (content already set). */
-  private swingIn(el: HTMLElement, onDone?: () => void): void {
+  private swingIn(node: HTMLElement, onDone?: () => void): void {
     if (prefersReducedMotion()) {
       onDone?.();
       return;
     }
     const dur = getConfig().ui.tile.flipDurationMs;
-    el.style.transition = "none";
-    el.style.transform = flipTransform(90);
-    void el.offsetWidth; // force the edge-on start to stick before transitioning back
-    el.style.transition = `transform ${dur}ms ease-out`;
-    el.style.transform = flipTransform(0);
-    el.addEventListener(
+    node.style.transition = "none";
+    node.style.transform = flipTransform(90);
+    void node.offsetWidth; // force the edge-on start to stick before transitioning back
+    node.style.transition = `transform ${dur}ms ease-out`;
+    node.style.transform = flipTransform(0);
+    node.addEventListener(
       "transitionend",
       () => {
-        el.style.transition = "";
-        el.style.transform = "";
+        node.style.transition = "";
+        node.style.transform = "";
         onDone?.();
       },
       { once: true },
@@ -300,7 +297,7 @@ export class TileWall {
 
   /** Remove a loading/empty state before the first tile lands. */
   private clearState(): void {
-    for (const el of Array.from(this.container.querySelectorAll(`:scope > .${STATE_CLASS}`))) el.remove();
+    for (const node of Array.from(this.container.querySelectorAll(`:scope > .${STATE_CLASS}`))) node.remove();
   }
 
   private addTile(item: NewsItem): void {
