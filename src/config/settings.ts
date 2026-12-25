@@ -86,9 +86,9 @@ export interface TopicKnobs {
 
 export interface FeedKnobs {
   /**
-   * The feed backfills until the loaded tiles span at least this much time
-   * (newest minus oldest status). User-editable; part of the portable PROFILE
-   * tier.
+   * How far back the wall reaches: after the most recent stories are up, the
+   * feed is paged backwards until it covers this much time. User-editable
+   * (Settings, "How far back to look"); part of the portable PROFILE tier.
    */
   MIN_TIME_WINDOW_MS: number;
 }

@@ -223,7 +223,7 @@ class FakeInstance {
         return resp(429, { error: "Too many requests" }, { "x-ratelimit-reset": new Date(Date.now() + 10 * MIN).toISOString() });
       }
       const since = u.searchParams.get("since_id");
-      const out = this.timeline.filter((s) => !since || +s.id > +since).sort((a, b) => +b.id - +a.id).slice(0, Number(u.searchParams.get("limit")));
+      const out = this.timeline.filter((s) => (!since || +s.id > +since) && (!u.searchParams.has("max_id") || +s.id < +u.searchParams.get("max_id"))).sort((a, b) => +b.id - +a.id).slice(0, Number(u.searchParams.get("limit")));
       return resp(200, out);
     }
     const m = u.pathname.match(/^\/api\/v1\/statuses\/(\d+)$/);

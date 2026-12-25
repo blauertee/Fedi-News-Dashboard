@@ -247,7 +247,13 @@ export interface AppConfig {
   pipeline: {
     /** pipeline/stages/TimelineSource.ts */
     timelineSource: {
-      /** Hard cap on backfill pages so an idle feed can't page forever. */
+      /**
+       * A cold load and a refresh fetch at most this much of the most recent
+       * timeline before anything is shown (less if the time span setting is
+       * shorter); the rest of the span follows in steps (`refresh.poolBackfill`).
+       */
+      recentWindowMs: number;
+      /** Hard cap on the pages of one such fetch, so an idle feed can't page forever. */
       maxPages: number;
       /**
        * Timeline pages one "Load older" click may fetch (`max_id` paging below
@@ -651,6 +657,25 @@ export interface AppConfig {
        * the rest (unused slots flow either way), so it always rotates forward.
        */
       visibleShare: number;
+      /**
+       * Staleness counts from a post age of at least this (ms), so a post read
+       * seconds after it appeared doesn't claim every tick.
+       */
+      minPostAgeMs: number;
+    };
+    /**
+     * app/RefreshCycle.ts `fillPool` — completing the wall's time span
+     * (`feed.MIN_TIME_WINDOW_MS`) after the most recent stories are up: on a
+     * cold load, and when a refresh couldn't cover everything posted since the
+     * last one.
+     */
+    poolBackfill: {
+      /** Timeline pages per step; each step's stories are saved and shown before the next. */
+      pagesPerStep: number;
+      /** Timeline pages one run may fetch; what is missing then follows with the next refresh. */
+      maxPagesPerRun: number;
+      /** No new step starts this long after the run began (must stay well under `scheduler.taskTimeoutMs`). */
+      maxRunMs: number;
     };
     /** app/PendingCardStore.ts — link posts whose preview card wasn't generated yet. */
     pendingCards: {
@@ -724,6 +749,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   pipeline: {
     timelineSource: {
+      recentWindowMs: 3 * 60 * 60 * 1000, // 3 hours
       maxPages: 10,
       olderPagesPerClick: 2,
     },
@@ -906,7 +932,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     ROOT_EMERGENCE_DF: 25,
   },
   feed: {
-    MIN_TIME_WINDOW_MS: 3 * 60 * 60 * 1000, // 3 hours
+    MIN_TIME_WINDOW_MS: 24 * 60 * 60 * 1000, // 24 hours
   },
   progressive: {
     FIRST_PAINT_FRACTION: 0.6,
@@ -1090,6 +1116,12 @@ export const DEFAULT_CONFIG: AppConfig = {
     statsUpdater: {
       requestBudget: 40,
       visibleShare: 0.75,
+      minPostAgeMs: 5 * 60 * 1000,
+    },
+    poolBackfill: {
+      pagesPerStep: 2,
+      maxPagesPerRun: 12,
+      maxRunMs: 100_000,
     },
     pendingCards: {
       maxPerTick: 10,

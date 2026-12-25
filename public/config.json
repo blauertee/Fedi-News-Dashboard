@@ -18,6 +18,7 @@
   },
   "pipeline": {
     "timelineSource": {
+      "recentWindowMs": 10800000,
       "maxPages": 10,
       "olderPagesPerClick": 2
     },
@@ -474,7 +475,7 @@
     "ROOT_EMERGENCE_DF": 25
   },
   "feed": {
-    "MIN_TIME_WINDOW_MS": 10800000
+    "MIN_TIME_WINDOW_MS": 86400000
   },
   "progressive": {
     "FIRST_PAINT_FRACTION": 0.6,
@@ -700,7 +701,13 @@
     },
     "statsUpdater": {
       "requestBudget": 40,
-      "visibleShare": 0.75
+      "visibleShare": 0.75,
+      "minPostAgeMs": 300000
+    },
+    "poolBackfill": {
+      "pagesPerStep": 2,
+      "maxPagesPerRun": 12,
+      "maxRunMs": 100000
     },
     "pendingCards": {
       "maxPerTick": 10,

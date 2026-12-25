@@ -17,8 +17,8 @@ const FETCH_TS_REVISION = 1;
 const CURSOR_KEY = "timelineCursor";
 const CURSOR_REVISION = 1;
 const OLDER_KEY = "olderCursor";
-/** Rev 2: optional `gap`. */
-const OLDER_REVISION = 2;
+/** Rev 2: optional `gap`. Rev 3: `oldestAt` on both ends (filling the pool). */
+const OLDER_REVISION = 3;
 
 /** The `since_id` cursor of the feed source the wall was last refreshed from. */
 export interface TimelineCursor {
@@ -29,20 +29,23 @@ export interface TimelineCursor {
 }
 
 /**
- * Where "Load older" continues for a feed source: the oldest raw timeline id the
- * wall has covered (`max_id` for the next page) and whether the timeline has no
- * more statuses below it.
+ * Where paging backwards — filling the pool, then "Load older" — continues for a
+ * feed source: the oldest raw timeline id the wall has covered (`max_id` for the
+ * next page), and whether the timeline has no more statuses below it.
  */
 export interface OlderCursor {
   source: string;
   maxId: string;
+  /** When the entry `maxId` was posted (epoch ms): how far back the wall reaches. 0 = unknown. */
+  oldestAt: number;
   exhausted: boolean;
   /**
    * A stretch a delta refresh skipped (more had been posted since the last
-   * refresh than one refresh fetches): below `maxId`, above `sinceId`. "Load
-   * older" fills it before continuing below the cursor's own `maxId`.
+   * refresh than one refresh fetches): below `maxId` (posted at `oldestAt`),
+   * above `sinceId`. It is filled before paging continues below the cursor's
+   * own `maxId`.
    */
-  gap?: { maxId: string; sinceId: string };
+  gap?: { maxId: string; oldestAt: number; sinceId: string };
 }
 
 /**
@@ -104,22 +107,29 @@ export class WallCacheStore {
    * must be rebuilt from a full window, not from a delta).
    */
   async loadCursor(source: string): Promise<string | null> {
-    const cursor = await this.storage.get<TimelineCursor>("CACHE", CURSOR_KEY, CURSOR_REVISION);
-    if (!cursor || cursor.source !== source) return null;
     if ((await this.load()).length === 0) return null;
-    return cursor.sinceId;
+    return this.lastSeenId(source);
+  }
+
+  /** The same without the cold-wall rule: the newest id seen, even if nothing in it was news. */
+  async lastSeenId(source: string): Promise<string | null> {
+    const cursor = await this.storage.get<TimelineCursor>("CACHE", CURSOR_KEY, CURSOR_REVISION);
+    return cursor?.source === source ? cursor.sinceId : null;
   }
 
   async saveCursor(cursor: TimelineCursor): Promise<void> {
     await this.storage.set("CACHE", CURSOR_KEY, cursor, CURSOR_REVISION);
   }
 
-  /** The "Load older" cursor for `source`, or null (none yet, other source, cold wall). */
+  /**
+   * How far back the wall reaches in `source`, or null: none yet, another source,
+   * or no saved wall it belongs to (an update discarded it). An empty but saved
+   * wall counts — nothing in that stretch was news, and paging goes on below it.
+   */
   async loadOlderCursor(source: string): Promise<OlderCursor | null> {
     const cursor = await this.storage.get<OlderCursor>("CACHE", OLDER_KEY, OLDER_REVISION);
     if (!cursor || cursor.source !== source) return null;
-    if ((await this.load()).length === 0) return null;
-    return cursor;
+    return (await this.isSaved()) ? cursor : null;
   }
 
   async saveOlderCursor(cursor: OlderCursor): Promise<void> {

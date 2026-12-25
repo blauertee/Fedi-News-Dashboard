@@ -37,7 +37,7 @@ export type WallMessage =
       /** Re-scored existing items (receivers apply only to URLs they hold). */
       updated: NewsItem[];
     }
-  /** "Load older" results (already saved to the wall cache); receivers add them to their reserve. */
+  /** Stories from further back — "Load older", or filling the time span — already saved to the wall cache; receivers add them to their reserve. */
   | { type: "older"; items: NewsItem[] }
   /** The user dismissed a story (already remembered in `DismissedStore`); receivers drop it too. */
   | { type: "dismissed"; url: string }

@@ -265,7 +265,7 @@ async function coldLoad(w) {
   let wall = await coldLoad(w);
   // 40 statuses span 200 min ≥ the 3 h window: one page.
   check("cold load: one page covers the time window", tl.requests.length === 1 && wall.length === pageLimit);
-  const c0 = await w.storage.get("CACHE", "olderCursor", 2);
+  const c0 = await w.storage.get("CACHE", "olderCursor", 3);
   check("cold load stages+commits the older cursor at its oldest id", c0?.maxId === "1160" && c0.exhausted === false);
   check("older cursor not exhausted after a windowed fetch", (await w.refresher.olderExhausted()) === false);
 
@@ -277,11 +277,11 @@ async function coldLoad(w) {
   check("load older returns the next older statuses as items", r.newItems.length === perClick * pageLimit);
   check("load older items are marked backfilledAt", r.newItems.every((i) => typeof i.backfilledAt === "number"));
   check("load older items are older than the wall", r.newItems.every((i) => i.sourcePostCreatedAt < wall.at(-1).sourcePostCreatedAt));
-  check("cursor not persisted before commit", (await w.storage.get("CACHE", "olderCursor", 2))?.maxId === "1160");
+  check("cursor not persisted before commit", (await w.storage.get("CACHE", "olderCursor", 3))?.maxId === "1160");
   wall = wall.concat(r.newItems);
   await w.wall.save(wall);
   await w.refresher.commitOlderCursor();
-  check("cursor advanced on commit", (await w.storage.get("CACHE", "olderCursor", 2))?.maxId === "1080");
+  check("cursor advanced on commit", (await w.storage.get("CACHE", "olderCursor", 3))?.maxId === "1080");
 
   // Known URLs are never rebuilt: re-adding the same statuses adds nothing.
   tl.statuses.push({ ...tl.statuses[5], id: "999" }); // an older share of an article already on the wall
@@ -317,7 +317,7 @@ async function coldLoad(w) {
   const r = await w.refresher.loadOlder(wall);
   await w.refresher.commitOlderCursor();
   check("partial: page 1's items kept", r.newItems.length === cfg.mastodon.timelinePageLimit);
-  check("partial: cursor moves to page 1's oldest, not exhausted", (await w.storage.get("CACHE", "olderCursor", 2))?.maxId === "1120" && !r.exhausted);
+  check("partial: cursor moves to page 1's oldest, not exhausted", (await w.storage.get("CACHE", "olderCursor", 3))?.maxId === "1120" && !r.exhausted);
   // Page 1 failing fails the click and leaves the cursor alone.
   tl.failPage = 1;
   tl.startRun();
@@ -329,7 +329,7 @@ async function coldLoad(w) {
   }
   await w.refresher.commitOlderCursor();
   check("page 1 failing throws a typed server error", threw);
-  check("…and the cursor stays put", (await w.storage.get("CACHE", "olderCursor", 2))?.maxId === "1120");
+  check("…and the cursor stays put", (await w.storage.get("CACHE", "olderCursor", 3))?.maxId === "1120");
 }
 
 {
