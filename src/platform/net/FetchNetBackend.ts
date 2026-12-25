@@ -31,6 +31,10 @@ export class FetchNetBackend implements NetBackend {
         headers,
         body: req.body,
         signal: controller.signal,
+        // Never send the browser's cookies for these sites: the API
+        // authenticates with the bearer token, and an article page is read
+        // as an anonymous visitor would see it (docs/PRIVACY.md).
+        credentials: "omit",
       });
       return wrapResponse(res, req, done);
     } catch (err) {
