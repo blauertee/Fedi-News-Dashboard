@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh`, `discover` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh`, `discover`, `edition` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -98,6 +98,26 @@ The `discover` channel carries one `{stage:"candidates", language, count, failed
 per Discover run (`SourceDiscovery`: how many outlets the providers found, and
 which provider failed) and one `{stage:"seed", accounts, requests, statuses,
 recent, items, left, limited}` per wall seeding after follows (`SourceSeeder`).
+
+The `edition` channel carries one record per composed edition (`compose` in
+`ui/editionLogic.ts`; dry runs for the update line aren't recorded): `{id, daypart,
+lead, blocks: [{key, stories, overflow}], relaxed, pool, expired, excluded, read,
+candidates, sections, leadEligible, unplaced}`. `relaxed` lists every cap the pool
+didn't allow to keep, as `{cap, limit, actual}`; `sections` counts the candidates
+per section (`none`: no section known); `leadEligible: 0` explains a page without a
+lead; `unplaced` stories aren't even behind a "More" button.
+
+```bash
+npm run debug -- samples edition 5
+```
+
+To try other `ui.edition` values on the same news, save the pool once and compose
+from the file (no browser needed; prints the page story by story and the report):
+
+```bash
+npm run -s debug -- eval "window.__fedi.items()" > pool.json
+npm run build && node scripts/dev/edition-stats.mjs pool.json
+```
 
 ## Browser checks without an instance
 

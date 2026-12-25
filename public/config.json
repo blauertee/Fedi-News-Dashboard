@@ -372,6 +372,81 @@
       "idleMs": 20000,
       "autoApplyWhenIdle": true
     },
+    "edition": {
+      "awayMs": 1800000,
+      "minEditionAgeMs": 2700000,
+      "minNewForAuto": 3,
+      "minNewForLine": 3,
+      "daypartHours": [5, 11, 17],
+      "daypartAwayMs": 600000,
+      "staleRefreshMs": 3600000,
+      "composeWaitMs": 12000,
+      "carryOverMax": 3,
+      "carryOverRankFactor": 2,
+      "outletShareMax": 0.25,
+      "outletMinStories": 4,
+      "lastSeenWriteMs": 60000,
+      "briefing": {
+        "size": 7,
+        "minSize": 4,
+        "perOutletMax": 2,
+        "perSectionMax": 3,
+        "minDistinctSections": 3,
+        "outletPenalty": 0.1,
+        "sectionPenalty": 0.05,
+        "recencyTauMs": 57600000,
+        "popularityWeight": 0.3,
+        "coverageWeight": 0.25,
+        "sharerWeight": 0.1
+      },
+      "lead": {
+        "eligibleSections": ["germany", "world", "economy", "region"],
+        "maxAgeMs": 43200000,
+        "primarySourceBonus": 0.3,
+        "clusterPreferMargin": 0.1,
+        "clusterMinOutlets": 2,
+        "formatPatterns": [
+          "\\bin 100 sekunden\\b",
+          "\\blive-?(blog|ticker)\\b",
+          "\\bnews-?(blog|ticker)\\b",
+          "^\\s*\\+\\+\\+",
+          "^die lage\\b",
+          "^(tagesschau|tagesthemen|heute journal)\\b",
+          "podcast",
+          "\\bnewsletter\\b",
+          "\\bquiz\\b"
+        ]
+      },
+      "section": {
+        "order": ["germany", "world", "region", "economy", "science", "culture", "sport"],
+        "max": 7,
+        "rowSize": 3,
+        "expandSize": 3,
+        "maxExpansions": 2,
+        "minStories": 3,
+        "perOutletMax": 2,
+        "recencyTauMs": 86400000
+      },
+      "videos": {
+        "size": 3,
+        "expandSize": 3,
+        "maxExpansions": 1,
+        "minStories": 2,
+        "perOutletMax": 2,
+        "afterSection": 2
+      },
+      "more": {
+        "size": 9,
+        "expandSize": 6,
+        "maxExpansions": 2
+      },
+      "history": {
+        "max": 6,
+        "maxStories": 40,
+        "titleMaxChars": 200,
+        "urlMaxChars": 1024
+      }
+    },
     "wallFilter": {
       "defaultFilter": "all"
     },

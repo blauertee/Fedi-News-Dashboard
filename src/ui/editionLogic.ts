@@ -1,0 +1,850 @@
+import type { NewsItem, SectionId } from "../domain/models.js";
+import { isHidden } from "../pipeline/stages/Ranker.js";
+import { acctKey, parseAcct } from "../mastodon/acct.js";
+import { isItemExpired } from "../util/age.js";
+import { getConfig } from "../config/Config.js";
+import { debug } from "../util/debug.js";
+
+/**
+ * The front page as an **edition**: an immutable layout composed from the pool
+ * of cached items (docs/ARCHITECTURE.md, "Editions"). Everything here is a pure
+ * function of its arguments and the config — no DOM, no storage, no clock (the
+ * time is passed in) — and deterministic: the same pool, in any order, gives
+ * the same edition, because every ranking ends in the story's address.
+ *
+ * - `compose` builds an edition; `previewUpdate` says what a new one would
+ *   bring without touching the current one.
+ * - `decideEdition` / `decideAfterRefresh` say *when* a new one is due.
+ *
+ * `app/EditionStore` keeps the result; the views only draw it.
+ */
+
+// ---- the edition --------------------------------------------------------------
+
+export type Daypart = "morning" | "midday" | "evening";
+export const DAYPARTS: readonly Daypart[] = ["morning", "midday", "evening"];
+
+/** One event: a lead article, and other outlets' articles on the same event. */
+export interface Story {
+  leadUrl: string;
+  /** The other articles of the cluster, lead excluded. Empty without a clusterer. */
+  memberUrls: readonly string[];
+  /** Kept from an earlier top block: when the edition that first had it was composed (epoch ms). */
+  carriedFrom?: number;
+}
+
+/**
+ * `briefing` is the top block, `more` the last one ("More news"). `continuity`
+ * ("More on stories you read") is reserved; `compose` doesn't produce it yet.
+ */
+export type BlockKind = "briefing" | "section" | "videos" | "continuity" | "more";
+
+export interface EditionBlock {
+  kind: BlockKind;
+  /** Stable within the edition: the kind, or `section:<id>`. */
+  key: string;
+  /** Set on sections; titles are `edition.sections.<id>`, the other blocks' `edition.blocks.<kind>`. */
+  section?: SectionId;
+  /** Visible from the start; never empty. */
+  stories: readonly Story[];
+  /** Revealed by "More …", one `expandSize` per press. */
+  overflow: readonly Story[];
+}
+
+/** A cap the pool didn't allow to keep, with what the page has instead. */
+export interface Relaxation {
+  cap:
+    | "briefing.perOutletMax"
+    | "briefing.perSectionMax"
+    | "briefing.minDistinctSections"
+    | "section.perOutletMax"
+    | "videos.perOutletMax"
+    | "carryOverMax"
+    | "outletShareMax";
+  limit: number;
+  actual: number;
+}
+
+export interface Edition {
+  /** Derived from the time and the layout, so equal editions have equal ids. */
+  id: string;
+  composedAt: number;
+  daypart: Daypart;
+  /** The lead story's address — always the briefing's first — or null when none qualified. */
+  lead: string | null;
+  blocks: readonly EditionBlock[];
+  relaxed: readonly Relaxation[];
+  /** Short hashes of every address in the pool at composition: what isn't here is new. */
+  known: readonly string[];
+}
+
+/** What a story's flags may say; filled by the pipeline, read through `flagsOf`. */
+export interface StoryFlags {
+  opinion?: boolean;
+  satire?: boolean;
+  paywalled?: boolean;
+}
+
+/** Groups items into stories. Items it leaves out become stories of their own. */
+export type Clusterer = (items: readonly NewsItem[]) => Story[];
+
+/** Everything a composition needs besides the pool. Only `now` is required. */
+export interface EditionContext {
+  now: number;
+  /** Blocked outlets, dismissed stories. (Hidden topics and expiry are checked here anyway.) */
+  excluded?: (item: NewsItem) => boolean;
+  /** The user's primary sources ("Leitquellen"): outlet domains and/or `user@server`, lower-case. */
+  primarySources?: ReadonlySet<string>;
+  /** Default: `item.section`. */
+  sectionOf?: (item: NewsItem) => SectionId | null | undefined;
+  /** Default: `item.flags`. */
+  flagsOf?: (item: NewsItem) => StoryFlags | undefined;
+  /** Obviously the same story: the two never both appear in the top block. */
+  sameStory?: (a: NewsItem, b: NewsItem) => boolean;
+  /** Orders sections that `section.order` leaves open — nothing else. */
+  affinityOf?: (section: SectionId) => number;
+  cluster?: Clusterer;
+}
+
+/** The stories visible before anything is expanded, in page order. */
+export function visibleStories(edition: Pick<Edition, "blocks">): Story[] {
+  return edition.blocks.flatMap((b) => b.stories);
+}
+
+// ---- parts of the day ---------------------------------------------------------
+
+/** The part of the day at `date` (local time); before the first boundary it is still evening. */
+export function daypartOf(
+  date: Date | number,
+  hours: readonly number[] = getConfig().ui.edition.daypartHours,
+): Daypart {
+  const hour = new Date(date).getHours();
+  const index = ascending(hours).filter((h) => h <= hour).length - 1;
+  return DAYPARTS[index] ?? "evening";
+}
+
+/**
+ * When the part of the day containing `at` began (epoch ms); −∞ without
+ * boundaries. Built from calendar dates, so it holds across midnight and clock
+ * changes.
+ */
+export function daypartStart(
+  at: number,
+  hours: readonly number[] = getConfig().ui.edition.daypartHours,
+): number {
+  const d = new Date(at);
+  const starts = [0, -1].flatMap((day) =>
+    hours.map((h) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, h).getTime()),
+  );
+  return Math.max(...starts.filter((s) => s <= at));
+}
+
+/**
+ * Which day's edition it is, seen from `now`: the evening edition composed at
+ * one in the morning is yesterday evening's by breakfast.
+ */
+export function editionDay(composedAt: number, now: number): "today" | "yesterday" | "older" {
+  const day = (at: number): number => {
+    const start = daypartStart(at);
+    const d = new Date(Number.isFinite(start) ? start : at);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS;
+  };
+  const days = day(now) - day(composedAt);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : "older";
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// ---- when a new edition is due ------------------------------------------------
+
+export interface EditionState {
+  now: number;
+  edition: Pick<Edition, "composedAt"> | null;
+  /** Last user input in any tab (`EditionStore.loadLastSeen`), or null if unknown. */
+  lastSeenAt: number | null;
+  /** Last successful refresh (`WallCacheStore.loadLastFetch`), or null if never. */
+  lastRefreshAt: number | null;
+  /** False when the browser says it is offline. */
+  online: boolean;
+  /** `qualifyingCount` of the cached pool — a function, as it is only sometimes needed. */
+  qualifying: () => number;
+}
+
+export interface EditionDecision {
+  /**
+   * `refresh-then-compose`: a new edition is due but the pool is old. Refresh,
+   * wait up to `composeWaitMs`, then ask `decideAfterRefresh`.
+   */
+  action: "keep" | "compose" | "refresh-then-compose";
+  /** What made a new edition due: none yet, a real break, or a new part of the day. */
+  reason: "first" | "break" | "daypart" | null;
+  /**
+   * Set when an edition is kept although it is old and so is the pool (offline,
+   * failed refresh): when it was composed. `editionDay` + `daypartOf` name it
+   * ("from yesterday evening").
+   */
+  stale: { since: number } | null;
+}
+
+/**
+ * Whether to compose without being asked. Call it when a page opens, when a tab
+ * has been hidden for `awayMs`, and when it is shown again — never for a tab
+ * being looked at. A new browser session is no reason by itself.
+ *
+ * - **break**: away ≥ `awayMs`, edition ≥ `minEditionAgeMs` old, and at least
+ *   `minNewForAuto` qualifying stories;
+ * - **daypart**: composed in an earlier part of the day, away ≥
+ *   `daypartAwayMs`, and at least one qualifying story.
+ *
+ * With a pool older than `staleRefreshMs` the count means nothing yet, so the
+ * answer is to refresh first — or offline, to keep the edition as `stale`.
+ */
+export function decideEdition(s: EditionState): EditionDecision {
+  const knobs = getConfig().ui.edition;
+  const oldPool = since(s.lastRefreshAt, s.now) > knobs.staleRefreshMs;
+  if (!s.edition) {
+    return { action: oldPool && s.online ? "refresh-then-compose" : "compose", reason: "first", stale: null };
+  }
+  const { composedAt } = s.edition;
+  // Never seen: count from the edition, when somebody was last known to be here.
+  const away = since(s.lastSeenAt ?? composedAt, s.now);
+  const onBreak = away >= knobs.awayMs && since(composedAt, s.now) >= knobs.minEditionAgeMs;
+  const newPart =
+    away >= knobs.daypartAwayMs && (composedAt > s.now || daypartStart(s.now) > composedAt);
+  const keep: EditionDecision = { action: "keep", reason: null, stale: staleness(s) };
+  if (!onBreak && !newPart) return keep;
+
+  const reason = newPart ? "daypart" : "break";
+  if (oldPool) return s.online ? { action: "refresh-then-compose", reason, stale: null } : keep;
+  const count = s.qualifying();
+  if (newPart && count >= 1) return { action: "compose", reason: "daypart", stale: null };
+  if (onBreak && count >= knobs.minNewForAuto) return { action: "compose", reason: "break", stale: null };
+  return keep;
+}
+
+/**
+ * The second half of `refresh-then-compose`: the refresh finished (`done`),
+ * failed, or is still running after `composeWaitMs` (`timeout`). `qualifying`
+ * counts the pool as it is now; one new story is enough.
+ */
+export function decideAfterRefresh(
+  outcome: "done" | "failed" | "timeout",
+  s: Pick<EditionState, "edition" | "qualifying"> & { reason: EditionDecision["reason"] },
+): EditionDecision {
+  if (!s.edition) return { action: "compose", reason: "first", stale: null };
+  if (outcome !== "failed" && s.qualifying() >= 1) {
+    return { action: "compose", reason: s.reason, stale: null };
+  }
+  return {
+    action: "keep",
+    reason: null,
+    stale: outcome === "done" ? null : { since: s.edition.composedAt },
+  };
+}
+
+/** Whether the edition on screen should say it is old: nothing newer could be fetched for a while. */
+export function staleness(
+  s: Pick<EditionState, "now" | "edition" | "lastRefreshAt">,
+): { since: number } | null {
+  const { staleRefreshMs, minEditionAgeMs } = getConfig().ui.edition;
+  if (!s.edition || since(s.lastRefreshAt, s.now) <= staleRefreshMs) return null;
+  if (since(s.edition.composedAt, s.now) < minEditionAgeMs) return null;
+  return { since: s.edition.composedAt };
+}
+
+/** Time passed since `at`; unknown (null, or a time from a wrong clock) counts as very long. */
+function since(at: number | null, now: number): number {
+  return at === null || at > now ? Infinity : now - at;
+}
+
+// ---- what a new edition would bring -------------------------------------------
+
+export interface UpdatePreview {
+  /** Stories that weren't in the pool when `current` was composed and would now be
+   *  in the top block or a visible section row. */
+  newUrls: string[];
+  /** The lead a new edition would have, when it isn't the current one. */
+  newLead: { url: string; title: string; isNew: boolean } | null;
+}
+
+/**
+ * A dry run for the update line; `current` stays as it is. Only stories that
+ * *arrived* since count as new: older ones that would move up because the user
+ * read what was above them are no news.
+ */
+export function previewUpdate(
+  pool: readonly NewsItem[],
+  current: Edition | null,
+  ctx: EditionContext,
+): UpdatePreview {
+  const { edition } = composeWithReport(pool, current, ctx);
+  const known = new Set(current?.known ?? []);
+  // "Load older" stories arrive late but are no news either.
+  const old = new Set(pool.filter((i) => i.backfilledAt !== undefined).map((i) => i.canonicalUrl));
+  const isNew = (s: Story): boolean =>
+    [s.leadUrl, ...s.memberUrls].every((url) => !known.has(hash(url)) && !old.has(url));
+  const newUrls = edition.blocks
+    .filter((b) => b.kind === "briefing" || b.kind === "section")
+    .flatMap((b) => b.stories)
+    .filter(isNew)
+    .map((s) => s.leadUrl);
+  const lead = edition.lead !== null && edition.lead !== current?.lead ? edition.lead : null;
+  const item = lead === null ? undefined : pool.find((i) => i.canonicalUrl === lead);
+  return {
+    newUrls,
+    newLead: item ? { url: item.canonicalUrl, title: item.title, isNew: newUrls.includes(item.canonicalUrl) } : null,
+  };
+}
+
+/** How many new stories a new edition would place in the top block or a visible section row. */
+export function qualifyingCount(
+  pool: readonly NewsItem[],
+  current: Edition | null,
+  ctx: EditionContext,
+): number {
+  return previewUpdate(pool, current, ctx).newUrls.length;
+}
+
+// ---- ranking ------------------------------------------------------------------
+
+/**
+ * How much a story matters to everyone — what the top block goes by:
+ *
+ *   (1 + w_pop·p_max + w_cov·ln(outlets) + w_share·ln(1 + sharers) + bonus) · e^(−age/τ)
+ *
+ * The base of 1 keeps popularity on Mastodon a minority term. The user's
+ * interests are left out on purpose; `bonus` is for the outlets they chose as
+ * primary sources. `members` are the story's articles; the newest sets the age.
+ */
+export function importance(
+  members: readonly NewsItem[],
+  ctx: Pick<EditionContext, "now" | "primarySources">,
+): number {
+  const { briefing, lead } = getConfig().ui.edition;
+  const popularity = Math.max(...members.map((m) => m.popularity));
+  const outlets = new Set(members.map((m) => m.outletDomain)).size;
+  const sharers = new Set(members.flatMap((m) => Object.keys(m.sharers))).size;
+  const primary = members.some((m) => sourcesOf(m).some((s) => ctx.primarySources?.has(s)));
+  const weight =
+    1 +
+    briefing.popularityWeight * popularity +
+    briefing.coverageWeight * Math.log(outlets) +
+    briefing.sharerWeight * Math.log1p(sharers) +
+    (primary ? lead.primarySourceBonus : 0);
+  return weight * decay(ageOf(members, ctx.now), briefing.recencyTauMs);
+}
+
+/** The outlet's domain, and the address of the account whose post brought the story. */
+function sourcesOf(item: NewsItem): string[] {
+  const account = parseAcct((item.postUrl ?? "").replace(/\/(?:statuses\/)?[^/@]+\/?$/, ""));
+  return [item.outletDomain.toLowerCase(), ...(account ? [acctKey(account)] : [])];
+}
+
+/** Age of the newest member; an unreadable date counts as old. */
+function ageOf(members: readonly NewsItem[], now: number): number {
+  const ages = members.map((m) => {
+    const t = Date.parse(m.sourcePostCreatedAt);
+    return Number.isNaN(t) ? getConfig().cache.maxItemAgeMs : Math.max(0, now - t);
+  });
+  return Math.min(...ages);
+}
+
+function decay(age: number, tau: number): number {
+  return Math.exp(-age / tau);
+}
+
+/** A story with everything the selection looks at, worked out once. */
+interface Candidate {
+  story: Story;
+  lead: NewsItem;
+  members: NewsItem[];
+  outlet: string;
+  section: SectionId | null;
+  /** Opinion, satire or behind a paywall: never in the top block. */
+  flagged: boolean;
+  age: number;
+  importance: number;
+  /** Personalised rank below the top block: the wall score (with the interest boost), decayed. */
+  interest: number;
+}
+
+const byImportance = (a: Candidate, b: Candidate): number => b.importance - a.importance || tie(a, b);
+const byInterest = (a: Candidate, b: Candidate): number => b.interest - a.interest || tie(a, b);
+/** Newer first, then by address: no two stories are ever equal. */
+const tie = (a: Candidate, b: Candidate): number => a.age - b.age || byText(a.story.leadUrl, b.story.leadUrl);
+const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+// ---- composition --------------------------------------------------------------
+
+/** What a composition saw — for the debug channel and `scripts/dev/edition-stats.mjs`. */
+export interface CompositionReport {
+  pool: number;
+  expired: number;
+  /** Blocked, dismissed or hidden by the user's interests. */
+  excluded: number;
+  /** Stories dropped because one of their articles was read. */
+  read: number;
+  candidates: number;
+  /** Candidates per section; `none` for those without one. */
+  sections: Record<string, number>;
+  /** Candidates that could have led the page. */
+  leadEligible: number;
+  /** Candidates that are nowhere on the page, not even behind "More". */
+  unplaced: number;
+}
+
+/** Compose a new edition from the pool. `previous` is the one it replaces, if any. */
+export function compose(
+  pool: readonly NewsItem[],
+  previous: Edition | null,
+  ctx: EditionContext,
+): Edition {
+  const { edition, report } = composeWithReport(pool, previous, ctx);
+  debug.sample("edition", {
+    id: edition.id,
+    daypart: edition.daypart,
+    lead: edition.lead,
+    blocks: edition.blocks.map((b) => ({ key: b.key, stories: b.stories.length, overflow: b.overflow.length })),
+    relaxed: edition.relaxed,
+    ...report,
+  });
+  return edition;
+}
+
+/** `compose` plus what it saw on the way (and without the debug sample). */
+export function composeWithReport(
+  pool: readonly NewsItem[],
+  previous: Edition | null,
+  ctx: EditionContext,
+): { edition: Edition; report: CompositionReport } {
+  const { candidates, known, counts } = prepare(pool, ctx);
+  const top = pickBriefing(candidates, previous, ctx);
+  const page = layoutBelow(candidates, top.picks, ctx);
+
+  const blocks: EditionBlock[] = [];
+  const add = (kind: BlockKind, row: Row, section?: SectionId): void => {
+    if (row.visible.length === 0) return;
+    blocks.push({
+      kind,
+      key: section ? `section:${section}` : kind,
+      ...(section ? { section } : {}),
+      stories: row.visible.map((c) => c.story),
+      overflow: row.overflow.map((c) => c.story),
+    });
+  };
+  const { afterSection } = getConfig().ui.edition.videos;
+  add("briefing", { visible: top.picks, overflow: [] });
+  for (const { id, row } of page.sections.slice(0, afterSection)) add("section", row, id);
+  add("videos", page.videos);
+  for (const { id, row } of page.sections.slice(afterSection)) add("section", row, id);
+  add("more", page.more);
+
+  const placed = blocks.reduce((n, b) => n + b.stories.length + b.overflow.length, 0);
+  const layout = blocks.map((b) => [b.key, ...b.stories.map((s) => s.leadUrl), ...b.overflow.map((s) => s.leadUrl)]);
+  return {
+    edition: {
+      id: `${ctx.now.toString(36)}-${hash(JSON.stringify(layout))}`,
+      composedAt: ctx.now,
+      daypart: daypartOf(ctx.now),
+      lead: top.lead?.story.leadUrl ?? null,
+      blocks,
+      relaxed: [...top.relaxed, ...page.relaxed],
+      known,
+    },
+    report: {
+      ...counts,
+      candidates: candidates.length,
+      sections: tally(candidates, (c) => c.section ?? "none"),
+      leadEligible: top.leadEligible,
+      unplaced: candidates.length - placed,
+    },
+  };
+}
+
+/** The pool as unread, showable stories in a fixed order. */
+function prepare(
+  pool: readonly NewsItem[],
+  ctx: EditionContext,
+): {
+  candidates: Candidate[];
+  known: string[];
+  counts: Pick<CompositionReport, "pool" | "expired" | "excluded" | "read">;
+} {
+  const { section } = getConfig().ui.edition;
+  const byUrl = new Map<string, NewsItem>();
+  const ordered = [...pool].sort(
+    (a, b) =>
+      byText(a.canonicalUrl, b.canonicalUrl) ||
+      byText(a.sourcePostCreatedAt, b.sourcePostCreatedAt) ||
+      byText(a.postUrl ?? "", b.postUrl ?? ""),
+  );
+  for (const item of ordered) if (!byUrl.has(item.canonicalUrl)) byUrl.set(item.canonicalUrl, item);
+  const alive = [...byUrl.values()].filter((i) => !isItemExpired(i, ctx.now));
+  const shown = alive.filter((i) => !isHidden(i) && !ctx.excluded?.(i));
+
+  // Read items take part in the clustering: another outlet's report on an event
+  // the user has read about is read news too.
+  const stories = groupStories(shown, ctx.cluster);
+  const unread = stories.filter(({ members }) => !members.some((m) => m.read));
+  const candidates = unread.map(({ story, members }): Candidate => {
+    const lead = members[0]!;
+    const age = ageOf(members, ctx.now);
+    return {
+      story,
+      lead,
+      members,
+      outlet: lead.outletDomain,
+      section: firstOf(members, (m) => (ctx.sectionOf ? ctx.sectionOf(m) : m.section)),
+      flagged: isFlagged(ctx.flagsOf ? ctx.flagsOf(lead) : (lead as { flags?: StoryFlags }).flags),
+      age,
+      importance: importance(members, ctx),
+      interest: Math.max(...members.map((m) => m.score)) * decay(age, section.recencyTauMs),
+    };
+  });
+  return {
+    candidates,
+    known: alive.map((i) => hash(i.canonicalUrl)),
+    counts: {
+      pool: byUrl.size,
+      expired: byUrl.size - alive.length,
+      excluded: alive.length - shown.length,
+      read: stories.length - unread.length,
+    },
+  };
+}
+
+/** Run the clusterer and make its answer safe: every item in exactly one story. */
+function groupStories(
+  items: readonly NewsItem[],
+  cluster: Clusterer = () => [],
+): { story: Story; members: NewsItem[] }[] {
+  const left = new Map(items.map((i) => [i.canonicalUrl, i]));
+  const take = (url: string): NewsItem[] => {
+    const item = left.get(url);
+    left.delete(url);
+    return item ? [item] : [];
+  };
+  const groups = cluster(items)
+    .map((s) => [s.leadUrl, ...s.memberUrls].flatMap(take))
+    .filter((members) => members.length > 0);
+  for (const url of [...left.keys()]) groups.push(take(url));
+  return groups.map((members) => ({
+    story: { leadUrl: members[0]!.canonicalUrl, memberUrls: members.slice(1).map((m) => m.canonicalUrl) },
+    members,
+  }));
+}
+
+function isFlagged(f: StoryFlags | undefined): boolean {
+  return Boolean(f?.opinion || f?.satire || f?.paywalled);
+}
+
+/** The best story that may lead the page (see `ui.edition.lead`), and how many could. */
+function pickLead(candidates: readonly Candidate[], ctx: EditionContext): { lead: Candidate | null; eligible: number } {
+  const { lead: knobs } = getConfig().ui.edition;
+  const formats = knobs.formatPatterns.map((p) => new RegExp(p, "iu"));
+  const eligible = candidates
+    .filter(
+      (c) =>
+        !c.flagged &&
+        c.section !== null &&
+        knobs.eligibleSections.includes(c.section) &&
+        Boolean(c.lead.imageUrl || c.lead.video?.poster) &&
+        ageOf([c.lead], ctx.now) <= knobs.maxAgeMs &&
+        !formats.some((f) => f.test(c.lead.title)),
+    )
+    .sort(byImportance);
+  const best = eligible[0] ?? null;
+  const covered = eligible.find(
+    (c) =>
+      new Set(c.members.map((m) => m.outletDomain)).size >= knobs.clusterMinOutlets &&
+      c.importance >= best!.importance - knobs.clusterPreferMargin,
+  );
+  return { lead: covered ?? best, eligible: eligible.length };
+}
+
+/**
+ * The top block: the lead, up to `carryOverMax` unread stories of the previous
+ * one that still matter, then greedily the most important story less a penalty
+ * for repeating an outlet or section (maximal marginal relevance), within hard
+ * caps. A pool that can't fill `minSize` that way relaxes them one by one, in a
+ * fixed order; between `minSize` and `size` the block just stays shorter.
+ */
+function pickBriefing(
+  all: readonly Candidate[],
+  previous: Edition | null,
+  ctx: EditionContext,
+): { lead: Candidate | null; leadEligible: number; picks: Candidate[]; relaxed: Relaxation[] } {
+  const { briefing: knobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
+  const candidates = all.filter((c) => !c.flagged).sort(byImportance);
+  const { lead, eligible } = pickLead(candidates, ctx);
+
+  const before = new Map(
+    (previous?.blocks.find((b) => b.kind === "briefing")?.stories ?? []).flatMap((s) =>
+      [s.leadUrl, ...s.memberUrls].map((url) => [url, s.carriedFrom ?? previous!.composedAt] as const),
+    ),
+  );
+  const carriedFrom = (c: Candidate): number | undefined =>
+    firstOf(c.members, (m) => before.get(m.canonicalUrl)) ?? undefined;
+
+  const picks: Candidate[] = [];
+  const count = (test: (c: Candidate) => boolean): number => picks.filter(test).length;
+  const sameOutlet = (c: Candidate): number => count((p) => p.outlet === c.outlet);
+  const sameSection = (c: Candidate): number =>
+    c.section === null ? 0 : count((p) => p.section === c.section);
+  const penalised = (c: Candidate): number =>
+    c.importance - knobs.outletPenalty * sameOutlet(c) - knobs.sectionPenalty * sameSection(c);
+  const repeats = (c: Candidate): boolean =>
+    picks.some(
+      (p) => p === c || (ctx.sameStory !== undefined && p.members.some((a) => c.members.some((b) => ctx.sameStory!(a, b)))),
+    );
+
+  const caps = { outlet: knobs.perOutletMax, section: knobs.perSectionMax, carried: carryOverMax };
+  const allowed = (c: Candidate): boolean =>
+    sameOutlet(c) < caps.outlet &&
+    sameSection(c) < caps.section &&
+    (carriedFrom(c) === undefined || count((p) => carriedFrom(p) !== undefined) < caps.carried) &&
+    !repeats(c);
+  const best = (pool: readonly Candidate[]): Candidate | undefined => {
+    let found: Candidate | undefined;
+    // `pool` is in importance order, so the first of equals wins.
+    for (const c of pool) if (!found || penalised(c) > penalised(found)) found = c;
+    return found;
+  };
+  const fill = (size: number): void => {
+    while (picks.length < size) {
+      const open = candidates.filter(allowed);
+      // Cover the wanted number of sections first; a story is the best of its
+      // section either way, so this only rules out never getting there.
+      const covered = new Set(picks.map((p) => p.section).filter((s) => s !== null));
+      const other = open.filter((c) => c.section !== null && !covered.has(c.section));
+      const next = best(covered.size < knobs.minDistinctSections && other.length > 0 ? other : open);
+      if (!next) return;
+      picks.push(next);
+    }
+  };
+
+  if (lead) picks.push(lead);
+  for (const c of candidates.slice(0, carryOverRankFactor * knobs.size)) {
+    if (picks.length < knobs.size && carriedFrom(c) !== undefined && allowed(c)) picks.push(c);
+  }
+  fill(knobs.size);
+  for (const cap of ["carried", "section", "outlet"] as const) {
+    while (picks.length < knobs.minSize && caps[cap] < candidates.length) {
+      caps[cap] += 1;
+      fill(knobs.minSize);
+    }
+  }
+
+  // Page order: the lead, then by the same rule within the chosen stories.
+  const chosen = picks.splice(0).sort(byImportance);
+  if (lead) picks.push(lead);
+  while (picks.length < chosen.length) picks.push(best(chosen.filter((c) => !picks.includes(c)))!);
+
+  const relaxed: Relaxation[] = [];
+  const report = (cap: Relaxation["cap"], limit: number, actual: number): void => {
+    relaxed.push({ cap, limit, actual });
+  };
+  const outletMost = most(picks, (c) => c.outlet);
+  const sectionMost = most(picks, (c) => c.section);
+  const carried = count((p) => carriedFrom(p) !== undefined);
+  const distinct = new Set(picks.map((p) => p.section).filter((s) => s !== null)).size;
+  if (outletMost > knobs.perOutletMax) report("briefing.perOutletMax", knobs.perOutletMax, outletMost);
+  if (sectionMost > knobs.perSectionMax) report("briefing.perSectionMax", knobs.perSectionMax, sectionMost);
+  if (carried > carryOverMax) report("carryOverMax", carryOverMax, carried);
+  if (picks.length > 0 && distinct < knobs.minDistinctSections) {
+    report("briefing.minDistinctSections", knobs.minDistinctSections, distinct);
+  }
+
+  const marked = picks.map((c) => {
+    const from = carriedFrom(c);
+    return from === undefined ? c : { ...c, story: { ...c.story, carriedFrom: from } };
+  });
+  return { lead, leadEligible: eligible, picks: marked, relaxed };
+}
+
+interface Row {
+  visible: Candidate[];
+  overflow: Candidate[];
+}
+
+interface Below {
+  sections: { id: SectionId; row: Row }[];
+  videos: Row;
+  more: Row;
+  visible: number;
+  /** Most visible stories of one outlet, top block included. */
+  outletMost: number;
+}
+
+/**
+ * Everything under the top block. The page-wide outlet cap is a budget of
+ * visible stories per outlet: its share of a full page (or of the stories there
+ * are). If the page comes out shorter than that and one outlet exceeds its
+ * share, the budget shrinks — as long as other outlets make up for it.
+ */
+function layoutBelow(
+  all: readonly Candidate[],
+  top: readonly Candidate[],
+  ctx: EditionContext,
+): Pick<Below, "sections" | "videos" | "more"> & { relaxed: Relaxation[] } {
+  const { briefing, section, videos, more, outletShareMax, outletMinStories } = getConfig().ui.edition;
+  const inTop = new Set(top.map((c) => c.story.leadUrl));
+  const rest = all.filter((c) => !inTop.has(c.story.leadUrl)).sort(byInterest);
+  const outlets = new Set(all.map((c) => c.outlet)).size;
+  const share = Math.max(outletShareMax, 1 / Math.max(1, outlets));
+  const fullPage = briefing.size + section.max * section.rowSize + videos.size + more.size;
+
+  let budget = Math.max(outletMinStories, Math.floor(share * Math.min(fullPage, all.length)));
+  let page = layout(rest, top, budget, ctx);
+  while (page.outletMost > share * page.visible && budget > outletMinStories) {
+    budget -= 1;
+    const tighter = layout(rest, top, budget, ctx);
+    if (tighter.visible < page.visible) break;
+    page = tighter;
+  }
+
+  const relaxed: Relaxation[] = [];
+  if (page.outletMost > outletShareMax * page.visible) {
+    relaxed.push({ cap: "outletShareMax", limit: outletShareMax, actual: page.outletMost / page.visible });
+  }
+  const rowMost = Math.max(0, ...page.sections.map((s) => most(s.row.visible, (c) => c.outlet)));
+  if (rowMost > section.perOutletMax) {
+    relaxed.push({ cap: "section.perOutletMax", limit: section.perOutletMax, actual: rowMost });
+  }
+  const videoMost = most(page.videos.visible, (c) => c.outlet);
+  if (videoMost > videos.perOutletMax) {
+    relaxed.push({ cap: "videos.perOutletMax", limit: videos.perOutletMax, actual: videoMost });
+  }
+  return { sections: page.sections, videos: page.videos, more: page.more, relaxed };
+}
+
+/**
+ * One pass over the rest of the page with a fixed outlet budget. Each story is
+ * claimed once, in this order: top block, videos, sections, more. So a video
+ * may be in the top block, and is then not repeated among the videos; and one
+ * that doesn't fit the videos block is an ordinary story of its section.
+ */
+function layout(
+  rest: readonly Candidate[],
+  top: readonly Candidate[],
+  budget: number,
+  ctx: EditionContext,
+): Below {
+  const { section: S, videos: V, more: M } = getConfig().ui.edition;
+  const shownPer = new Map<string, number>();
+  let visible = 0;
+  const show = (c: Candidate): void => {
+    shownPer.set(c.outlet, (shownPer.get(c.outlet) ?? 0) + 1);
+    visible += 1;
+  };
+  top.forEach(show);
+  const taken = new Set<Candidate>();
+  const claim = (row: Row): Row => {
+    row.visible.forEach(show);
+    [...row.visible, ...row.overflow].forEach((c) => taken.add(c));
+    return row;
+  };
+
+  /** The first `size` stories within the budget, at most `perOutlet` of one unless the row stays short. */
+  const pickRow = (ranked: readonly Candidate[], size: number, perOutlet: number): Candidate[] => {
+    const row = new Set<Candidate>();
+    for (const limit of [perOutlet, Infinity]) {
+      for (const c of ranked) {
+        if (row.size >= size) break;
+        const inRow = [...row].filter((r) => r.outlet === c.outlet).length;
+        const onPage = (shownPer.get(c.outlet) ?? 0) + inRow;
+        if (!row.has(c) && inRow < limit && onPage < budget) row.add(c);
+      }
+    }
+    return ranked.filter((c) => row.has(c));
+  };
+  const rowOf = (
+    ranked: readonly Candidate[],
+    k: { size: number; expandSize: number; maxExpansions: number },
+    perOutlet: number,
+  ): Row => {
+    const row = pickRow(ranked, k.size, perOutlet);
+    const behind = ranked.filter((c) => !row.includes(c)).slice(0, k.expandSize * k.maxExpansions);
+    return { visible: row, overflow: behind };
+  };
+
+  // Videos to watch come before articles that happen to embed a clip.
+  const playable = rest.filter((c) => c.lead.video && !c.lead.video.loop);
+  const ranked = [
+    ...playable.filter((c) => c.lead.kind === "video"),
+    ...playable.filter((c) => c.lead.kind !== "video"),
+  ];
+  let videos: Row = { visible: [], overflow: [] };
+  if (ranked.length >= V.minStories) {
+    const row = rowOf(ranked, V, V.perOutletMax);
+    if (row.visible.length >= V.minStories) videos = claim(row);
+  }
+
+  const groups = new Map<SectionId, Candidate[]>();
+  for (const c of rest) {
+    if (c.section === null || taken.has(c)) continue;
+    const group = groups.get(c.section);
+    if (group) group.push(c);
+    else groups.set(c.section, [c]);
+  }
+  const place = (id: SectionId): number => (S.order.includes(id) ? S.order.indexOf(id) : S.order.length);
+  const affinity = (id: SectionId): number => ctx.affinityOf?.(id) ?? 0;
+  const order = [...groups.keys()]
+    .filter((id) => groups.get(id)!.length >= S.minStories)
+    .sort((a, b) => place(a) - place(b) || affinity(b) - affinity(a) || byText(a, b));
+  const sections: Below["sections"] = [];
+  for (const id of order) {
+    if (sections.length >= S.max) break;
+    const row = rowOf(groups.get(id)!, { ...S, size: S.rowSize }, S.perOutletMax);
+    // No headed near-empty row: what the outlet budget thins out joins the last block.
+    if (row.visible.length < Math.min(S.minStories, S.rowSize)) continue;
+    sections.push({ id, row: claim(row) });
+  }
+
+  // Homeless stories first; what a shown section had no room for only fills up.
+  const shownIds = new Set(sections.map((s) => s.id));
+  const left = rest.filter((c) => !taken.has(c));
+  const homed = (c: Candidate): boolean => c.section !== null && shownIds.has(c.section);
+  const tail = [...left.filter((c) => !homed(c)), ...left.filter(homed)];
+  let more = rowOf(tail, M, Infinity);
+  if (more.visible.length === 0) {
+    // Every outlet left is at its budget: one row, rather than a button without a block.
+    more = { visible: tail.slice(0, S.rowSize), overflow: tail.slice(S.rowSize).slice(0, M.expandSize * M.maxExpansions) };
+  }
+  claim(more);
+  return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()) };
+}
+
+// ---- small helpers --------------------------------------------------------------
+
+/** The first non-empty answer `of` gives for an item, or null. */
+function firstOf<T>(items: readonly NewsItem[], of: (item: NewsItem) => T | null | undefined): T | null {
+  for (const item of items) {
+    const value = of(item);
+    if (value !== null && value !== undefined) return value;
+  }
+  return null;
+}
+
+/** How many candidates share the most common key (null keys don't count). */
+function most(candidates: readonly Candidate[], key: (c: Candidate) => string | null): number {
+  const counts = tally(candidates.filter((c) => key(c) !== null), (c) => key(c)!);
+  return Math.max(0, ...Object.values(counts));
+}
+
+function tally(candidates: readonly Candidate[], key: (c: Candidate) => string): Record<string, number> {
+  const counts = new Map<string, number>();
+  for (const c of candidates) counts.set(key(c), (counts.get(key(c)) ?? 0) + 1);
+  return Object.fromEntries([...counts].sort((a, b) => byText(a[0], b[0])));
+}
+
+function ascending(hours: readonly number[]): number[] {
+  return [...hours].sort((a, b) => a - b);
+}
+
+/** FNV-1a, 32 bits, in base 36 — short enough to remember a whole pool's addresses. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
