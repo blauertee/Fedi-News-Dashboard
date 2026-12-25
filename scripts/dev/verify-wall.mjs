@@ -200,6 +200,9 @@ const scenarios = {
         check(`[${width}] warm start shows ui.tile.maxVisible (20) tiles`, (await s.ev(Q.tiles)) === 20);
         check(`[${width}] footer offers "Show more"`, (await s.ev(Q.footer)) === "showMore");
         check(`[${width}] status reads "Updated just now"`, (await s.ev(Q.status)) === "Updated just now");
+        check(`[${width}] headlines are links, for keyboard and new-tab clicks`, (await s.ev("document.querySelectorAll('.tile .tile__link[href^=\"https://news.example/\"]').length")) === 20);
+        await s.ev("window.open = (url) => { window.__opened = [...(window.__opened ?? []), url]; }; document.querySelector('.tile__link').click()");
+        check(`[${width}] …a plain click opens the story once, through the opener`, JSON.stringify(await s.ev("window.__opened")) === '["https://news.example/a0"]');
         await s.shot("top");
         await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
         const auto = await until(s.ev, Q.tiles, (n) => n > 20, 4000);

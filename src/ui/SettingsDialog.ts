@@ -235,7 +235,11 @@ export class SettingsDialog {
 
   private onChange(selector: string, handler: (value: number) => void): void {
     const input = this.dialog.querySelector<HTMLInputElement>(selector);
-    input?.addEventListener("change", () => handler(Number(input.value) || 0));
+    input?.addEventListener("change", () => {
+      // An emptied field isn't "0" (that would turn refreshing off): the setting
+      // stays, and the dialog shows it again next time.
+      if (input.value.trim() !== "") handler(Number(input.value) || 0);
+    });
   }
 }
 
