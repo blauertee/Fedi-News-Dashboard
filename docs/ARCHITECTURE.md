@@ -97,6 +97,7 @@ src/                        TypeScript only — compiled to native ES modules
     types.ts                OutletCandidate / DiscoveredOutlet + the CandidateProvider interface
     WikidataClient.ts       Provider: SPARQL -> outlets with a Mastodon address (P4033), per language
     DirectoryProvider.ts    Provider: profile directories of publisher-run servers (ard.social, …)
+    remoteJson.ts           Anonymous GET to a host named by others' data: public hosts only, size-capped
     ProfileLookup.ts        Anonymous lookup on each account's home server (+ WebFinger), cached
     SourceDiscovery.ts      Providers -> merge by address -> profiles; streams outlets (async generator)
     FollowService.ts        Resolve on the user's server, follow/unfollow, then add to list; who's followed

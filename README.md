@@ -178,60 +178,94 @@ clicks, with no hand-maintained list in the code.
    run in parallel, one failing doesn't sink the other):
    - **Wikidata** ([`WikidataClient`](src/discovery/WikidataClient.ts)): many news
      organisations' items carry a **Mastodon address** (P4033) — community-maintained,
-     with references. One SPARQL query per language returns every item that has an
-     address, is of a news-media class (P31 in `discovery.wikidata.classes`) and is in
+     so also open to mistakes and vandalism (see *Impostors* below). One SPARQL query
+     per language returns every item that has an address, is of a news-media class
+     (P31 in `discovery.wikidata.classes`) or works in investigative journalism (P101;
+     ProPublica and Correctiv are only classed as "nonprofit organization") and is in
      that language (P407) or — stating none, as broadcasters often don't — from one
-     of its countries (P17), with label, description, website (P856), logo (P154) and
-     its sitelink count. The query starts from the ~11k items with an address
+     of its countries (P17), with label, description, website (P856), logo (P154),
+     its sitelink count, and whether it is **satire** (class or genre in
+     `satireClasses`). Academic journals are left out, and so are outlets published in
+     several languages whose country isn't one of this language's (Le Monde states
+     English for its English edition; its account posts in French). The query starts from the ~11k items with an address
      (`hint:optimizer "None"`); starting from "everything in Germany" times out.
    - **Publisher-run servers** ([`DirectoryProvider`](src/discovery/DirectoryProvider.ts)):
      ARD's `ard.social`, ZDF's `zdf.social`, heise's `social.heise.de`
      (`discovery.publisherInstances`) — every local account there is the
-     publisher's own, so the server's public profile directory
-     (`/api/v1/directory?local=true`) is a list of official accounts. This is how
+     publisher's or its staff's, so the server's public profile directory
+     (`/api/v1/directory?local=true`) is a list of official accounts. Mastodon has no
+     field that tells an editorial desk's account from an editor's own, so where both
+     live on one server (`staffAccounts`: heise) an account is listed as an **outlet**
+     only if Wikidata has it on something other than a person, or it is marked as
+     automated. People (Wikidata: human) and accounts nothing identifies form a
+     separate group, *"Journalists"*, below the outlets. This is how
      **tagesschau** is found: its address sits on a Wikidata item with no language or
      country. Which servers count is a fact about who runs them, not a ranking.
 3. **Each account is checked on its own server** ([`ProfileLookup`](src/discovery/ProfileLookup.ts)):
    an anonymous `GET /api/v1/accounts/lookup` on the account's home server gives
    followers, the last post day, moved/suspended flags and the profile links the
-   server **verified** (Mastodon's own rel="me" check — shown as *"Website confirmed"*
-   when one points at the outlet's Wikidata website). WebFinger finds the real
+   server **verified** (Mastodon's own rel="me" check). WebFinger finds the real
    server when the address's domain only delegates. Asking the home servers (spread
    over many hosts, through the scrape pool) instead of the user's server keeps
    Discover from spending the user's API rate limit (300 requests / 5 min) on a list
-   of hundreds. Suspended accounts are dropped; **moved** ones show where they went
+   of hundreds. At most `discovery.profiles.concurrency` (8) run at once — below the
+   scrape pool's size, so the wall's own page fetches still get through — and closing
+   the panel ends them. Only public host names are contacted (no IP addresses, no
+   `.local` & co.), answers are read up to a size limit, and everything in them is
+   shown as plain text. Suspended accounts are dropped, moved ones too if their new
+   address is listed; other **moved** ones show where they went
    (Follow follows the new address); no post for `discovery.inactiveAfterDays` (90)
    marks one **inactive** (dimmed, left out of "Follow all"). Results **stream** into
    the panel as they arrive (an async generator; status *"Checking the accounts… 40
    of 153"*).
-4. **Order: most followers first**, then notability (Wikidata sitelinks), then name.
-   No outlet is ranked by hand; the panel names its sources (*"Sources from
+4. **Order: most followers first**, then notability (Wikidata sitelinks), then name;
+   satire carries a *"Satire"* label and comes after the rest. No outlet is ranked by hand; the panel names its sources (*"Sources from
    Wikidata, the free knowledge base, and from servers run by the publishers
    themselves"*, with a link). An outlet that's missing needs a better Wikidata item
    (a Mastodon address and a news class) — or the *"Follow any account"* field, which
    takes any address or profile URL.
-5. **Follow / Unfollow, one click, optimistic** ([`FollowService`](src/discovery/FollowService.ts)):
+5. **Follow in one click; unfollowing asks first** ([`FollowService`](src/discovery/FollowService.ts)):
    the address is resolved on the user's server (`/api/v2/search?resolve=true`,
-   falling back to `/api/v1/accounts/lookup`; cached), then
-   `POST /api/v1/accounts/:id/follow`. Whom the user already follows is read once per
+   falling back to `/api/v1/accounts/lookup`; cached) — only an answer with that very
+   address or profile page counts — then `POST /api/v1/accounts/:id/follow`. The button
+   shows what the server answered, never a guess; if the answer got lost, the server
+   is asked where things stand (`/api/v1/accounts/relationships`). Rows don't re-sort
+   while the list is in use, and a click on a row that just moved, or the second half
+   of a double-click, does nothing. Whom the user already follows is read once per
    panel (`/api/v1/accounts/:id/following`, at most `discovery.following.maxPages`
-   pages), so those rows say *"Following"* without a request each. **"Follow all
-   shown (N)"** follows the filtered, not yet followed, active rows — at most
-   `discovery.follow.maxBatch` (20) per click, after an inline confirmation, one after
-   another with progress; a 429 stops it and says when it can continue.
+   pages), so those rows say *"Following"* without a request each. **"Follow N
+   sources at once"** takes the first filtered outlets that aren't followed yet, were
+   checked and are active — no satire, no people, no suspiciously new account — at
+   most `discovery.follow.maxBatch` (20) per click. It names them, and exactly those
+   are followed after a confirmation, one after another with progress and a *Stop*
+   button (closing the panel stops it too). A 429 ends it and says when it can
+   continue; so do several failures in a row. The summary says how many worked.
 6. **Lists: follow first, then add.** In list mode the followed account is also added
    to the wall's list (`POST /api/v1/lists/:id/accounts` — Mastodon only lists
    accounts you follow, so the order matters; a locked account's pending request
-   isn't listed). Otherwise the panel offers to put new sources in their own list
-   (*"News"*, created once), which Settings can then show alone.
-7. **The wall fills at once** ([`SourceSeeder`](src/app/SourceSeeder.ts)): following
-   doesn't bring an account's earlier posts into the home timeline, and the refresh
-   only asks for statuses newer than its cursor. So when the panel closes (or a
+   isn't listed); if only that step fails, the row says so. Otherwise the panel offers to put new sources in their own list
+   (*"News"*, created once; a list of that title is reused), which Settings can then show alone.
+7. **The wall fills at once** ([`SourceSeeder`](src/app/SourceSeeder.ts)): a followed
+   account's earlier posts land in the home timeline at most behind the refresh's
+   cursor, and the refresh only asks for newer ones. So when the panel closes (or a
    "Follow all" ends) the newly followed accounts' recent posts
    (`/api/v1/accounts/:id/statuses`, no replies, at most `discovery.seed.maxAccounts`
    accounts and `discovery.seed.requestBudget` requests) run through the normal
    pipeline under the refresh lock and are appended to the wall (and posted to the
-   other tabs).
+   other tabs). What a rate limit left over is fetched the next time Discover closes.
+   A small server may hold none of an account's earlier posts until somebody there
+   follows it — then its next story is the first.
+
+**Impostors.** Anyone can edit Wikidata, so an entry of a well-known outlet can point
+at a stranger's account for a while (and a copied list lives up to a week in the
+cache). Nothing is followed without a click, the full address is always shown, and
+each row says what speaks for it: *"Own server: …"* (the address is on the outlet's
+own domain, or on a server the publisher runs — only its owner can create accounts
+there) or *"Website confirmed: …"* (the account's server reports the rel="me" check
+with the outlet's website; as honest as that server, and as right as the website in
+Wikidata, which is why the domain is part of the label). An account younger than
+`discovery.newAccountDays` (90) with neither gets a warning and stays out of the
+bulk follow. The absence of a mark means nothing: many real outlets have neither.
 
 **Permission.** Following needs the `write:follows` and `write:lists` scopes on top
 of `read`; new sign-ins ask for them. A session from before Discover has a read-only
@@ -239,33 +273,36 @@ token: the panel says so up front (*"One more step: allow following"*) and a Fol
 click points at the button, which signs in again on the same instance — the profile,
 settings and wall stay, and Discover reopens afterwards. The app is registered again
 because a server refuses scopes the registration didn't name (the cached
-registration now remembers its scopes). A 403 from a follow (a server granting less)
-shows the same prompt.
+registration now remembers its scopes). A 403 from a follow about scopes (a server
+granting less) shows the same prompt; one about the account (blocked, not allowed) is
+said in its row.
 
-**Cost.** Wikidata: one query per language and label language, ~1–20 s on the public
-endpoint (it is often busy; a 429 says when to retry), cached
-`discovery.wikidata.cacheTtlMs` (7 days). Publisher directories: one request per
+**Cost.** Wikidata: one query per language and label language, ~2–20 s on the public
+endpoint (it is often busy; after a 429 nothing is sent until the time it names, and
+an older list is used if there is one), plus a small one for whose accounts a staff
+server hosts, both cached `discovery.wikidata.cacheTtlMs` (7 days). Publisher directories: one request per
 server, cached a day. Profile lookups: one anonymous request per account to its home
 server (~150 for German, ~160 for English), cached a day (definite misses 6 h). The
 user's server: one request for the own account, a page or two of follows, then two
 per follow (resolve + follow, +1 for a list) and one per new account when seeding.
-Measured 2026-12-25: German 153 candidates, first row after ~2 s, all checked in ~8 s;
-English 160 candidates, all checked in ~18 s.
+Measured 2026-12-25: German 150 candidates, English 146; all checked 15–20 s after
+Wikidata's answer.
 
 **Why not a homepage `rel="me"` sweep (the original plan).** It would have meant
 fetching hundreds to thousands of outlet homepages (0.2–2 MB each, some refusing
 bots) to find links that are mostly not there. A spot check of 18 major German and
 English homepages found a `rel="me"` link on three (tagesschau, ZDF, ProPublica) —
-all already covered by Wikidata or a publisher directory; Zeit and the Guardian
+all covered by Wikidata or a publisher directory; Zeit and the Guardian
 answered 403. The account's own server already performs that verification and
 reports it (`verified_at` on profile fields), which Discover shows. So the sweep was
 dropped; outlets missing from Wikidata are best fixed there, where every user gains.
 
 > Coverage: high for German public broadcasters and independent / tech media
 > (tagesschau, ZDF, NDR, BR, Deutsche Welle, FAZ, taz, heise, Der Standard,
-> netzpolitik.org), lower for large commercial outlets, many of which aren't on the
+> netzpolitik.org) and investigative newsrooms (ProPublica, Correctiv), lower for
+> large commercial outlets, many of which aren't on the
 > fediverse (Spiegel, Zeit, Süddeutsche, the Guardian have no address on Wikidata;
-> the BBC's own server is gone). About a third of the English addresses haven't
+> the BBC's channels stopped posting on their own server). About a third of the English addresses haven't
 > posted in 90 days — which is what the "inactive" flag is for.
 
 ---

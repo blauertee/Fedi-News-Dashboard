@@ -77,13 +77,16 @@ opened (by you, or once right after signing in when your page is still empty).
 - **Wikidata** (`query.wikidata.org`, run by the Wikimedia Foundation) is asked
   for news outlets with a Mastodon address in the **language you picked**. The
   query contains that language and nothing about you; Wikidata sees your IP
-  address and the app's name. The answer is kept on the device for a week.
+  address and the app's name. A second, equally anonymous query asks which
+  accounts on heise's server belong to people. The answers are kept on the
+  device for a week.
 - **Servers run by publishers** (`ard.social`, `zdf.social`, `social.heise.de`)
   are asked for their public list of accounts.
 - **Each listed account's own Mastodon server** is asked for that account's
   public profile (followers, latest post). These requests carry no account
   information and no cookies; the servers see your IP address. Answers are kept
-  for a day.
+  for a day. The accounts' pictures are loaded from there as well (or an
+  outlet's logo from Wikimedia Commons), without saying which page asked. Closing Discover ends the requests.
 - An address you type into *"Follow any account"* is looked up the same way
   (on that account's server), and on your own server when you follow it.
 - Searching and filtering the list happens on your device.
