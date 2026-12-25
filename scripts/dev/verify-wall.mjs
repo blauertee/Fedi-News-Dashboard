@@ -13,7 +13,7 @@
  * 390px. Prints one line per check and exits non-zero if any failed.
  *
  * Scenarios: showMore, loadOlder, auth, server, rateLimit, coldError, hidden,
- * noNews, pill, autoApply, dismiss, startPage, logout, rebuild (default: all).
+ * noNews, pill, autoApply, dismiss, startPage, missingList, logout, rebuild (default: all).
  *
  * Locale-pinned: Chrome runs with --lang/--accept-lang en-US, so the app's
  * "Automatic" language is English and the checks read English text (some
@@ -519,6 +519,25 @@ const scenarios = {
       reportErrors(s);
     } finally {
       s.close();
+    }
+  },
+
+  async missingList() {
+    // The list the feed shows was deleted on the server: back to the home timeline.
+    const timeline = Array.from({ length: 12 }, (_, k) => rawStatus(400 + k, 5 + k));
+    for (const count of [24, 0]) {
+      const fake = instanceRoute({ timeline });
+      const seed = seedScript({ count, due: true }).replace('return "seeded"', 'await s.set("PROFILE", "feedSource", { kind: "list", listId: "99" }, 1); return "seeded"');
+      const s = await session("missingList", { seed, route: fake.route });
+      try {
+        const first = await until(s.ev, Q.firstTitle, (v) => v.startsWith("Older story"), 15000);
+        check(`[${count ? "refresh" : "first load"}] a deleted list falls back to everyone I follow`, first.startsWith("Older story"), first);
+        check("…and the setting follows", (await s.ev("window.__fedi.settings.feedSource.kind")) === "home");
+        check("…with no error left in the header", (await until(s.ev, Q.status, (v) => /Updated/.test(v), 5000)).includes("Updated"));
+        reportErrors(s);
+      } finally {
+        s.close();
+      }
     }
   },
 

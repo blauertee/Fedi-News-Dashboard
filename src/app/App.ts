@@ -405,10 +405,22 @@ export class App {
     } catch (err) {
       log.error("cold load failed", err);
       const error = toAppError(err);
+      if (this.isListGone(error)) {
+        await this.settings.resetFeedSource();
+        return this.coldLoad();
+      }
       this.status?.finish(error);
       this.renderColdError(error);
       return false;
     }
+  }
+
+  /**
+   * The Mastodon list the feed shows was deleted (its timeline is a 404). Nothing
+   * the user could retry: the feed goes back to everyone they follow.
+   */
+  private isListGone(error: AppError): boolean {
+    return error.kind === "notFound" && this.settings.feedSource.kind === "list";
   }
 
   /** The wall couldn't load at all: a friendly card with the action that helps. */
@@ -484,6 +496,10 @@ export class App {
     }
     if (event.outcome === "failed") {
       const error = toAppError(event.error);
+      if (this.isListGone(error)) {
+        void this.settings.resetFeedSource().then(() => this.rebuildWall());
+        return;
+      }
       // Offline explains itself (the status shows it); don't stack an error on it.
       status.finish(navigator.onLine === false ? null : error);
     } else {
