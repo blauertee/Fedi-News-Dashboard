@@ -26,6 +26,12 @@ Signing out deletes the token and the saved wall; you choose whether your
 interests and settings are kept on the device. Uninstalling the extension
 deletes everything.
 
+If you use **Settings → Save my settings to a file**, your interests, hidden
+websites, language and settings are written to a file in your downloads — on
+your device, where you put it; nothing is uploaded. The file never contains
+your sign-in, your server's address or the saved wall. Treat it as private: it
+shows what you like to read about.
+
 ## What leaves your device, and to whom
 
 ### 1. Your Mastodon server — the one you sign in to

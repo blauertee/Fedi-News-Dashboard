@@ -161,6 +161,13 @@ migration logic**: bumping a revision is how stale data is discarded.
   raw backend copy / `peek()` instead, never a revisioned `get`.
 - Don't write back-compat shims for old stored shapes (missing fields, renamed
   keys); bump the revision and let the old value be cleared.
+- **Every PROFILE key is registered** in `src/platform/storage/keys.ts` (key +
+  revision) and in the transfer table of `src/app/ProfileTransfer.ts` — as
+  portable (with a strict value check) or account-bound (never exported, kept on
+  import). Unregistered data is silently left out of the user's settings file;
+  `scripts/profile.test.mjs` fails when a new module touches PROFILE. A saved file
+  carries each entry's revision, so bumping one means files saved before the
+  bump skip that entry on import (the user is told) — no migration either.
 
 ## Cross-target note
 

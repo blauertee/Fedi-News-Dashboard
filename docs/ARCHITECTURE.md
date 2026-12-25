@@ -26,6 +26,9 @@ src/                        TypeScript only — compiled to native ES modules
     App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
+    LocaleStore.ts          The UI language choice (PROFILE)
+    ProfileTransfer.ts      profile.json: export the portable PROFILE keys, strictly validate + apply a file
+    version.ts              APP_VERSION (= package.json; written into profile files)
     FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
@@ -41,6 +44,8 @@ src/                        TypeScript only — compiled to native ES modules
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
       Opener.ts             New tab (web) vs Chrome Custom Tab (Android)
+    files/                  Handing the user a file / picking one (profile backup)
+      FileTransfer.ts       Blob + <a download> and <input type=file> (web); unsupported on Android
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
       FetchNetBackend.ts    Dev page + extension (plain fetch)
@@ -60,7 +65,7 @@ src/                        TypeScript only — compiled to native ES modules
       ExtensionBackend.ts   Extension: storage.local (SECRET) / IndexedDB (PROFILE + CACHE)
       AndroidBackend.ts     Android: Preferences (SECRET) / IndexedDB (PROFILE + CACHE)
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
-      keys.ts               Storage keys + revisions shared across layers
+      keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
     background.ts           SW/event page: toolbar button + first-install tab (alarms later)
   auth/
@@ -96,6 +101,7 @@ src/                        TypeScript only — compiled to native ES modules
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
     SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
+    ProfileTransferSection.ts  Settings block: save / load the profile file, confirmation dialog
     LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
     TileWall.ts             The grid; append-don't-insert; loading/empty states; in-place repaint
     Tile.ts                 One tile, upgrades in place
@@ -134,7 +140,8 @@ scripts/
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
-  dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks;
+  profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
+  dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-profile browser checks;
                             marionette.mjs + verify-firefox.mjs: the same for a real Firefox
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
@@ -261,6 +268,9 @@ The wall stays live after the first load:
 - **Rebuilds.** A feed-source or time-span change clears the wall cache (items,
   both cursors, timestamp) under the lock, posts `reset` (other tabs reload
   settings and re-seed once the lock frees) and cold-loads.
+- **Profile import.** Loading a saved profile file replaces PROFILE under the
+  same lock (account-bound keys kept), clears the wall cache, posts
+  `profileReplaced` and reloads; every other tab reloads on that message.
 - **Extension seam (kept open).** `FeedRefresher`, `StatsUpdater`, and
   `WallCacheStore` are **DOM-free** (and `StatsUpdater` picks its own priority set
   when no visible set is given), so a future extension background service worker
