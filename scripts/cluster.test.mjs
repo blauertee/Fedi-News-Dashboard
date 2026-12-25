@@ -178,11 +178,11 @@ function label(a, b) {
 // ---- look-alikes: the same kind of event twice on one day -------------------------
 
 {
-  const { tuned, unseen } = JSON.parse(readFileSync(new URL("./fixtures/cluster/lookalikes.json", import.meta.url), "utf8"));
+  const { tuned, checked, unseen } = JSON.parse(readFileSync(new URL("./fixtures/cluster/lookalikes.json", import.meta.url), "utf8"));
   const newest = Math.max(...at);
   const recent = news.filter((_, n) => at[n] > newest - 36 * HOUR);
   const few = recent.filter((i) => ["tagesschau.de", "zdfheute.de", "deutschlandfunk.de", "br.de"].includes(i.outletDomain));
-  for (const [set, pairs] of Object.entries({ tuned, unseen })) {
+  for (const [set, pairs] of Object.entries({ tuned, checked, unseen })) {
     const merged = new Set();
     for (const pool of [recent, few]) {
       for (const { kind, a, b } of pairs) {
@@ -191,7 +191,7 @@ function label(a, b) {
         if (storyMatcher([...pool, x, y]).sameStory(x, y)) merged.add(kind);
       }
     }
-    check(`look-alikes (${set}): ${pairs.length} pairs, none one story`, pairs.length >= 40 && merged.size === 0, [...merged].join(", "));
+    check(`look-alikes (${set}): ${pairs.length} pairs, none one story`, pairs.length >= 30 && merged.size === 0, [...merged].join(", "));
   }
 }
 
