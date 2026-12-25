@@ -32,6 +32,9 @@ function computeEnabled(): boolean {
   // Never on Android, whatever the URL/storage say: Capacitor serves from
   // https://localhost, which would otherwise look like the dev page.
   if (isNative()) return false;
+  // Nor in the extension or the standalone file, even with the switches below:
+  // those exist for a dev page served from another host.
+  if (!/^https?:$/.test(location.protocol)) return false;
   if (isDevPage()) return true;
   try {
     if (new URLSearchParams(location.search).get("debug") === "1") return true;
@@ -115,7 +118,7 @@ function attachLogTransport(): void {
 const TIERS: Tier[] = ["SECRET", "PROFILE", "CACHE"];
 
 function redact(key: string, value: unknown): unknown {
-  if (key === "accessToken") return "<redacted>";
+  if (key === "accessToken" || key === "pkceVerifier" || key === "oauthState") return "<redacted>";
   if (value && typeof value === "object" && "clientSecret" in (value as object)) {
     return { ...(value as Record<string, unknown>), clientSecret: "<redacted>" };
   }
