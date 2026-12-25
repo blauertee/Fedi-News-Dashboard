@@ -7,3 +7,29 @@
 
 /** The OAuth access token: written by `OAuthClient`, read by `NetFacade`. */
 export const ACCESS_TOKEN = { key: "accessToken", rev: 1 } as const;
+
+// ---- PROFILE tier -----------------------------------------------------------
+// Every PROFILE key lives here: its owning store reads/writes it, and the
+// profile export/import (`app/ProfileTransfer.ts`) needs the same key and the
+// revision this build expects, to export only current data and to refuse a
+// file entry written with another revision. A new PROFILE key must be added
+// here *and* to the transfer table in `ProfileTransfer.ts` (the profile test
+// fails otherwise).
+
+/** The topic tree with each topic's affinity + lock (`topics/TopicStore`).
+ *  Rev 3: `interest` is a signed −1..1 affinity (neutral 0), replacing the
+ *  0..1 scale — stale data resets to neutral rather than mis-reading as disliked. */
+export const TOPIC_TREE = { key: "topics:tree", rev: 3 } as const;
+/** Blocked outlet domains, a `string[]` (`app/BlockedOutletStore`). */
+export const BLOCKED_OUTLETS = { key: "blockedOutlets", rev: 1 } as const;
+/** User-edited `FeedKnobs` (`app/SettingsStore`). */
+export const FEED_KNOBS = { key: "feedKnobs", rev: 1 } as const;
+/** User-edited `ProgressiveKnobs` (`app/SettingsStore`). */
+export const PROGRESSIVE_KNOBS = { key: "progressiveKnobs", rev: 1 } as const;
+/** The feed source, home or a list id (`app/SettingsStore`). Account-bound:
+ *  a list id means nothing to another account, so it is never exported. */
+export const FEED_SOURCE = { key: "feedSource", rev: 1 } as const;
+/** The UI language choice, a `LocaleChoice` string (`app/LocaleStore`). */
+export const UI_LOCALE = { key: "uiLocale", rev: 1 } as const;
+/** The header's All / Articles / Videos choice, a `WallFilter` string (`app/WallFilterStore`). */
+export const WALL_FILTER = { key: "wallFilter", rev: 1 } as const;

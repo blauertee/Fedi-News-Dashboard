@@ -1,11 +1,11 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import { WALL_FILTER } from "../platform/storage/keys.js";
 import { asWallFilter, type WallFilter } from "../ui/wallLogic.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
-const KEY = "wallFilter";
-/** Bump when the stored shape (a `WallFilter` string) changes (see AGENTS.md). */
-const REVISION = 1;
+// Key + revision live in the shared registry (the profile export needs them too).
+const { key: KEY, rev: REVISION } = WALL_FILTER;
 
 const log = createLogger("wall-filter");
 

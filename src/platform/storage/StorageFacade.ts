@@ -1,18 +1,12 @@
 import type { StorageBackend, Tier } from "./StorageBackend.js";
 
-/** Versioned shape for `profile.json` export/import. */
-export interface ProfileExport {
-  version: number;
-  profile: Record<string, unknown>;
-}
-
 /** On-disk wrapper: every stored value carries the schema revision it was written with. */
-interface Versioned<T> {
+export interface Versioned<T> {
   rev: number;
   value: T;
 }
 
-function isVersioned(v: unknown): v is Versioned<unknown> {
+export function isVersioned(v: unknown): v is Versioned<unknown> {
   return (
     typeof v === "object" &&
     v !== null &&
@@ -71,20 +65,50 @@ export class StorageFacade {
   }
 
   /**
-   * Export the portable PROFILE tier. Secrets and cache are never exported. The
-   * raw revision wrappers are copied verbatim so revisions survive a round-trip;
-   * an imported value whose revision no longer matches is cleared on first read.
+   * The raw PROFILE entries for `keys` (revision wrappers intact), for the
+   * profile export. Generic iteration, so it reads the backend copy rather than
+   * a revisioned `get`; absent and unwrapped (legacy) entries are left out.
+   * Policy — which keys are portable, which revisions are current — belongs to
+   * the caller (`app/ProfileTransfer.ts`). Secrets and cache are never read.
    */
-  async exportProfile(): Promise<ProfileExport> {
-    const keys = await this.list("PROFILE");
-    const profile: Record<string, unknown> = {};
-    for (const key of keys) profile[key] = await this.backend.get("PROFILE", key);
-    return { version: 1, profile };
+  async exportProfile(keys: readonly string[]): Promise<Map<string, Versioned<unknown>>> {
+    const out = new Map<string, Versioned<unknown>>();
+    for (const key of keys) {
+      const raw = await this.backend.get("PROFILE", key);
+      if (isVersioned(raw)) out.set(key, { rev: raw.rev, value: raw.value });
+    }
+    return out;
   }
 
-  async importProfile(data: ProfileExport): Promise<void> {
-    for (const [key, value] of Object.entries(data.profile)) {
-      await this.backend.set("PROFILE", key, value);
+  /**
+   * Replace the PROFILE tier with `entries` (already validated by the caller):
+   * every existing PROFILE key except those in `keep` is deleted, then the
+   * entries are written with their revisions. If any step fails, the previous
+   * profile is put back as it was (best effort) and the error rethrown, so a
+   * failed import never leaves a half-replaced profile behind.
+   */
+  async importProfile(
+    entries: ReadonlyMap<string, Versioned<unknown>>,
+    keep: readonly string[] = [],
+  ): Promise<void> {
+    const existing = await this.list("PROFILE");
+    const before = new Map<string, unknown>();
+    for (const key of existing) before.set(key, await this.backend.get("PROFILE", key));
+    try {
+      for (const key of existing) {
+        if (!keep.includes(key)) await this.backend.delete("PROFILE", key);
+      }
+      for (const [key, entry] of entries) {
+        await this.backend.set("PROFILE", key, { rev: entry.rev, value: entry.value });
+      }
+    } catch (err) {
+      for (const key of await this.list("PROFILE").catch(() => [] as string[])) {
+        if (!before.has(key)) await this.backend.delete("PROFILE", key).catch(() => undefined);
+      }
+      for (const [key, raw] of before) {
+        await this.backend.set("PROFILE", key, raw).catch(() => undefined);
+      }
+      throw err;
     }
   }
 

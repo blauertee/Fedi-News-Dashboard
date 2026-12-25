@@ -3,16 +3,15 @@ import type { FeedSource } from "../mastodon/MastodonApi.js";
 import type { FeedKnobs, ProgressiveKnobs } from "../config/settings.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
+import { FEED_KNOBS, FEED_SOURCE, PROGRESSIVE_KNOBS } from "../platform/storage/keys.js";
 
 const log = createLogger("settings");
 
-const FEED_KEY = "feedKnobs";
-const PROGRESSIVE_KEY = "progressiveKnobs";
-const FEED_SOURCE_KEY = "feedSource";
-// Bump the matching revision when a knob/source shape changes (see AGENTS.md).
-const FEED_REV = 1;
-const PROGRESSIVE_REV = 1;
-const FEED_SOURCE_REV = 1;
+// Keys + revisions live in the shared registry (the profile export needs them
+// too); bump the matching revision there when a knob/source shape changes.
+const { key: FEED_KEY, rev: FEED_REV } = FEED_KNOBS;
+const { key: PROGRESSIVE_KEY, rev: PROGRESSIVE_REV } = PROGRESSIVE_KNOBS;
+const { key: FEED_SOURCE_KEY, rev: FEED_SOURCE_REV } = FEED_SOURCE;
 
 /**
  * Loads and persists user-editable settings in the portable PROFILE tier,

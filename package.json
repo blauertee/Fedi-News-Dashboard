@@ -12,7 +12,7 @@
     "dev": "npm run watch & npm run serve",
     "standalone": "node scripts/build-standalone.mjs",
     "extension": "node scripts/build-extension.mjs --target=chrome && node scripts/build-extension.mjs --target=firefox",
-    "test": "tsc && node scripts/scoring.test.mjs && node scripts/scoring.timeline.test.mjs && node scripts/scoring.usecase.test.mjs && node scripts/refresh.test.mjs && node scripts/wall.test.mjs && node scripts/lang.test.mjs && node scripts/video.test.mjs && node scripts/regression.test.mjs",
+    "test": "tsc && node scripts/scoring.test.mjs && node scripts/scoring.timeline.test.mjs && node scripts/scoring.usecase.test.mjs && node scripts/refresh.test.mjs && node scripts/wall.test.mjs && node scripts/lang.test.mjs && node scripts/video.test.mjs && node scripts/regression.test.mjs && node scripts/profile.test.mjs",
     "debug": "node scripts/debug.mjs"
   },
   "devDependencies": {

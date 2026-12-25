@@ -25,6 +25,8 @@ import {
   NativeEmbedSupport,
   PageEmbedSupport,
 } from "../platform/video/EmbedSupport.js";
+import type { FileTransfer } from "../platform/files/FileTransfer.js";
+import { BrowserFileTransfer, UnsupportedFileTransfer } from "../platform/files/FileTransfer.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -40,6 +42,8 @@ export interface Platform {
   hostAccess: HostAccess | null;
   /** What the video player's provider iframes can do here (Referer, Android). */
   embeds: EmbedSupport;
+  /** Saving a file for the user / picking one to load (profile backup). */
+  files: FileTransfer;
 }
 
 /**
@@ -69,6 +73,7 @@ export function bootstrapPlatform(): Platform {
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
     embeds: selectEmbedSupport(),
+    files: isNative() ? new UnsupportedFileTransfer() : new BrowserFileTransfer(),
   };
 }
 

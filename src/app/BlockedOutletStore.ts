@@ -1,9 +1,9 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { createLogger } from "../util/log.js";
+import { BLOCKED_OUTLETS } from "../platform/storage/keys.js";
 
-const KEY = "blockedOutlets";
-/** Bump when the stored shape (a string[] of domains) changes (see AGENTS.md). */
-const REVISION = 1;
+/** Key + revision live in the shared registry (`platform/storage/keys.ts`). */
+const { key: KEY, rev: REVISION } = BLOCKED_OUTLETS;
 
 const log = createLogger("blocked-outlets");
 

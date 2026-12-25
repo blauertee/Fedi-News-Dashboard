@@ -103,8 +103,11 @@ _Storage seam_
 
 **1E · Profile portability** — _needs 1A_
 
-- [ ] Versioned `profile.json` export/import (topic tree + per-topic interest + ranking & topic knobs); secrets & cache never exported
-- [ ] **Done when:** export → wipe → import restores interests and knobs unchanged.
+- [x] Versioned `profile.json` export/import (topic tree + per-topic affinity and locks, hidden websites, the user-edited knobs, language); secrets, cache and the account-bound feed source never exported. Ranking & topic knobs are config defaults, not per-user, so they aren't in the profile.
+- [x] Strict import: size cap, app id, envelope version, key whitelist, value checks, per-key revision (other revisions skipped and named, no migration); confirmation, then replace under the refresh lock, other tabs reload
+- [x] "Back up or move your settings" in Settings (dev page, standalone, extension)
+- [ ] Android: needs a file-saving plugin (Filesystem/Share) — the buttons are hidden there for now
+- [x] **Done when:** export → wipe → import restores interests and knobs unchanged (`scripts/profile.test.mjs`, `scripts/dev/verify-profile.mjs`).
 
 **1F · Source discovery & following** — _needs 1B; intentionally last in Phase 1_
 

@@ -383,7 +383,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, ranking & topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`, `GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …), later learned aggregates | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, the user-edited knobs (time span, first-paint share, re-sort and refresh intervals), the header's All / Articles / Videos choice, the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -393,15 +393,69 @@ page-unreachable in the plugin, app-private under the Android sandbox, explicitl
 unsafe on the dev page. Keep instance + client creds + scopes beside it; logout calls
 `/oauth/revoke`.
 
-**Profile (tier P) is the portable bit** — the user's interest scores and knobs.
-Canonical form is a versioned `profile.json` (export/import, works everywhere).
-The plugin keeps it in local IndexedDB rather than `storage.sync`: the learned
-topic tree quickly outgrows sync's hard 8 KB-per-item / 100 KB-total caps (which
+The ranking, learning and topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`,
+`GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …) are *not* in the profile: nobody edits
+them per user, they are operational defaults read from `config.json`. The user's
+lasting say in the ranking is the per-topic affinity, which is.
+
+**Profile (tier P) is the portable bit** — the user's interests, hidden websites
+and settings. Its canonical form is a versioned `profile.json` that Settings
+saves and loads ("Back up or move your settings", see below). The plugin keeps
+the profile in local IndexedDB rather than `storage.sync`: the learned topic tree
+quickly outgrows sync's hard 8 KB-per-item / 100 KB-total caps (which
 `unlimitedStorage` can't lift), so automatic cross-device sync is dropped in
-favour of export/import. (A future *compact-subset* sync — just the small knobs +
-blocked-outlet domains, never the tree — could restore it.) Secrets and
-cache are never exported or synced; `export()`/`import()` and logout-wipe are written
-once against the facade.
+favour of the file. (A future *compact-subset* sync — just the small knobs +
+blocked-outlet domains, never the tree — could restore it.) Secrets and cache
+are never exported or synced.
+
+### Moving to a new computer, or keeping a backup
+
+**Settings → Back up or move your settings → Save my settings to a file**
+downloads `fedi-news-settings-<date>.json`: your interests (every topic's
+affinity and lock), hidden websites, the settings you changed and your language.
+On the other computer (or after a reinstall), sign in, open Settings and choose
+**Load settings from a file**. The app checks the file, says what it will
+replace, and only then swaps your settings and reloads (every open tab reloads
+with it). Your sign-in is never in the file — you sign in on each device — and
+neither is the choice between "everyone I follow" and a list, because a list
+belongs to one account; that choice stays as it is on the loading device. The
+grouping of topics into a tree rebuilds itself from new posts after the move;
+your likes, dislikes and locks come along unchanged. Keep the file somewhere
+private: it reveals what you read about.
+
+Available on the dev page, the standalone page and the browser extension. **Not
+on Android yet:** the WebView can't hand out a downloaded file and the app ships
+no file-saving plugin, so the Android build hides both buttons.
+
+How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
+`platform/files/FileTransfer.ts`):
+
+```json
+{ "app": "fedi-news-dashboard", "format": 1,
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.1.0",
+  "entries": { "topics:tree": { "rev": 3, "value": { … } },
+               "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
+```
+
+- **Export** copies the portable PROFILE keys (`topics:tree`, `blockedOutlets`,
+  `feedKnobs`, `progressiveKnobs`, `wallFilter`, `uiLocale`) with the storage
+  revision each was written with, skipping any whose revision is stale. Account-bound keys
+  (`feedSource`), SECRET and CACHE are never read. The download is a Blob behind
+  an `<a download>` — no `window.open`, no new tab.
+- **Import validates the whole file before touching anything:** size cap
+  (`profileTransfer.maxFileBytes`), JSON, app id, envelope `format` (a newer one
+  is refused with "update the app first"), only whitelisted keys (an unknown,
+  secret or account-bound key rejects the file), and a strict shape/range check of
+  every value (affinities in −1..1, knobs within the clamps Settings uses, a
+  supported language). An entry whose revision differs from what this build
+  expects is **skipped and named** in the confirmation — no migration (AGENTS.md
+  Rule 4); if nothing is usable the file is refused.
+- **Apply**, after the confirmation, runs under the refresh lock: clear every
+  PROFILE key except the account-bound ones, write the entries (parts missing from
+  the file fall back to defaults), drop the wall cache (it was ranked with the old
+  interests), post `profileReplaced` on the wall channel so other tabs reload, then
+  reload. If a write fails midway the previous profile is put back exactly and the
+  user is told nothing changed.
 
 ---
 

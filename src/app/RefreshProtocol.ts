@@ -48,4 +48,6 @@ export type WallMessage =
    */
   | { type: "reset" }
   /** The user logged out; every tab reloads (to the login screen). */
-  | { type: "loggedOut" };
+  | { type: "loggedOut" }
+  /** A saved profile file was loaded (settings + interests replaced); every tab reloads. */
+  | { type: "profileReplaced" };

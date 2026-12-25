@@ -173,6 +173,38 @@
     "cancel": "Abbrechen",
     "confirm": "Abmelden"
   },
+  "profileTransfer": {
+    "heading": "Einstellungen sichern oder übertragen",
+    "hint": "Speichern Sie Ihre Interessen, ausgeblendeten Webseiten und Einstellungen in einer Datei – als Sicherung oder um sie auf einem anderen Computer zu laden. Ihre Anmeldung ist nicht enthalten.",
+    "exportButton": "Meine Einstellungen in einer Datei speichern",
+    "importButton": "Einstellungen aus einer Datei laden",
+    "exportDone": "Gespeichert. Sie finden {fileName} bei Ihren Downloads.",
+    "exportFailed": "Ihre Einstellungen konnten nicht in einer Datei gespeichert werden. Bitte versuchen Sie es noch einmal.",
+    "confirmTitle": "Einstellungen ersetzen?",
+    "confirmIntro": "Diese Datei wurde am {date} gespeichert. Wenn Sie sie laden, wird auf diesem Gerät Folgendes ersetzt:",
+    "partInterests": "Ihre Interessen und Themen",
+    "partBlockedSites": {
+      "one": "Ihre ausgeblendeten Webseiten ({count} in der Datei)",
+      "other": "Ihre ausgeblendeten Webseiten ({count} in der Datei)"
+    },
+    "partBlockedSitesPlain": "Ihre ausgeblendeten Webseiten",
+    "partSettings": "Ihre übrigen Einstellungen, zum Beispiel wie weit zurück",
+    "partLanguage": "Ihre Sprache",
+    "confirmKept": "Was nicht in der Datei steht, wird auf die Grundeinstellung zurückgesetzt. Sie bleiben angemeldet, und Ihre Auswahl, von wem Nachrichten kommen, bleibt, wie sie ist.",
+    "confirmSkipped": "Diese Teile stammen aus einer anderen Version der App und können nicht verwendet werden. Sie werden weggelassen:",
+    "confirmWarning": "Das lässt sich nicht rückgängig machen. Wenn Sie Ihre jetzigen Einstellungen vielleicht noch brauchen, speichern Sie sie vorher in einer Datei.",
+    "confirmCancel": "Abbrechen",
+    "confirmReplace": "Meine Einstellungen ersetzen",
+    "importDone": "Ihre Einstellungen wurden geladen. Die Seite wird gleich neu geladen.",
+    "errorTooLarge": "Diese Datei ist zu groß für eine Einstellungsdatei dieser App. Es wurde nichts geändert.",
+    "errorNotJson": "Diese Datei kann nicht gelesen werden. Bitte wählen Sie eine Einstellungsdatei, die mit dieser App gespeichert wurde (ihr Name endet auf .json). Es wurde nichts geändert.",
+    "errorNotProfile": "Das ist keine Einstellungsdatei dieser App. Es wurde nichts geändert.",
+    "errorNewerFormat": "Diese Datei wurde mit einer neueren Version der App gespeichert. Bitte aktualisieren Sie zuerst die App auf diesem Gerät und versuchen Sie es dann noch einmal. Es wurde nichts geändert.",
+    "errorDamaged": "Diese Datei wurde verändert oder ist beschädigt und kann deshalb nicht geladen werden. Es wurde nichts geändert.",
+    "errorNothingUsable": "Diese Datei stammt aus einer zu verschiedenen Version der App, daher kann nichts davon verwendet werden. Es wurde nichts geändert.",
+    "errorRead": "Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es noch einmal.",
+    "errorWrite": "Ihre Einstellungen konnten auf diesem Gerät nicht gespeichert werden. Ihre bisherigen Einstellungen bleiben erhalten."
+  },
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
     "body": "Fedi News darf die Nachrichtenseiten, auf die Ihre Beiträge verweisen, nicht mehr lesen. Erlauben Sie es wieder, damit Sie zu jeder Nachricht Titel, Bild und Zusammenfassung sehen.",

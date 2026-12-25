@@ -1,10 +1,10 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { AUTO_LOCALE, type LocaleChoice } from "../lang/locale.js";
 import { createLogger } from "../util/log.js";
+import { UI_LOCALE } from "../platform/storage/keys.js";
 
-const KEY = "uiLocale";
-/** Bump when the stored shape (a `LocaleChoice` string) changes (see AGENTS.md). */
-const REVISION = 1;
+/** Key + revision live in the shared registry (`platform/storage/keys.ts`). */
+const { key: KEY, rev: REVISION } = UI_LOCALE;
 
 const log = createLogger("locale-store");
 
