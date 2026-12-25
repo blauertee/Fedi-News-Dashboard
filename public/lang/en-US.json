@@ -29,7 +29,7 @@
     "homeOption": "Everyone I follow",
     "listOption": "List: {title}",
     "minCoverageLabel": "How far back to look (hours)",
-    "minCoverageHint": "Show stories shared within at least this many hours. The page is rebuilt when you close this window.",
+    "minCoverageHint": "The page shows at least everything shared in this time. It is rebuilt when you close this window.",
     "advanced": "Advanced",
     "firstPaintLabel": "Show the page once this much has loaded (%)",
     "firstPaintTitle": "Show the stories once this share of them has loaded, instead of waiting for the slowest.",
@@ -39,7 +39,7 @@
     "reconcileHint": "How often a few stories move toward their place in the ranking.",
     "refreshLabel": "Check for new stories every (minutes)",
     "refreshTitle": "How often the app looks for new stories while it is open.",
-    "refreshHint": "Shorter times show new stories sooner but use more data. 0 turns this off.",
+    "refreshHint": "Shorter times show new stories sooner but use more data. 0 turns automatic checks off.",
     "logout": "Sign out",
     "done": "Done"
   },
@@ -118,7 +118,7 @@
     "server": "{instance} is having problems right now.",
     "rateLimited": "Paused for a moment: {instance} asked us to slow down. Trying again at {time}.",
     "notFound": "{instance} doesn't seem to be a Mastodon server. Is the address right?",
-    "rejected": "{instance} turned the request down.",
+    "rejected": "{instance} refused the request.",
     "unknown": "Something went wrong.",
     "offline": "You're offline. Showing the stories saved on this device.",
     "signInAgain": "Sign in again",
@@ -137,7 +137,7 @@
     "loadOlder": "Load older stories",
     "loadingOlder": "Loading older stories…",
     "end": "You're all caught up. There are no older stories.",
-    "noneFound": "No news in that stretch of time. You can look further back."
+    "noneFound": "No news in that period. You can look further back."
   },
   "logout": {
     "title": "Sign out?",
