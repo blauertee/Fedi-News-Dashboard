@@ -5,6 +5,7 @@ import type {
   LearningKnobs,
   ProgressiveKnobs,
 } from "./settings.js";
+import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
 /**
@@ -296,12 +297,112 @@ export interface AppConfig {
       homeLabels: string[];
       /** RegExp source matching Parse.ly-style editor codes (case-insensitive). */
       noisePrefixPattern: string;
+      /** A JSON-LD headline longer than this gives way to `og:title` (some sites put the teaser there). */
+      headlineMaxChars: number;
+      /** `<meta>` names/properties that carry the page's section. */
+      sectionMetaNames: string[];
+      /**
+       * RegExp sources for addresses of cookie-consent pages. A site that answers
+       * with one instead of the article (derstandard.at does for every visitor
+       * without its cookies) told us nothing: the item keeps what its card says
+       * rather than being pruned as "not an article".
+       */
+      consentUrlPatterns: string[];
       /**
        * Hard cap (bytes) on how much of an article page is downloaded and
        * DOM-parsed. The read also stops early once `</head>` plus a usable
        * JSON-LD article node is in hand (see `MetadataEnricher`).
        */
       maxBytes: number;
+    };
+    /** pipeline/statusLinks.ts — posts without a preview card: their link, headline and teaser. */
+    statusLinks: {
+      /** Post bodies are scanned up to this many characters (a bound for hostile input). */
+      maxContentLength: number;
+      /** Links longer than this are ignored. */
+      maxUrlLength: number;
+      /** Hosts (and their subdomains) that never hold an outlet's article: app stores, social networks, payment. */
+      ignoredHosts: string[];
+      /** RegExp sources for paths of Fediverse profiles and posts, on any server. */
+      fediversePathPatterns: string[];
+      /** RegExp source for an outlet's own appeals: donations, subscriptions, shop, newsletter. */
+      ignoredPathPattern: string;
+      /** RegExp source an article's path matches — asked when the page couldn't be read. */
+      articlePathPattern: string;
+      /** A post line of at least/at most this many characters can be a provisional headline… */
+      titleMinChars: number;
+      titleMaxChars: number;
+      /** …if it has at least this many words. A shorter line above it is its place name ("Ladenburg"). */
+      titleMinWords: number;
+      /** RegExp source for subscription marks outlets put before a headline ("(HZ+)", "€"). */
+      leadingMarksPattern: string;
+    };
+    /**
+     * pipeline/stages/SectionClassifier.ts — the words that name a front-page
+     * section. Labels are compared folded: lower case, umlauts written out,
+     * everything but letters and digits a hyphen ("Köln" = "koeln", "Science &
+     * Environment" = "science-environment").
+     */
+    sectionClassifier: {
+      /** Labels (page sections, breadcrumbs, URL directories) of each section. */
+      aliases: Record<SectionId, string[]>;
+      /** Labels that cover domestic and foreign politics alike; settled by the hints below. */
+      politicsLabels: string[];
+      /**
+       * Labels for everything between crime, accidents and society ("Panorama"):
+       * `culture`, unless the headline is about a place abroad — or the outlet is
+       * a regional one.
+       */
+      mixedLabels: string[];
+      /** Countries and world regions: as a label or tag they mean `world`. */
+      foreignPlaces: string[];
+      /** German states, cities and districts: as a label they mean `region`. */
+      germanRegions: string[];
+      /** Words in tags/headline that make a "Politik" story foreign, besides `foreignPlaces`. */
+      worldHints: string[];
+      /** Words in tags/headline that make it domestic, besides `germanRegions`. */
+      germanyHints: string[];
+      /** Tags and headline words that name a section when the page and the outlet don't. */
+      tagHints: Record<SectionId, string[]>;
+      /** Top-level domains of outlets from other countries: their domestic news is `world`. */
+      foreignTlds: string[];
+    };
+    /** pipeline/stages/StoryFlagger.ts — opinion, satire, paywalled, live. RegExp sources are matched case-insensitively. */
+    storyFlagger: {
+      /** JSON-LD @types of opinion pieces. */
+      opinionLdTypes: string[];
+      /** Section labels / URL directories (folded, as in `sectionClassifier`) of opinion pieces. */
+      opinionLabels: string[];
+      opinionTitlePatterns: string[];
+      /** Section labels of a page's own satire column. */
+      satireLabels: string[];
+      liveLdTypes: string[];
+      liveLabels: string[];
+      /** Headlines of live blogs, tickers and recurring formats. */
+      liveTitlePatterns: string[];
+      /** Outlets whose pages declare every story closed (`isAccessibleForFree: false`), free ones included. */
+      paywallClaimIgnoredHosts: string[];
+      /** A publisher's own mark for subscriber stories in its page source, by host. */
+      paywallPageMarkers: { host: string; pattern: string }[];
+      /** URLs publishers use for subscriber stories only. */
+      paywallUrlPatterns: string[];
+      /** Marks outlets put on subscriber stories in their posts. */
+      paywallPostPatterns: string[];
+    };
+    /**
+     * Outlets with a special role, as ids: an account (`user@instance`) or a
+     * website's domain (its subdomains included) — see pipeline/outletIdentity.ts.
+     * The user's own lists (app/OutletListStore.ts, PROFILE) add to them.
+     */
+    outlets: {
+      /** Regional outlets: their stories without a section of their own are `region`. */
+      regional: string[];
+      /** The section of an outlet's stories that name none. */
+      sections: Record<string, SectionId>;
+      /** Satire outlets. */
+      satire: string[];
+      /** Entries one of the user's lists can hold. */
+      maxListEntries: number;
     };
   };
   /** pipeline/stages/Ranker.ts */
@@ -444,12 +545,18 @@ export interface AppConfig {
   url: {
     /** Query params stripped when canonicalizing a URL for dedup. */
     trackingParams: string[];
+    /** Link shorteners: such a link stands for the page it redirects to. */
+    shortenerHosts: string[];
     /** `truncate` cuts at the last space only if it falls past this fraction of max. */
     truncateMinBreakFraction: number;
   };
   /** app/WallCacheStore.ts */
   cache: {
-    /** Tiles whose source post is older than this are dropped from the wall. */
+    /**
+     * Tiles whose source post is older than this are dropped from the wall. With
+     * `feed.MIN_TIME_WINDOW_MS` (what is fetched back to) it bounds the pool:
+     * 24 hours after a cold load, growing to 36 as refreshes add to it.
+     */
     maxItemAgeMs: number;
     /**
      * Tiles fetched by "Load older" are exempt from `maxItemAgeMs` for this long
@@ -676,9 +783,108 @@ export const DEFAULT_CONFIG: AppConfig = {
         "início",
       ],
       noisePrefixPattern: "^(editor|author|byline|id|uid|tag)\\s*:",
+      headlineMaxChars: 140,
+      sectionMetaNames: ["article:section", "og:article:section", "parsely-section", "section", "sections"],
+      consentUrlPatterns: ["^https://[^/]+/consent/", "^https://consent\\.", "^https://[^/]+/zustimmung"],
       // 1 MiB of decoded HTML holds the whole document of almost every news
       // article page (body JSON-LD included) while bounding pathological pages.
       maxBytes: 1024 * 1024,
+    },
+    statusLinks: {
+      maxContentLength: 20000,
+      maxUrlLength: 2048,
+      ignoredHosts: [
+        "facebook.com", "instagram.com", "threads.net", "threads.com", "x.com", "twitter.com",
+        "bsky.app", "tiktok.com", "t.me", "whatsapp.com", "wa.me", "linkedin.com", "xing.com",
+        "pinterest.com", "apps.apple.com", "play.google.com", "podcasts.apple.com",
+        "open.spotify.com", "steadyhq.com", "patreon.com", "ko-fi.com", "paypal.com", "paypal.me",
+        "betterplace.org", "linktr.ee", "flipboard.com", "amazon.de", "amazon.com", "amzn.to",
+      ],
+      fediversePathPatterns: [
+        "^/@[^/]+(?:/\\d+)?/?$",
+        "^/users/[^/]+(?:/statuses/\\d+)?/?$",
+        "^/(?:notice|objects|notes|activities)/[A-Za-z0-9-]+/?$",
+        "^/p/[^/]+/\\d+/?$",
+        "^/(?:post|comment)/\\d+/?$",
+        "^/(?:c|u)/[^/]+/?$",
+      ],
+      ignoredPathPattern: "/(?:spenden?|spendenaktion|donate|donations?|unterstuetzen|abo|abos|abonnement|abonnieren|subscribe|subscriptions?|newsletter|shop|gewinnspiele?|impressum)(?:\\.\\w+)?(?:/|$)|(?:geschenk|jahres|probe|[/-])abo(?:[-./]|$)|gift-subscription",
+      articlePathPattern: "\\d{4,}|[^/-]+-[^/-]+-[^/-]+",
+      titleMinChars: 20,
+      titleMaxChars: 140,
+      titleMinWords: 3,
+      leadingMarksPattern: "^\\s*(?:\\([A-ZÄÖÜ]{2,4}\\+\\)|\\+\\+|€)\\s*",
+    },
+    // The full word lists are in public/config.json; these keep the in-code fallback usable.
+    sectionClassifier: {
+      aliases: {
+        germany: ["inland", "innenpolitik", "deutschland"],
+        world: ["ausland", "international", "welt", "world"],
+        region: ["region", "regional", "lokales", "local"],
+        economy: ["wirtschaft", "finanzen", "business"],
+        science: ["wissen", "wissenschaft", "gesundheit", "digital", "science", "technology"],
+        culture: ["kultur", "culture"],
+        sport: ["sport", "fussball", "sports"],
+      },
+      politicsLabels: ["politik", "politics"],
+      mixedLabels: ["panorama", "gesellschaft"],
+      foreignPlaces: ["usa", "ukraine", "russland", "israel", "china"],
+      germanRegions: ["bayern", "berlin", "hamburg"],
+      worldHints: ["us", "trump", "putin", "eu", "nato"],
+      germanyHints: ["bundestag", "bundesregierung", "bundeskanzler", "deutschland"],
+      tagHints: {
+        germany: ["bundestag"],
+        world: ["nato"],
+        region: [],
+        economy: ["wirtschaft"],
+        science: ["wissenschaft"],
+        culture: ["kultur"],
+        sport: ["sport", "bundesliga"],
+      },
+      foreignTlds: ["at", "ch"],
+    },
+    storyFlagger: {
+      opinionLdTypes: ["OpinionNewsArticle"],
+      opinionLabels: [
+        "meinung", "meinungen", "kommentar", "kommentare", "kommentar-der-anderen", "kolumne",
+        "kolumnen", "gastkommentar", "gastbeitrag", "leitartikel", "glosse", "debatte",
+        "standpunkt", "essay", "opinion", "opinions", "comment", "commentisfree", "columnists",
+        "columns", "editorial", "editorials", "op-ed",
+      ],
+      opinionTitlePatterns: [
+        "^(?:kommentar|kolumne|leitartikel|gastkommentar|gastbeitrag|glosse|meinung|opinion|editorial)\\s*(?::|\\||–|-\\s)",
+        "\\((?:kommentar|kolumne|glosse)\\)\\s*$",
+        "\\|\\s*(?:kommentar|kolumne|opinion)\\s*$",
+      ],
+      satireLabels: ["satire", "glosse-satire", "satire-und-kabarett"],
+      liveLdTypes: ["LiveBlogPosting"],
+      liveLabels: [
+        "liveblog", "live-blog", "liveticker", "live-ticker", "newsblog", "newsticker",
+        "live-updates",
+      ],
+      liveTitlePatterns: [
+        "\\b(?:live-?\\s?blog|news-?\\s?blog|live-?\\s?ticker|news-?\\s?ticker|live updates?)\\b",
+        "\\+\\+\\+",
+        "^live\\s*[:|+–]",
+        "\\btagesschau\\b.*\\b(?:in 100 sekunden|\\d{1,2}(?::\\d{2})? uhr)\\b",
+        "\\bheute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
+        "\\bdie lage (?:am|zum) \\p{L}+",
+        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am|vom|des) \\p{L}+|der tag im überblick)\\b",
+      ],
+      paywallClaimIgnoredHosts: ["spiegel.de"],
+      paywallPageMarkers: [{ host: "spiegel.de", pattern: "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true",}],
+      paywallUrlPatterns: [
+        "^https://www\\.welt\\.de/(?:[^?#]*/)?plus[0-9a-f]{9,}/",
+        "^https://www\\.heise\\.de/(?:[^?#]*/)?heiseplus/",
+        "^https://[^/]+/plus/[^?#]+",
+      ],
+      paywallPostPatterns: ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|\\s)€\\s*(?:$|https?:)"],
+    },
+    outlets: {
+      regional: [],
+      sections: {},
+      satire: ["der-postillon.com", "titanic-magazin.de", "theonion.com"],
+      maxListEntries: 500,
     },
   },
   ranking: {
@@ -832,11 +1038,15 @@ export const DEFAULT_CONFIG: AppConfig = {
     devMinLevel: 0, // SILLY
   },
   url: {
-    trackingParams: ["utm_", "fbclid", "gclid"],
+    trackingParams: ["utm_", "at_", "fbclid", "gclid", "wt_mc", "ref", "dmcid", "c_src", "c_src2"],
+    shortenerHosts: [
+      "dlvr.it", "bit.ly", "t1p.de", "ebx.sh", "trib.al", "spr.ly", "ow.ly", "buff.ly",
+      "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it",
+    ],
     truncateMinBreakFraction: 0.6,
   },
   cache: {
-    maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
+    maxItemAgeMs: 36 * 60 * 60 * 1000, // 36 hours
     backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
     dismissedKeepMs: 14 * 24 * 60 * 60 * 1000, // 14 days
     dismissedMax: 1000,

@@ -1,6 +1,7 @@
 import type { ContentKind, MastodonStatus } from "../../domain/models.js";
 import { getConfig } from "../../config/Config.js";
 import { hostMatches } from "../../util/url.js";
+import { articleLink, hasPlainLink } from "../statusLinks.js";
 
 /**
  * Pipeline stage 3. Keeps only statuses that resolve to an article or a video,
@@ -8,7 +9,11 @@ import { hostMatches } from "../../util/url.js";
  * (og:type / JSON-LD @type) happens later in MetadataEnricher.
  */
 export class ContentFilter {
-  classify(status: MastodonStatus): ContentKind | null {
+  /**
+   * `cardGivenUp`: this post was re-checked for its preview card as often as we
+   * are willing to — judge it by its link alone.
+   */
+  classify(status: MastodonStatus, opts: { cardGivenUp?: boolean } = {}): ContentKind | null {
     const card = status.card;
 
     // 1. Mastodon card type (free from the timeline). A `video` card is the
@@ -39,7 +44,29 @@ export class ContentFilter {
     const url = card?.url ?? status.url ?? "";
     if (hostMatches(url, videoHosts)) return "video";
 
+    // 5. A link but no card, and none to come: Mastodon makes no card for a
+    //    post with a picture attached, and sometimes never gets one from a
+    //    site. The linked page decides later, exactly as for a card post.
+    const link = this.linkOf(status, opts);
+    if (link) return hostMatches(link, videoHosts) ? "video" : "article";
+
     return null;
+  }
+
+  /**
+   * The article link of a post that has no preview card and won't get one:
+   * with pictures attached, older than `refresh.pendingCards.maxAgeMs` (a card
+   * takes seconds to minutes), or given up on. Null for every other post.
+   */
+  linkOf(status: MastodonStatus, opts: { cardGivenUp?: boolean } = {}, now = Date.now()): string | null {
+    if (status.card) return null;
+    const media = status.mediaAttachments;
+    if (media.some((m) => m.type !== "image" && m.type !== "unknown")) return null;
+    const settled =
+      opts.cardGivenUp ||
+      media.length > 0 ||
+      now - Date.parse(status.createdAt) >= getConfig().refresh.pendingCards.maxAgeMs;
+    return settled ? articleLink(status) : null;
   }
 
   /**
@@ -50,16 +77,10 @@ export class ContentFilter {
    * remembers it as "pending card" and re-checks it a bounded number of times.
    * Mentions and hashtags (`class="mention"`/`"hashtag"`, `rel="tag"`) are
    * links too and don't count; posts with media attachments never get a card
-   * from Mastodon, so they don't qualify either.
+   * from Mastodon (`linkOf` takes those), so they don't qualify either.
    */
   awaitingCard(status: MastodonStatus): boolean {
     if (status.card || status.mediaAttachments.length > 0) return false;
-    for (const tag of status.content.match(/<a\b[^>]*>/gi) ?? []) {
-      if (!/\bhref\s*=\s*["']?https?:/i.test(tag)) continue;
-      if (/\bclass\s*=\s*["'][^"']*\b(mention|hashtag)\b/i.test(tag)) continue;
-      if (/\brel\s*=\s*["'][^"']*\btag\b/i.test(tag)) continue;
-      return true;
-    }
-    return false;
+    return hasPlainLink(status);
   }
 }

@@ -8,8 +8,9 @@ const KEY = "wallItems";
 /** Bump when the cached NewsItem shape changes (see AGENTS.md). Rev 2:
  *  `sourceStatusIds: string[]` became per-sharer counts (`sharers`). Rev 3:
  *  optional `backfilledAt` ("Load older" items). Rev 4: optional `video`
- *  (inline playback). */
-const REVISION = 4;
+ *  (inline playback). Rev 5: optional `section` and `flags`, and the posting
+ *  account on each sharer (`acct`). */
+const REVISION = 5;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;

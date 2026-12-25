@@ -64,7 +64,7 @@ function seedScript({ count = 0, blocked = [], due = false, locale = null } = {}
     await s.set("SECRET", "instance", "${INSTANCE}", 1);
     await s.set("SECRET", "accessToken", "x", 1);
     if (items.length) {
-      await s.set("CACHE", "wallItems", items, 4);
+      await s.set("CACHE", "wallItems", items, 5);
       await s.set("CACHE", "lastFetchAt", Date.now() - (${due} ? 2 * 3600000 : 0), 1);
     }
     ${blocked.length ? `await s.set("PROFILE", "blockedOutlets", ${JSON.stringify(blocked)}, 1);` : ""}

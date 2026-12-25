@@ -8,6 +8,8 @@ import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBase
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
+import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
+import { loadOutletLists } from "./OutletListStore.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -94,7 +96,7 @@ export class StatsUpdater {
     for (const item of existing) {
       const table: Record<string, SharerStats> = { ...item.sharers };
       for (const s of knownStatuses.get(item.canonicalUrl) ?? []) {
-        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
         freshIds.add(s.id);
         changed.add(item.canonicalUrl);
       }
@@ -113,7 +115,7 @@ export class StatsUpdater {
         try {
           const s = await api.status(id);
           const table = sharers.get(item.canonicalUrl)!;
-          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
           changed.add(item.canonicalUrl);
           refetched++;
         } catch (err) {
@@ -159,7 +161,9 @@ export class StatsUpdater {
 
     // Re-score everything against the updated baseline + current topic tree.
     const topicScore = await topicScorer.snapshot();
+    const lists = await loadOutletLists(this.platform.storage);
     for (const n of next) {
+      applyOutletLists(n, lists);
       n.popularity = ranker.popularity(snapshot, n.outletDomain, n.engagement);
       ranker.applyScore(n, topicScore);
     }

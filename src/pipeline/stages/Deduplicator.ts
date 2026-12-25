@@ -12,9 +12,13 @@ export class Deduplicator {
   private readonly byUrl = new Map<string, Engagement>();
   private readonly countedStatusIds = new Set<string>();
 
-  /** Record a status; returns the canonical URL, or null if it has no link. */
-  add(status: MastodonStatus): string | null {
-    const target = status.card?.url ?? status.url;
+  /**
+   * Record a status; returns the canonical URL, or null if it has no link.
+   * `link` is the article a post without a card points to (`ContentFilter.linkOf`),
+   * so the same story posted with and without a card is one item.
+   */
+  add(status: MastodonStatus, link: string | null = null): string | null {
+    const target = status.card?.url ?? link ?? status.url;
     if (!target) return null;
 
     const url = canonicalUrl(target);
@@ -26,6 +30,21 @@ export class Deduplicator {
       this.byUrl.set(url, engagement);
     }
     return url;
+  }
+
+  /**
+   * Two URLs turned out to be the same article (a shortened link and its
+   * target): `from`'s engagement counts for `into`.
+   */
+  merge(from: string, into: string): void {
+    const moved = this.byUrl.get(from);
+    if (!moved || from === into) return;
+    const target = this.engagementFor(into);
+    this.byUrl.delete(from);
+    this.byUrl.set(into, {
+      favourites: target.favourites + moved.favourites,
+      reblogs: target.reblogs + moved.reblogs,
+    });
   }
 
   engagementFor(url: string): Engagement {

@@ -172,7 +172,7 @@ const seed = async ({ count, due, wall = null }) => {
   }
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" } };
   const cache = {
-    wallItems: { rev: 4, value: items },
+    wallItems: { rev: 5, value: items },
     lastFetchAt: { rev: 1, value: Date.now() - (due ? 2 * 3600_000 : 0) },
   };
   return page(

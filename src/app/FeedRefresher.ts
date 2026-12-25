@@ -16,6 +16,7 @@ import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
+import { loadOutletLists } from "./OutletListStore.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
 import type { RequestBudget } from "./RequestBudget.js";
@@ -89,30 +90,35 @@ export class FeedRefresher {
       hierarchy,
       topicScorer: new TopicScorer(hierarchy, cooccurrence),
       blockedOutlets: new BlockedOutletStore(this.platform.storage),
+      outletLists: () => loadOutletLists(this.platform.storage),
     });
   }
 
   /**
    * Run the pipeline and stream its events, keeping the delta cursor and the
-   * pending-card list up to date around it. `delta: false` forces a full
-   * time-window fetch (the cold load); a `budget` enables pending-card
-   * re-checks, charged to it (capped by `refresh.pendingCards.maxPerTick`).
+   * pending-card list up to date around it. `delta: false` ignores the delta
+   * cursor (the cold load); a `budget` enables pending-card re-checks, charged
+   * to it (capped by `refresh.pendingCards.maxPerTick`). `wall` lets posts with
+   * shortened links be recognised (`RunOptions.knownStatuses`).
    */
   async *stream(
-    opts: { knownUrls?: Set<string>; delta?: boolean; budget?: RequestBudget } = {},
+    opts: { knownUrls?: Set<string>; wall?: NewsItem[]; delta?: boolean; budget?: RequestBudget } = {},
   ): AsyncGenerator<PipelineEvent> {
     const run = this.beginRun();
     const sourceKey = feedSourceKey(this.settings.feedSource);
     const sinceId = opts.delta ? await this.cursors.loadCursor(sourceKey) : null;
     const recheck = opts.budget
       ? await this.recheckPending(opts.budget)
-      : { statuses: [], retried: [], resolved: [] };
+      : { statuses: [], retried: [], resolved: [], final: [] };
+    const cardsGivenUp = new Set([...(await this.pending.givenUp()), ...recheck.final]);
 
     const source = this.buildSource();
     const added: { id: string; postedAt: number }[] = [];
     for await (const event of this.buildPipeline(source).run({
       ...(sinceId ? { sinceId } : {}),
       ...(opts.knownUrls ? { knownUrls: opts.knownUrls } : {}),
+      ...(opts.wall ? { knownStatuses: statusIndex(opts.wall) } : {}),
+      cardsGivenUp,
       recheck: recheck.statuses,
     })) {
       if (event.type === "pendingCard") {
@@ -186,12 +192,13 @@ export class FeedRefresher {
     knownUrls: Set<string> = new Set(),
     budget?: RequestBudget,
     onProgress?: (done: number, total: number) => void,
+    wall: NewsItem[] = [],
   ): Promise<{ newItems: NewsItem[]; knownStatuses: Map<string, MastodonStatus[]> }> {
     const newItems: NewsItem[] = [];
     const knownStatuses = new Map<string, MastodonStatus[]>();
     let total = 0;
     let done = 0;
-    for await (const event of this.stream({ knownUrls, delta: true, ...(budget ? { budget } : {}) })) {
+    for await (const event of this.stream({ knownUrls, wall, delta: true, ...(budget ? { budget } : {}) })) {
       if (event.type === "total") {
         total = event.count;
         onProgress?.(done, total);
@@ -306,29 +313,40 @@ export class FeedRefresher {
   /**
    * Re-fetch the due pending-card posts (oldest first, at most
    * `refresh.pendingCards.maxPerTick`, charged to `budget`). Posts that now
-   * have a card are returned for the pipeline; deleted ones are resolved; the
-   * rest count an attempt. A rate limit stops the re-checks (and the budget).
+   * have a card are returned for the pipeline — as are those still without one
+   * on their last look (`final`), to be judged by their link; deleted ones are
+   * resolved; the rest count an attempt. A rate limit stops the re-checks (and
+   * the budget).
    */
   private async recheckPending(
     budget: RequestBudget,
-  ): Promise<{ statuses: MastodonStatus[]; retried: string[]; resolved: string[] }> {
+  ): Promise<{ statuses: MastodonStatus[]; retried: string[]; resolved: string[]; final: string[] }> {
     const statuses: MastodonStatus[] = [];
     const retried: string[] = [];
     const resolved: string[] = [];
+    const final: string[] = [];
     const due = await this.pending.due();
-    if (due.length === 0) return { statuses, retried, resolved };
-    const n = budget.take(Math.min(due.length, getConfig().refresh.pendingCards.maxPerTick));
+    if (due.length === 0) return { statuses, retried, resolved, final };
+    const { maxPerTick, maxAttempts } = getConfig().refresh.pendingCards;
+    const n = budget.take(Math.min(due.length, maxPerTick));
     const api = new MastodonApi(this.platform.net, this.instance);
     let limited = false;
     await Promise.all(
-      due.slice(0, n).map(async ({ id }) => {
+      due.slice(0, n).map(async (entry) => {
+        const { id } = entry;
         try {
           const status = await api.status(id);
           if (status.card) {
             statuses.push(status);
             resolved.push(id);
           } else {
-            retried.push(id);
+            const last = this.pending.lastLook(entry);
+            if (last) {
+              statuses.push(status);
+              final.push(id);
+            }
+            // Out of attempts it stays as a tombstone; merely too old it is done with.
+            (last && entry.attempts + 1 < maxAttempts ? resolved : retried).push(id);
           }
         } catch (err) {
           if (isRateLimited(err)) {
@@ -342,8 +360,13 @@ export class FeedRefresher {
         }
       }),
     );
-    return { statuses, retried, resolved };
+    return { statuses, retried, resolved, final };
   }
+}
+
+/** Which wall item each counted post belongs to: status id -> canonical URL. */
+function statusIndex(items: NewsItem[]): Map<string, string> {
+  return new Map(items.flatMap((i) => Object.keys(i.sharers).map((id) => [id, i.canonicalUrl] as const)));
 }
 
 /** The smallest (oldest) sharer status id on the wall — Mastodon ids are numeric strings. */
@@ -352,12 +375,15 @@ function oldestSharerId(items: NewsItem[]): string | null {
   for (const item of items) {
     for (const id of Object.keys(item.sharers)) {
       if (!/^\d+$/.test(id)) continue;
-      if (oldest === null || id.length < oldest.length || (id.length === oldest.length && id < oldest)) {
-        oldest = id;
-      }
+      if (oldest === null || compareIds(id, oldest) < 0) oldest = id;
     }
   }
   return oldest;
+}
+
+/** Order of two numeric string ids, too long for a `number`. */
+function compareIds(a: string, b: string): number {
+  return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 /** Stable identity of a feed source, for keying its delta cursor. */

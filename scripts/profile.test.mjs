@@ -311,7 +311,7 @@ async function readProfile(storage) {
   // Every module that touches the PROFILE tier must be one whose keys are
   // registered in keys.ts + ProfileTransfer's table — a new one fails here.
   const exempt = new Set(["src/platform/storage/StorageFacade.ts", "src/platform/storage/StorageBackend.ts", "src/platform/storage/ExtensionBackend.ts", "src/platform/storage/AndroidBackend.ts", "src/platform/storage/DevIndexedDBBackend.ts", "src/util/debug.ts"]);
-  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/topics/TopicStore.ts"];
+  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/topics/TopicStore.ts"];
   const users = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

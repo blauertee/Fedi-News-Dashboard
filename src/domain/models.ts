@@ -3,6 +3,42 @@ import type { TopicId } from "./taxonomy.js";
 /** The two things we keep; everything else is filtered out. */
 export type ContentKind = "article" | "video";
 
+/**
+ * The front page's fixed sections. Structural, like the topic roots: the page
+ * layout and the locale files name exactly these ids. `germany` is domestic
+ * news and national politics, `world` everything abroad (Austria and
+ * Switzerland included), `region` one state, city or district, `economy` also
+ * money and consumer topics, `science` also health, climate and technology,
+ * `culture` also society, media, travel and "Panorama".
+ */
+export type SectionId = "germany" | "world" | "region" | "economy" | "science" | "culture" | "sport";
+
+export const SECTION_IDS: readonly SectionId[] = [
+  "germany",
+  "world",
+  "region",
+  "economy",
+  "science",
+  "culture",
+  "sport",
+];
+
+/**
+ * What kind of story an item is, beyond article/video. Only ever set to `true`;
+ * an absent flag means "no sign of it", not "certainly not" — the detection is
+ * conservative (`pipeline/stages/StoryFlagger`).
+ */
+export interface StoryFlags {
+  /** Comment, column, editorial. */
+  opinion?: true;
+  /** From a satire outlet, or from a page's own satire section. */
+  satire?: true;
+  /** The full text needs a subscription. */
+  paywalled?: true;
+  /** A live blog, a news ticker or a recurring format ("tagesschau in 100 Sekunden"). */
+  live?: true;
+}
+
 /** Mastodon preview card (the subset the pipeline relies on). */
 export interface PreviewCard {
   type: "link" | "photo" | "video" | "rich";
@@ -88,7 +124,7 @@ export interface VideoInfo {
 
 export interface Account {
   id: string;
-  /** `user@instance`. */
+  /** `user@instance` (`MastodonApi` qualifies the user's own server's accounts too). */
   acct: string;
   displayName: string;
   url: string;
@@ -123,6 +159,12 @@ export interface Engagement {
  */
 export interface SharerStats extends Engagement {
   at: number;
+  /**
+   * The account that posted it, `user@instance` in lower case — for a boost the
+   * original author, not the booster. With `outletDomain` this is the item's
+   * outlet identity (`pipeline/outletIdentity`).
+   */
+  acct: string;
 }
 
 /**
@@ -176,4 +218,11 @@ export interface NewsItem {
    * for `cache.backfillKeepMs` after loading. Absent on regular items.
    */
   backfilledAt?: number;
+  /**
+   * The front-page section the story belongs to (`pipeline/stages/SectionClassifier`).
+   * Absent when nothing says so clearly — no section is better than a wrong one.
+   */
+  section?: SectionId;
+  /** What kind of story it is; absent when no flag applies. */
+  flags?: StoryFlags;
 }

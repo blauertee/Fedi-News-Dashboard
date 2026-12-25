@@ -310,7 +310,7 @@ try {
     `return browser.storage.local.set({ instance: { rev: 1, value: arguments[0] }, accessToken: { rev: 1, value: "stub-token" } }).then(() => "ok")`,
     [INSTANCE],
   );
-  await idb("fedi-news-cache", "put", "wallItems", { rev: 4, value: oldItems });
+  await idb("fedi-news-cache", "put", "wallItems", { rev: 5, value: oldItems });
   await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: stale });
   await closeDashboards();
   check("no dashboard tab open", (await dashboardTabs()) === 0, (await tabUrls()).join(", "));

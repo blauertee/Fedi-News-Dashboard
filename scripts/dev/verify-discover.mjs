@@ -184,7 +184,7 @@ function seedScript({ scopes = null, listId = null, wall = 0 } = {}) {
     await s.set("SECRET", "accessToken", "x", 1);
     ${scopes ? `await s.set("SECRET", "tokenScopes", ${JSON.stringify(scopes)}, 1);` : ""}
     ${listId ? `await s.set("PROFILE", "feedSource", { kind: "list", listId: ${JSON.stringify(listId)} }, 1);` : ""}
-    ${wall ? `await s.set("CACHE", "wallItems", ${JSON.stringify(wallItems(wall))}, 4); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
+    ${wall ? `await s.set("CACHE", "wallItems", ${JSON.stringify(wallItems(wall))}, 5); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
     return "seeded";
   })()`;
 }
