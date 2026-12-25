@@ -2,7 +2,7 @@
 // browser, from the SAME source tree as the dev page and the standalone build.
 //
 //   node scripts/build-extension.mjs --target=chrome  [--minify]
-//   node scripts/build-extension.mjs --target=firefox [--minify]
+//   node scripts/build-extension.mjs --target=firefox [--update-url=https://…]
 //
 // Output: dist-ext/<target>/ — an unpacked extension you can load directly
 // (chrome://extensions "Load unpacked" / about:debugging "Load Temporary
@@ -10,6 +10,12 @@
 // script (MV3-CSP-safe), and config.json / every lang/*.json are copied
 // alongside so the page fetches them at runtime exactly as on the dev page. The
 // manifest's own strings come from public/ext/_locales (browser i18n).
+//
+// The Firefox build is never minified, whatever the flag says: Mozilla's
+// reviewers read (and rebuild, then diff) exactly this output, so it stays
+// readable. `--update-url` (Firefox only) bakes `gecko.update_url` into the
+// manifest for self-hosted auto-updates — see docs/INSTALL-FIREFOX.md; an
+// installed copy keeps that URL for good, which is why it is opt-in.
 
 import { build } from "esbuild";
 import { readFile, writeFile, mkdir, rm, readdir, copyFile, cp } from "node:fs/promises";
@@ -19,10 +25,24 @@ import { dirname, join } from "node:path";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const target = args.find((a) => a.startsWith("--target="))?.split("=")[1] ?? "chrome";
-const minify = args.includes("--minify");
+const updateUrl = args.find((a) => a.startsWith("--update-url="))?.slice("--update-url=".length) ?? "";
+// Firefox ships unminified for review (see above).
+const minify = args.includes("--minify") && target !== "firefox";
+if (args.includes("--minify") && target === "firefox") {
+  console.log("note: the Firefox build is never minified (AMO reviewers read it); ignoring --minify");
+}
 
 if (!["chrome", "firefox"].includes(target)) {
   console.error(`unknown --target=${target} (expected "chrome" or "firefox")`);
+  process.exit(1);
+}
+
+if (updateUrl && target !== "firefox") {
+  console.error("--update-url only applies to --target=firefox (Chrome-family stores update their own)");
+  process.exit(1);
+}
+if (updateUrl && !/^https:\/\/[^/\s]+\/\S*$/.test(updateUrl)) {
+  console.error(`--update-url must be an https:// URL (Firefox ignores anything else): ${updateUrl}`);
   process.exit(1);
 }
 
@@ -31,6 +51,9 @@ const outDir = join(root, "dist-ext", target);
 const bundle = async (entry, outfile, kind) => {
   const res = await build({
     entryPoints: [join(root, entry)],
+    // Paths in the bundle's comments are relative to the repo root, whatever
+    // the cwd — so a reviewer's rebuild diffs clean against the shipped one.
+    absWorkingDir: root,
     bundle: true,
     write: false,
     minify,
@@ -51,8 +74,12 @@ await bundle("src/main.ts", "dashboard.js", "js");
 await bundle("src/ext/background.ts", "background.js", "js");
 await bundle("public/styles/main.css", "dashboard.css", "css");
 
-// Page shell.
+// Page shell, and the icon (toolbar, add-ons list, tab favicon).
 await copyFile(join(root, "public/ext/dashboard.html"), join(outDir, "dashboard.html"));
+await mkdir(join(outDir, "icons"), { recursive: true });
+for (const f of await readdir(join(root, "public/icons"))) {
+  if (f.endsWith(".png")) await copyFile(join(root, "public/icons", f), join(outDir, "icons", f));
+}
 
 // Runtime-fetched data (an extension page may fetch its own packaged files).
 await copyFile(join(root, "public/config.json"), join(outDir, "config.json"));
@@ -64,11 +91,25 @@ for (const f of await readdir(join(root, "public/lang"))) {
 // title: the `__MSG_*__` placeholders), one _locales/<lang>/messages.json each.
 await cp(join(root, "public/ext/_locales"), join(outDir, "_locales"), { recursive: true });
 
-// Manifest: base merged with the per-browser overrides; version from package.json.
+// Manifest: base deep-merged with the per-browser overrides (so e.g. Firefox's
+// `action.default_area` joins the base `action` instead of replacing it; arrays
+// are replaced, not concatenated); version from package.json — the one place a
+// release bumps it.
+const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+const deepMerge = (a, b) => {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = isObject(v) && isObject(a[k]) ? deepMerge(a[k], v) : v;
+  return out;
+};
 const base = JSON.parse(await readFile(join(root, "public/ext/manifest.base.json"), "utf8"));
 const over = JSON.parse(await readFile(join(root, `public/ext/manifest.${target}.json`), "utf8"));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-const manifest = { ...base, ...over, version: pkg.version };
+const manifest = deepMerge(base, { ...over, version: pkg.version });
+if (updateUrl) manifest.browser_specific_settings.gecko.update_url = updateUrl;
 await writeFile(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-console.log(`extension (${target}) written to dist-ext/${target}/${minify ? " — minified" : ""}`);
+console.log(
+  `extension (${target}) ${pkg.version} written to dist-ext/${target}/` +
+    (minify ? " — minified" : "") +
+    (updateUrl ? ` — update_url ${updateUrl}` : ""),
+);

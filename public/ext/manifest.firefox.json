@@ -2,9 +2,22 @@
   "background": {
     "scripts": ["background.js"]
   },
+  "action": {
+    "default_area": "navbar"
+  },
+  "chrome_settings_overrides": {
+    "homepage": "dashboard.html"
+  },
   "browser_specific_settings": {
     "gecko": {
-      "id": "fedi-news-dashboard@blauertee.github.io"
+      "id": "fedi-news-dashboard@blauertee.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["authenticationInfo"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }

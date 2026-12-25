@@ -15,6 +15,17 @@ interface StorageArea {
   remove(keys: string | string[]): Promise<void>;
 }
 
+interface WebExtEvent<A extends unknown[]> {
+  addListener(cb: (...args: A) => void): void;
+  removeListener(cb: (...args: A) => void): void;
+}
+
+/** What `permissions.contains/request` take and `onAdded/onRemoved` report. */
+export interface PermissionSet {
+  origins?: string[];
+  permissions?: string[];
+}
+
 export interface WebExt {
   storage: { local: StorageArea; sync: StorageArea };
   identity: {
@@ -22,8 +33,23 @@ export interface WebExt {
     getRedirectURL(path?: string): string;
   };
   tabs: { create(props: { url: string }): Promise<unknown> };
-  action?: { onClicked: { addListener(cb: () => void): void } };
-  runtime: { getURL(path: string): string };
+  action?: { onClicked: WebExtEvent<[]> };
+  runtime: {
+    getURL(path: string): string;
+    /** `reason` is "install", "update", "browser_update", … */
+    onInstalled?: WebExtEvent<[details: { reason: string; temporary?: boolean }]>;
+  };
+  /**
+   * Optional-permission control. Host permissions are granted at install but
+   * the user can withdraw them later (Firefox's add-on page, Chrome's site
+   * access) — `request` must run inside a click handler, before any `await`.
+   */
+  permissions?: {
+    contains(perms: PermissionSet): Promise<boolean>;
+    request(perms: PermissionSet): Promise<boolean>;
+    onAdded?: WebExtEvent<[perms: PermissionSet]>;
+    onRemoved?: WebExtEvent<[perms: PermissionSet]>;
+  };
 }
 
 function api(): WebExt | null {
