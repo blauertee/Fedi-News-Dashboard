@@ -111,6 +111,68 @@
     "emptyArticles": "Im Moment gibt es hier nur Videos. Lassen Sie sich alles zeigen oder schauen Sie weiter zurück.",
     "emptyShowAll": "Alles zeigen"
   },
+  "edition": {
+    "names": {
+      "morning": "Morgenausgabe",
+      "midday": "Mittagsausgabe",
+      "evening": "Abendausgabe"
+    },
+    "namesInline": {
+      "morning": "Morgenausgabe",
+      "midday": "Mittagsausgabe",
+      "evening": "Abendausgabe"
+    },
+    "editionAt": "{edition}, {time} Uhr",
+    "showNew": {
+      "one": "{count} neue Meldung anzeigen",
+      "other": "{count} neue Meldungen anzeigen"
+    },
+    "newLead": "Neue Hauptmeldung: {title}",
+    "upToDate": "Sie sind auf dem neuesten Stand",
+    "checkNow": "Nach neuen Meldungen suchen",
+    "noneNew": "Seit {time} Uhr gibt es keine neuen Meldungen",
+    "composing": "Ihre {edition} wird zusammengestellt …",
+    "newEditionNote": {
+      "one": "Neue Ausgabe mit {count} neuer Meldung",
+      "other": "Neue Ausgabe mit {count} neuen Meldungen"
+    },
+    "staleToday": {
+      "morning": "Von heute Morgen",
+      "midday": "Von heute Mittag",
+      "evening": "Von heute Abend"
+    },
+    "staleYesterday": {
+      "morning": "Von gestern Morgen",
+      "midday": "Von gestern Mittag",
+      "evening": "Von gestern Abend"
+    },
+    "staleOlder": "Vom {date}",
+    "earlierToday": "Heute schon gemeldet",
+    "read": "✓ Gelesen",
+    "blocks": {
+      "briefing": "Das Wichtigste",
+      "videos": "Videos",
+      "continuity": "Neues zu Meldungen, die Sie gelesen haben",
+      "more": "Weitere Meldungen"
+    },
+    "sections": {
+      "germany": "Deutschland",
+      "world": "Welt",
+      "region": "Aus der Region",
+      "economy": "Wirtschaft & Geld",
+      "science": "Wissen & Technik",
+      "culture": "Kultur & Leben",
+      "sport": "Sport"
+    },
+    "showMore": "Mehr anzeigen: {section} ({count})",
+    "end": "Das war die {edition}.",
+    "next": {
+      "morning": "Die nächste Ausgabe erscheint, wenn es genug Neues gibt.",
+      "midday": "Die nächste Ausgabe erscheint, wenn es genug Neues gibt.",
+      "evening": "Morgen früh gibt es eine neue Ausgabe."
+    },
+    "past": "Frühere Ausgaben"
+  },
   "wallFilter": {
     "label": "Zeigen",
     "all": "Alle",

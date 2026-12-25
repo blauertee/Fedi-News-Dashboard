@@ -3,6 +3,16 @@ import type { TopicId } from "./taxonomy.js";
 /** The two things we keep; everything else is filtered out. */
 export type ContentKind = "article" | "video";
 
+/** The front page's named sections (order and rules: `ui.edition.section` in config). */
+export type SectionId =
+  | "germany"
+  | "world"
+  | "region"
+  | "economy"
+  | "science"
+  | "culture"
+  | "sport";
+
 /** Mastodon preview card (the subset the pipeline relies on). */
 export interface PreviewCard {
   type: "link" | "photo" | "video" | "rich";
@@ -163,6 +173,8 @@ export interface NewsItem {
    *  argmin), so the tile can name and offer to reset it. Null when not gated. */
   gatingTopic: TopicId | null;
   read: boolean;
+  /** The front-page section the story belongs to; absent when it couldn't be told. */
+  section?: SectionId;
   /**
    * A video this item can play in the wall's own player. Video tiles carry one
    * whenever the source is playable; an article whose page embeds a video may

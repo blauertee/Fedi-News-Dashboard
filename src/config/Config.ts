@@ -5,6 +5,7 @@ import type {
   LearningKnobs,
   ProgressiveKnobs,
 } from "./settings.js";
+import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
 /**
@@ -186,6 +187,132 @@ export interface DiscoveryConfig {
     statusesPerAccount: number;
     /** API requests one seeding run may spend. */
     requestBudget: number;
+  };
+}
+
+/**
+ * ui/editionLogic.ts + app/EditionStore.ts — the front page, composed as an
+ * edition: a fixed snapshot of the news pool (docs/ARCHITECTURE.md, "Editions").
+ */
+export interface EditionConfig {
+  /** Away at least this long (ms) counts as a real break: a new edition may be composed by itself. */
+  awayMs: number;
+  /** …but only when the current edition is at least this old (ms). */
+  minEditionAgeMs: number;
+  /** …and at least this many new stories would make the page. */
+  minNewForAuto: number;
+  /** The update line offers new stories only from this many on. */
+  minNewForLine: number;
+  /**
+   * The three local hours at which the morning, midday and evening part of the
+   * day start, ascending. The evening lasts until the next morning.
+   */
+  daypartHours: number[];
+  /** Away at least this long (ms) for a new part of the day to bring a new edition. */
+  daypartAwayMs: number;
+  /** Last successful refresh older than this (ms): refresh before composing by itself. */
+  staleRefreshMs: number;
+  /** …and wait at most this long (ms) for that refresh before composing with what arrived. */
+  composeWaitMs: number;
+  /** Unread stories of the previous top block that may stay in the new one. */
+  carryOverMax: number;
+  /** …if they still rank in the top (this × briefing size) by importance. */
+  carryOverRankFactor: number;
+  /**
+   * Most of the visible page one outlet may fill (0..1). With fewer outlets than
+   * that allows (three can't each stay under 25%), an equal share applies.
+   */
+  outletShareMax: number;
+  /** …but an outlet may always have this many stories, however short the page. */
+  outletMinStories: number;
+  /** app/EditionStore.ts: "last seen" is written at most this often (ms). */
+  lastSeenWriteMs: number;
+  /** The top block: the lead and the next most important stories, not personalised. */
+  briefing: {
+    /** Stories in the block, lead included. */
+    size: number;
+    /** The caps below are relaxed only as far as needed to reach this many stories. */
+    minSize: number;
+    perOutletMax: number;
+    /** Most stories of one section (stories without a section don't count). */
+    perSectionMax: number;
+    /** Sections the block covers when the pool has them. */
+    minDistinctSections: number;
+    /** Importance a candidate loses per story already picked from its outlet. */
+    outletPenalty: number;
+    /** Importance a candidate loses per story already picked from its section. */
+    sectionPenalty: number;
+    /** Importance decays by e^(−age/τ); τ in ms. */
+    recencyTauMs: number;
+    /**
+     * Weight of popularity (0..1), against a base of 1 every story has: what
+     * Mastodon users like is a hint, not a measure of importance.
+     */
+    popularityWeight: number;
+    /** Weight of ln(outlets covering the story). */
+    coverageWeight: number;
+    /** Weight of ln(1 + posts that shared it). */
+    sharerWeight: number;
+  };
+  /** Which story may lead the page. */
+  lead: {
+    /** Only stories of these sections. */
+    eligibleSections: SectionId[];
+    maxAgeMs: number;
+    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. */
+    primarySourceBonus: number;
+    /** A story covered by several outlets leads if it is within this much importance of the best one. */
+    clusterPreferMargin: number;
+    /** "Several outlets": at least this many. */
+    clusterMinOutlets: number;
+    /** Titles of recurring formats (live blogs, "in 100 Sekunden"); RegExp sources, case-insensitive. */
+    formatPatterns: string[];
+  };
+  /** The named sections, one row each until the reader asks for more. */
+  section: {
+    /** The page's order, the same every day. Sections left out come last, the reader's favourite first. */
+    order: SectionId[];
+    /** Sections on the page at most. */
+    max: number;
+    /** Stories visible in a section. */
+    rowSize: number;
+    /** Stories one "More" adds… */
+    expandSize: number;
+    /** …and how often it can be pressed. */
+    maxExpansions: number;
+    /** With fewer stories a section isn't shown; they go to the last block. */
+    minStories: number;
+    /** Stories of one outlet per row (exceeded only when the row would stay short). */
+    perOutletMax: number;
+    /** Below the top block stories rank by score · e^(−age/τ); τ in ms. */
+    recencyTauMs: number;
+  };
+  /** The block of videos that play in the app. */
+  videos: {
+    size: number;
+    expandSize: number;
+    maxExpansions: number;
+    /** With fewer playable videos there is no block; they stay ordinary stories. */
+    minStories: number;
+    perOutletMax: number;
+    /** Placed after this many sections. */
+    afterSection: number;
+  };
+  /** The last block, "More news": stories without a section or from one too small to show. */
+  more: {
+    size: number;
+    expandSize: number;
+    maxExpansions: number;
+  };
+  /** app/EditionStore.ts — past editions, readable after the pool dropped their stories. */
+  history: {
+    /** Past editions kept (besides the current one). */
+    max: number;
+    /** Stories kept per edition. */
+    maxStories: number;
+    titleMaxChars: number;
+    /** A longer picture address is left out; a story with a longer address isn't kept. */
+    urlMaxChars: number;
   };
 }
 
@@ -399,6 +526,8 @@ export interface AppConfig {
        */
       autoApplyWhenIdle: boolean;
     };
+    /** ui/editionLogic.ts + app/EditionStore.ts — the front page, composed as editions. */
+    edition: EditionConfig;
     /** ui/WallFilterControl.ts + app/WallFilterStore.ts — All / Articles / Videos. */
     wallFilter: {
       /** The filter a device starts with ("all", "articles" or "videos"). */
@@ -808,6 +937,81 @@ export const DEFAULT_CONFIG: AppConfig = {
       atTopPx: 120,
       idleMs: 20_000,
       autoApplyWhenIdle: true,
+    },
+    edition: {
+      awayMs: 30 * 60 * 1000,
+      minEditionAgeMs: 45 * 60 * 1000,
+      minNewForAuto: 3,
+      minNewForLine: 3,
+      daypartHours: [5, 11, 17],
+      daypartAwayMs: 10 * 60 * 1000,
+      staleRefreshMs: 60 * 60 * 1000,
+      composeWaitMs: 12_000,
+      carryOverMax: 3,
+      carryOverRankFactor: 2,
+      outletShareMax: 0.25,
+      outletMinStories: 4,
+      lastSeenWriteMs: 60 * 1000,
+      briefing: {
+        size: 7,
+        minSize: 4,
+        perOutletMax: 2,
+        perSectionMax: 3,
+        minDistinctSections: 3,
+        outletPenalty: 0.1,
+        sectionPenalty: 0.05,
+        recencyTauMs: 16 * 60 * 60 * 1000,
+        popularityWeight: 0.3,
+        coverageWeight: 0.25,
+        sharerWeight: 0.1,
+      },
+      lead: {
+        eligibleSections: ["germany", "world", "economy", "region"],
+        maxAgeMs: 12 * 60 * 60 * 1000,
+        primarySourceBonus: 0.3,
+        clusterPreferMargin: 0.1,
+        clusterMinOutlets: 2,
+        formatPatterns: [
+          "\\bin 100 sekunden\\b",
+          "\\blive-?(blog|ticker)\\b",
+          "\\bnews-?(blog|ticker)\\b",
+          "^\\s*\\+\\+\\+",
+          "^die lage\\b",
+          "^(tagesschau|tagesthemen|heute journal)\\b",
+          "podcast",
+          "\\bnewsletter\\b",
+          "\\bquiz\\b",
+        ],
+      },
+      section: {
+        order: ["germany", "world", "region", "economy", "science", "culture", "sport"],
+        max: 7,
+        rowSize: 3,
+        expandSize: 3,
+        maxExpansions: 2,
+        minStories: 3,
+        perOutletMax: 2,
+        recencyTauMs: 24 * 60 * 60 * 1000,
+      },
+      videos: {
+        size: 3,
+        expandSize: 3,
+        maxExpansions: 1,
+        minStories: 2,
+        perOutletMax: 2,
+        afterSection: 2,
+      },
+      more: {
+        size: 9,
+        expandSize: 6,
+        maxExpansions: 2,
+      },
+      history: {
+        max: 6,
+        maxStories: 40,
+        titleMaxChars: 200,
+        urlMaxChars: 1024,
+      },
     },
     wallFilter: {
       defaultFilter: "all",

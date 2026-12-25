@@ -111,6 +111,68 @@
     "emptyArticles": "Your wall holds only videos at the moment. Show everything, or look further back.",
     "emptyShowAll": "Show everything"
   },
+  "edition": {
+    "names": {
+      "morning": "Morning edition",
+      "midday": "Midday edition",
+      "evening": "Evening edition"
+    },
+    "namesInline": {
+      "morning": "morning edition",
+      "midday": "midday edition",
+      "evening": "evening edition"
+    },
+    "editionAt": "{edition}, {time}",
+    "showNew": {
+      "one": "Show {count} new story",
+      "other": "Show {count} new stories"
+    },
+    "newLead": "New top story: {title}",
+    "upToDate": "You're up to date",
+    "checkNow": "Check for news",
+    "noneNew": "No new stories since {time}",
+    "composing": "Putting together your {edition}…",
+    "newEditionNote": {
+      "one": "New edition with {count} new story",
+      "other": "New edition with {count} new stories"
+    },
+    "staleToday": {
+      "morning": "From this morning",
+      "midday": "From midday today",
+      "evening": "From this evening"
+    },
+    "staleYesterday": {
+      "morning": "From yesterday morning",
+      "midday": "From midday yesterday",
+      "evening": "From yesterday evening"
+    },
+    "staleOlder": "From {date}",
+    "earlierToday": "Earlier today",
+    "read": "✓ Read",
+    "blocks": {
+      "briefing": "Top stories",
+      "videos": "Videos",
+      "continuity": "More on stories you read",
+      "more": "More news"
+    },
+    "sections": {
+      "germany": "Germany",
+      "world": "World",
+      "region": "Regional",
+      "economy": "Business & money",
+      "science": "Science & technology",
+      "culture": "Culture & life",
+      "sport": "Sport"
+    },
+    "showMore": "Show more: {section} ({count})",
+    "end": "That was the {edition}.",
+    "next": {
+      "morning": "There will be another edition when there is enough news.",
+      "midday": "There will be another edition when there is enough news.",
+      "evening": "There will be a new edition tomorrow morning."
+    },
+    "past": "Earlier editions"
+  },
   "wallFilter": {
     "label": "Show",
     "all": "All",

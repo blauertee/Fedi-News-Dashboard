@@ -170,6 +170,81 @@ export interface Strings {
     /** Action: switch the wall filter back to "All". */
     emptyShowAll: string;
   };
+  /** The front page as editions (ui/editionLogic.ts, app/EditionStore.ts). */
+  edition: {
+    /** An edition's name on its own ("Morning edition"), by part of the day. */
+    names: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    /** The same inside a sentence ("morning edition") — the `{edition}` below. */
+    namesInline: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    /** `{edition}` (from `names`) `{time}` — the header line. */
+    editionAt: string;
+    /** The button that brings the new edition. `{count}` */
+    showNew: Plural;
+    /** `{title}` — the story a new edition would lead with. */
+    newLead: string;
+    upToDate: string;
+    checkNow: string;
+    /** After "check now" found nothing. `{time}` */
+    noneNew: string;
+    /** `{edition}` — while the first edition after a longer break is prepared. */
+    composing: string;
+    /** `{count}` — after a new edition was composed. */
+    newEditionNote: Plural;
+    /** An edition that couldn't be renewed: where it is from, by part of the day. */
+    staleToday: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    staleYesterday: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    /** `{date}` */
+    staleOlder: string;
+    /** On a top story the previous edition already had. */
+    earlierToday: string;
+    /** On a story the user opened. */
+    read: string;
+    /** Block headings. */
+    blocks: {
+      briefing: string;
+      videos: string;
+      continuity: string;
+      more: string;
+    };
+    /** Section headings, by `SectionId`. */
+    sections: {
+      germany: string;
+      world: string;
+      region: string;
+      economy: string;
+      science: string;
+      culture: string;
+      sport: string;
+    };
+    /** Shows a block's further stories. `{section}` `{count}` */
+    showMore: string;
+    /** End of the page. `{edition}` */
+    end: string;
+    /** …and what comes next, by the edition's part of the day. Never a time. */
+    next: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    /** Heading over the list of past editions. */
+    past: string;
+  };
   /** ui/WallFilterControl.ts — the All / Articles / Videos switch in the header. */
   wallFilter: {
     /** Accessible name of the group. */
