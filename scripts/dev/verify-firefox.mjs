@@ -218,10 +218,13 @@ try {
   console.log("\nnewTab / login");
   const url1 = await openNewTab();
   check("a new tab shows the dashboard", url1 === DASH, url1);
-  const notice = await chrome(`
+  // The panel opens a moment after the tab does.
+  const readNotice = () => chrome(`
     const n = document.getElementById("extension-new-tab-notification");
     const panel = document.getElementById("extension-notification-panel");
     return { shown: !!n && panel?.state === "open", label: n?.getAttribute("label"), button: n?.button?.label };`);
+  await waitFor(async () => (await readNotice()).shown, 5000);
+  const notice = await readNotice();
   check("Firefox shows its 'new tab has changed' notice", notice.shown, `${notice.label} [${notice.button}]`);
   if (notice.shown) await chrome(`document.getElementById("extension-new-tab-notification").button.click();`);
   await useNewestDashboardTab();
