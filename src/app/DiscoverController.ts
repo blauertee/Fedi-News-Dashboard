@@ -1,22 +1,25 @@
 import type { Platform } from "./Bootstrap.js";
 import type { SettingsStore } from "./SettingsStore.js";
-import type { MastodonApi, MastodonList } from "../mastodon/MastodonApi.js";
+import { FollowRefusedError, type MastodonApi } from "../mastodon/MastodonApi.js";
 import { acctKey, parseAcct } from "../mastodon/acct.js";
 import { WikidataClient } from "../discovery/WikidataClient.js";
 import { DirectoryProvider } from "../discovery/DirectoryProvider.js";
 import { ProfileLookup } from "../discovery/ProfileLookup.js";
 import { SourceDiscovery, activityOf } from "../discovery/SourceDiscovery.js";
-import { FollowService, type FollowingSnapshot } from "../discovery/FollowService.js";
+import { FollowService, type FollowResult, type FollowTarget, type FollowingSnapshot } from "../discovery/FollowService.js";
 import type { DiscoveredOutlet } from "../discovery/types.js";
 import type { FediProfile } from "../mastodon/accounts.js";
 import { DiscoverPanel, type DiscoverRow, type FollowState } from "../ui/DiscoverPanel.js";
-import { AppError, HttpError, RateLimitedError, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
+import { HttpError, RateLimitedError, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, getLocale, format, plural, formatClock } from "../lang/Strings.js";
 import { textFromHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("discover-ui");
+
+/** What came of following one row: `refused` is about this account only, null = nothing was sent. */
+type FollowOutcome = "yes" | "requested" | "refused" | "failed" | null;
 
 export interface DiscoverControllerOptions {
   platform: Platform;
@@ -25,10 +28,16 @@ export interface DiscoverControllerOptions {
   settings: SettingsStore;
   /** Whether the current token may follow (OAuth scopes). */
   canFollow: () => Promise<boolean>;
-  /** Run the sign-in again to grant the follow scopes (profile kept). */
-  onAllowFollowing: () => void;
-  /** Newly followed accounts (ids on the user's server) — fill the wall from them. */
-  onFollowed: (accountIds: string[]) => void;
+  /**
+   * Run the sign-in again to grant the follow scopes (profile kept). Success
+   * reloads the page; resolving without that means it wasn't completed.
+   */
+  onAllowFollowing: () => Promise<void>;
+  /**
+   * Newly followed accounts (ids on the user's server) — fill the wall from
+   * them. Resolves with the ones that couldn't be done yet.
+   */
+  onFollowed: (accountIds: string[]) => Promise<string[]>;
 }
 
 /**
@@ -37,9 +46,13 @@ export interface DiscoverControllerOptions {
  * the first `open()` — nothing here runs, renders or fetches at startup (the
  * page doubles as the new-tab page).
  *
- * One run per outlet language streams rows into the panel; whom the user
- * already follows is read alongside and folded in. Follow / Unfollow are
- * optimistic (the button flips at once, and back with a message on failure).
+ * One run per outlet language streams rows into the panel; closing the panel
+ * ends it (servers are only asked while somebody looks) and opening it again
+ * picks up where the cache is. Whom the user already follows is read alongside
+ * and folded in. A Follow / Unfollow button shows "One moment…" until the
+ * user's server answered, then what the server said — never a guess. "Follow
+ * all" runs one after another and can be stopped (the Stop button, closing the
+ * panel, another language).
  * A token without the follow scope (sessions from before Discover) shows the
  * "Allow following" prompt instead of failing; a rate limit pauses "Follow
  * all" with the time it may continue. Accounts followed in this session are
@@ -59,21 +72,24 @@ export class DiscoverController {
   /** key -> id on the user's server, for accounts followed in this session. */
   private readonly newlyFollowed = new Map<string, string>();
   private ownList = false;
-  private ownListTarget: MastodonList | null = null;
   private listTitle: string | null = null;
   private batchRunning = false;
+  /** Ends a running "Follow all" after the current account. */
+  private batchStopped = false;
+  /** The current language's run got to its end. */
+  private loaded = false;
 
   constructor(private readonly opts: DiscoverControllerOptions) {
     this.follows = new FollowService(opts.api, opts.platform.storage, opts.instance);
   }
 
-  /** Open the panel; the first open (or a language change) loads the list. */
+  /** Open the panel; loads the list unless it is there already. */
   open(): void {
     const panel = this.ensurePanel();
     panel.open();
     void this.refreshPermission();
     void this.refreshListInfo();
-    if (!this.language) void this.load(defaultLanguage());
+    if (!this.loaded) void this.load(this.language || defaultLanguage());
   }
 
   private ensurePanel(): DiscoverPanel {
@@ -91,17 +107,41 @@ export class DiscoverController {
       onFollow: (key) => void this.follow(key),
       onUnfollow: (key) => void this.unfollow(key),
       onFollowAll: (keys) => void this.followAll(keys),
+      onStopFollowAll: () => {
+        this.batchStopped = true;
+      },
       onAddAddress: (text) => void this.addAddress(text),
-      onAllowFollowing: () => this.opts.onAllowFollowing(),
+      onAllowFollowing: () => void this.allowFollowing(),
       onOwnList: (checked) => {
         this.ownList = checked;
       },
       onRetry: () => void this.load(this.language),
       onOpenSource: () => platform.opener.open(getConfig().discovery.wikidata.sourceUrl),
-      onClose: () => this.flushFollowed(),
+      onClose: () => this.closed(),
     });
     return this.panel;
   }
+
+  private closed(): void {
+    this.batchStopped = true;
+    if (!this.loaded) this.run++; // ends the run: its loop returns at the next event
+    void this.flushFollowed();
+  }
+
+  /** The sign-in for the follow permission; one at a time. */
+  private async allowFollowing(): Promise<void> {
+    if (this.signingIn) return;
+    this.signingIn = true;
+    this.panel?.setPermissionNote(getStrings().discover.working);
+    try {
+      await this.opts.onAllowFollowing();
+    } finally {
+      this.signingIn = false;
+    }
+    // Still here: refused, closed, or failed (or the page is about to reload).
+    if (!(await this.opts.canFollow())) this.panel?.setPermissionNote(getStrings().discover.permissionFailed);
+  }
+  private signingIn = false;
 
   // --- loading -------------------------------------------------------------
 
@@ -109,6 +149,8 @@ export class DiscoverController {
     const panel = this.panel!;
     const run = ++this.run;
     this.language = language;
+    this.loaded = false;
+    this.batchStopped = true;
     this.outlets.clear();
     const scope = getConfig().discovery.wikidata.languages[language];
     panel.reset(language, Object.keys(scope?.countries ?? {}));
@@ -136,6 +178,7 @@ export class DiscoverController {
           panel.upsert(this.toRow(event.outlet));
           panel.setLoading(format(getStrings().discover.checking, { done, total }));
         } else {
+          this.loaded = true;
           panel.setReady(partial ? getStrings().discover.partial : undefined);
         }
       }
@@ -165,9 +208,19 @@ export class DiscoverController {
     if (!panel || !this.following) return;
     for (const row of panel.allRows()) {
       if (row.follow === "busy") continue;
-      const followed = this.following.keys.has(row.key);
-      if (followed && row.follow === "no") panel.patch(row.key, { follow: "yes" });
+      if (row.follow === "no" && this.isFollowed(row.key)) panel.patch(row.key, { follow: "yes" });
     }
+  }
+
+  /** Whether the account a click on this row would follow is followed already. */
+  private isFollowed(key: string): boolean {
+    const target = this.targetOf(key);
+    if (!target) return false;
+    return (
+      this.followedHere.has(acctKey(target.acct)) ||
+      !!this.following?.keys.has(acctKey(target.acct)) ||
+      (!!target.profileUrl && !!this.following?.urls.has(target.profileUrl.toLowerCase()))
+    );
   }
 
   private async refreshPermission(): Promise<void> {
@@ -198,7 +251,6 @@ export class DiscoverController {
     const key = acctKey(outlet.acct);
     const profile = outlet.profile;
     const existing = this.panel?.row(key);
-    const followed = this.following?.keys.has(key) || this.newlyFollowed.has(key);
     return {
       key,
       acct: outlet.acct,
@@ -209,11 +261,14 @@ export class DiscoverController {
       lastPostAt: profile?.lastStatusAt ?? null,
       activity: outlet.activity,
       movedTo: outlet.movedTo,
-      verifiedDomain: outlet.confirmation?.domain ?? null,
+      confirmation: outlet.confirmation,
+      suspiciouslyNew: outlet.suspiciouslyNew,
+      satire: outlet.satire,
+      kind: outlet.kind,
       category: outlet.category,
       countries: outlet.countries,
       sitelinks: outlet.sitelinks,
-      follow: existing?.follow ?? (followed ? "yes" : "no"),
+      follow: existing?.follow ?? this.requestedHere.get(key) ?? (this.isFollowed(key) ? "yes" : "no"),
       manual: manual || existing?.manual === true,
       error: null,
     };
@@ -228,7 +283,9 @@ export class DiscoverController {
       panel.setAddError(s.addInvalid);
       return;
     }
+    panel.setAdding(true);
     const profile: FediProfile | null = await this.profiles!.lookup(acct).catch(() => null);
+    panel.setAdding(false);
     void this.profiles!.flush();
     const outlet: DiscoveredOutlet = {
       acct,
@@ -257,59 +314,87 @@ export class DiscoverController {
 
   // --- following -----------------------------------------------------------
 
-  /** The address a click on a row follows: a moved account's new home. */
-  private targetOf(key: string): string | null {
+  /** The account a click on a row follows: the row's own, or a moved account's new home. */
+  private targetOf(key: string): FollowTarget | null {
     const outlet = this.outlets.get(key);
     if (!outlet) return null;
-    return outlet.activity === "moved" && outlet.movedTo ? outlet.movedTo : outlet.acct;
+    if (outlet.activity === "moved" && outlet.movedTo) return { acct: outlet.movedTo };
+    return { acct: outlet.acct, ...(outlet.profile?.url ? { profileUrl: outlet.profile.url } : {}) };
   }
 
-  private async follow(key: string): Promise<boolean> {
+  /** Follow a row's account; the outcome, or null when nothing was sent. */
+  private async follow(key: string): Promise<FollowOutcome> {
     const panel = this.panel!;
     const row = panel.row(key);
-    const acct = this.targetOf(key);
-    if (!row || !acct || row.follow === "busy") return false;
+    const target = this.targetOf(key);
+    if (!row || !target || row.follow !== "no") return null;
     if (this.allowed === false) {
       panel.focusPermission();
-      return false;
+      return null;
     }
     panel.patch(key, { follow: "busy", error: null });
     try {
-      const listId = await this.listTarget();
-      const result = await this.follows.follow(acct, listId);
-      const state: FollowState = result.relationship.following ? "yes" : result.relationship.requested ? "requested" : "no";
-      panel.patch(key, { follow: state });
-      if (state === "yes") this.newlyFollowed.set(key, result.id);
-      this.following?.keys.add(key);
-      return true;
+      const result = await this.follows.follow(target, await this.listTarget());
+      return this.followed(key, row, target, result);
     } catch (err) {
-      this.handleFollowError(key, row, err);
-      return false;
+      return this.handleFollowError(key, row, err);
     }
   }
+
+  /** Show what the server said about a follow, and remember it for the wall. */
+  private followed(key: string, row: DiscoverRow, target: FollowTarget, result: FollowResult): FollowOutcome {
+    const s = getStrings().discover;
+    const { following, requested } = result.relationship;
+    if (!following && !requested) {
+      this.panel!.patch(key, { follow: "no", error: format(s.followFailed, { name: row.name }) });
+      return "failed";
+    }
+    const state: FollowState = following ? "yes" : "requested";
+    this.panel!.patch(key, {
+      follow: state,
+      error: result.list === "failed" ? format(s.listFailed, { name: row.name }) : null,
+    });
+    if (following) this.followedHere.add(acctKey(target.acct));
+    else this.requestedHere.set(key, "requested");
+    // Only what the wall will go on showing: a wall that reads a list gets nothing from accounts outside it.
+    const onWall = this.opts.settings.feedSource.kind !== "list" || result.list === "added";
+    if (following && onWall) this.newlyFollowed.set(key, result.id);
+    return following ? "yes" : "requested";
+  }
+
+  /** Followed / asked to follow since the page opened (the snapshot is older). */
+  private readonly followedHere = new Set<string>();
+  private readonly requestedHere = new Map<string, FollowState>();
 
   private async unfollow(key: string): Promise<void> {
     const panel = this.panel!;
     const row = panel.row(key);
-    const acct = this.targetOf(key);
-    if (!row || !acct || row.follow === "busy") return;
+    const target = this.targetOf(key);
+    if (!row || !target || (row.follow !== "yes" && row.follow !== "requested")) return;
     if (this.allowed === false) {
       panel.focusPermission();
       return;
     }
-    const before = row.follow;
     panel.patch(key, { follow: "busy", error: null });
     try {
-      await this.follows.unfollow(acct);
-      panel.patch(key, { follow: "no" });
+      const now = await this.follows.unfollow(target);
+      panel.patch(key, { follow: now.following ? "yes" : now.requested ? "requested" : "no" });
+      if (now.following || now.requested) return;
       this.newlyFollowed.delete(key);
-      this.following?.keys.delete(key);
+      this.followedHere.delete(acctKey(target.acct));
+      this.requestedHere.delete(key);
+      this.following?.keys.delete(acctKey(target.acct));
+      if (target.profileUrl) this.following?.urls.delete(target.profileUrl.toLowerCase());
     } catch (err) {
-      this.handleFollowError(key, { ...row, follow: before }, err);
+      this.handleFollowError(key, row, err);
     }
   }
 
-  /** "Follow all shown": one after another, stopping at a rate limit or a missing permission. */
+  /**
+   * "Follow all": the accounts the user confirmed, one after another. Stops at a
+   * rate limit, a missing permission, too many failures in a row (the connection
+   * is gone) or when told to, and then says how far it got.
+   */
   private async followAll(keys: string[]): Promise<void> {
     const panel = this.panel!;
     if (this.batchRunning) return;
@@ -319,36 +404,46 @@ export class DiscoverController {
     }
     const s = getStrings().discover;
     this.batchRunning = true;
+    this.batchStopped = false;
+    this.rateLimitNote = null;
+    panel.setBatch(true);
+    const { maxFailuresInARow } = getConfig().discovery.follow;
     let followed = 0;
+    let failed = 0;
+    let inARow = 0;
     try {
       for (let i = 0; i < keys.length; i++) {
         panel.setMessage(format(s.followingProgress, { done: i, total: keys.length }));
-        const ok = await this.follow(keys[i]!);
-        if (ok) followed++;
-        if (this.permissionMissing || this.stoppedByRateLimit) break;
+        const outcome = await this.follow(keys[i]!);
+        if (outcome === "yes") followed++;
+        if (outcome === "failed" || outcome === "refused") failed++;
+        inARow = outcome === "failed" ? inARow + 1 : 0;
+        if (this.batchStopped || this.permissionMissing || this.rateLimitNote || inARow >= maxFailuresInARow) break;
       }
     } finally {
       this.batchRunning = false;
+      panel.setBatch(false);
     }
-    if (this.stoppedByRateLimit) {
-      this.stoppedByRateLimit = false;
-    } else if (followed > 0) {
-      panel.setMessage(plural(s.followedSummary, followed));
-    } else {
-      panel.setMessage(null);
-    }
-    this.flushFollowed();
+    const note = this.rateLimitNote as string | null;
+    if (note) failed--; // the paused one: the note explains it
+    const parts = [
+      followed > 0 ? plural(s.followedSummary, followed) : null,
+      failed > 0 && !this.permissionMissing ? plural(s.followAllFailed, failed) : null,
+      note,
+    ].filter((p) => p !== null);
+    panel.setMessage(parts.join(" ") || null, note || failed > 0 ? "warn" : "info");
+    void this.flushFollowed();
   }
 
-  /** Set when a follow hit the rate limit (ends a running "Follow all"). */
-  private stoppedByRateLimit = false;
+  /** What was said when a follow hit the rate limit (ends a running "Follow all"). */
+  private rateLimitNote: string | null = null;
 
   /** The token turned out to lack the follow permission (ends a running "Follow all"). */
   private get permissionMissing(): boolean {
     return this.allowed === false;
   }
 
-  private handleFollowError(key: string, row: DiscoverRow, err: unknown): void {
+  private handleFollowError(key: string, row: DiscoverRow, err: unknown): FollowOutcome {
     const panel = this.panel!;
     const s = getStrings().discover;
     const error = toAppError(err);
@@ -359,20 +454,23 @@ export class DiscoverController {
       panel.patch(key, { follow: row.follow });
       panel.setPermission(true, this.opts.instance);
       panel.focusPermission();
-      return;
+      return "failed";
     }
     if (isRateLimited(err)) {
-      this.stoppedByRateLimit = true;
       const at = (err as RateLimitedError).retryAt || Date.now();
+      this.rateLimitNote = format(s.rateLimited, { instance: this.opts.instance, time: formatClock(at) });
       panel.patch(key, { follow: row.follow });
-      panel.setMessage(format(s.rateLimited, { instance: this.opts.instance, time: formatClock(at) }), "warn");
-      return;
+      panel.setMessage(this.rateLimitNote, "warn");
+      return "failed";
     }
-    const text =
-      error instanceof AppError && error.kind === "notFound"
-        ? format(s.notFound, { acct: `@${this.targetOf(key) ?? row.acct}` })
-        : format(s.followFailed, { name: row.name });
+    const refused = err instanceof FollowRefusedError;
+    const text = refused
+      ? format(s.followRefused, { instance: this.opts.instance, name: row.name })
+      : error.kind === "notFound"
+        ? format(s.notFound, { acct: `@${this.targetOf(key)?.acct ?? row.acct}` })
+        : format(row.follow === "no" ? s.followFailed : s.unfollowFailed, { name: row.name });
     panel.patch(key, { follow: row.follow, error: text });
+    return refused || error.kind === "notFound" ? "refused" : "failed";
   }
 
   /** The list a new follow is also added to: the wall's list, or Discover's own if asked for. */
@@ -380,22 +478,31 @@ export class DiscoverController {
     const source = this.opts.settings.feedSource;
     if (source.kind === "list") return source.listId;
     if (!this.ownList) return undefined;
-    if (!this.ownListTarget) {
-      this.ownListTarget = await this.follows.ensureOwnList(
-        getStrings().discover.newListTitle,
-        await this.follows.lists(),
-      );
-    }
-    return this.ownListTarget.id;
+    return (await this.follows.ensureOwnList(getStrings().discover.newListTitle)).id;
   }
 
-  /** Hand this session's new follows to the wall (once), then forget them. */
-  private flushFollowed(): void {
-    if (this.newlyFollowed.size === 0) return;
-    const ids = [...this.newlyFollowed.values()];
-    this.newlyFollowed.clear();
-    this.opts.onFollowed(ids);
+  /**
+   * Hand the new follows to the wall and forget the ones it filled in. A run
+   * takes a bounded number, so it goes on as long as it gets anywhere; what is
+   * left (a rate limit, no connection) is tried again the next time.
+   */
+  private async flushFollowed(): Promise<void> {
+    if (this.flushing) return;
+    this.flushing = true;
+    try {
+      while (this.newlyFollowed.size > 0) {
+        const before = [...this.newlyFollowed.values()];
+        const left = new Set(await this.opts.onFollowed(before));
+        for (const [key, id] of [...this.newlyFollowed]) {
+          if (before.includes(id) && !left.has(id)) this.newlyFollowed.delete(key);
+        }
+        if (left.size === before.length) return;
+      }
+    } finally {
+      this.flushing = false;
+    }
   }
+  private flushing = false;
 }
 
 /** The outlet language Discover starts with: the UI's, if offered, else the first. */

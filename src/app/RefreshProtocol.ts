@@ -37,7 +37,7 @@ export type WallMessage =
       /** Re-scored existing items (receivers apply only to URLs they hold). */
       updated: NewsItem[];
     }
-  /** "Load older" results (already saved to the wall cache); receivers add them to their reserve. */
+  /** "Load older" results, or a newly followed source's recent posts (already saved to the wall cache); receivers add them to their reserve. */
   | { type: "older"; items: NewsItem[] }
   /**
    * The wall is being rebuilt (feed source or time span changed). Sent while

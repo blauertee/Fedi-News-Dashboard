@@ -189,35 +189,54 @@
     "lastPostToday": "heute etwas veröffentlicht",
     "inactive": "Schon lange keine Beiträge",
     "moved": "Umgezogen zu {acct}",
-    "verified": "Webseite bestätigt",
-    "verifiedTitle": "Der Server des Kontos hat bestätigt, dass es zu {domain} gehört.",
+    "unknown": "Das Konto konnte nicht geprüft werden",
+    "newAccount": "Vorsicht: Das Konto ist noch neu und nicht bestätigt",
+    "verified": "Webseite bestätigt: {domain}",
+    "verifiedTitle": "Der Server des Kontos meldet: Die Webseite {domain} verweist auf dieses Konto.",
+    "ownServer": "Eigener Server: {domain}",
+    "ownServerTitle": "Das Konto liegt auf {domain}, einem Server des Anbieters selbst.",
+    "satire": "Satire",
+    "satireTitle": "Diese Meldungen sind erfunden und humorvoll gemeint.",
+    "peopleTitle": "Journalistinnen und Journalisten",
+    "peopleNote": "Persönliche Konten aus den Redaktionen und Konten, bei denen nicht klar ist, ob sie einem Medium oder einer Person gehören.",
     "follow": "Folgen",
     "followName": "{name} folgen",
     "following": "Folge ich",
     "requested": "Angefragt",
     "unfollowTitle": "Sie folgen dieser Quelle. Klicken, um nicht mehr zu folgen.",
+    "unfollowConfirm": "Nicht mehr folgen?",
+    "unfollowYes": "Nicht mehr folgen",
     "working": "Einen Moment …",
     "followAll": {
       "one": "Der angezeigten Quelle folgen",
-      "other": "Allen {count} angezeigten folgen"
+      "other": "{count} Quellen auf einmal folgen"
     },
     "followAllConfirm": {
       "one": "Dieser Quelle folgen?",
       "other": "Diesen {count} Quellen folgen?"
     },
+    "stop": "Anhalten",
     "confirmYes": "Ja, folgen",
     "confirmNo": "Abbrechen",
     "followingProgress": "Wird gefolgt … {done} von {total}",
     "followedSummary": {
-      "one": "Sie folgen jetzt einer neuen Quelle. Deren neueste Nachrichten kommen gerade auf Ihre Seite.",
-      "other": "Sie folgen jetzt {count} neuen Quellen. Deren neueste Nachrichten kommen gerade auf Ihre Seite."
+      "one": "Sie folgen jetzt einer neuen Quelle. Deren Nachrichten erscheinen nach und nach auf Ihrer Seite.",
+      "other": "Sie folgen jetzt {count} neuen Quellen. Deren Nachrichten erscheinen nach und nach auf Ihrer Seite."
+    },
+    "followAllFailed": {
+      "one": "Bei einer Quelle hat es nicht geklappt, sie ist in der Liste gekennzeichnet.",
+      "other": "Bei {count} Quellen hat es nicht geklappt, sie sind in der Liste gekennzeichnet."
     },
     "rateLimited": "Kurze Pause: {instance} hat um weniger Anfragen gebeten. Ab {time} Uhr geht es weiter.",
     "followFailed": "{name} konnte nicht gefolgt werden. Bitte versuchen Sie es noch einmal.",
+    "unfollowFailed": "Das hat nicht geklappt, Sie folgen {name} weiterhin. Bitte versuchen Sie es noch einmal.",
+    "followRefused": "{instance} lässt nicht zu, dass Sie {name} folgen.",
+    "listFailed": "Sie folgen {name} jetzt, aber die Aufnahme in Ihre Liste hat nicht geklappt. Sie können die Quelle bei Mastodon selbst in die Liste aufnehmen.",
     "notFound": "{acct} wurde nicht gefunden.",
     "permissionTitle": "Noch ein Schritt: Folgen erlauben",
     "permissionText": "Damit Sie hier Quellen folgen können, braucht Fedi News Ihre Erlaubnis, auf {instance} Konten zu folgen und Listen zu verwalten. Sie bestätigen das einmal dort. Ihre Einstellungen und Interessen bleiben erhalten.",
     "permissionButton": "Folgen erlauben",
+    "permissionFailed": "Die Erlaubnis wurde nicht erteilt. Sie können es jederzeit noch einmal versuchen.",
     "listNote": "Neue Quellen kommen auch in Ihre Liste „{title}“.",
     "listCreate": "Neue Quellen zusätzlich in eine eigene Liste „{title}“ aufnehmen",
     "listCreateHint": "In den Einstellungen können Sie dann nur diese Liste anzeigen.",
@@ -227,7 +246,7 @@
     "addPlaceholder": "@name@server.social",
     "addButton": "Suchen",
     "addInvalid": "Bitte geben Sie eine Adresse wie @name@server.social ein.",
-    "sourceNote": "Quellen aus Wikidata, der freien Wissensdatenbank, und von Servern, die die Medienhäuser selbst betreiben. Die mit den meisten Followern zuerst.",
+    "sourceNote": "Quellen aus Wikidata, der freien Wissensdatenbank, und von Servern, die die Medienhäuser selbst betreiben. Die mit den meisten Followern zuerst, Satire zuletzt. In Wikidata kann jeder etwas ändern: Achten Sie auf die Adresse unter dem Namen.",
     "sourceLink": "Über die Wikidata-Daten"
   },
   "hostAccess": {

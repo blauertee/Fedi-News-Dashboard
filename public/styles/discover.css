@@ -51,9 +51,13 @@
 
 .discover__title {
   font-size: 1.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .discover .discover__close {
+  flex: none;
   font-size: 1.4rem;
   line-height: 1;
   padding: 6px 12px;
@@ -64,9 +68,16 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   display: grid;
+  /* Never wider than the panel, also with large text: long labels wrap instead. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
   padding: 16px calc(20px + var(--sa-right)) calc(24px + var(--sa-bottom)) 20px;
+}
+
+.discover__body .btn {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .discover__intro,
@@ -224,6 +235,36 @@
   font-weight: 600;
 }
 
+/* Which sources, by name: a line of its own above the two buttons. */
+.discover__confirm-names {
+  flex: 1 0 100%;
+  font-size: 0.92rem;
+}
+
+.discover__permission-note {
+  margin: 0;
+}
+
+.discover__permission-note:empty {
+  display: none;
+}
+
+/* Accounts that aren't an outlet's own, below the outlets. */
+.discover__people {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+}
+
+.discover__people[hidden] {
+  display: none;
+}
+
+.discover__people-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
 .discover__message {
   margin: 0;
   padding: 10px 12px;
@@ -320,10 +361,25 @@
   font-size: 1.02rem;
 }
 
+/* Names come from elsewhere: right-to-left ones must not re-order the address. */
+.discover-row__name,
+.discover-row__acct {
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+.discover-row__tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #e5a54b;
+  color: #e5a54b;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .discover-row__acct {
   color: var(--text-dim);
   font-size: 0.85rem;
-  overflow-wrap: anywhere;
 }
 
 .discover-row__desc {
@@ -363,6 +419,19 @@
   min-width: 7.5em;
   white-space: nowrap;
   align-self: center;
+}
+
+/* "Stop following?" in place of the button. */
+.discover-row__confirm {
+  display: grid;
+  gap: 6px;
+  align-self: center;
+  max-width: 10.5em;
+}
+
+.discover-row__question {
+  font-weight: 600;
+  font-size: 0.92rem;
 }
 
 .discover-row__follow--on {
@@ -419,5 +488,20 @@
     grid-column: 2;
     justify-self: start;
     min-height: 40px;
+  }
+
+  .discover-row__confirm {
+    grid-column: 2;
+    max-width: none;
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+
+  .discover-row__confirm > .discover-row__follow {
+    grid-column: 1;
+  }
+
+  .discover-row__question {
+    grid-column: 1 / -1;
   }
 }
