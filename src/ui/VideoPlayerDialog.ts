@@ -1,0 +1,425 @@
+import type { NewsItem, VideoInfo } from "../domain/models.js";
+import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
+import { revalidate } from "../pipeline/VideoResolver.js";
+import { getConfig } from "../config/Config.js";
+import { getStrings, format, formatDuration } from "../lang/Strings.js";
+import { httpUrl } from "../util/url.js";
+import { el } from "./dom.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("player");
+
+/** The history entry the open player pushes, so the browser's Back closes it. */
+const HISTORY_MARK = "fediVideoPlayer";
+
+export interface VideoPlayerOptions {
+  /** What provider iframes can do on this target (Referer rule, Android). */
+  embeds: EmbedSupport;
+  /** Leave the app for a URL — through the platform `Opener`, never `window.open`. */
+  onOpenExternal(url: string): void;
+  /** A video started in the player (also via "Next video") — counts as opening it. */
+  onOpen(item: NewsItem): void;
+  /** The next playable video on the wall after this one, if any. */
+  nextAfter?(item: NewsItem): NewsItem | null;
+}
+
+/**
+ * The wall's video player: a modal overlay (`<dialog>` + `showModal`, so the
+ * page behind is inert and focus stays inside), opened from a tile's ▶. It
+ * lives outside the tile wall on purpose — tiles re-render on every score
+ * update and reorder flip, and playback must survive that.
+ *
+ * - **What loads, and when.** Nothing from the video host before the user
+ *   presses play. Then either a `<video>` for a plain file, or an iframe built
+ *   here (never the provider's HTML) from the URL `VideoResolver` accepted,
+ *   re-checked right before it loads, with the configured `allow`, `sandbox`
+ *   and `referrerpolicy`. A player that needs a Referer first gets the target's
+ *   preparation (`EmbedSupport.prepare` — the extension's tab-scoped rule).
+ * - **Never a dead black box.** A spinner over the poster until the player has
+ *   loaded; an error or no load within `ui.videoPlayer.loadTimeoutMs` turns it
+ *   into "can't be played here" with a button to the site. Because a
+ *   cross-origin frame can't report a refused embed (X-Frame-Options) or a
+ *   player-side error, "Video not playing? Watch on …" stays visible under
+ *   every video.
+ * - **Closing** — ✕, Esc, a click on the backdrop, the browser's Back — stops
+ *   playback and removes the iframe/video completely (and the Referer rule),
+ *   then returns focus to the tile's ▶. `close()` is also called on logout
+ *   and when the wall is rebuilt.
+ */
+export class VideoPlayerDialog {
+  private readonly dialog: HTMLDialogElement;
+  private readonly stage: HTMLElement;
+  private readonly status: HTMLElement;
+  private readonly statusTitle: HTMLElement;
+  private readonly statusText: HTMLElement;
+  private readonly statusAction: HTMLButtonElement;
+  private readonly source: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly meta: HTMLElement;
+  private readonly desc: HTMLElement;
+  private readonly siteButton: HTMLButtonElement;
+  private readonly postButton: HTMLButtonElement;
+  private readonly nextButton: HTMLButtonElement;
+  private item: NewsItem | null = null;
+  private media: HTMLIFrameElement | HTMLVideoElement | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Bumped on every load/teardown, so a late async step of an old video does nothing. */
+  private session = 0;
+  private returnFocusUrl: string | null = null;
+  private returnFocus: HTMLElement | null = null;
+  private historyPushed = false;
+  /** `close()` went back in history and that traversal hasn't landed yet. */
+  private backPending = false;
+  /** Opened again while that traversal was pending: push once it has landed. */
+  private pushAfterBack = false;
+
+  constructor(root: HTMLElement, private readonly opts: VideoPlayerOptions) {
+    const s = getStrings().video;
+    this.dialog = el("dialog", "video-dialog");
+    this.dialog.setAttribute("aria-label", s.dialogLabel);
+
+    const inner = el("div", "video-dialog__inner");
+    const top = el("div", "video-dialog__top");
+    this.source = el("p", "video-dialog__source");
+    const close = el("button", "video-dialog__close");
+    close.type = "button";
+    close.setAttribute("aria-label", s.close);
+    close.title = s.closeTitle;
+    const cross = el("span", "", "✕");
+    cross.setAttribute("aria-hidden", "true");
+    close.append(cross);
+    close.addEventListener("click", () => this.close());
+    top.append(this.source, close);
+
+    this.stage = el("div", "video-dialog__stage");
+    this.status = el("div", "video-dialog__status");
+    this.status.setAttribute("role", "status");
+    const spinner = el("div", "video-dialog__spinner");
+    spinner.setAttribute("aria-hidden", "true");
+    this.statusTitle = el("p", "video-dialog__status-title");
+    this.statusText = el("p", "video-dialog__status-text");
+    this.statusAction = el("button", "btn btn--primary video-dialog__status-action");
+    this.statusAction.type = "button";
+    this.statusAction.addEventListener("click", () => this.leaveTo(this.item?.canonicalUrl));
+    this.status.append(spinner, this.statusTitle, this.statusText, this.statusAction);
+
+    const info = el("div", "video-dialog__info");
+    this.title = el("h2", "video-dialog__title");
+    this.meta = el("p", "video-dialog__meta");
+    this.desc = el("p", "video-dialog__desc");
+    const actions = el("div", "video-dialog__actions");
+    const help = el("p", "video-dialog__help");
+    const helpLabel = el("span", "video-dialog__help-label", s.notPlaying);
+    this.siteButton = el("button", "btn video-dialog__site");
+    this.siteButton.type = "button";
+    this.siteButton.addEventListener("click", () => this.leaveTo(this.item?.canonicalUrl));
+    help.append(helpLabel, this.siteButton);
+    this.postButton = el("button", "btn video-dialog__post");
+    this.postButton.type = "button";
+    this.postButton.addEventListener("click", () => this.leaveTo(this.item?.postUrl ?? undefined));
+    this.nextButton = el("button", "btn video-dialog__next");
+    this.nextButton.type = "button";
+    this.nextButton.addEventListener("click", () => this.playNext());
+    const right = el("div", "video-dialog__more");
+    right.append(this.postButton, this.nextButton);
+    actions.append(help, right);
+    info.append(this.title, this.meta, this.desc, actions);
+
+    inner.append(top, this.stage, info);
+    this.dialog.append(inner);
+    root.appendChild(this.dialog);
+
+    // Esc: close ourselves (and tear down), rather than the bare dialog close.
+    this.dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      this.close();
+    });
+    // A click on the backdrop lands on the <dialog> itself (the content fills it).
+    this.dialog.addEventListener("click", (e) => {
+      if (e.target === this.dialog) this.close();
+    });
+    window.addEventListener("popstate", () => {
+      if (this.backPending) {
+        // Our own `history.back()` from `close()` has landed.
+        this.backPending = false;
+        if (this.pushAfterBack && this.dialog.open) this.pushHistory();
+        this.pushAfterBack = false;
+        return;
+      }
+      if (!this.historyPushed) return;
+      this.historyPushed = false; // the entry is already gone: don't go back again
+      this.close();
+    });
+    // Leaving the page (tab closed, reload, navigation): stop and release the
+    // Referer rule; a page restored from the back-forward cache starts closed.
+    window.addEventListener("pagehide", () => this.teardown());
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted && this.dialog.open) this.close();
+    });
+  }
+
+  /** Whether `item`'s video can play here (see `TileActions.canPlay`). */
+  canPlay(item: NewsItem): boolean {
+    const video = item.video;
+    if (!video) return false;
+    const ok = revalidate(video);
+    if (!ok) return false;
+    return ok.rule === null || this.opts.embeds.canEmbed(ok.rule);
+  }
+
+  get isOpen(): boolean {
+    return this.dialog.open;
+  }
+
+  /** Open the player on `item` and start its video. */
+  open(item: NewsItem): void {
+    if (!this.dialog.open) {
+      const active = document.activeElement;
+      this.returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+      this.returnFocusUrl = item.canonicalUrl;
+      this.dialog.showModal();
+      if (this.backPending) this.pushAfterBack = true;
+      else this.pushHistory();
+    }
+    this.play(item);
+  }
+
+  /** A history entry for the open player, so the browser's (or Android's) Back closes it. */
+  private pushHistory(): void {
+    try {
+      history.pushState({ [HISTORY_MARK]: true }, "");
+      this.historyPushed = true;
+    } catch {
+      this.historyPushed = false; // e.g. a sandboxed context: Back just won't close it
+    }
+  }
+
+  /** Stop playback, remove the player, close the dialog and give focus back. */
+  close(): void {
+    const wasOpen = this.dialog.open;
+    this.teardown();
+    this.item = null;
+    if (!wasOpen) return;
+    this.dialog.close();
+    this.pushAfterBack = false;
+    if (this.historyPushed) {
+      this.historyPushed = false;
+      this.backPending = true;
+      history.back();
+    }
+    this.restoreFocus();
+  }
+
+  private play(item: NewsItem): void {
+    this.teardown();
+    this.item = item;
+    const session = this.session;
+    const video = item.video!;
+    this.renderInfo(item, video);
+    this.opts.onOpen(item);
+
+    const checked = revalidate(video);
+    if (!checked) {
+      this.fail();
+      return;
+    }
+    this.setAspect(video);
+    this.stage.style.backgroundImage = posterCss(video.poster ?? item.imageUrl);
+    this.showLoading();
+    this.armTimeout(session);
+
+    if (video.kind === "file") {
+      this.mount(this.buildVideo(checked.src, video, session));
+      return;
+    }
+    const rule = checked.rule!;
+    if (!this.opts.embeds.canEmbed(rule)) {
+      this.fail();
+      return;
+    }
+    void this.opts.embeds.prepare(rule).then((ready) => {
+      if (session !== this.session) return; // closed or switched meanwhile
+      if (!ready) {
+        this.fail();
+        return;
+      }
+      this.mount(this.buildFrame(checked.src, session));
+    });
+  }
+
+  private buildFrame(src: string, session: number): HTMLIFrameElement {
+    const cfg = getConfig().ui.videoPlayer;
+    const frame = document.createElement("iframe");
+    frame.className = "video-dialog__media";
+    frame.setAttribute("allow", cfg.iframeAllow);
+    frame.setAttribute("allowfullscreen", "");
+    frame.setAttribute("sandbox", cfg.iframeSandbox);
+    frame.setAttribute("referrerpolicy", cfg.referrerPolicy);
+    frame.setAttribute("title", this.item?.title ?? getStrings().video.dialogLabel);
+    frame.addEventListener("load", () => {
+      if (session === this.session) this.loaded();
+    });
+    frame.src = src;
+    return frame;
+  }
+
+  private buildVideo(src: string, video: VideoInfo, session: number): HTMLVideoElement {
+    const el = document.createElement("video");
+    el.className = "video-dialog__media";
+    el.controls = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.preload = "auto";
+    if (video.loop) {
+      el.loop = true;
+      el.muted = true;
+    }
+    const poster = video.poster ? httpUrl(video.poster) : null;
+    if (poster) el.poster = poster;
+    el.addEventListener("loadeddata", () => {
+      if (session === this.session) this.loaded();
+    });
+    el.addEventListener("error", () => {
+      if (session === this.session) this.fail();
+    });
+    el.src = src;
+    return el;
+  }
+
+  private mount(media: HTMLIFrameElement | HTMLVideoElement): void {
+    this.media = media;
+    this.stage.prepend(media);
+  }
+
+  /** Remove the current player for good: stop the file's download, drop the frame, release the rule. */
+  private teardown(): void {
+    this.session++;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.dropMedia();
+    this.stage.dataset["state"] = "idle";
+    void this.opts.embeds.release();
+  }
+
+  /** Stop and remove the `<video>` / iframe (a removed iframe's page is unloaded). */
+  private dropMedia(): void {
+    const media = this.media;
+    this.media = null;
+    if (media instanceof HTMLVideoElement) {
+      media.pause();
+      media.removeAttribute("src");
+      media.load(); // aborts the pending download
+    } else if (media) {
+      media.src = "about:blank";
+    }
+    media?.remove();
+  }
+
+  private armTimeout(session: number): void {
+    this.timer = setTimeout(() => {
+      if (session === this.session && this.stage.dataset["state"] === "loading") {
+        log.info("player did not load in time", { url: this.item?.canonicalUrl });
+        this.fail();
+      }
+    }, getConfig().ui.videoPlayer.loadTimeoutMs);
+  }
+
+  private showLoading(): void {
+    this.stage.dataset["state"] = "loading";
+    this.statusTitle.textContent = getStrings().video.loading;
+    this.statusText.textContent = "";
+    this.statusAction.hidden = true;
+  }
+
+  private loaded(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.stage.dataset["state"] = "playing";
+  }
+
+  /** The video can't be shown here: say so over the stage, offer the site. */
+  private fail(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const s = getStrings().video;
+    const site = this.siteName();
+    this.dropMedia();
+    this.stage.dataset["state"] = "failed";
+    this.statusTitle.textContent = s.failedTitle;
+    this.statusText.textContent = format(s.failedText, { site });
+    this.statusAction.textContent = format(s.openOnSite, { site });
+    this.statusAction.hidden = false;
+    void this.opts.embeds.release();
+  }
+
+  private renderInfo(item: NewsItem, video: VideoInfo): void {
+    const s = getStrings().video;
+    const site = this.siteName(item);
+    this.source.textContent = video.provider && video.provider !== item.outletDomain
+      ? `${item.outletDomain} · ${video.provider}`
+      : item.outletDomain;
+    this.title.textContent = item.title;
+    this.meta.textContent = video.durationSec > 0 ? formatDuration(video.durationSec) : "";
+    this.meta.hidden = !this.meta.textContent;
+    this.desc.textContent = item.description;
+    this.desc.hidden = !item.description.trim();
+    // A native video's page *is* the post: one button, labelled as the post.
+    const ownPage = item.postUrl !== null && item.postUrl === item.canonicalUrl;
+    this.siteButton.textContent = `${ownPage ? s.viewPost : format(s.openOnSite, { site })} ↗`;
+    this.postButton.textContent = `${s.viewPost} ↗`;
+    this.postButton.hidden = ownPage || !item.postUrl || !httpUrl(item.postUrl);
+    const next = this.opts.nextAfter?.(item) ?? null;
+    this.nextButton.textContent = `${s.next} ›`;
+    this.nextButton.hidden = next === null;
+  }
+
+  private siteName(item: NewsItem | null = this.item): string {
+    return item?.video?.provider || item?.outletDomain || "";
+  }
+
+  /** Aspect ratio from the video's size (clamped), or the default. */
+  private setAspect(video: VideoInfo): void {
+    const { defaultAspect, minAspect, maxAspect } = getConfig().ui.videoPlayer;
+    const raw = video.width > 0 && video.height > 0 ? video.width / video.height : defaultAspect;
+    const aspect = Math.min(maxAspect, Math.max(minAspect, raw));
+    this.stage.style.setProperty("--video-aspect", String(aspect));
+  }
+
+  private playNext(): void {
+    const current = this.item;
+    const next = current ? this.opts.nextAfter?.(current) : null;
+    if (!next) return;
+    this.returnFocusUrl = next.canonicalUrl;
+    this.returnFocus = null;
+    this.play(next);
+  }
+
+  /** "Watch on …" / "View post": stop here first, then leave through the Opener. */
+  private leaveTo(url: string | undefined): void {
+    const href = url ? httpUrl(url) : null;
+    if (!href) return;
+    this.close();
+    this.opts.onOpenExternal(href);
+  }
+
+  /** Back to where the user was: the ▶ they pressed (found again if its tile re-rendered). */
+  private restoreFocus(): void {
+    let target: HTMLElement | null = this.returnFocus?.isConnected ? this.returnFocus : null;
+    if (!target && this.returnFocusUrl) {
+      for (const tile of document.querySelectorAll<HTMLElement>(".tile[data-url]")) {
+        if (tile.dataset["url"] !== this.returnFocusUrl) continue;
+        target = tile.querySelector<HTMLElement>(".tile__play") ?? tile;
+        break;
+      }
+    }
+    this.returnFocus = null;
+    this.returnFocusUrl = null;
+    target?.focus({ preventScroll: true });
+  }
+}
+
+/** A poster for the stage background via CSSOM-safe quoting (http/https only). */
+function posterCss(url: string | null): string {
+  const href = url ? httpUrl(url) : null;
+  return href ? `url("${href.replace(/["\\]/g, "\\$&")}")` : "";
+}

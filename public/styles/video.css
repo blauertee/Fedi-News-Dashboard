@@ -1,0 +1,218 @@
+/*
+ * The inline video player (ui/VideoPlayerDialog.ts): a modal overlay with the
+ * player stage on top and the story, "Video not playing? Watch on …", "View
+ * post" and "Next video" beneath. The stage keeps the video's own aspect ratio
+ * (`--video-aspect`, set from its size) and never grows taller than the
+ * viewport leaves room for, so portrait phone videos stay whole too.
+ */
+.video-dialog {
+  /* Height the header + info need below/above the stage at the most. */
+  --video-chrome: 290px;
+  border: none;
+  padding: 0;
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - var(--sa-top) - var(--sa-bottom) - 24px);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.video-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.video-dialog__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 20px;
+}
+
+.video-dialog__source {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A big, unmistakable close button (also: Esc, a click outside, Back). */
+.video-dialog__close {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.video-dialog__close:hover,
+.video-dialog__close:focus-visible {
+  background: var(--accent);
+  color: #0b1a33;
+}
+
+.video-dialog__close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.video-dialog__stage {
+  --video-aspect: 1.7778;
+  position: relative;
+  width: min(100%, calc((100dvh - var(--sa-top) - var(--sa-bottom) - var(--video-chrome)) * var(--video-aspect)));
+  aspect-ratio: var(--video-aspect);
+  margin-inline: auto;
+  background: #000 center / contain no-repeat;
+}
+
+.video-dialog__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #000;
+}
+
+/* Loading (spinner over the poster) and "can't be played here" (with the way out). */
+.video-dialog__status {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.video-dialog__stage[data-state="loading"] .video-dialog__status,
+.video-dialog__stage[data-state="failed"] .video-dialog__status {
+  display: grid;
+}
+
+.video-dialog__stage[data-state="failed"] .video-dialog__status {
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.video-dialog__stage[data-state="failed"] .video-dialog__spinner {
+  display: none;
+}
+
+.video-dialog__spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  animation: status-spin 0.9s linear infinite;
+}
+
+.video-dialog__status-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.video-dialog__status-text {
+  margin: 0;
+  color: #ddd;
+}
+
+.video-dialog__status-text:empty {
+  display: none;
+}
+
+.video-dialog__info {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px 20px;
+}
+
+.video-dialog__title {
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.video-dialog__meta {
+  margin: 0;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.video-dialog__desc {
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-dialog__meta[hidden],
+.video-dialog__desc[hidden] {
+  display: none;
+}
+
+.video-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 6px;
+}
+
+.video-dialog__help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.video-dialog__help-label {
+  color: var(--text-dim);
+}
+
+.video-dialog__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Generous targets: this is the dialog people reach for while watching. */
+.video-dialog .btn {
+  padding: 10px 16px;
+  font-size: 1rem;
+}
+
+.video-dialog__next {
+  background: var(--accent);
+  color: #0b1a33;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-dialog__spinner {
+    animation: none;
+  }
+}

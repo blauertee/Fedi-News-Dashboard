@@ -21,6 +21,6 @@
   "chrome_url_overrides": {
     "newtab": "dashboard.html"
   },
-  "permissions": ["storage", "identity", "unlimitedStorage"],
+  "permissions": ["storage", "identity", "unlimitedStorage", "declarativeNetRequestWithHostAccess"],
   "host_permissions": ["<all_urls>"]
 }

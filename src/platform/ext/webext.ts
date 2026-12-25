@@ -20,6 +20,17 @@ interface WebExtEvent<A extends unknown[]> {
   removeListener(cb: (...args: A) => void): void;
 }
 
+/** The subset of a declarativeNetRequest rule the app writes. */
+export interface DnrRule {
+  id: number;
+  priority: number;
+  action: {
+    type: "modifyHeaders";
+    requestHeaders: { header: string; operation: "set" | "remove"; value?: string }[];
+  };
+  condition: { urlFilter: string; resourceTypes: string[]; tabIds?: number[] };
+}
+
 /** What `permissions.contains/request` take and `onAdded/onRemoved` report. */
 export interface PermissionSet {
   origins?: string[];
@@ -32,7 +43,20 @@ export interface WebExt {
     launchWebAuthFlow(details: { url: string; interactive: boolean }): Promise<string>;
     getRedirectURL(path?: string): string;
   };
-  tabs: { create(props: { url: string }): Promise<unknown> };
+  tabs: {
+    create(props: { url: string }): Promise<unknown>;
+    /** The tab this extension page is showing in (no "tabs" permission needed). */
+    getCurrent?(): Promise<{ id?: number } | undefined>;
+  };
+  /**
+   * Header rules (MV3). Only session rules are used — they live in memory and
+   * are gone with the browser session — through the warning-free
+   * `declarativeNetRequestWithHostAccess` permission, which needs host access
+   * to the request's URL (the manifest's `<all_urls>`).
+   */
+  declarativeNetRequest?: {
+    updateSessionRules(options: { removeRuleIds?: number[]; addRules?: DnrRule[] }): Promise<void>;
+  };
   action?: { onClicked: WebExtEvent<[]> };
   runtime: {
     getURL(path: string): string;

@@ -282,8 +282,15 @@ export class TileWall {
     const tile = new Tile(item, this.actions);
     tile.element.dataset["url"] = item.canonicalUrl;
     tile.element.addEventListener("click", () => {
-      this.actions.onOpen(tile.newsItem);
-      this.actions.onOpenExternal(tile.newsItem.canonicalUrl);
+      const item = tile.newsItem;
+      // A video tile plays in the wall's own player where it can; an article
+      // (even one with a clip — that has its own ▶ button) opens the site.
+      if (item.kind === "video" && this.actions.canPlay(item)) {
+        this.actions.onPlay(item);
+        return;
+      }
+      this.actions.onOpen(item);
+      this.actions.onOpenExternal(item.canonicalUrl);
     });
     return tile;
   }

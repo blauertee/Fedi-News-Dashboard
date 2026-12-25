@@ -17,6 +17,30 @@ export function byWallRank(a: NewsItem, b: NewsItem): number {
   return older !== 0 ? older : byRank(a, b);
 }
 
+/** The wall filter in the header: everything, only articles, or only videos. */
+export type WallFilter = "all" | "articles" | "videos";
+
+export const WALL_FILTERS: readonly WallFilter[] = ["all", "articles", "videos"];
+
+/** A stored or configured value as a filter, or `fallback` when it isn't one. */
+export function asWallFilter(v: unknown, fallback: WallFilter = "all"): WallFilter {
+  return WALL_FILTERS.includes(v as WallFilter) ? (v as WallFilter) : fallback;
+}
+
+/**
+ * Whether the filter shows `item`. "Articles" are the stories to read (an
+ * article that also embeds a clip included); "Videos" are the stories to
+ * watch: video tiles, and articles that carry a playable video. The two
+ * overlap on purpose — such an article is both. The filter only hides: it
+ * never removes items from the wall's model, so switching back is instant and
+ * needs no fetch.
+ */
+export function passesFilter(item: NewsItem, filter: WallFilter): boolean {
+  if (filter === "articles") return item.kind === "article";
+  if (filter === "videos") return item.kind === "video" || item.video !== undefined;
+  return true;
+}
+
 /** The reserve: items not rendered and not excluded, best first. */
 export function reserveOf(
   items: readonly NewsItem[],

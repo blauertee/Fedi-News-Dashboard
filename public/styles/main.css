@@ -7,5 +7,6 @@
 @import "./settings.css";
 @import "./interests.css";
 @import "./notification.css";
+@import "./video.css";
 /* Last: mobile/touch overrides win on source order (see responsive.css). */
 @import "./responsive.css";

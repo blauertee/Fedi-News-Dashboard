@@ -76,7 +76,10 @@
     "notInterested": "Not interested",
     "moreOptions": "More options",
     "notInterestedMenuTitle": "Not interested in:",
-    "blockOutlet": "Hide everything from {domain}"
+    "blockOutlet": "Hide everything from {domain}",
+    "playVideo": "Play video",
+    "playVideoTitle": "Play video: {title}",
+    "playVideoShort": "Video"
   },
   "tileWall": {
     "loading": "Loading your news…",
@@ -99,7 +102,30 @@
       "other": "All {count} stories are about topics or from websites you chose to hide."
     },
     "emptyInterests": "Adjust my interests",
-    "emptyUnblock": "Show hidden websites again"
+    "emptyUnblock": "Show hidden websites again",
+    "emptyVideosTitle": "No videos right now",
+    "emptyVideos": "None of the stories on your wall has a video at the moment. Show everything, or look further back.",
+    "emptyArticlesTitle": "No articles right now",
+    "emptyArticles": "Your wall holds only videos at the moment. Show everything, or look further back.",
+    "emptyShowAll": "Show everything"
+  },
+  "wallFilter": {
+    "label": "Show",
+    "all": "All",
+    "articles": "Articles",
+    "videos": "Videos"
+  },
+  "video": {
+    "dialogLabel": "Video player",
+    "close": "Close",
+    "closeTitle": "Close the video (Esc)",
+    "loading": "Loading the video …",
+    "notPlaying": "Video not playing?",
+    "openOnSite": "Watch on {site}",
+    "viewPost": "View post",
+    "next": "Next video",
+    "failedTitle": "This video can't be played here",
+    "failedText": "You can watch it on {site} instead."
   },
   "status": {
     "refresh": "Refresh",

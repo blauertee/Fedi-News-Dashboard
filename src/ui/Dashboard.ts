@@ -10,10 +10,12 @@ import {
   decideUpdate,
   footerState,
   newTopUrls,
+  passesFilter,
   planShowMore,
   reserveOf,
   shouldAutoReveal,
   type FooterState,
+  type WallFilter,
 } from "./wallLogic.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
 import { getConfig } from "../config/Config.js";
@@ -47,6 +49,14 @@ export interface ProgressiveOptions {
   onItemsChanged?: (items: NewsItem[]) => void;
   /** Tile opened — the App reinforces interest in the item's topics. */
   onOpen?: (item: NewsItem) => void;
+  /** Whether an item's video can play in the wall's own player (see `TileActions.canPlay`). */
+  canPlay?: (item: NewsItem) => boolean;
+  /** Play an item's video in the player; the App counts it as an open. */
+  onPlay?: (item: NewsItem) => void;
+  /** The wall filter the page starts with (All / Articles / Videos). */
+  filter?: WallFilter;
+  /** The Dashboard changed the filter itself (the empty state's "Show everything"). */
+  onFilterChange?: (filter: WallFilter) => void;
   /** Send a URL out of the app via the platform's `Opener`. Required: without
    *  it, clicking a tile would silently do nothing. */
   onOpenExternal: (url: string) => void;
@@ -117,6 +127,8 @@ export class Dashboard {
    *  so a dismissed pill stays dismissed until something new arrives. */
   private pillCount: number | null = null;
   private lastInputAt = 0;
+  /** The header filter: which of the held items the wall shows. */
+  private filter: WallFilter;
 
   constructor(
     root: HTMLElement,
@@ -124,10 +136,16 @@ export class Dashboard {
   ) {
     const container = root.querySelector<HTMLElement>("#tile-wall");
     if (!container) throw new Error("#tile-wall element not found");
+    this.filter = opts.filter ?? "all";
     const actions: TileActions = {
       onOpen: (item) => {
         item.read = true;
         this.opts.onOpen?.(item);
+      },
+      canPlay: (item) => Boolean(item.video && this.opts.canPlay?.(item)),
+      onPlay: (item) => {
+        item.read = true;
+        this.opts.onPlay?.(item);
       },
       onOpenExternal: (url) => this.opts.onOpenExternal(url),
       onNotInterested: (item) => {
@@ -206,12 +224,50 @@ export class Dashboard {
 
   private isShown = (url: string): boolean => this.wall.has(url);
 
+  /**
+   * Not for the wall right now: excluded for good, or merely filtered out by
+   * the header filter. Filtered items stay in `items` (and the cache) — the
+   * filter only decides what's painted, revealed and counted as new.
+   */
+  private offWall = (item: NewsItem): boolean => this.excluded(item) || !passesFilter(item, this.filter);
+
+  /**
+   * Show a different slice of the held items — no fetch, nothing dropped. The
+   * wall is repainted from the top of the new slice (an explicit switch, so no
+   * card flips), the window size is kept, and the page scrolls to the top.
+   */
+  setFilter(filter: WallFilter): void {
+    if (filter === this.filter) return;
+    this.filter = filter;
+    const shown = this.items.filter((i) => !this.offWall(i)).sort(byWallRank);
+    if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
+    else if (this.items.length > 0 || !this.wall.hasState()) this.showEmptyState();
+    this.pillCount = null;
+    this.opts.onUpdates?.(null);
+    this.refreshFooter();
+    window.scrollTo({ top: 0 });
+    log.info("wall filter changed", { filter, shown: Math.min(shown.length, this.visibleLimit) });
+  }
+
+  /**
+   * The playable video after `url` in wall order (rank, as the wall shows it,
+   * within the current filter) — the player's "Next video". From the top when
+   * `url` isn't among them; null after the last one.
+   */
+  nextVideo(url: string): NewsItem | null {
+    const videos = this.items
+      .filter((i) => !this.offWall(i) && i.video && this.opts.canPlay?.(i))
+      .sort(byWallRank);
+    const at = videos.findIndex((i) => i.canonicalUrl === url);
+    return videos[at + 1] ?? null;
+  }
+
   /** Highest-ranked item not currently rendered and not excluded. */
   private bestReserve(): NewsItem | null {
     let best: NewsItem | null = null;
     for (const item of this.items) {
       if (this.wall.has(item.canonicalUrl)) continue;
-      if (this.excluded(item)) continue;
+      if (this.offWall(item)) continue;
       if (!best || byWallRank(item, best) < 0) best = item;
     }
     return best;
@@ -249,7 +305,9 @@ export class Dashboard {
       this.refreshFooter();
       return;
     }
-    this.wall.paint(sorted.slice(0, this.visibleLimit));
+    const shown = sorted.filter((i) => passesFilter(i, this.filter));
+    if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
+    else this.showEmptyState();
     this.opts.onItemsChanged?.(this.items);
     this.refreshFooter();
     log.info("seeded from cache", {
@@ -275,7 +333,8 @@ export class Dashboard {
       this.countHidden(kept, allowed);
       const sorted = allowed.sort(byWallRank);
       this.items.push(...sorted);
-      if (sorted.length > 0) this.wall.paint(sorted.slice(0, this.visibleLimit));
+      const shown = sorted.filter((i) => passesFilter(i, this.filter));
+      if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
       this.startReconcile();
       log.info("first paint", { tiles: Math.min(sorted.length, this.visibleLimit) });
     };
@@ -318,7 +377,9 @@ export class Dashboard {
         // isn't excluded (blocked outlet / hidden topic).
         this.items.push(event.item);
         if (this.excluded(event.item)) this.hiddenCount++;
-        else if (this.wall.slotCount < this.visibleLimit) this.wall.append(event.item);
+        else if (passesFilter(event.item, this.filter) && this.wall.slotCount < this.visibleLimit) {
+          this.wall.append(event.item);
+        }
       }
     }
 
@@ -388,7 +449,7 @@ export class Dashboard {
 
   /** "Show more stories": reveal the next batch from the reserve, below the rest. */
   showMore(): void {
-    const reserve = reserveOf(this.items, this.isShown, this.excluded);
+    const reserve = reserveOf(this.items, this.isShown, this.offWall);
     const plan = planShowMore(
       this.visibleLimit,
       this.wall.slotCount,
@@ -492,7 +553,8 @@ export class Dashboard {
     const current = this.items.filter((i) => !isItemExpired(i) && !this.excluded(i));
     current.sort(byWallRank);
     this.items.splice(0, this.items.length, ...current);
-    if (current.length > 0) this.wall.repaintInPlace(current.slice(0, this.visibleLimit));
+    const shown = current.filter((i) => passesFilter(i, this.filter));
+    if (shown.length > 0) this.wall.repaintInPlace(shown.slice(0, this.visibleLimit));
     else this.showEmptyState();
     this.fresh.clear();
     this.lastNotifiedAt = 0;
@@ -554,7 +616,7 @@ export class Dashboard {
   private refreshFooter(): void {
     const state = footerState({
       wallHasState: this.wall.hasState(),
-      reserveCount: reserveOf(this.items, this.isShown, this.excluded).length,
+      reserveCount: reserveOf(this.items, this.isShown, this.offWall).length,
       loadingOlder: this.older.loading,
       olderExhausted: this.older.exhausted,
     });
@@ -566,7 +628,19 @@ export class Dashboard {
   private showEmptyState(): void {
     const s = getStrings().tileWall;
     let view: EmptyView;
-    if (this.hiddenCount > 0) {
+    const held = this.items.filter((i) => !this.excluded(i));
+    if (this.filter !== "all" && held.length > 0) {
+      // Stories exist, the filter just hides them all: say so, offer the way back.
+      const videos = this.filter === "videos";
+      view = {
+        title: videos ? s.emptyVideosTitle : s.emptyArticlesTitle,
+        text: videos ? s.emptyVideos : s.emptyArticles,
+        actions: [{ label: s.emptyShowAll, onClick: () => this.resetFilter() }],
+      };
+      if (!this.older.exhausted) {
+        view.actions.push({ label: s.emptyLoadOlder, onClick: () => this.opts.onLoadOlder?.() });
+      }
+    } else if (this.hiddenCount > 0) {
       view = {
         title: s.emptyHiddenTitle,
         text: plural(s.emptyHidden, this.hiddenCount),
@@ -594,6 +668,12 @@ export class Dashboard {
     this.wall.showEmpty(view);
   }
 
+  /** The empty state's "Show everything": back to All, and tell the App. */
+  private resetFilter(): void {
+    this.setFilter("all");
+    this.opts.onFilterChange?.("all");
+  }
+
   /**
    * Surface updates the user isn't seeing, by the one rule in
    * `wallLogic.decideUpdate`: apply in place while nobody is reading,
@@ -601,7 +681,7 @@ export class Dashboard {
    */
   private evaluateUpdates(outOfOrder: boolean): void {
     const { autoApplyWhenIdle } = getConfig().ui.wall;
-    const newCount = newTopUrls(this.items, this.isShown, this.fresh, this.visibleLimit, this.excluded).length;
+    const newCount = newTopUrls(this.items, this.isShown, this.fresh, this.visibleLimit, this.offWall).length;
     const decision = decideUpdate({
       newCount,
       outOfOrder,

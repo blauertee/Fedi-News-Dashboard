@@ -19,6 +19,12 @@ import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { selectTabChannel } from "../platform/sync/TabChannel.js";
 import type { HostAccess } from "../platform/ext/HostAccess.js";
 import { selectHostAccess } from "../platform/ext/HostAccess.js";
+import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
+import {
+  ExtensionEmbedSupport,
+  NativeEmbedSupport,
+  PageEmbedSupport,
+} from "../platform/video/EmbedSupport.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -32,6 +38,8 @@ export interface Platform {
   channel<M>(name: string): TabChannel<M>;
   /** The extension's withdrawable "read all websites" grant; null on other targets. */
   hostAccess: HostAccess | null;
+  /** What the video player's provider iframes can do here (Referer, Android). */
+  embeds: EmbedSupport;
 }
 
 /**
@@ -60,6 +68,7 @@ export function bootstrapPlatform(): Platform {
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
+    embeds: selectEmbedSupport(),
   };
 }
 
@@ -89,4 +98,13 @@ function selectAuthFlow(): AuthFlow {
 function selectOpener(): Opener {
   // Android: a Custom Tab over the app. Everywhere else: a new browser tab.
   return isNative() ? new CapacitorBrowserOpener() : new WebOpener();
+}
+
+function selectEmbedSupport(): EmbedSupport {
+  // Android: no provider iframes (they could navigate the WebView away).
+  // Extension: a tab-scoped Referer rule where a player needs one. Dev page /
+  // standalone: an http(s) page sends its origin; file:// can't.
+  if (isNative()) return new NativeEmbedSupport();
+  if (isExtension()) return new ExtensionEmbedSupport();
+  return new PageEmbedSupport(location.protocol === "http:" || location.protocol === "https:");
 }

@@ -2,7 +2,7 @@ import type { NewsItem } from "../domain/models.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { escapeHtml, httpUrl } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format, formatPercent } from "../lang/Strings.js";
+import { getStrings, format, formatDuration, formatPercent } from "../lang/Strings.js";
 import { topicLabel } from "../topics/TagNormalizer.js";
 
 /**
@@ -13,6 +13,13 @@ import { topicLabel } from "../topics/TagNormalizer.js";
 export interface TileActions {
   /** Tile opened (clicked) — positive interest reinforcement. */
   onOpen(item: NewsItem): void;
+  /**
+   * Whether the item's video can play in the wall's own player on this target
+   * (it has one, it still passes the allowlist, and the target can show it).
+   */
+  canPlay(item: NewsItem): boolean;
+  /** Play the item's video in the player — counts as opening it. */
+  onPlay(item: NewsItem): void;
   /**
    * Send a URL out of the app (the article, or the originating post). Routed
    * through the `Opener` seam rather than `window.open`, because on Android a
@@ -87,7 +94,7 @@ export class Tile {
       <div class="tile__thumb">
         ${popularityBadge(popularity)}
         ${interestBadge(this.item)}
-        ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
+        ${this.playControl()}
         <div class="tile__ni">
           <button type="button" class="tile__ni-main">${escapeHtml(s.notInterested)}</button>
           <button type="button" class="tile__ni-caret" aria-label="${escapeHtml(s.moreOptions)}" title="${escapeHtml(s.moreOptions)}">&#9662;</button>
@@ -111,8 +118,44 @@ export class Tile {
       if (postHref) this.actions.onOpenExternal(postHref);
     });
 
+    // The play button plays here; the rest of the tile keeps its own click.
+    this.element.querySelector(".tile__play")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.actions.onPlay(this.item);
+    });
+
     this.wireNotInterested();
     this.wireInterestReset();
+  }
+
+  /**
+   * The thumbnail's video affordance. A playable video tile gets a large,
+   * centred ▶ button and a badge with its length and host; an article that
+   * embeds a playable video gets a smaller "▶ Video" button (the tile itself
+   * still opens the article). A video that can't play here keeps the quiet ▶
+   * marker — the tile opens it on the site. Nothing is loaded from the video
+   * host until the button is pressed: the picture is the already-known poster.
+   */
+  private playControl(): string {
+    const { kind, title, video } = this.item;
+    const s = getStrings().tile;
+    if (!video || !this.actions.canPlay(this.item)) {
+      return kind === "video" ? '<span class="tile__play-mark" aria-hidden="true">&#9654;</span>' : "";
+    }
+    const label = escapeHtml(s.playVideo);
+    const tip = escapeHtml(format(s.playVideoTitle, { title }));
+    const length = video.durationSec > 0 ? formatDuration(video.durationSec) : "";
+    if (kind !== "video") {
+      const extra = length ? ` <span class="tile__play-len">${escapeHtml(length)}</span>` : "";
+      return `<button type="button" class="tile__play tile__play--pill" aria-label="${label}" title="${tip}"><span aria-hidden="true">&#9654;</span> ${escapeHtml(s.playVideoShort)}${extra}</button>`;
+    }
+    const host = escapeHtml(video.provider || this.item.outletDomain);
+    // Length and host as separate pieces: a phone's small thumbnail shows the length only.
+    const badge = length
+      ? `<span class="tile__vbadge"><span class="tile__vlen">${escapeHtml(length)}</span><span class="tile__vhost"> · ${host}</span></span>`
+      : `<span class="tile__vbadge tile__vbadge--host">${host}</span>`;
+    return `<button type="button" class="tile__play tile__play--big" aria-label="${label}" title="${tip}"><span class="tile__play-icon" aria-hidden="true">&#9654;</span></button>
+        ${badge}`;
   }
 
   /**

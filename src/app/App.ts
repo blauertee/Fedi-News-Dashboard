@@ -14,6 +14,9 @@ import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { UpdatePill } from "../ui/UpdatePill.js";
 import { StatusBar } from "../ui/StatusBar.js";
 import { HostAccessBanner } from "../ui/HostAccessBanner.js";
+import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
+import { WallFilterControl } from "../ui/WallFilterControl.js";
+import { WallFilterStore } from "./WallFilterStore.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
 import { SettingsStore } from "./SettingsStore.js";
@@ -73,6 +76,8 @@ export class App {
   private statsUpdater?: StatsUpdater;
   private status?: StatusBar;
   private settingsDialog?: SettingsDialog;
+  /** The inline video player (one per page, outside the tile wall). */
+  private player?: VideoPlayerDialog;
   private interestsDialog?: InterestsDialog;
   private instance = "";
   /** A "Load older" run is in flight in this tab. */
@@ -266,6 +271,24 @@ export class App {
 
     const prog = this.settings.progressiveKnobs;
     const pill = new UpdatePill(bar, { onApply: () => this.applyUpdates() });
+    // The wall filter is a device preference (PROFILE); applying it needs no fetch.
+    const filterStore = new WallFilterStore(this.platform.storage);
+    const filter = await filterStore.load();
+    const filterControl = new WallFilterControl(bar, filter, (next) => {
+      this.dashboard?.setFilter(next);
+      void filterStore.save(next);
+    });
+    // Playing a video counts as opening it, exactly like opening an article.
+    const player = new VideoPlayerDialog(this.root, {
+      embeds: this.platform.embeds,
+      onOpenExternal: (url) => this.platform.opener.open(url),
+      onOpen: (item) => {
+        item.read = true;
+        void this.learner.reinforce(item.topics);
+      },
+      nextAfter: (item) => this.dashboard?.nextVideo(item.canonicalUrl) ?? null,
+    });
+    this.player = player;
     const dashboard = new Dashboard(this.root, {
       fraction: prog.FIRST_PAINT_FRACTION,
       reconcileMs: prog.RECONCILE_INTERVAL_MS,
@@ -273,6 +296,13 @@ export class App {
       onUpdates: (count) => (count === null ? pill.hide() : pill.show(count)),
       onItemsChanged: (items) => void this.wallCache.save(items),
       onOpen: (item) => void this.learner.reinforce(item.topics),
+      canPlay: (item) => player.canPlay(item),
+      onPlay: (item) => player.open(item),
+      filter,
+      onFilterChange: (next) => {
+        filterControl.set(next);
+        void filterStore.save(next);
+      },
       onOpenExternal: (url) => this.platform.opener.open(url),
       onNotInterested: (item) => void this.learner.devalue(item.topics),
       onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
@@ -561,6 +591,7 @@ export class App {
         void this.adoptRebuild();
         return;
       case "loggedOut":
+        this.player?.close();
         location.reload();
         return;
     }
@@ -622,6 +653,7 @@ export class App {
     const refresher = this.refresher;
     if (!dashboard || !refresher) return;
     log.info("settings changed; rebuilding the wall");
+    this.player?.close();
     this.scheduler.stop();
     this.wallReady = false;
     this.status?.setRefreshing();
@@ -656,6 +688,7 @@ export class App {
     const dashboard = this.dashboard;
     if (!dashboard) return;
     log.info("another tab is rebuilding the wall; following");
+    this.player?.close();
     this.scheduler.stop();
     await this.settings.load();
     dashboard.reset();
@@ -759,6 +792,7 @@ export class App {
    */
   private async handleLogout(keepProfile: boolean): Promise<void> {
     log.info("logging out", { keepProfile });
+    this.player?.close();
     this.scheduler.stop();
     this.dashboard?.stop();
     await this.auth.logout();

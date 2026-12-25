@@ -82,7 +82,8 @@
   position: relative;
 }
 
-.tile__play {
+/* A video that can't play here: the quiet marker (the tile opens the site). */
+.tile__play-mark {
   position: absolute;
   inset: auto 8px 8px auto;
   width: 28px;
@@ -92,6 +93,105 @@
   background: rgba(0, 0, 0, 0.6);
   border-radius: 50%;
   font-size: 0.8rem;
+}
+
+/*
+ * A playable video: one large, obviously pressable ▶ in the middle of the
+ * picture (ui/Tile.ts). The triangle is drawn in CSS, so it never turns into a
+ * colour emoji.
+ */
+.tile__play {
+  border: 0;
+  font: inherit;
+  color: #fff;
+  cursor: pointer;
+}
+
+.tile__play:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.tile__play--big {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+  z-index: 1;
+}
+
+.tile__play-icon {
+  width: 0;
+  height: 0;
+  margin-left: 6px; /* optical centre of a triangle */
+  border-style: solid;
+  border-width: 14px 0 14px 23px;
+  border-color: transparent transparent transparent currentColor;
+  font-size: 0;
+}
+
+.tile:hover .tile__play--big,
+.tile__play--big:focus-visible {
+  background: var(--accent);
+  border-color: #fff;
+  color: #0b1a33;
+  transform: scale(1.08);
+}
+
+/* Length and host of a playable video, bottom-right of the picture. */
+.tile__vbadge {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile__vbadge:empty {
+  display: none;
+}
+
+/* An article that embeds a playable video: a smaller "▶ Video" button. */
+.tile__play--pill {
+  position: absolute;
+  inset: auto auto 8px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 0.85rem;
+  font-weight: 600;
+  z-index: 1;
+}
+
+.tile__play--pill:hover,
+.tile__play--pill:focus-visible {
+  background: var(--accent);
+  color: #0b1a33;
+}
+
+.tile__play-len {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
 }
 
 .tile__title {

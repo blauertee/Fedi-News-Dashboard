@@ -76,7 +76,10 @@
     "notInterested": "Kein Interesse",
     "moreOptions": "Weitere Möglichkeiten",
     "notInterestedMenuTitle": "Kein Interesse an:",
-    "blockOutlet": "Alles von {domain} ausblenden"
+    "blockOutlet": "Alles von {domain} ausblenden",
+    "playVideo": "Video abspielen",
+    "playVideoTitle": "Video abspielen: {title}",
+    "playVideoShort": "Video"
   },
   "tileWall": {
     "loading": "Ihre Nachrichten werden geladen …",
@@ -99,7 +102,30 @@
       "other": "Alle {count} Nachrichten betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben."
     },
     "emptyInterests": "Interessen anpassen",
-    "emptyUnblock": "Ausgeblendete Webseiten wieder zeigen"
+    "emptyUnblock": "Ausgeblendete Webseiten wieder zeigen",
+    "emptyVideosTitle": "Gerade keine Videos",
+    "emptyVideos": "Unter Ihren Nachrichten ist im Moment kein Video. Lassen Sie sich alles zeigen oder schauen Sie weiter zurück.",
+    "emptyArticlesTitle": "Gerade keine Artikel",
+    "emptyArticles": "Im Moment gibt es hier nur Videos. Lassen Sie sich alles zeigen oder schauen Sie weiter zurück.",
+    "emptyShowAll": "Alles zeigen"
+  },
+  "wallFilter": {
+    "label": "Zeigen",
+    "all": "Alle",
+    "articles": "Artikel",
+    "videos": "Videos"
+  },
+  "video": {
+    "dialogLabel": "Videoplayer",
+    "close": "Schließen",
+    "closeTitle": "Video schließen (Esc)",
+    "loading": "Das Video wird geladen …",
+    "notPlaying": "Video startet nicht?",
+    "openOnSite": "Auf {site} ansehen",
+    "viewPost": "Beitrag öffnen",
+    "next": "Nächstes Video",
+    "failedTitle": "Dieses Video kann hier nicht abgespielt werden",
+    "failedText": "Sie können es stattdessen auf {site} ansehen."
   },
   "status": {
     "refresh": "Aktualisieren",

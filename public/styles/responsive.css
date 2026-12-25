@@ -138,12 +138,51 @@
   }
 
   /* Centred play marker — the corners are all spoken for. */
-  .tile__play {
+  .tile__play-mark {
     inset: 0;
     margin: auto;
     width: 30px;
     height: 30px;
     font-size: 0.75rem;
+  }
+
+  /* The play button stays centred, sized for the small square (still a
+     comfortable 48px target). */
+  .tile__play--big {
+    width: 48px;
+    height: 48px;
+    border-width: 2px;
+  }
+
+  .tile__play-icon {
+    margin-left: 4px;
+    border-width: 10px 0 10px 16px;
+  }
+
+  /* Length only (no room for the host), in the free top-right corner — the
+     interest badge sits on the second row, "Not interested" at the bottom. */
+  .tile__vbadge {
+    inset: 4px 4px auto auto;
+    padding: 1px 5px;
+    font-size: 0.62rem;
+  }
+
+  .tile__vhost,
+  .tile__vbadge--host {
+    display: none;
+  }
+
+  .tile__play--pill {
+    inset: 0;
+    margin: auto;
+    width: max-content;
+    height: max-content;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+  }
+
+  .tile__play-len {
+    display: none;
   }
 
   /*
@@ -191,8 +230,21 @@
     row-gap: 6px;
   }
 
-  .status {
+  /* The wall filter gets its own full-width row under the title, three
+     equal segments; the status row follows. */
+  .wall-filter {
     order: 3;
+    flex: 1 1 100%;
+  }
+
+  .wall-filter__option {
+    flex: 1 1 0;
+    padding: 6px 4px;
+    font-size: 0.92rem;
+  }
+
+  .status {
+    order: 4;
     flex-basis: 100%;
     justify-content: space-between;
   }
@@ -217,6 +269,53 @@
   .wall-empty {
     padding: 22px 18px;
     margin: 24px auto;
+  }
+
+  /* The player fills the phone: edge to edge, no rounded corners. The chrome
+     allowance keeps "Video not playing? Watch on …" on screen under a portrait
+     video. */
+  .video-dialog {
+    --video-chrome: 350px;
+    width: 100vw;
+    max-height: 100dvh;
+    margin: 0 auto auto;
+    border-radius: 0;
+    padding-top: var(--sa-top);
+    padding-bottom: var(--sa-bottom);
+  }
+
+  .video-dialog__top {
+    padding: 6px 6px 6px 14px;
+  }
+
+  .video-dialog__info {
+    padding: 12px 14px 16px;
+  }
+
+  .video-dialog__title {
+    font-size: 1.1rem;
+  }
+
+  .video-dialog__desc {
+    -webkit-line-clamp: 2;
+  }
+
+  .video-dialog__actions,
+  .video-dialog__help {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .video-dialog__more {
+    flex-wrap: nowrap;
+  }
+
+  .video-dialog__more .btn {
+    flex: 1 1 0;
+  }
+
+  .video-dialog__help .btn {
+    width: 100%;
   }
 
   .wall-footer__button {

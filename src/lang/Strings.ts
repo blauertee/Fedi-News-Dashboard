@@ -126,6 +126,12 @@ export interface Strings {
     notInterestedMenuTitle: string;
     /** Dropdown action to block the whole outlet. `{domain}` */
     blockOutlet: string;
+    /** The big ▶ on a video's thumbnail (accessible name). */
+    playVideo: string;
+    /** Its tooltip. `{title}` */
+    playVideoTitle: string;
+    /** Label of the small "▶ Video" button on an article that embeds a video. */
+    playVideoShort: string;
   };
   /** ui/TileWall.ts */
   tileWall: {
@@ -152,6 +158,40 @@ export interface Strings {
     emptyInterests: string;
     /** Action: unblock every blocked website (shown when blocks emptied the wall). */
     emptyUnblock: string;
+    /** Empty state — the "Videos" filter is on and no story has a video. */
+    emptyVideosTitle: string;
+    emptyVideos: string;
+    /** Empty state — the "Articles" filter is on and every story is a video. */
+    emptyArticlesTitle: string;
+    emptyArticles: string;
+    /** Action: switch the wall filter back to "All". */
+    emptyShowAll: string;
+  };
+  /** ui/WallFilterControl.ts — the All / Articles / Videos switch in the header. */
+  wallFilter: {
+    /** Accessible name of the group. */
+    label: string;
+    all: string;
+    articles: string;
+    videos: string;
+  };
+  /** ui/VideoPlayerDialog.ts — the inline video player. */
+  video: {
+    /** Accessible name of the dialog. */
+    dialogLabel: string;
+    close: string;
+    closeTitle: string;
+    loading: string;
+    /** Label in front of the "watch on the site" button, always shown under the player. */
+    notPlaying: string;
+    /** `{site}` — the provider (YouTube, PeerTube, …) or the outlet's domain. */
+    openOnSite: string;
+    viewPost: string;
+    next: string;
+    /** Shown over the player when it couldn't load. */
+    failedTitle: string;
+    /** `{site}` */
+    failedText: string;
   };
   /** ui/StatusBar.ts + ui/statusText.ts — header status area. */
   status: {
@@ -314,6 +354,20 @@ export function formatNumber(n: number): string {
 /** A 0..1 share as a whole percentage in the active locale (`42%` / `42 %`). */
 export function formatPercent(share: number): string {
   return new Intl.NumberFormat(currentLocale, { style: "percent", maximumFractionDigits: 0 }).format(share);
+}
+
+/**
+ * A video length as a player shows it — `4:37`, `1:08:24` — with the digits
+ * in the active locale's numbering system.
+ */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const two = new Intl.NumberFormat(currentLocale, { minimumIntegerDigits: 2, useGrouping: false });
+  const one = new Intl.NumberFormat(currentLocale, { useGrouping: false });
+  return h > 0 ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
 }
 
 /** A clock time (hours and minutes) in the active locale. */
