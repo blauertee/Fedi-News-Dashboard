@@ -97,3 +97,17 @@
   border-color: #e5534b;
   color: #e5534b;
 }
+
+/* A switch-like setting: checkbox and label on one line. */
+.settings__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.settings__check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}

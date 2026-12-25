@@ -660,6 +660,7 @@ export class App {
       reconcileSeconds: Math.round(prog.RECONCILE_INTERVAL_MS / 1000),
       refreshMinutes: Math.round(prog.REFRESH_INTERVAL_MS / 60000),
       feedSource: this.settings.feedSource,
+      ...(this.platform.backgroundRefresh ? { backgroundRefresh: this.settings.backgroundRefresh } : {}),
     };
   }
 
@@ -704,6 +705,7 @@ export class App {
         void write(this.settings.setRefreshIntervalMs(minutes * 60000)).then(() =>
           this.startScheduler(),
         ),
+      onChangeBackgroundRefresh: (enabled) => void write(this.settings.setBackgroundRefresh(enabled)),
       onChangeFeedSource: (source) => {
         this.rebuildPending = true;
         void write(this.settings.setFeedSource(source));

@@ -40,6 +40,8 @@
     "refreshLabel": "Nach neuen Nachrichten sehen alle (Minuten)",
     "refreshTitle": "Wie oft die App nach neuen Nachrichten sieht, solange sie geöffnet ist.",
     "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Bei 0 ist das ausgeschaltet.",
+    "backgroundLabel": "Nachrichten im Hintergrund aktuell halten",
+    "backgroundHint": "Solange der Browser geöffnet ist, ab und zu nach neuen Nachrichten sehen, auch wenn kein Nachrichten-Tab offen ist. So zeigt ein neuer Tab sofort aktuelle Nachrichten. Nicht, während Sie nicht am Computer sind.",
     "logout": "Abmelden",
     "done": "Fertig"
   },

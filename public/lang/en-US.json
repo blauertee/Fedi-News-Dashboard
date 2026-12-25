@@ -40,6 +40,8 @@
     "refreshLabel": "Check for new stories every (minutes)",
     "refreshTitle": "How often the app looks for new stories while it is open.",
     "refreshHint": "Shorter times show new stories sooner but use more data. 0 turns this off.",
+    "backgroundLabel": "Keep news up to date in the background",
+    "backgroundHint": "While the browser is open, look for new stories now and then even when no news tab is open, so a new tab shows fresh news right away. Not while you're away from the computer.",
     "logout": "Sign out",
     "done": "Done"
   },
