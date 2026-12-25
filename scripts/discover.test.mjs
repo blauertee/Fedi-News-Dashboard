@@ -746,6 +746,40 @@ function instanceRoutes(fake, opts = {}) {
   check("following: no next link → complete", snap2.complete && snap2.keys.has("x@y.example"));
 }
 
+// ---- satire is remembered when it is followed --------------------------------------
+
+{
+  const { DiscoverController } = await import(`${B}/app/DiscoverController.js`);
+  const { SatireSources, loadOutletLists } = await import(`${B}/app/OutletListStore.js`);
+  const { loadStrings } = await import(`${B}/lang/Strings.js`);
+  globalThis.__APP_STRINGS__ = { "en-US": JSON.parse(readFileSync(new URL("../public/lang/en-US.json", import.meta.url), "utf8")) };
+  await loadStrings("en-US");
+  const storage = new StorageFacade(memBackend());
+  const controller = new DiscoverController({ platform: { storage }, api: null, instance: INSTANCE, settings: { feedSource: { kind: "home" } } });
+  const rows = new Map();
+  controller.panel = { row: (k) => rows.get(k), patch: (k, p) => Object.assign(rows.get(k), p) };
+  let relationship = { following: true, requested: false };
+  controller.follows = { follow: async (t) => ({ id: "1", relationship, list: "none", target: t }) };
+  const offer = (acct, over = {}) => {
+    const outlet = { acct, satire: false, activity: "active", movedTo: null, profile: null, website: "https://www.zdf.example/", ...over };
+    controller.outlets.set(acctKey(acct), outlet);
+    rows.set(acctKey(acct), { acct, name: acct, follow: "no" });
+    return controller.follow(acctKey(acct));
+  };
+  const satire = async () => (await loadOutletLists(storage)).satire;
+  await offer("Postillon@news.example", { satire: true });
+  check("follow satire: its account is on the satire list", (await satire()).has("postillon@news.example"));
+  check("follow satire: …its website isn't (it may be a broadcaster's)", !(await satire()).has("zdf.example"));
+  await offer("Zeitung@news.example");
+  check("follow news: not on the satire list", !(await satire()).has("zeitung@news.example"));
+  await offer("alt@news.example", { satire: true, activity: "moved", movedTo: "neu@news.example" });
+  check("follow moved satire: the account that is followed", (await satire()).has("neu@news.example") && !(await satire()).has("alt@news.example"));
+  relationship = { following: false, requested: false };
+  await offer("nicht@news.example", { satire: true });
+  check("follow that didn't go through: nothing remembered", !(await satire()).has("nicht@news.example"));
+  check("the configured satire outlets stay", getConfig().pipeline.outlets.satire.every((id) => id) && (await new SatireSources(storage).ids()).size === getConfig().pipeline.outlets.satire.length + 2);
+}
+
 // ---- seeding the wall --------------------------------------------------------------
 
 function rawStatus(id, minutesAgo, accountId) {

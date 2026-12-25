@@ -279,7 +279,9 @@ same items (`HeadlessWall` and the wall cache just carry them).
 - **Outlet lists** (`app/OutletListStore`, PROFILE, in the profile file) —
   `primarySources(storage)` (order = preference), `regionalOutlets(storage)` and
   `SatireSources`. The last two extend `pipeline.outlets.regional` / `.satire`;
-  they are read at the start of every pipeline run, and `StatsUpdater` applies
+  Discover adds an outlet it labels as satire to `SatireSources` when the user
+  follows it (its account only — a satire show's website is its broadcaster's).
+  The lists are read at the start of every pipeline run, and `StatsUpdater` applies
   later changes to stories already on the wall (`applyOutletLists`).
 
 **Posts without a card.** Mastodon makes no preview card for a post with a

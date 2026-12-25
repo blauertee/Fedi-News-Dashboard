@@ -9,6 +9,7 @@ import { SourceDiscovery, activityOf } from "../discovery/SourceDiscovery.js";
 import { FollowService, type FollowResult, type FollowTarget, type FollowingSnapshot } from "../discovery/FollowService.js";
 import type { DiscoveredOutlet } from "../discovery/types.js";
 import type { FediProfile } from "../mastodon/accounts.js";
+import { SatireSources } from "./OutletListStore.js";
 import { DiscoverPanel, type DiscoverRow, type FollowState } from "../ui/DiscoverPanel.js";
 import { HttpError, RateLimitedError, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
@@ -57,7 +58,9 @@ export interface DiscoverControllerOptions {
  * "Allow following" prompt instead of failing; a rate limit pauses "Follow
  * all" with the time it may continue. Accounts followed in this session are
  * handed to `onFollowed` when the panel closes (or a "Follow all" finishes),
- * so the wall fills from their recent posts.
+ * so the wall fills from their recent posts. Outlets labelled as satire are
+ * remembered as such when they are followed (`SatireSources`), so their stories
+ * carry the flag.
  */
 export class DiscoverController {
   private panel: DiscoverPanel | null = null;
@@ -295,7 +298,7 @@ export class DiscoverController {
       countries: [],
       category: null,
       kind: "outlet",
-      satire: false,
+      satire: this.outlets.get(acctKey(acct))?.satire ?? false,
       website: null,
       logo: null,
       sitelinks: 0,
@@ -335,10 +338,22 @@ export class DiscoverController {
     panel.patch(key, { follow: "busy", error: null });
     try {
       const result = await this.follows.follow(target, await this.listTarget());
+      if (this.outlets.get(key)?.satire) await this.rememberSatire(target.acct, result);
       return this.followed(key, row, target, result);
     } catch (err) {
       return this.handleFollowError(key, row, err);
     }
+  }
+
+  /**
+   * Only the account is remembered, not the outlet's website: a broadcaster's
+   * satire show sits on the broadcaster's own site.
+   */
+  private async rememberSatire(acct: string, { relationship }: FollowResult): Promise<void> {
+    if (!relationship.following && !relationship.requested) return;
+    await new SatireSources(this.opts.platform.storage).add(acct).catch((err) => {
+      log.warn("couldn't remember a satire outlet", { acct, err: String(err) });
+    });
   }
 
   /** Show what the server said about a follow, and remember it for the wall. */
