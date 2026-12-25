@@ -21,7 +21,7 @@ import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
 import { RefreshScheduler, type SchedulerEvent } from "./RefreshScheduler.js";
-import { RequestBudget } from "./RequestBudget.js";
+import { runRefreshCycle } from "./RefreshCycle.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
@@ -392,49 +392,32 @@ export class App {
 
   /**
    * One background refresh (run by the scheduler under the cross-tab lock,
-   * bounded by `refresh.scheduler.taskTimeoutMs`) — two steps sharing one
-   * request budget: (1) the pipeline fetches the timeline delta (plus due
-   * pending-card re-checks), (2) the stats updater re-scores existing tiles,
-   * re-fetching the stalest sharers within what's left of the budget. Then the
-   * result is persisted and broadcast to the other tabs — unless the run was
-   * abandoned meanwhile (`signal`), when another tab may hold the lock.
-   * Throws on failure so the scheduler backs off; the cached wall stays up.
+   * bounded by `refresh.scheduler.taskTimeoutMs`): `runRefreshCycle` — the
+   * same cycle the extension background runs — on this tab's wall. Throws on
+   * failure so the scheduler backs off; the cached wall stays up.
    */
   private async refreshFeed(signal?: AbortSignal): Promise<void> {
     const dashboard = this.dashboard;
     if (!dashboard || !this.refresher || !this.statsUpdater) return;
-    // If another tab refreshed and we missed its broadcast, adopt that first so
-    // our known-URL set (and thus the delta handling) is current.
+    // If another context refreshed and we missed its broadcast, adopt that
+    // first so our known-URL set (and thus the delta handling) is current.
     await this.syncFromCache();
-    const budget = new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
-    // Fetch new items first (this folds them into the baseline), then re-score
-    // existing tiles — passing the statuses the timeline already returned for
-    // known URLs so the updater only re-fetches the gaps. Sequential so the
-    // updater never reads the topic tree / baseline mid-write.
-    const { newItems, knownStatuses } = await this.refresher.refresh(
-      dashboard.knownUrls(),
-      budget,
-      (done, total) => this.status?.setRefreshing({ done, total }),
+    const { at, newItems, requests } = await runRefreshCycle(
+      {
+        refresher: this.refresher,
+        statsUpdater: this.statsUpdater,
+        wallCache: this.wallCache,
+        channel: this.wallChannel,
+      },
+      dashboard,
+      {
+        ...(signal ? { signal } : {}),
+        onProgress: (done, total) => this.status?.setRefreshing({ done, total }),
+      },
     );
-    throwIfAborted(signal);
-    const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses, {
-      budget,
-      visibleUrls: dashboard.visibleUrls(),
-    });
-    throwIfAborted(signal);
-    dashboard.applyUpdates(updated);
-    dashboard.appendItems(newItems);
-    if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
-    // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
-    await this.wallCache.save(dashboard.currentItems);
-    throwIfAborted(signal);
-    await this.refresher.commitCursor();
-    const at = Date.now();
-    await this.wallCache.saveLastFetch(at);
     this.syncedAt = at;
     this.status?.setUpdatedAt(at);
-    this.wallChannel.post({ type: "refreshed", at, newItems, updated });
-    log.info("refresh complete", { requests: budget.spent, new: newItems.length });
+    log.info("refresh complete", { requests, new: newItems.length });
   }
 
   /** Keep the header status in step with the scheduler's runs. */
