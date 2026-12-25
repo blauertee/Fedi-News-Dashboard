@@ -1,0 +1,150 @@
+{
+  "app": {
+    "documentTitle": "Fedi News Dashboard",
+    "headerTitle": "Fedi News",
+    "discover": "Entdecken",
+    "interests": "Interessen",
+    "settings": "Einstellungen",
+    "wallAriaLabel": "Nachrichten",
+    "timelineErrorTitle": "Ihre Nachrichten konnten nicht geladen werden"
+  },
+  "login": {
+    "title": "Mit Ihrem Mastodon-Konto anmelden",
+    "hint": "Geben Sie die Adresse Ihres Mastodon- oder Fediverse-Servers ein, zum Beispiel mastodon.social. Sie melden sich dort an und kommen danach direkt hierher zurück.",
+    "instancePlaceholder": "mastodon.social",
+    "instanceAriaLabel": "Adresse des Servers",
+    "submit": "Anmelden",
+    "missingInstance": "Bitte geben Sie die Adresse Ihres Servers ein.",
+    "connecting": "Verbindung zu {instance} wird aufgebaut …"
+  },
+  "language": {
+    "label": "Sprache",
+    "auto": "Automatisch ({language})",
+    "hint": "Die Seite wird in der gewählten Sprache neu geladen."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "feedSourceLabel": "Nachrichten von",
+    "feedSourceHint": "Von allen, denen Sie folgen, oder nur von den Personen in einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "homeOption": "Allen, denen ich folge",
+    "listOption": "Liste: {title}",
+    "minCoverageLabel": "Wie weit zurück (Stunden)",
+    "minCoverageHint": "Es werden Nachrichten aus mindestens so vielen zurückliegenden Stunden gezeigt. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "advanced": "Erweitert",
+    "firstPaintLabel": "Seite zeigen, sobald so viel geladen ist (%)",
+    "firstPaintTitle": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist, statt auf die langsamste zu warten.",
+    "firstPaintHint": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist, statt auf die langsamste Webseite zu warten.",
+    "reconcileLabel": "Neu sortieren alle (Sekunden)",
+    "reconcileTitle": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
+    "reconcileHint": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
+    "refreshLabel": "Nach neuen Nachrichten sehen alle (Minuten)",
+    "refreshTitle": "Wie oft die App nach neuen Nachrichten sieht, solange sie geöffnet ist.",
+    "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Bei 0 ist das ausgeschaltet.",
+    "logout": "Abmelden",
+    "done": "Fertig"
+  },
+  "interests": {
+    "title": "Ihre Interessen",
+    "hint": "Wählen Sie ein Thema und legen Sie fest, wie viel Sie davon sehen möchten – von „Ausblenden“ bis „Sehr gern“. Die App lernt auch aus dem, was Sie öffnen und wegklicken; halten Sie ein Thema fest, damit Ihre Wahl bleibt.",
+    "empty": "Noch keine Themen. Sobald Ihre Nachrichten geladen sind, schauen Sie hier wieder vorbei.",
+    "editorEmpty": "Wählen Sie oben ein Thema, um festzulegen, wie viel Sie davon sehen möchten.",
+    "done": "Fertig",
+    "lineageRelative": "Teil von {parent}",
+    "lineageTopLevel": "Hauptthema",
+    "lineageStandalone": "Eigenes Thema",
+    "levelHide": "Ausblenden",
+    "levelLess": "Weniger",
+    "levelNeutral": "Normal",
+    "levelMore": "Mehr",
+    "levelLove": "Sehr gern",
+    "lock": "Festhalten: Die App ändert dieses Thema nicht mehr",
+    "unlock": "Freigeben: Die App darf dieses Thema wieder anpassen",
+    "lockedNote": "Festgehalten: Die App ändert dieses Thema nicht von selbst.",
+    "dfTitle": {
+      "one": "In {count} Nachricht gesehen",
+      "other": "In {count} Nachrichten gesehen"
+    },
+    "heatTitle": "Interesse: {value}"
+  },
+  "tile": {
+    "viewPost": "Beitrag öffnen",
+    "popularityTitle": "Beliebtheit {value} im Vergleich zu den üblichen Beiträgen dieser Webseite",
+    "interestLovedTitle": "Wird öfter gezeigt: Sie mögen dieses Thema",
+    "interestSuppressedTitle": "Wird seltener gezeigt: Sie haben {topic} weggeklickt",
+    "interestReset": "Zurücksetzen",
+    "interestResetTitle": "{topic} wieder normal zeigen",
+    "notInterested": "Kein Interesse",
+    "moreOptions": "Weitere Möglichkeiten",
+    "notInterestedMenuTitle": "Kein Interesse an:",
+    "blockOutlet": "Alles von {domain} ausblenden"
+  },
+  "tileWall": {
+    "loading": "Ihre Nachrichten werden geladen …",
+    "loadingProgress": "Ihre Nachrichten werden geladen … {done} von {total}",
+    "emptyTitle": "Noch keine Nachrichten",
+    "emptyNoNews": {
+      "one": "Niemand, dem Sie folgen, hat in der letzten Stunde einen Nachrichtenartikel oder ein Video geteilt.",
+      "other": "Niemand, dem Sie folgen, hat in den letzten {count} Stunden einen Nachrichtenartikel oder ein Video geteilt."
+    },
+    "emptyNoNewsList": {
+      "one": "Niemand in dieser Liste hat in der letzten Stunde einen Nachrichtenartikel oder ein Video geteilt.",
+      "other": "Niemand in dieser Liste hat in den letzten {count} Stunden einen Nachrichtenartikel oder ein Video geteilt."
+    },
+    "emptyLoadOlder": "Weiter zurückschauen",
+    "emptySettings": "Zeitraum oder Liste ändern",
+    "emptyFollow": "Nachrichtenkonten zum Folgen finden",
+    "emptyHiddenTitle": "Alles hier ist ausgeblendet",
+    "emptyHidden": {
+      "one": "Die einzige Nachricht betrifft ein Thema oder stammt von einer Webseite, die Sie ausgeblendet haben.",
+      "other": "Alle {count} Nachrichten betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben."
+    },
+    "emptyInterests": "Interessen anpassen",
+    "emptyUnblock": "Ausgeblendete Webseiten wieder zeigen"
+  },
+  "status": {
+    "refresh": "Aktualisieren",
+    "refreshTitle": "Jetzt nach neuen Nachrichten sehen",
+    "updating": "Wird aktualisiert …",
+    "updatingProgress": "Wird aktualisiert … {done} von {total}",
+    "updatedNever": "Noch nicht aktualisiert",
+    "updatedJustNow": "Gerade aktualisiert",
+    "updatedAgo": "Aktualisiert {ago}"
+  },
+  "errors": {
+    "auth": "Ihre Anmeldung bei {instance} ist abgelaufen.",
+    "signIn": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuchen Sie es noch einmal.",
+    "network": "{instance} ist nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung.",
+    "timeout": "{instance} antwortet zu langsam.",
+    "server": "{instance} hat gerade Probleme.",
+    "rateLimited": "Kurze Pause: {instance} hat um weniger Anfragen gebeten. Nächster Versuch um {time} Uhr.",
+    "notFound": "{instance} scheint kein Mastodon-Server zu sein. Stimmt die Adresse?",
+    "rejected": "{instance} hat die Anfrage abgelehnt.",
+    "unknown": "Etwas ist schiefgelaufen.",
+    "offline": "Keine Internetverbindung. Sie sehen die auf diesem Gerät gespeicherten Nachrichten.",
+    "signInAgain": "Erneut anmelden",
+    "tryAgain": "Noch einmal versuchen"
+  },
+  "updates": {
+    "newStories": {
+      "one": "{count} neue Nachricht",
+      "other": "{count} neue Nachrichten"
+    },
+    "reordered": "Nachrichten aktualisiert: Neueste zeigen",
+    "dismiss": "Schließen"
+  },
+  "wallFooter": {
+    "showMore": "Mehr Nachrichten zeigen",
+    "loadOlder": "Ältere Nachrichten laden",
+    "loadingOlder": "Ältere Nachrichten werden geladen …",
+    "end": "Sie sind auf dem neuesten Stand. Es gibt keine älteren Nachrichten.",
+    "noneFound": "In diesem Zeitraum gab es keine Nachrichten. Sie können weiter zurückschauen."
+  },
+  "logout": {
+    "title": "Abmelden?",
+    "body": "Um Ihre Nachrichten wieder zu sehen, melden Sie sich danach erneut bei {instance} an.",
+    "keep": "Meine Interessen, ausgeblendeten Webseiten und Einstellungen auf diesem Gerät behalten",
+    "keepHint": "Entfernen Sie das Häkchen, wenn als Nächstes jemand anderes dieses Gerät benutzt.",
+    "cancel": "Abbrechen",
+    "confirm": "Abmelden"
+  }
+}
