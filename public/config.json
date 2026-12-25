@@ -154,6 +154,13 @@
     "maxItemAgeMs": 86400000,
     "backfillKeepMs": 86400000
   },
+  "profileTransfer": {
+    "maxFileBytes": 8388608,
+    "fileName": "fedi-news-settings-{date}.json",
+    "mimeType": "application/json",
+    "reloadDelayMs": 1500,
+    "revokeUrlDelayMs": 10000
+  },
   "learning": {
     "CLICK_STEP": 0.1,
     "DISMISS_DECAY": 0.6,

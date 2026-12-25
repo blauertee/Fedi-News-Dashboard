@@ -242,6 +242,22 @@ export interface AppConfig {
      */
     backfillKeepMs: number;
   };
+  /**
+   * Saving the profile to a file and loading it back (app/ProfileTransfer.ts,
+   * ui/ProfileTransferSection.ts, platform/files/FileTransfer.ts).
+   */
+  profileTransfer: {
+    /** Files larger than this are refused before they are read (bytes). */
+    maxFileBytes: number;
+    /** Name of the saved file; `{date}` becomes the export day (YYYY-MM-DD). */
+    fileName: string;
+    /** Media type of the saved file, and the file picker's filter. */
+    mimeType: string;
+    /** After a successful load the page reloads this long after saying so (ms). */
+    reloadDelayMs: number;
+    /** The download's object URL is released this long after the click (ms). */
+    revokeUrlDelayMs: number;
+  };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
   /** platform/net/NetFacade.ts (constructed in app/Bootstrap.ts) */
@@ -482,6 +498,13 @@ export const DEFAULT_CONFIG: AppConfig = {
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
     backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
+  },
+  profileTransfer: {
+    maxFileBytes: 8 * 1024 * 1024,
+    fileName: "fedi-news-settings-{date}.json",
+    mimeType: "application/json",
+    reloadDelayMs: 1500,
+    revokeUrlDelayMs: 10_000,
   },
   learning: {
     CLICK_STEP: 0.1,

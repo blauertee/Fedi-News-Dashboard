@@ -1,0 +1,284 @@
+import type { StorageFacade, Versioned } from "../platform/storage/StorageFacade.js";
+import {
+  BLOCKED_OUTLETS,
+  FEED_KNOBS,
+  FEED_SOURCE,
+  PROGRESSIVE_KNOBS,
+  TOPIC_TREE,
+  UI_LOCALE,
+} from "../platform/storage/keys.js";
+import { getConfig } from "../config/Config.js";
+import { AUTO_LOCALE } from "../lang/locale.js";
+import { APP_VERSION } from "./version.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("profile-transfer");
+
+/**
+ * Identifies a saved profile file as ours. A coordination identifier like a
+ * storage key, not a tunable (AGENTS.md Rule 1 covers parameters): changing it
+ * makes every file saved so far unloadable.
+ */
+export const PROFILE_APP_ID = "fedi-news-dashboard";
+/**
+ * Version of the file *envelope* (the fields below). The entries inside carry
+ * their own storage revisions; bump this only when the envelope changes. A
+ * build refuses files with a newer format (and anything that isn't a positive
+ * integer); there is no migration (AGENTS.md Rule 4).
+ */
+export const PROFILE_FORMAT_VERSION = 1;
+
+/**
+ * `profile.json` — what "Save my settings to a file" writes:
+ *
+ * ```json
+ * { "app": "fedi-news-dashboard", "format": 1,
+ *   "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.1.0",
+ *   "entries": { "topics:tree": { "rev": 3, "value": { … } }, … } }
+ * ```
+ *
+ * `entries` holds PROFILE-tier values with the storage revision they were
+ * written with. Secrets (token, client credentials) and cache never appear.
+ */
+export interface ProfileFile {
+  app: typeof PROFILE_APP_ID;
+  format: number;
+  exportedAt: string;
+  appVersion: string;
+  entries: Record<string, Versioned<unknown>>;
+}
+
+/** The parts of a profile, as the confirmation and messages name them. */
+export type ProfilePart = "interests" | "blockedSites" | "settings" | "language";
+
+/**
+ * Why a file was refused. Nothing in storage has been touched when one of
+ * these is reported — validation finishes before anything is cleared.
+ */
+export type ProfileProblem =
+  | "tooLarge" // over `profileTransfer.maxFileBytes`
+  | "notJson" // not parseable as JSON
+  | "notProfile" // valid JSON, but not one of our profile files
+  | "newerFormat" // saved by a newer build with a newer envelope
+  | "damaged" // our file, but an unknown key or a malformed value
+  | "nothingUsable"; // every entry has a revision this build doesn't use
+
+/** A fully validated file, ready to apply. */
+export interface ImportPlan {
+  exportedAt: string;
+  appVersion: string;
+  /** Entries to write (current revision, value checked). */
+  entries: Map<string, Versioned<unknown>>;
+  /** Parts present in `entries`, in display order. */
+  parts: ProfilePart[];
+  /** Parts left out because the file has them in another revision (no migration). */
+  skipped: ProfilePart[];
+  /** Blocked-outlet count in the file (for the confirmation text). */
+  blockedCount: number;
+}
+
+export type ParseResult = { ok: true; plan: ImportPlan } | { ok: false; problem: ProfileProblem };
+
+interface TransferRule {
+  rev: number;
+  part: ProfilePart;
+  /** Strict shape/range check of an entry's value; a hostile file must not get past it. */
+  valid: (value: unknown) => boolean;
+}
+
+/** Display order of the parts. */
+const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "settings", "language"];
+
+/**
+ * The portable PROFILE keys, with the revision this build expects and a value
+ * check. Only these are exported, and a file may contain nothing else.
+ */
+function transferRules(): Map<string, TransferRule> {
+  return new Map<string, TransferRule>([
+    [TOPIC_TREE.key, { rev: TOPIC_TREE.rev, part: "interests", valid: validTopicTree }],
+    [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validStringList }],
+    [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
+    [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
+    [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
+  ]);
+}
+
+/**
+ * PROFILE keys that belong to the signed-in account rather than to the person:
+ * never exported, and kept as they are when a file is loaded (the file may
+ * come from another account, where e.g. a list id means nothing).
+ */
+export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key];
+
+/** Every PROFILE key this build knows (portable + account-bound), for the registry test. */
+export function knownProfileKeys(): string[] {
+  return [...transferRules().keys(), ...ACCOUNT_BOUND_KEYS];
+}
+
+/**
+ * Saving the portable profile to a file and loading one back. Pure policy over
+ * `StorageFacade.exportProfile` / `importProfile`: which keys travel, which
+ * revisions count, how strictly a file is checked. The UI (file picking,
+ * confirmation) and the reload/broadcast after a load live in the caller.
+ */
+export class ProfileTransfer {
+  constructor(private readonly storage: StorageFacade) {}
+
+  /** Build the file: the portable entries whose stored revision is current. */
+  async exportFile(now: Date = new Date()): Promise<{ fileName: string; text: string }> {
+    const rules = transferRules();
+    const raw = await this.storage.exportProfile([...rules.keys()]);
+    const entries: Record<string, Versioned<unknown>> = {};
+    for (const [key, entry] of raw) {
+      // A stale revision would be cleared on its next read anyway — don't ship it.
+      if (entry.rev === rules.get(key)?.rev) entries[key] = entry;
+    }
+    const file: ProfileFile = {
+      app: PROFILE_APP_ID,
+      format: PROFILE_FORMAT_VERSION,
+      exportedAt: now.toISOString(),
+      appVersion: APP_VERSION,
+      entries,
+    };
+    const date = file.exportedAt.slice(0, "YYYY-MM-DD".length);
+    const fileName = getConfig().profileTransfer.fileName.replace("{date}", date);
+    log.info("profile exported", { keys: Object.keys(entries) });
+    return { fileName, text: JSON.stringify(file, null, 2) };
+  }
+
+  /**
+   * Check a file's text completely, without touching storage. Refuses anything
+   * malformed; entries in a revision this build doesn't use are skipped (and
+   * reported in `plan.skipped`), never migrated.
+   */
+  parse(text: string): ParseResult {
+    if (byteLength(text) > getConfig().profileTransfer.maxFileBytes) return fail("tooLarge");
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return fail("notJson");
+    }
+    if (!isPlainObject(data) || data["app"] !== PROFILE_APP_ID) return fail("notProfile");
+    const format = data["format"];
+    if (typeof format !== "number" || !Number.isInteger(format) || format < 1) return fail("notProfile");
+    if (format > PROFILE_FORMAT_VERSION) return fail("newerFormat");
+    const { exportedAt, appVersion, entries } = data;
+    if (typeof exportedAt !== "string" || Number.isNaN(Date.parse(exportedAt))) return fail("damaged");
+    if (typeof appVersion !== "string") return fail("damaged");
+    if (!isPlainObject(entries)) return fail("damaged");
+
+    const rules = transferRules();
+    const accepted = new Map<string, Versioned<unknown>>();
+    const parts = new Set<ProfilePart>();
+    const skipped = new Set<ProfilePart>();
+    for (const key of Object.keys(entries)) {
+      const rule = rules.get(key);
+      if (!rule) return fail("damaged"); // unknown or account-bound key: not from us
+      const entry = entries[key];
+      if (!isPlainObject(entry) || !("value" in entry)) return fail("damaged");
+      const rev = entry["rev"];
+      if (typeof rev !== "number" || !Number.isInteger(rev)) return fail("damaged");
+      if (rev !== rule.rev) {
+        skipped.add(rule.part);
+        continue;
+      }
+      if (!rule.valid(entry["value"])) return fail("damaged");
+      accepted.set(key, { rev, value: entry["value"] });
+      parts.add(rule.part);
+    }
+    if (accepted.size === 0) return fail(skipped.size > 0 ? "nothingUsable" : "damaged");
+    const blocked = accepted.get(BLOCKED_OUTLETS.key)?.value;
+    const plan: ImportPlan = {
+      exportedAt,
+      appVersion,
+      entries: accepted,
+      parts: PART_ORDER.filter((p) => parts.has(p)),
+      // A part with one current and one stale key (settings) still counts as skipped.
+      skipped: PART_ORDER.filter((p) => skipped.has(p)),
+      blockedCount: Array.isArray(blocked) ? blocked.length : 0,
+    };
+    return { ok: true, plan };
+  }
+
+  /**
+   * Replace the profile with a validated plan's entries. Account-bound keys
+   * stay; everything else in PROFILE is cleared first, so parts missing from
+   * the file go back to their defaults. On failure the old profile is restored
+   * and the error rethrown.
+   */
+  async apply(plan: ImportPlan): Promise<void> {
+    await this.storage.importProfile(plan.entries, ACCOUNT_BOUND_KEYS);
+    log.info("profile imported", { keys: [...plan.entries.keys()], skipped: plan.skipped });
+  }
+}
+
+function fail(problem: ProfileProblem): ParseResult {
+  log.warn("profile file refused", { problem });
+  return { ok: false, problem };
+}
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** Keys that could reach an object's prototype when copied around. */
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function validStringList(v: unknown): boolean {
+  return Array.isArray(v) && v.every((s) => typeof s === "string" && s.length > 0);
+}
+
+function validTopicTree(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  for (const [id, node] of Object.entries(v)) {
+    if (!id || UNSAFE_KEYS.has(id) || !isPlainObject(node)) return false;
+    if (node["id"] !== id || typeof node["label"] !== "string") return false;
+    if (!Array.isArray(node["parents"]) || !node["parents"].every((p) => typeof p === "string")) return false;
+    if (!Array.isArray(node["children"]) || !node["children"].every((c) => typeof c === "string")) return false;
+    const { df, interest, locked } = node;
+    if (!isFiniteNumber(df) || df < 0) return false;
+    if (!isFiniteNumber(interest) || interest < -1 || interest > 1) return false;
+    if (typeof locked !== "boolean") return false;
+  }
+  return true;
+}
+
+/** Only known knob names, each a finite number ≥ 0. */
+function validFeedKnobs(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  const known = Object.keys(getConfig().feed);
+  return Object.entries(v).every(([k, n]) => known.includes(k) && isFiniteNumber(n) && n >= 0);
+}
+
+/** Only the persisted knobs, within the same bounds `SettingsStore` clamps to. */
+function validProgressiveKnobs(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  const { FIRST_PAINT_FRACTION_MIN, RECONCILE_INTERVAL_MIN_MS, REFRESH_INTERVAL_MIN_MS } =
+    getConfig().progressive;
+  for (const [k, n] of Object.entries(v)) {
+    if (!isFiniteNumber(n)) return false;
+    if (k === "FIRST_PAINT_FRACTION") {
+      if (n < FIRST_PAINT_FRACTION_MIN || n > 1) return false;
+    } else if (k === "RECONCILE_INTERVAL_MS") {
+      if (n < RECONCILE_INTERVAL_MIN_MS) return false;
+    } else if (k === "REFRESH_INTERVAL_MS") {
+      if (n !== 0 && n < REFRESH_INTERVAL_MIN_MS) return false;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
+function validLocale(v: unknown): boolean {
+  return v === AUTO_LOCALE || (typeof v === "string" && getConfig().i18n.supportedLocales.includes(v));
+}

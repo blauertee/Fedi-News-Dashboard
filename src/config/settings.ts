@@ -3,9 +3,13 @@
  * (loaded at boot) with in-code fallbacks in `config/Config.ts`; this module
  * only owns the shapes so the rest of the app has stable types to import.
  *
- * Ranking and topic knobs are part of the portable PROFILE tier (export/import);
- * discovery knobs are operational defaults. See `config/Config.ts` and the
- * project `AGENTS.md` for how to add a new parameter.
+ * Only `FeedKnobs` and `ProgressiveKnobs` are user-editable (Settings dialog):
+ * `app/SettingsStore` persists them in the portable PROFILE tier, so they travel
+ * with a saved profile file. Ranking, learning, topic and discovery knobs are
+ * operational defaults read from config — nobody edits them per user, so they
+ * are not stored (the user's lasting ranking input is the per-topic affinity in
+ * the topic tree, which is in PROFILE). See `config/Config.ts` and the project
+ * `AGENTS.md` for how to add a new parameter.
  */
 
 export interface RankingKnobs {
