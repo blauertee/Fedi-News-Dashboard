@@ -442,14 +442,17 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
   secret or account-bound key rejects the file), and a strict shape/range check of
   every value (affinities in −1..1, knobs within the clamps Settings uses, a
   supported language). An entry whose revision differs from what this build
-  expects is **skipped and named** in the confirmation — no migration (AGENTS.md
-  Rule 4); if nothing is usable the file is refused.
-- **Apply**, after the confirmation, runs under the refresh lock: clear every
-  PROFILE key except the account-bound ones, write the entries (parts missing from
-  the file fall back to defaults), drop the wall cache (it was ranked with the old
-  interests), post `profileReplaced` on the wall channel so other tabs reload, then
-  reload. If a write fails midway the previous profile is put back exactly and the
-  user is told nothing changed.
+  expects is **skipped and named** in the confirmation, and what the device has
+  there now is kept — no migration (AGENTS.md Rule 4); if nothing is usable the
+  file is refused. A topic tree whose links don't form a proper forest (missing or
+  circular parents) is loaded flat; the next refresh regroups it.
+- **Apply**, after the confirmation, runs under the refresh lock: in one storage
+  transaction, write the entries and delete every other PROFILE key except the
+  account-bound and skipped ones (parts missing from the file fall back to
+  defaults); then drop the wall cache (it was ranked with the old interests), post
+  `profileReplaced` on the wall channel so other tabs reload, and reload. If
+  writing fails, or the tab is closed halfway, the previous profile is still there
+  untouched.
 
 ---
 

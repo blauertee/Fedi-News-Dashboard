@@ -156,6 +156,7 @@
   },
   "profileTransfer": {
     "maxFileBytes": 8388608,
+    "maxTopicDepth": 100,
     "fileName": "fedi-news-settings-{date}.json",
     "mimeType": "application/json",
     "reloadDelayMs": 1500,

@@ -249,6 +249,8 @@ export interface AppConfig {
   profileTransfer: {
     /** Files larger than this are refused before they are read (bytes). */
     maxFileBytes: number;
+    /** A loaded topic tree nested deeper than this is flattened (it regroups itself). */
+    maxTopicDepth: number;
     /** Name of the saved file; `{date}` becomes the export day (YYYY-MM-DD). */
     fileName: string;
     /** Media type of the saved file, and the file picker's filter. */
@@ -501,6 +503,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   profileTransfer: {
     maxFileBytes: 8 * 1024 * 1024,
+    maxTopicDepth: 100,
     fileName: "fedi-news-settings-{date}.json",
     mimeType: "application/json",
     reloadDelayMs: 1500,

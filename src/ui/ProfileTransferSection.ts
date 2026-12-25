@@ -16,7 +16,7 @@ export interface ProfileTransferSectionOptions {
   /**
    * Replace the profile with the plan and tell the other tabs; resolves once
    * stored (the caller reloads the page afterwards), rejects if storing failed
-   * (the old profile is back by then).
+   * (the old profile is untouched then).
    */
   apply: (plan: ImportPlan) => Promise<void>;
 }
@@ -140,11 +140,13 @@ export class ProfileTransferSection {
   private async replace(plan: ImportPlan): Promise<void> {
     const s = getStrings().profileTransfer;
     this.importButton.disabled = true;
+    // Storing waits for a refresh that is running, which can take a while.
+    this.say(s.importRunning, false);
     try {
       await this.opts.apply(plan);
       this.say(s.importDone, false);
     } catch (err) {
-      log.error("import failed; previous profile restored", err);
+      log.error("import failed; the profile is unchanged", err);
       this.say(s.errorWrite, true);
       this.importButton.disabled = false;
     }

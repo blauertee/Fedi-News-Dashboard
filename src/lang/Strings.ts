@@ -234,10 +234,12 @@ export interface Strings {
     partSettings: string;
     partLanguage: string;
     confirmKept: string;
-    /** Heading over the list of parts the file has from another app version. */
+    /** Heading over the list of parts the file has from another app version (they stay as they are here). */
     confirmSkipped: string;
     confirmWarning: string;
     confirmCancel: string;
+    /** While the settings are being replaced (it may wait for a running refresh). */
+    importRunning: string;
     confirmReplace: string;
     importDone: string;
     errorTooLarge: string;
