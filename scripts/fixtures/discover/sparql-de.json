@@ -1,0 +1,740 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "acct",
+   "sitelinks",
+   "classes",
+   "countries",
+   "website",
+   "logoFile",
+   "label",
+   "labelEn",
+   "labelMul",
+   "description",
+   "descriptionEn"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q153770"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "dw_innovation@mastodon.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "76"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q15265344 Q126368951"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.dw.com"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Deutsche%20Welle%20symbol%202012.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Deutsche Welle"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Deutsche Welle"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Deutsche Welle"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Auslandsrundfunk der Bundesrepublik Deutschland"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "international German public radio and television channel"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q48989"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "ZDF@zdf.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "60"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q26398 Q1254874 Q2961812"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://zdf.de"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/ZDF%20logo.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "ZDF"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "ZDF"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "ZDF"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "zweites bundesweites Fernsehprogramm Deutschlands"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "main program of the German public-service television broadcaster Zweites Deutsches Fernsehen"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q10184"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "FAZ@hessen.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "52"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1110794"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.faz.net/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Frankfurter%20Allgemeine%20logo.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Frankfurter Allgemeine Zeitung"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Frankfurter Allgemeine Zeitung"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "deutsche überregionale Tageszeitung"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "German daily newspaper"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q161423"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "tazgetroete@mastodon.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "32"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1110794"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://taz.de/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Taz%20Logo.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Die Tageszeitung"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Die Tageszeitung"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Die Tageszeitung"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "überregionale deutsche Tageszeitung"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "German daily newspaper"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q201275"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "NDR@ard.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "31"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1193236 Q1802587 Q15265344"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.ndr.de/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/NDR%20Dachmarke.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Norddeutscher Rundfunk"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Norddeutscher Rundfunk"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Norddeutscher Rundfunk"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Landesrundfunkanstalt für Hamburg, Mecklenburg-Vorpommern, Niedersachsen und Schleswig-Holstein"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "public service broadcaster in Northern Germany"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q278637"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "BR24@ard.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "29"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1802587"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.br.de"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Logo%20Bayerischer%20Rundfunk%202024.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Bayerischer Rundfunk"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Bayerischer Rundfunk"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Landesrundfunkanstalt für den Freistaat Bayern"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "public broadcaster for the federal state of Bavaria"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q128660"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "derStandard@derstandard.at"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "25"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1110794"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q40"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.derstandard.at/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/DER%20STANDARD%20LOGO%20schwarz.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Der Standard"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Der Standard"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Der Standard"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "österreichische Tageszeitung aus Wien"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Austrian daily newspaper"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q229805"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "3sat@zdf.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "24"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1616075 Q2961812"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.3sat.de/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/3sat%202019.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "3sat"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "3sat"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "3sat"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "deutschsprachiges öffentlich-rechtliches Fernsehprogramm"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "non-commercial, German public-law television"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q467800"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "vorwaerts@dju.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "20"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q442927"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://vorwaerts.de"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Vorw%C3%A4rts.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Vorwärts"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Vorwärts"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "Parteizeitung der Sozialdemokratischen Partei Deutschlands"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "party newspaper from Germany (1876–)"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q265073"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "ct_Magazin@social.heise.de"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "10"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q41298 Q3402519"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "https://www.heise.de/ct/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Ct.nl%20logo%20black.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "c’t"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "c’t"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "c’t"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "deutsche Computerzeitschrift"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "German computer magazine"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q879451"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "NDR@ard.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "9"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1616075 Q2961812"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "website": {
+     "type": "uri",
+     "value": "http://www.ndrfernsehen.de/"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Logo%20NDR%20Fernsehen%202017.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "NDR Fernsehen"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "NDR Fernsehen"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "regionales Fernsehprogramm des Norddeutschen Rundfunks und von Radio Bremen"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "regional television program of Norddeutscher Rundfunk, which is produced jointly with Radio Bremen for the states of Hamburg, Mecklenburg-Western Pomerania, Lower Saxony and Schleswig-Holstein"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q795291"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "BR24@ard.social"
+    },
+    "sitelinks": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "5"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q14350"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    },
+    "logoFile": {
+     "type": "uri",
+     "value": "http://commons.wikimedia.org/wiki/Special:FilePath/BR24%20Logo%202024.svg"
+    },
+    "label": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "BR24"
+    },
+    "labelEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "BR24"
+    },
+    "labelMul": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "BR24"
+    },
+    "description": {
+     "xml:lang": "de",
+     "type": "literal",
+     "value": "deutscher Hörfunksender und medienübergreifende Marke"
+    },
+    "descriptionEn": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "radio station"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q999001"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "not an address"
+    },
+    "sitelinks": {
+     "type": "literal",
+     "value": "40",
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1110794"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q999002"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "someapp@fosstodon.org"
+    },
+    "sitelinks": {
+     "type": "literal",
+     "value": "90",
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q7397"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q183"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q999003"
+    },
+    "acct": {
+     "type": "literal",
+     "value": "https://example.social/@urlform"
+    },
+    "sitelinks": {
+     "type": "literal",
+     "value": "1",
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+    },
+    "classes": {
+     "type": "literal",
+     "value": "Q1153191"
+    },
+    "countries": {
+     "type": "literal",
+     "value": "Q30"
+    },
+    "labelEn": {
+     "type": "literal",
+     "value": "Url Form News",
+     "xml:lang": "en"
+    }
+   }
+  ]
+ }
+}

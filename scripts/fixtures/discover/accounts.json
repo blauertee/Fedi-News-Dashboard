@@ -1,0 +1,121 @@
+{
+  "_comment": "Mastodon API answers used by scripts/discover.test.mjs. zdfLookup is a real public lookup (zdf.social, 2026-12-25), trimmed; the rest follow the documented entity shapes.",
+  "zdfLookup": {
+    "id": "109438993676569361",
+    "username": "ZDF",
+    "acct": "ZDF",
+    "display_name": "ZDF :zdf:",
+    "locked": false,
+    "bot": false,
+    "note": "<p>Hier trötet das ZDF - natürlich mit freundlicher Unterstützung der Mainzelmännchen.</p>",
+    "url": "https://zdf.social/@ZDF",
+    "avatar": "https://system.zdf.social/accounts/avatars/109/438/993/676/569/361/original/4db0a964d2530292.png",
+    "avatar_static": "https://system.zdf.social/accounts/avatars/109/438/993/676/569/361/original/4db0a964d2530292.png",
+    "followers_count": 39609,
+    "following_count": 20,
+    "statuses_count": 2383,
+    "last_status_at": "2026-12-25",
+    "fields": [
+      {
+        "name": "ZDF.de",
+        "value": "<a href=\"https://www.zdf.de\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://www.</span><span class=\"\">zdf.de</span><span class=\"invisible\"></span></a>",
+        "verified_at": "2026-12-07T08:03:45.153+00:00"
+      },
+      {
+        "name": "Nachrichten",
+        "value": "<a href=\"https://www.zdfheute.de/\" rel=\"nofollow noopener me\">zdfheute.de</a>",
+        "verified_at": null
+      }
+    ]
+  },
+  "movedLookup": {
+    "id": "200",
+    "username": "oldnews",
+    "acct": "oldnews",
+    "display_name": "Old News",
+    "note": "",
+    "url": "https://mastodon.social/@oldnews",
+    "avatar_static": "",
+    "followers_count": 1200,
+    "statuses_count": 300,
+    "last_status_at": "2023-01-02",
+    "moved": {
+      "id": "201",
+      "username": "news",
+      "acct": "news@newhome.social",
+      "display_name": "News",
+      "followers_count": 900
+    },
+    "fields": []
+  },
+  "suspendedLookup": {
+    "id": "300",
+    "username": "gone",
+    "acct": "gone",
+    "display_name": "",
+    "suspended": true,
+    "followers_count": 0,
+    "statuses_count": 0,
+    "last_status_at": null
+  },
+  "inactiveLookup": {
+    "id": "400",
+    "username": "sleepy",
+    "acct": "sleepy",
+    "display_name": "Sleepy Gazette",
+    "followers_count": 50,
+    "statuses_count": 12,
+    "last_status_at": "2024-02-01",
+    "fields": []
+  },
+  "searchResult": {
+    "accounts": [
+      {
+        "id": "777",
+        "username": "ZDF",
+        "acct": "ZDF@zdf.social",
+        "display_name": "ZDF",
+        "followers_count": 39609,
+        "statuses_count": 2383,
+        "last_status_at": "2026-12-25",
+        "locked": false
+      }
+    ],
+    "statuses": [],
+    "hashtags": []
+  },
+  "relationshipFollowing": { "id": "777", "following": true, "requested": false, "showing_reblogs": true },
+  "relationshipRequested": { "id": "778", "following": false, "requested": true },
+  "relationshipNone": { "id": "777", "following": false, "requested": false },
+  "insufficientScope": { "error": "This action is outside the authorized scopes" },
+  "webfinger": {
+    "subject": "acct:news@example.com",
+    "links": [
+      { "rel": "http://webfinger.net/rel/profile-page", "type": "text/html", "href": "https://social.example.com/@news" },
+      { "rel": "self", "type": "application/activity+json", "href": "https://social.example.com/users/news" }
+    ]
+  },
+  "directoryArd": [
+    {
+      "id": "1",
+      "username": "tagesschau",
+      "acct": "tagesschau",
+      "display_name": "tagesschau",
+      "note": "<p>Hier twittert die Redaktion von tagesschau.de</p>",
+      "followers_count": 96148,
+      "statuses_count": 50000,
+      "last_status_at": "2026-12-25",
+      "bot": false
+    },
+    {
+      "id": "2",
+      "username": "NDR",
+      "acct": "NDR",
+      "display_name": "NDR",
+      "note": "<p>Norddeutscher Rundfunk</p>",
+      "followers_count": 30384,
+      "statuses_count": 9000,
+      "last_status_at": "2026-12-25"
+    }
+  ]
+}
