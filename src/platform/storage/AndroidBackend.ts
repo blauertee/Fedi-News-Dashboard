@@ -62,6 +62,10 @@ export class AndroidBackend implements StorageBackend {
     return keys.filter((k) => k.startsWith(prefix));
   }
 
+  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
+    return this.profile.transact(puts, deletes);
+  }
+
   /** The IndexedDB store for a tier, or null for SECRET (→ `Preferences`). */
   private idb(tier: Tier): IdbKv | null {
     if (tier === "CACHE") return this.cache;

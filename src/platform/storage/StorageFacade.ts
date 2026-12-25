@@ -82,34 +82,20 @@ export class StorageFacade {
 
   /**
    * Replace the PROFILE tier with `entries` (already validated by the caller):
-   * every existing PROFILE key except those in `keep` is deleted, then the
-   * entries are written with their revisions. If any step fails, the previous
-   * profile is put back as it was (best effort) and the error rethrown, so a
-   * failed import never leaves a half-replaced profile behind.
+   * every existing PROFILE key except those in `keep` that `entries` doesn't
+   * have is deleted, and the entries are written with their revisions — in one
+   * storage transaction. A failed write or a tab closed halfway therefore leaves
+   * the old profile exactly as it was, never a mix or an empty one.
    */
   async importProfile(
     entries: ReadonlyMap<string, Versioned<unknown>>,
     keep: readonly string[] = [],
   ): Promise<void> {
     const existing = await this.list("PROFILE");
-    const before = new Map<string, unknown>();
-    for (const key of existing) before.set(key, await this.backend.get("PROFILE", key));
-    try {
-      for (const key of existing) {
-        if (!keep.includes(key)) await this.backend.delete("PROFILE", key);
-      }
-      for (const [key, entry] of entries) {
-        await this.backend.set("PROFILE", key, { rev: entry.rev, value: entry.value });
-      }
-    } catch (err) {
-      for (const key of await this.list("PROFILE").catch(() => [] as string[])) {
-        if (!before.has(key)) await this.backend.delete("PROFILE", key).catch(() => undefined);
-      }
-      for (const [key, raw] of before) {
-        await this.backend.set("PROFILE", key, raw).catch(() => undefined);
-      }
-      throw err;
-    }
+    await this.backend.transactProfile(
+      new Map([...entries].map(([key, { rev, value }]) => [key, { rev, value }])),
+      existing.filter((key) => !keep.includes(key) && !entries.has(key)),
+    );
   }
 
   /** Logout wipe: drop secrets and cache; keep the portable profile. */

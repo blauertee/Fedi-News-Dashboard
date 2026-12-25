@@ -758,8 +758,9 @@ export class App {
    * Replace the profile with a loaded file's (already validated and
    * confirmed). Under the refresh lock, so no refresh writes the topic tree
    * meanwhile; the wall cache is dropped too (it was ranked with the old
-   * interests and time span), then every tab reloads with the new profile.
-   * If storing fails the old profile is back and the scheduler resumes.
+   * interests and time span), then every tab reloads with the new profile —
+   * told while the lock is still held, so none starts a refresh with settings it
+   * read before. If storing fails nothing changed and the scheduler resumes.
    */
   private async importProfile(transfer: ProfileTransfer, plan: ImportPlan): Promise<void> {
     await this.settingsWrites;
@@ -767,15 +768,17 @@ export class App {
     try {
       await this.platform.locks.run(REFRESH_LOCK, async () => {
         await transfer.apply(plan);
-        await this.wallCache.clear();
+        // The profile is in: from here on the import has succeeded, and a cache
+        // that can't be cleared only means some old stories until they expire.
+        await this.wallCache.clear().catch((err) => log.warn("wall cache not cleared", err));
+        this.wallChannel.post({ type: "profileReplaced" });
       });
     } catch (err) {
-      void this.startScheduler();
+      if (this.wallReady) void this.startScheduler();
       throw err;
     }
     this.rebuildPending = false; // the reload builds the wall afresh
     this.dashboard?.stop();
-    this.wallChannel.post({ type: "profileReplaced" });
     setTimeout(() => location.reload(), getConfig().profileTransfer.reloadDelayMs);
   }
 
