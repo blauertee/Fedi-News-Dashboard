@@ -24,7 +24,9 @@ The app normally logs in via OAuth in the browser. For headless inspection,
 seed a **personal access token** instead:
 
 1. On your instance: **Preferences → Development → New application**.
-2. Scope **`read`** is enough. Create it and copy the **access token**.
+2. Scope **`read`** is enough (Discover's Follow buttons then show the "allow
+   following" prompt; add `write:follows write:lists` to try following). Create it
+   and copy the **access token**.
 3. Either pass it per-command, set env vars, or drop a gitignored
    `.debug-session.json` at the repo root:
 
@@ -49,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `refresh` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `refresh`, `discover` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -80,6 +82,11 @@ delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
 `FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
 newItems, exhausted, partial}` per "Load older" click.
+
+The `discover` channel carries one `{stage:"candidates", language, count, failed}`
+per Discover run (`SourceDiscovery`: how many outlets the providers found, and
+which provider failed) and one `{stage:"seed", accounts, requests, statuses,
+recent, items, limited}` per wall seeding after follows (`SourceSeeder`).
 
 ## Browser checks without an instance
 
@@ -123,6 +130,29 @@ expected text from `public/lang/en-US.json`.
 
 ```bash
 node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
+```
+
+- `verify-discover.mjs` — the Discover panel with every answer stubbed (Wikidata
+  from `scripts/fixtures/discover/sparql-de.json`, `ard.social`'s directory, each
+  account's home server with a delay so rows stream in, the instance's search /
+  follow / lists / account statuses), in German and English at 1280 and 390 px.
+  Scenarios: `firstRunDe` (empty first wall opens it; read-only session → the
+  "allow following" prompt), `followDe` (Follow, Unfollow, "Follow all" with
+  confirmation, the wall filling from the new sources), `pausedDe` (a 429 mid-way),
+  `listEn` (list mode, filters, search, follow-then-list order on the wire, the
+  address field, a warm start making no Wikidata request), `errorsEn` (Wikidata
+  failing + "Try again", an empty result). Chrome needs a short `$TMPDIR` (its
+  profile socket path is length-limited).
+- `discover-live.mjs` — **live, read-only**: the real Wikidata query, publisher
+  directories and home-server lookups through the compiled app code, printing
+  counts, how many accounts are inactive / moved, and the top rows per language
+  (`node scripts/dev/discover-live.mjs de en`). Nothing is followed.
+- `wikidata-classes.mjs` — maintenance: re-derive `discovery.wikidata.classes`
+  (the news-media classes the Discover query matches) from Wikidata's subclass
+  tree, which is too slow to walk live.
+
+```bash
+TMPDIR=/tmp/fd node --experimental-websocket scripts/dev/verify-discover.mjs /tmp/discover-shots
 ```
 
 - `verify-firefox.mjs` — the Firefox build in a **real Firefox**, driven over

@@ -34,11 +34,18 @@ deletes everything.
   (name "Fedi News Dashboard", its website, and a redirect address that belongs
   to the extension), then opens **your server's own sign-in page**. You type
   your password there, never into the extension. The access it asks for is
-  **read-only** (`read`, `read:statuses`, `read:accounts`, `read:follows`).
+  **reading** (`read`) plus **following accounts and managing lists**
+  (`write:follows`, `write:lists`) — the latter only so that Discover (below)
+  can follow the news sources you pick. It can't post, delete, send messages
+  or change your profile. (Sign-ins from before Discover were read-only; the
+  extension asks again only when you want to follow from Discover.)
 - **Using it.** With that token it reads your home timeline (or the list you
-  picked), your lists (only when Settings is opened), and the current
-  favourite/boost counts of posts on your wall. On sign-out it asks the server
-  to revoke the token.
+  picked), your lists (only when Settings or Discover is opened), and the
+  current favourite/boost counts of posts on your wall. In Discover it reads
+  whom you follow, looks up the accounts you choose, follows or unfollows them
+  **only when you click**, adds them to a list if you asked for that, and reads
+  their latest posts to fill your wall. On sign-out it asks the server to
+  revoke the token.
 - Your server sees what it sees for any Mastodon app: your account, your IP
   address, when you refresh, and that you use this app (its registered name,
   and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Nothing the extension sends adds to
@@ -62,11 +69,27 @@ hosts them.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
   your browser's normal privacy settings.
 
-### 3. Coming in later versions (not in this one)
+### 3. When you open Discover (finding news sources to follow)
 
-- **Discover** (finding news outlets to follow) will query **Wikidata**
-  (`query.wikidata.org`) for news websites by language/region. Those queries
-  contain the topics or languages you search for, not your identity.
+Nothing of this happens on its own on the new-tab page: only when Discover is
+opened (by you, or once right after signing in when your page is still empty).
+
+- **Wikidata** (`query.wikidata.org`, run by the Wikimedia Foundation) is asked
+  for news outlets with a Mastodon address in the **language you picked**. The
+  query contains that language and nothing about you; Wikidata sees your IP
+  address and the app's name. The answer is kept on the device for a week.
+- **Servers run by publishers** (`ard.social`, `zdf.social`, `social.heise.de`)
+  are asked for their public list of accounts.
+- **Each listed account's own Mastodon server** is asked for that account's
+  public profile (followers, latest post). These requests carry no account
+  information and no cookies; the servers see your IP address. Answers are kept
+  for a day.
+- An address you type into *"Follow any account"* is looked up the same way
+  (on that account's server), and on your own server when you follow it.
+- Searching and filtering the list happens on your device.
+
+### 4. Coming in later versions (not in this one)
+
 - **Watching videos inline** will load the player of the video's host
   (e.g. YouTube in its privacy-enhanced "nocookie" mode, or a PeerTube server)
   when you choose to play a video, which lets that host see the play.
@@ -117,9 +140,10 @@ Why nothing else: the extension does not transmit your browsing activity,
 the content of websites you visit, your interactions, search terms, location,
 or messages. It *receives* posts from your server and *downloads* public
 pages; what you click and what you hide is processed only on your device.
-If a later version adds something that falls under another category (for
-example Discover's queries), the declaration — and Firefox's prompt on update —
-will say so.
+Discover adds no category: its queries name an outlet language, never you, and
+the follows it sends go to your own server with the token already declared. If
+a later version adds something that falls under another category, the
+declaration — and Firefox's prompt on update — will say so.
 
 ## Contact
 

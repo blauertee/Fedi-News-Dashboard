@@ -233,10 +233,17 @@ the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 
 On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`),
 click **Sign in**, log in on the server's page that pops up and approve the
-read-only access. The window closes and the wall loads. That's it — from then
-on every new tab shows the news straight away from what was saved last time,
-and fetches new posts only when the refresh interval (10 minutes by default)
-has passed.
+access (reading, plus following accounts and managing lists — for Discover).
+The window closes and the wall loads. That's it — from then on every new tab
+shows the news straight away from what was saved last time, and fetches new
+posts only when the refresh interval (10 minutes by default) has passed.
+
+If the account doesn't follow any news outlets yet, the wall is empty and
+**Discover** ("Nachrichtenquellen finden") opens by itself: pick the language,
+click **Follow** ("Folgen") next to the outlets the user reads — or
+**Follow all shown** after narrowing by country or type — and close the panel;
+their latest stories land on the wall right away. It's always there under the
+**Discover** ("Entdecken") button in the header.
 
 If a notice under the header ever says **"Stories are missing their pictures
 and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
