@@ -55,11 +55,15 @@ const prelude =
 const safeJs = (prelude + js).replaceAll("</script", "<\\/script");
 
 const template = await readFile(join(root, "public/index.html"), "utf8");
+// The favicon is inlined too: a file:// page can't count on a sibling file.
+const iconSvg = await readFile(join(root, "public/icons/icon.svg"));
+const iconUri = `data:image/svg+xml;base64,${iconSvg.toString("base64")}`;
 const html = template
   .replace(/<!--[\s\S]*?-->/g, "") // build-note comments (incl. the importmap one)
   .replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "")
   .replace(/\s*<script type="module"[^>]*><\/script>/, "")
   .replace(/\s*<link rel="stylesheet"[^>]*>/, "")
+  .replace(/(<link rel="icon"[^>]*href=")[^"]*"/, `$1${iconUri}"`)
   .replace("</head>", `  <style>\n${css}</style>\n  </head>`)
   .replace("</body>", `  <script>\n${safeJs}</script>\n  </body>`)
   .replace(/\n{3,}/g, "\n\n");
