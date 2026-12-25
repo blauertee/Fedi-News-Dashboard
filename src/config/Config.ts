@@ -246,6 +246,10 @@ export interface AppConfig {
      * after they were loaded (they're old by definition), then age out as usual.
      */
     backfillKeepMs: number;
+    /** app/DismissedStore.ts: how long a dismissed story is remembered (and kept away). */
+    dismissedKeepMs: number;
+    /** Upper bound on remembered dismissals (oldest dropped first). */
+    dismissedMax: number;
   };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
@@ -488,6 +492,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
     backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
+    dismissedKeepMs: 14 * 24 * 60 * 60 * 1000, // 14 days
+    dismissedMax: 1000,
   },
   learning: {
     CLICK_STEP: 0.1,

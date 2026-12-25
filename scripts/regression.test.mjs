@@ -28,6 +28,7 @@ const { WebOpener } = await import(`${B}/platform/open/Opener.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
+const { DismissedStore } = await import(`${B}/app/DismissedStore.js`);
 const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
 const { RefreshScheduler } = await import(`${B}/app/RefreshScheduler.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
@@ -425,6 +426,24 @@ async function world() {
   await sleep(40);
   check("a very long interval doesn't spin", reads <= 2, `${reads} checks in 40 ms`);
   s3.stop();
+}
+
+// ---- dismissed stories are remembered, within bounds ------------------------------------
+
+{
+  const storage = new StorageFacade(memBackend());
+  const day = 86_400_000;
+  const now = Date.now();
+  const store = new DismissedStore(storage);
+  await store.add("https://a.example/1", now - cfg.cache.dismissedKeepMs - day);
+  await Promise.all([store.add("https://a.example/2", now), store.add("https://a.example/3", now)]);
+  const urls = await new DismissedStore(storage).load(now);
+  check("another page sees them, old ones are forgotten", urls.join() === "https://a.example/2,https://a.example/3", urls.join());
+  const saved = cfg.cache.dismissedMax;
+  cfg.cache.dismissedMax = 3;
+  for (let i = 0; i < 6; i++) await store.add(`https://b.example/${i}`, now);
+  check("the list is capped, newest kept", (await store.load(now)).join() === [3, 4, 5].map((i) => `https://b.example/${i}`).join());
+  cfg.cache.dismissedMax = saved;
 }
 
 // ---- signing in ----------------------------------------------------------------------

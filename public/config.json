@@ -153,7 +153,9 @@
   },
   "cache": {
     "maxItemAgeMs": 86400000,
-    "backfillKeepMs": 86400000
+    "backfillKeepMs": 86400000,
+    "dismissedKeepMs": 1209600000,
+    "dismissedMax": 1000
   },
   "learning": {
     "CLICK_STEP": 0.1,
