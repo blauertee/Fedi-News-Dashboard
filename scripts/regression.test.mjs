@@ -20,6 +20,8 @@ await loadStrings();
 const { getConfig } = await import(`${B}/config/Config.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
+const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
+const { readCapped } = await import(`${B}/platform/net/FetchNetBackend.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
@@ -165,6 +167,71 @@ function memBackend({ delay = 0 } = {}) {
     "…also for the low-remaining pause",
     closedFor({ "x-ratelimit-remaining": String(minRemaining), "x-ratelimit-reset": iso(86_400_000) }, 200) === maxBackoffMs,
   );
+}
+
+// ---- pages in other charsets, split anywhere -------------------------------------
+
+{
+  const latin1 = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+  const utf8 = (text) => new TextEncoder().encode(text);
+  /** A response streaming `bytes` in chunks of `size`. */
+  const page = (bytes, contentType, size) => {
+    let at = 0;
+    const body = new ReadableStream({
+      pull(ctrl) {
+        if (at >= bytes.length) return ctrl.close();
+        ctrl.enqueue(bytes.slice(at, at + size));
+        at += size;
+      },
+    });
+    return new Response(body, { headers: contentType ? { "content-type": contentType } : {} });
+  };
+  const html = (meta, filler = 0) => `<html><head>${meta}<title>Müller grüßt Köln</title></head><body>${"x".repeat(filler)}Äpfel</body>`;
+  const read = async (bytes, type, size, cap = 1 << 20, until) => readCapped(page(bytes, type, size), cap, until);
+  const good = (text) => text.includes("Müller grüßt Köln") && !text.includes("\ufffd");
+
+  check("charset from the Content-Type header", good(await read(latin1(html("")), "text/html; charset=ISO-8859-1", 7)));
+  check("charset from <meta charset>", good(await read(latin1(html('<meta charset="windows-1252">')), "text/html", 7)));
+  check(
+    "charset from <meta http-equiv>",
+    good(await read(latin1(html('<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-15">', 5000)), "text/html", 700)),
+  );
+  check("the header wins over a wrong <meta>", good(await read(utf8(html('<meta charset="iso-8859-1">')), "text/html; charset=utf-8", 5)));
+  check("UTF-8 by default, multi-byte characters split across chunks", good(await read(utf8(html("", 3000)), "text/html", 1)));
+  check("an unknown charset label falls back to UTF-8", good(await read(utf8(html("")), "text/html; charset=bogus", 100)));
+  const capped = await read(utf8(html("", 5000)), "text/html", 500, 2000);
+  check("the byte cap still holds", capped.length <= 2000 && good(capped));
+  const early = await read(utf8(html("", 50_000)), "text/html", 2000, 1 << 20, (soFar) => soFar.includes("</head>"));
+  check("the early stop still works", early.length < 5000 && good(early));
+}
+
+// ---- the scrape caps cover the download, not just the headers ----------------------
+
+{
+  let reading = 0;
+  let maxReading = 0;
+  const backend = {
+    async request() {
+      return {
+        finalUrl: "", status: 200, ok: true, headers: {},
+        async text() {
+          maxReading = Math.max(maxReading, ++reading);
+          await new Promise((r) => setTimeout(r, 5));
+          reading--;
+          return "{}";
+        },
+        json: async () => ({}),
+      };
+    },
+  };
+  const net = new NetFacade(backend, new StorageFacade(memBackend()), {
+    apiConcurrency: 1, scrapeConcurrency: 3, scrapePerHost: 3, userAgent: "t", apiTimeoutMs: 1000, deadlineGraceMs: 10,
+  });
+  const bodies = await Promise.all(
+    Array.from({ length: 12 }, (_, i) => net.scrape({ url: `https://h${i}.example/` }).then((r) => r.text())),
+  );
+  check("at most scrapeConcurrency pages download at once", maxReading === 3, `max ${maxReading}`);
+  check("the page text is handed on", bodies.every((b) => b === "{}"));
 }
 
 // ---- report ----------------------------------------------------------------

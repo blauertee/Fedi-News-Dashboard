@@ -93,7 +93,11 @@ export class NetFacade {
     });
   }
 
-  /** Third-party page fetch (article scrape): scrape pool + per-host cap, no auth. */
+  /**
+   * Third-party page fetch (article scrape): scrape pool + per-host cap, no
+   * auth. The page is read inside its slot, so the caps bound the downloads
+   * themselves — not just the wait for the response headers.
+   */
   scrape(req: NetRequest): Promise<NetResponse> {
     const host = hostOf(req.url);
     const entry = this.hostPools.get(host) ?? {
@@ -105,7 +109,7 @@ export class NetFacade {
     // Host slot first, then a global slot: waiting on a busy host must not
     // hold a global slot other hosts could use.
     return entry.pool
-      .run(() => this.scrapePool.run(() => this.send(this.withDefaults(req))))
+      .run(() => this.scrapePool.run(() => this.sendAndRead(this.withDefaults(req))))
       .finally(() => {
         if (--entry.users === 0) this.hostPools.delete(host);
       });
@@ -141,6 +145,22 @@ export class NetFacade {
       throw toAppError(err);
     } finally {
       if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** `send`, then read a successful answer's body before resolving. */
+  private async sendAndRead(req: NetRequest): Promise<NetResponse> {
+    const res = await this.send(req);
+    if (!res.ok) return res;
+    try {
+      const body = await res.text();
+      return {
+        ...res,
+        text: () => Promise.resolve(body),
+        json: <T = unknown>() => Promise.resolve(body).then((text) => JSON.parse(text) as T),
+      };
+    } catch (err) {
+      throw toAppError(err);
     }
   }
 
