@@ -35,6 +35,7 @@ src/                        TypeScript only — compiled to native ES modules
     FeedRefresher.ts        DOM-free: runs the pipeline on a since_id delta / a max_id "Load older" page
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
     WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
+    EditionStore.ts         Current edition, past editions (with story snapshots), last seen (CACHE)
     RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
     RefreshProtocol.ts      Cross-context lock name + broadcast message (tabs + the Firefox background)
     RefreshCycle.ts         One refresh (timeline delta + stats, save, broadcast) — tab and background alike
@@ -133,6 +134,7 @@ src/                        TypeScript only — compiled to native ES modules
     ProgressiveOrderer.ts   Three-ranks reconciliation
     wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule,
                             the wall filter
+    editionLogic.ts         Pure edition rules: compose the front page, when a new one is due (see "Editions")
     WallFooter.ts           End of the wall: Show more / Load older / all caught up
     UpdatePill.ts           The one "N new stories ↑" / "stories updated" prompt
     StatusBar.ts            Header status: updated-ago, refresh button, offline, errors + actions
@@ -167,6 +169,7 @@ scripts/
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   background.test.mjs       Background scheduling rules + BackgroundRefresher over a fake instance (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
+  edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
@@ -181,7 +184,8 @@ scripts/
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the seeded wall of real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
-                            wikidata-classes.mjs: regenerate `discovery.wikidata.classes`
+                            wikidata-classes.mjs: regenerate `discovery.wikidata.classes`;
+                            edition-stats.mjs: compose an edition from a saved pool and print it
 
 tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
 release/firefox-versions.json  Every version sent to Mozilla (each number is accepted once)
@@ -345,6 +349,55 @@ The wall stays live after the first load:
   sets; `CooccurrenceStore` and `TopicStore` are written once per pipeline run
   (plus a debounce safety net) instead of once per item, and the counts are capped
   (`cooccurrence.*`).
+
+## Editions
+
+The front page is to be *printed in editions* instead of being re-ranked live: an
+edition is an immutable layout composed from the pool of cached items, shown
+unchanged until the user asks for a new one or comes back after a real break. The
+rules and the storage exist; **the views aren't wired to them yet** — until then
+the wall works as described above. Three parts, deliberately apart:
+
+- **`ui/editionLogic.ts` decides** — pure functions of the pool, the previous
+  edition, a context (`now`, exclusions, primary sources, accessors) and
+  `ui.edition` in config. No DOM, storage or clock; every ranking ends in the
+  story's address, so the same pool in any order gives the same edition.
+- **`app/EditionStore.ts` remembers** (CACHE) — the current edition (addresses
+  only; its stories come from the pool), the last `history.max` before it with a
+  bounded snapshot per story, readable after the pool dropped them, and `lastSeenAt`.
+- **The view draws** `Edition.blocks` and acts on decisions. It never ranks.
+
+**Composition** (`compose`). Expired, hidden, excluded and read stories never
+enter. Each story is claimed once, in this order:
+
+1. `briefing`, the top block: the lead plus the next most important stories.
+   `importance` is the same for everyone — recency first, then coverage by several
+   outlets, sharers and popularity as minority terms, and a bonus for the user's
+   primary sources. The lead must have a picture, come from an eligible section and
+   be fresh; if none qualifies, `Edition.lead` is null and there is no lead.
+   Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
+   greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
+   unread stories of the previous top block may stay (`Story.carriedFrom`).
+2. `videos`: what plays in the app. A video may also be in the top block; it is
+   then not repeated here.
+3. `section`s from `NewsItem.section`, always in the configured order, each with at
+   least `section.minStories` stories; ranked by the personal score, decayed.
+4. `more`: stories without a section, then what is left.
+
+`Story` can hold a cluster (`memberUrls`); without an injected `Clusterer` every
+item is its own story. No outlet fills more than `outletShareMax` of the visible
+page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
+`Edition.relaxed`; blocks are never padded, and never empty.
+
+**When** (`decideEdition`, only for a page being opened, hidden or shown again):
+`keep`, `compose`, or — if a new edition is due but the last refresh is older than
+`staleRefreshMs` — `refresh-then-compose`: refresh, wait up to `composeWaitMs`, ask
+`decideAfterRefresh`. Due means a break (`awayMs`, `minEditionAgeMs`,
+`minNewForAuto`) or a new part of the day (`daypartHours`, `daypartAwayMs`, one new
+story). Parts of the day are local calendar time; the evening lasts until morning.
+`previewUpdate` is the dry run behind the update line. New means *arrived* since:
+`Edition.known` holds a short hash of every address the pool had at composition, so
+older stories moving up behind read ones aren't announced as news.
 
 ## Debugging with real data
 

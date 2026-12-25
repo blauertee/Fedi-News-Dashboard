@@ -1,0 +1,595 @@
+/**
+ * Editions: composing the front page (`src/ui/editionLogic.ts`), deciding when a
+ * new one is due, and remembering them (`src/app/EditionStore.ts`). Runs in Node
+ * against the compiled output in public/dist (`npm test` builds first), with the
+ * shipped public/config.json and an in-memory storage backend.
+ *
+ * Run: `npm test` (or `tsc && node scripts/edition.test.mjs`).
+ */
+import { readFileSync } from "node:fs";
+
+// Day parts are local time; this zone has clock changes. Must precede any Date use.
+process.env.TZ = "Europe/Berlin";
+
+const B = "../public/dist";
+const configFile = JSON.parse(readFileSync(new URL("../public/config.json", import.meta.url), "utf8"));
+globalThis.__APP_CONFIG__ = structuredClone(configFile);
+const { log } = await import(`${B}/util/log.js`);
+log.settings.minLevel = 6;
+const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
+await loadConfig();
+const E = await import(`${B}/ui/editionLogic.js`);
+const { EditionStore } = await import(`${B}/app/EditionStore.js`);
+const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+
+let passed = 0;
+const failures = [];
+function check(name, cond, detail = "") {
+  if (cond) passed++;
+  else failures.push(detail === "" ? name : `${name} — ${detail}`);
+}
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const K = getConfig().ui.edition;
+const NOW = new Date(2026, 11, 22, 18, 0).getTime();
+const ctx = (over = {}) => ({ now: NOW, ...over });
+
+/** Deterministic PRNG so property tests are reproducible. */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+function shuffled(list, rand) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const VIDEO = { kind: "file", src: "https://v.example/a.mp4", poster: null, width: 0, height: 0, durationSec: 0, provider: "", rule: "file" };
+function item(id, over = {}) {
+  const { ageH = 1, ...rest } = over;
+  const outletDomain = rest.outletDomain ?? `o${id}.example`;
+  return {
+    canonicalUrl: `https://${outletDomain}/${id}`,
+    postUrl: null,
+    sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0 } },
+    sourcePostCreatedAt: new Date(NOW - ageH * HOUR).toISOString(),
+    kind: "article",
+    title: `Title ${id}`,
+    description: "",
+    imageUrl: "https://i.example/p.jpg",
+    outletDomain,
+    tags: [],
+    topics: [],
+    engagement: { favourites: 1, reblogs: 0 },
+    popularity: 0.5,
+    score: 0.5,
+    interestSignal: 0,
+    gatingTopic: null,
+    read: false,
+    ...rest,
+  };
+}
+const SECTIONS = K.section.order;
+/** A pool like a real day's: every section, some without one, some videos, varied ages. */
+function realPool(n, outlets, seed = 1, over = () => ({})) {
+  const r = rng(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const pick = Math.floor(r() * (SECTIONS.length + 2));
+    const p = 0.1 + 0.8 * r();
+    return item(i, {
+      outletDomain: `o${Math.floor(r() * outlets)}.example`,
+      ...(SECTIONS[pick] ? { section: SECTIONS[pick] } : {}),
+      popularity: p,
+      score: p + (r() < 0.2 ? r() : 0),
+      ageH: r() * 23,
+      imageUrl: r() < 0.9 ? "https://i.example/p.jpg" : null,
+      read: r() < 0.05,
+      ...(r() < 0.1 ? { kind: "video", video: VIDEO } : {}),
+      ...over(i),
+    });
+  });
+}
+
+const urlsOf = (stories) => stories.flatMap((s) => [s.leadUrl, ...s.memberUrls]);
+const pageUrls = (e) => e.blocks.flatMap((b) => [...urlsOf(b.stories), ...urlsOf(b.overflow)]);
+const block = (e, key) => e.blocks.find((b) => b.key === key);
+const top = (e) => block(e, "briefing")?.stories.map((s) => s.leadUrl) ?? [];
+const most = (values) => Math.max(0, ...Object.values(values.reduce((m, v) => ({ ...m, [v]: (m[v] ?? 0) + 1 }), {})));
+const has = (e, cap) => e.relaxed.some((r) => r.cap === cap);
+const compose = (pool, prev = null, c = ctx()) => E.compose(pool, prev, c);
+
+// ---- config --------------------------------------------------------------------
+
+check("config.json and DEFAULT_CONFIG agree on ui.edition",
+  JSON.stringify(configFile.ui.edition) === JSON.stringify(DEFAULT_CONFIG.ui.edition));
+check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => new RegExp(p, "iu")));
+
+// ---- determinism -----------------------------------------------------------------
+
+{
+  // Many ties on purpose: equal popularity, score and age.
+  const pool = [...realPool(120, 8, 3), ...Array.from({ length: 40 }, (_, i) => item(`tie${i}`, { outletDomain: `t${i % 6}.example`, section: SECTIONS[i % 4] }))];
+  const first = JSON.stringify(compose(pool));
+  const r = rng(9);
+  let same = true;
+  for (let i = 0; i < 20; i++) same &&= JSON.stringify(compose(shuffled(pool, r))) === first;
+  check("the same pool in any order gives the byte-identical edition", same);
+  const prev = compose(pool, null, ctx({ now: NOW - HOUR }));
+  const again = JSON.stringify(compose(pool, prev));
+  check("…also with a previous edition", JSON.stringify(compose(shuffled(pool, r), prev)) === again);
+  const frozen = JSON.stringify(pool);
+  compose(pool, prev);
+  check("composing leaves the pool untouched", JSON.stringify(pool) === frozen);
+  const dup = { ...pool[0], sourcePostCreatedAt: new Date(NOW - 2 * HOUR).toISOString() };
+  check("a duplicated address is one story, whichever copy comes first",
+    JSON.stringify(compose([dup, ...pool])) === JSON.stringify(compose([...pool, dup])));
+}
+
+// ---- invariants over many pools ----------------------------------------------------
+
+{
+  let once = true, noEmpty = true, noRead = true, briefCaps = true, share = true, rows = true, order = true, headed = true, page = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const outlets = [1, 2, 3, 4, 6, 10, 20][seed % 7];
+    const pool = realPool([4, 12, 40, 120, 300][seed % 5], outlets, seed);
+    const by = new Map(pool.map((i) => [i.canonicalUrl, i]));
+    const e = compose(pool);
+    const all = pageUrls(e);
+    once &&= new Set(all).size === all.length;
+    noEmpty &&= e.blocks.every((b) => b.stories.length > 0);
+    noRead &&= all.every((u) => !by.get(u).read);
+    const brief = top(e).map((u) => by.get(u));
+    briefCaps &&= brief.length <= K.briefing.size;
+    briefCaps &&= most(brief.map((i) => i.outletDomain)) <= K.briefing.perOutletMax || has(e, "briefing.perOutletMax");
+    briefCaps &&= most(brief.filter((i) => i.section).map((i) => i.section)) <= K.briefing.perSectionMax || has(e, "briefing.perSectionMax");
+    // Relaxed only to reach the minimum, never to fill the block.
+    if (has(e, "briefing.perOutletMax")) briefCaps &&= brief.length <= K.briefing.minSize;
+    const visible = E.visibleStories(e).map((s) => by.get(s.leadUrl).outletDomain);
+    share &&= most(visible) <= K.outletShareMax * visible.length || has(e, "outletShareMax");
+    const sections = e.blocks.filter((b) => b.kind === "section");
+    headed &&= sections.length <= K.section.max && sections.every((b) => b.stories.length === K.section.rowSize);
+    headed &&= sections.every((b) => [...b.stories, ...b.overflow].every((s) => by.get(s.leadUrl).section === b.section));
+    headed &&= sections.every((b) => b.overflow.length <= K.section.expandSize * K.section.maxExpansions);
+    const ranks = sections.map((b) => SECTIONS.indexOf(b.section));
+    order &&= ranks.every((v, i) => i === 0 || v > ranks[i - 1]);
+    rows &&= sections.every((b) => most(b.stories.map((s) => by.get(s.leadUrl).outletDomain)) <= K.section.perOutletMax) || has(e, "section.perOutletMax");
+    page = Math.max(page, visible.length);
+  }
+  check("no story is on the page twice", once);
+  check("no block is empty", noEmpty);
+  check("no read story enters", noRead);
+  check("top block: size, outlet and section caps hold or are reported", briefCaps);
+  check("one outlet stays within its share of the page, or it is reported", share);
+  check("sections: at most `max`, a full row each, only their own stories", headed);
+  check("sections keep the configured order", order);
+  check("section rows hold the per-outlet cap or report it", rows);
+  check("a full page is about 40 stories", page >= 36 && page <= 42, String(page));
+
+  // With enough outlets nothing needs relaxing.
+  let strict = true;
+  for (let seed = 1; seed <= 20; seed++) {
+    const pool = realPool(300, 12, seed);
+    const e = compose(pool);
+    const by = new Map(pool.map((i) => [i.canonicalUrl, i]));
+    const visible = E.visibleStories(e).map((s) => by.get(s.leadUrl).outletDomain);
+    strict &&= !has(e, "outletShareMax") && most(visible) <= K.outletShareMax * visible.length;
+    strict &&= !e.relaxed.some((r) => r.cap.startsWith("briefing."));
+    strict &&= new Set(top(e).map((u) => by.get(u).section).filter(Boolean)).size >= K.briefing.minDistinctSections;
+    strict &&= top(e).length === K.briefing.size;
+  }
+  check("a normal day (12 outlets, 300 stories) keeps every cap", strict);
+}
+
+// One loud outlet among several: it is held back while others can fill the page.
+{
+  const pool = [
+    ...Array.from({ length: 150 }, (_, i) => item(`loud${i}`, { outletDomain: "loud.example", section: SECTIONS[i % 7], popularity: 0.99, score: 1.9 })),
+    ...Array.from({ length: 60 }, (_, i) => item(`q${i}`, { outletDomain: `q${i % 6}.example`, section: SECTIONS[i % 7], popularity: 0.2, score: 0.2 })),
+  ];
+  const visible = E.visibleStories(compose(pool));
+  const loud = visible.filter((s) => s.leadUrl.includes("loud.example")).length;
+  check("a loud outlet gets at most a quarter of the page", loud <= visible.length / 4, `${loud} of ${visible.length}`);
+}
+
+// Few outlets: 25% is impossible for three, so an equal share applies.
+{
+  const e = compose(realPool(90, 3, 5));
+  const relaxed = e.relaxed.find((r) => r.cap === "outletShareMax");
+  check("three outlets: the share cap is relaxed to a third and reported",
+    relaxed && relaxed.limit === K.outletShareMax && relaxed.actual < 0.45, JSON.stringify(e.relaxed));
+  check("three outlets: still a page with sections", e.blocks.filter((b) => b.kind === "section").length >= 4);
+}
+
+// ---- importance and the lead ---------------------------------------------------------
+
+{
+  const imp = (members, c = ctx()) => E.importance(members, c);
+  const base = item(1);
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  check("importance: older counts less", imp([item(1, { ageH: 8 })]) < imp([base]));
+  check("importance: decays with the configured tau",
+    near(imp([item(1, { ageH: 17 })]) / imp([base]), Math.exp((-16 * HOUR) / K.briefing.recencyTauMs)));
+  check("importance: more outlets count more", imp([base, item(2)]) > imp([base]));
+  check("importance: the personal score doesn't matter", imp([{ ...base, score: 9 }]) === imp([base]));
+  check("importance: popularity is a minority term — all of it is worth less than half a day",
+    imp([{ ...base, popularity: 1 }]) - imp([{ ...base, popularity: 0 }]) < imp([base]) / 3 &&
+    imp([item(1, { popularity: 1, ageH: 13 })]) < imp([item(1, { popularity: 0, ageH: 1 })]));
+  const post = { ...base, postUrl: "https://ARD.social/@tagesschau/1155" };
+  check("importance: a primary source by domain or by account",
+    imp([base], ctx({ primarySources: new Set(["o1.example"]) })) > imp([base]) &&
+    imp([post], ctx({ primarySources: new Set(["tagesschau@ard.social"]) })) > imp([post]) &&
+    imp([{ ...base, postUrl: "https://a.example/users/ndr/statuses/77" }], ctx({ primarySources: new Set(["ndr@a.example"]) })) > imp([base]));
+  check("importance: a date from the future or none at all is no advantage",
+    imp([item(1, { ageH: -5 })]) <= imp([item(1, { ageH: 0 })]) && imp([{ ...base, sourcePostCreatedAt: "?" }]) < imp([base]));
+}
+{
+  const plain = item("plain", { section: "world", popularity: 0.1, ageH: 6 });
+  const best = (over, c = ctx()) => compose([item("star", { section: "germany", popularity: 0.95, ...over }), plain, item("x", { ageH: 9 })], null, c);
+  const star = "https://ostar.example/star";
+  check("the most important eligible story leads", best({}).lead === star && top(best({}))[0] === star);
+  const loses = (name, over, c) => {
+    const e = best(over, c);
+    check(`lead: not ${name}`, e.lead === plain.canonicalUrl && top(e)[0] === plain.canonicalUrl, String(e.lead));
+  };
+  loses("without a picture", { imageUrl: null });
+  loses("older than maxAgeMs", { ageH: K.lead.maxAgeMs / HOUR + 0.1, popularity: 1, sharers: Object.fromEntries(Array.from({ length: 9e3 }, (_, i) => [i, {}])) });
+  loses("from sport", { section: "sport" });
+  loses("without a section", { section: undefined });
+  loses("already read", { read: true });
+  loses("an opinion piece", { flags: { opinion: true } });
+  loses("satire", { flags: { satire: true } });
+  loses("behind a paywall", { flags: { paywalled: true } });
+  for (const title of ["tagesschau in 100 Sekunden", "Liveblog Nahost: Lage angespannt", "+++ Newsticker +++", "Die Lage am Morgen", "F.A.Z. Podcast für Deutschland: Papst Leo"]) {
+    loses(`"${title}"`, { title });
+  }
+  check("a video's poster counts as the picture", best({ imageUrl: null, kind: "video", video: { ...VIDEO, poster: "https://i.example/v.jpg" } }).lead === star);
+  check("section and flags can come from accessors instead of the item",
+    best({ section: undefined }, ctx({ sectionOf: () => "world" })).lead === star &&
+    best({}, ctx({ flagsOf: (i) => (i.canonicalUrl === star ? { opinion: true } : undefined) })).lead === plain.canonicalUrl);
+  check("a primary source beats a somewhat more popular story",
+    best({ ageH: 1 }, ctx({ now: NOW, primarySources: new Set() })).lead === star &&
+    compose([item("pop", { section: "world", popularity: 0.95 }), item("prim", { section: "world", popularity: 0.3 })], null,
+      ctx({ primarySources: new Set(["oprim.example"]) })).lead === "https://oprim.example/prim");
+
+  const none = compose([item(1, { section: "sport" }), item(2, { section: "culture" }), item(3)]);
+  check("no eligible lead: a top block without one", none.lead === null && top(none).length === 3);
+  const flagged = compose(["opinion", "satire", "paywalled"].map((f, i) => item(i, { section: "world", flags: { [f]: true } })));
+  check("flagged stories stay out of the top block but not off the page", top(flagged).length === 0 && pageUrls(flagged).length === 3);
+}
+
+// Clusters: injected, made safe, preferred for the lead within the margin.
+{
+  const items = [
+    item("solo", { section: "world", popularity: 0.9 }),
+    item("a", { section: "world", popularity: 0.2 }),
+    item("b", { section: "world", popularity: 0.2 }),
+    item("c", { section: "sport" }),
+  ];
+  const [solo, a, b, c] = items.map((i) => i.canonicalUrl);
+  const cluster = () => [{ leadUrl: a, memberUrls: [b, "https://gone.example/", solo] }, { leadUrl: b, memberUrls: [c] }];
+  const e = compose(items, null, ctx({ cluster }));
+  check("a clusterer's unknown and repeated addresses are dropped, nothing is lost",
+    pageUrls(e).length === 4 && new Set(pageUrls(e)).size === 4);
+  const pair = (margin) => {
+    const saved = K.lead.clusterPreferMargin;
+    K.lead.clusterPreferMargin = margin;
+    const cov = K.briefing.coverageWeight;
+    K.briefing.coverageWeight = 0;
+    const lead = compose(items, null, ctx({ cluster: () => [{ leadUrl: a, memberUrls: [b] }] })).lead;
+    K.lead.clusterPreferMargin = saved;
+    K.briefing.coverageWeight = cov;
+    return lead;
+  };
+  check("a story several outlets cover leads within the margin", pair(0.3) === a);
+  check("…and not beyond it", pair(0.01) === solo);
+  const read = compose([items[0], items[1], { ...items[2], read: true }], null, ctx({ cluster: () => [{ leadUrl: a, memberUrls: [b] }] }));
+  check("a cluster with a read article is a read story", !pageUrls(read).includes(a));
+
+  const same = (x, y) => [x, y].every((i) => /\/(solo|a)$/.test(i.canonicalUrl));
+  const guarded = compose(items, null, ctx({ sameStory: same }));
+  check("the same story never appears twice in the top block",
+    top(guarded).filter((u) => u === solo || u === a).length === 1 && pageUrls(guarded).length === 4);
+}
+
+// ---- what enters at all ------------------------------------------------------------------
+
+{
+  const maxAge = getConfig().cache.maxItemAgeMs / HOUR;
+  const pool = [
+    item("ok", { section: "world" }),
+    item("old", { ageH: maxAge + 1 }),
+    item("hidden", { interestSignal: -1 }),
+    item("blocked", { outletDomain: "blocked.example" }),
+    item("read", { read: true }),
+  ];
+  const e = compose(pool, null, ctx({ excluded: (i) => i.outletDomain === "blocked.example" }));
+  check("expired, hidden, excluded and read stories never enter", pageUrls(e).join() === pool[0].canonicalUrl);
+  check("an empty pool gives an edition without blocks", compose([]).blocks.length === 0 && compose([]).lead === null);
+}
+
+// ---- thin pools ----------------------------------------------------------------------------
+
+{
+  const five = compose(Array.from({ length: 5 }, (_, i) => item(i, { section: SECTIONS[i], outletDomain: `o${i % 3}.example` })));
+  check("five stories at six in the morning: just a short top block",
+    five.blocks.map((b) => `${b.key}:${b.stories.length}`).join() === "briefing:5", JSON.stringify(five.blocks.map((b) => b.key)));
+
+  const untagged = compose(Array.from({ length: 60 }, (_, i) => item(i, { outletDomain: `o${i % 9}.example` })));
+  check("nothing has a section: top block + more news, no lead",
+    untagged.blocks.map((b) => b.key).join() === "briefing,more" && untagged.lead === null && block(untagged, "more").overflow.length > 0);
+
+  const one = compose(Array.from({ length: 12 }, (_, i) => item(i, { outletDomain: "only.example" })));
+  check("one outlet: the top block stops at its minimum, the rest is more news",
+    one.blocks.map((b) => b.key).join() === "briefing,more" && top(one).length === K.briefing.minSize &&
+    has(one, "briefing.perOutletMax") && has(one, "outletShareMax"));
+
+  const two = compose([0, 1].flatMap((n) => [item(`s${n}`, { section: "sport" })]).concat(Array.from({ length: 20 }, (_, i) => item(i, { section: "world", outletDomain: `o${i % 7}.example` }))));
+  check("a section below minStories gets no heading; its stories aren't lost",
+    !block(two, "section:sport") && ["s0", "s1"].every((id) => pageUrls(two).some((u) => u.endsWith(`/${id}`))));
+}
+
+// Section order: fixed, whatever the user likes; affinity only settles what the config leaves open.
+{
+  const pool = SECTIONS.flatMap((s, i) => Array.from({ length: 8 }, (_, j) => item(`${s}${j}`, { section: s, outletDomain: `o${(i + j) % 9}.example`, score: i / 10 })));
+  const keys = (c) => compose(pool, null, c).blocks.filter((b) => b.kind === "section").map((b) => b.section);
+  check("section order ignores scores and affinity", keys(ctx()).join() === SECTIONS.join() &&
+    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).join() === SECTIONS.join());
+  const saved = K.section.order;
+  K.section.order = ["germany", "world"];
+  check("sections the order leaves out follow, the favourite first",
+    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).slice(0, 3).join() === "germany,world,sport");
+  K.section.order = saved;
+}
+
+// ---- videos ----------------------------------------------------------------------------------
+
+{
+  const base = Array.from({ length: 40 }, (_, i) => item(i, { section: SECTIONS[i % 7], outletDomain: `o${i % 9}.example` }));
+  const clips = (n, over = {}) => Array.from({ length: n }, (_, i) => item(`v${i}`, { kind: "video", video: VIDEO, section: "culture", outletDomain: `v${i}.example`, ageH: 5, ...over }));
+  const e = compose([...base, ...clips(8)]);
+  const v = block(e, "videos");
+  check("videos: capped, with one more row behind the button", v.stories.length === K.videos.size && v.overflow.length <= K.videos.expandSize * K.videos.maxExpansions);
+  check("videos sit after the second section", e.blocks.indexOf(v) === 1 + K.videos.afterSection);
+  check("a single video gets no block and stays an ordinary story", !block(compose([...base, ...clips(1)]), "videos") && pageUrls(compose([...base, ...clips(1)])).some((u) => u.endsWith("/v0")));
+  check("silent loops aren't videos to watch", !block(compose([...base, ...clips(8, { video: { ...VIDEO, loop: true } })]), "videos"));
+  const led = compose([...base, ...clips(6, { section: "world", popularity: 1, ageH: 0 })]);
+  check("a video may lead, and isn't repeated among the videos", led.lead.endsWith("/v0") && !urlsOf(block(led, "videos").stories).includes(led.lead));
+}
+
+// ---- carry-over -------------------------------------------------------------------------------
+
+{
+  const first = Array.from({ length: 7 }, (_, i) => item(`old${i}`, { section: SECTIONS[i % 4], popularity: 0.9, ageH: 2 }));
+  const prev = compose(first, null, ctx({ now: NOW - HOUR }));
+  const fresh = Array.from({ length: 20 }, (_, i) => item(`new${i}`, { section: SECTIONS[i % 7], popularity: 0.3, ageH: 0.5 }));
+  const next = compose([...first, ...fresh], prev);
+  const kept = block(next, "briefing").stories.filter((s) => s.leadUrl.includes("/old"));
+  check("at most carryOverMax top stories stay", kept.length === K.carryOverMax, String(kept.length));
+  check("…marked with the edition they come from", kept.every((s) => s.carriedFrom === NOW - HOUR) &&
+    block(next, "briefing").stories.every((s) => s.leadUrl.includes("/old") || s.carriedFrom === undefined));
+  const third = compose([...first, ...fresh], next, ctx({ now: NOW + MIN }));
+  check("…which is kept when they stay again", block(third, "briefing").stories.some((s) => s.carriedFrom === NOW - HOUR));
+  const readAll = first.map((i) => ({ ...i, read: true }));
+  check("read ones don't stay", !pageUrls(compose([...readAll, ...fresh], prev)).some((u) => u.includes("/old")));
+  const faded = compose([...first.map((i) => ({ ...i, sourcePostCreatedAt: new Date(NOW - 20 * HOUR).toISOString() })), ...fresh], prev);
+  check("ones that no longer rank don't stay", !top(faded).some((u) => u.includes("/old")));
+  const again = compose(first, prev);
+  check("nothing new: the top block falls back to the old stories and says so",
+    top(again).length >= K.briefing.minSize && has(again, "carryOverMax"));
+}
+
+// ---- what a new edition would bring --------------------------------------------------------------
+
+{
+  const r = rng(77);
+  let consistent = true, unchanged = true;
+  for (let seed = 1; seed <= 25; seed++) {
+    const pool = realPool(80, 7, seed);
+    const current = compose(pool, null, ctx({ now: NOW - HOUR }));
+    const before = JSON.stringify(current);
+    const later = [...pool, ...realPool(Math.floor(r() * 20), 7, seed + 500, (i) => ({ canonicalUrl: `https://late.example/${i}`, ageH: r() }))];
+    const preview = E.previewUpdate(later, current, ctx());
+    const next = compose(later, current);
+    const placed = next.blocks.filter((b) => b.kind === "briefing" || b.kind === "section").flatMap((b) => urlsOf(b.stories));
+    const expected = placed.filter((u) => u.startsWith("https://late.example/"));
+    consistent &&= expected.join() === preview.newUrls.join() && E.qualifyingCount(later, current, ctx()) === expected.length;
+    consistent &&= (preview.newLead?.url ?? current.lead) === next.lead;
+    unchanged &&= JSON.stringify(current) === before;
+  }
+  check("previewUpdate counts exactly the arrivals the next edition would place", consistent);
+  check("…and leaves the current edition alone", unchanged);
+
+  const pool = realPool(80, 7, 4);
+  const current = compose(pool, null, ctx({ now: NOW - HOUR }));
+  check("nothing arrived: nothing new", E.qualifyingCount(pool, current, ctx()) === 0);
+  const read = pool.map((i) => (top(current).includes(i.canonicalUrl) ? { ...i, read: true } : i));
+  check("reading the top block doesn't make old stories new", E.qualifyingCount(read, current, ctx()) === 0);
+  const older = item("older", { section: "world", popularity: 1, ageH: 0, backfilledAt: NOW });
+  check("a \"load older\" story isn't new", E.qualifyingCount([...pool, older], current, ctx()) === 0);
+  const scoop = item("scoop", { section: "world", popularity: 1, ageH: 0, title: "Big news" });
+  const p = E.previewUpdate([...pool, scoop], current, ctx());
+  check("a new lead is named", p.newLead?.title === "Big news" && p.newLead.isNew && p.newUrls.includes(scoop.canonicalUrl));
+  check("without an edition everything on it is new", E.qualifyingCount(pool, null, ctx()) > 0);
+}
+
+// ---- parts of the day ---------------------------------------------------------------------------------
+
+{
+  const at = (h, m = 0, d = 22, mo = 11, y = 2026) => new Date(y, mo, d, h, m);
+  const parts = [[4, 59, "evening"], [5, 0, "morning"], [10, 59, "morning"], [11, 0, "midday"], [16, 59, "midday"], [17, 0, "evening"], [23, 59, "evening"], [0, 0, "evening"]];
+  for (const [h, m, want] of parts) check(`daypart ${h}:${m} is ${want}`, E.daypartOf(at(h, m)) === want && compose([], null, ctx({ now: at(h, m).getTime() })).daypart === want);
+  const start = (d) => E.daypartStart(d.getTime());
+  check("the evening began yesterday until five", start(at(2)) === at(17, 0, 21).getTime() && start(at(4, 59)) === at(17, 0, 21).getTime());
+  check("a part begins on the minute", start(at(5)) === at(5).getTime());
+  check("across a new year", start(at(1, 0, 1, 0, 2027)) === at(17, 0, 31, 11, 2026).getTime());
+  // 25 Oct 2026, 03:00 → 02:00 and 28 Mar 2027, 02:00 → 03:00.
+  check("on the night the clocks go back", start(at(4, 0, 25, 9)) === at(17, 0, 24, 9).getTime() && start(at(6, 0, 25, 9)) === at(5, 0, 25, 9).getTime());
+  check("…and forward", start(at(4, 0, 28, 2, 2027)) === at(17, 0, 27, 2, 2027).getTime() && E.daypartOf(at(5, 0, 28, 2, 2027)) === "morning");
+  const day = (a, b) => E.editionDay(a.getTime(), b.getTime());
+  check("editionDay: the evening edition of 1 a.m. is yesterday evening's at breakfast", day(at(1), at(7)) === "yesterday" && day(at(1), at(2)) === "today");
+  check("editionDay: today, yesterday, older", day(at(8), at(18)) === "today" && day(at(18, 0, 21), at(8)) === "yesterday" && day(at(18, 0, 20), at(8)) === "older");
+  check("editionDay: across a clock change", day(at(18, 0, 24, 9), at(8, 0, 25, 9)) === "yesterday" && day(at(18, 0, 27, 2, 2027), at(8, 0, 28, 2, 2027)) === "yesterday");
+}
+
+// ---- when to compose ------------------------------------------------------------------------------------
+
+{
+  const t = (h, m = 0, d = 22) => new Date(2026, 11, d, h, m).getTime();
+  const decide = ({ now, composed, awayMin, fetchedMin = 5, n = 5, online = true }) => {
+    const d = E.decideEdition({
+      now,
+      edition: composed === null ? null : { composedAt: composed },
+      lastSeenAt: awayMin === null ? null : now - awayMin * MIN,
+      lastRefreshAt: fetchedMin === null ? null : now - fetchedMin * MIN,
+      online,
+      qualifying: () => n,
+    });
+    return `${d.action}/${d.reason}/${d.stale ? "stale" : "-"}`;
+  };
+  // Same part of the day (11–17): only a break counts.
+  const table = [
+    ["a break with enough news", { now: t(13), composed: t(12), awayMin: 30, n: 3 }, "compose/break/-"],
+    ["away a minute less", { now: t(13), composed: t(12), awayMin: 29, n: 9 }, "keep/null/-"],
+    ["edition 45 min old", { now: t(13), composed: t(12, 15), awayMin: 40, n: 3 }, "compose/break/-"],
+    ["edition a minute younger", { now: t(13), composed: t(12, 16), awayMin: 40, n: 9 }, "keep/null/-"],
+    ["a break with only two new stories", { now: t(13), composed: t(12), awayMin: 31, n: 2 }, "keep/null/-"],
+    // A new part of the day needs less.
+    ["10:50 → 11:10, 12 min away, one story", { now: t(11, 10), composed: t(10, 50), awayMin: 12, n: 1 }, "compose/daypart/-"],
+    ["…exactly 10 min away", { now: t(11, 10), composed: t(10, 50), awayMin: 10, n: 1 }, "compose/daypart/-"],
+    ["…9 min away", { now: t(11, 10), composed: t(10, 50), awayMin: 9, n: 9 }, "keep/null/-"],
+    ["…nothing new", { now: t(11, 10), composed: t(10, 50), awayMin: 60, n: 0 }, "keep/null/-"],
+    ["on the boundary itself", { now: t(11), composed: t(10, 59), awayMin: 10, n: 1 }, "compose/daypart/-"],
+    ["composed on the boundary", { now: t(11, 20), composed: t(11), awayMin: 15, n: 9 }, "keep/null/-"],
+    // Midnight is no boundary.
+    ["23:50 → 00:10", { now: t(0, 10, 23), composed: t(23, 50), awayMin: 15, n: 9 }, "keep/null/-"],
+    ["17:30 → 05:00", { now: t(5, 0, 23), composed: t(17, 30), awayMin: 600, n: 1 }, "compose/daypart/-"],
+    ["the same hour a day later", { now: t(13, 0, 23), composed: t(13), awayMin: 20, n: 1 }, "compose/daypart/-"],
+    // A browser restart alone changes nothing.
+    ["a new session after two minutes", { now: t(13), composed: t(12), awayMin: 2, n: 9 }, "keep/null/-"],
+    // An old pool: refresh first.
+    ["the next morning", { now: t(7, 0, 23), composed: t(20), awayMin: 600, fetchedMin: 600, n: 0 }, "refresh-then-compose/daypart/-"],
+    ["pool exactly an hour old", { now: t(13), composed: t(12), awayMin: 60, fetchedMin: 60, n: 3 }, "compose/break/-"],
+    ["pool 61 min old", { now: t(13), composed: t(11, 30), awayMin: 61, fetchedMin: 61, n: 0 }, "refresh-then-compose/break/-"],
+    ["a tab restored after days", { now: t(9, 0, 25), composed: t(9), awayMin: 3 * 24 * 60, fetchedMin: 3 * 24 * 60 }, "refresh-then-compose/daypart/-"],
+    ["never refreshed", { now: t(13), composed: t(12), awayMin: 40, fetchedMin: null }, "refresh-then-compose/break/-"],
+    ["the next morning, offline", { now: t(7, 0, 23), composed: t(20), awayMin: 600, fetchedMin: 600, online: false }, "keep/null/stale"],
+    ["old pool, but not away", { now: t(13), composed: t(12, 50), awayMin: 1, fetchedMin: 90 }, "keep/null/-"],
+    // Unknown and impossible times.
+    ["last seen unknown: since the edition", { now: t(13), composed: t(12), awayMin: null, n: 3 }, "compose/break/-"],
+    ["last seen unknown, edition recent", { now: t(13), composed: t(12, 40), awayMin: null, n: 9 }, "keep/null/-"],
+    ["an edition from the future", { now: t(13), composed: t(20), awayMin: 40, n: 3 }, "compose/daypart/-"],
+    ["no edition yet", { now: t(13), composed: null, awayMin: null, n: 0 }, "compose/first/-"],
+    ["no edition, old pool", { now: t(13), composed: null, awayMin: null, fetchedMin: 600 }, "refresh-then-compose/first/-"],
+    ["no edition, offline", { now: t(13), composed: null, awayMin: null, fetchedMin: 600, online: false }, "compose/first/-"],
+  ];
+  for (const [name, state, want] of table) {
+    const got = decide(state);
+    check(`decide: ${name}`, got === want, `${got}, expected ${want}`);
+  }
+  let asked = 0;
+  E.decideEdition({ now: t(13), edition: { composedAt: t(12) }, lastSeenAt: t(12, 59), lastRefreshAt: t(12, 59), online: true, qualifying: () => ++asked });
+  check("decide: no dry run while the user is here", asked === 0);
+
+  const after = (outcome, n, edition = { composedAt: 1 }) => {
+    const d = E.decideAfterRefresh(outcome, { edition, reason: "daypart", qualifying: () => n });
+    return `${d.action}/${d.reason}/${d.stale?.since ?? "-"}`;
+  };
+  check("after the refresh: one new story is enough", after("done", 1) === "compose/daypart/-");
+  check("…nothing new keeps the edition, which is current", after("done", 0) === "keep/null/-");
+  check("…after the wait: compose with what arrived", after("timeout", 1) === "compose/daypart/-" && after("timeout", 0) === "keep/null/1");
+  check("…a failed refresh keeps the edition, marked stale", after("failed", 9) === "keep/null/1");
+  check("…with no edition there is nothing to keep", after("failed", 0, null) === "compose/first/-");
+}
+
+// ---- EditionStore -------------------------------------------------------------------------------------------
+
+{
+  const m = new Map();
+  const writes = [];
+  const backend = {
+    get: async (tier, key) => structuredClone(m.get(`${tier}/${key}`) ?? null),
+    set: async (tier, key, value) => void (writes.push(`${tier}/${key}`), m.set(`${tier}/${key}`, structuredClone(value))),
+    delete: async (tier, key) => void m.delete(`${tier}/${key}`),
+    list: async (tier) => [...m.keys()].filter((k) => k.startsWith(`${tier}/`)).map((k) => k.slice(tier.length + 1)),
+  };
+  const store = new EditionStore(new StorageFacade(backend), (i) => i.outletDomain.toUpperCase());
+  check("store: empty at first", (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadLastSeen()) === null);
+
+  const editions = [];
+  for (let i = 0; i < K.history.max + 3; i++) {
+    const pool = realPool(60, 8, i + 1);
+    editions.push(compose(pool, null, ctx({ now: NOW + i * HOUR })));
+    await store.save(editions[i], pool);
+  }
+  const current = editions.at(-1);
+  check("store: the last saved edition is the current one, unchanged", JSON.stringify(await store.load()) === JSON.stringify(current));
+  const past = await store.listPastEditions();
+  check("store: the last `max` before it, newest first",
+    past.map((p) => p.id).join() === editions.slice(-1 - K.history.max, -1).reverse().map((e) => e.id).join());
+  check("store: the list has what a menu needs", past.every((p) => p.title && p.count > 0 && p.daypart === "evening") && past[0].composedAt === editions.at(-2).composedAt);
+  const loaded = await store.loadPastEdition(past[0].id);
+  check("store: a past edition keeps its blocks and visible stories",
+    loaded.blocks.map((b) => b.kind).join() === editions.at(-2).blocks.map((b) => b.kind).join() &&
+    loaded.blocks.flatMap((b) => b.stories.map((s) => s.url)).join() === E.visibleStories(editions.at(-2)).map((s) => s.leadUrl).slice(0, K.history.maxStories).join());
+  const snap = loaded.blocks[0].stories[0];
+  check("store: a snapshot can be drawn on its own", snap.title && snap.outlet.endsWith(".EXAMPLE") && "imageUrl" in snap);
+  check("store: the current edition has snapshots too; unknown ids are null", (await store.loadPastEdition(current.id)) !== null && (await store.loadPastEdition("nope")) === null);
+  await store.save(current, realPool(60, 8, K.history.max + 3));
+  check("store: saving the same edition again adds nothing", (await store.listPastEditions()).length === K.history.max);
+
+  const huge = item("huge", { section: "world", title: "x".repeat(5000), imageUrl: `data:image/png;base64,${"A".repeat(9000)}`, kind: "video", video: VIDEO });
+  const long = item("long", { canonicalUrl: `https://o.example/${"y".repeat(5000)}`, section: "world" });
+  const e = compose([huge, long]);
+  await store.save(e, [huge, long]);
+  const small = (await store.loadPastEdition(e.id)).blocks.flatMap((b) => b.stories);
+  check("store: snapshots are bounded", small.length === 1 && small[0].title.length === K.history.titleMaxChars && small[0].imageUrl === null && small[0].video === true);
+  const size = JSON.stringify(m.get("CACHE/pastEditions")).length;
+  check("store: the history stays small", size < 150_000, `${size} bytes`);
+
+  writes.length = 0;
+  await store.touchLastSeen(NOW);
+  await store.touchLastSeen(NOW + K.lastSeenWriteMs - 1);
+  check("lastSeen: written at most once per interval", writes.length === 1 && (await store.loadLastSeen()) === NOW);
+  await store.touchLastSeen(NOW + 5, true);
+  check("lastSeen: always when forced", (await store.loadLastSeen()) === NOW + 5);
+  await store.touchLastSeen(NOW + 5 + K.lastSeenWriteMs);
+  await store.touchLastSeen(NOW - HOUR);
+  check("lastSeen: a corrected clock is written at once", (await store.loadLastSeen()) === NOW - HOUR);
+
+  check("store: everything lives in CACHE", [...m.keys()].every((k) => k.startsWith("CACHE/")));
+  m.set("CACHE/edition", { rev: 0, value: {} });
+  check("store: another revision reads as none", (await store.load()) === null);
+  await store.save(current, []);
+  await store.clear();
+  check("store: clear forgets the editions, not when the user was here",
+    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadLastSeen()) !== null);
+}
+
+// ---- cost ------------------------------------------------------------------------------------------------------
+
+{
+  const pool = realPool(500, 20, 42);
+  const prev = compose(pool, null, ctx({ now: NOW - HOUR }));
+  const times = [];
+  for (let i = 0; i < 15; i++) {
+    const start = performance.now();
+    compose(pool, prev);
+    times.push(performance.now() - start);
+  }
+  const median = times.sort((a, b) => a - b)[7];
+  check("composing 500 items takes well under 50 ms", median < 50, `${median.toFixed(1)} ms`);
+  check("the stored edition is small", JSON.stringify(prev).length < 40_000, `${JSON.stringify(prev).length} chars`);
+  if (process.env.VERBOSE) console.log(`compose(500): median ${median.toFixed(1)} ms, edition ${JSON.stringify(prev).length} chars`);
+}
+
+if (failures.length) {
+  console.error(`edition tests: ${failures.length} FAILED, ${passed} passed`);
+  for (const f of failures) console.error("  ✗ " + f);
+  process.exit(1);
+}
+console.log(`edition tests: ${passed} checks passed`);
