@@ -164,33 +164,46 @@
         "Q9397629": "press",
         "Q61851987": "press",
         "Q141255352": "online",
-        "Q12016800": "press"
-      }
+        "Q12016800": "press",
+        "Q95155801": "online",
+        "Q166003": "online"
+      },
+      "fieldsOfWork": { "Q1127717": "online" },
+      "satireClasses": ["Q2943864", "Q19046104", "Q111914189", "Q122754119", "Q128758"],
+      "excludedClasses": ["Q737498", "Q5633421", "Q1371849"]
     },
     "publisherInstances": [
-      { "host": "ard.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster" },
-      { "host": "zdf.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster" },
-      { "host": "social.heise.de", "languages": ["de"], "countries": ["DE"], "category": "press" }
+      { "host": "ard.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster", "staffAccounts": false },
+      { "host": "zdf.social", "languages": ["de"], "countries": ["DE"], "category": "publicBroadcaster", "staffAccounts": false },
+      { "host": "social.heise.de", "languages": ["de"], "countries": ["DE"], "category": "press", "staffAccounts": true }
     ],
     "directory": {
       "pageLimit": 80,
       "timeoutMs": 10000,
-      "cacheTtlMs": 86400000
+      "cacheTtlMs": 86400000,
+      "maxBytes": 2097152
     },
     "profiles": {
       "timeoutMs": 8000,
       "cacheTtlMs": 86400000,
       "negativeCacheTtlMs": 21600000,
-      "maxEntries": 2000
+      "maxEntries": 2000,
+      "concurrency": 8,
+      "maxBytes": 262144,
+      "nameMaxChars": 100,
+      "noteMaxChars": 2000
     },
+    "privateHostSuffixes": ["local", "localhost", "internal", "intranet", "lan", "home", "corp", "private", "arpa", "fritz.box"],
     "inactiveAfterDays": 90,
+    "newAccountDays": 90,
     "resolveCacheTtlMs": 604800000,
     "following": {
       "pageLimit": 80,
       "maxPages": 10
     },
     "follow": {
-      "maxBatch": 20
+      "maxBatch": 20,
+      "maxFailuresInARow": 3
     },
     "seed": {
       "maxAccounts": 20,
@@ -232,7 +245,10 @@
     "discover": {
       "descriptionMaxChars": 160,
       "avatarPx": 48,
-      "firstRunAutoOpen": true
+      "firstRunAutoOpen": true,
+      "reorderMs": 1000,
+      "reorderHoldMs": 4000,
+      "misclickGuardMs": 500
     }
   },
   "i18n": {

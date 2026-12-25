@@ -42,6 +42,23 @@ export function httpUrl(raw: string): string | null {
   }
 }
 
+/**
+ * Whether `host` is a name on the public internet — not an IP address, a bare
+ * name (`router`) or a home / office network's suffix (`suffixes`). Checked
+ * before contacting a server whose name comes from somebody else's data.
+ */
+export function isPublicHost(host: string, suffixes: string[]): boolean {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  // The last label of a public name is never a number, which rules out IPv4 (and "[" IPv6).
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$/.test(h)) return false;
+  return !suffixes.some((s) => h === s || h.endsWith(`.${s}`));
+}
+
+/** Remove the invisible characters that reverse or re-order the text after them. */
+export function stripBidiControls(s: string): string {
+  return s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+}
+
 /** Plain, whitespace-collapsed text from an HTML fragment (e.g. a post body). */
 export function textFromHtml(html: string): string {
   if (!html) return "";
