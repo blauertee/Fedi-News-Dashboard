@@ -197,6 +197,17 @@ export interface AppConfig {
       maxBackoffMs: number;
     };
   };
+  /** topics/CooccurrenceStore.ts */
+  cooccurrence: {
+    /** Max distinct tags kept in `df`; beyond it the rarest (then oldest) are pruned. */
+    maxTags: number;
+    /** Max tag pairs kept in `co`; beyond it the rarest (then oldest) are pruned. */
+    maxPairs: number;
+    /** Prune down to this fraction of a cap (hysteresis: not on every flush). */
+    pruneToFraction: number;
+    /** Buffered counts are written at most this long after the last observation. */
+    flushDebounceMs: number;
+  };
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -351,6 +362,12 @@ export const DEFAULT_CONFIG: AppConfig = {
       defaultBackoffMs: 60_000,
       maxBackoffMs: 15 * 60 * 1000,
     },
+  },
+  cooccurrence: {
+    maxTags: 4000,
+    maxPairs: 30_000,
+    pruneToFraction: 0.8,
+    flushDebounceMs: 2000,
   },
 };
 

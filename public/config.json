@@ -147,5 +147,11 @@
       "defaultBackoffMs": 60000,
       "maxBackoffMs": 900000
     }
+  },
+  "cooccurrence": {
+    "maxTags": 4000,
+    "maxPairs": 30000,
+    "pruneToFraction": 0.8,
+    "flushDebounceMs": 2000
   }
 }

@@ -37,14 +37,25 @@ export class TopicStore {
 
   /** Ensure each topic exists as a node and bump its df snapshot. */
   async observe(topics: TopicId[]): Promise<void> {
-    const uniq = [...new Set(topics)].filter(Boolean);
-    if (uniq.length === 0) return;
+    await this.observeMany([topics]);
+  }
+
+  /**
+   * `observe` for many items in one read-modify-write of the tree (the
+   * pipeline batches a whole run's items instead of rewriting the PROFILE tree
+   * once per item).
+   */
+  async observeMany(items: TopicId[][]): Promise<void> {
+    const sets = items.map((topics) => [...new Set(topics)].filter(Boolean)).filter((u) => u.length > 0);
+    if (sets.length === 0) return;
     await this.serialize(async () => {
       const tree = await this.getTree();
-      for (const id of uniq) {
-        const node = tree[id] ?? newNode(id);
-        node.df += 1;
-        tree[id] = node;
+      for (const uniq of sets) {
+        for (const id of uniq) {
+          const node = tree[id] ?? newNode(id);
+          node.df += 1;
+          tree[id] = node;
+        }
       }
       await this.setTree(tree);
     });

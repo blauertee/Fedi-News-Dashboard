@@ -180,7 +180,9 @@ export class Pipeline {
     }
     log.info("enrichment complete", { kept, pruned });
 
-    // Fold this run's harvested page tags back into the tree for next session.
+    // Persist this run's buffered topic observations in one write, then fold
+    // the harvested page tags back into the tree for next session.
+    await this.stages.tagger.flush();
     await hierarchy.recompute();
   }
 
