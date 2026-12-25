@@ -184,7 +184,7 @@ function seedScript({ scopes = null, listId = null, wall = 0 } = {}) {
     await s.set("SECRET", "accessToken", "x", 1);
     ${scopes ? `await s.set("SECRET", "tokenScopes", ${JSON.stringify(scopes)}, 1);` : ""}
     ${listId ? `await s.set("PROFILE", "feedSource", { kind: "list", listId: ${JSON.stringify(listId)} }, 1);` : ""}
-    ${wall ? `await s.set("CACHE", "wallItems", ${JSON.stringify(wallItems(wall))}, 3); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
+    ${wall ? `await s.set("CACHE", "wallItems", ${JSON.stringify(wallItems(wall))}, 4); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
     return "seeded";
   })()`;
 }
@@ -316,7 +316,7 @@ const scenarios = {
         const state = await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => (t ?? "").includes(DE.discover.following), 4000);
         check(`[${width}] Follow → "${DE.discover.following}"`, (state ?? "").includes(DE.discover.following), state);
         const allLabel = await s.ev("document.querySelector('.discover__follow-all-btn')?.textContent ?? ''");
-        check(`[${width}] "Follow all" offers the rest, inactive left out`, /^Allen 9 angezeigten folgen$/.test(allLabel), allLabel);
+        check(`[${width}] "Follow all" offers the rest, inactive left out`, allLabel === DE.discover.followAll.other.replace("{count}", "9"), allLabel);
         await s.click(".discover__follow-all-btn");
         await sleep(200);
         check(`[${width}] asks first`, /Quellen folgen\?$/.test(await s.ev("document.querySelector('.discover__confirm')?.textContent ?? ''")));
@@ -353,7 +353,7 @@ const scenarios = {
         await sleep(200);
         await s.click(".discover__confirm-box .btn--primary");
         const msg = await until(s.ev, Q.message, (t) => t.startsWith("Kurze Pause"), 10000);
-        check(`[${width}] 429 mid-way pauses with the time`, /^Kurze Pause: social\.invalid .* Ab \d\d:\d\d Uhr geht es weiter\.$/.test(msg), msg);
+        check(`[${width}] 429 mid-way pauses with the time`, /^Kurze Pause: social\.invalid .* Ab \d\d:\d\d Uhr können Sie weitermachen\.$/.test(msg), msg);
         const following = await s.ev(`[...document.querySelectorAll('.discover-row__follow--on')].length`);
         check(`[${width}] the follows before the pause stuck, the rest untouched`, following === 4, `following ${following}`);
         const sent = net.wire.filter((w) => /\/follow$/.test(w)).length;

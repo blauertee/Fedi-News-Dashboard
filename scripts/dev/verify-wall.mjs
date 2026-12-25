@@ -13,7 +13,7 @@
  * 390px. Prints one line per check and exits non-zero if any failed.
  *
  * Scenarios: showMore, loadOlder, auth, server, rateLimit, coldError, hidden,
- * noNews, pill, autoApply, dismiss, startPage, missingList, logout, rebuild (default: all).
+ * noNews, pill, autoApply, dismiss, filterEmpty, discardedWall, olderGap, startPage, missingList, logout, rebuild (default: all).
  *
  * Locale-pinned: Chrome runs with --lang/--accept-lang en-US, so the app's
  * "Automatic" language is English and the checks read English text (some
@@ -454,6 +454,67 @@ const scenarios = {
         engagement: { favourites: 0, reblogs: 0 }, popularity: 0.9, score: 9, interestSignal: 0, gatingTopic: null, read: false }] })`);
       await sleep(500);
       check("…even when somebody else shares it later", (await s.ev(Q.pill)) === null && !(await s.ev("window.__fedi.items().some((i) => i.title.startsWith('Story 0'))")));
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
+  async filterEmpty() {
+    // Six stories, two of them videos; the wall shows only videos.
+    const s = await session("filterEmpty", { seed: seedScript({ count: 6 }), route: instanceRoute().route });
+    try {
+      await s.click('.wall-filter__option[data-filter="videos"]');
+      await sleep(300);
+      check("the filter shows the two videos", (await s.ev(Q.tiles)) === 2);
+      await s.click("#tile-wall > .tile .tile__ni-main");
+      await sleep(400);
+      check("one dismissed: no card yet", (await s.ev(Q.empty)) === null);
+      await s.click("#tile-wall > .tile:not(.tile--placeholder) .tile__ni-main");
+      const title = await until(s.ev, Q.empty, (v) => v !== null, 3000);
+      check("the last video dismissed: the page explains itself instead of blank slots", title === L.tileWall.emptyVideosTitle, title);
+      await s.shot("videos");
+      await s.ev(`[...document.querySelectorAll(".wall-empty button")].find((b) => b.textContent === ${JSON.stringify(L.tileWall.emptyShowAll)})?.click()`);
+      await sleep(300);
+      check("…and leads back to the articles", (await s.ev(Q.tiles)) === 4);
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
+  async discardedWall() {
+    // An update changed the item shape: the saved wall is unreadable, the recent
+    // refresh time isn't. That is no "nothing to show": the wall loads anew.
+    const timeline = Array.from({ length: 12 }, (_, k) => rawStatus(200 + k, 5 + k));
+    const s = await session("discardedWall", {
+      seed: seedScript({ count: 24 }).replace('"wallItems", items, 4)', '"wallItems", items, 1)'),
+      route: instanceRoute({ timeline }).route,
+    });
+    try {
+      const first = await until(s.ev, Q.firstTitle, (v) => v.startsWith("Older story"), 10000);
+      check("a discarded wall is loaded again at once", first.startsWith("Older story"), first);
+      check("…in full", (await until(s.ev, Q.tiles, (n) => n === 12, 5000)) === 12);
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
+  async olderGap() {
+    // Another tab's (or the background's) refresh left a stretch unfetched after
+    // this tab had reached the end: "Load older" is back.
+    const s = await session("olderGap", { seed: seedScript({ count: 10 }), route: instanceRoute().route });
+    try {
+      const cursor = { source: "home", maxId: "1", exhausted: true };
+      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify(cursor)}, 2)`);
+      await s.send("Page.reload");
+      await sleep(2000);
+      check("the wall is at its end", (await s.ev(Q.footer)) === "end", await s.ev(Q.footer));
+      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify({ ...cursor, gap: { maxId: "900", sinceId: "800" } })}, 2)`);
+      await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + 1000, updated: [], newItems: [] })`);
+      const footer = await until(s.ev, Q.footer, (v) => v === "loadOlder", 3000);
+      check("a refresh elsewhere that skipped a stretch brings Load older back", footer === "loadOlder", footer);
       reportErrors(s);
     } finally {
       s.close();

@@ -124,7 +124,10 @@ node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots pill a
 ```
 
 Scenarios: `showMore`, `loadOlder`, `auth`, `server`, `rateLimit`, `coldError`, `hidden`,
-`noNews`, `pill`, `autoApply`, `dismiss` (across two tabs and a reload), `startPage`
+`noNews`, `pill`, `autoApply`, `dismiss` (across two tabs and a reload),
+`filterEmpty` (the last video dismissed under the filter), `discardedWall` (an update
+made the saved wall unreadable), `olderGap` (another context's refresh skipped a
+stretch), `startPage`
 (new tabs that must not fetch, and one opening during another's save), `missingList`,
 `logout`, `rebuild`. Each prints one line per check,
 saves screenshots (1280px and, for most, 390px) and exits non-zero on a failure.
