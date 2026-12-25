@@ -124,6 +124,25 @@ expected text from `public/lang/en-US.json`.
 ```bash
 node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 ```
+
+- `verify-firefox.mjs` — the Firefox build in a **real Firefox**, driven over
+  Marionette (for the browser's own UI: opening a tab like Ctrl+T, the home-page
+  setting, accepting Firefox's notices and permission prompt) and WebDriver BiDi
+  (console and network events), both from `marionette.mjs`. Give it an official
+  Firefox release binary — e.g. the tarball from mozilla.org unpacked anywhere; a
+  snap/flatpak Firefox can't run with a temporary profile. It starts its own
+  headless instance with a fresh profile (`-no-remote`), never your own Firefox,
+  loads `dist-ext/firefox` as a temporary add-on and checks install, first-run
+  tab, new-tab + home-page overrides, toolbar placement, the "new tab has
+  changed" notice and address-bar focus, the login in the chosen locale, a seeded
+  wall painting with **zero** requests when no refresh is due (and contacting only
+  the instance when one is), the host-permission banner end to end, and no CSP
+  violations or errors (with a deliberate violation as a control).
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US]
+```
 The seeds write the stores directly, so they mirror the storage keys/revisions
 (`wallItems` rev 3, …) — bump them there when a revision changes (AGENTS.md Rule 4).
 

@@ -32,6 +32,11 @@ implementations, not a fork.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
 > design maps onto the directory structure.
+>
+> **Installing it for someone:** [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md)
+> walks through getting the Firefox extension signed by Mozilla (`make ext-sign`)
+> and installing it as another person's new-tab and home page. What the app sends where:
+> [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ---
 
@@ -864,9 +869,22 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   View over the already-fetched HTML. Both are best-effort against anti-adblock and
   paywalls (the wall Ground News hits too) — **new-tab stays the baseline.**
 
-**Packaging.** One source tree → per-browser zips → Chrome Web Store + AMO. Expect
-extended Chrome review for the `declarativeNetRequest`/`host_permissions` set (ship a
-privacy policy + per-permission justification); Firefox review is usually faster.
+**Start page.** The extension page is the browser's **new-tab page**
+(`chrome_url_overrides.newtab`, Chrome and Firefox) and, in Firefox, the **home page**
+(`chrome_settings_overrides.homepage`, Firefox-only in the build); a fresh install opens
+it once and the toolbar button stays. Because it is opened constantly, startup does no
+network work of its own: the cached wall paints straight from storage, the refresh
+protocol alone decides whether to fetch, the user's lists load only when Settings opens,
+and the sign-in page never grabs the focus (the address bar keeps it). Host permissions
+are revocable by the user — the page checks them at startup and on every change and
+offers to ask again (`platform/ext/HostAccess.ts`).
+
+**Packaging.** One source tree → per-browser zips (`make ext-zip`). For Firefox the
+chosen route is **unlisted (self-distribution) signing** on AMO: `make ext-sign` builds,
+lints, archives the source, proves it rebuilds byte-identically, submits, and downloads
+the signed `.xpi` — see [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md), with the
+privacy policy in [docs/PRIVACY.md](docs/PRIVACY.md). Public store listings (Chrome Web
+Store, AMO listed, Edge Add-ons) remain possible from the same zips.
 
 ---
 
@@ -987,6 +1005,11 @@ Three ways, same app:
   > (instances want a real redirect origin); `file://` is ideal for working on
   > the UI and pipeline offline.
 
+- **Firefox extension, installed for real:** `make ext-sign` → a Mozilla-signed
+  `.xpi` in `dist-ext/signed/` that release Firefox installs permanently via
+  *Install Add-on From File*; it becomes the new-tab and home page. Step by step,
+  including the one-time Mozilla API key: [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md).
+  `make ext-lint` runs Mozilla's linter on the Firefox build.
 - **Android app:** `make apk` → `build/fedi-news-debug.apk`, then
   `adb install -r build/fedi-news-debug.apk`. Unlike the two above, this one has no
   CORS caveat at all — the native HTTP bridge isn't subject to it. Needs a JDK and an
@@ -1021,6 +1044,10 @@ and 390px (see [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)
 browsers, the language switch and the stored choice, the German wall, dialogs,
 error and empty states (checking nothing overflows or gets cut off), and the
 standalone and extension builds coming up in German.
+`scripts/dev/verify-firefox.mjs --firefox <path>` checks the Firefox build in a real,
+headless Firefox (release tarball, throwaway profile): install, new tab and home page,
+the login, a seeded wall painting without network, the refresh only when due, the
+host-permission banner, and no CSP violations or errors.
 
 ---
 

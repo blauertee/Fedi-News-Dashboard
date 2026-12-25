@@ -138,8 +138,24 @@ _Storage seam_
       blocked-outlet domains only, never the tree) via `storage.sync`; optional WebCrypto token-at-rest
 - [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
       Reader View — best-effort; new-tab stays the fallback
-- [ ] Package: `make ext-zip` per-browser zips → Chrome Web Store + AMO (privacy policy + per-permission
-      justification) — add extension icons before store submission
+- [x] Firefox, installable for real: Mozilla **unlisted** signing via `make ext-sign`
+      (`scripts/sign-firefox.mjs`: credentials from `.env.amo`, clean tree, version newer than
+      `release/firefox-versions.json`, build, `web-ext lint`, `git archive` source + reviewer README,
+      byte-identical clean-room rebuild, `web-ext sign --channel=unlisted`, signed `.xpi` in
+      `dist-ext/signed/`); optional opt-in `update_url` + `updates.json`. Manifest: `strict_min_version`
+      140, `data_collection_permissions` (`authenticationInfo`), icons, toolbar button in the nav bar.
+      Owner guide [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md), policy [docs/PRIVACY.md](docs/PRIVACY.md)
+- [x] Start page: new-tab override (Chrome + Firefox) and home page (Firefox); first install opens
+      it once; startup paints the cached wall with no requests of its own (lists load when Settings
+      opens), no autofocus so the address bar keeps the focus
+- [x] Revocable host permissions: checked at startup and on `permissions.onAdded/onRemoved`; a banner
+      asks again with `permissions.request` from the click
+- [x] App icon (`public/icons/icon.svg` + PNGs) for the extension and as the favicon on the dev page,
+      extension and standalone builds
+- [x] Real-Firefox check: `scripts/dev/verify-firefox.mjs` (headless release Firefox over
+      Marionette + WebDriver BiDi)
+- [ ] Public store listings (Chrome Web Store, AMO listed, Edge Add-ons) — the zips are ready; Edge
+      "hidden" listing is the documented fallback
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 

@@ -1,0 +1,333 @@
+# Installing Fedi News on someone's Firefox (Windows 11)
+
+This is the owner's guide for putting the dashboard on another person's PC so that
+it simply **is** their start page: every new tab and the home button show their
+news. It runs in ordinary release Firefox, stays installed across restarts and
+updates, and needs **no Firefox setting weakened, no server and no background
+program** — just one add-on file.
+
+How that works: release Firefox only installs add-ons that Mozilla has signed.
+Mozilla signs add-ons for *self-distribution* ("unlisted") for free, without
+publishing them anywhere: you upload the build, Mozilla's automatic checks
+run, and you get back a signed `.xpi` file that you install from disk. One
+command here does the whole round trip.
+
+- **Part A** — one-time setup on your machine (≈ 15 minutes)
+- **Part B** — making a signed release (`make ext-sign`, each time)
+- **Part C** — on the user's PC (install, first sign-in, later updates)
+- **Part D** — optional automatic updates
+- **Part E** — fallbacks, and why other routes were not taken
+
+What the add-on sends where is in [PRIVACY.md](PRIVACY.md).
+
+---
+
+## Part A — one-time setup
+
+You need this repository checked out, Node.js (a current LTS — 22 or 24 — is
+best; see the note in B.1), `git`, `zip`/`unzip`, and a free Mozilla account.
+
+1. **Create a Mozilla account.** Go to <https://addons.mozilla.org/>, click
+   **Log in**, and create an account with your email address (or sign in if
+   you already have a Firefox/Mozilla account). Confirm the email.
+2. **Turn on two-step authentication.** Mozilla requires it for add-on
+   developers. Open <https://accounts.firefox.com/settings>, find
+   **Two-step authentication**, and set it up with an authenticator app.
+   **Save the backup codes** somewhere safe — losing both the phone and the
+   codes means losing the account.
+3. **Open the Developer Hub once:** <https://addons.mozilla.org/en-US/developers/>.
+   Sign in (now with the second step). If it asks you to read and accept the
+   **Firefox Add-on Distribution Agreement** and the review policies, or to
+   pick a display name, do so — signing doesn't work until this is done.
+4. **Create your API key** at exactly this page:
+   <https://addons.mozilla.org/en-US/developers/addon/api/key/>
+   Click **Generate new credentials**. You get two values:
+   - **JWT issuer** — looks like `user:12345678:123`
+   - **JWT secret** — a long random string, **shown only once**
+5. **Save them in a file called `.env.amo`** in the repository's top folder
+   (next to `package.json`):
+
+   ```
+   WEB_EXT_API_KEY=user:12345678:123
+   WEB_EXT_API_SECRET=paste-the-long-secret-here
+   ```
+
+   The file is gitignored, so it never gets committed. Treat it like a
+   password: anyone with it can upload add-ons in your name. (You can instead
+   export the two variables in your shell; the script checks the environment
+   first.) If the secret ever leaks, revoke it on the same page and generate a
+   new one.
+
+That's all the setup. Nothing about this links to the repository on GitHub —
+the repository can stay private.
+
+---
+
+## Part B — making a signed release
+
+### B.1 Run it
+
+From the repository folder, with everything committed:
+
+```bash
+make ext-sign
+```
+
+What it does, step by step (it prints each step):
+
+1. **Credentials** — reads `.env.amo` (or the environment). Without them it
+   stops and points back to Part A.
+2. **Tools** — installs Mozilla's `web-ext` 10.10.0 into `tools/web-ext/` on
+   first use (pinned there with its own lockfile, so the app's own `npm ci`
+   never pulls it in). *Node.js note:* web-ext's dependencies ask for Node.js
+   22 or newer. Node 21 worked in testing (lint and dry run), but if web-ext
+   misbehaves, update Node.js first.
+3. **Source state** — refuses to run with uncommitted changes. Mozilla gets
+   the source of exactly the commit that is built, and their reviewers must be
+   able to rebuild it identically.
+4. **Version** — every upload to Mozilla needs a **new, higher version
+   number**; an old number is rejected forever, even if that upload failed
+   review. The script keeps a record of every version it has sent in
+   [`release/firefox-versions.json`](../release/firefox-versions.json) (committed,
+   so it works on any machine and survives `make clean`) and stops early if
+   `package.json`'s version isn't higher. To bump it:
+
+   ```bash
+   npm version patch --no-git-tag-version   # 0.1.0 → 0.1.1
+   git commit -am "chore(release): 0.1.1"
+   ```
+
+5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
+6. **Lint** — runs the same add-on linter Mozilla runs on upload. It must
+   report 0 errors. It currently reports a handful of `UNSAFE_VAR_ASSIGNMENT`
+   *warnings*: places where the UI is built from `innerHTML` templates. Every
+   value interpolated there is escaped with `escapeHtml()` (a project rule),
+   and warnings do not block signing.
+7. **Source archive** — `dist-ext/signed/fedi-news-dashboard-<version>-source.zip`:
+   `git archive` of the commit plus a `REVIEWER-BUILD.md` with the exact build
+   environment and commands. Mozilla requires the source for bundled code.
+8. **Reproducibility check** — unpacks that archive into an empty temporary
+   folder, runs `npm ci` and the build there, and requires the result to be
+   byte-identical to what will be uploaded. If this fails, a reviewer would
+   reject the upload, so it stops here.
+9. **Submit** — `web-ext sign --channel=unlisted` uploads the build and the
+   source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
+   for Mozilla's signature and downloads it.
+10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
+    `fedi_news_dashboard-0.1.0.xpi`), the version is added to
+    `release/firefox-versions.json`, and the next steps are printed.
+
+Then **commit the version record** (the script prints the command). The next
+`make ext-sign` refuses to run until you do — that's deliberate.
+
+`make clean` never deletes `dist-ext/signed/`. Still, keep a copy of each
+signed `.xpi` somewhere safe: it can't be recreated without a new version.
+
+### B.2 Try it first without sending anything
+
+```bash
+make ext-sign SIGN_ARGS=--dry-run
+# or: node scripts/sign-firefox.mjs --dry-run
+```
+
+Does every step except the upload — no credentials needed. Add
+`--allow-dirty` to try it with uncommitted changes (the reproducibility check
+then reports the expected differences instead of failing).
+
+### B.3 What to expect
+
+Usually Mozilla's automatic validation passes and the version is signed within
+a few minutes; the script downloads it and you're done. Mozilla's own wording
+is that it "can take up to 24 hours", and unlisted add-ons can be picked for
+**manual review** at any time, before or after signing.
+
+**If it lands in manual review** (the script stops after its wait with
+"accepted the upload … but has not signed it yet"):
+
+- Nothing is wrong with your setup. The version is recorded as `submitted`
+  (its number is used up); commit the record.
+- Mozilla emails the account when the review is done, or if a reviewer has a
+  question — answer it from the Developer Hub. The source archive and
+  `REVIEWER-BUILD.md` are already attached for them.
+- Once approved, download the signed file from the version's page:
+  `https://addons.mozilla.org/en-US/developers/addon/fedi-news-dashboard@blauertee.github.io/versions`
+  (or Developer Hub → *My Add-ons* → the add-on → versions) and save it into
+  `dist-ext/signed/` yourself.
+- If it is rejected, the email says why. Fix it, bump the version, run again.
+
+### B.4 Troubleshooting
+
+| Message | Meaning / fix |
+| --- | --- |
+| `No Mozilla API credentials` | `.env.amo` missing or misnamed keys — see A.5. |
+| `401` / `Incorrect authentication credentials` | Wrong or revoked key/secret; generate new ones (A.4). Also check the computer's clock — the key is used to sign a short-lived token, and a clock that is minutes off is rejected. |
+| something about the agreement / developer profile | Visit the Developer Hub once in a browser and accept what it asks (A.3). |
+| `Version … already exists` | Bump the version (B.1 step 4). |
+| `Duplicate add-on ID` | Someone else on AMO already owns `fedi-news-dashboard@blauertee.github.io`. Change `gecko.id` in `public/ext/manifest.firefox.json` to an email-style ID of your own (e.g. `fedi-news@your-domain.example`). Do this **before** the first install: a different ID is a different add-on, with its own data and a new sign-in redirect address. |
+| `The rebuild differs` | Something in the build isn't reproducible from the commit (an uncommitted or gitignored input). The list names the files. |
+| lint `ERROR` lines | Mozilla would reject the upload; fix those first (`make ext-lint` shows them). |
+
+---
+
+## Part C — on the user's PC
+
+Firefox's labels are quoted in English; on a German Firefox they read:
+
+| English | German |
+| --- | --- |
+| the add-ons page (`Ctrl`+`Shift`+`A` in both) | Add-ons-Verwaltung |
+| Install Add-on From File… | Add-on aus Datei installieren… |
+| Add / Allow | Hinzufügen / Erlauben |
+| Access your data for all websites | Auf Ihre Daten für alle Websites zugreifen |
+| Required data collection: … authentication information | Benötigte Datenerhebung: … Authentifizierungs-Informationen |
+| Your new tab has changed. / Keep Changes | Ihre Startseite für neue Tabs hat sich geändert. / Änderungen beibehalten |
+| Pin to Toolbar | An Symbolleiste anheften |
+| Homepage and new windows | Startseite und neue Fenster |
+| Open previous windows and tabs | Vorherige Fenster und Tabs öffnen |
+
+### C.1 Install (once)
+
+1. Copy the signed `.xpi` from `dist-ext/signed/` to the PC (USB stick, email
+   attachment, cloud drive — anything). Use the **signed** file, not
+   `dist-ext/firefox.zip`.
+2. In **Firefox** (the normal release version; nothing to change in its
+   settings): open the menu **☰** → **Add-ons and themes** (or press
+   `Ctrl`+`Shift`+`A`).
+3. Click the **gear icon** ⚙ next to "Manage Your Extensions" → **Install
+   Add-on From File…** → pick the `.xpi` → **Open**.
+4. Firefox asks **"Add Fedi News Dashboard?"** It lists:
+   - **Access your data for all websites** — needed to read the news pages the
+     posts link to (title, picture, summary). Keep it.
+   - **Required data collection: … authentication information** — Firefox's
+     wording for "this add-on signs in to an account": the sign-in with the
+     relative's own Mastodon server. Nothing goes to the developer; see
+     [PRIVACY.md](PRIVACY.md#the-data-collection-label-firefox-shows-at-install).
+
+   Click **Add**. If Firefox then offers to **pin** it or to allow it in
+   private windows, pinning is fine; private windows are not needed.
+5. The dashboard opens in a new tab by itself (only on this first install).
+
+### C.2 Keep the start-page changes
+
+The add-on makes the dashboard the **new-tab page** and the **home page**.
+Firefox tells the user about such changes the first time they happen:
+
+- the first new tab shows **"Your new tab has changed."** → click **Keep Changes**;
+- the first time the home page opens, **"Your homepage has changed."** → **Keep Changes**.
+
+(Choosing the other button there gives Firefox's own page back; the add-on
+keeps working from its toolbar button.) After "Keep Changes", new tabs open
+with the cursor in the address bar as usual, so typing a web address or a
+search still works straight away.
+
+To have the dashboard come up when Firefox **starts**, set **Settings → Home →
+"Homepage and new windows"** if it doesn't already show "Fedi News
+Dashboard", and in **Settings → General → Startup** leave "Open previous
+windows and tabs" **off** (otherwise Firefox restores the old tabs instead).
+
+The **toolbar button** (the blue tile icon) sits in the toolbar next to the
+address bar and opens the dashboard in a new tab. If it ever disappears, click
+the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
+
+### C.3 First sign-in
+
+On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`),
+click **Sign in**, log in on the server's page that pops up and approve the
+read-only access. The window closes and the wall loads. That's it — from then
+on every new tab shows the news straight away from what was saved last time,
+and fetches new posts only when the refresh interval (10 minutes by default)
+has passed.
+
+If a notice under the header ever says **"Stories are missing their pictures
+and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
+Zusammenfassungen"), the website permission from C.1 was switched off (e.g. in
+the add-on's settings). Click **Allow access to websites** ("Zugriff auf Webseiten erlauben") and confirm in
+Firefox's prompt; the notice disappears.
+
+### C.4 Updating later
+
+Make a new signed release (Part B, with a higher version), copy the new `.xpi`
+over and install it **the same way as in C.1** (Install Add-on From File). It
+replaces the old version in place: **the sign-in, interests, hidden websites,
+settings and the saved wall are all kept.** Firefox only asks again if a new
+version needs new permissions.
+
+*Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data — the
+relative would have to sign in again.
+
+---
+
+## Part D — optional: automatic updates
+
+Without this, nothing ever updates by itself (C.4 is the way). With it, the
+relative's Firefox checks a small file on the web once a day and installs newer
+signed versions automatically.
+
+It needs a **public HTTPS address** for two things: an `updates.json` file and
+the `.xpi` files. A private GitHub repository can't serve them (its files need
+a login), so use a **separate small public repository** that only holds
+releases — e.g. `fedi-news-releases`, with GitHub Pages turned on, giving
+`https://<you>.github.io/fedi-news-releases/updates.json`.
+
+1. Sign with the URL baked in:
+
+   ```bash
+   make ext-sign SIGN_ARGS="--update-url=https://<you>.github.io/fedi-news-releases/updates.json"
+   # or set FEDI_UPDATE_URL=… in your environment / shell profile
+   ```
+
+   This writes `gecko.update_url` into the manifest (the reviewer README
+   includes the same flag, so the rebuild still matches) and creates
+   `dist-ext/signed/updates.json` with an entry for this version: its download
+   link (by default the same folder as `updates.json`; change with
+   `--xpi-base-url=…`) and the file's SHA-256 hash.
+2. Upload the new `.xpi` and the `updates.json` to the releases repository
+   (the script prints the exact names). It never uploads anything itself.
+3. Install that `.xpi` on the PC once by hand (C.1). From then on, each new
+   release only needs step 1 + 2. Keep using the same `--update-url` for every
+   release, and keep the older entries in `updates.json` (the script merges into
+   the local file; copy the current one from the releases repo into
+   `dist-ext/signed/` first if you work from another machine).
+
+**The permanence caveat.** An installed copy keeps checking the `update_url`
+of the version it has, until a newer version with a different (or no)
+`update_url` is installed. So pick an address you can keep for years. If it
+goes away, updates silently stop — nothing breaks, and installing a newer
+`.xpi` by hand still works. Only Mozilla-signed files for this add-on's ID are
+ever accepted as updates, so a lost address can't be used to push someone
+else's code. That's also why it's **off by default**: decide once, on purpose.
+
+---
+
+## Part E — fallbacks and rejected routes
+
+### If Mozilla signing doesn't work out: Microsoft Edge Add-ons
+
+Edge is preinstalled on every Windows 11 PC and runs the **Chrome build**
+unchanged (`dist-ext/chrome.zip` from `make ext-zip`). Microsoft's store is
+free for developers (Partner Center account), and a listing can be set to
+**Hidden** — not findable by search, installable only via its direct link.
+Edge then updates it from the store automatically. The new-tab override works
+there too (Edge asks once whether to keep the change); setting the home page
+is not part of the Chrome build, set it by hand in Edge's settings if wanted.
+The trade-off: a store review per update, and the user uses Edge for news.
+
+Listing the add-on **publicly** on addons.mozilla.org would also work and
+gives free automatic updates, but makes it public and needs a full listing
+(description, screenshots, privacy policy) and review.
+
+### Rejected
+
+- **Temporary add-on** (`about:debugging` → "Load Temporary Add-on"): removed
+  every time Firefox closes.
+- **Unsigned add-on with `xpinstall.signatures.required = false`**: release
+  Firefox ignores that setting (only Developer Edition, Nightly, ESR and
+  unbranded builds honour it), and turning off signature checks is exactly the
+  kind of weakened security this setup avoids.
+- **Firefox ESR + enterprise policies** (forcing an add-on in via
+  `policies.json`): needs admin rights, a different Firefox, and policy
+  management on the user's PC — far more than one file, and harder to
+  undo.
+- **A local helper program or local server** (to fetch pages or serve the
+  dashboard): a background process to install, start and keep alive on
+  someone else's PC — the extension needs none.

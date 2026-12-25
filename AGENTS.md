@@ -183,6 +183,11 @@ Two rules that keep the dev page working, both easy to break by accident:
   bridge off `globalThis`, exactly as `platform/ext/webext.ts` does for `chrome.*`.
   Those packages are still real dependencies (Capacitor and Gradle consume them
   from `node_modules`); don't remove them for looking unused.
+- **The extension page is the browser's new-tab (and Firefox home) page**, opened
+  constantly. Nothing on the startup path may wait on, or add, network requests
+  beyond the refresh protocol: paint from storage first, fetch on demand (as the
+  lists are, when Settings opens). `scripts/dev/verify-firefox.mjs` checks that a
+  new tab with a fresh cache makes zero requests.
 - **Never call `window.open` or render `target="_blank"` in app code.** In the
   Android WebView that navigates the app away and destroys its state. Leaving the
   app goes through the `Opener` seam (`platform/open/Opener.ts`), like every other

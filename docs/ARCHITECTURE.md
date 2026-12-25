@@ -36,6 +36,7 @@ src/                        TypeScript only — compiled to native ES modules
   platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
+      HostAccess.ts         The revocable "all websites" grant: check / request / onChange
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
@@ -61,7 +62,7 @@ src/                        TypeScript only — compiled to native ES modules
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
       keys.ts               Storage keys + revisions shared across layers
   ext/                      Extension background entry (bundled separately)
-    background.ts           SW/event page: opens the dashboard tab (alarms later)
+    background.ts           SW/event page: toolbar button + first-install tab (alarms later)
   auth/
     Pkce.ts                 PKCE verifier/challenge
     AuthFlow.ts             OAuth redirect seam: web redirect / launchWebAuthFlow / Custom Tab
@@ -103,6 +104,8 @@ src/                        TypeScript only — compiled to native ES modules
     WallFooter.ts           End of the wall: Show more / Load older / all caught up
     UpdatePill.ts           The one "N new stories ↑" / "stories updated" prompt
     StatusBar.ts            Header status: updated-ago, refresh button, offline, errors + actions
+    HostAccessBanner.ts     Extension: "allow access to websites again" notice + button
+    dom.ts                  el(): build small DOM pieces without innerHTML
     statusText.ts           Error kind → message + action; "Updated X minutes ago"
     DiscoverPanel.ts        Discover UI
   domain/                   Plain data types (no behaviour)
@@ -125,17 +128,26 @@ src/                        TypeScript only — compiled to native ES modules
 scripts/
   build-standalone.mjs      Bundle to one portable file:// HTML
   build-extension.mjs       Bundle to an MV3 extension per browser (make extension)
+  sign-firefox.mjs          Mozilla unlisted signing: build, lint, source zip, repro check, submit (make ext-sign)
+  gen-icons.mjs             Render public/icons/icon-*.png from icon.svg (run after editing the SVG)
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
-  dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks
+  dev/                      CDP helpers: shot/extshot screenshots, verify-wall browser checks;
+                            marionette.mjs + verify-firefox.mjs: the same for a real Firefox
+
+tools/web-ext/              Mozilla's web-ext, pinned with its own lockfile (lint/sign only)
+release/firefox-versions.json  Every version sent to Mozilla (each number is accepted once)
+public/icons/               App icon: icon.svg (source) + generated PNG sizes
 
 public/ext/                 Extension shell + manifests (copied/merged by the build)
   dashboard.html            Extension page shell (external bundle, CSP-safe)
-  manifest.base.json        Shared MV3 manifest; per-browser overrides merged on top
+  manifest.base.json        Shared MV3 manifest (icons, new-tab override, permissions);
+                            per-browser overrides deep-merged on top
   manifest.chrome.json      Chrome: service_worker background
-  manifest.firefox.json     Firefox: scripts background + gecko id
+  manifest.firefox.json     Firefox: scripts background, gecko id + min version, data
+                            collection declaration, toolbar placement, home page
 
 public/vendor/              Checked-in browser ESM for the no-bundler dev page
   tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
@@ -295,6 +307,8 @@ ES modules and the page imports them directly.
 make extension          # dist-ext/chrome/ and dist-ext/firefox/ (esbuild bundles)
 make ext-chrome         # just Chrome; make ext-firefox for Firefox; MINIFY=1 for smaller
 make ext-zip            # per-browser zips for the Chrome Web Store / AMO
+make ext-lint           # Mozilla's add-on linter on dist-ext/firefox
+make ext-sign           # Mozilla-signed .xpi -> dist-ext/signed/ (docs/INSTALL-FIREFOX.md)
 ```
 
 The same `src/` builds the extension: `scripts/build-extension.mjs` esbuild-bundles
@@ -303,4 +317,10 @@ The same `src/` builds the extension: `scripts/build-extension.mjs` esbuild-bund
 runtime `Bootstrap` feature-detects the extension (`platform/ext/webext.ts`) and
 selects `ExtensionBackend` + `ExtensionAuthFlow`. Load `dist-ext/chrome/` unpacked
 at `chrome://extensions` (or `dist-ext/firefox/manifest.json` via
-`about:debugging`). Icons are still TODO before store submission.
+`about:debugging`). The manifest is the base deep-merged with the browser's
+override, its version taken from `package.json`; the Firefox build is never
+minified (Mozilla's reviewers rebuild and diff it). The page doubles as the
+new-tab page (and Firefox home page), so its startup must stay free of network
+work beyond the refresh protocol. `platform/ext/HostAccess.ts` is the one
+extension-only capability the UI uses (the website-access banner); `Bootstrap`
+hands the other targets `null`.
