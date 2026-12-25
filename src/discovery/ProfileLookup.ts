@@ -1,7 +1,9 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
+import type { NetResponse } from "../platform/net/NetBackend.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { getConfig } from "../config/Config.js";
 import { mapProfile, type FediProfile, type RawFullAccount } from "../mastodon/accounts.js";
+import { fetchRemote, remoteJson } from "./remoteJson.js";
 import { acctDomain, acctKey, acctUser, qualifyAcct } from "../mastodon/acct.js";
 import { TtlMap } from "./TtlCache.js";
 import { createLogger } from "../util/log.js";
@@ -9,7 +11,7 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("profiles");
 
 /** CACHE revision of the profile map (`Record<acctKey, {at, value: FediProfile | null}>`). */
-const PROFILES_REV = 1;
+const PROFILES_REV = 2;
 const PROFILES_KEY = "discover:profiles";
 
 /** Statuses that settle "this account can't be looked up here" (remembered, negative TTL). */
@@ -25,7 +27,8 @@ const DEFINITE_MISS = new Set([401, 403, 404, 410]);
  *
  * When the address's domain isn't the server (an account `@news@example.com`
  * hosted on `social.example.com`), WebFinger on the domain names the real
- * server, and the lookup is retried there. Servers that refuse anonymous API
+ * server, and the lookup is retried there (not when the domain didn't answer at
+ * all: it wouldn't answer WebFinger either). Servers that refuse anonymous API
  * access (GoToSocial, Mastodon in secure mode) answer 401 — the account is then
  * "unknown", still followable. Results are cached
  * (`discovery.profiles.cacheTtlMs`; definite misses for `negativeCacheTtlMs`;
@@ -83,16 +86,26 @@ export class ProfileLookup {
   private async ask(
     host: string,
     user: string,
-  ): Promise<{ kind: "found"; profile: FediProfile; host: string } | { kind: "miss" } | { kind: "error" }> {
+  ): Promise<
+    { kind: "found"; profile: FediProfile; host: string } | { kind: "miss" | "error" | "unreachable" }
+  > {
+    const { timeoutMs, maxBytes } = getConfig().discovery.profiles;
+    let res: NetResponse;
     try {
-      const res = await this.net.scrape({
+      res = await fetchRemote(this.net, {
         url: `https://${host}/api/v1/accounts/lookup?${new URLSearchParams({ acct: user }).toString()}`,
         responseType: "json",
-        timeoutMs: getConfig().discovery.profiles.timeoutMs,
+        timeoutMs,
+        maxBytes,
         headers: { Accept: "application/json" },
       });
+    } catch (err) {
+      log.debug("server unreachable", { host, user, err: String(err) });
+      return { kind: "unreachable" };
+    }
+    try {
       if (res.ok) {
-        const raw = await res.json<RawFullAccount>();
+        const raw = await remoteJson<RawFullAccount>(res);
         if (raw && typeof raw.id !== "undefined" && typeof raw.acct === "string") {
           return { kind: "found", profile: mapProfile(raw), host };
         }
@@ -108,19 +121,22 @@ export class ProfileLookup {
   /** WebFinger: the host and username of the actor behind `acct`, if the domain says. */
   private async webfingerServer(acct: string): Promise<{ host: string; user: string } | null> {
     try {
-      const res = await this.net.scrape({
+      const { timeoutMs, maxBytes } = getConfig().discovery.profiles;
+      const res = await fetchRemote(this.net, {
         url: `https://${acctDomain(acct)}/.well-known/webfinger?${new URLSearchParams({ resource: `acct:${acct}` }).toString()}`,
         responseType: "json",
-        timeoutMs: getConfig().discovery.profiles.timeoutMs,
+        timeoutMs,
+        maxBytes,
         headers: { Accept: "application/jrd+json, application/json" },
       });
       if (!res.ok) return null;
-      const jrd = await res.json<{ links?: { rel?: string; type?: string; href?: string }[] }>();
+      const jrd = await remoteJson<{ links?: { rel?: string; type?: string; href?: string }[] }>(res);
       const self = jrd.links?.find((l) => l.rel === "self" && (l.type ?? "").includes("activity+json"));
       if (!self?.href) return null;
       const url = new URL(self.href);
-      const user = /\/(?:users|u|@)\/?([^/]+)\/?$/.exec(url.pathname)?.[1] ?? acctUser(acct);
-      return { host: url.hostname.toLowerCase(), user: decodeURIComponent(user) };
+      // `/users/<name>` names the user; newer Mastodon's `/ap/users/<number>` doesn't.
+      const user = /^\/(?:users|u)\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+      return { host: url.hostname.toLowerCase(), user: user ? decodeURIComponent(user) : acctUser(acct) };
     } catch {
       return null;
     }

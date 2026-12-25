@@ -13,7 +13,7 @@ import { DiscoverPanel, type DiscoverRow, type FollowState } from "../ui/Discove
 import { AppError, HttpError, RateLimitedError, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, getLocale, format, plural, formatClock } from "../lang/Strings.js";
-import { domainOf, textFromHtml } from "../util/url.js";
+import { textFromHtml } from "../util/url.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("discover-ui");
@@ -80,8 +80,9 @@ export class DiscoverController {
     if (this.panel) return this.panel;
     const { platform } = this.opts;
     this.profiles = new ProfileLookup(platform.net, platform.storage);
+    const wikidata = new WikidataClient(platform.net, platform.storage);
     this.discovery = new SourceDiscovery(
-      [new WikidataClient(platform.net, platform.storage), new DirectoryProvider(platform.net, platform.storage)],
+      [wikidata, new DirectoryProvider(platform.net, platform.storage, (hosts) => wikidata.accountKinds(hosts))],
       this.profiles,
     );
     this.panel = new DiscoverPanel(document.body, {
@@ -208,7 +209,7 @@ export class DiscoverController {
       lastPostAt: profile?.lastStatusAt ?? null,
       activity: outlet.activity,
       movedTo: outlet.movedTo,
-      verifiedDomain: outlet.verified && outlet.website ? domainOf(outlet.website) : null,
+      verifiedDomain: outlet.confirmation?.domain ?? null,
       category: outlet.category,
       countries: outlet.countries,
       sitelinks: outlet.sitelinks,
@@ -236,6 +237,8 @@ export class DiscoverController {
       language: this.language,
       countries: [],
       category: null,
+      kind: "outlet",
+      satire: false,
       website: null,
       logo: null,
       sitelinks: 0,
@@ -244,7 +247,8 @@ export class DiscoverController {
       profile,
       activity: activityOf(profile, Date.now()),
       movedTo: profile?.movedTo ?? null,
-      verified: false,
+      confirmation: null,
+      suspiciouslyNew: false,
     };
     this.outlets.set(acctKey(acct), outlet);
     panel.upsert(this.toRow(outlet, true));

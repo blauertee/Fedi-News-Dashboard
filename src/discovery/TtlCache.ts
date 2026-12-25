@@ -28,6 +28,11 @@ export class TtlCache<T> {
     return stamped.value;
   }
 
+  /** The value however old it is, or null — for when asking again failed. */
+  async getStale(): Promise<T | null> {
+    return (await this.storage.get<Stamped<T>>("CACHE", this.key, this.revision))?.value ?? null;
+  }
+
   async set(value: T): Promise<void> {
     await this.storage.set("CACHE", this.key, { at: this.now(), value } satisfies Stamped<T>, this.revision);
   }
@@ -64,6 +69,12 @@ export class TtlMap<T> {
 
   async set(id: string, value: T | null): Promise<void> {
     (await this.load())[id] = { at: this.now(), value };
+    this.dirty = true;
+  }
+
+  /** Forget one entry (it turned out to be wrong). */
+  async remove(id: string): Promise<void> {
+    delete (await this.load())[id];
     this.dirty = true;
   }
 
