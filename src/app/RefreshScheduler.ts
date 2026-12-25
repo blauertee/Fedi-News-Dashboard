@@ -1,5 +1,7 @@
 import type { LockRunner } from "../platform/sync/LockRunner.js";
 import { REFRESH_LOCK } from "./RefreshProtocol.js";
+import { withDeadline } from "../platform/sync/Deadline.js";
+import { retryAtOf } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -21,6 +23,21 @@ export const documentVisibility: VisibilitySource = {
   },
 };
 
+/** A refresh run. `signal` aborts once the run is abandoned (see `withDeadline`). */
+export type RefreshTask = (signal: AbortSignal) => Promise<void>;
+
+/**
+ * `ran` — refreshed; `skipped` — another context refreshed meanwhile; `busy`
+ * — another context (or this tab) holds the lock right now; `failed` — the
+ * task threw or overran `refresh.scheduler.taskTimeoutMs`.
+ */
+export type RefreshOutcome = "ran" | "skipped" | "busy" | "failed";
+
+/** Progress the UI (header status) follows. */
+export type SchedulerEvent =
+  | { type: "started" }
+  | { type: "finished"; outcome: RefreshOutcome; error?: unknown };
+
 export interface SchedulerDeps {
   /** Cross-tab lock; the refresh runs only while holding `REFRESH_LOCK`. */
   locks: LockRunner;
@@ -32,6 +49,8 @@ export interface SchedulerDeps {
   lastRefreshAt: () => Promise<number | null>;
   visibility?: VisibilitySource;
   now?: () => number;
+  /** Told when a run starts (inside the lock) and how every attempt ended. */
+  onEvent?: (event: SchedulerEvent) => void;
 }
 
 /**
@@ -55,7 +74,13 @@ export interface SchedulerDeps {
  *    right after another finished doesn't repeat its refresh.
  *  - After a failure the scheduler backs off for the same `retryMs` (visibility
  *    changes included), so an offline machine isn't hammered on every tab
- *    switch.
+ *    switch — or until the server's rate-limit window reopens, if that's later.
+ *  - Every run is bounded by `refresh.scheduler.taskTimeoutMs`: a hung run is
+ *    abandoned (its `signal` aborts so it can't commit anything) and the lock is
+ *    released, so one stuck tab can't block every other tab's refresh.
+ *  - `refreshNow()` is the manual "refresh" button: it waits for the lock, but
+ *    if another context refreshed while it waited it adopts that instead of
+ *    fetching again.
  *
  * Interval ≤ 0 disables periodic refresh (`runNow` still works).
  */
@@ -64,7 +89,7 @@ export class RefreshScheduler {
   private unsubscribe: (() => void) | null = null;
   private running = false;
   private intervalMs = 0;
-  private task: (() => Promise<void>) | null = null;
+  private task: RefreshTask | null = null;
   private retryAfter = 0;
   private generation = 0;
   private readonly visibility: VisibilitySource;
@@ -81,7 +106,7 @@ export class RefreshScheduler {
    * refresh (by any tab) is older than the interval refreshes at once, and one
    * opened within the interval waits for exactly the remainder.
    */
-  start(intervalMs: number, task: () => Promise<void>): Promise<void> {
+  start(intervalMs: number, task: RefreshTask): Promise<void> {
     this.stop();
     this.task = task;
     this.intervalMs = intervalMs;
@@ -123,27 +148,53 @@ export class RefreshScheduler {
       this.arm(wait, gen);
       return;
     }
-    const outcome = await this.run({ ifAvailable: true, force: false });
+    const { outcome, error } = await this.run({ ifAvailable: true, mode: "due" });
     if (gen !== this.generation) return;
+    await this.rearm(outcome, error, gen);
+  }
+
+  /**
+   * Run one refresh regardless of the interval (boot with refresh disabled) —
+   * still under the cross-tab lock, waiting for it if another context holds it.
+   */
+  async runNow(task?: RefreshTask): Promise<RefreshOutcome> {
+    if (task) this.task = task;
+    return (await this.run({ ifAvailable: false, mode: "force" })).outcome;
+  }
+
+  /**
+   * The manual refresh: wait for the lock, then refresh — unless another
+   * context completed a refresh while we waited (the shared timestamp moved),
+   * in which case that result is adopted (`skipped`) instead of fetching twice.
+   * Ignores the failure backoff (the user asked), then re-arms the timer.
+   */
+  async refreshNow(): Promise<RefreshOutcome> {
+    const gen = this.generation;
+    const before = await this.deps.lastRefreshAt();
+    const { outcome, error } = await this.run({ ifAvailable: false, mode: "unlessChanged", before });
+    if (gen === this.generation && this.intervalMs > 0) await this.rearm(outcome, error, gen);
+    return outcome;
+  }
+
+  /** Forget the failure backoff (e.g. the browser just came back online). */
+  resetBackoff(): void {
+    this.retryAfter = 0;
+  }
+
+  /** After an attempt: back off on failure/busy, else arm for the next due time. */
+  private async rearm(outcome: RefreshOutcome, error: unknown, gen: number): Promise<void> {
     if (outcome === "busy" || outcome === "failed") {
-      this.retryAfter = this.now() + getConfig().refresh.scheduler.retryMs;
+      // A rate limit says exactly when to come back; never sooner than retryMs.
+      const retryAt = retryAtOf(error) ?? 0;
+      this.retryAfter = Math.max(this.now() + getConfig().refresh.scheduler.retryMs, retryAt);
       this.arm(this.retryAfter - this.now(), gen);
     } else {
       // Normally the task wrote a fresh timestamp; if it didn't (nothing to
       // refresh), wait a full interval rather than spin.
       const next = await this.untilDue();
+      if (gen !== this.generation) return;
       this.arm(next > 0 ? next : this.intervalMs, gen);
     }
-  }
-
-  /**
-   * Run one refresh regardless of the interval (boot with refresh disabled, a
-   * manual trigger) — still under the cross-tab lock, waiting for it if
-   * another context holds it.
-   */
-  async runNow(task?: () => Promise<void>): Promise<void> {
-    if (task) this.task = task;
-    await this.run({ ifAvailable: false, force: true });
   }
 
   /** ms until a refresh is due (0 = due now), from the persisted timestamp. */
@@ -155,23 +206,36 @@ export class RefreshScheduler {
   }
 
   /**
-   * `ran` — refreshed; `skipped` — another context refreshed meanwhile; `busy`
-   * — another context holds the lock right now; `failed` — the task threw.
+   * One attempt under the lock. `mode`: `due` — only if the interval elapsed
+   * (re-checked inside the lock); `force` — always; `unlessChanged` — unless
+   * the shared timestamp moved away from `before` while waiting.
    */
   private async run(opts: {
     ifAvailable: boolean;
-    force: boolean;
-  }): Promise<"ran" | "skipped" | "busy" | "failed"> {
+    mode: "due" | "force" | "unlessChanged";
+    before?: number | null;
+  }): Promise<{ outcome: RefreshOutcome; error?: unknown }> {
     const task = this.task;
-    if (this.running || !task) return "busy";
+    // Not an attempt (this tab is already refreshing, its own events will
+    // report): no event, so a caller's "Updating…" stays up until that ends.
+    if (this.running || !task) return { outcome: "busy" };
     this.running = true;
+    const report = (outcome: RefreshOutcome, error?: unknown): { outcome: RefreshOutcome; error?: unknown } => {
+      this.deps.onEvent?.(error === undefined ? { type: "finished", outcome } : { type: "finished", outcome, error });
+      return error === undefined ? { outcome } : { outcome, error };
+    };
     try {
       const result = await this.deps.locks.run(
         REFRESH_LOCK,
         async () => {
           // Another context may have refreshed while we waited for the lock.
-          if (!opts.force && (await this.untilDue()) > 0) return false;
-          await task();
+          if (opts.mode === "due" && (await this.untilDue()) > 0) return false;
+          if (opts.mode === "unlessChanged" && (await this.deps.lastRefreshAt()) !== opts.before) {
+            return false;
+          }
+          this.deps.onEvent?.({ type: "started" });
+          // Bounded, so a hung run releases the lock (see withDeadline).
+          await withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, task);
           return true;
         },
         { ifAvailable: opts.ifAvailable },
@@ -179,16 +243,16 @@ export class RefreshScheduler {
       this.retryAfter = 0;
       if (!result.acquired) {
         log.info("another tab is refreshing; skipping this tick");
-        return "busy";
+        return report("busy");
       }
       if (!result.value) {
         log.info("refreshed meanwhile by another tab; skipping");
-        return "skipped";
+        return report("skipped");
       }
-      return "ran";
+      return report("ran");
     } catch (err) {
       log.warn("refresh failed; backing off", { err: String(err) });
-      return "failed";
+      return report("failed", err);
     } finally {
       this.running = false;
     }

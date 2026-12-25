@@ -1,6 +1,7 @@
 import type { NetBackend, NetRequest, NetResponse } from "./NetBackend.js";
 import { ConcurrencyPool } from "./ConcurrencyPool.js";
 import { RateLimitGate } from "./RateLimitGate.js";
+import { NetworkError, toAppError } from "./NetErrors.js";
 import type { StorageFacade } from "../storage/StorageFacade.js";
 import { ACCESS_TOKEN } from "../storage/keys.js";
 
@@ -12,6 +13,17 @@ export interface NetFacadeOptions {
   /** In-flight cap per scraped host, inside the global scrape cap. */
   scrapePerHost: number;
   userAgent: string;
+  /**
+   * Timeout for calls to the user's instance (`api` / `request`) that don't
+   * set their own. Without one a hung call would stall the refresh-lock holder
+   * — and with it every other tab's refresh.
+   */
+  apiTimeoutMs: number;
+  /**
+   * Extra slack past a request's timeout after which the facade gives up on a
+   * backend that doesn't honour it, freeing the pool slot.
+   */
+  deadlineGraceMs: number;
 }
 
 /**
@@ -27,6 +39,12 @@ export interface NetFacadeOptions {
  *    through the shared `RateLimitGate` (429 / `X-RateLimit-*`);
  *  - **scrape** (`scrape`) — arbitrary news sites, with an extra per-host cap so
  *    a burst of links to one outlet doesn't hammer it or hog the pool.
+ *
+ * Instance calls always carry a timeout (`apiTimeoutMs` unless the caller set
+ * one); every request with a timeout (scrapes set their own) also gets a hard
+ * deadline slightly past it, so a hung connection can neither pin a pool slot
+ * nor stall the refresh. Failures surface as typed `AppError`s
+ * (`NetErrors.ts`): no answer becomes `NetworkError` (`network` / `timeout`).
  */
 export class NetFacade {
   private readonly apiPool: ConcurrencyPool;
@@ -48,7 +66,8 @@ export class NetFacade {
 
   /** Unauthenticated request to the user's instance (OAuth app registration, token exchange). */
   request(req: NetRequest): Promise<NetResponse> {
-    return this.apiPool.run(() => this.backend.request(this.withDefaults(req)));
+    const timed = this.withTimeout(req);
+    return this.apiPool.run(() => this.send(this.withDefaults(timed)));
   }
 
   /**
@@ -63,9 +82,9 @@ export class NetFacade {
       // Checked when the slot is granted, not when queued: requests queued
       // behind a 429 fail fast instead of each spending a request.
       this.rateLimits.assertOpen(host);
-      const res = await this.backend.request(
+      const res = await this.send(
         this.withDefaults({
-          ...req,
+          ...this.withTimeout(req),
           headers: { ...req.headers, Authorization: `Bearer ${token ?? ""}` },
         }),
       );
@@ -86,10 +105,43 @@ export class NetFacade {
     // Host slot first, then a global slot: waiting on a busy host must not
     // hold a global slot other hosts could use.
     return entry.pool
-      .run(() => this.scrapePool.run(() => this.backend.request(this.withDefaults(req))))
+      .run(() => this.scrapePool.run(() => this.send(this.withDefaults(req))))
       .finally(() => {
         if (--entry.users === 0) this.hostPools.delete(host);
       });
+  }
+
+  /** Default an instance call's timeout to `apiTimeoutMs`. */
+  private withTimeout(req: NetRequest): NetRequest {
+    return req.timeoutMs === undefined ? { ...req, timeoutMs: this.options.apiTimeoutMs } : req;
+  }
+
+  /**
+   * Send through the backend, normalising failures to `AppError`s and racing a
+   * hard deadline (`timeoutMs + deadlineGraceMs`): a backend that ignores its
+   * timeout is abandoned, so the pool slot is released and the caller moves on.
+   */
+  private async send(req: NetRequest): Promise<NetResponse> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const deadline =
+      req.timeoutMs === undefined
+        ? null
+        : new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new NetworkError(`no answer from ${req.url} in time`, "timeout")),
+              req.timeoutMs! + this.options.deadlineGraceMs,
+            );
+          });
+    try {
+      const request = this.backend.request(req);
+      // An abandoned request may still fail later; that's expected, not unhandled.
+      if (deadline) request.catch(() => undefined);
+      return await (deadline ? Promise.race([request, deadline]) : request);
+    } catch (err) {
+      throw toAppError(err);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private withDefaults(req: NetRequest): NetRequest {

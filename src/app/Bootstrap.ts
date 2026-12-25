@@ -45,6 +45,8 @@ export function bootstrapPlatform(): Platform {
     scrapeConcurrency: netConfig.scrapeConcurrency,
     scrapePerHost: netConfig.scrapePerHost,
     userAgent: app.userAgent,
+    apiTimeoutMs: netConfig.apiTimeoutMs,
+    deadlineGraceMs: netConfig.deadlineGraceMs,
   });
   return {
     net,

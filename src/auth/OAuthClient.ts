@@ -2,6 +2,7 @@ import type { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { ACCESS_TOKEN } from "../platform/storage/keys.js";
 import { generatePkcePair } from "./Pkce.js";
+import { AppError, HttpError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -36,6 +37,11 @@ export interface Session {
  * The flow spans a full-page redirect, which wipes in-memory state, so the
  * pending instance + client creds + PKCE verifier are persisted to SECRET on
  * `beginLogin` and re-read on `completeLogin`.
+ *
+ * Failures are typed (`NetErrors.ts`): a non-2xx answer is an `HttpError`, an
+ * unreachable instance a `NetworkError`, and a flow that can't finish (lost
+ * pending state, no token in the answer) an `AppError` of kind `signIn` — so
+ * the UI can say something useful instead of showing raw HTTP text.
  */
 export class OAuthClient {
   constructor(
@@ -50,6 +56,11 @@ export class OAuthClient {
     const session = instance && token ? { instance, token } : null;
     log.silly("currentSession", { hasSession: session !== null, instance });
     return session;
+  }
+
+  /** The instance a started-but-unfinished login is for (to name it in errors). */
+  async pendingInstance(): Promise<string | null> {
+    return this.storage.get<string>("SECRET", "oauthInstance", OAUTH_INSTANCE_REV);
   }
 
   /**
@@ -75,11 +86,11 @@ export class OAuthClient {
    */
   async completeLogin(code: string, redirectUri: string): Promise<Session> {
     const instance = await this.storage.get<string>("SECRET", "oauthInstance", OAUTH_INSTANCE_REV);
-    if (!instance) throw new Error("no pending OAuth login (missing oauthInstance)");
+    if (!instance) throw new AppError("no pending OAuth login (missing oauthInstance)", "signIn");
     const creds = await this.loadCredentials(instance);
-    if (!creds) throw new Error(`no client credentials cached for ${instance}`);
+    if (!creds) throw new AppError(`no client credentials cached for ${instance}`, "signIn");
     const verifier = await this.storage.get<string>("SECRET", "pkceVerifier", PKCE_VERIFIER_REV);
-    if (!verifier) throw new Error("missing PKCE verifier");
+    if (!verifier) throw new AppError("missing PKCE verifier", "signIn");
 
     log.info("completeLogin: exchanging authorization code", { instance });
     const token = await this.exchangeCode(creds, code, redirectUri, verifier);
@@ -143,7 +154,7 @@ export class OAuthClient {
         website: getConfig().auth.appWebsite,
       }),
     });
-    if (!res.ok) throw new Error(`app registration failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`app registration failed: HTTP ${res.status}`, res.status);
     const body = await res.json<{ client_id: string; client_secret: string }>();
     const creds: InstanceCredentials = {
       instance,
@@ -196,9 +207,9 @@ export class OAuthClient {
         scope: getConfig().auth.scopes,
       }),
     });
-    if (!res.ok) throw new Error(`token exchange failed: HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(`token exchange failed: HTTP ${res.status}`, res.status);
     const body = await res.json<{ access_token?: string }>();
-    if (!body.access_token) throw new Error("token exchange returned no access_token");
+    if (!body.access_token) throw new AppError("token exchange returned no access_token", "signIn");
     log.debug("token exchange succeeded", { instance: creds.instance });
     return body.access_token;
   }

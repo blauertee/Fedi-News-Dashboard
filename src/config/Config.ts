@@ -48,10 +48,15 @@ export interface DiscoveryConfig extends DiscoveryKnobs {
 }
 
 export interface AppConfig {
-  /** app/Bootstrap.ts */
+  /** app/Bootstrap.ts + app/App.ts */
   app: {
     /** User-Agent sent on every outbound request. */
     userAgent: string;
+    /**
+     * Instance page the "Find news accounts to follow" empty-state action opens
+     * (App.ts): Mastodon's trending news links, with the accounts sharing them.
+     */
+    findAccountsPath: string;
   };
   /** auth/OAuthClient.ts */
   auth: {
@@ -78,6 +83,11 @@ export interface AppConfig {
     timelineSource: {
       /** Hard cap on backfill pages so an idle feed can't page forever. */
       maxPages: number;
+      /**
+       * Timeline pages one "Load older" click may fetch (`max_id` paging below
+       * the oldest status the wall has covered) — bounds each click's cost.
+       */
+      olderPagesPerClick: number;
     };
     /** pipeline/stages/ContentFilter.ts */
     contentFilter: {
@@ -155,6 +165,34 @@ export interface AppConfig {
       /** Step (in percent) of the first-paint threshold input. */
       firstPaintStepPercent: number;
     };
+    /** ui/Dashboard.ts + ui/WallFooter.ts — growing the wall, and applying updates. */
+    wall: {
+      /** Tiles one "Show more" (or one automatic reveal) adds from the reserve. */
+      showMoreBatch: number;
+      /** Reveal the next batch automatically when the end of the wall nears the viewport. */
+      autoReveal: boolean;
+      /** How close (px) the end of the wall must come to the viewport to auto-reveal. */
+      autoRevealMarginPx: number;
+      /**
+       * Automatic reveals stop once this many tiles are shown; past it the
+       * "Show more" button needs a click (no endless doom-scroll).
+       */
+      autoRevealLimit: number;
+      /** Scrolled less than this (px) from the top counts as "at the top". */
+      atTopPx: number;
+      /** No pointer/keyboard/scroll input for this long (ms) counts as idle. */
+      idleMs: number;
+      /**
+       * Apply new top stories in place (card flips) when the user is at the top
+       * and idle, or the tab is hidden and at the top — instead of the pill.
+       */
+      autoApplyWhenIdle: boolean;
+    };
+    /** ui/StatusBar.ts */
+    statusBar: {
+      /** How often (ms) "Updated X min ago" re-renders. */
+      tickMs: number;
+    };
   };
   /** util/log.ts (applied at module load, so only the in-code default is used) */
   logging: {
@@ -176,6 +214,11 @@ export interface AppConfig {
   cache: {
     /** Tiles whose source post is older than this are dropped from the wall. */
     maxItemAgeMs: number;
+    /**
+     * Tiles fetched by "Load older" are exempt from `maxItemAgeMs` for this long
+     * after they were loaded (they're old by definition), then age out as usual.
+     */
+    backfillKeepMs: number;
   };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
@@ -196,6 +239,13 @@ export interface AppConfig {
       /** Ceiling for that exponential backoff. */
       maxBackoffMs: number;
     };
+    /**
+     * Timeout for instance calls (API, OAuth) that don't set their own — a hung
+     * call would otherwise stall the refresh-lock holder and every other tab.
+     */
+    apiTimeoutMs: number;
+    /** Slack past a request's timeout before the facade abandons a backend that ignores it. */
+    deadlineGraceMs: number;
   };
   /** topics/CooccurrenceStore.ts */
   cooccurrence: {
@@ -217,6 +267,12 @@ export interface AppConfig {
        * tab holding the refresh lock (visibility changes don't cut it short).
        */
       retryMs: number;
+      /**
+       * Backstop for one refresh / "Load older" run while holding the refresh
+       * lock: past it the run is abandoned (it can no longer write the wall,
+       * cursor or timestamp) and the lock is released for other tabs.
+       */
+      taskTimeoutMs: number;
     };
     /** app/StatsUpdater.ts */
     statsUpdater: {
@@ -250,6 +306,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   app: {
     userAgent:
       "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)",
+    findAccountsPath: "/explore/links",
   },
   auth: {
     scopes: "read read:statuses read:accounts read:follows",
@@ -263,6 +320,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   pipeline: {
     timelineSource: {
       maxPages: 10,
+      olderPagesPerClick: 2,
     },
     contentFilter: {
       videoHosts: ["youtube.com", "youtu.be", "peertube", "vimeo.com"],
@@ -369,6 +427,18 @@ export const DEFAULT_CONFIG: AppConfig = {
     settingsDialog: {
       firstPaintStepPercent: 5,
     },
+    wall: {
+      showMoreBatch: 12,
+      autoReveal: true,
+      autoRevealMarginPx: 400,
+      autoRevealLimit: 68,
+      atTopPx: 120,
+      idleMs: 20_000,
+      autoApplyWhenIdle: true,
+    },
+    statusBar: {
+      tickMs: 30_000,
+    },
   },
   logging: {
     name: "fedi",
@@ -382,6 +452,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
+    backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
   },
   learning: {
     CLICK_STEP: 0.1,
@@ -398,6 +469,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       defaultBackoffMs: 60_000,
       maxBackoffMs: 15 * 60 * 1000,
     },
+    apiTimeoutMs: 15_000,
+    deadlineGraceMs: 2000,
   },
   cooccurrence: {
     maxTags: 4000,
@@ -408,6 +481,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   refresh: {
     scheduler: {
       retryMs: 2 * 60 * 1000,
+      taskTimeoutMs: 3 * 60 * 1000,
     },
     statsUpdater: {
       requestBudget: 40,

@@ -5,7 +5,8 @@ import type {
   MediaAttachment,
   PreviewCard,
 } from "../domain/models.js";
-import { HttpError } from "../platform/net/NetErrors.js";
+import { HttpError, RateLimitedError } from "../platform/net/NetErrors.js";
+import type { NetResponse } from "../platform/net/NetBackend.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -27,7 +28,9 @@ export interface MastodonList {
  * requests go through the authenticated `NetFacade.api()`, so the token is
  * touched in exactly one place (and rate limits are honoured in one place).
  * Non-2xx responses throw `HttpError` (with the status), so callers can tell a
- * deleted status (404) from a transient failure.
+ * deleted status (404) from a transient failure; a 429 throws `RateLimitedError`
+ * carrying when the shared gate reopens. No answer at all surfaces as the
+ * facade's `NetworkError` — every failure is a typed `AppError`.
  */
 export class MastodonApi {
   constructor(
@@ -41,7 +44,7 @@ export class MastodonApi {
       url: this.url("/api/v1/accounts/verify_credentials"),
       responseType: "json",
     });
-    if (!res.ok) throw new HttpError(`verify_credentials failed: HTTP ${res.status}`, res.status);
+    if (!res.ok) this.fail(res, "verify_credentials");
     return mapAccount(await res.json<RawAccount>());
   }
 
@@ -51,7 +54,7 @@ export class MastodonApi {
       url: this.url("/api/v1/lists"),
       responseType: "json",
     });
-    if (!res.ok) throw new HttpError(`lists failed: HTTP ${res.status}`, res.status);
+    if (!res.ok) this.fail(res, "lists");
     const raw = await res.json<RawList[]>();
     return raw.map((l) => ({ id: l.id, title: l.title }));
   }
@@ -79,7 +82,7 @@ export class MastodonApi {
       url: this.url(`${path}?${params.toString()}`),
       responseType: "json",
     });
-    if (!res.ok) throw new HttpError(`timeline failed: HTTP ${res.status}`, res.status);
+    if (!res.ok) this.fail(res, "timeline");
     const raw = await res.json<RawStatus[]>();
     log.info("timeline fetched", { count: raw.length });
     return raw.map(mapStatus);
@@ -91,7 +94,7 @@ export class MastodonApi {
       url: this.url(`/api/v1/statuses/${id}`),
       responseType: "json",
     });
-    if (!res.ok) throw new HttpError(`status fetch failed: HTTP ${res.status}`, res.status);
+    if (!res.ok) this.fail(res, "status");
     return mapStatus(await res.json<RawStatus>());
   }
 
@@ -117,6 +120,14 @@ export class MastodonApi {
   /** Resolve an account (webfinger / public account API) for follower counts. */
   async account(_acct: string): Promise<Account> {
     throw new Error("MastodonApi.account not implemented (Phase 1F)");
+  }
+
+  /** Throw the typed error for a non-2xx answer. */
+  private fail(res: NetResponse, what: string): never {
+    if (res.status === 429) {
+      throw new RateLimitedError(this.instance, this.net.rateLimits.blockedUntil(this.instance) || Date.now());
+    }
+    throw new HttpError(`${what} failed: HTTP ${res.status}`, res.status);
   }
 
   private url(path: string): string {
