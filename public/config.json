@@ -477,6 +477,7 @@
       "rareFactWeight": 4,
       "apartDiscount": 0.5,
       "linkSimilarity": 0.2,
+      "sameWordingShare": 0.6,
       "maxSize": 24,
       "titleWeight": 2,
       "teaserWeight": 1,
@@ -569,7 +570,8 @@
             "video", "bilder", "lesen", "zeigen", "frage", "fragen", "antwort", "grund", "gründe",
             "plan", "pläne", "idee", "ziel", "erfolg"
           ],
-          "endings": ["ern", "em", "en", "er", "es", "e", "n", "s"]
+          "endings": ["ern", "em", "en", "er", "es", "e", "n", "s"],
+          "placePattern": "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Ii]m|[Bb]ei|[Aa]us|[Nn]ahe|[Nn]ach|[Aa]uf)\\s+(?:de[rmn]\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)"
         },
         "en": {
           "stopwords": [
@@ -634,7 +636,8 @@
             "risk", "fear", "hope", "concern", "critics", "critical", "right", "rights", "group",
             "members", "service", "services", "open", "close", "start", "end", "left", "behind"
           ],
-          "endings": ["ing", "ed", "es", "s", "e", "y", "ies"]
+          "endings": ["ing", "ed", "es", "s", "e", "y", "ies"],
+          "placePattern": "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Aa]t|[Oo]n|[Nn]ear|[Ff]rom)\\s+(?:the\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)"
         }
       },
       "formatPatterns": [
@@ -648,14 +651,17 @@
         "\\blage am (?:morgen|mittag|abend)\\b|\\bam (?:morgen|abend):|was (?:heute |jetzt )?wichtig (?:ist|wird|war)|nachrichtenüberblick|(?:morning|evening) briefing|^ki-update\\b",
         "\\bbilder (?:des tages|des jahres|der woche)\\b|\\bin pictures\\b|\\bphotos of (?:the|20\\d\\d)\\b",
         "^(?:das )?wetter\\b|wettervorhersage|wetteraussichten|weather forecast",
-        "jahresrückblick|year in review|^best of\\b"
+        "jahresrückblick|year in review|^best of\\b",
+        "\\bdax (?:schließt|startet|eröffnet|beendet|legt|gibt|verliert|gewinnt|fällt|steigt|kaum|im|mit|vor|nach)\\b|\\bwall street (?:opens|closes|ends)\\b"
       ],
       "turnPatterns": [
         "überstimm|\\bkipp|gekippt|aufgehoben|\\bhebt .* auf\\b|widerruf|overrid|overrul|overturn|\\brevers|\\blift(?:s|ed)\\b",
         "abgesagt|zurückgezogen|\\bzieht .* zurück\\b|stopp(?:t|en)\\b|scheiter|abgelehnt|\\blehnt .* ab\\b|\\bcancel|scrapp|withdr[ae]w|\\bcalls? off\\b|\\breject",
         "\\bverlänger|\\bextend",
-        "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b"
+        "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b",
+        "\\bbeendet\\b|\\bbefreit\\b|\\büberwältigt|\\bgefasst\\b|\\btot aufgefunden\\b|\\bfindet leiche|\\bfreed\\b|\\bfound (?:dead|safe)\\b|\\bcaptured\\b"
       ],
+      "kickerPattern": "^.{2,50}?(?::|\\s[-–|])\\s",
       "boilerplatePatterns": [
         "hier finden sie informationen zu dem thema[^.]*\\.",
         "\\blesen sie (?:jetzt|mehr|hier)\\b",

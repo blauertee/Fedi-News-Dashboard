@@ -32,6 +32,8 @@ export type Mismatch =
   | "window"
   /** One reports a turn of events (undone, called off, still ahead) the other knows nothing of. */
   | "turn"
+  /** Told alike, but about another place, team or product (`elsewhere`). */
+  | "elsewhere"
   | "title"
   | "rare"
   | "score"
@@ -129,6 +131,16 @@ interface Doc {
   /** Per token, normalised to length 1. */
   weights: number[];
   title: Set<number>;
+  /**
+   * The title's words (shortened) that say what it is about: those written with
+   * a capital — names, and German nouns. Of a kicker ("Handball: …") only what
+   * the teaser takes up again, as it does with a place ("Duisburg: …").
+   */
+  names: string[];
+  /** Those that name a place ("in Hamburg", "bei Kassel"; `placePattern`). */
+  places: string[];
+  /** Everything it says, folded, a space around every word. */
+  text: string;
   rare: Set<number>;
   /** Per token: those right after it somewhere in the title or the teaser. */
   followers: Map<number, number[]>;
@@ -218,12 +230,15 @@ function stem(word: string, endings: readonly string[], cfg: StoryClustererKnobs
   return word.slice(0, Math.min(cfg.prefixLength, word.length - (ending?.length ?? 0)));
 }
 
+const CAPITALISED = /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*/gu;
+
 /** Starts with a digit: "115", "2027", "27x". */
 const isNumber = (word: string): boolean => word.charCodeAt(0) < 58;
 
 /** The configured word lists, folded, and the patterns, each as one expression for lower-case text. */
 interface Lexicon {
-  languages: { id: string; stopwords: Set<string>; common: Set<string>; endings: string[] }[];
+  languages: { id: string; stopwords: Set<string>; common: Set<string>; endings: string[]; place: RegExp }[];
+  kicker: RegExp;
   format: RegExp | null;
   turns: RegExp[];
   boilerplate: RegExp | null;
@@ -246,8 +261,10 @@ function lexiconOf(cfg: StoryClustererKnobs): Lexicon {
         endings,
         stopwords: new Set(words(l.stopwords.join(" "))),
         common: new Set(words(l.commonWords.join(" ")).map((w) => stem(w, endings, cfg))),
+        place: new RegExp(l.placePattern, "gu"),
       };
     }),
+    kicker: new RegExp(cfg.kickerPattern, "u"),
     format: anyOf(cfg.formatPatterns, "u"),
     turns: cfg.turnPatterns.map((p) => new RegExp(p, "u")),
     boilerplate: anyOf(cfg.boilerplatePatterns, "gu"),
@@ -299,6 +316,9 @@ interface Parsed {
   format: boolean;
   turns: Doc["turns"];
   title: number[];
+  names: number[];
+  named: number[];
+  text: string;
   teaser: number[];
   /** Per token: what its places in the item count for. */
   places: Map<number, number>;
@@ -346,6 +366,13 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     const language = languageOf(texts, lexicon, cfg);
     const title = tokensOf(texts[0], language);
     const teaser = tokensOf(cut === below ? texts[1] : wordsOf(cut), language);
+    const capital = (text: string): number[] => tokensOf(wordsOf(text.match(CAPITALISED)?.join(" ") ?? ""), language);
+    const kicker = lexicon.kicker.exec(item.title)?.[0] ?? "";
+    const names = [...capital(kicker).filter((t) => teaser.includes(t)), ...capital(item.title.slice(kicker.length))];
+    const named =
+      language === null
+        ? []
+        : [...item.title.matchAll(languages[language]!.place)].flatMap((m) => tokensOf(wordsOf(m[1] ?? ""), language));
     // How often a word is repeated says nothing in a text this short; where it stands does.
     const places = new Map<number, number>();
     const add = (tokens: readonly number[], weight: number): void => {
@@ -357,7 +384,8 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     const format = lexicon.format?.test(headline) ?? false;
     const inTitle = turnsIn(headline, lexicon);
     const turns = { title: inTitle, anywhere: inTitle | turnsIn(below, lexicon) };
-    return { item, language, title, teaser, places, format, turns };
+    const text = ` ${[...texts[0], ...texts[1], ...wordsOf(item.tags.join(" "))].map((w) => w.text).join(" ")} `;
+    return { item, language, title, names, named, text, teaser, places, format, turns };
   });
 
   // Counted per language: "die" in an English headline is a different word.
@@ -370,7 +398,8 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     for (const t of places.keys()) count.having[t]! += 1;
   }
 
-  const docs = parsed.map(({ item, language, title, teaser, places, format, turns }): Doc => {
+  const docs = parsed.map(({ item, language, title, names, named, text, teaser, places, format, turns }): Doc => {
+    const written = (tokens: readonly number[]): string[] => tokens.map((t) => vocabulary[t]!);
     const doc: Doc = {
       item,
       outlet: item.outletDomain.toLowerCase(),
@@ -381,6 +410,9 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
       tokens: [],
       weights: [],
       title: new Set(title),
+      names: written(names),
+      places: written(named),
+      text,
       rare: new Set(),
       followers: new Map(),
     };
@@ -399,11 +431,11 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     }
     const length = Math.sqrt(squares) || 1;
     doc.weights = doc.weights.map((w) => w / length);
-    for (const text of [title, teaser]) {
-      for (let i = 1; i < text.length; i++) {
-        const after = doc.followers.get(text[i - 1]!);
-        if (after) after.push(text[i]!);
-        else doc.followers.set(text[i - 1]!, [text[i]!]);
+    for (const run of [title, teaser]) {
+      for (let i = 1; i < run.length; i++) {
+        const after = doc.followers.get(run[i - 1]!);
+        if (after) after.push(run[i]!);
+        else doc.followers.set(run[i - 1]!, [run[i]!]);
       }
     }
     return doc;
@@ -454,14 +486,16 @@ function limitsFor(a: Doc, b: Doc, cfg: StoryClustererKnobs): { threshold: numbe
 /**
  * A pair is one story if all of this holds, cheapest first:
  *
- * - same known language, no recurring format, published close together, and not
- *   one before and one after a turn of events (`turned`);
+ * - same known language, no recurring format, published close together, not one
+ *   before and one after a turn of events (`turned`), and not the same kind of
+ *   event in two places (`elsewhere`);
  * - enough shared rare facts, and enough facts in both titles (`facts`: a name is
  *   one fact, however many words it has, and never enough by itself);
  * - `score` reaches the threshold.
  *
- * Near-copies (`certainThreshold`) are judged by their similarity alone: a long
- * identical headline is a single run of words.
+ * For near-copies (`certainThreshold`) headlines in mostly the same words, or one
+ * containing the other, will do instead of several facts: an identical headline
+ * is a single run of words. Alike teasers under different headlines won't.
  */
 function compare(a: Doc, b: Doc, cfg: StoryClustererKnobs): { mismatch: Mismatch | null; score: number } {
   const { threshold, windowMs } = limitsFor(a, b, cfg);
@@ -476,11 +510,14 @@ function compare(a: Doc, b: Doc, cfg: StoryClustererKnobs): { mismatch: Mismatch
   const alike = cosine(a, b);
   // What follows only ever lowers the score.
   if (alike < threshold) return no("score", alike);
+  if (elsewhere(a, b, cfg)) return no("elsewhere", alike);
   const rare = facts(both(a.rare, b.rare), a, b, cfg);
   if (rare < cfg.minSharedRare) return no("rare", alike);
-  if (alike >= cfg.certainThreshold) return { mismatch: null, score: alike };
-  const score = scoreOf(a, b, alike, rare, apart, cfg);
-  if (facts(inTitles, a, b, cfg) < cfg.minSharedTitle) return no("title", score);
+  const certain = alike >= cfg.certainThreshold;
+  const score = certain ? alike : scoreOf(a, b, alike, rare, apart, cfg);
+  const copied =
+    certain && (sameWording(a, b) >= cfg.sameWordingShare || inTitles.length === Math.min(a.title.size, b.title.size));
+  if (!copied && facts(inTitles, a, b, cfg) < cfg.minSharedTitle) return no("title", score);
   return score < threshold ? no("score", score) : { mismatch: null, score };
 }
 
@@ -491,6 +528,39 @@ function compare(a: Doc, b: Doc, cfg: StoryClustererKnobs): { mismatch: Mismatch
  */
 function turned(a: Doc, b: Doc): boolean {
   return (a.turns.title & ~b.turns.anywhere) !== 0 || (b.turns.title & ~a.turns.anywhere) !== 0;
+}
+
+/**
+ * "Black ice in Hamburg: many accidents" and "Black ice in Munich: many
+ * accidents" are worded alike because such news always is. The more alike two
+ * items are, the less their similarity says then; what tells them apart is that
+ * each headline names something the other article doesn't mention at all:
+ *
+ * - each names a place ("in …", "near …") the other never does;
+ * - or the headlines are mostly the same words, and each has a name or a noun of
+ *   its own ("Kiel beats Flensburg" / "Magdeburg beats Flensburg"). Verbs don't
+ *   count, being easily put another way, nor do numbers: a death toll rises.
+ */
+function elsewhere(a: Doc, b: Doc, cfg: StoryClustererKnobs): boolean {
+  /** Whether something `from` names is new to `d`. */
+  const newTo = (d: Doc, from: Doc, names: readonly string[]): boolean =>
+    names.some((w) => !d.text.includes(` ${w}`) && !inCompound(d, from, w));
+  if (newTo(b, a, a.places) && newTo(a, b, b.places)) return true;
+  return sameWording(a, b) >= cfg.sameWordingShare && newTo(b, a, a.names) && newTo(a, b, b.names);
+}
+
+/** Share of the longer headline's words that the other one has too. */
+function sameWording(a: Doc, b: Doc): number {
+  return both(a.title, b.title).length / Math.max(a.title.size, b.title.size);
+}
+
+/**
+ * Whether `d` has the word inside a longer one ("Brille" in "Kamerabrille") —
+ * one that isn't in `from` as well: "Springen" is no news in "Skispringen", which
+ * both are about.
+ */
+function inCompound(d: Doc, from: Doc, word: string): boolean {
+  return d.text.includes(word) && d.text.split(" ").some((w) => w.includes(word) && !from.text.includes(` ${w} `));
 }
 
 /**
@@ -616,7 +686,7 @@ function group(
     const b = docs[j]!;
     const { threshold, windowMs } = limitsFor(a, b, cfg);
     const enough = a.outlet === b.outlet ? threshold : cfg.linkSimilarity;
-    return Math.abs(a.at - b.at) <= windowMs && !turned(a, b) && cosine(a, b) >= enough;
+    return Math.abs(a.at - b.at) <= windowMs && !turned(a, b) && !elsewhere(a, b, cfg) && cosine(a, b) >= enough;
   };
   // `docs` is in address order, so the indices break ties the same way every time.
   const best = [...pairs].sort((a, b) => b.score - a.score || a.i - b.i || a.j - b.j);
