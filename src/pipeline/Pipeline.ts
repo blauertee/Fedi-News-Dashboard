@@ -1,4 +1,4 @@
-import type { NewsItem, MastodonStatus, SharerStats } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachment } from "../domain/models.js";
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
@@ -10,6 +10,7 @@ import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import { domainOf, textFromHtml, truncate } from "../util/url.js";
+import { resolveVideo } from "./VideoResolver.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug } from "../util/debug.js";
@@ -63,6 +64,14 @@ export interface RunOptions {
   recheck?: MastodonStatus[];
 }
 
+/** One candidate between gathering and enrichment, with what the video resolver needs. */
+interface Candidate {
+  item: NewsItem;
+  hashtags: string[];
+  card: PreviewCard | null;
+  attachments: MediaAttachment[];
+}
+
 /**
  * Wires the stages into the LOGIN -> filter -> enrich -> tag -> rank -> render
  * flow. Orchestration only — each stage owns its own logic.
@@ -81,10 +90,10 @@ export class Pipeline {
   async *run(opts: RunOptions = {}): AsyncGenerator<PipelineEvent> {
     const { dedup, filter } = this.stages;
     const emitted = new Set<string>();
-    const candidates: { item: NewsItem; hashtags: string[] }[] = [];
+    const candidates: Candidate[] = [];
     const sharersByUrl = new Map<string, Record<string, SharerStats>>();
     const now = Date.now();
-    const maxDesc = getConfig().ui.tile.descriptionMaxChars;
+    const { descriptionMaxChars: maxDesc, titleMaxChars } = getConfig().ui.tile;
     // Outlets the user blocked never enter the pipeline — not surfaced, not
     // enriched, and never folded into the per-outlet baseline.
     const blocked = await this.stages.blockedOutlets.getBlocked();
@@ -125,6 +134,12 @@ export class Pipeline {
 
       const card = status.card;
       const hashtags = status.hashtags;
+      const attachments = status.mediaAttachments;
+      const video = resolveVideo({ pageUrl: url, card, attachments, outlet: domainOf(url) });
+      if (video) debug.sample("video", { url, stage: "card", video });
+      // A post without a card (a native video) is named by its own text.
+      const text = textFromHtml(status.content);
+      const ownTitle = !card?.title?.trim() && text ? truncate(text, titleMaxChars) : "";
       candidates.push({
         item: {
           canonicalUrl: url,
@@ -132,10 +147,13 @@ export class Pipeline {
           sharers: {},
           sourcePostCreatedAt: status.createdAt,
           kind,
-          title: card?.title?.trim() || domainOf(url),
-          // OG description (the card) wins; otherwise fall back to the post text.
-          description: card?.description?.trim() || truncate(textFromHtml(status.content), maxDesc),
-          imageUrl: card?.image ?? null,
+          title: card?.title?.trim() || ownTitle || domainOf(url),
+          // OG description (the card) wins; otherwise fall back to the post
+          // text — unless that text already is the whole title.
+          description:
+            card?.description?.trim() ||
+            (ownTitle && ownTitle.length >= text.length ? "" : truncate(text, maxDesc)),
+          imageUrl: card?.image ?? video?.poster ?? null,
           outletDomain: domainOf(url),
           // Hashtags give instant topics; page tags merge in after enrichment.
           tags: [...hashtags],
@@ -146,8 +164,11 @@ export class Pipeline {
           interestSignal: 0,
           gatingTopic: null,
           read: false,
+          ...(video ? { video } : {}),
         },
         hashtags,
+        card,
+        attachments,
       });
     }
 
@@ -186,7 +207,7 @@ export class Pipeline {
 
     yield { type: "total", count: candidates.length };
 
-    const tasks = candidates.map(({ item, hashtags }) => this.enrich(item, hashtags));
+    const tasks = candidates.map((c) => this.enrich(c));
     let kept = 0;
     let pruned = 0;
     for await (const item of asSettled(tasks)) {
@@ -217,8 +238,14 @@ export class Pipeline {
    * a link-card candidate the page doesn't confirm as an article (pruned).
    * A fetch failure keeps the item with its card-only data + hashtag topics
    * (we can't disprove it). Videos pass through (already confirmed cheaply).
+   * A native video (no link card) has no page of its own beyond the post on
+   * its server, so it isn't fetched at all.
    */
-  private async enrich(item: NewsItem, hashtags: string[]): Promise<NewsItem | null> {
+  private async enrich({ item, hashtags, card, attachments }: Candidate): Promise<NewsItem | null> {
+    if (!card && item.video?.kind === "file") {
+      debug.sample("item", item);
+      return item;
+    }
     let meta;
     try {
       meta = await this.stages.enricher.enrich(item.canonicalUrl);
@@ -241,15 +268,28 @@ export class Pipeline {
     const rawTags = [...new Set([...hashtags, ...meta.tags])];
     const topics = await this.stages.tagger.tag(rawTags);
 
+    // The page may know a better (or the only) playable source: its own mp4,
+    // og:video, twitter:player or JSON-LD embedUrl.
+    const video =
+      resolveVideo({
+        pageUrl: item.canonicalUrl,
+        card,
+        attachments,
+        page: meta.video ?? null,
+        outlet: item.outletDomain,
+      }) ?? item.video;
+    if (meta.video || video) debug.sample("video", { url: item.canonicalUrl, stage: "page", page: meta.video, video });
+
     const enriched: NewsItem = {
       ...item,
       kind: meta.contentKind ?? item.kind,
       title: meta.title?.trim() || item.title,
       description: meta.description?.trim() || item.description,
-      imageUrl: meta.imageUrl ?? item.imageUrl,
+      imageUrl: meta.imageUrl ?? item.imageUrl ?? video?.poster ?? null,
       tags: rawTags,
       topics,
     };
+    if (video) enriched.video = video;
     debug.sample("item", enriched);
     return enriched;
   }

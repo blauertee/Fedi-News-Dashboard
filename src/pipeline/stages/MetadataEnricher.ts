@@ -2,6 +2,7 @@ import type { NetFacade } from "../../platform/net/NetFacade.js";
 import type { ContentKind } from "../../domain/models.js";
 import { getConfig, type AppConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
+import { parseDuration, type PageVideo, type PageVideoRef } from "../VideoResolver.js";
 
 const log = createLogger("enrich");
 
@@ -60,6 +61,13 @@ export interface PageMetadata {
    * `news_keywords`/`keywords`. Turned into normalized topic ids downstream.
    */
   tags: string[];
+  /**
+   * The page's video, as it describes it for players and link previews:
+   * `og:video*`, `twitter:player*` and JSON-LD `VideoObject` (`embedUrl`,
+   * `contentUrl`, size, duration, thumbnail). Raw strings — `VideoResolver`
+   * decides what of it may play. Absent when the page names no video.
+   */
+  video?: PageVideo;
 }
 
 type LdNode = Record<string, unknown>;
@@ -99,7 +107,7 @@ export class MetadataEnricher {
     });
     if (!res.ok) throw new Error(`enrich fetch failed: HTTP ${res.status}`);
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-    const meta = parse(doc);
+    const meta = parsePage(doc);
     log.debug("enriched", { url, section: meta.section, tags: meta.tags.length });
     return meta;
   }
@@ -156,7 +164,8 @@ export function metadataProbe(): (soFar: string) => boolean {
   };
 }
 
-function parse(doc: Document): PageMetadata {
+/** Harvest a parsed page (exported for the browser checks of real page fixtures). */
+export function parsePage(doc: Document): PageMetadata {
   const E = enricherConfig();
   const out: PageMetadata = { tags: [], contentKind: null };
   const tags = new Set<string>();
@@ -192,8 +201,13 @@ function parse(doc: Document): PageMetadata {
 
   addAll(breadcrumbTrail(nodes, index, primary, out.title));
 
-  // --- Content kind: JSON-LD, else og:type; Fediverse posts don't count. ---
-  out.contentKind = poolKind(nodes) ?? ogKind(doc);
+  // --- Content kind. A page that calls itself a video (`og:type video.*`) is
+  //     a video; otherwise JSON-LD decides — an article node beats a
+  //     VideoObject, so a news story with an embedded clip stays an article
+  //     (it may still offer the clip, via `video` below) — else `og:type`.
+  //     Fediverse posts don't count. ---
+  const og = ogKind(doc);
+  out.contentKind = og === "video" ? "video" : (poolKind(nodes) ?? og);
   if (out.contentKind !== "video" && isFediverseObject(doc)) out.contentKind = null;
 
   // --- Open Graph / <meta>: fill singletons + add tags. ---
@@ -216,7 +230,99 @@ function parse(doc: Document): PageMetadata {
   addAll(commaSplit(metaName(doc, "keywords")));
 
   out.tags = [...tags];
+  const video = harvestVideo(doc, nodes);
+  if (video) out.video = video;
   return out;
+}
+
+/**
+ * Collect what the page says about its video, in the priority order
+ * `VideoResolver` expects: players from `og:video` (text/html),
+ * `twitter:player`, then JSON-LD `embedUrl`; files from `og:video` (video/*),
+ * then JSON-LD `contentUrl`. An `og:video` without a declared type goes into
+ * both lists — each is filtered by its own checks later.
+ */
+function harvestVideo(doc: Document, nodes: LdNode[]): PageVideo | undefined {
+  const E = enricherConfig();
+  const embeds: PageVideoRef[] = [];
+  const files: PageVideoRef[] = [];
+  let width = 0;
+  let height = 0;
+  let durationSec = 0;
+  let thumbnail: string | undefined;
+  const size = (w: unknown, h: unknown): void => {
+    if (!width && !height && dimension(w) && dimension(h)) {
+      width = dimension(w);
+      height = dimension(h);
+    }
+  };
+
+  const ogType = metaAny(doc, "og:video:type")?.toLowerCase();
+  const ogW = metaAny(doc, "og:video:width");
+  const ogH = metaAny(doc, "og:video:height");
+  const ogUrls = [
+    ...new Set(
+      ["og:video:secure_url", "og:video:url", "og:video"]
+        .map((k) => metaAny(doc, k))
+        .filter((u): u is string => !!u),
+    ),
+  ];
+  for (const url of ogUrls) {
+    const ref: PageVideoRef = { url, width: dimension(ogW), height: dimension(ogH) };
+    if (ogType) ref.type = ogType;
+    if (!ogType || !ogType.startsWith("video/")) embeds.push(ref);
+    if (!ogType || ogType.startsWith("video/")) files.push(ref);
+  }
+  if (ogUrls.length) size(ogW, ogH);
+
+  const player = metaAny(doc, "twitter:player");
+  if (player) {
+    const tw = metaAny(doc, "twitter:player:width");
+    const th = metaAny(doc, "twitter:player:height");
+    embeds.push({ url: player, width: dimension(tw), height: dimension(th) });
+    size(tw, th);
+  }
+
+  for (const node of nodes.filter((n) => hasType(n, E.videoTypes))) {
+    const w = quantity(node["width"]);
+    const h = quantity(node["height"]);
+    const embedUrl = asString(node["embedUrl"]);
+    const contentUrl = asString(node["contentUrl"]);
+    if (embedUrl) embeds.push({ url: embedUrl, width: w, height: h });
+    if (contentUrl) {
+      const ref: PageVideoRef = { url: contentUrl, width: w, height: h };
+      const format = asString(node["encodingFormat"]);
+      if (format) ref.type = format;
+      files.push(ref);
+    }
+    size(w, h);
+    durationSec ||= parseDuration(node["duration"]);
+    thumbnail ??= firstImage(node["thumbnailUrl"] ?? node["thumbnail"]);
+  }
+  durationSec ||= parseDuration(metaAny(doc, "video:duration") ?? metaAny(doc, "og:video:duration"));
+
+  if (embeds.length === 0 && files.length === 0) return undefined;
+  const video: PageVideo = { embeds, files, width, height, durationSec };
+  if (thumbnail) video.thumbnail = thumbnail;
+  return video;
+}
+
+/** A `<meta>` value by `property` or `name` (Twitter tags use either). */
+function metaAny(doc: Document, key: string): string | undefined {
+  return ogContent(doc, key) ?? metaName(doc, key);
+}
+
+/** A positive pixel size from a number or numeric string, else 0. */
+function dimension(v: unknown): number {
+  const n = typeof v === "string" ? Number(v.trim()) : v;
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+/** JSON-LD sizes come as numbers, strings ("1280", "1280 px") or QuantitativeValue objects. */
+function quantity(v: unknown): number {
+  if (v && typeof v === "object" && !Array.isArray(v)) return quantity((v as LdNode)["value"]);
+  if (typeof v === "string") return dimension(v.replace(/\s*px$/i, ""));
+  return dimension(v);
 }
 
 /** Parse every ld+json block, deep-collect all object nodes, index by @id. */

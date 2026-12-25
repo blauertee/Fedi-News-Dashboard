@@ -41,6 +41,52 @@ export interface ProgressiveConfig extends ProgressiveKnobs {
   REFRESH_INTERVAL_MIN_MS: number;
 }
 
+/**
+ * One entry of the embed allowlist (`pipeline.videoResolver.embedRules`). A URL
+ * — an oEmbed iframe `src`, an `og:video`/`twitter:player`/JSON-LD `embedUrl`,
+ * or the shared page URL itself — is accepted when its host is in `hosts` and
+ * its path + query match one of `patterns`; the player URL is then *rebuilt*
+ * from `embed`, never taken over as given.
+ */
+export interface EmbedRule {
+  /** Stable id, stored on items (`VideoInfo.rule`) and looked up again at play time. */
+  id: string;
+  /** Display name shown on the tile and in the player ("YouTube"). */
+  provider: string;
+  /**
+   * Exact host names (lower-case; no suffix matching, so look-alikes such as
+   * `youtube-nocookie.com.evil.tld` never pass). `["*"]` accepts any host, and
+   * only together with `requires`.
+   */
+  hosts: string[];
+  /**
+   * Only for items the card identified as this platform (the oEmbed provider
+   * name is in `videoResolver.peertubeProviderNames`). Required with `hosts: ["*"]`.
+   */
+  requires?: "peertube";
+  /** RegExp sources matched against `pathname + search`; capture groups fill `{1}`, `{2}`… */
+  patterns: string[];
+  /** The player URL to build: `{host}` is the matched host, `{1}`… the captures. Must be https. */
+  embed: string;
+  /** Query parameters copied over from the matched URL when present (e.g. Vimeo's `h` for unlisted videos). */
+  keepParams: string[];
+  /** Added to the player URL — autoplay, since the user already pressed play; PeerTube without P2P. */
+  addParams: Record<string, string>;
+  /**
+   * A declarativeNetRequest `urlFilter` for player requests that must carry the
+   * app's Referer (`extension.embedReferer`) — YouTube refuses to play
+   * ("Error 153") without one, and an extension page sends none. `""` = not needed.
+   */
+  refererFilter: string;
+  /**
+   * The player only lets web pages frame it: its CSP `frame-ancestors *`
+   * covers http(s) parents, not a `chrome-extension://` page, so Chromium
+   * refuses it inside the extension (Firefox doesn't hold its `moz-extension://`
+   * page to it). Such players open on the site in the Chrome-family extension.
+   */
+  webParentsOnly?: boolean;
+}
+
 /** Discovery knobs plus the endpoints the discovery stages talk to. */
 export interface DiscoveryConfig extends DiscoveryKnobs {
   /** Public Wikidata SPARQL endpoint (WikidataClient). */
@@ -67,6 +113,13 @@ export interface AppConfig {
      * to ask for them again. Must match `public/ext/manifest.base.json`.
      */
     hostOrigins: string[];
+    /**
+     * platform/video/EmbedSupport.ts — the Referer the extension sets (through a
+     * declarativeNetRequest session rule, only on the dashboard tab, only while
+     * the player is open) on requests matching an embed rule's `refererFilter`.
+     * An https URL identifying the app, as YouTube asks of embedding apps.
+     */
+    embedReferer: string;
   };
   /** auth/OAuthClient.ts */
   auth: {
@@ -101,8 +154,27 @@ export interface AppConfig {
     };
     /** pipeline/stages/ContentFilter.ts */
     contentFilter: {
-      /** Hostname fragments treated as video hosts when no card is present. */
+      /**
+       * Video platforms by host name: a link to one of these hosts (or any of
+       * its subdomains — `m.youtube.com` matches `youtube.com`) is a video, even
+       * without a `video` card. Matched on the host, never as a substring.
+       */
       videoHosts: string[];
+    };
+    /** pipeline/VideoResolver.ts — what the wall's own player may load. */
+    videoResolver: {
+      /** The embed allowlist; anything not matching a rule opens on the site instead. */
+      embedRules: EmbedRule[];
+      /** oEmbed provider names that identify a PeerTube server (for `requires: "peertube"`). */
+      peertubeProviderNames: string[];
+      /** File extensions of progressive video files a `<video>` element plays (lower-case). */
+      fileExtensions: string[];
+      /** MIME types of progressive video files (`og:video:type`, JSON-LD `encodingFormat`). */
+      fileTypes: string[];
+      /** URLs longer than this are ignored (a sane bound on stored/parsed values). */
+      maxUrlLength: number;
+      /** oEmbed snippets longer than this aren't parsed at all (real ones are a few hundred bytes). */
+      maxEmbedHtmlLength: number;
     };
     /** pipeline/stages/MetadataEnricher.ts */
     metadataEnricher: {
@@ -160,6 +232,33 @@ export interface AppConfig {
       menuViewportMarginPx: number;
       /** Gap (px) between the caret and the "Not interested" menu. */
       menuOffsetPx: number;
+      /**
+       * Max length of a title made from the post text (pipeline/Pipeline.ts) —
+       * a native video carries no link card, so its post text names it.
+       */
+      titleMaxChars: number;
+    };
+    /** ui/VideoPlayerDialog.ts */
+    videoPlayer: {
+      /**
+       * No `load` from the player frame (or no playable data from a file) within
+       * this long: say the video can't be shown here and offer the site instead.
+       */
+      loadTimeoutMs: number;
+      /** The player iframe's `allow` (permissions policy). */
+      iframeAllow: string;
+      /** The player iframe's `sandbox` — as tight as the allowlisted players tolerate. */
+      iframeSandbox: string;
+      /**
+       * The player iframe's `referrerpolicy`. `strict-origin` hands over the page
+       * origin only (never a path), which is what YouTube needs on the dev page.
+       */
+      referrerPolicy: string;
+      /** Aspect ratio (width / height) when the video's size is unknown. */
+      defaultAspect: number;
+      /** Clamp for a reported aspect ratio (portrait phone videos ~0.56). */
+      minAspect: number;
+      maxAspect: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -197,6 +296,11 @@ export interface AppConfig {
        * and idle, or the tab is hidden and at the top — instead of the pill.
        */
       autoApplyWhenIdle: boolean;
+    };
+    /** ui/WallFilterControl.ts + app/WallFilterStore.ts — All / Articles / Videos. */
+    wallFilter: {
+      /** The filter a device starts with ("all", "articles" or "videos"). */
+      defaultFilter: string;
     };
     /** ui/StatusBar.ts */
     statusBar: {
@@ -332,6 +436,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   extension: {
     hostOrigins: ["<all_urls>"],
+    embedReferer: "https://github.com/blauertee/fedi-news-dashboard",
   },
   auth: {
     scopes: "read read:statuses read:accounts read:follows",
@@ -348,7 +453,23 @@ export const DEFAULT_CONFIG: AppConfig = {
       olderPagesPerClick: 2,
     },
     contentFilter: {
-      videoHosts: ["youtube.com", "youtu.be", "peertube", "vimeo.com"],
+      videoHosts: ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"],
+    },
+    videoResolver: {
+      embedRules: [
+        {"id": "youtube", "provider": "YouTube", "hosts": ["www.youtube.com", "youtube.com", "m.youtube.com", "www.youtube-nocookie.com", "youtube-nocookie.com"], "patterns": ["^/embed/([A-Za-z0-9_-]{11})(?:\\?.*)?$", "^/watch\\?(?:.*&)?v=([A-Za-z0-9_-]{11})(?:&.*)?$", "^/shorts/([A-Za-z0-9_-]{11})(?:\\?.*)?$", "^/live/([A-Za-z0-9_-]{11})(?:\\?.*)?$"], "embed": "https://www.youtube-nocookie.com/embed/{1}", "keepParams": ["start"], "addParams": {"autoplay": "1", "rel": "0"}, "refererFilter": "|https://www.youtube-nocookie.com/embed/"},
+        {"id": "youtu.be", "provider": "YouTube", "hosts": ["youtu.be"], "patterns": ["^/([A-Za-z0-9_-]{11})(?:\\?.*)?$"], "embed": "https://www.youtube-nocookie.com/embed/{1}", "keepParams": ["start"], "addParams": {"autoplay": "1", "rel": "0"}, "refererFilter": "|https://www.youtube-nocookie.com/embed/"},
+        {"id": "vimeo", "provider": "Vimeo", "hosts": ["player.vimeo.com", "vimeo.com", "www.vimeo.com"], "patterns": ["^/video/(\\d{1,12})(?:\\?.*)?$", "^/(\\d{1,12})(?:\\?.*)?$"], "embed": "https://player.vimeo.com/video/{1}", "keepParams": ["h"], "addParams": {"autoplay": "1", "dnt": "1"}, "refererFilter": ""},
+        {"id": "peertube", "provider": "PeerTube", "hosts": ["*"], "requires": "peertube", "patterns": ["^/videos/embed/([A-Za-z0-9-]{8,40})(?:\\?.*)?$", "^/w/([A-Za-z0-9-]{8,40})(?:\\?.*)?$", "^/videos/watch/([A-Za-z0-9-]{8,40})(?:\\?.*)?$"], "embed": "https://{host}/videos/embed/{1}", "keepParams": ["start"], "addParams": {"autoplay": "1", "p2p": "0"}, "refererFilter": ""},
+        {"id": "arte", "provider": "ARTE", "hosts": ["www.arte.tv"], "patterns": ["^/embeds/([a-z]{2})/(\\d{6}-\\d{3}-[A-Z])(?:\\?.*)?$", "^/([a-z]{2})/videos/(\\d{6}-\\d{3}-[A-Z])(?:/.*)?$"], "embed": "https://www.arte.tv/embeds/{1}/{2}", "keepParams": [], "addParams": {"autoplay": "true"}, "refererFilter": ""},
+        {"id": "tagesschau", "provider": "tagesschau", "hosts": ["www.tagesschau.de"], "patterns": ["^/((?:[a-z0-9-]+/)*video-\\d{1,10})~player\\.html$", "^/((?:[a-z0-9-]+/)*video-\\d{1,10})\\.html(?:\\?.*)?$"], "embed": "https://www.tagesschau.de/{1}~player.html", "keepParams": [], "addParams": {}, "refererFilter": ""},
+        {"id": "ardmediathek", "provider": "ARD Mediathek", "hosts": ["www.ardmediathek.de"], "patterns": ["^/embed/([A-Za-z0-9_-]{16,200})(?:\\?.*)?$", "^/video/(?:[^/?]+/)*([A-Za-z0-9_-]{16,200})/?(?:\\?.*)?$"], "embed": "https://www.ardmediathek.de/embed/{1}", "keepParams": [], "addParams": {}, "refererFilter": "", "webParentsOnly": true},
+      ],
+      peertubeProviderNames: ["PeerTube"],
+      fileExtensions: ["mp4", "m4v", "webm"],
+      fileTypes: ["video/mp4", "video/webm"],
+      maxUrlLength: 2048,
+      maxEmbedHtmlLength: 8192,
     },
     metadataEnricher: {
       fetchTimeoutMs: 8000,
@@ -443,6 +564,16 @@ export const DEFAULT_CONFIG: AppConfig = {
       interestBadgeThreshold: 0.05,
       menuViewportMarginPx: 8,
       menuOffsetPx: 4,
+      titleMaxChars: 120,
+    },
+    videoPlayer: {
+      loadTimeoutMs: 20_000,
+      iframeAllow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
+      iframeSandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+      referrerPolicy: "strict-origin",
+      defaultAspect: 16 / 9,
+      minAspect: 0.5,
+      maxAspect: 2.4,
     },
     interests: {
       neutral: 0,
@@ -460,6 +591,9 @@ export const DEFAULT_CONFIG: AppConfig = {
       atTopPx: 120,
       idleMs: 20_000,
       autoApplyWhenIdle: true,
+    },
+    wallFilter: {
+      defaultFilter: "all",
     },
     statusBar: {
       tickMs: 30_000,

@@ -1,5 +1,6 @@
 import type { ContentKind, MastodonStatus } from "../../domain/models.js";
 import { getConfig } from "../../config/Config.js";
+import { hostMatches } from "../../util/url.js";
 
 /**
  * Pipeline stage 3. Keeps only statuses that resolve to an article or a video,
@@ -15,21 +16,28 @@ export class ContentFilter {
     if (card?.type === "video") return "video";
     if (card?.type === "photo") return null;
 
-    // 2. A link/rich card means the post points to an article. Prefer it over
+    const videoHosts = getConfig().pipeline.contentFilter.videoHosts;
+
+    // 2. A link/rich card means the post points to an article — unless it
+    //    points to a video platform (Mastodon sometimes gets no oEmbed there,
+    //    e.g. Dailymotion, and leaves a plain link card). Prefer the card over
     //    any attached native video: posts that link to a story but also carry a
     //    video clip (e.g. taz) should surface as the article, not the clip.
-    //    The page @type confirmation in MetadataEnricher prunes non-articles.
-    if (card?.type === "link" || card?.type === "rich") return "article";
+    //    MetadataEnricher confirms the kind from the page (`og:type video.*`
+    //    makes it a video; a page that is neither is pruned).
+    if (card?.type === "link" || card?.type === "rich") {
+      return hostMatches(card.url, videoHosts) ? "video" : "article";
+    }
 
     // 3. Native Fediverse video (no article link card to prefer instead).
     if (status.mediaAttachments.some((m) => m.type === "video" || m.type === "gifv")) {
       return "video";
     }
 
-    // 4. Known video hosts (no card at all).
+    // 4. Known video hosts (no card at all) — by host name, never a substring
+    //    (a path or query containing "youtube.com" is not a video).
     const url = card?.url ?? status.url ?? "";
-    const videoHosts = getConfig().pipeline.contentFilter.videoHosts;
-    if (videoHosts.some((host) => url.includes(host))) return "video";
+    if (hostMatches(url, videoHosts)) return "video";
 
     return null;
   }

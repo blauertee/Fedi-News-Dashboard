@@ -4,7 +4,8 @@
     "findAccountsPath": "/explore/links"
   },
   "extension": {
-    "hostOrigins": ["<all_urls>"]
+    "hostOrigins": ["<all_urls>"],
+    "embedReferer": "https://github.com/blauertee/fedi-news-dashboard"
   },
   "auth": {
     "scopes": "read read:statuses read:accounts read:follows",
@@ -21,7 +22,126 @@
       "olderPagesPerClick": 2
     },
     "contentFilter": {
-      "videoHosts": ["youtube.com", "youtu.be", "peertube", "vimeo.com"]
+      "videoHosts": ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"]
+    },
+    "videoResolver": {
+      "embedRules": [
+        {
+          "id": "youtube",
+          "provider": "YouTube",
+          "hosts": [
+            "www.youtube.com",
+            "youtube.com",
+            "m.youtube.com",
+            "www.youtube-nocookie.com",
+            "youtube-nocookie.com"
+          ],
+          "patterns": [
+            "^/embed/([A-Za-z0-9_-]{11})(?:\\?.*)?$",
+            "^/watch\\?(?:.*&)?v=([A-Za-z0-9_-]{11})(?:&.*)?$",
+            "^/shorts/([A-Za-z0-9_-]{11})(?:\\?.*)?$",
+            "^/live/([A-Za-z0-9_-]{11})(?:\\?.*)?$"
+          ],
+          "embed": "https://www.youtube-nocookie.com/embed/{1}",
+          "keepParams": ["start"],
+          "addParams": {
+            "autoplay": "1",
+            "rel": "0"
+          },
+          "refererFilter": "|https://www.youtube-nocookie.com/embed/"
+        },
+        {
+          "id": "youtu.be",
+          "provider": "YouTube",
+          "hosts": ["youtu.be"],
+          "patterns": ["^/([A-Za-z0-9_-]{11})(?:\\?.*)?$"],
+          "embed": "https://www.youtube-nocookie.com/embed/{1}",
+          "keepParams": ["start"],
+          "addParams": {
+            "autoplay": "1",
+            "rel": "0"
+          },
+          "refererFilter": "|https://www.youtube-nocookie.com/embed/"
+        },
+        {
+          "id": "vimeo",
+          "provider": "Vimeo",
+          "hosts": ["player.vimeo.com", "vimeo.com", "www.vimeo.com"],
+          "patterns": ["^/video/(\\d{1,12})(?:\\?.*)?$", "^/(\\d{1,12})(?:\\?.*)?$"],
+          "embed": "https://player.vimeo.com/video/{1}",
+          "keepParams": ["h"],
+          "addParams": {
+            "autoplay": "1",
+            "dnt": "1"
+          },
+          "refererFilter": ""
+        },
+        {
+          "id": "peertube",
+          "provider": "PeerTube",
+          "hosts": ["*"],
+          "requires": "peertube",
+          "patterns": [
+            "^/videos/embed/([A-Za-z0-9-]{8,40})(?:\\?.*)?$",
+            "^/w/([A-Za-z0-9-]{8,40})(?:\\?.*)?$",
+            "^/videos/watch/([A-Za-z0-9-]{8,40})(?:\\?.*)?$"
+          ],
+          "embed": "https://{host}/videos/embed/{1}",
+          "keepParams": ["start"],
+          "addParams": {
+            "autoplay": "1",
+            "p2p": "0"
+          },
+          "refererFilter": ""
+        },
+        {
+          "id": "arte",
+          "provider": "ARTE",
+          "hosts": ["www.arte.tv"],
+          "patterns": [
+            "^/embeds/([a-z]{2})/(\\d{6}-\\d{3}-[A-Z])(?:\\?.*)?$",
+            "^/([a-z]{2})/videos/(\\d{6}-\\d{3}-[A-Z])(?:/.*)?$"
+          ],
+          "embed": "https://www.arte.tv/embeds/{1}/{2}",
+          "keepParams": [],
+          "addParams": {
+            "autoplay": "true"
+          },
+          "refererFilter": ""
+        },
+        {
+          "id": "tagesschau",
+          "provider": "tagesschau",
+          "hosts": ["www.tagesschau.de"],
+          "patterns": [
+            "^/((?:[a-z0-9-]+/)*video-\\d{1,10})~player\\.html$",
+            "^/((?:[a-z0-9-]+/)*video-\\d{1,10})\\.html(?:\\?.*)?$"
+          ],
+          "embed": "https://www.tagesschau.de/{1}~player.html",
+          "keepParams": [],
+          "addParams": {},
+          "refererFilter": ""
+        },
+        {
+          "id": "ardmediathek",
+          "provider": "ARD Mediathek",
+          "hosts": ["www.ardmediathek.de"],
+          "patterns": [
+            "^/embed/([A-Za-z0-9_-]{16,200})(?:\\?.*)?$",
+            "^/video/(?:[^/?]+/)*([A-Za-z0-9_-]{16,200})/?(?:\\?.*)?$"
+          ],
+          "embed": "https://www.ardmediathek.de/embed/{1}",
+          "keepParams": [],
+          "addParams": {},
+          "refererFilter": "",
+          "webParentsOnly": true
+        }
+      ],
+      "peertubeProviderNames": ["PeerTube"],
+      "fileExtensions": ["mp4", "m4v", "webm"],
+      "fileTypes": ["video/mp4", "video/webm"],
+      "maxUrlLength": 2048,
+      "maxEmbedHtmlLength": 8192
     },
     "metadataEnricher": {
       "fetchTimeoutMs": 8000,
@@ -113,7 +233,17 @@
       "maxVisible": 20,
       "interestBadgeThreshold": 0.05,
       "menuViewportMarginPx": 8,
-      "menuOffsetPx": 4
+      "menuOffsetPx": 4,
+      "titleMaxChars": 120
+    },
+    "videoPlayer": {
+      "loadTimeoutMs": 20000,
+      "iframeAllow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+      "iframeSandbox": "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+      "referrerPolicy": "strict-origin",
+      "defaultAspect": 1.7777777777777777,
+      "minAspect": 0.5,
+      "maxAspect": 2.4
     },
     "interests": {
       "neutral": 0,
@@ -131,6 +261,9 @@
       "atTopPx": 120,
       "idleMs": 20000,
       "autoApplyWhenIdle": true
+    },
+    "wallFilter": {
+      "defaultFilter": "all"
     },
     "statusBar": {
       "tickMs": 30000

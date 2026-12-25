@@ -156,11 +156,23 @@ interface RawCard {
   description: string;
   image: string | null;
   provider_name: string;
+  html?: string | null;
+  embed_url?: string | null;
+  width?: number | null;
+  height?: number | null;
 }
 
 interface RawMedia {
   type: string;
   url: string;
+  preview_url?: string | null;
+  remote_url?: string | null;
+  meta?: {
+    original?: { width?: number; height?: number; duration?: number } | null;
+    width?: number;
+    height?: number;
+    duration?: number;
+  } | null;
 }
 
 interface RawStatus {
@@ -196,11 +208,29 @@ function mapCard(c: RawCard): PreviewCard {
     description: c.description,
     image: c.image ?? null,
     providerName: c.provider_name ?? "",
+    html: c.html ?? "",
+    embedUrl: c.embed_url ?? "",
+    width: num(c.width),
+    height: num(c.height),
   };
 }
 
 function mapMedia(m: RawMedia): MediaAttachment {
-  return { type: m.type as MediaAttachment["type"], url: m.url };
+  const original = m.meta?.original ?? m.meta ?? {};
+  return {
+    type: m.type as MediaAttachment["type"],
+    url: m.url,
+    previewUrl: m.preview_url ?? null,
+    remoteUrl: m.remote_url ?? null,
+    width: num(original.width),
+    height: num(original.height),
+    durationSec: num(original.duration),
+  };
+}
+
+/** A finite, non-negative number from loosely typed JSON, else 0. */
+function num(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 }
 
 function mapStatus(s: RawStatus): MastodonStatus {

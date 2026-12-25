@@ -11,6 +11,17 @@ export interface PreviewCard {
   description: string;
   image: string | null;
   providerName: string;
+  /**
+   * The provider's oEmbed HTML (an `<iframe>` for `video` cards). Untrusted:
+   * never inserted anywhere — `VideoResolver` reads only the iframe's `src`
+   * and checks it against the embed allowlist.
+   */
+  html: string;
+  /** oEmbed `embed_url` (rarely set; some providers fill it instead of `html`). */
+  embedUrl: string;
+  /** oEmbed width/height of the embed (0 when unknown) — the video's aspect. */
+  width: number;
+  height: number;
 }
 
 /** Minimal slice of a Mastodon status used by the pipeline. */
@@ -36,7 +47,43 @@ export interface MastodonStatus {
 
 export interface MediaAttachment {
   type: "image" | "video" | "gifv" | "audio" | "unknown";
+  /** The file on the user's instance (Mastodon transcodes videos to mp4). */
   url: string;
+  /** A still frame (videos) / thumbnail, on the user's instance. */
+  previewUrl: string | null;
+  /** The original on the remote server, for media of federated posts. */
+  remoteUrl: string | null;
+  /** From `meta.original` (0 when unknown). */
+  width: number;
+  height: number;
+  /** Seconds, from `meta.original.duration` (0 when unknown). */
+  durationSec: number;
+}
+
+/**
+ * A video the wall can play in its own player (`ui/VideoPlayerDialog`).
+ * Produced by `pipeline/VideoResolver` from the post's card, its attachments
+ * and the page's metadata; every URL in it has passed the resolver's checks
+ * (https, allowlisted embed host or a progressive video file).
+ */
+export interface VideoInfo {
+  /** `iframe`: an allowlisted provider player. `file`: a plain mp4/webm for `<video>`. */
+  kind: "iframe" | "file";
+  /** The sanitized player or file URL — the only thing ever loaded from the video host. */
+  src: string;
+  /** A still to show before play (already known: card image / attachment preview). */
+  poster: string | null;
+  /** Intrinsic size when known (0 = unknown) — gives the player its aspect ratio. */
+  width: number;
+  height: number;
+  /** Length in seconds (0 = unknown). */
+  durationSec: number;
+  /** Display name of the host ("YouTube", "PeerTube", "tagesschau", or the outlet). */
+  provider: string;
+  /** The embed rule that accepted `src` (`pipeline.videoResolver.embedRules[].id`), or "file". */
+  rule: string;
+  /** A Mastodon `gifv`: muted, looping, no sound to offer. */
+  loop?: boolean;
 }
 
 export interface Account {
@@ -116,6 +163,13 @@ export interface NewsItem {
    *  argmin), so the tile can name and offer to reset it. Null when not gated. */
   gatingTopic: TopicId | null;
   read: boolean;
+  /**
+   * A video this item can play in the wall's own player. Video tiles carry one
+   * whenever the source is playable; an article whose page embeds a video may
+   * carry one too (it stays an article, with a "play video" button). Absent
+   * when there is nothing playable — the tile then opens the site as before.
+   */
+  video?: VideoInfo;
   /**
    * Set (epoch ms) on items fetched by "Load older": they extend the wall
    * downward — ordered after the live items — and are exempt from the age TTL

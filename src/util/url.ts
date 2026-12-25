@@ -29,6 +29,24 @@ export function domainOf(raw: string): string {
 }
 
 /**
+ * Whether `raw`'s host is one of `hosts` or a subdomain of one
+ * (`m.youtube.com` matches `youtube.com`; `notyoutube.com` and
+ * `youtube.com.evil.tld` don't). Never a substring match.
+ */
+export function hostMatches(raw: string, hosts: readonly string[]): boolean {
+  let host: string;
+  try {
+    host = new URL(raw).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return hosts.some((h) => {
+    const want = h.toLowerCase();
+    return host === want || host.endsWith(`.${want}`);
+  });
+}
+
+/**
  * The serialized `href` of `raw` if it is an absolute http(s) URL, else `null`.
  * Use before putting a URL from remote content into an attribute or CSS, so
  * `javascript:`/`data:` and unparseable values are dropped.
