@@ -62,6 +62,8 @@ export interface ProgressiveOptions {
   onOpenExternal: (url: string) => void;
   /** "Not interested" on the whole tile — the App devalues all its topics. */
   onNotInterested?: (item: NewsItem) => void;
+  /** The user sent a story away (either "Not interested") — the App remembers it. */
+  onDismissed?: (url: string) => void;
   /** "Not interested" in one specific topic from the tile's dropdown. */
   onNotInterestedTopic?: (item: NewsItem, topic: TopicId) => void;
   /** Reset a suppressing topic back to neutral (from the interest badge). */
@@ -106,9 +108,10 @@ export class Dashboard {
   private readonly footer: WallFooter;
   private readonly orderer = new ProgressiveOrderer();
   private readonly items: NewsItem[] = [];
-  /** URLs the user removed in this tab (dismissed, blocked outlet, pushed past
-   *  the hide gate) — never re-added by a refresh or another tab's results.
-   *  Expired tiles aren't listed: a merge prunes them again anyway. */
+  /** URLs that stay off this wall: dismissed (here, in another tab, on an
+   *  earlier visit — `setDismissed`) or pushed past the hide gate — never
+   *  re-added by a refresh or another tab's results. Expired tiles and blocked
+   *  outlets aren't listed: they are recognised as such again anyway. */
   private readonly removed = new Set<string>();
   /** URLs that arrived by refresh since the wall was last rebuilt — the
    *  candidates the update pill counts as "new stories". */
@@ -150,10 +153,12 @@ export class Dashboard {
       onOpenExternal: (url) => this.opts.onOpenExternal(url),
       onNotInterested: (item) => {
         this.opts.onNotInterested?.(item);
+        this.opts.onDismissed?.(item.canonicalUrl);
         this.removeByUrl(item.canonicalUrl);
       },
       onNotInterestedTopic: (item, topic) => {
         this.opts.onNotInterestedTopic?.(item, topic);
+        this.opts.onDismissed?.(item.canonicalUrl);
         this.removeByUrl(item.canonicalUrl);
       },
       onResetTopic: (item, topic) => {
@@ -190,9 +195,17 @@ export class Dashboard {
     return this.items;
   }
 
-  /** Canonical URLs currently on the wall (what a refresh treats as "known"). */
+  /** Canonical URLs a refresh needn't rebuild: on the wall, or removed from it. */
   knownUrls(): Set<string> {
-    return new Set(this.items.map((i) => i.canonicalUrl));
+    return new Set([...this.items.map((i) => i.canonicalUrl), ...this.removed]);
+  }
+
+  /** Stories dismissed elsewhere (another tab, an earlier visit): keep them off this wall. */
+  setDismissed(urls: Iterable<string>): void {
+    for (const url of urls) {
+      this.removed.add(url);
+      this.removeByUrl(url);
+    }
   }
 
   /** Canonical URLs currently rendered as tiles (refreshed first by the stats budget). */
@@ -292,12 +305,19 @@ export class Dashboard {
     }
   }
 
-  /** Warm start: paint the top-N cached tiles immediately; rest go to reserve. */
-  seed(items: NewsItem[]): void {
+  /**
+   * Warm start: paint the top-N cached tiles immediately; rest go to reserve.
+   * Joins whatever is already here (another tab's result may arrive while the
+   * cache is read). Doesn't report `onItemsChanged`: writing back what was just
+   * read could only overwrite a newer wall another tab has saved meanwhile.
+   */
+  seed(cached: NewsItem[]): void {
+    const known = this.knownUrls();
+    const items = cached.filter((i) => !known.has(i.canonicalUrl));
     const allowed = items.filter((i) => !this.excluded(i));
     this.countHidden(items, allowed);
-    const sorted = [...allowed].sort(byWallRank);
-    this.items.push(...sorted);
+    this.items.push(...allowed);
+    const sorted = [...this.items].sort(byWallRank);
     this.startReconcile();
     if (sorted.length === 0) {
       // Every cached story is blocked or hidden: say so instead of a blank page.
@@ -308,7 +328,6 @@ export class Dashboard {
     const shown = sorted.filter((i) => passesFilter(i, this.filter));
     if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
     else this.showEmptyState();
-    this.opts.onItemsChanged?.(this.items);
     this.refreshFooter();
     log.info("seeded from cache", {
       tiles: Math.min(sorted.length, this.visibleLimit),
@@ -319,6 +338,7 @@ export class Dashboard {
 
   /** Cold start: stream the pipeline with first-paint gating (no cache). */
   async load(events: AsyncIterable<PipelineEvent>): Promise<void> {
+    this.items.length = 0; // a retry starts over, whatever a failed load left behind
     this.wall.showLoading(0, 0);
     this.refreshFooter();
     let total = 0;
@@ -363,22 +383,23 @@ export class Dashboard {
       if (event.type !== "settled") continue; // no known URLs on a cold load
 
       settled++;
+      const item = event.item && !this.removed.has(event.item.canonicalUrl) ? event.item : null;
       if (!painted) {
-        if (event.item) kept.push(event.item);
+        if (item) kept.push(item);
         this.wall.showLoading(settled, total);
         if (settled >= Math.ceil(this.opts.fraction * total)) {
           clearTimeout(timer);
           log.info("first paint via threshold", { settled, total });
           paint();
         }
-      } else if (event.item) {
+      } else if (item) {
         // Post-first-paint arrivals join the reserve; only render if the visible
         // window still has room (it usually filled at first paint) and the item
         // isn't excluded (blocked outlet / hidden topic).
-        this.items.push(event.item);
-        if (this.excluded(event.item)) this.hiddenCount++;
-        else if (passesFilter(event.item, this.filter) && this.wall.slotCount < this.visibleLimit) {
-          this.wall.append(event.item);
+        this.items.push(item);
+        if (this.excluded(item)) this.hiddenCount++;
+        else if (passesFilter(item, this.filter) && this.wall.slotCount < this.visibleLimit) {
+          this.wall.append(item);
         }
       }
     }
@@ -489,6 +510,7 @@ export class Dashboard {
       if (this.wall.has(next.canonicalUrl)) this.wall.append(next);
       changed++;
     }
+    this.hiddenCount += nowHidden.length;
     for (const url of nowHidden) this.removeByUrl(url);
     if (changed > 0 || nowHidden.length > 0) {
       this.opts.onItemsChanged?.(this.items);
@@ -509,6 +531,8 @@ export class Dashboard {
     // Remove from the model first so backfill never re-selects an expired item.
     this.items.splice(0, this.items.length, ...this.items.filter((i) => !drop.has(i.canonicalUrl)));
     for (const url of visibleDropped) this.backfillSlot(url);
+    this.hiddenCount = this.blockedCount = 0; // if this empties the wall, it's for lack of news
+    this.explainIfEmpty();
     this.opts.onItemsChanged?.(this.items);
     this.refreshFooter();
     log.info("pruned expired tiles", { dropped: drop.size, total: this.items.length });
@@ -523,6 +547,7 @@ export class Dashboard {
     this.items.splice(idx, 1);
     this.removed.add(url);
     if (wasVisible) this.backfillSlot(url);
+    this.explainIfEmpty();
     this.opts.onItemsChanged?.(this.items);
     this.refreshFooter();
     log.info("tile dismissed", { url, visible: this.wall.size, total: this.items.length });
@@ -535,9 +560,11 @@ export class Dashboard {
     const visibleDropped = matches
       .filter((i) => this.wall.has(i.canonicalUrl))
       .map((i) => i.canonicalUrl);
-    for (const i of matches) this.removed.add(i.canonicalUrl);
     this.items.splice(0, this.items.length, ...this.items.filter((i) => i.outletDomain !== domain));
     for (const url of visibleDropped) this.backfillSlot(url);
+    this.hiddenCount += matches.length;
+    this.blockedCount += matches.length;
+    this.explainIfEmpty();
     this.opts.onItemsChanged?.(this.items);
     this.refreshFooter();
     log.info("outlet tiles removed", { domain, dropped: matches.length, total: this.items.length });
@@ -622,6 +649,13 @@ export class Dashboard {
     });
     this.footerShown = state;
     this.footer.render(state, this.older.note);
+  }
+
+  /** The last story (of the current filter) just left: an explanation instead of
+   *  a page of blank slots. */
+  private explainIfEmpty(): void {
+    if (this.wall.hasState() || !this.wall.isEmpty()) return;
+    if (this.items.every(this.offWall)) this.showEmptyState();
   }
 
   /** Replace the wall with the right empty state: everything hidden, or no news. */

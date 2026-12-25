@@ -108,6 +108,12 @@ export class CooccurrenceStore {
     return pairKey(a, b);
   }
 
+  /** The two topics of a snapshot's pair key (inverse of `pairKeyFor`). */
+  static pairOf(key: string): [TopicId, TopicId] {
+    const [a = "", b = ""] = key.split("\u0000");
+    return [a, b];
+  }
+
   private scheduleFlush(): void {
     if (this.timer) return;
     this.timer = setTimeout(() => {
@@ -169,8 +175,8 @@ function prune(data: CoData): void {
     for (const [t, c] of Object.entries(data.df)) if (keep.has(t)) df[t] = c;
     const co: Record<string, number> = {};
     for (const [k, c] of Object.entries(data.co)) {
-      const [a, b] = k.split("\u0000");
-      if (keep.has(a!) && keep.has(b!)) co[k] = c;
+      const [a, b] = CooccurrenceStore.pairOf(k);
+      if (keep.has(a) && keep.has(b)) co[k] = c;
     }
     log.info("pruned rare tags", { before: tagCount, after: keep.size });
     data.df = df;

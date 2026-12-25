@@ -7,6 +7,9 @@ import { createLogger } from "../util/log.js";
 
 const log = createLogger("scheduler");
 
+/** The longest delay `setTimeout` can take (2³¹−1 ms); a longer one fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /** Where the scheduler learns whether the page is in the background. */
 export interface VisibilitySource {
   hidden(): boolean;
@@ -88,6 +91,8 @@ export class RefreshScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
   private running = false;
+  /** The periodic loop is on (`start` with an interval, until `stop`). */
+  private active = false;
   private intervalMs = 0;
   private task: RefreshTask | null = null;
   private retryAfter = 0;
@@ -114,6 +119,7 @@ export class RefreshScheduler {
       log.info("refresh disabled (interval <= 0)");
       return Promise.resolve();
     }
+    this.active = true;
     this.unsubscribe = this.visibility.subscribe(() => {
       if (!this.visibility.hidden()) void this.check();
     });
@@ -123,6 +129,7 @@ export class RefreshScheduler {
 
   stop(): void {
     this.generation++;
+    this.active = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.unsubscribe?.();
@@ -149,8 +156,7 @@ export class RefreshScheduler {
       return;
     }
     const { outcome, error } = await this.run({ ifAvailable: true, mode: "due" });
-    if (gen !== this.generation) return;
-    await this.rearm(outcome, error, gen);
+    await this.rearm(outcome, error);
   }
 
   /**
@@ -169,10 +175,9 @@ export class RefreshScheduler {
    * Ignores the failure backoff (the user asked), then re-arms the timer.
    */
   async refreshNow(): Promise<RefreshOutcome> {
-    const gen = this.generation;
     const before = await this.deps.lastRefreshAt();
     const { outcome, error } = await this.run({ ifAvailable: false, mode: "unlessChanged", before });
-    if (gen === this.generation && this.intervalMs > 0) await this.rearm(outcome, error, gen);
+    await this.rearm(outcome, error);
     return outcome;
   }
 
@@ -181,8 +186,15 @@ export class RefreshScheduler {
     this.retryAfter = 0;
   }
 
-  /** After an attempt: back off on failure/busy, else arm for the next due time. */
-  private async rearm(outcome: RefreshOutcome, error: unknown, gen: number): Promise<void> {
+  /**
+   * After an attempt: back off on failure/busy, else arm for the next due time.
+   * Applies to the loop as it is *now*: if `start` ran again during the attempt
+   * (a changed interval), its own check found this tab busy and armed nothing,
+   * so it is up to this one to keep the loop alive.
+   */
+  private async rearm(outcome: RefreshOutcome, error: unknown): Promise<void> {
+    if (!this.active) return;
+    const gen = this.generation;
     if (outcome === "busy" || outcome === "failed") {
       // A rate limit says exactly when to come back; never sooner than retryMs.
       const retryAt = retryAtOf(error) ?? 0;
@@ -201,7 +213,9 @@ export class RefreshScheduler {
   private async untilDue(): Promise<number> {
     if (this.intervalMs <= 0) return Infinity;
     const last = await this.deps.lastRefreshAt();
-    if (last == null) return 0;
+    // A time in the future was written while the clock was wrong: it says
+    // nothing, and waiting for it could mean no refresh for a very long time.
+    if (last == null || last > this.now()) return 0;
     return Math.max(0, last + this.intervalMs - this.now());
   }
 
@@ -264,6 +278,6 @@ export class RefreshScheduler {
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.check();
-    }, Math.max(0, delayMs));
+    }, Math.min(Math.max(0, delayMs), MAX_TIMER_MS));
   }
 }

@@ -29,17 +29,17 @@
     "homeOption": "Allen, denen ich folge",
     "listOption": "Liste: {title}",
     "minCoverageLabel": "Wie weit zurück (Stunden)",
-    "minCoverageHint": "Es werden Nachrichten aus mindestens so vielen zurückliegenden Stunden gezeigt. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "minCoverageHint": "Die Seite zeigt mindestens alles, was in diesem Zeitraum geteilt wurde. Sie wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
     "advanced": "Erweitert",
     "firstPaintLabel": "Seite zeigen, sobald so viel geladen ist (%)",
-    "firstPaintTitle": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist, statt auf die langsamste zu warten.",
-    "firstPaintHint": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist, statt auf die langsamste Webseite zu warten.",
-    "reconcileLabel": "Neu sortieren alle (Sekunden)",
+    "firstPaintTitle": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist. So müssen Sie nicht auf die langsamste Webseite warten.",
+    "firstPaintHint": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist. So müssen Sie nicht auf die langsamste Webseite warten.",
+    "reconcileLabel": "Zeit zwischen zwei Sortierungen (Sekunden)",
     "reconcileTitle": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
     "reconcileHint": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
-    "refreshLabel": "Nach neuen Nachrichten sehen alle (Minuten)",
-    "refreshTitle": "Wie oft die App nach neuen Nachrichten sieht, solange sie geöffnet ist.",
-    "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Bei 0 ist das ausgeschaltet.",
+    "refreshLabel": "Zeit zwischen zwei Aktualisierungen (Minuten)",
+    "refreshTitle": "Wie oft die App nach neuen Nachrichten sucht, solange sie geöffnet ist.",
+    "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Mit 0 schalten Sie das automatische Aktualisieren aus.",
     "logout": "Abmelden",
     "done": "Fertig"
   },
@@ -51,7 +51,7 @@
     "done": "Fertig",
     "lineageRelative": "Teil von {parent}",
     "lineageTopLevel": "Hauptthema",
-    "lineageStandalone": "Eigenes Thema",
+    "lineageStandalone": "Eigenständiges Thema",
     "levelHide": "Ausblenden",
     "levelLess": "Weniger",
     "levelNeutral": "Normal",
@@ -61,8 +61,8 @@
     "unlock": "Freigeben: Die App darf dieses Thema wieder anpassen",
     "lockedNote": "Festgehalten: Die App ändert dieses Thema nicht von selbst.",
     "dfTitle": {
-      "one": "In {count} Nachricht gesehen",
-      "other": "In {count} Nachrichten gesehen"
+      "one": "Kommt in {count} Nachricht vor",
+      "other": "Kommt in {count} Nachrichten vor"
     },
     "heatTitle": "Interesse: {value}"
   },
@@ -74,7 +74,7 @@
     "interestReset": "Zurücksetzen",
     "interestResetTitle": "{topic} wieder normal zeigen",
     "notInterested": "Kein Interesse",
-    "moreOptions": "Weitere Möglichkeiten",
+    "moreOptions": "Weitere Optionen",
     "notInterestedMenuTitle": "Kein Interesse an:",
     "blockOutlet": "Alles von {domain} ausblenden",
     "playVideo": "Video abspielen",
@@ -95,7 +95,7 @@
     },
     "emptyLoadOlder": "Weiter zurückschauen",
     "emptySettings": "Zeitraum oder Liste ändern",
-    "emptyFollow": "Nachrichtenkonten zum Folgen finden",
+    "emptyFollow": "Passende Nachrichtenkonten finden",
     "emptyHiddenTitle": "Alles hier ist ausgeblendet",
     "emptyHidden": {
       "one": "Die einzige Nachricht betrifft ein Thema oder stammt von einer Webseite, die Sie ausgeblendet haben.",
@@ -129,7 +129,7 @@
   },
   "status": {
     "refresh": "Aktualisieren",
-    "refreshTitle": "Jetzt nach neuen Nachrichten sehen",
+    "refreshTitle": "Jetzt nach neuen Nachrichten suchen",
     "updating": "Wird aktualisiert …",
     "updatingProgress": "Wird aktualisiert … {done} von {total}",
     "updatedNever": "Noch nicht aktualisiert",
@@ -142,7 +142,7 @@
     "network": "{instance} ist nicht erreichbar. Bitte prüfen Sie Ihre Internetverbindung.",
     "timeout": "{instance} antwortet zu langsam.",
     "server": "{instance} hat gerade Probleme.",
-    "rateLimited": "Kurze Pause: {instance} hat um weniger Anfragen gebeten. Nächster Versuch um {time} Uhr.",
+    "rateLimited": "Kurze Pause: {instance} nimmt gerade keine weiteren Anfragen an. Nächster Versuch um {time} Uhr.",
     "notFound": "{instance} scheint kein Mastodon-Server zu sein. Stimmt die Adresse?",
     "rejected": "{instance} hat die Anfrage abgelehnt.",
     "unknown": "Etwas ist schiefgelaufen.",
@@ -155,7 +155,7 @@
       "one": "{count} neue Nachricht",
       "other": "{count} neue Nachrichten"
     },
-    "reordered": "Nachrichten aktualisiert: Neueste zeigen",
+    "reordered": "Nachrichten aktualisiert: neueste zeigen",
     "dismiss": "Schließen"
   },
   "wallFooter": {
@@ -167,7 +167,7 @@
   },
   "logout": {
     "title": "Abmelden?",
-    "body": "Um Ihre Nachrichten wieder zu sehen, melden Sie sich danach erneut bei {instance} an.",
+    "body": "Um Ihre Nachrichten wieder zu sehen, müssen Sie sich erneut bei {instance} anmelden.",
     "keep": "Meine Interessen, ausgeblendeten Webseiten und Einstellungen auf diesem Gerät behalten",
     "keepHint": "Entfernen Sie das Häkchen, wenn als Nächstes jemand anderes dieses Gerät benutzt.",
     "cancel": "Abbrechen",

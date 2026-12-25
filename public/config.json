@@ -11,7 +11,8 @@
     "scopes": "read read:statuses read:accounts read:follows",
     "appName": "Fedi News Dashboard",
     "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
-    "androidRedirectUri": "de.jakobheinrich.fedinews://oauth"
+    "androidRedirectUri": "de.jakobheinrich.fedinews://oauth",
+    "registrationReuseMs": 3600000
   },
   "mastodon": {
     "timelinePageLimit": 40
@@ -285,7 +286,9 @@
   },
   "cache": {
     "maxItemAgeMs": 86400000,
-    "backfillKeepMs": 86400000
+    "backfillKeepMs": 86400000,
+    "dismissedKeepMs": 1209600000,
+    "dismissedMax": 1000
   },
   "learning": {
     "CLICK_STEP": 0.1,

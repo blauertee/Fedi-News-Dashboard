@@ -39,6 +39,8 @@ export type WallMessage =
     }
   /** "Load older" results (already saved to the wall cache); receivers add them to their reserve. */
   | { type: "older"; items: NewsItem[] }
+  /** The user dismissed a story (already remembered in `DismissedStore`); receivers drop it too. */
+  | { type: "dismissed"; url: string }
   /**
    * The wall is being rebuilt (feed source or time span changed). Sent while
    * the sender holds `REFRESH_LOCK`, after clearing the cache: receivers reload

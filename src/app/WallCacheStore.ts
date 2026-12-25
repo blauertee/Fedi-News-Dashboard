@@ -16,7 +16,8 @@ const FETCH_TS_REVISION = 1;
 const CURSOR_KEY = "timelineCursor";
 const CURSOR_REVISION = 1;
 const OLDER_KEY = "olderCursor";
-const OLDER_REVISION = 1;
+/** Rev 2: optional `gap`. */
+const OLDER_REVISION = 2;
 
 /** The `since_id` cursor of the feed source the wall was last refreshed from. */
 export interface TimelineCursor {
@@ -35,6 +36,12 @@ export interface OlderCursor {
   source: string;
   maxId: string;
   exhausted: boolean;
+  /**
+   * A stretch a delta refresh skipped (more had been posted since the last
+   * refresh than one refresh fetches): below `maxId`, above `sinceId`. "Load
+   * older" fills it before continuing below the cursor's own `maxId`.
+   */
+  gap?: { maxId: string; sinceId: string };
 }
 
 /**

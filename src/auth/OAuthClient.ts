@@ -1,7 +1,8 @@
 import type { NetFacade } from "../platform/net/NetFacade.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { ACCESS_TOKEN } from "../platform/storage/keys.js";
-import { generatePkcePair } from "./Pkce.js";
+import type { AuthReturn } from "./AuthFlow.js";
+import { generatePkcePair, randomToken } from "./Pkce.js";
 import { AppError, HttpError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -12,13 +13,20 @@ const log = createLogger("oauth");
 // `accessToken` is shared with NetFacade via storage/keys.ts.
 const INSTANCE_REV = 1;
 const PKCE_VERIFIER_REV = 1;
+const OAUTH_STATE_REV = 1;
 const OAUTH_INSTANCE_REV = 1;
-const CREDENTIALS_REV = 1;
+/** Rev 2: what the registration was made for, and when. */
+const CREDENTIALS_REV = 2;
 
 export interface InstanceCredentials {
   instance: string;
   clientId: string;
   clientSecret: string;
+  /** The redirect URI and scopes registered — a sign-in with others needs a new one. */
+  redirectUri: string;
+  scopes: string;
+  /** Epoch ms. */
+  registeredAt: number;
 }
 
 export interface Session {
@@ -35,8 +43,10 @@ export interface Session {
  * assumed here.
  *
  * The flow spans a full-page redirect, which wipes in-memory state, so the
- * pending instance + client creds + PKCE verifier are persisted to SECRET on
- * `beginLogin` and re-read on `completeLogin`.
+ * pending instance + client creds + PKCE verifier + `state` are persisted to
+ * SECRET on `beginLogin` and re-read on `completeLogin`. The `state` must come
+ * back unchanged: it ties the answer to the login *this* app started (PKCE
+ * alone wouldn't — servers without it ignore the challenge).
  *
  * Failures are typed (`NetErrors.ts`): a non-2xx answer is an `HttpError`, an
  * unreachable instance a `NetworkError`, and a flow that can't finish (lost
@@ -64,39 +74,44 @@ export class OAuthClient {
   }
 
   /**
-   * Step 1: register the app on the instance (cached), generate a PKCE pair,
-   * stash the pending instance, and return the authorize URL to redirect to.
+   * Step 1: register the app on the instance, generate a PKCE pair and state,
+   * stash the pending login, and return the authorize URL to redirect to.
    */
   async beginLogin(instanceInput: string, redirectUri: string): Promise<string> {
     const instance = normalizeInstance(instanceInput);
     log.info("beginLogin", { instance, redirectUri });
     const creds = await this.registerApp(instance, redirectUri);
     const pkce = await generatePkcePair();
+    const state = randomToken();
     await this.storage.set("SECRET", "pkceVerifier", pkce.verifier, PKCE_VERIFIER_REV);
+    await this.storage.set("SECRET", "oauthState", state, OAUTH_STATE_REV);
     await this.storage.set("SECRET", "oauthInstance", instance, OAUTH_INSTANCE_REV);
-    const url = this.authorizeUrl(creds, redirectUri, pkce.challenge);
+    const url = this.authorizeUrl(creds, redirectUri, pkce.challenge, state);
     log.debug("authorize URL built", { url });
     return url;
   }
 
   /**
-   * Step 2 (after the redirect returns with `?code`): exchange the code for a
-   * token and persist the session. Reads the pending instance, cached creds,
-   * and PKCE verifier back from SECRET since the redirect wiped memory.
+   * Step 2 (after the redirect returns with `?code`): check the `state`,
+   * exchange the code for a token and persist the session. Reads the pending
+   * login back from SECRET since the redirect wiped memory.
    */
-  async completeLogin(code: string, redirectUri: string): Promise<Session> {
+  async completeLogin(answer: AuthReturn, redirectUri: string): Promise<Session> {
     const instance = await this.storage.get<string>("SECRET", "oauthInstance", OAUTH_INSTANCE_REV);
     if (!instance) throw new AppError("no pending OAuth login (missing oauthInstance)", "signIn");
     const creds = await this.loadCredentials(instance);
     if (!creds) throw new AppError(`no client credentials cached for ${instance}`, "signIn");
     const verifier = await this.storage.get<string>("SECRET", "pkceVerifier", PKCE_VERIFIER_REV);
     if (!verifier) throw new AppError("missing PKCE verifier", "signIn");
+    const state = await this.storage.get<string>("SECRET", "oauthState", OAUTH_STATE_REV);
+    if (!state || answer.state !== state) throw new AppError("OAuth state mismatch", "signIn");
 
     log.info("completeLogin: exchanging authorization code", { instance });
-    const token = await this.exchangeCode(creds, code, redirectUri, verifier);
+    const token = await this.exchangeCode(creds, answer.code, redirectUri, verifier);
     await this.storage.set("SECRET", ACCESS_TOKEN.key, token, ACCESS_TOKEN.rev);
     await this.storage.set("SECRET", "instance", instance, INSTANCE_REV);
     await this.storage.delete("SECRET", "pkceVerifier");
+    await this.storage.delete("SECRET", "oauthState");
     await this.storage.delete("SECRET", "oauthInstance");
     log.info("login complete", { instance });
     return { instance, token };
@@ -131,15 +146,29 @@ export class OAuthClient {
 
   // --- primitives ---
 
-  /** `POST /api/v1/apps`, cached per instance in tier SECRET. */
+  /**
+   * `POST /api/v1/apps`, or the registration a recent attempt made: servers
+   * allow only a few in a row, so trying again must not need another. An older
+   * one isn't trusted — it may be gone on the server or lack a scope added
+   * since, and then the authorize page only shows an error, every time. The
+   * credentials are stored for the exchange after the redirect and for revoking
+   * the token.
+   */
   private async registerApp(
     instance: string,
     redirectUri: string,
   ): Promise<InstanceCredentials> {
-    const cached = await this.loadCredentials(instance);
-    if (cached) {
-      log.debug("using cached client credentials", { instance });
-      return cached;
+    const { scopes, registrationReuseMs } = getConfig().auth;
+    const recent = await this.loadCredentials(instance);
+    const age = recent ? Date.now() - recent.registeredAt : Infinity;
+    if (
+      recent?.redirectUri === redirectUri &&
+      recent.scopes === scopes &&
+      age >= 0 &&
+      age < registrationReuseMs
+    ) {
+      log.debug("reusing a recent app registration", { instance });
+      return recent;
     }
     log.info("registering app on instance", { instance, redirectUri });
     const res = await this.net.request({
@@ -150,19 +179,28 @@ export class OAuthClient {
       body: JSON.stringify({
         client_name: getConfig().auth.appName,
         redirect_uris: redirectUri,
-        scopes: getConfig().auth.scopes,
+        scopes,
         website: getConfig().auth.appWebsite,
       }),
     });
     if (!res.ok) throw new HttpError(`app registration failed: HTTP ${res.status}`, res.status);
-    const body = await res.json<{ client_id: string; client_secret: string }>();
+    const body = await res
+      .json<{ client_id?: string; client_secret?: string } | null>()
+      .catch(() => null);
+    // Any website may answer 200 with a page of its own.
+    if (!body?.client_id || !body.client_secret) {
+      throw new AppError(`${instance} didn't answer like a Mastodon server`, "notFound");
+    }
     const creds: InstanceCredentials = {
       instance,
       clientId: body.client_id,
       clientSecret: body.client_secret,
+      redirectUri,
+      scopes,
+      registeredAt: Date.now(),
     };
     await this.storage.set("SECRET", credentialsKey(instance), creds, CREDENTIALS_REV);
-    log.debug("registered + cached client credentials", {
+    log.debug("registered client credentials", {
       instance,
       clientId: creds.clientId,
     });
@@ -173,6 +211,7 @@ export class OAuthClient {
     creds: InstanceCredentials,
     redirectUri: string,
     challenge: string,
+    state: string,
   ): string {
     const params = new URLSearchParams({
       response_type: "code",
@@ -181,6 +220,7 @@ export class OAuthClient {
       scope: getConfig().auth.scopes,
       code_challenge: challenge,
       code_challenge_method: "S256",
+      state,
     });
     return `https://${creds.instance}/oauth/authorize?${params.toString()}`;
   }
@@ -223,9 +263,25 @@ function credentialsKey(instance: string): string {
   return `client:${instance}`;
 }
 
-/** Strip scheme, trailing slashes, and case so `https://M.social/` -> `m.social`. */
-function normalizeInstance(raw: string): string {
-  return raw.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
+/**
+ * The server in whatever the user typed: a bare domain, a full address
+ * (`https://M.social/@me`), or their handle (`@me@m.social`). Throws (kind
+ * `notFound`) when there is no domain in it.
+ */
+export function normalizeInstance(raw: string): string {
+  const host = raw
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+    .replace(/[/?#].*$/, "")
+    .replace(/^.*@/, "")
+    .replace(/\.$/, "");
+  try {
+    const url = new URL(`https://${host}`);
+    if (url.hostname.includes(".") || url.hostname === "localhost") return url.host;
+  } catch {
+    // not a host name at all (spaces, …)
+  }
+  throw new AppError(`not a server address: ${raw}`, "notFound");
 }
 
 function form(fields: Record<string, string>): string {

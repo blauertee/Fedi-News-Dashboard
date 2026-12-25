@@ -87,6 +87,12 @@ export class Tile {
     const postLink = postHref
       ? `<a class="tile__post" href="${escapeHtml(postHref)}">${escapeHtml(s.viewPost)} &#8599;</a>`
       : "";
+    // The headline is a real link, so the story can be reached with the keyboard
+    // and opened in a background tab; a plain click still goes through the seam.
+    const storyHref = httpUrl(this.item.canonicalUrl);
+    const headline = storyHref
+      ? `<a class="tile__link" href="${escapeHtml(storyHref)}">${escapeHtml(title)}</a>`
+      : escapeHtml(title);
     const desc = description.trim()
       ? `<p class="tile__desc">${escapeHtml(description.trim())}</p>`
       : "";
@@ -100,7 +106,7 @@ export class Tile {
           <button type="button" class="tile__ni-caret" aria-label="${escapeHtml(s.moreOptions)}" title="${escapeHtml(s.moreOptions)}">&#9662;</button>
         </div>
       </div>
-      <h3 class="tile__title">${escapeHtml(title)}</h3>
+      <h3 class="tile__title">${headline}</h3>
       ${desc}
       <div class="tile__meta">
         <span class="tile__outlet">${escapeHtml(outletDomain)}</span>
@@ -108,6 +114,11 @@ export class Tile {
       </div>
       ${postLink}`;
     this.setThumbnail(imageUrl);
+
+    this.element.querySelector<HTMLElement>(".tile__link")?.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) e.stopPropagation(); // the browser's own "open in a new tab"
+      else e.preventDefault(); // the tile's click handler opens it
+    });
 
     // Opening the post must not also trigger the tile's article-open handler.
     // `preventDefault` because following the anchor itself would bypass the

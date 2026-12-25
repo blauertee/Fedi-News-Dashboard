@@ -231,8 +231,8 @@ the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 
 ### C.3 First sign-in
 
-On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`),
-click **Sign in**, log in on the server's page that pops up and approve the
+On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`;
+their full handle, `@name@mastodon.social`, works too), click **Sign in**, log in on the server's page that pops up and approve the
 read-only access. The window closes and the wall loads. That's it — from then
 on every new tab shows the news straight away from what was saved last time,
 and fetches new posts only when the refresh interval (10 minutes by default)

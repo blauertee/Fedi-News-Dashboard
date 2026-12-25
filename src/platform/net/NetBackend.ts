@@ -19,7 +19,8 @@ export interface NetRequest {
    * stop reading — and cancel the download — once the cap is reached; backends
    * that can't (the native bridge) send `Range: bytes=0-(maxBytes-1)` instead
    * and truncate whatever comes back. The result is the decoded prefix, never
-   * an error. Unset = read the whole body.
+   * an error. Unset = read the whole body. A capped read is decoded in the
+   * charset the page declares (fetch only; the native bridge assumes UTF-8).
    */
   maxBytes?: number;
   /**

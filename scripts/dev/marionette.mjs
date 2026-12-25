@@ -121,7 +121,8 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
   const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-ff-"));
   const mnPort = await freePort();
   const bidiPort = await freePort();
-  const all = { "marionette.port": mnPort, ...prefs };
+  // Silent: a headless Firefox plays sound on the machine's speakers otherwise.
+  const all = { "marionette.port": mnPort, "media.volume_scale": "0.0", ...prefs };
   writeFileSync(
     join(profile, "user.js"),
     Object.entries(all)

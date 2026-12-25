@@ -34,6 +34,7 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       "--headless=new",
       "--no-sandbox",
       "--disable-gpu",
+      "--mute-audio", // headless Chrome plays sound on the machine's speakers otherwise
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
       `--window-size=${width},${height}`,
@@ -42,6 +43,9 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
     ],
     { stdio: "ignore" },
   );
+  // Never leave a test browser behind, whatever happens to this script.
+  process.once("exit", () => chrome.exitCode === null && chrome.kill("SIGKILL"));
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
 
   let targets = [];
   for (let i = 0; i < 60; i++) {

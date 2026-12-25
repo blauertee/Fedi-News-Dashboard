@@ -49,7 +49,8 @@ deletes everything.
 To show a story's title, picture and summary, the extension downloads the
 start of the linked page (at most 1 MiB) and reads the information the site
 publishes for link previews. Story pictures are loaded from where the site
-hosts them.
+hosts them, each time the wall is shown (your browser keeps copies where the
+site allows it).
 
 - Those sites see a request from your IP address (with the app's
   `User-Agent` where the browser allows setting it) for a page **they
@@ -149,6 +150,11 @@ your server, and every request afterwards carries your access token — that is
 authentication information leaving the browser, even though it only ever goes
 to the server that issued it, and never to the developer. When unsure, the
 honest choice is to declare it rather than claim nothing leaves the device.
+
+Firefox's add-ons page words the same declaration as "Share authentication
+information with extension developer". That wording is fixed by Firefox for
+every extension; here the information goes to your own server, and the developer
+receives nothing.
 
 Why nothing else: the extension does not transmit your browsing activity,
 the content of websites you visit, your interactions, search terms, location,

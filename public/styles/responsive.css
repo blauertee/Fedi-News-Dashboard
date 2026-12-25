@@ -343,7 +343,7 @@
     font-size: 0.85rem;
   }
 
-  /* --- Dialogs, login and the dev self-check panel. --- */
+  /* --- Dialogs and login. --- */
   .settings,
   .interests {
     padding: 18px 16px;
@@ -362,10 +362,6 @@
   .session {
     padding: 20px 16px;
     margin: 24px auto;
-  }
-
-  .foundation-check {
-    max-width: 100%;
   }
 }
 

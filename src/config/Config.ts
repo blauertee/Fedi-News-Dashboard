@@ -135,6 +135,11 @@ export interface AppConfig {
      * re-sent at token exchange, and all three have to agree.
      */
     androidRedirectUri: string;
+    /**
+     * How long an app registration is reused for further sign-in attempts;
+     * after that signing in registers anew (Mastodon allows 5 per 10 minutes).
+     */
+    registrationReuseMs: number;
   };
   /** mastodon/MastodonApi.ts */
   mastodon: {
@@ -345,6 +350,10 @@ export interface AppConfig {
      * after they were loaded (they're old by definition), then age out as usual.
      */
     backfillKeepMs: number;
+    /** app/DismissedStore.ts: how long a dismissed story is remembered (and kept away). */
+    dismissedKeepMs: number;
+    /** Upper bound on remembered dismissals (oldest dropped first). */
+    dismissedMax: number;
   };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
@@ -362,7 +371,7 @@ export interface AppConfig {
       minRemaining: number;
       /** First backoff after a 429 that carries no reset hint (doubles per repeat). */
       defaultBackoffMs: number;
-      /** Ceiling for that exponential backoff. */
+      /** Ceiling for that exponential backoff, and for any pause a server's reset time asks for. */
       maxBackoffMs: number;
     };
     /**
@@ -443,6 +452,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
+    registrationReuseMs: 60 * 60 * 1000, // 1 hour
   },
   mastodon: {
     timelinePageLimit: 40,
@@ -616,6 +626,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
     backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
+    dismissedKeepMs: 14 * 24 * 60 * 60 * 1000, // 14 days
+    dismissedMax: 1000,
   },
   learning: {
     CLICK_STEP: 0.1,

@@ -91,6 +91,11 @@ export class StorageFacade {
   /** Logout wipe: drop secrets and cache; keep the portable profile. */
   async wipeSession(): Promise<void> {
     for (const key of await this.list("SECRET")) await this.delete("SECRET", key);
+    await this.wipeCache();
+  }
+
+  /** Drop everything recomputable (the wall, cursors, counts). */
+  async wipeCache(): Promise<void> {
     for (const key of await this.list("CACHE")) await this.delete("CACHE", key);
   }
 

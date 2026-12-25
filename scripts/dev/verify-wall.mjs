@@ -13,7 +13,7 @@
  * 390px. Prints one line per check and exits non-zero if any failed.
  *
  * Scenarios: showMore, loadOlder, auth, server, rateLimit, coldError, hidden,
- * noNews, pill, autoApply, logout, rebuild (default: all).
+ * noNews, pill, autoApply, dismiss, startPage, missingList, logout, rebuild (default: all).
  *
  * Locale-pinned: Chrome runs with --lang/--accept-lang en-US, so the app's
  * "Automatic" language is English and the checks read English text (some
@@ -64,8 +64,10 @@ function seedScript({ count = 0, blocked = [], due = false, titlePrefix = "Story
     }
     await s.set("SECRET", "instance", "${INSTANCE}", 1);
     await s.set("SECRET", "accessToken", "x", 1);
-    if (items.length) await s.set("CACHE", "wallItems", items, 4);
-    await s.set("CACHE", "lastFetchAt", Date.now() - (${due} ? 2 * 3600000 : 0), 1);
+    if (items.length) {
+      await s.set("CACHE", "wallItems", items, 4);
+      await s.set("CACHE", "lastFetchAt", Date.now() - (${due} ? 2 * 3600000 : 0), 1);
+    }
     ${blocked.length ? `await s.set("PROFILE", "blockedOutlets", ${JSON.stringify(blocked)}, 1);` : ""}
     return "seeded";
   })()`;
@@ -198,6 +200,9 @@ const scenarios = {
         check(`[${width}] warm start shows ui.tile.maxVisible (20) tiles`, (await s.ev(Q.tiles)) === 20);
         check(`[${width}] footer offers "Show more"`, (await s.ev(Q.footer)) === "showMore");
         check(`[${width}] status reads "Updated just now"`, (await s.ev(Q.status)) === "Updated just now");
+        check(`[${width}] headlines are links, for keyboard and new-tab clicks`, (await s.ev("document.querySelectorAll('.tile .tile__link[href^=\"https://news.example/\"]').length")) === 20);
+        await s.ev("window.open = (url) => { window.__opened = [...(window.__opened ?? []), url]; }; document.querySelector('.tile__link').click()");
+        check(`[${width}] …a plain click opens the story once, through the opener`, JSON.stringify(await s.ev("window.__opened")) === '["https://news.example/a0"]');
         await s.shot("top");
         await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
         const auto = await until(s.ev, Q.tiles, (n) => n > 20, 4000);
@@ -238,7 +243,7 @@ const scenarios = {
       check("older stories appended at the end of the wall", tiles === 64 && (await s.ev(Q.lastTitle)).startsWith("Older story"), `tiles=${tiles}`);
       check("the first tile never moved", (await s.ev(Q.firstTitle)).startsWith("Story 0 "));
       check("bottom of the timeline → clear end state", state === "end" && (await s.ev(Q.footerText)).includes("all caught up"), `state=${state}`);
-      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 1)");
+      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 2)");
       check("older cursor persisted as exhausted", cursor?.exhausted === true, JSON.stringify(cursor));
       await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
       await sleep(400);
@@ -312,7 +317,7 @@ const scenarios = {
       await s.shot("card");
       fake.set({ apiStatus: 200, timeline: Array.from({ length: 12 }, (_, k) => rawStatus(300 + k, 5 + k)) });
       await s.click(".wall-empty button");
-      const tiles = await until(s.ev, Q.tiles, (n) => n > 0, 15000);
+      const tiles = await until(s.ev, Q.tiles, (n) => n === 12, 15000);
       check("Try again loads the wall once the server is back", tiles === 12, `tiles=${tiles}`);
       // Tiles stream in before the load finishes; give the header its moment.
       const recovered = await until(s.ev, Q.status, (v) => /Updated/.test(v), 5000);
@@ -421,6 +426,118 @@ const scenarios = {
       reportErrors(s);
     } finally {
       s.close();
+    }
+  },
+
+  async dismiss() {
+    const s = await session("dismiss", { seed: seedScript({ count: 24 }), route: instanceRoute().route });
+    const has = (title) => `[...document.querySelectorAll('.tile__title')].some((t) => t.textContent.startsWith(${JSON.stringify(title)}))`;
+    try {
+      // A second tab, as another document of the same origin.
+      await s.ev(`new Promise((r) => { const f = document.createElement("iframe"); f.id = "tab2"; f.style.cssText = "width:1280px;height:900px"; f.onload = () => setTimeout(r, 1500); f.src = location.href; document.body.append(f); })`);
+      const inTab2 = (expr) => s.ev(`(() => { const document = window.top.document.querySelector("#tab2").contentDocument; return ${expr}; })()`);
+      check("both tabs show the story", (await s.ev(has("Story 0 "))) && (await inTab2(has("Story 0 "))));
+      await s.click("#tile-wall > .tile .tile__ni-main");
+      await sleep(600);
+      check("dismissed: gone here", !(await s.ev(has("Story 0 "))));
+      check("…and in the other tab", !(await inTab2(has("Story 0 "))));
+      // The other tab saves its wall (any later change does), then a new tab opens.
+      await s.ev(`document.querySelector("#tab2").contentDocument.querySelector("#tile-wall > .tile .tile__ni-main").click()`);
+      await sleep(400);
+      await s.send("Page.reload");
+      await sleep(2000);
+      check("…and stays away in a new tab", (await s.ev(Q.tiles)) === 20 && !(await s.ev(has("Story 0 "))));
+      // Somebody else shares the same article: another tab's refresh brings it as new.
+      await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + 1000, updated: [], newItems: [{
+        canonicalUrl: "https://news.example/a0", postUrl: null, sharers: {}, sourcePostCreatedAt: new Date().toISOString(),
+        kind: "article", title: "Story 0 again", description: "", imageUrl: null, outletDomain: "news.example", tags: [], topics: [],
+        engagement: { favourites: 0, reblogs: 0 }, popularity: 0.9, score: 9, interestSignal: 0, gatingTopic: null, read: false }] })`);
+      await sleep(500);
+      check("…even when somebody else shares it later", (await s.ev(Q.pill)) === null && !(await s.ev("window.__fedi.items().some((i) => i.title.startsWith('Story 0'))")));
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
+  async startPage() {
+    // A feed without news: opening more tabs must not fetch it again each time.
+    const quiet = instanceRoute({ timeline: [] });
+    let s = await session("startPage", { seed: seedScript({ count: 0 }), route: quiet.route });
+    try {
+      await until(s.ev, Q.empty, (v) => v !== null);
+      const before = quiet.requests.length;
+      await s.send("Page.reload");
+      await sleep(2000);
+      check("empty feed: a new tab explains itself without another fetch", (await s.ev(Q.empty)) === L.tileWall.emptyTitle && before > 0 && quiet.requests.length === before, `${before} → ${quiet.requests.length}`);
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+    // Automatic refresh switched off: the same goes for a filled wall.
+    const off = instanceRoute({ timeline: [] });
+    s = await session("startPage", { seed: seedScript({ count: 24 }), route: off.route });
+    try {
+      await s.ev(`window.__fedi.storage.set("PROFILE", "progressiveKnobs", { REFRESH_INTERVAL_MS: 0 }, 1)`);
+      const before = off.requests.length;
+      await s.send("Page.reload");
+      await sleep(2000);
+      check("refresh off: a new tab soon after a refresh fetches nothing", (await s.ev(Q.tiles)) === 20 && off.requests.length === before, `${before} → ${off.requests.length}`);
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+    // Another tab saves its refresh exactly while this one reads the cache.
+    s = await session("startPage", { seed: seedScript({ count: 24 }), route: instanceRoute().route });
+    try {
+      await s.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+        const get = IDBObjectStore.prototype.get;
+        let done = false;
+        IDBObjectStore.prototype.get = function (key) {
+          const req = get.call(this, key);
+          if (key === "CACHE:wallItems" && !done) {
+            done = true;
+            const store = this.transaction.db.transaction("kv", "readwrite").objectStore("kv");
+            const read = get.call(store, key);
+            read.onsuccess = () => {
+              const wall = read.result;
+              wall.value.push({ ...wall.value[0], canonicalUrl: "https://fresh.example/x", title: "Fresh from the other tab" });
+              store.put(wall, key);
+              store.put({ rev: 1, value: Date.now() }, "CACHE:lastFetchAt");
+            };
+          }
+          return req;
+        };
+      })()` });
+      await s.send("Page.reload");
+      await sleep(2000);
+      const saved = await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", 4).then((w) => w.some((i) => i.title.startsWith("Fresh")))`);
+      check("a tab opening during another's save keeps the newer wall", saved === true);
+      await s.ev(`document.dispatchEvent(new Event("visibilitychange"))`);
+      await sleep(500);
+      check("…and catches up with it", await s.ev(`window.__fedi.items().some((i) => i.title.startsWith("Fresh"))`));
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
+  async missingList() {
+    // The list the feed shows was deleted on the server: back to the home timeline.
+    const timeline = Array.from({ length: 12 }, (_, k) => rawStatus(400 + k, 5 + k));
+    for (const count of [24, 0]) {
+      const fake = instanceRoute({ timeline });
+      const seed = seedScript({ count, due: true }).replace('return "seeded"', 'await s.set("PROFILE", "feedSource", { kind: "list", listId: "99" }, 1); return "seeded"');
+      const s = await session("missingList", { seed, route: fake.route });
+      try {
+        const first = await until(s.ev, Q.firstTitle, (v) => v.startsWith("Older story"), 15000);
+        check(`[${count ? "refresh" : "first load"}] a deleted list falls back to everyone I follow`, first.startsWith("Older story"), first);
+        check("…and the setting follows", (await s.ev("window.__fedi.settings.feedSource.kind")) === "home");
+        check("…with no error left in the header", (await until(s.ev, Q.status, (v) => /Updated/.test(v), 5000)).includes("Updated"));
+        reportErrors(s);
+      } finally {
+        s.close();
+      }
     }
   },
 

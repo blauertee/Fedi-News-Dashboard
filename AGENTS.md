@@ -1,7 +1,7 @@
 # AGENTS.md — conventions for contributors (human and AI)
 
-This file is binding for everyone working in this repo. It documents two rules
-that are **mandatory for all future work**. They exist so the app stays
+This file is binding for everyone working in this repo. It documents the rules
+that are **mandatory for all future work**. The first two exist so the app stays
 configurable and localizable by construction — never by going back and clawing
 hard-coded values out of the source again.
 
@@ -187,7 +187,9 @@ Two rules that keep the dev page working, both easy to break by accident:
   constantly. Nothing on the startup path may wait on, or add, network requests
   beyond the refresh protocol: paint from storage first, fetch on demand (as the
   lists are, when Settings opens). `scripts/dev/verify-firefox.mjs` checks that a
-  new tab with a fresh cache makes zero requests.
+  new tab with a fresh cache makes zero requests — with stories that have no
+  picture: the pictures themselves are loaded by the browser, from its own cache
+  where the site allows it.
 - **Never call `window.open` or render `target="_blank"` in app code.** In the
   Android WebView that navigates the app away and destroys its state. Leaving the
   app goes through the `Opener` seam (`platform/open/Opener.ts`), like every other

@@ -6,6 +6,7 @@ import { TopicStore } from "../topics/TopicStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { InterestLearner } from "../topics/InterestLearner.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
+import { DismissedStore } from "./DismissedStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog, type SettingsValues } from "../ui/SettingsDialog.js";
@@ -28,7 +29,7 @@ import { RequestBudget } from "./RequestBudget.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
-import { toAppError, type AppError } from "../platform/net/NetErrors.js";
+import { toAppError, retryAtOf, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, getLocale, format } from "../lang/Strings.js";
 import { AUTO_LOCALE, browserLanguages, resolveLocale, type LocaleChoice } from "../lang/locale.js";
@@ -62,6 +63,8 @@ export class App {
   private readonly blockedOutlets: BlockedOutletStore;
   /** Live snapshot of blocked domains for UI-side filtering (seed/append). */
   private blockedDomains = new Set<string>();
+  /** Stories the user dismissed, in any tab (CACHE). */
+  private readonly dismissed: DismissedStore;
   private readonly wallCache: WallCacheStore;
   private readonly scheduler: RefreshScheduler;
   /** Cross-tab refresh results (see RefreshProtocol). */
@@ -108,6 +111,7 @@ export class App {
       new CooccurrenceStore(this.platform.storage),
     );
     this.blockedOutlets = new BlockedOutletStore(this.platform.storage);
+    this.dismissed = new DismissedStore(this.platform.storage);
     this.wallCache = new WallCacheStore(this.platform.storage);
     this.scheduler = new RefreshScheduler({
       locks: this.platform.locks,
@@ -127,23 +131,31 @@ export class App {
 
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
-    // `beginLogin` instead, so `codeFromReturn` is null there.
+    // `beginLogin` instead, so `codeFromReturn` is null there. Without a login
+    // in progress a code is a leftover (Android keeps reporting the link that
+    // started the app; a bookmarked return address) and is ignored.
     let loginError: { error: AppError; instance: string } | null = null;
-    const returnedCode = await this.authFlow.codeFromReturn();
-    if (returnedCode) {
-      log.info("OAuth redirect detected; completing login");
-      try {
-        await this.auth.completeLogin(returnedCode, this.authFlow.redirectUri());
-      } catch (err) {
-        log.error("completeLogin failed", err);
-        // Don't land silently on the login screen: say what happened there.
-        loginError = { error: toAppError(err), instance: (await this.auth.pendingInstance()) ?? "" };
+    const returned = await this.authFlow.codeFromReturn();
+    const pending = returned && (await this.auth.pendingInstance());
+    if (returned) {
+      if (pending) {
+        log.info("OAuth redirect detected; completing login");
+        try {
+          await this.auth.completeLogin(returned, this.authFlow.redirectUri());
+        } catch (err) {
+          log.error("completeLogin failed", err);
+          // Don't land silently on the login screen: say what happened there.
+          loginError = { error: toAppError(err), instance: pending };
+        }
       }
       this.authFlow.clearReturn();
     }
 
     const session = await this.auth.currentSession();
     if (!session) {
+      // A refresh still running while the user logged out may have saved its
+      // wall after the wipe; the next account must not start with it.
+      await this.platform.storage.wipeCache();
       const login = this.showLogin();
       if (loginError) {
         login.setStatus("error", errorText(loginError.error.kind, { instance: loginError.instance }).text);
@@ -230,10 +242,10 @@ export class App {
       login.setStatus("pending", format(getStrings().login.connecting, { instance }));
       const url = await this.auth.beginLogin(instance, this.authFlow.redirectUri());
       // Dev page: navigates to the authorize page and never resolves (the code
-      // arrives on reload via `start`). Extension: resolves with the auth code.
-      const code = await this.authFlow.authorize(url);
-      if (code) {
-        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+      // arrives on reload via `start`). Extension: resolves with the answer.
+      const answer = await this.authFlow.authorize(url);
+      if (answer) {
+        await this.auth.completeLogin(answer, this.authFlow.redirectUri());
         location.reload(); // re-boot with a fresh shell; `start` finds the session
       }
     } catch (err) {
@@ -306,6 +318,10 @@ export class App {
       onOpenExternal: (url) => this.platform.opener.open(url),
       onNotInterested: (item) => void this.learner.devalue(item.topics),
       onNotInterestedTopic: (_item, topic) => void this.learner.devalueOne(topic),
+      onDismissed: (url) => {
+        void this.dismissed.add(url);
+        this.wallChannel.post({ type: "dismissed", url });
+      },
       onResetTopic: (topic) =>
         void this.topicStore.setInterest(topic, getConfig().ui.interests.neutral),
       onBlockOutlet: (item) => {
@@ -343,11 +359,8 @@ export class App {
     // than the interval. Cold start (no cache) always fetches, under the
     // refresh lock so two tabs opened together don't both do it. Stale tiles
     // are pruned only once a refresh brings fresher content.
-    const cached = await this.wallCache.load();
-    if (cached.length > 0) {
-      log.info("warm start from cache", { tiles: cached.length });
-      dashboard.seed(cached);
-      this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
+    dashboard.setDismissed(await this.dismissed.load());
+    if (await this.seedFromCache()) {
       status.setUpdatedAt(this.syncedAt || null);
       dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
     } else if (!(await this.coldLoad())) {
@@ -356,6 +369,33 @@ export class App {
 
     this.wallReady = true;
     await this.startScheduler();
+  }
+
+  /**
+   * Paint the shared wall cache, if it holds a wall — or the empty state, if a
+   * refresh found nothing to show a moment ago: a feed without news must not
+   * cost a full fetch in every new tab. The time is read before the wall:
+   * writers save the wall first (RefreshProtocol), so a refresh landing between
+   * the two reads leaves this tab behind — and merging later — not falsely current.
+   */
+  private async seedFromCache(): Promise<boolean> {
+    const at = await this.wallCache.loadLastFetch();
+    const cached = await this.wallCache.load();
+    if (cached.length === 0 && !this.isRecent(at)) return false;
+    log.info("warm start from cache", { tiles: cached.length });
+    this.dashboard!.seed(cached);
+    this.syncedAt = at ?? 0;
+    return true;
+  }
+
+  /** Whether a refresh at `at` is recent enough that opening the page needs no other. */
+  private isRecent(at: number | null): boolean {
+    // With periodic refresh off, the default interval still paces page openings.
+    const interval =
+      this.settings.progressiveKnobs.REFRESH_INTERVAL_MS ||
+      getConfig().progressive.REFRESH_INTERVAL_MS;
+    const age = at === null ? Infinity : Date.now() - at;
+    return age >= 0 && age < interval;
   }
 
   /** Retry a failed first load; once it works, the scheduler takes over. */
@@ -380,13 +420,7 @@ export class App {
     try {
       // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
       await this.platform.locks.run(REFRESH_LOCK, async () => {
-        const cached = await this.wallCache.load();
-        if (cached.length > 0) {
-          log.info("cache filled by another tab while waiting; seeding from it");
-          dashboard.seed(cached);
-          this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
-          return;
-        }
+        if (await this.seedFromCache()) return; // another tab loaded it while we waited
         await dashboard.load(refresher.stream({ delta: false }));
         await this.wallCache.save(dashboard.currentItems);
         await refresher.commitCursor();
@@ -401,15 +435,27 @@ export class App {
     } catch (err) {
       log.error("cold load failed", err);
       const error = toAppError(err);
+      if (this.isListGone(error)) {
+        await this.settings.resetFeedSource();
+        return this.coldLoad();
+      }
       this.status?.finish(error);
       this.renderColdError(error);
       return false;
     }
   }
 
+  /**
+   * The Mastodon list the feed shows was deleted (its timeline is a 404). Nothing
+   * the user could retry: the feed goes back to everyone they follow.
+   */
+  private isListGone(error: AppError): boolean {
+    return error.kind === "notFound" && this.settings.feedSource.kind === "list";
+  }
+
   /** The wall couldn't load at all: a friendly card with the action that helps. */
   private renderColdError(error: AppError): void {
-    const view = errorText(error.kind, { instance: this.instance });
+    const view = errorText(error.kind, { instance: this.instance, retryAt: retryAtOf(error) });
     const s = getStrings().errors;
     const actions =
       view.action === "signIn"
@@ -444,7 +490,8 @@ export class App {
     const { newItems, knownStatuses } = await this.refresher.refresh(
       dashboard.knownUrls(),
       budget,
-      (done, total) => this.status?.setRefreshing({ done, total }),
+      // An abandoned run goes on for a while; the header has moved on.
+      (done, total) => signal?.aborted || this.status?.setRefreshing({ done, total }),
     );
     throwIfAborted(signal);
     const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses, {
@@ -454,7 +501,7 @@ export class App {
     throwIfAborted(signal);
     dashboard.applyUpdates(updated);
     dashboard.appendItems(newItems);
-    if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
+    if (newItems.length > 0) dashboard.pruneExpired();
     // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
     await this.wallCache.save(dashboard.currentItems);
     throwIfAborted(signal);
@@ -462,6 +509,8 @@ export class App {
     const at = Date.now();
     await this.wallCache.saveLastFetch(at);
     this.syncedAt = at;
+    // This refresh may have left a stretch for "Load older" to fetch.
+    dashboard.setOlderState({ exhausted: await this.refresher.olderExhausted() });
     this.status?.setUpdatedAt(at);
     this.wallChannel.post({ type: "refreshed", at, newItems, updated });
     log.info("refresh complete", { requests: budget.spent, new: newItems.length });
@@ -477,6 +526,10 @@ export class App {
     }
     if (event.outcome === "failed") {
       const error = toAppError(event.error);
+      if (this.isListGone(error)) {
+        void this.settings.resetFeedSource().then(() => this.rebuildWall());
+        return;
+      }
       // Offline explains itself (the status shows it); don't stack an error on it.
       status.finish(navigator.onLine === false ? null : error);
     } else {
@@ -498,9 +551,9 @@ export class App {
   private async signInAgain(): Promise<void> {
     try {
       const url = await this.auth.beginLogin(this.instance, this.authFlow.redirectUri());
-      const code = await this.authFlow.authorize(url);
-      if (code) {
-        await this.auth.completeLogin(code, this.authFlow.redirectUri());
+      const answer = await this.authFlow.authorize(url);
+      if (answer) {
+        await this.auth.completeLogin(answer, this.authFlow.redirectUri());
         location.reload();
       }
     } catch (err) {
@@ -524,6 +577,9 @@ export class App {
     try {
       const result = await this.platform.locks.run(REFRESH_LOCK, () =>
         withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
+          // Another tab may have refreshed while we waited: saving our wall
+          // without its stories would lose them.
+          await this.syncFromCache();
           const older = await refresher.loadOlder(dashboard.currentItems);
           throwIfAborted(signal);
           dashboard.appendOlder(older.newItems);
@@ -546,7 +602,7 @@ export class App {
       const error = toAppError(err);
       dashboard.setOlderState({
         loading: false,
-        note: errorText(error.kind, { instance: this.instance, retryAt: null }).text,
+        note: errorText(error.kind, { instance: this.instance, retryAt: retryAtOf(error) }).text,
       });
     } finally {
       this.loadingOlder = false;
@@ -558,6 +614,8 @@ export class App {
     for (const domain of [...this.blockedDomains]) await this.blockedOutlets.unblock(domain);
     this.blockedDomains.clear();
     this.dashboard?.mergeFrom(await this.wallCache.load());
+    // Blocked in this visit: the saved wall no longer has them, a fetch does.
+    if (this.dashboard?.currentItems.length === 0) await this.manualRefresh();
   }
 
   /** The update pill: scroll to the top and bring the wall up to date. */
@@ -575,10 +633,10 @@ export class App {
     switch (msg.type) {
       case "refreshed":
         // Another tab finished a refresh: merge its delta (no network).
-        if (msg.at <= this.syncedAt) return;
+        if (msg.at === this.syncedAt) return; // already merged from the cache
         dashboard.applyUpdates(msg.updated);
         dashboard.appendItems(msg.newItems);
-        if (msg.newItems.length > 0 || msg.updated.length > 0) dashboard.pruneExpired();
+        if (msg.newItems.length > 0) dashboard.pruneExpired();
         this.syncedAt = msg.at;
         this.status?.setUpdatedAt(msg.at);
         this.status?.clearError();
@@ -586,6 +644,9 @@ export class App {
         return;
       case "older":
         dashboard.appendItems(msg.items); // backfilled: joins the reserve
+        return;
+      case "dismissed":
+        dashboard.setDismissed([msg.url]);
         return;
       case "reset":
         void this.adoptRebuild();
@@ -597,12 +658,13 @@ export class App {
     }
   }
 
-  /** If the shared cache reflects a newer refresh than this wall, merge it in. */
+  /** If the shared cache reflects another refresh than this wall, merge it in. */
   private async syncFromCache(): Promise<void> {
     const dashboard = this.dashboard;
     if (!dashboard) return;
     const at = await this.wallCache.loadLastFetch();
-    if (at == null || at <= this.syncedAt) return;
+    // Different, not later: a corrected clock can take the time backwards.
+    if (at == null || at === this.syncedAt) return;
     dashboard.mergeFrom(await this.wallCache.load());
     this.syncedAt = at;
     this.status?.setUpdatedAt(at);
@@ -614,14 +676,14 @@ export class App {
    * (Re)start the periodic refresh from the current saved interval. The
    * scheduler checks right away and refreshes only if the interval has elapsed
    * since the last successful refresh by any tab. With refresh disabled
-   * (interval 0) the wall is still refreshed once on open, as before.
+   * (interval 0) the wall is still refreshed on open, unless that just happened.
    */
   private async startScheduler(): Promise<void> {
     const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
     const task = (signal: AbortSignal): Promise<void> => this.refreshFeed(signal);
     if (interval <= 0) {
       await this.scheduler.start(0, task); // registers the task for the manual button
-      await this.scheduler.runNow(task);
+      if (!this.isRecent(await this.wallCache.loadLastFetch())) await this.scheduler.runNow(task);
       return;
     }
     await this.scheduler.start(interval, task);
@@ -693,8 +755,7 @@ export class App {
     await this.settings.load();
     dashboard.reset();
     await this.platform.locks.run(REFRESH_LOCK, async () => {
-      const cached = await this.wallCache.load();
-      if (cached.length > 0) dashboard.seed(cached);
+      dashboard.seed(await this.wallCache.load()); // empty: says so, instead of loading forever
       this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
     });
     this.status?.setUpdatedAt(this.syncedAt || null);

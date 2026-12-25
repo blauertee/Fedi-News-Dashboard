@@ -73,10 +73,14 @@ function wrapResponse(res: Response, req: NetRequest, done: () => void): NetResp
   };
 }
 
+/** How much of a page a browser looks through for its `<meta charset>` (HTML standard). */
+const CHARSET_PRESCAN_BYTES = 1024;
+
 /**
- * Read at most `maxBytes` of the body, decoding as UTF-8 (what `Response.text()`
- * does too), and stop early when `until` says so. Cancels the stream on an early
- * stop so the rest of the page is never downloaded.
+ * Read at most `maxBytes` of the body, decoded in the charset the page declares
+ * (some German news sites still serve ISO-8859-1), and stop early when `until`
+ * says so. Cancels the stream on an early stop so the rest of the page is never
+ * downloaded.
  */
 export async function readCapped(
   res: Response,
@@ -88,7 +92,9 @@ export async function readCapped(
     return truncateUtf8(full, maxBytes);
   }
   const reader = res.body.getReader();
-  const decoder = new TextDecoder("utf-8");
+  const contentType = res.headers.get("content-type");
+  let decoder: TextDecoder | null = null;
+  let head = new Uint8Array(0); // held back until the charset is known
   let text = "";
   let bytes = 0;
   for (;;) {
@@ -97,13 +103,47 @@ export async function readCapped(
     let chunk = value;
     if (bytes + chunk.byteLength > maxBytes) chunk = chunk.subarray(0, maxBytes - bytes);
     bytes += chunk.byteLength;
+    if (!decoder) {
+      head = concat(head, chunk);
+      if (head.byteLength < CHARSET_PRESCAN_BYTES && bytes < maxBytes) continue;
+      decoder = decoderFor(contentType, head);
+      chunk = head;
+    }
     text += decoder.decode(chunk, { stream: true });
     if (bytes >= maxBytes || until?.(text)) {
       await reader.cancel().catch(() => undefined);
       break;
     }
   }
+  // A body shorter than the prescan never got a decoder in the loop.
+  if (!decoder) return decoderFor(contentType, head).decode(head);
   return text + decoder.decode();
+}
+
+/**
+ * The decoder for a page: a byte-order mark wins, then the `charset` of the
+ * `Content-Type` header, then a `<meta charset>` near the start; UTF-8 when
+ * nothing (or nothing known) is declared.
+ */
+function decoderFor(contentType: string | null, head: Uint8Array): TextDecoder {
+  const utf8Bom = head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf;
+  const start = new TextDecoder("latin1").decode(head.subarray(0, CHARSET_PRESCAN_BYTES));
+  const declared = utf8Bom
+    ? "utf-8"
+    : (/charset\s*=\s*["']?\s*([\w.:-]+)/i.exec(contentType ?? "") ??
+        /<meta\b[^>]*\bcharset\s*=\s*["']?\s*([\w.:-]+)/i.exec(start))?.[1];
+  try {
+    return new TextDecoder(declared ?? "utf-8");
+  } catch {
+    return new TextDecoder("utf-8"); // a label no browser knows
+  }
+}
+
+function concat(a: Uint8Array, b: Uint8Array): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(a.byteLength + b.byteLength);
+  out.set(a);
+  out.set(b, a.byteLength);
+  return out;
 }
 
 /** Trim a string so its UTF-8 encoding is at most `maxBytes` (no-op if it fits). */

@@ -20,7 +20,8 @@
  *               that the address bar keeps the focus on new tabs
  *   login       the sign-in screen renders in the chosen locale, nothing focused
  *   warmWall    with a seeded session + cached wall (refresh not due), a new tab
- *               paints the wall from storage and makes no network request
+ *               paints the wall from storage and makes no network request (the
+ *               seeded stories have no pictures; those are the browser's to cache)
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmWall
  *   hostAccess  withdrawing "access your data for all websites" shows the banner
@@ -399,15 +400,13 @@ try {
   console.log("\nnewTab / login");
   const url1 = await openNewTab();
   check("a new tab shows the dashboard", url1 === DASH, url1);
-  // The panel opens a moment after the tab; poll for it rather than sample once.
+  // The panel opens a moment after the tab does.
   const readNotice = () => chrome(`
     const n = document.getElementById("extension-new-tab-notification");
     const panel = document.getElementById("extension-notification-panel");
     return { shown: !!n && panel?.state === "open", label: n?.getAttribute("label"), button: n?.button?.label };`);
-  const notice = (await waitFor(async () => {
-    const n = await readNotice();
-    return n.shown ? n : null;
-  }, 5000)) ?? (await readNotice());
+  await waitFor(async () => (await readNotice()).shown, 5000);
+  const notice = await readNotice();
   check("Firefox shows its 'new tab has changed' notice", notice.shown, `${notice.label} [${notice.button}]`);
   if (notice.shown) await chrome(`document.getElementById("extension-new-tab-notification").button.click();`);
   await useNewestDashboardTab();

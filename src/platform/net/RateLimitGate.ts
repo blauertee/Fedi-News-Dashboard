@@ -23,6 +23,12 @@ interface HostState {
  *  - closes on a 429 until `X-RateLimit-Reset`, else `Retry-After`, else an
  *    exponential backoff (`defaultBackoffMs`·2ⁿ, capped at `maxBackoffMs`).
  *
+ * The reset is a time on the *server's* clock, and home PCs' clocks can be far
+ * off: it is corrected by the response's `Date` where that header is readable
+ * (extension, native). A reset that still lies in the past says nothing — the
+ * backoff applies instead of no pause at all — and no answer closes the gate
+ * for longer than `maxBackoffMs`, so a wrong clock can't lock the user out.
+ *
  * While closed, `assertOpen` throws `RateLimitedError` immediately (fail fast,
  * no network), so a refresh tick stops spending requests instead of queueing
  * them; the next tick tries again after the window reopens.
@@ -51,11 +57,15 @@ export class RateLimitGate {
     const { minRemaining, defaultBackoffMs, maxBackoffMs } = getConfig().net.rateLimit;
     const now = this.now();
     const state = this.hosts.get(host) ?? { blockedUntil: 0, strikes: 0 };
-    const reset = parseReset(res.headers["x-ratelimit-reset"], now);
+    const serverNow = Date.parse(res.headers["date"] ?? "");
+    const skew = Number.isFinite(serverNow) ? now - serverNow : 0;
+    const usable = (at: number | null): number | null =>
+      at !== null && at > now ? Math.min(at, now + maxBackoffMs) : null;
+    const reset = usable(parseReset(res.headers["x-ratelimit-reset"], now, skew));
 
     if (res.status === 429) {
       state.strikes += 1;
-      const retryAfter = parseRetryAfter(res.headers["retry-after"], now);
+      const retryAfter = usable(parseRetryAfter(res.headers["retry-after"], now, skew));
       const backoff = Math.min(maxBackoffMs, defaultBackoffMs * 2 ** (state.strikes - 1));
       state.blockedUntil = Math.max(state.blockedUntil, reset ?? retryAfter ?? now + backoff);
       log.warn("rate limited (429); pausing requests", {
@@ -78,22 +88,28 @@ export class RateLimitGate {
   }
 }
 
-/** `X-RateLimit-Reset`: Mastodon sends an ISO 8601 timestamp; tolerate epoch seconds / delta seconds. */
-function parseReset(value: string | undefined, now: number): number | null {
+/**
+ * `X-RateLimit-Reset`: Mastodon sends an ISO 8601 timestamp; tolerate epoch
+ * (milli)seconds / delta seconds. Numbers are recognised first: `Date.parse`
+ * would read "60" as the year 1960. `skew` moves a server time to our clock.
+ */
+function parseReset(value: string | undefined, now: number, skew: number): number | null {
   if (!value) return null;
-  const iso = Date.parse(value);
-  if (Number.isFinite(iso)) return iso;
   const n = Number(value);
-  if (!Number.isFinite(n)) return null;
-  // Large values are epoch seconds; small ones a delta from now.
-  return n > 1e9 ? n * 1000 : now + n * 1000;
+  if (Number.isFinite(n)) {
+    if (n > 1e12) return n + skew; // epoch milliseconds
+    if (n > 1e9) return n * 1000 + skew; // epoch seconds
+    return now + n * 1000; // seconds from now
+  }
+  const iso = Date.parse(value);
+  return Number.isFinite(iso) ? iso + skew : null;
 }
 
 /** `Retry-After`: delta seconds or an HTTP date. */
-function parseRetryAfter(value: string | undefined, now: number): number | null {
+function parseRetryAfter(value: string | undefined, now: number, skew: number): number | null {
   if (!value) return null;
   const n = Number(value);
   if (Number.isFinite(n)) return now + n * 1000;
   const date = Date.parse(value);
-  return Number.isFinite(date) ? date : null;
+  return Number.isFinite(date) ? date + skew : null;
 }

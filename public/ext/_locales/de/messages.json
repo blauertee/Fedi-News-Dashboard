@@ -4,7 +4,7 @@
     "description": "Name der Erweiterung in der Erweiterungsliste und im Store."
   },
   "extDescription": {
-    "message": "Eine Nachrichten- und Videoseite aus den Konten, denen Sie auf Mastodon und im Fediverse folgen.",
+    "message": "Nachrichten und Videos von den Konten, denen Sie auf Mastodon und im Fediverse folgen, auf einer Seite.",
     "description": "Beschreibung der Erweiterung in der Erweiterungsliste und im Store."
   },
   "actionTitle": {

@@ -118,7 +118,10 @@ export class StatusBar {
       text = updatedText(this.updatedAt, Date.now());
     }
     this.element.dataset["tone"] = tone;
-    this.text.textContent = text;
+    // Screen readers announce trouble, not every "Updated 6 minutes ago" or
+    // "Updating… 4 of 60" — and setting the same text again would repeat it.
+    this.text.setAttribute("aria-live", tone === "ok" || tone === "busy" ? "off" : "polite");
+    if (this.text.textContent !== text) this.text.textContent = text;
     this.currentAction = action;
     this.action.hidden = action === null;
     if (action) this.action.textContent = actionLabel(action);
