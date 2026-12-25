@@ -31,6 +31,9 @@ import { getStrings, getLocale, format } from "../lang/Strings.js";
 import { AUTO_LOCALE, browserLanguages, resolveLocale, type LocaleChoice } from "../lang/locale.js";
 import type { LanguagePickerState } from "../ui/languagePicker.js";
 import { LocaleStore } from "./LocaleStore.js";
+import { DiscoverController } from "./DiscoverController.js";
+import { DiscoverFlags } from "./DiscoverFlags.js";
+import { SourceSeeder } from "./SourceSeeder.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -74,6 +77,8 @@ export class App {
   private status?: StatusBar;
   private settingsDialog?: SettingsDialog;
   private interestsDialog?: InterestsDialog;
+  /** Discover (find + follow news sources); its panel is built on first open. */
+  private discover?: DiscoverController;
   private instance = "";
   /** A "Load older" run is in flight in this tab. */
   private loadingOlder = false;
@@ -260,6 +265,7 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     this.installSettings(() => api.lists());
     this.installInterests();
+    this.installDiscover(api);
 
     this.refresher = new FeedRefresher(this.platform, this.settings, this.topicStore, instance);
     this.statsUpdater = new StatsUpdater(this.platform, this.topicStore, instance);
@@ -286,10 +292,7 @@ export class App {
       onLoadOlder: () => void this.loadOlder(),
       onOpenSettings: () => this.openSettings("coverage"),
       onOpenInterests: () => void this.interestsDialog?.open(),
-      // The instance's explore page lists trending news links and the accounts
-      // sharing them — the place to find outlets to follow (Discover comes later).
-      onFindAccounts: () =>
-        this.platform.opener.open(`https://${instance}${getConfig().app.findAccountsPath}`),
+      onFindAccounts: () => this.discover?.open(),
       onUnblockAll: () => void this.unblockAll(),
       emptyContext: () => ({
         hours: Math.round(this.settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS),
@@ -325,7 +328,80 @@ export class App {
     }
 
     this.wallReady = true;
+    void this.maybeOpenDiscover(cached.length === 0);
     await this.startScheduler();
+  }
+
+  /** Wire Discover: the header button and the empty state's "Find news accounts". */
+  private installDiscover(api: MastodonApi): void {
+    const discover = new DiscoverController({
+      platform: this.platform,
+      api,
+      instance: this.instance,
+      settings: this.settings,
+      canFollow: () => this.auth.canFollow(),
+      onAllowFollowing: () => void this.allowFollowing(),
+      onFollowed: (ids) => void this.seedFromFollowed(api, ids),
+    });
+    this.discover = discover;
+    this.root.querySelector<HTMLButtonElement>("#discover-btn")?.addEventListener("click", () => discover.open());
+  }
+
+  /**
+   * Open Discover by itself when it helps: right after the "Allow following"
+   * sign-in, or once per sign-in when the first load (no cache) found no news —
+   * an account that follows no outlets yet. A warm start (the new-tab page)
+   * never opens it, so it adds no requests there.
+   */
+  private async maybeOpenDiscover(coldStart: boolean): Promise<void> {
+    const flags = new DiscoverFlags(this.platform.storage);
+    if (await flags.takeResume()) {
+      this.discover?.open();
+      return;
+    }
+    if (!coldStart || !getConfig().ui.discover.firstRunAutoOpen) return;
+    if ((this.dashboard?.currentItems.length ?? 0) > 0) return;
+    if (await flags.takeFirstRun()) this.discover?.open();
+  }
+
+  /**
+   * "Allow following": sign in again on the same instance asking for the
+   * configured scopes (the app is re-registered if its old registration was
+   * read-only). The profile, settings and wall stay; Discover reopens after.
+   */
+  private async allowFollowing(): Promise<void> {
+    await new DiscoverFlags(this.platform.storage).setResume();
+    await this.signInAgain();
+  }
+
+  /**
+   * Fill the wall from newly followed accounts' recent posts (their older posts
+   * never reach the home timeline). Under the refresh lock and the task
+   * deadline, like a refresh; the new tiles are saved and posted to the other
+   * tabs as an append (`older` merges by `appendItems` there, which is exactly
+   * this).
+   */
+  private async seedFromFollowed(api: MastodonApi, ids: string[]): Promise<void> {
+    const dashboard = this.dashboard;
+    const refresher = this.refresher;
+    if (!dashboard || !refresher || ids.length === 0) return;
+    this.status?.setRefreshing();
+    try {
+      await this.platform.locks.run(REFRESH_LOCK, () =>
+        withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
+          const items = await new SourceSeeder(api, refresher).seed(ids, dashboard.knownUrls());
+          throwIfAborted(signal);
+          if (items.length === 0) return;
+          dashboard.appendItems(items);
+          await this.wallCache.save(dashboard.currentItems);
+          this.wallChannel.post({ type: "older", items });
+        }),
+      );
+      this.status?.finish(null);
+    } catch (err) {
+      log.warn("seeding the wall from new sources failed", err);
+      this.status?.finish(toAppError(err));
+    }
   }
 
   /** Retry a failed first load; once it works, the scheduler takes over. */

@@ -147,6 +147,89 @@
     "cancel": "Abbrechen",
     "confirm": "Abmelden"
   },
+  "discover": {
+    "title": "Nachrichtenquellen finden",
+    "intro": "Folgen Sie Nachrichtenangeboten mit Ihrem Mastodon-Konto. Deren Nachrichten erscheinen dann auf Ihrer Seite.",
+    "close": "Schließen",
+    "languageLabel": "Sprache",
+    "countryLabel": "Land",
+    "countryAll": "Alle Länder",
+    "categoryLabel": "Art",
+    "categoryAll": "Alle Arten",
+    "category": {
+      "publicBroadcaster": "Öffentlich-rechtliche Sender",
+      "broadcast": "Radio und Fernsehen",
+      "press": "Zeitungen und Zeitschriften",
+      "online": "Nachrichten im Internet",
+      "agency": "Nachrichtenagenturen"
+    },
+    "searchLabel": "Suchen",
+    "searchPlaceholder": "Name oder Adresse",
+    "loadingSources": "Nachrichtenquellen werden gesucht …",
+    "checking": "Konten werden geprüft … {done} von {total}",
+    "shown": {
+      "one": "{count} Quelle",
+      "other": "{count} Quellen"
+    },
+    "shownFiltered": {
+      "one": "{count} von {total} Quellen",
+      "other": "{count} von {total} Quellen"
+    },
+    "noResults": "Keine Quelle passt zu Ihrer Auswahl.",
+    "noSources": "Für diese Sprache wurden keine Nachrichtenquellen gefunden.",
+    "loadFailed": "Die Liste der Nachrichtenquellen konnte gerade nicht geladen werden.",
+    "loadBusy": "Wikidata ist gerade ausgelastet. Bitte versuchen Sie es um {time} Uhr noch einmal.",
+    "retry": "Erneut versuchen",
+    "partial": "Einige Quellen waren nicht erreichbar, die Liste ist daher vielleicht unvollständig.",
+    "followers": {
+      "one": "{count} Follower",
+      "other": "{count} Follower"
+    },
+    "lastPost": "letzter Beitrag {ago}",
+    "lastPostToday": "heute etwas veröffentlicht",
+    "inactive": "Schon lange keine Beiträge",
+    "moved": "Umgezogen zu {acct}",
+    "verified": "Webseite bestätigt",
+    "verifiedTitle": "Der Server des Kontos hat bestätigt, dass es zu {domain} gehört.",
+    "follow": "Folgen",
+    "followName": "{name} folgen",
+    "following": "Folge ich",
+    "requested": "Angefragt",
+    "unfollowTitle": "Sie folgen dieser Quelle. Klicken, um nicht mehr zu folgen.",
+    "working": "Einen Moment …",
+    "followAll": {
+      "one": "Der angezeigten Quelle folgen",
+      "other": "Allen {count} angezeigten folgen"
+    },
+    "followAllConfirm": {
+      "one": "Dieser Quelle folgen?",
+      "other": "Diesen {count} Quellen folgen?"
+    },
+    "confirmYes": "Ja, folgen",
+    "confirmNo": "Abbrechen",
+    "followingProgress": "Wird gefolgt … {done} von {total}",
+    "followedSummary": {
+      "one": "Sie folgen jetzt einer neuen Quelle. Deren neueste Nachrichten kommen gerade auf Ihre Seite.",
+      "other": "Sie folgen jetzt {count} neuen Quellen. Deren neueste Nachrichten kommen gerade auf Ihre Seite."
+    },
+    "rateLimited": "Kurze Pause: {instance} hat um weniger Anfragen gebeten. Ab {time} Uhr geht es weiter.",
+    "followFailed": "{name} konnte nicht gefolgt werden. Bitte versuchen Sie es noch einmal.",
+    "notFound": "{acct} wurde nicht gefunden.",
+    "permissionTitle": "Noch ein Schritt: Folgen erlauben",
+    "permissionText": "Damit Sie hier Quellen folgen können, braucht Fedi News Ihre Erlaubnis, auf {instance} Konten zu folgen und Listen zu verwalten. Sie bestätigen das einmal dort. Ihre Einstellungen und Interessen bleiben erhalten.",
+    "permissionButton": "Folgen erlauben",
+    "listNote": "Neue Quellen kommen auch in Ihre Liste „{title}“.",
+    "listCreate": "Neue Quellen zusätzlich in eine eigene Liste „{title}“ aufnehmen",
+    "listCreateHint": "In den Einstellungen können Sie dann nur diese Liste anzeigen.",
+    "newListTitle": "Nachrichten",
+    "addTitle": "Einem beliebigen Konto folgen",
+    "addLabel": "Adresse des Kontos",
+    "addPlaceholder": "@name@server.social",
+    "addButton": "Suchen",
+    "addInvalid": "Bitte geben Sie eine Adresse wie @name@server.social ein.",
+    "sourceNote": "Quellen aus Wikidata, der freien Wissensdatenbank, und von Servern, die die Medienhäuser selbst betreiben. Die mit den meisten Followern zuerst.",
+    "sourceLink": "Über die Wikidata-Daten"
+  },
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
     "body": "Fedi News darf die Nachrichtenseiten, auf die Ihre Beiträge verweisen, nicht mehr lesen. Erlauben Sie es wieder, damit Sie zu jeder Nachricht Titel, Bild und Zusammenfassung sehen.",

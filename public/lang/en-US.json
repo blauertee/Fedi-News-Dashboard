@@ -147,6 +147,89 @@
     "cancel": "Cancel",
     "confirm": "Sign out"
   },
+  "discover": {
+    "title": "Find news sources",
+    "intro": "Follow news outlets with your Mastodon account. Their stories then appear on your page.",
+    "close": "Close",
+    "languageLabel": "Language",
+    "countryLabel": "Country",
+    "countryAll": "All countries",
+    "categoryLabel": "Type",
+    "categoryAll": "All types",
+    "category": {
+      "publicBroadcaster": "Public broadcasters",
+      "broadcast": "Radio and TV",
+      "press": "Newspapers and magazines",
+      "online": "Online news",
+      "agency": "News agencies"
+    },
+    "searchLabel": "Search",
+    "searchPlaceholder": "Name or address",
+    "loadingSources": "Looking up news sources…",
+    "checking": "Checking the accounts… {done} of {total}",
+    "shown": {
+      "one": "{count} source",
+      "other": "{count} sources"
+    },
+    "shownFiltered": {
+      "one": "{count} of {total} sources",
+      "other": "{count} of {total} sources"
+    },
+    "noResults": "No sources match your choice.",
+    "noSources": "No news sources were found for this language.",
+    "loadFailed": "The list of news sources couldn't be loaded right now.",
+    "loadBusy": "Wikidata is busy right now. Please try again at {time}.",
+    "retry": "Try again",
+    "partial": "Some sources couldn't be reached, so the list may be incomplete.",
+    "followers": {
+      "one": "{count} follower",
+      "other": "{count} followers"
+    },
+    "lastPost": "last post {ago}",
+    "lastPostToday": "posted today",
+    "inactive": "No posts for a long time",
+    "moved": "Moved to {acct}",
+    "verified": "Website confirmed",
+    "verifiedTitle": "The account's server has confirmed that it belongs to {domain}.",
+    "follow": "Follow",
+    "followName": "Follow {name}",
+    "following": "Following",
+    "requested": "Requested",
+    "unfollowTitle": "You follow this source. Click to unfollow.",
+    "working": "One moment…",
+    "followAll": {
+      "one": "Follow the source shown",
+      "other": "Follow all {count} shown"
+    },
+    "followAllConfirm": {
+      "one": "Follow this source?",
+      "other": "Follow these {count} sources?"
+    },
+    "confirmYes": "Yes, follow",
+    "confirmNo": "Cancel",
+    "followingProgress": "Following… {done} of {total}",
+    "followedSummary": {
+      "one": "You now follow {count} new source. Its latest stories are being added to your page.",
+      "other": "You now follow {count} new sources. Their latest stories are being added to your page."
+    },
+    "rateLimited": "Paused: {instance} asked us to slow down. You can continue at {time}.",
+    "followFailed": "Couldn't follow {name}. Please try again.",
+    "notFound": "{acct} couldn't be found.",
+    "permissionTitle": "One more step: allow following",
+    "permissionText": "To follow sources from here, Fedi News needs your permission to follow accounts and manage lists on {instance}. You'll confirm it there once. Your settings and interests stay as they are.",
+    "permissionButton": "Allow following",
+    "listNote": "New sources are also added to your list “{title}”.",
+    "listCreate": "Also put new sources in their own list “{title}”",
+    "listCreateHint": "In Settings you can then show only this list.",
+    "newListTitle": "News",
+    "addTitle": "Follow any account",
+    "addLabel": "Account address",
+    "addPlaceholder": "@name@server.social",
+    "addButton": "Look up",
+    "addInvalid": "Please enter an address like @name@server.social.",
+    "sourceNote": "Sources from Wikidata, the free knowledge base, and from servers run by the publishers themselves. Most followers first.",
+    "sourceLink": "About the Wikidata data"
+  },
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",
     "body": "Fedi News is no longer allowed to read the news websites your stories link to. Allow it again to see each story's title, picture and summary.",

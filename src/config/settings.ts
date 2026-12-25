@@ -3,8 +3,8 @@
  * (loaded at boot) with in-code fallbacks in `config/Config.ts`; this module
  * only owns the shapes so the rest of the app has stable types to import.
  *
- * Ranking and topic knobs are part of the portable PROFILE tier (export/import);
- * discovery knobs are operational defaults. See `config/Config.ts` and the
+ * Ranking and topic knobs are part of the portable PROFILE tier (export/import).
+ * See `config/Config.ts` and the
  * project `AGENTS.md` for how to add a new parameter.
  */
 
@@ -96,14 +96,4 @@ export interface ProgressiveKnobs {
   RECONCILE_INTERVAL_MS: number;
   /** How often the feed refreshes in the background, in ms (0 disables). */
   REFRESH_INTERVAL_MS: number;
-}
-
-export interface DiscoveryKnobs {
-  /** Bounded concurrency for the rel="me" homepage sweep. */
-  concurrency: number;
-  perRequestTimeoutMs: number;
-  /** Head-only read cap (Range: bytes=0-N). */
-  rangeBytes: number;
-  /** TTL for caching "this domain has no fediverse handle". */
-  negativeCacheTtlMs: number;
 }

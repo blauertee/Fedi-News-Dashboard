@@ -9,6 +9,16 @@ import { HttpError, RateLimitedError } from "../platform/net/NetErrors.js";
 import type { NetResponse } from "../platform/net/NetBackend.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
+import {
+  mapProfile,
+  mapRelationship,
+  nextMaxId,
+  type FediProfile,
+  type RawFullAccount,
+  type RawRelationship,
+  type Relationship,
+} from "./accounts.js";
+import { sameAcct } from "./acct.js";
 
 const log = createLogger("mastodon");
 
@@ -107,19 +117,126 @@ export class MastodonApi {
     return status.reblog ?? status;
   }
 
-  /** `POST /api/v1/accounts/:id/follow`. */
-  async follow(_accountId: string): Promise<void> {
-    throw new Error("MastodonApi.follow not implemented (Phase 1F)");
+  // --- following (Discover) ---------------------------------------------
+  // Reads need `read`; follow/unfollow need `write:follows` and list writes
+  // `write:lists` — a token without them gets a 403 (`HttpError`, kind `auth`).
+
+  /**
+   * Find an account on the user's server by address, fetching it from its
+   * home server if the server hasn't seen it yet
+   * (`GET /api/v2/search?resolve=true&type=accounts`). Falls back to
+   * `/api/v1/accounts/lookup` (known accounts only) when search isn't
+   * available. Null when nothing matches.
+   */
+  async resolveAccount(acct: string): Promise<FediProfile | null> {
+    const params = new URLSearchParams({ q: `@${acct}`, type: "accounts", resolve: "true", limit: "5" });
+    const res = await this.net.api({ url: this.url(`/api/v2/search?${params.toString()}`), responseType: "json" });
+    if (res.ok) {
+      const body = await res.json<{ accounts?: RawFullAccount[] }>();
+      const accounts = (body.accounts ?? []).map(mapProfile);
+      return accounts.find((a) => sameAcct(a.acct, acct, this.instance)) ?? null;
+    }
+    if (res.status !== 404 && res.status !== 400) this.fail(res, "search");
+    const lookup = await this.net.api({
+      url: this.url(`/api/v1/accounts/lookup?${new URLSearchParams({ acct }).toString()}`),
+      responseType: "json",
+    });
+    if (lookup.status === 404) return null;
+    if (!lookup.ok) this.fail(lookup, "lookup");
+    return mapProfile(await lookup.json<RawFullAccount>());
   }
 
-  /** `POST /api/v1/lists/:list_id/accounts` (must follow first). */
-  async addToList(_listId: string, _accountId: string): Promise<void> {
-    throw new Error("MastodonApi.addToList not implemented (Phase 1F)");
+  /** `GET /api/v1/accounts/relationships?id[]=…` — following / requested per id. */
+  async relationships(ids: string[]): Promise<Relationship[]> {
+    if (ids.length === 0) return [];
+    const params = new URLSearchParams();
+    for (const id of ids) params.append("id[]", id);
+    const res = await this.net.api({
+      url: this.url(`/api/v1/accounts/relationships?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "relationships");
+    return (await res.json<RawRelationship[]>()).map(mapRelationship);
   }
 
-  /** Resolve an account (webfinger / public account API) for follower counts. */
-  async account(_acct: string): Promise<Account> {
-    throw new Error("MastodonApi.account not implemented (Phase 1F)");
+  /**
+   * One page of whom `accountId` follows (`GET /api/v1/accounts/:id/following`),
+   * newest follow first; `next` is the `max_id` of the following page, or null.
+   */
+  async following(
+    accountId: string,
+    opts: { limit: number; maxId?: string },
+  ): Promise<{ accounts: FediProfile[]; next: string | null }> {
+    const params = new URLSearchParams({ limit: String(opts.limit) });
+    if (opts.maxId) params.set("max_id", opts.maxId);
+    const res = await this.net.api({
+      url: this.url(`/api/v1/accounts/${encodeURIComponent(accountId)}/following?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "following");
+    const accounts = (await res.json<RawFullAccount[]>()).map(mapProfile);
+    return { accounts, next: nextMaxId(res.headers["link"]) };
+  }
+
+  /** `POST /api/v1/accounts/:id/follow` — `requested` for a locked account. */
+  async follow(accountId: string): Promise<Relationship> {
+    return this.postRelationship(accountId, "follow");
+  }
+
+  /** `POST /api/v1/accounts/:id/unfollow` (Mastodon also drops it from the user's lists). */
+  async unfollow(accountId: string): Promise<Relationship> {
+    return this.postRelationship(accountId, "unfollow");
+  }
+
+  /** `POST /api/v1/lists` — a new list owned by the user. */
+  async createList(title: string): Promise<MastodonList> {
+    const res = await this.net.api({
+      url: this.url("/api/v1/lists"),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "create list");
+    const raw = await res.json<RawList>();
+    return { id: raw.id, title: raw.title };
+  }
+
+  /** `POST /api/v1/lists/:list_id/accounts` — the accounts must be followed first. */
+  async addToList(listId: string, accountIds: string[]): Promise<void> {
+    const res = await this.net.api({
+      url: this.url(`/api/v1/lists/${encodeURIComponent(listId)}/accounts`),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_ids: accountIds }),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "add to list");
+  }
+
+  /**
+   * An account's recent posts (`GET /api/v1/accounts/:id/statuses`, no
+   * replies) — fills the wall from a newly followed source, whose older posts
+   * never reach the home timeline.
+   */
+  async accountStatuses(accountId: string, limit: number): Promise<MastodonStatus[]> {
+    const params = new URLSearchParams({ limit: String(limit), exclude_replies: "true" });
+    const res = await this.net.api({
+      url: this.url(`/api/v1/accounts/${encodeURIComponent(accountId)}/statuses?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "account statuses");
+    return (await res.json<RawStatus[]>()).map(mapStatus);
+  }
+
+  private async postRelationship(accountId: string, action: "follow" | "unfollow"): Promise<Relationship> {
+    const res = await this.net.api({
+      url: this.url(`/api/v1/accounts/${encodeURIComponent(accountId)}/${action}`),
+      method: "POST",
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, action);
+    return mapRelationship(await res.json<RawRelationship>());
   }
 
   /** Throw the typed error for a non-2xx answer. */

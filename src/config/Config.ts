@@ -4,7 +4,6 @@ import type {
   FeedKnobs,
   LearningKnobs,
   ProgressiveKnobs,
-  DiscoveryKnobs,
 } from "./settings.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -41,10 +40,107 @@ export interface ProgressiveConfig extends ProgressiveKnobs {
   REFRESH_INTERVAL_MIN_MS: number;
 }
 
-/** Discovery knobs plus the endpoints the discovery stages talk to. */
-export interface DiscoveryConfig extends DiscoveryKnobs {
-  /** Public Wikidata SPARQL endpoint (WikidataClient). */
-  wikidataEndpoint: string;
+/**
+ * The outlet types Discover groups sources by (a filter in the panel). Each
+ * Wikidata class in `discovery.wikidata.classes` maps to one; the panel's
+ * labels live under `discover.category` in the locale files.
+ */
+export type DiscoverCategory = "publicBroadcaster" | "broadcast" | "press" | "online" | "agency";
+
+/** One outlet language Discover offers (discovery/WikidataClient.ts). */
+export interface DiscoverLanguageScope {
+  /** Wikidata item of the language, matched against "language of work" (P407). */
+  language: string;
+  /**
+   * Countries (ISO 3166 code -> Wikidata item) whose outlets count when an
+   * item states no language at all (broadcasters often don't), matched against
+   * "country" (P17). Also the panel's country filter, in this order.
+   */
+  countries: Record<string, string>;
+}
+
+/** A Mastodon server run by a publisher itself (discovery/DirectoryProvider.ts). */
+export interface PublisherInstance {
+  /** Host name, e.g. `ard.social`. Every local account on it is the publisher's own. */
+  host: string;
+  /** Outlet language tags (keys of `discovery.wikidata.languages`) it serves. */
+  languages: string[];
+  /** ISO country codes of the publisher (for the country filter). */
+  countries: string[];
+  /** The outlet type its accounts are listed under. */
+  category: DiscoverCategory;
+}
+
+/** discovery/* — finding and following news sources (the Discover panel). */
+export interface DiscoveryConfig {
+  /** discovery/WikidataClient.ts — the primary source of candidate outlets. */
+  wikidata: {
+    /** Public SPARQL endpoint (CORS-enabled; asks for a descriptive User-Agent). */
+    endpoint: string;
+    /** The query's own timeout; WDQS gives up at 60 s anyway. */
+    timeoutMs: number;
+    /** How long one language's result list is reused before asking again. */
+    cacheTtlMs: number;
+    /** `LIMIT` on the query — a cap on candidates per language. */
+    maxCandidates: number;
+    /** Width (px) of the Wikimedia Commons thumbnail used for an outlet's logo. */
+    logoWidthPx: number;
+    /** Page the panel's "Sources from Wikidata" link opens. */
+    sourceUrl: string;
+    /** Outlet languages offered, by BCP-47 primary language tag. */
+    languages: Record<string, DiscoverLanguageScope>;
+    /**
+     * Direct "instance of" (P31) classes that count as news media, each with
+     * its category. Derived from the subclass tree by
+     * `scripts/dev/wikidata-classes.mjs` (a live subclass walk is too slow for
+     * the panel); blogs, podcasts, academic journals and fan magazines are
+     * left out on purpose — they aren't news outlets.
+     */
+    classes: Record<string, DiscoverCategory>;
+  };
+  /** discovery/DirectoryProvider.ts — servers run by publishers themselves. */
+  publisherInstances: PublisherInstance[];
+  directory: {
+    /** `limit` of one `/api/v1/directory?local=true` page (Mastodon caps at 80). */
+    pageLimit: number;
+    timeoutMs: number;
+    /** How long a server's directory is reused before asking again. */
+    cacheTtlMs: number;
+  };
+  /** discovery/ProfileLookup.ts — public profile lookups on each account's own server. */
+  profiles: {
+    timeoutMs: number;
+    /** How long a looked-up profile (followers, last post, moved) is reused. */
+    cacheTtlMs: number;
+    /** How long "this account couldn't be looked up" is remembered. */
+    negativeCacheTtlMs: number;
+    /** Cap on remembered profiles; the oldest are dropped first. */
+    maxEntries: number;
+  };
+  /** No post for this many days marks an account as inactive (left out of "Follow all"). */
+  inactiveAfterDays: number;
+  /** discovery/FollowService.ts: how long an address -> account id resolution on the user's server is reused. */
+  resolveCacheTtlMs: number;
+  /** discovery/FollowService.ts — reading whom the user already follows. */
+  following: {
+    /** `limit` of one `/api/v1/accounts/:id/following` page. */
+    pageLimit: number;
+    /** Pages read at most; past that, "already following" shows when Follow is clicked. */
+    maxPages: number;
+  };
+  follow: {
+    /** Most accounts one "Follow all shown" click follows. */
+    maxBatch: number;
+  };
+  /** app/SourceSeeder.ts — filling the wall from newly followed accounts' recent posts. */
+  seed: {
+    /** Accounts seeded per run (the first ones followed). */
+    maxAccounts: number;
+    /** `limit` of each account's `/api/v1/accounts/:id/statuses` page. */
+    statusesPerAccount: number;
+    /** API requests one seeding run may spend. */
+    requestBudget: number;
+  };
 }
 
 export interface AppConfig {
@@ -52,11 +148,6 @@ export interface AppConfig {
   app: {
     /** User-Agent sent on every outbound request. */
     userAgent: string;
-    /**
-     * Instance page the "Find news accounts to follow" empty-state action opens
-     * (App.ts): Mastodon's trending news links, with the accounts sharing them.
-     */
-    findAccountsPath: string;
   };
   /** platform/ext/HostAccess.ts (browser extension only) */
   extension: {
@@ -70,6 +161,12 @@ export interface AppConfig {
   };
   /** auth/OAuthClient.ts */
   auth: {
+    /**
+     * OAuth scopes registered with the app and asked for at sign-in: reading,
+     * plus following and list management for Discover. A changed value
+     * re-registers the app on the next sign-in (the cached registration
+     * remembers its scopes).
+     */
     scopes: string;
     /** OAuth client_name registered on each instance. */
     appName: string;
@@ -203,6 +300,15 @@ export interface AppConfig {
       /** How often (ms) "Updated X min ago" re-renders. */
       tickMs: number;
     };
+    /** ui/DiscoverPanel.ts + app/DiscoverController.ts */
+    discover: {
+      /** Longest outlet description shown in a result row (longer is cut). */
+      descriptionMaxChars: number;
+      /** Size (px) of a result row's avatar / logo. */
+      avatarPx: number;
+      /** Open Discover by itself once per sign-in when the first load finds no news. */
+      firstRunAutoOpen: boolean;
+    };
   };
   /** lang/locale.ts + main.ts — which locale the UI speaks. */
   i18n: {
@@ -328,13 +434,12 @@ export const DEFAULT_CONFIG: AppConfig = {
   app: {
     userAgent:
       "FediNewsDashboard/0.1 (+https://github.com/blauertee/fedi-news-dashboard)",
-    findAccountsPath: "/explore/links",
   },
   extension: {
     hostOrigins: ["<all_urls>"],
   },
   auth: {
-    scopes: "read read:statuses read:accounts read:follows",
+    scopes: "read write:follows write:lists",
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
@@ -427,11 +532,60 @@ export const DEFAULT_CONFIG: AppConfig = {
     REFRESH_INTERVAL_MIN_MS: 60_000,
   },
   discovery: {
-    concurrency: 25,
-    perRequestTimeoutMs: 7000,
-    rangeBytes: 100 * 1024,
-    negativeCacheTtlMs: 7 * 24 * 60 * 60 * 1000,
-    wikidataEndpoint: "https://query.wikidata.org/sparql",
+    wikidata: {
+      endpoint: "https://query.wikidata.org/sparql",
+      timeoutMs: 45_000,
+      cacheTtlMs: 7 * 24 * 60 * 60 * 1000,
+      maxCandidates: 600,
+      logoWidthPx: 96,
+      sourceUrl: "https://www.wikidata.org/wiki/Property:P4033",
+      languages: {
+        de: { language: "Q188", countries: { DE: "Q183", AT: "Q40", CH: "Q39", LI: "Q347", LU: "Q32" } },
+        en: {
+          language: "Q1860",
+          countries: { US: "Q30", GB: "Q145", CA: "Q16", AU: "Q408", NZ: "Q664", IE: "Q27" },
+        },
+      },
+      // The full list is in public/config.json; these keep the in-code
+      // fallback usable (newspaper, daily newspaper, magazine, online
+      // newspaper, news website, broadcaster, public broadcaster, news agency).
+      classes: {
+        Q11032: "press",
+        Q1110794: "press",
+        Q41298: "press",
+        Q1153191: "online",
+        Q17232649: "online",
+        Q15265344: "broadcast",
+        Q1126006: "publicBroadcaster",
+        Q192283: "agency",
+      },
+    },
+    publisherInstances: [],
+    directory: {
+      pageLimit: 80,
+      timeoutMs: 10_000,
+      cacheTtlMs: 24 * 60 * 60 * 1000,
+    },
+    profiles: {
+      timeoutMs: 8000,
+      cacheTtlMs: 24 * 60 * 60 * 1000,
+      negativeCacheTtlMs: 6 * 60 * 60 * 1000,
+      maxEntries: 2000,
+    },
+    inactiveAfterDays: 90,
+    resolveCacheTtlMs: 7 * 24 * 60 * 60 * 1000,
+    following: {
+      pageLimit: 80,
+      maxPages: 10,
+    },
+    follow: {
+      maxBatch: 20,
+    },
+    seed: {
+      maxAccounts: 20,
+      statusesPerAccount: 20,
+      requestBudget: 25,
+    },
   },
   ui: {
     tile: {
@@ -463,6 +617,11 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     statusBar: {
       tickMs: 30_000,
+    },
+    discover: {
+      descriptionMaxChars: 160,
+      avatarPx: 48,
+      firstRunAutoOpen: true,
     },
   },
   i18n: {
