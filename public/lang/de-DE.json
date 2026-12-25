@@ -382,36 +382,6 @@
     "heading": "Startseite",
     "saved": "Gespeichert.",
     "savedLater": "Gespeichert. Es erscheint, sobald der Dienst antwortet.",
-    "shortcuts": {
-      "title": "Meine Seiten",
-      "hint": "Große Knöpfe oben auf der Seite für die wichtigsten Webseiten. Sie öffnen sich im selben Tab; mit „Zurück“ kommen Sie wieder hierher.",
-      "nameLabel": "Name",
-      "addressLabel": "Internetadresse",
-      "symbolLabel": "Symbol (freiwillig)",
-      "add": "Hinzufügen",
-      "save": "Speichern",
-      "cancel": "Abbrechen",
-      "edit": "Ändern",
-      "remove": "Entfernen",
-      "moveUp": "Nach oben",
-      "moveDown": "Nach unten",
-      "actionFor": "{action}: {name}",
-      "suggestions": "Vorschläge",
-      "suggest": "+ {name}",
-      "problem": {
-        "noLabel": "Bitte geben Sie einen Namen ein.",
-        "noUrl": "Bitte geben Sie eine Internetadresse ein.",
-        "badUrl": "Das ist keine Internetadresse. Beispiel: www.wikipedia.org",
-        "notHttps": "Es gehen nur sichere Adressen, die mit https:// beginnen.",
-        "tooLong": "Diese Adresse ist zu lang.",
-        "duplicate": "Diese Seite steht schon in der Liste.",
-        "full": {
-          "one": "Es ist nur Platz für {count} Seite.",
-          "other": "Es ist nur Platz für {count} Seiten. Bitte entfernen Sie zuerst eine."
-        },
-        "gone": "Diese Seite wurde inzwischen entfernt."
-      }
-    },
     "weather": {
       "title": "Wetter",
       "hint": "Aus, bis Sie einen Ort auswählen. Der Ortsname wird dann einmal bei Open-Meteo.com nachgeschlagen; danach wird nur die ungefähre Lage dorthin geschickt, um die Vorhersage zu holen.",
@@ -443,15 +413,6 @@
         "showers": "Schauer",
         "thunderstorm": "Gewitter"
       }
-    },
-    "clip": {
-      "title": "Kurznachrichten als Video",
-      "hint": "Zeigt oben auf der Seite die neueste Ausgabe. Sie wird nur abgespielt, wenn Sie auf den Knopf drücken.",
-      "off": "Keine",
-      "terms": "Nutzungsbedingungen",
-      "play": "▶ {title}, {time}",
-      "suggest": "Passt zu den Nachrichten auf dieser Seite: „{title}“.",
-      "turnOn": "Anzeigen"
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",

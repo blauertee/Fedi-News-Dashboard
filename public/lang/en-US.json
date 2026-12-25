@@ -382,36 +382,6 @@
     "heading": "Start page",
     "saved": "Saved.",
     "savedLater": "Saved. It will appear as soon as the service answers.",
-    "shortcuts": {
-      "title": "My pages",
-      "hint": "Large buttons at the top of the page for the websites used most. They open in the same tab; the browser's Back button returns here.",
-      "nameLabel": "Name",
-      "addressLabel": "Web address",
-      "symbolLabel": "Symbol (optional)",
-      "add": "Add",
-      "save": "Save",
-      "cancel": "Cancel",
-      "edit": "Change",
-      "remove": "Remove",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "actionFor": "{action}: {name}",
-      "suggestions": "Suggestions",
-      "suggest": "+ {name}",
-      "problem": {
-        "noLabel": "Please enter a name.",
-        "noUrl": "Please enter a web address.",
-        "badUrl": "That isn't a web address. Example: www.wikipedia.org",
-        "notHttps": "Only secure addresses that begin with https:// can be added.",
-        "tooLong": "That address is too long.",
-        "duplicate": "That page is already in the list.",
-        "full": {
-          "one": "There is only room for {count} page.",
-          "other": "There is only room for {count} pages. Please remove one first."
-        },
-        "gone": "That page has been removed in the meantime."
-      }
-    },
     "weather": {
       "title": "Weather",
       "hint": "Off until you choose a town. The town's name is then looked up once at Open-Meteo.com; after that only its rough position is sent there, to fetch the forecast.",
@@ -443,15 +413,6 @@
         "showers": "Showers",
         "thunderstorm": "Thunderstorm"
       }
-    },
-    "clip": {
-      "title": "The news in brief, as a video",
-      "hint": "Shows the latest edition at the top of the page. It plays only when you press the button.",
-      "off": "None",
-      "terms": "Terms of use",
-      "play": "▶ {title}, {time}",
-      "suggest": "Goes with the news on this page: “{title}”.",
-      "turnOn": "Show it"
     },
     "reader": {
       "label": "Open articles in reader view",

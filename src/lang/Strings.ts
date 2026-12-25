@@ -504,41 +504,8 @@ export interface Strings {
     heading: string;
     /** Settings block: shown for a moment after a change. */
     saved: string;
-    /** …when the weather service or the outlet hasn't answered yet. */
+    /** …when the weather service hasn't answered yet. */
     savedLater: string;
-    shortcuts: {
-      /** Heading, and the accessible name of the shortcut bar. */
-      title: string;
-      hint: string;
-      nameLabel: string;
-      addressLabel: string;
-      symbolLabel: string;
-      add: string;
-      /** Saves a changed shortcut. */
-      save: string;
-      cancel: string;
-      edit: string;
-      remove: string;
-      moveUp: string;
-      moveDown: string;
-      /** `{action}` `{name}` — accessible name of a row's button ("Remove: Bahn") */
-      actionFor: string;
-      suggestions: string;
-      /** `{name}` */
-      suggest: string;
-      /** Why an entry was refused (`ShortcutProblem`). */
-      problem: {
-        noLabel: string;
-        noUrl: string;
-        badUrl: string;
-        notHttps: string;
-        tooLong: string;
-        duplicate: string;
-        /** `{count}` — the limit */
-        full: Plural;
-        gone: string;
-      };
-    };
     weather: {
       title: string;
       hint: string;
@@ -576,18 +543,6 @@ export interface Strings {
         showers: string;
         thunderstorm: string;
       };
-    };
-    clip: {
-      title: string;
-      hint: string;
-      off: string;
-      terms: string;
-      /** `{title}` `{time}` — the button on the page */
-      play: string;
-      /** `{title}` — in Settings, when stories of the outlet are on the wall */
-      suggest: string;
-      /** Switches the suggested programme on. */
-      turnOn: string;
     };
     reader: {
       label: string;

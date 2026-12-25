@@ -1,33 +1,25 @@
-import type { Shortcut } from "../startpage/shortcuts.js";
-import { symbolOf } from "../startpage/shortcuts.js";
 import type { WeatherDay, WeatherGlance } from "../startpage/weather/weather.js";
-import type { DailyClip } from "../startpage/clip/dailyClip.js";
-import { format, formatClock, formatPercent, formatTemperature, getStrings } from "../lang/Strings.js";
+import { format, formatPercent, formatTemperature, getStrings } from "../lang/Strings.js";
 import { weatherSymbol } from "./weatherSymbols.js";
 import { el } from "./dom.js";
 
 /** Everything the strip shows, all of it from storage. */
 export interface StartPageView {
-  shortcuts: Shortcut[];
   weather: WeatherGlance | null;
   /** Where the weather attribution links to. */
   weatherSourceUrl: string;
-  clip: DailyClip | null;
   /** Show "Watch all" (the wall is showing its videos and there are several). */
   watchAll: boolean;
 }
 
 export interface StartPageStripOptions {
-  onOpenShortcut(url: string): void;
-  onPlayClip(clip: DailyClip): void;
   onWatchAll(): void;
   /** An outside link (the attribution) — through the platform `Opener`. */
   onOpenExternal(url: string): void;
 }
 
 /**
- * A plain bar between the header and the wall: shortcuts, weather, the daily
- * clip, "Watch all". Deliberately minimal — it proves the start-page services
+ * A plain bar between the header and the wall: weather and "Watch all". Deliberately minimal — it proves the start-page services
  * end to end; how they look on the page is the redesign's. Hidden while there
  * is nothing to show, so a page without any of it looks as before. Rendering
  * never causes a request: icons and stills are data URLs, symbols are text.
@@ -42,33 +34,12 @@ export class StartPageStrip {
 
   render(view: StartPageView): void {
     const parts: HTMLElement[] = [];
-    if (view.shortcuts.length > 0) parts.push(this.shortcuts(view.shortcuts));
     if (view.weather) parts.push(this.weather(view.weather, view.weatherSourceUrl));
-    if (view.clip) parts.push(this.clip(view.clip));
     if (view.watchAll) {
       parts.push(button("btn btn--primary start-strip__watch-all", getStrings().video.playAll, () => this.opts.onWatchAll()));
     }
     this.element.replaceChildren(...parts);
     this.element.hidden = parts.length === 0;
-  }
-
-  private shortcuts(list: Shortcut[]): HTMLElement {
-    const nav = el("nav", "start-strip__shortcuts");
-    nav.setAttribute("aria-label", getStrings().startPage.shortcuts.title);
-    for (const shortcut of list) {
-      // A real link: the browser shows where it goes, and middle-click works.
-      const link = el("a", "btn start-strip__shortcut");
-      link.href = shortcut.url;
-      link.dataset["url"] = shortcut.url;
-      link.append(symbol(shortcut), el("span", "start-strip__shortcut-label", shortcut.label));
-      link.addEventListener("click", (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // the browser's own "open in a new tab"
-        e.preventDefault(); // following the link itself would bypass the Opener
-        this.opts.onOpenShortcut(shortcut.url);
-      });
-      nav.append(link);
-    }
-    return nav;
   }
 
   private weather(glance: WeatherGlance, sourceUrl: string): HTMLElement {
@@ -92,18 +63,6 @@ export class StartPageStrip {
     return box;
   }
 
-  private clip(clip: DailyClip): HTMLElement {
-    const label = format(getStrings().startPage.clip.play, { title: clip.title, time: formatClock(clip.publishedAt) });
-    const play = button("btn start-strip__clip", "", () => this.opts.onPlayClip(clip));
-    if (clip.posterData) {
-      const still = el("img", "start-strip__clip-still");
-      still.alt = "";
-      still.src = clip.posterData;
-      play.append(still);
-    }
-    play.append(el("span", "", label));
-    return play;
-  }
 }
 
 function dayText(label: string, day: WeatherDay): string {
@@ -111,18 +70,6 @@ function dayText(label: string, day: WeatherDay): string {
   const range = format(s.range, { min: formatTemperature(day.min), max: formatTemperature(day.max) });
   const rain = day.precipitation === null ? "" : `, ${format(s.precipitation, { value: formatPercent(day.precipitation) })}`;
   return `${label}: ${weatherSymbol(day.condition)} ${range}${rain}`;
-}
-
-function symbol(shortcut: Shortcut): HTMLElement {
-  if (!shortcut.symbol && shortcut.icon) {
-    const img = el("img", "start-strip__symbol");
-    img.alt = "";
-    img.src = shortcut.icon;
-    return img;
-  }
-  const text = el("span", "start-strip__symbol", symbolOf(shortcut));
-  text.setAttribute("aria-hidden", "true");
-  return text;
 }
 
 function button(className: string, label: string, onClick: () => void): HTMLButtonElement {

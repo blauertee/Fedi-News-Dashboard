@@ -1,10 +1,8 @@
 /**
- * The start page's services: "My pages", weather, the daily clip, setup state,
- * small settings, and the plain messages. Runs against `public/dist` (`npm
+ * The start page's services: weather, setup state, small settings, and the plain messages. Runs against `public/dist` (`npm
  * test` builds first) with no dependencies: storage is in memory behind the real
  * `StorageFacade`, the network a fake `NetBackend` behind the real `NetFacade`.
- * The answers in `fixtures/startpage/` are real ones (December 2026; the 20 Uhr
- * feed cut to two editions).
+ * The answers in `fixtures/startpage/` are real ones (December 2026).
  */
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual as same } from "node:util";
@@ -17,21 +15,13 @@ log.settings.minLevel = 6;
 const { getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
-const { FetchNetBackend } = await import(`${B}/platform/net/FetchNetBackend.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 const { runRefreshCycle } = await import(`${B}/app/RefreshCycle.js`);
 const { createStartPageServices } = await import(`${B}/startpage/services.js`);
-const { ShortcutStore } = await import(`${B}/startpage/ShortcutStore.js`);
 const { SetupStore, SETUP_STEPS } = await import(`${B}/startpage/SetupStore.js`);
 const { StartPagePrefs } = await import(`${B}/startpage/StartPagePrefs.js`);
-const S = await import(`${B}/startpage/shortcuts.js`);
-const I = await import(`${B}/startpage/imageData.js`);
-const { fetchSiteIcon, iconCandidates } = await import(`${B}/startpage/SiteIcon.js`);
 const W = await import(`${B}/startpage/weather/weather.js`);
 const O = await import(`${B}/startpage/weather/OpenMeteoProvider.js`);
-const C = await import(`${B}/startpage/clip/dailyClip.js`);
-const { parsePodcast } = await import(`${B}/startpage/clip/PodcastClipProvider.js`);
-const { revalidate } = await import(`${B}/pipeline/VideoResolver.js`);
 const P = await import(`${B}/ui/plainStatus.js`);
 const L = await import(`${B}/lang/Strings.js`);
 
@@ -65,7 +55,7 @@ function memStorage() {
   return new StorageFacade(backend);
 }
 
-/** A NetFacade over `route(url, req)` → { status, body } (string, object or bytes) or an Error; records URLs. */
+/** A NetFacade over `route(url, req)` → { status, body } (string or object) or an Error; records URLs. */
 function fakeNet(storage, route) {
   const urls = [];
   const backend = {
@@ -79,7 +69,6 @@ function fakeNet(storage, route) {
         finalUrl: req.url, status, ok: status < 300, headers: {},
         text: async () => (req.maxBytes ? text.slice(0, req.maxBytes) : text),
         json: async () => JSON.parse(text),
-        bytes: async () => (body instanceof Uint8Array ? body : new TextEncoder().encode(text)).subarray(0, req.maxBytes),
       };
     },
   };
@@ -89,125 +78,12 @@ function fakeNet(storage, route) {
   return { net, urls };
 }
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-const JPG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
 const yes = { granted: async () => true, request: async () => true };
 
 {
   const json = JSON.parse(read("public/config.json"));
   check("config.json matches DEFAULT_CONFIG: startPage", same(json.startPage, DEFAULT_CONFIG.startPage));
   check("config.json matches DEFAULT_CONFIG: extension, queue gap", same(json.extension, DEFAULT_CONFIG.extension) && json.ui.videoPlayer.queueGapMs === DEFAULT_CONFIG.ui.videoPlayer.queueGapMs);
-}
-
-// ---- shortcut addresses ------------------------------------------------------------
-{
-  const ok = [
-    ["https://www.bahn.de", "https://www.bahn.de/"],
-    ["www.bahn.de", "https://www.bahn.de/"],
-    ["  bahn.de/fahrplan?x=1  ", "https://bahn.de/fahrplan?x=1"],
-    ["HTTPS://Bahn.DE/", "https://bahn.de/"],
-    ["example.org:8443/x", "https://example.org:8443/x"],
-    ["https://müller.de/", "https://xn--mller-kva.de/"],
-  ];
-  for (const [raw, url] of ok) check(`address ok: ${raw}`, same(S.checkShortcutUrl(raw), { ok: true, url }), S.checkShortcutUrl(raw));
-  const bad = [
-    ["", "noUrl"], ["   ", "noUrl"],
-    ["http://bahn.de", "notHttps"],
-    ["javascript:alert(1)", "notHttps"], ["JavaScript:alert(1)//bahn.de", "notHttps"], [" \tjavascript:alert(1)", "notHttps"],
-    ["java\nscript:alert(1)", "badUrl"],
-    ["data:text/html,<script>alert(1)</script>", "notHttps"],
-    ["file:///etc/passwd", "notHttps"], ["about:config", "notHttps"], ["blob:https://a.b/x", "notHttps"],
-    ["moz-extension://abc/dashboard.html", "notHttps"], ["view-source:https://a.b", "notHttps"],
-    ["https://bahn.de@evil.example/", "badUrl"], ["https://user:pw@bahn.de/", "badUrl"], ["bahn.de@evil.example", "badUrl"],
-    ["https://", "badUrl"], ["https://localhost/", "badUrl"], ["bahn", "badUrl"], ["zwei wörter.de", "badUrl"],
-    [`https://a.example/${"x".repeat(3000)}`, "tooLong"],
-  ];
-  for (const [raw, problem] of bad) {
-    const r = S.checkShortcutUrl(raw);
-    check(`address refused: ${raw.slice(0, 50)}`, !r.ok && r.problem === problem, r);
-  }
-}
-
-// ---- shortcut store ------------------------------------------------------------------
-{
-  const storage = memStorage();
-  const store = new ShortcutStore(storage);
-  check("no shortcuts at first", same(await store.list(), []));
-  const a = await store.add({ label: "  Die ‮ Bahn ", url: "bahn.de", symbol: "🚆" });
-  check("add: tidied label, https address, symbol", a.ok && same(a.list.map(({ id, ...s }) => s), [{ label: "Die Bahn", url: "https://bahn.de/", symbol: "🚆" }]), a);
-  const b = await store.add({ label: "Wikipedia – die freie Enzyklopädie", url: "https://de.wikipedia.org/" });
-  check("add: a long label is cut to the limit", b.ok && [...b.list[1].label].length <= getConfig().startPage.shortcuts.maxLabelChars, b.list?.[1]);
-  const c = await store.add({ label: "ZDF", url: "https://www.zdf.de/" });
-  check("refused: duplicate", (await store.add({ label: "x", url: "https://bahn.de" })).problem === "duplicate");
-  check("refused: no label", (await store.add({ label: " ​ ", url: "https://a.example" })).problem === "noLabel");
-  check("refused: script address", (await store.add({ label: "x", url: "javascript:alert(1)" })).problem === "notHttps");
-  check("refusals store nothing", (await store.list()).length === 3);
-
-  const order = async () => (await store.list()).map((s) => s.id);
-  await store.move(c.id, 0);
-  check("move to the front", same(await order(), [c.id, a.id, b.id]));
-  await store.move(c.id, 99);
-  check("move past the end is clamped", same(await order(), [a.id, b.id, c.id]));
-  check("move of an unknown id", (await store.move("nope", 0)).problem === "gone");
-
-  const icon = I.toImageDataUrl(PNG, 100);
-  await store.setIcon(a.id, "https://bahn.de/", icon);
-  check("icon attached", (await store.list())[0].icon === icon);
-  check("icon for an address that changed meanwhile is dropped", (await store.setIcon(a.id, "https://other.example/", icon)).problem === "gone");
-  await store.update(a.id, { label: "Bahn", url: "https://bahn.de/reise" });
-  check("update keeps the icon on the same site, drops the symbol", same((await store.list())[0], { id: a.id, label: "Bahn", url: "https://bahn.de/reise", icon }), (await store.list())[0]);
-  await store.update(a.id, { label: "Bus", url: "https://bus.example/" });
-  check("update to another site drops the icon", !("icon" in (await store.list())[0]));
-  check("update may keep its own address", (await store.update(a.id, { label: "Bus 2", url: "https://bus.example/" })).ok);
-  check("update to another entry's address refused", (await store.update(a.id, { label: "x", url: "https://www.zdf.de/" })).problem === "duplicate");
-  await store.remove(b.id);
-  check("remove", same(await order(), [a.id, c.id]));
-  check("remove twice", (await store.remove(b.id)).problem === "gone");
-
-  // Clicks in quick succession: none lost, limit held.
-  const max = getConfig().startPage.shortcuts.maxShortcuts;
-  const results = await Promise.all(Array.from({ length: 12 }, (_, i) => store.add({ label: `S${i}`, url: `https://s${i}.example/` })));
-  check("never more than maxShortcuts", (await store.list()).length === max);
-  check("the rest is refused as full", results.filter((r) => r.problem === "full").length === 12 - (max - 2));
-  check("ids are unique", new Set(await order()).size === max);
-
-  await storage.set("PROFILE", "shortcuts", [{ id: "x", label: "x", url: "javascript:alert(1)" }], 1);
-  check("a tampered stored list isn't used", same(await store.list(), []));
-}
-check("symbol: the label's first character", S.symbolOf({ label: "über uns" }) === "Ü" && S.symbolOf({ label: "👩‍🚒 Wache" }) === "👩‍🚒");
-
-// ---- pictures as data URLs, site icons -----------------------------------------------------
-{
-  check("sniff: png / jpeg", I.sniffImageType(PNG) === "image/png" && I.sniffImageType(JPG) === "image/jpeg");
-  check("sniff: svg and html aren't pictures", ["<svg xmlns='http://www.w3.org/2000/svg'/>", "<!doctype html>"].every((t) => I.sniffImageType(new TextEncoder().encode(t)) === null));
-  check("too large: null", I.toImageDataUrl(new Uint8Array(200).fill(1).map((x, i) => PNG[i] ?? x), 100) === null);
-  const data = I.toImageDataUrl(PNG, 100);
-  check("data URL accepted", I.isImageDataUrl(data, 100));
-  for (const v of ["data:image/svg+xml;base64,PHN2Zy8+", "data:text/html;base64,PGI+", 'data:image/png;base64,AA" onerror="x', "https://a.example/x.png", 5, `data:image/png;base64,${"A".repeat(1000)}`]) {
-    check(`data URL refused: ${String(v).slice(0, 40)}`, !I.isImageDataUrl(v, 100));
-  }
-  const html = `<head><link rel="shortcut icon" href="/s.ico"><link rel=icon sizes="96x96" href="/i96.png?a=1&amp;b=2"><link rel="icon" type="image/svg+xml" href="/i.svg">
-    <link rel="apple-touch-icon" href="https://static.zdf.de/t.png"><link rel="icon" sizes="96x96" href="https://cdn.tracker.example/i.png"><link rel="stylesheet" href="/x.css">`;
-  check("icon candidates: the site's own, near 96 px first, favicon.ico last", same(iconCandidates(html, "https://www.zdf.de/a/b"), ["https://www.zdf.de/i96.png?a=1&b=2", "https://www.zdf.de/s.ico", "https://www.zdf.de/favicon.ico"]), iconCandidates(html, "https://www.zdf.de/a/b"));
-  check("icon candidates: http base falls away", iconCandidates('<link rel="icon" href="/a.png">', "nonsense").length === 0);
-
-  const net = fakeNet(memStorage(), (url) => (url.endsWith("/favicon.ico") ? { body: PNG } : url.endsWith(".png") ? { status: 404 } : { body: '<link rel="icon" href="/a.png"></head>' }));
-  check("fetchSiteIcon falls back to favicon.ico", (await fetchSiteIcon(net.net, "https://zdf.de/")) === data, net.urls);
-  check("…asking only the site itself", net.urls.every((u) => u.startsWith("https://zdf.de/")));
-  const down = fakeNet(memStorage(), () => new TypeError("offline"));
-  check("fetchSiteIcon: site down → null", (await fetchSiteIcon(down.net, "https://zdf.de/")) === null);
-}
-{
-  // The fetch backend's bounded byte reads, on real Response objects.
-  const realFetch = globalThis.fetch;
-  let cancelled = false;
-  globalThis.fetch = async () => new Response(new ReadableStream({
-    pull: (c) => c.enqueue(new Uint8Array(10).fill(7)),
-    cancel: () => void (cancelled = true),
-  }));
-  const res = await new FetchNetBackend().request({ url: "https://a.example/", maxBytes: 25, responseType: "bytes" });
-  check("bytes(): stops at maxBytes and cancels the download", (await res.bytes()).length === 25 && cancelled);
-  globalThis.fetch = realFetch;
 }
 
 // ---- weather: parsing, rounding, the glance -------------------------------------------------
@@ -346,81 +222,6 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("an answer after switching off is dropped", !(await storage.list("CACHE")).includes("weather"));
 }
 
-// ---- daily clip -------------------------------------------------------------------------------------
-const [ts100, ts20] = getConfig().startPage.dailyClip.clips;
-const feed100 = fixture("tagesschau-100s.podcast.xml");
-const feed20 = fixture("tagesschau-20h.podcast.xml");
-{
-  const clip = parsePodcast(feed100, ts100);
-  check("100 Sekunden: parsed", clip && clip.title === "tagesschau in 100 Sekunden" && clip.durationSec === 151 && clip.publishedAt === Date.parse("2026-12-25T19:30:00Z"), clip);
-  check("100 Sekunden: the feed's mp4, playable by the player as it is", clip.video.kind === "file" && clip.video.src.endsWith(".webxl.h264.mp4") && revalidate(clip.video)?.src === clip.video.src);
-  check("100 Sekunden: a small still, not 3000 px", clip.poster.endsWith("?width=512"), clip.poster);
-  check("100 Sekunden: links the edition's page", clip.sourceUrl === "https://www.tagesschau.de/tagesschau_in_100_sekunden/video-1706868.html");
-  const evening = parsePodcast(feed20, ts20);
-  check("20 Uhr: the newest of several", evening?.title === "tagesschau 20:00 Uhr, 25.12.2026" && evening.durationSec === 534, evening);
-  check("20 Uhr: entities in the still's address decoded", !evening.poster.includes("&amp;") && new URL(evening.poster).searchParams.get("width") === "512");
-  check("order in the feed doesn't matter", parsePodcast(feed20.replace("25 Dec 2026 20:00", "01 Dec 2026 20:00"), ts20)?.title === "tagesschau 20:00 Uhr, 24.12.2026");
-  check("another programme's title isn't taken", parsePodcast(feed20, ts100) === null);
-  check("a feed cut off mid-entry keeps the complete ones", parsePodcast(feed20.slice(0, feed20.lastIndexOf("</item>") - 50), ts20)?.durationSec === 534);
-  check("not a feed at all", parsePodcast("<html>Wartung</html>", ts100) === null && parsePodcast("", ts100) === null);
-  const file = clip.video.src;
-  for (const src of ["http://a.example/x.mp4", "javascript:alert(1)", "https://a.example/x.m3u8", ""]) {
-    check(`enclosure refused: ${src}`, parsePodcast(feed100.replace(file, src).replace('type="video/mp4"', 'type="x"'), ts100) === null);
-  }
-  check("markup in a title stays text", parsePodcast(feed100.replace("<item>\n      <title>tagesschau in 100 Sekunden", "<item>\n      <title>tagesschau in 100 Sekunden &lt;img src=x&gt;"), ts100)?.title === "tagesschau in 100 Sekunden <img src=x>");
-  check("a bad page link falls back to the programme's page", parsePodcast(feed100.replace("<link>https://www.tagesschau.de/tagesschau_in_100_sekunden/video", "<link>javascript:video"), ts100)?.sourceUrl === ts100.homeUrl);
-
-  const item = C.clipAsNewsItem(clip);
-  check("as a player item: a video without topics or post", item.kind === "video" && item.video === clip.video && item.topics.length === 0 && item.postUrl === null);
-  check("offered when stories of the outlet are on the wall", C.clipsToOffer({ outletDomains: ["news.example", "tagesschau.de"] })[0] === ts100);
-  check("offered when its account is followed", C.clipsToOffer({ accts: ["@tagesschau@ARD.social"] })[0] === ts100);
-  check("not offered otherwise", C.clipsToOffer({ outletDomains: ["nottagesschau.de", "zdf.de"] }).length === 0);
-}
-{
-  const cfg = getConfig().startPage.dailyClip;
-  check("config: far below 60 requests an hour", cfg.minRefreshMs >= 15 * 60_000 && cfg.negativeCacheTtlMs >= 10 * 60_000);
-  let now = Date.parse("2026-12-25T20:00:00Z");
-  let mode = "ok";
-  const storage = memStorage();
-  const { net, urls } = fakeNet(storage, (url) =>
-    mode === "down" ? { status: 503 } : url.includes("images.tagesschau") ? { body: JPG } : { body: url === ts20.feedUrl ? feed20 : feed100 });
-  const services = createStartPageServices({ net, storage, now: () => now, locationConsent: yes });
-  const { clip } = services;
-  const evidence = { outletDomains: ["tagesschau.de"] };
-
-  check("offered, not fetched", (await clip.offered(evidence)).length === 2 && (await clip.current()) === null);
-  await services.refresh();
-  check("not chosen: a refresh makes no request", urls.length === 0);
-  await clip.choose(ts100.id);
-  check("choosing reads the feed and the still", same(urls.length, 2) && urls[0] === ts100.feedUrl && urls[1].includes("width=512"), urls);
-  check("the still comes as data", (await clip.current()).posterData === I.toImageDataUrl(JPG, 100));
-  check("chosen: no longer offered", (await clip.offered(evidence)).length === 0);
-  now += cfg.minRefreshMs - 1;
-  await services.refresh();
-  check("not due: no request", urls.length === 2);
-  now += 1;
-  await services.refresh();
-  check("due: only the feed, the same still isn't loaded again", urls.length === 3 && (await clip.current()).posterData !== null);
-  mode = "down";
-  now += cfg.minRefreshMs;
-  await services.refresh();
-  check("server trouble: the last edition stays", urls.length === 4 && (await clip.current()) !== null);
-  now += cfg.negativeCacheTtlMs - 1;
-  await services.refresh();
-  check("…and it isn't asked again at once", urls.length === 4);
-  now = Date.parse("2026-12-25T19:30:00Z") + cfg.maxAgeMs + 1;
-  check("an old edition is no longer shown", (await clip.current()) === null);
-  mode = "ok";
-  now = Date.parse("2026-12-25T21:00:00Z");
-  await clip.choose(ts20.id);
-  check("changing the clip fetches the other one", (await clip.current())?.clipId === ts20.id);
-  await clip.choose(null);
-  const n = urls.length;
-  now += 24 * HOUR;
-  await services.refresh();
-  check("off: nothing shown, asked or offered", urls.length === n && (await clip.current()) === null && (await clip.offered(evidence)).length === 0);
-}
-
 // ---- the refresh cycle carries them -------------------------------------------------------------------------
 {
   const order = [];
@@ -433,34 +234,32 @@ const feed20 = fixture("tagesschau-20h.podcast.xml");
   });
   const wall = { currentItems: [], knownUrls: () => new Set(), applyUpdates() {}, appendItems() {}, pruneExpired() {} };
   await runRefreshCycle(deps(async () => ({ newItems: [], knownStatuses: new Map() })), wall);
-  check("cycle: weather and clip are stored before the other tabs are told", same(order, ["extras", "posted"]), order);
+  check("cycle: the weather is stored before the other tabs are told", same(order, ["extras", "posted"]), order);
   order.length = 0;
   let threw = false;
   await runRefreshCycle(deps(async () => { throw new Error("instance down"); }), wall).catch(() => (threw = true));
-  check("cycle: they are refreshed even when the news fail (and the failure is reported)", threw && same(order, ["extras"]), order);
+  check("cycle: it is refreshed even when the news fail (and the failure is reported)", threw && same(order, ["extras"]), order);
 }
 
 // ---- small settings, setup state, export ---------------------------------------------------------------------
 {
   const storage = memStorage();
   const prefs = new StartPagePrefs(storage);
-  check("defaults", (await prefs.readerView()) === true && (await prefs.simpleMode()) === false && (await prefs.helperName()) === "" && (await prefs.dailyClip()) === null && (await prefs.weatherPlace()) === null);
+  check("defaults", (await prefs.readerView()) === true && (await prefs.simpleMode()) === false && (await prefs.helperName()) === "" && (await prefs.weatherPlace()) === null);
   await prefs.setReaderView(false);
   await prefs.setSimpleMode(true);
   check("helper name tidied", (await prefs.setHelperName("  Anna\n Lena‮ ")) === "Anna Lena" && (await prefs.helperName()) === "Anna Lena");
-  await prefs.setDailyClip("tagesschau100");
   await prefs.setWeatherPlace({ name: "Münster", region: "", lat: 52, lon: 7.6 });
-  await new ShortcutStore(storage).add({ label: "Bahn", url: "bahn.de" });
-  check("round trip", (await prefs.readerView()) === false && (await prefs.simpleMode()) === true && (await prefs.dailyClip()) === "tagesschau100");
+  check("round trip", (await prefs.readerView()) === false && (await prefs.simpleMode()) === true);
 
   const setup = new SetupStore(storage);
   let p = await setup.progress();
   check("setup: everything open", p.settled === 0 && p.total === SETUP_STEPS.length && p.next === "signedIn");
-  await Promise.all([setup.mark("signedIn"), setup.mark("sources"), setup.mark("town", "skipped"), setup.mark("shortcuts")]);
+  await Promise.all([setup.mark("signedIn"), setup.mark("sources"), setup.mark("town", "skipped"), setup.mark("primarySources")]);
   p = await setup.progress();
-  check("setup: done and skipped both settle a step", p.settled === 4 && p.next === "primarySources" && p.steps[2].state === "skipped", p);
-  await setup.mark("shortcuts", "open");
-  check("setup: a step can be taken back", (await setup.progress()).next === "shortcuts");
+  check("setup: done and skipped both settle a step", p.settled === 4 && p.next === "regionalOutlets" && p.steps[2].state === "skipped", p);
+  await setup.mark("primarySources", "open");
+  check("setup: a step can be taken back", (await setup.progress()).next === "primarySources");
   await setup.resetAccountSteps();
   check("setup: signing out reopens the account's steps only", same((await setup.progress()).steps.filter((s) => s.state !== "open").map((s) => s.step), ["town"]));
   for (const step of SETUP_STEPS) await setup.mark(step);
@@ -469,35 +268,26 @@ const feed20 = fixture("tagesschau-20h.podcast.xml");
   const transfer = new ProfileTransfer(storage);
   const { text } = await transfer.exportFile();
   const file = JSON.parse(text);
-  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["dailyClip", "helperName", "readerView", "shortcuts", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
+  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["helperName", "readerView", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
   const other = memStorage();
   await new SetupStore(other).mark("signedIn");
   const plan = transfer.parse(text);
   await new ProfileTransfer(other).apply(plan.plan);
   const moved = new StartPagePrefs(other);
-  check("imported on another computer", (await moved.helperName()) === "Anna Lena" && (await moved.weatherPlace()).name === "Münster" && (await new ShortcutStore(other).list())[0].label === "Bahn");
+  check("imported on another computer", (await moved.helperName()) === "Anna Lena" && (await moved.weatherPlace()).name === "Münster");
   check("…whose own setup state stays", (await new SetupStore(other).progress()).settled === 1);
   const evil = [
-    ["shortcuts", [{ id: "a", label: "x", url: "javascript:alert(1)" }]],
-    ["shortcuts", [{ id: "a", label: "x", url: "http://a.example/" }]],
-    ["shortcuts", [{ id: "a", label: "x", url: "https://a.example/", icon: "https://tracker.example/i.png" }]],
-    ["shortcuts", [{ id: "a", label: "x", url: "https://a.example/", onclick: "x" }]],
-    ["shortcuts", Array.from({ length: 20 }, (_, i) => ({ id: `a${i}`, label: "x", url: `https://a${i}.example/` }))],
-    ["shortcuts", { length: 0 }],
     ["weatherPlace", { name: "X", region: "", lat: 51.96236, lon: 7.62571 }],
     ["helperName", "x".repeat(500)],
     ["helperName", ""],
-    ["dailyClip", { id: "x" }],
     ["simpleMode", 1],
   ];
   for (const [key, value] of evil) {
     const r = transfer.parse(JSON.stringify({ ...file, entries: { ...file.entries, [key]: { rev: 1, value } } }));
     check(`import refused: ${key} ${JSON.stringify(value).slice(0, 60)}`, !r.ok && r.problem === "damaged", r);
   }
-  const unknown = transfer.parse(JSON.stringify({ ...file, entries: { dailyClip: { rev: 1, value: "someFutureClip" } } }));
-  check("a clip this version doesn't have: file accepted…", unknown.ok);
-  await new ProfileTransfer(other).apply(unknown.plan);
-  check("…and nothing chosen", (await moved.dailyClip()) === null);
+  const old = transfer.parse(JSON.stringify({ ...file, entries: { ...file.entries, dailyClip: { rev: 1, value: "x" }, shortcuts: { rev: 1, value: [{ url: "javascript:1" }] } } }));
+  check("a file from the time of shortcuts and clips loads, without them", old.ok && !old.plan.entries.has("shortcuts") && !old.plan.entries.has("dailyClip") && old.plan.skipped.length === 0, old);
 }
 
 // ---- plain messages -----------------------------------------------------------------------------------------------

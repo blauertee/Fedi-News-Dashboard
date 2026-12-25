@@ -91,7 +91,7 @@ export class App {
   private interestsDialog?: InterestsDialog;
   /** Discover (find + follow news sources); its panel is built on first open. */
   private discover?: DiscoverController;
-  /** Shortcuts, weather and the daily clip (startpage/). */
+  /** The weather glance and the start page's settings (startpage/). */
   private startPage?: StartPageController;
   private instance = "";
   /** A "Load older" run is in flight in this tab. */
@@ -288,10 +288,8 @@ export class App {
     const api = new MastodonApi(this.platform.net, instance);
     const startPage = (this.startPage = new StartPageController(this.root, {
       platform: this.platform,
-      play: (item) => this.player?.open(item),
       playAll: (items) => this.player?.openQueue(items),
       shownVideos: () => (filterControl.value === "videos" ? this.shownVideos() : []),
-      outletDomains: () => (this.dashboard?.currentItems ?? []).map((i) => i.outletDomain),
       onChanged: () => this.wallChannel.post({ type: "startPage" }),
     }));
     this.installSettings(() => api.lists());
@@ -678,7 +676,7 @@ export class App {
       status.setRefreshing();
       return;
     }
-    void this.startPage?.render(); // weather and clip come with the refresh, even a failed one
+    void this.startPage?.render(); // the weather comes with the refresh, even a failed one
     if (event.outcome === "failed") {
       const error = toAppError(event.error);
       if (this.isListGone(error)) {

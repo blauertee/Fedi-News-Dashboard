@@ -11,7 +11,6 @@ export const SETUP_STEPS = [
   "signedIn",
   "sources",
   "town",
-  "shortcuts",
   "primarySources",
   "regionalOutlets",
   "textSize",

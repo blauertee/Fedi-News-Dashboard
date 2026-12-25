@@ -70,30 +70,7 @@ function wrapResponse(res: Response, req: NetRequest, done: () => void): NetResp
         done();
       }
     },
-    async bytes(): Promise<Uint8Array> {
-      try {
-        return await readBytes(res, req.maxBytes ?? Infinity);
-      } finally {
-        done();
-      }
-    },
   };
-}
-
-/** The body as bytes; the download is cancelled once `maxBytes` are in hand. */
-async function readBytes(res: Response, maxBytes: number): Promise<Uint8Array> {
-  if (!res.body) return new Uint8Array(await res.arrayBuffer()).subarray(0, maxBytes);
-  const reader = res.body.getReader();
-  let out = new Uint8Array(0);
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return out;
-    out = concat(out, value.subarray(0, maxBytes - out.byteLength));
-    if (out.byteLength >= maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      return out;
-    }
-  }
 }
 
 /** How much of a page a browser looks through for its `<meta charset>` (HTML standard). */

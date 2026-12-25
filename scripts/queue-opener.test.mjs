@@ -88,19 +88,14 @@ function check(name, cond, detail) {
 // ---- openers ---------------------------------------------------------------------------
 {
   const opened = [];
-  const went = [];
   globalThis.window = { open: (url, target, features) => opened.push([url, target, features]) };
-  globalThis.location = { assign: (url) => went.push(url) };
   const web = new WebOpener();
   for (const url of ["javascript:alert(1)", "data:text/html,x", "file:///x", "nonsense"]) {
     web.openArticle(url);
-    web.openHere(url);
   }
-  check("web: hostile addresses ignored", opened.length === 0 && went.length === 0);
+  check("web: hostile addresses ignored", opened.length === 0);
   web.openArticle("https://news.example/a");
   check("web: an article opens like everything else", opened.length === 1 && opened[0][1] === "_blank" && opened[0][2] === "noopener");
-  web.openHere("https://bahn.de/");
-  check("web: a shortcut opens in this tab", went[0] === "https://bahn.de/" && opened.length === 1);
 
   const article = `<p>${"Ein Satz mit genug Text, um als Fließtext zu zählen. ".repeat(20)}</p>`;
   const settle = () => new Promise((r) => setTimeout(r, 10));

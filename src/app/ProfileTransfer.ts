@@ -2,7 +2,6 @@ import type { StorageFacade, Versioned } from "../platform/storage/StorageFacade
 import {
   BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
-  DAILY_CLIP,
   FEED_KNOBS,
   FEED_SOURCE,
   HELPER_NAME,
@@ -10,9 +9,9 @@ import {
   PROGRESSIVE_KNOBS,
   READER_VIEW,
   REGIONAL_OUTLETS,
+  RETIRED_PROFILE_KEYS,
   SATIRE_SOURCES,
   SETUP_STATE,
-  SHORTCUTS,
   SIMPLE_MODE,
   TOPIC_TREE,
   UI_LOCALE,
@@ -23,8 +22,7 @@ import { getConfig } from "../config/Config.js";
 import { AUTO_LOCALE } from "../lang/locale.js";
 import { WALL_FILTERS } from "../ui/wallLogic.js";
 import { isOutletIdList } from "./OutletListStore.js";
-import { isShortcutList } from "../startpage/shortcuts.js";
-import { isDailyClipId, isHelperName } from "../startpage/StartPagePrefs.js";
+import { isHelperName } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { APP_VERSION } from "./version.js";
 import { createLogger } from "../util/log.js";
@@ -127,9 +125,7 @@ function transferRules(): Map<string, TransferRule> {
     [PRIMARY_SOURCES.key, { rev: PRIMARY_SOURCES.rev, part: "settings", valid: isOutletIdList }],
     [REGIONAL_OUTLETS.key, { rev: REGIONAL_OUTLETS.rev, part: "settings", valid: isOutletIdList }],
     [SATIRE_SOURCES.key, { rev: SATIRE_SOURCES.rev, part: "settings", valid: isOutletIdList }],
-    [SHORTCUTS.key, { rev: SHORTCUTS.rev, part: "settings", valid: isShortcutList }],
     [WEATHER_PLACE.key, { rev: WEATHER_PLACE.rev, part: "settings", valid: isWeatherPlace }],
-    [DAILY_CLIP.key, { rev: DAILY_CLIP.rev, part: "settings", valid: isDailyClipId }],
     [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
     [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
@@ -211,6 +207,7 @@ export class ProfileTransfer {
     const skipped = new Set<ProfilePart>();
     const skippedKeys: string[] = [];
     for (const key of Object.keys(entries)) {
+      if (RETIRED_PROFILE_KEYS.includes(key)) continue; // of a feature that is gone
       const rule = rules.get(key);
       if (!rule) return fail("damaged"); // unknown or account-bound key: not from us
       const entry = entries[key];

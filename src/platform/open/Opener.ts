@@ -22,13 +22,6 @@ export interface Opener {
    * target has one and the person wants it (`ReaderOpener`), else like `open`.
    */
   openArticle(url: string): void;
-  /**
-   * Go to one of the start page's own shortcuts. In a browser that means *this*
-   * tab, as on every start page: the page has done its job, no second tab is
-   * left behind, and Back returns to it. On Android the page is the app and
-   * must stay, so there it opens on top like everything else.
-   */
-  openHere(url: string): void;
 }
 
 /** Dev page, standalone and extension: a real new browser tab. */
@@ -41,11 +34,6 @@ export class WebOpener implements Opener {
   openArticle(url: string): void {
     this.open(url);
   }
-
-  openHere(url: string): void {
-    const href = httpUrl(url);
-    if (href) location.assign(href);
-  }
 }
 
 /** Android: a Chrome Custom Tab layered over the app, which stays alive behind it. */
@@ -56,10 +44,6 @@ export class CapacitorBrowserOpener implements Opener {
   }
 
   openArticle(url: string): void {
-    this.open(url);
-  }
-
-  openHere(url: string): void {
     this.open(url);
   }
 }

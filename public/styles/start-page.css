@@ -17,31 +17,6 @@
   margin: 0;
 }
 
-.start-strip__shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.start-strip__shortcut {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  font-size: 1.1rem;
-  text-decoration: none;
-}
-
-.start-strip__symbol {
-  width: 32px;
-  height: 32px;
-  font-size: 1.4rem;
-  line-height: 32px;
-  text-align: center;
-  object-fit: contain;
-}
-
 .start-strip__weather-now {
   font-size: 1.1rem;
 }
@@ -49,20 +24,6 @@
 .start-strip__source {
   color: var(--text-dim);
   font-size: 0.85rem;
-}
-
-.start-strip__clip {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-}
-
-.start-strip__clip-still {
-  width: 85px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 6px;
 }
 
 .start-settings {
@@ -73,14 +34,6 @@
 .start-settings__heading {
   margin: 8px 0 0;
   font-size: 1rem;
-}
-
-.start-settings__list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .start-settings__row,

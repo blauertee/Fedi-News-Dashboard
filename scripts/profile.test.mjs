@@ -405,7 +405,7 @@ async function readProfile(storage) {
   // Every module that touches the PROFILE tier must be one whose keys are
   // registered in keys.ts + ProfileTransfer's table — a new one fails here.
   const exempt = new Set(["src/platform/storage/StorageFacade.ts", "src/platform/storage/StorageBackend.ts", "src/platform/storage/ExtensionBackend.ts", "src/platform/storage/AndroidBackend.ts", "src/platform/storage/DevIndexedDBBackend.ts", "src/util/debug.ts"]);
-  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/startpage/SetupStore.ts", "src/startpage/ShortcutStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicStore.ts"];
+  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/startpage/SetupStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicStore.ts"];
   const users = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
@@ -428,7 +428,7 @@ async function readProfile(storage) {
   const written = await backend.list("PROFILE");
   const known = knownProfileKeys();
   check("every key the stores write is known to the transfer", written.every((k) => known.includes(k)), written);
-  const registered = Object.values(keys).filter((k) => k !== keys.ACCESS_TOKEN).map((k) => k.key);
+  const registered = Object.values(keys).filter((k) => k.key && k !== keys.ACCESS_TOKEN).map((k) => k.key);
   check("every PROFILE key in keys.ts is known to the transfer", isDeepStrictEqual(registered.sort(), [...known].sort()), registered);
   check("feed source is account-bound", ACCOUNT_BOUND_KEYS.includes(keys.FEED_SOURCE.key));
 

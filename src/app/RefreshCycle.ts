@@ -43,7 +43,7 @@ export interface RefreshCycleDeps {
    */
   stillSignedIn?: () => Promise<boolean>;
   /**
-   * The start page's share of the cycle: weather and the daily clip, if switched
+   * The start page's share of the cycle: the weather, if switched
    * on and due (`startpage/services.ts`). Runs alongside the news, never throws,
    * and is done before the other tabs are told.
    */

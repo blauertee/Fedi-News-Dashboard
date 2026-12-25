@@ -42,14 +42,9 @@ export const PRIMARY_SOURCES = { key: "primarySources", rev: 1 } as const;
 export const REGIONAL_OUTLETS = { key: "regionalOutlets", rev: 1 } as const;
 /** Followed outlets recognised as satire: outlet ids (`app/OutletListStore`, `SatireSources`). */
 export const SATIRE_SOURCES = { key: "satireSources", rev: 1 } as const;
-/** "My pages": the start page's shortcuts, a `Shortcut[]` (`startpage/ShortcutStore`). */
-export const SHORTCUTS = { key: "shortcuts", rev: 1 } as const;
 /** The town for the weather glance, a `WeatherPlace` with coarse coordinates
  *  (`startpage/StartPagePrefs`); absent = weather is off. */
 export const WEATHER_PLACE = { key: "weatherPlace", rev: 1 } as const;
-/** The pinned daily clip: an id from `startPage.dailyClip.clips`, or "off"
- *  (`startpage/StartPagePrefs`); absent = never decided, so Settings may suggest one. */
-export const DAILY_CLIP = { key: "dailyClip", rev: 1 } as const;
 /** "Open articles in reader view", a boolean (`startpage/StartPagePrefs`). Only
  *  Firefox on a computer acts on it, but it is the person's choice: exported. */
 export const READER_VIEW = { key: "readerView", rev: 1 } as const;
@@ -59,5 +54,12 @@ export const HELPER_NAME = { key: "helperName", rev: 1 } as const;
 export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
- *  device or account, so it is never exported. */
-export const SETUP_STATE = { key: "setupState", rev: 1 } as const;
+ *  device or account, so it is never exported. Rev 2: the "shortcuts" step is gone. */
+export const SETUP_STATE = { key: "setupState", rev: 2 } as const;
+
+/**
+ * PROFILE keys of features that are gone. Nothing reads them any more; a
+ * settings file saved back then may still hold them, and loading it skips them
+ * silently instead of calling the file damaged.
+ */
+export const RETIRED_PROFILE_KEYS: readonly string[] = ["shortcuts", "dailyClip"];
