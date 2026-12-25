@@ -1,5 +1,6 @@
 import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
 import { escapeHtml } from "../util/url.js";
+import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
 
@@ -36,6 +37,11 @@ export class SettingsDialog {
 
   constructor(root: HTMLElement, private readonly opts: SettingsDialogOptions) {
     const s = getStrings().settings;
+    const { FIRST_PAINT_FRACTION_MIN, RECONCILE_INTERVAL_MIN_MS } = getConfig().progressive;
+    const { firstPaintStepPercent } = getConfig().ui.settingsDialog;
+    // The inputs' lower bounds mirror SettingsStore's clamps (unit-converted).
+    const firstPaintMin = Math.round(FIRST_PAINT_FRACTION_MIN * 100);
+    const reconcileMin = Math.ceil(RECONCILE_INTERVAL_MIN_MS / 1000);
     this.dialog = document.createElement("dialog");
     this.dialog.className = "settings-dialog";
     this.dialog.innerHTML = `
@@ -71,9 +77,9 @@ export class SettingsDialog {
               id="settings-first-paint"
               class="settings__input"
               type="number"
-              min="5"
+              min="${firstPaintMin}"
               max="100"
-              step="5"
+              step="${firstPaintStepPercent}"
               value="${opts.firstPaintPercent}"
             />
           </label>
@@ -85,7 +91,7 @@ export class SettingsDialog {
               id="settings-reconcile"
               class="settings__input"
               type="number"
-              min="1"
+              min="${reconcileMin}"
               step="1"
               value="${opts.reconcileSeconds}"
             />

@@ -68,14 +68,16 @@ export class SettingsStore {
   }
 
   async setFirstPaintFraction(fraction: number): Promise<void> {
-    const clamped = Math.min(1, Math.max(0.05, fraction));
+    const minFraction = getConfig().progressive.FIRST_PAINT_FRACTION_MIN;
+    const clamped = Math.min(1, Math.max(minFraction, fraction));
     this.progressive = { ...this.progressive, FIRST_PAINT_FRACTION: clamped };
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("first-paint fraction saved", { fraction: clamped });
   }
 
   async setReconcileIntervalMs(ms: number): Promise<void> {
-    const clamped = Math.max(1000, Math.round(ms));
+    const minMs = getConfig().progressive.RECONCILE_INTERVAL_MIN_MS;
+    const clamped = Math.max(minMs, Math.round(ms));
     this.progressive = { ...this.progressive, RECONCILE_INTERVAL_MS: clamped };
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("reconcile interval saved", { ms: clamped });
@@ -83,7 +85,8 @@ export class SettingsStore {
 
   /** Background refresh cadence; 0 disables. Takes effect on the next save tick. */
   async setRefreshIntervalMs(ms: number): Promise<void> {
-    const clamped = ms <= 0 ? 0 : Math.max(60_000, Math.round(ms));
+    const minMs = getConfig().progressive.REFRESH_INTERVAL_MIN_MS;
+    const clamped = ms <= 0 ? 0 : Math.max(minMs, Math.round(ms));
     this.progressive = { ...this.progressive, REFRESH_INTERVAL_MS: clamped };
     await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
     log.info("refresh interval saved", { ms: clamped });

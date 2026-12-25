@@ -30,10 +30,10 @@ export interface Platform {
  * construction.
  */
 export function bootstrapPlatform(): Platform {
-  const { app, discovery } = getConfig();
+  const { app, net: netConfig } = getConfig();
   const storage = new StorageFacade(selectStorageBackend());
   const net = new NetFacade(selectNetBackend(), storage, {
-    concurrency: discovery.concurrency,
+    concurrency: netConfig.concurrency,
     userAgent: app.userAgent,
   });
   return { net, storage, authFlow: selectAuthFlow(), opener: selectOpener() };

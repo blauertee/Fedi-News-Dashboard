@@ -195,10 +195,10 @@ export class TileWall {
     }
     const dur = getConfig().ui.tile.flipDurationMs;
     el.style.transition = "none";
-    el.style.transform = flipTransform(el, 90);
+    el.style.transform = flipTransform(90);
     void el.offsetWidth; // force the edge-on start to stick before transitioning back
     el.style.transition = `transform ${dur}ms ease-out`;
-    el.style.transform = flipTransform(el, 0);
+    el.style.transform = flipTransform(0);
     el.addEventListener(
       "transitionend",
       () => {
@@ -228,10 +228,14 @@ export class TileWall {
   }
 }
 
-/** Compose the flip rotation with the hover scale so a hovered tile stays large. */
-function flipTransform(el: HTMLElement, deg: number): string {
-  const scale = el.matches(":hover") ? "scale(1.06) " : "";
-  return `${scale}rotateY(${deg}deg)`;
+/**
+ * Compose the flip rotation with the tile's current scale so a hovered tile
+ * stays large. The scale comes from the `--tile-scale` custom property that the
+ * stylesheet sets on `.tile:hover` (and neutralises on touch), so the hover
+ * factor lives in CSS only.
+ */
+function flipTransform(deg: number): string {
+  return `scale(var(--tile-scale, 1)) rotateY(${deg}deg)`;
 }
 
 function prefersReducedMotion(): boolean {

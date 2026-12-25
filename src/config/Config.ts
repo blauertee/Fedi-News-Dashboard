@@ -33,6 +33,12 @@ export interface ProgressiveConfig extends ProgressiveKnobs {
   REORDER_MIN_ITEMS: number;
   /** Minimum gap between reorder prompts, in ms. */
   REORDER_COOLDOWN_MS: number;
+  /** Lower clamp for a user-set FIRST_PAINT_FRACTION (app/SettingsStore.ts). */
+  FIRST_PAINT_FRACTION_MIN: number;
+  /** Lower clamp for a user-set RECONCILE_INTERVAL_MS (app/SettingsStore.ts). */
+  RECONCILE_INTERVAL_MIN_MS: number;
+  /** Lower clamp for a non-zero REFRESH_INTERVAL_MS (app/SettingsStore.ts). */
+  REFRESH_INTERVAL_MIN_MS: number;
 }
 
 /** Discovery knobs plus the endpoints the discovery stages talk to. */
@@ -122,6 +128,12 @@ export interface AppConfig {
       /** Max tiles rendered on the wall at once (top-N by score); the rest are
        *  held in reserve and flipped in when a visible tile is dismissed. */
       maxVisible: number;
+      /** |interestSignal| at/above which the loved/suppressed badge shows. */
+      interestBadgeThreshold: number;
+      /** Min gap (px) between the "Not interested" menu and the viewport edge. */
+      menuViewportMarginPx: number;
+      /** Gap (px) between the caret and the "Not interested" menu. */
+      menuOffsetPx: number;
     };
     /** ui/InterestsDialog.ts */
     interests: {
@@ -129,11 +141,18 @@ export interface AppConfig {
       neutral: number;
       /** Discrete affinity levels the dialog offers (a values), low → high. */
       levels: number[];
+      /** |affinity| at/above which the heat-bar tints up/down instead of neutral. */
+      heatToneThreshold: number;
     };
     /** ui/Skeleton.ts */
     skeleton: {
       /** Placeholder tiles drawn for the skeleton first paint. */
       placeholderCount: number;
+    };
+    /** ui/SettingsDialog.ts */
+    settingsDialog: {
+      /** Step (in percent) of the first-paint threshold input. */
+      firstPaintStepPercent: number;
     };
   };
   /** util/log.ts (applied at module load, so only the in-code default is used) */
@@ -149,6 +168,8 @@ export interface AppConfig {
   url: {
     /** Query params stripped when canonicalizing a URL for dedup. */
     trackingParams: string[];
+    /** `truncate` cuts at the last space only if it falls past this fraction of max. */
+    truncateMinBreakFraction: number;
   };
   /** app/WallCacheStore.ts */
   cache: {
@@ -157,6 +178,11 @@ export interface AppConfig {
   };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
+  /** platform/net/NetFacade.ts (constructed in app/Bootstrap.ts) */
+  net: {
+    /** Global cap on in-flight outbound requests (the facade's pool size). */
+    concurrency: number;
+  };
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -249,6 +275,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     REORDER_DIVERGENCE_PER_TILE: 4,
     REORDER_MIN_ITEMS: 12,
     REORDER_COOLDOWN_MS: 10 * 60 * 1000,
+    FIRST_PAINT_FRACTION_MIN: 0.05,
+    RECONCILE_INTERVAL_MIN_MS: 1000,
+    REFRESH_INTERVAL_MIN_MS: 60_000,
   },
   discovery: {
     concurrency: 25,
@@ -264,13 +293,20 @@ export const DEFAULT_CONFIG: AppConfig = {
       descriptionMaxChars: 280,
       flipDurationMs: 180,
       maxVisible: 20,
+      interestBadgeThreshold: 0.05,
+      menuViewportMarginPx: 8,
+      menuOffsetPx: 4,
     },
     interests: {
       neutral: 0,
       levels: [-1, -0.5, 0, 0.5, 1],
+      heatToneThreshold: 0.2,
     },
     skeleton: {
       placeholderCount: 12,
+    },
+    settingsDialog: {
+      firstPaintStepPercent: 5,
     },
   },
   logging: {
@@ -281,6 +317,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   url: {
     trackingParams: ["utm_", "fbclid", "gclid"],
+    truncateMinBreakFraction: 0.6,
   },
   cache: {
     maxItemAgeMs: 24 * 60 * 60 * 1000, // 24 hours
@@ -290,6 +327,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     DISMISS_DECAY: 0.6,
     CREDIT_SPLIT: 0.5,
     R0: 0.1,
+  },
+  net: {
+    concurrency: 25,
   },
 };
 

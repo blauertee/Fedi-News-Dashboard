@@ -37,9 +37,14 @@
   backface-visibility: hidden;
 }
 
-/* Hover enlarges over neighbours without reflowing the grid. */
+/*
+ * Hover enlarges over neighbours without reflowing the grid. The factor is a
+ * custom property so TileWall's flip animation can compose the same scale
+ * (`scale(var(--tile-scale, 1))`) instead of duplicating the number.
+ */
 .tile:hover {
-  transform: scale(1.06);
+  --tile-scale: 1.06;
+  transform: scale(var(--tile-scale));
   z-index: 5;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }

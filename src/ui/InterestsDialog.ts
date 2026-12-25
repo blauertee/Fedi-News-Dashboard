@@ -253,6 +253,7 @@ function nearestLevel(u: number, levels: number[]): number {
 function heatBar(a: number): string {
   const clamped = Math.min(1, Math.max(-1, a));
   const pct = Math.round(((clamped + 1) / 2) * 100);
-  const tone = clamped >= 0.2 ? "up" : clamped <= -0.2 ? "down" : "mid";
+  const { heatToneThreshold: t } = getConfig().ui.interests;
+  const tone = clamped >= t ? "up" : clamped <= -t ? "down" : "mid";
   return `<span class="topic__heat topic__heat--${tone}" title="${pct}%"><span class="topic__heat-fill" style="width:${pct}%"></span></span>`;
 }

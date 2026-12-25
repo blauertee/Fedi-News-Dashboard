@@ -86,7 +86,10 @@
     "RECONCILE_CAP": 2,
     "REORDER_DIVERGENCE_PER_TILE": 4,
     "REORDER_MIN_ITEMS": 12,
-    "REORDER_COOLDOWN_MS": 600000
+    "REORDER_COOLDOWN_MS": 600000,
+    "FIRST_PAINT_FRACTION_MIN": 0.05,
+    "RECONCILE_INTERVAL_MIN_MS": 1000,
+    "REFRESH_INTERVAL_MIN_MS": 60000
   },
   "discovery": {
     "concurrency": 25,
@@ -101,14 +104,21 @@
       "warmThreshold": 0.6,
       "descriptionMaxChars": 280,
       "flipDurationMs": 180,
-      "maxVisible": 20
+      "maxVisible": 20,
+      "interestBadgeThreshold": 0.05,
+      "menuViewportMarginPx": 8,
+      "menuOffsetPx": 4
     },
     "interests": {
       "neutral": 0,
-      "levels": [-1, -0.5, 0, 0.5, 1]
+      "levels": [-1, -0.5, 0, 0.5, 1],
+      "heatToneThreshold": 0.2
     },
     "skeleton": {
       "placeholderCount": 12
+    },
+    "settingsDialog": {
+      "firstPaintStepPercent": 5
     }
   },
   "logging": {
@@ -118,7 +128,8 @@
     "devMinLevel": 0
   },
   "url": {
-    "trackingParams": ["utm_", "fbclid", "gclid"]
+    "trackingParams": ["utm_", "fbclid", "gclid"],
+    "truncateMinBreakFraction": 0.6
   },
   "cache": {
     "maxItemAgeMs": 86400000
@@ -128,5 +139,8 @@
     "DISMISS_DECAY": 0.6,
     "CREDIT_SPLIT": 0.5,
     "R0": 0.1
+  },
+  "net": {
+    "concurrency": 25
   }
 }

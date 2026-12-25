@@ -210,10 +210,10 @@ export class Tile {
     if (!caret) return;
     const rect = caret.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: h } = this.menu;
-    const margin = 8;
+    const { menuViewportMarginPx: margin, menuOffsetPx: gap } = getConfig().ui.tile;
     const left = Math.max(margin, Math.min(rect.right - w, window.innerWidth - w - margin));
-    let top = rect.bottom + 4;
-    if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - 4);
+    let top = rect.bottom + gap;
+    if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - gap);
     this.menu.style.left = `${left}px`;
     this.menu.style.top = `${top}px`;
   }
@@ -256,11 +256,12 @@ function popularityBadge(popularity: number): string {
 function interestBadge(item: NewsItem): string {
   const signal = item.interestSignal;
   const s = getStrings().tile;
-  if (signal >= 0.05) {
+  const threshold = getConfig().ui.tile.interestBadgeThreshold;
+  if (signal >= threshold) {
     const title = escapeHtml(s.interestLovedTitle);
     return `<span class="tile__interest tile__interest--up" title="${title}">&#9829;</span>`;
   }
-  if (signal <= -0.05) {
+  if (signal <= -threshold) {
     const topic = item.gatingTopic ? topicLabel(item.gatingTopic) : "";
     const title = escapeHtml(format(s.interestSuppressedTitle, { topic }));
     const reset = item.gatingTopic

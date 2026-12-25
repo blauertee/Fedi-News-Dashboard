@@ -59,7 +59,8 @@ export function truncate(s: string, max: number): string {
   if (s.length <= max) return s;
   const cut = s.slice(0, max);
   const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
+  const minBreak = max * getConfig().url.truncateMinBreakFraction;
+  return (lastSpace > minBreak ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
 }
 
 /** Escape text for safe interpolation into innerHTML. */
