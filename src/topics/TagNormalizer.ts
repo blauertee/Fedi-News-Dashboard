@@ -48,13 +48,17 @@ function words(raw: string): string[] {
 function toCamelId(raw: string): TopicId {
   const parts = words(raw);
   if (parts.length === 0) return "";
-  return parts
+  const id = parts
     .map((w, i) =>
       i === 0
         ? w.toLowerCase()
         : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(),
     )
     .join("");
+  // Topic ids key plain objects (tree, df, …). A tag that spells a built-in
+  // object property ("constructor", "#valueOf") would read that instead of a
+  // missing entry — and the value can't be stored — so it is no topic.
+  return id in Object.prototype ? "" : id;
 }
 
 /** Inverse-ish of `toCamelId` for display: `socialDemocrats` -> `Social Democrats`. */
