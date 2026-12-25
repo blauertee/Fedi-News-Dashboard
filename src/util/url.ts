@@ -28,6 +28,20 @@ export function domainOf(raw: string): string {
   }
 }
 
+/**
+ * The serialized `href` of `raw` if it is an absolute http(s) URL, else `null`.
+ * Use before putting a URL from remote content into an attribute or CSS, so
+ * `javascript:`/`data:` and unparseable values are dropped.
+ */
+export function httpUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Plain, whitespace-collapsed text from an HTML fragment (e.g. a post body). */
 export function textFromHtml(html: string): string {
   if (!html) return "";

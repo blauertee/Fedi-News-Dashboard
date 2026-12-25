@@ -216,26 +216,6 @@
 }
 
 /*
- * Debug aid (README/ROADMAP 1C): tiles whose page yielded no topics are framed
- * bright red and desaturated, so a glance shows how much the tagger missed. If
- * they stay rare we just drop them later.
- */
-.tile--untagged {
-  outline: 2px solid #ff2d2d;
-  outline-offset: -2px;
-  filter: grayscale(1);
-}
-
-.tile__untagged {
-  color: var(--text-dim);
-  border: 1px dashed var(--text-dim);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-style: italic;
-  white-space: nowrap;
-}
-
-/*
  * "Not interested" split-button — revealed only on hover (or while its menu is
  * open). The main part devalues every topic on the tile; the caret opens a
  * dropdown for a single topic or to block the outlet. The dropdown itself is

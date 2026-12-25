@@ -62,8 +62,6 @@
     "dfTitle": "Seen on {count} item(s)"
   },
   "tile": {
-    "untagged": "untagged",
-    "untaggedTitle": "No topics yet",
     "viewPost": "View Fediverse post",
     "popularityTitle": "Popularity {value}% vs this outlet's baseline",
     "interestLovedTitle": "Boosted — you like this topic",

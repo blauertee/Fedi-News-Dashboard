@@ -1,6 +1,6 @@
 import type { NewsItem } from "../domain/models.js";
 import type { TopicId } from "../domain/taxonomy.js";
-import { escapeHtml } from "../util/url.js";
+import { escapeHtml, httpUrl } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import { topicLabel } from "../topics/TagNormalizer.js";
@@ -71,21 +71,20 @@ export class Tile {
   private render(): void {
     const { title, description, outletDomain, topics, imageUrl, kind, postUrl, popularity } =
       this.item;
-    const thumbStyle = imageUrl ? `background-image:url('${encodeURI(imageUrl)}')` : "";
     const s = getStrings().tile;
-    const untagged = topics.length === 0;
-    this.element.classList.toggle("tile--untagged", untagged);
-    const topicChips = untagged
-      ? `<span class="tile__untagged" title="${escapeHtml(s.untaggedTitle)}">${escapeHtml(s.untagged)}</span>`
-      : topics.map((t) => `<span class="tile__topic">${escapeHtml(t)}</span>`).join("");
-    const postLink = postUrl
-      ? `<a class="tile__post" href="${encodeURI(postUrl)}" target="_blank" rel="noopener">${escapeHtml(s.viewPost)} &#8599;</a>`
+    const topicChips = topics
+      .map((t) => `<span class="tile__topic">${escapeHtml(topicLabel(t))}</span>`)
+      .join("");
+    const postHref = postUrl ? httpUrl(postUrl) : null;
+    // A plain link (no new-window target): clicks go through the Opener seam below.
+    const postLink = postHref
+      ? `<a class="tile__post" href="${escapeHtml(postHref)}">${escapeHtml(s.viewPost)} &#8599;</a>`
       : "";
     const desc = description.trim()
       ? `<p class="tile__desc">${escapeHtml(description.trim())}</p>`
       : "";
     this.element.innerHTML = `
-      <div class="tile__thumb" style="${thumbStyle}">
+      <div class="tile__thumb">
         ${popularityBadge(popularity)}
         ${interestBadge(this.item)}
         ${kind === "video" ? '<span class="tile__play">&#9654;</span>' : ""}
@@ -101,18 +100,32 @@ export class Tile {
         ${topicChips}
       </div>
       ${postLink}`;
+    this.setThumbnail(imageUrl);
 
     // Opening the post must not also trigger the tile's article-open handler.
-    // `preventDefault` because the anchor's own `target="_blank"` would bypass
-    // the opener seam — which on Android means navigating the app away.
+    // `preventDefault` because following the anchor itself would bypass the
+    // opener seam — which on Android means navigating the app away.
     this.element.querySelector(".tile__post")?.addEventListener("click", (e) => {
       e.stopPropagation();
       e.preventDefault();
-      if (postUrl) this.actions.onOpenExternal(postUrl);
+      if (postHref) this.actions.onOpenExternal(postHref);
     });
 
     this.wireNotInterested();
     this.wireInterestReset();
+  }
+
+  /**
+   * Set the thumbnail through the CSSOM rather than an inline `style="..."`
+   * string, so a crafted image URL can't break out of `url()` and inject other
+   * declarations. Only http(s) URLs are accepted; the serialized `URL.href` is
+   * placed in a double-quoted CSS string with `"` and `\` escaped.
+   */
+  private setThumbnail(imageUrl: string | null): void {
+    const thumb = this.element.querySelector<HTMLElement>(".tile__thumb");
+    const href = imageUrl ? httpUrl(imageUrl) : null;
+    if (!thumb || !href) return;
+    thumb.style.backgroundImage = `url("${href.replace(/["\\]/g, "\\$&")}")`;
   }
 
   /** The interest badge's reset control (present only when suppressed). */

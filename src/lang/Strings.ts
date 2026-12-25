@@ -88,8 +88,6 @@ export interface Strings {
   };
   /** ui/Tile.ts */
   tile: {
-    untagged: string;
-    untaggedTitle: string;
     viewPost: string;
     /** `{value}` — normalized popularity as a percentage. */
     popularityTitle: string;
