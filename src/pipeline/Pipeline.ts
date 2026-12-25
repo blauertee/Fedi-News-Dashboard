@@ -1,4 +1,4 @@
-import type { NewsItem, MastodonStatus } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, SharerStats } from "../domain/models.js";
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
@@ -33,12 +33,16 @@ export interface PipelineStages {
  * Streamed pipeline output. `total` announces how many candidates exist (so the
  * UI can gate its first paint on a fraction of them); each `settled` carries one
  * candidate's enrichment result — the finished item, or `null` if the page
- * turned out not to be an article and it was pruned.
+ * turned out not to be an article and it was pruned. `known` hands a status of
+ * a URL already on the wall to the StatsUpdater; `pendingCard` reports a link
+ * post whose preview card doesn't exist yet (see `ContentFilter.awaitingCard`),
+ * so the refresher can re-check it later instead of losing it.
  */
 export type PipelineEvent =
   | { type: "total"; count: number }
   | { type: "settled"; item: NewsItem | null }
-  | { type: "known"; url: string; status: MastodonStatus };
+  | { type: "known"; url: string; status: MastodonStatus }
+  | { type: "pendingCard"; status: MastodonStatus };
 
 /**
  * Options for a run. `sinceId` asks the instance for only newer statuses (a
@@ -51,6 +55,12 @@ export type PipelineEvent =
 export interface RunOptions {
   sinceId?: string;
   knownUrls?: Set<string>;
+  /**
+   * Statuses re-fetched outside the timeline (pending-card posts whose card has
+   * since appeared). They enter after the timeline's statuses and go through
+   * exactly the same path.
+   */
+  recheck?: MastodonStatus[];
 }
 
 /**
@@ -69,24 +79,31 @@ export class Pipeline {
   constructor(private readonly stages: PipelineStages) {}
 
   async *run(opts: RunOptions = {}): AsyncGenerator<PipelineEvent> {
-    const { source, dedup, filter } = this.stages;
+    const { dedup, filter } = this.stages;
     const emitted = new Set<string>();
     const candidates: { item: NewsItem; hashtags: string[] }[] = [];
-    const idsByUrl = new Map<string, Set<string>>();
+    const sharersByUrl = new Map<string, Record<string, SharerStats>>();
+    const now = Date.now();
     const maxDesc = getConfig().ui.tile.descriptionMaxChars;
     // Outlets the user blocked never enter the pipeline — not surfaced, not
     // enriched, and never folded into the per-outlet baseline.
     const blocked = await this.stages.blockedOutlets.getBlocked();
     let seen = 0;
 
-    for await (const status of source.fetch(opts.sinceId)) {
+    for await (const status of this.statuses(opts)) {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
       const url = dedup.add(status);
       if (!url) continue;
       if (blocked.has(domainOf(url))) continue;
-      (idsByUrl.get(url) ?? idsByUrl.set(url, new Set()).get(url)!).add(status.id);
+      const sharers = sharersByUrl.get(url) ?? sharersByUrl.set(url, {}).get(url)!;
+      // First sight wins, matching the Deduplicator's once-per-id counting.
+      sharers[status.id] ??= {
+        favourites: status.favouritesCount,
+        reblogs: status.reblogsCount,
+        at: now,
+      };
 
       // Already on the wall: hand the status to the StatsUpdater (the sole
       // updater of existing tiles) instead of folding/enriching it here.
@@ -96,7 +113,10 @@ export class Pipeline {
       }
 
       const kind = filter.classify(status);
-      if (!kind) continue;
+      if (!kind) {
+        if (filter.awaitingCard(status)) yield { type: "pendingCard", status };
+        continue;
+      }
 
       // One tile per article; later sharers still aggregate engagement in the
       // deduplicator, but we only consider the URL once.
@@ -109,7 +129,7 @@ export class Pipeline {
         item: {
           canonicalUrl: url,
           postUrl: status.url,
-          sourceStatusIds: [],
+          sharers: {},
           sourcePostCreatedAt: status.createdAt,
           kind,
           title: card?.title?.trim() || domainOf(url),
@@ -131,10 +151,10 @@ export class Pipeline {
       });
     }
 
-    // Engagement + the full sharer-id set are final once every sharer is seen.
+    // Engagement + the full sharer set are final once every sharer is seen.
     for (const c of candidates) {
       c.item.engagement = dedup.engagementFor(c.item.canonicalUrl);
-      c.item.sourceStatusIds = [...(idsByUrl.get(c.item.canonicalUrl) ?? [])];
+      c.item.sharers = sharersByUrl.get(c.item.canonicalUrl) ?? {};
     }
     log.info("candidates gathered", { seen, candidates: candidates.length });
 
@@ -184,6 +204,12 @@ export class Pipeline {
     // the harvested page tags back into the tree for next session.
     await this.stages.tagger.flush();
     await hierarchy.recompute();
+  }
+
+  /** The timeline's statuses, then any re-checked ones. */
+  private async *statuses(opts: RunOptions): AsyncGenerator<MastodonStatus> {
+    yield* this.stages.source.fetch(opts.sinceId);
+    for (const status of opts.recheck ?? []) yield status;
   }
 
   /**

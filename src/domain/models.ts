@@ -70,6 +70,15 @@ export interface Engagement {
 }
 
 /**
+ * The last observed interaction counts of one sharer status, and when they were
+ * observed (epoch ms). Kept per status so a refresh can update *some* sharers
+ * (a bounded per-tick request budget, timeline deltas) and still sum correctly.
+ */
+export interface SharerStats extends Engagement {
+  at: number;
+}
+
+/**
  * A processed item ready to render. Fields fill in progressively: card fields
  * first, enrichment (topic/tags) and score later, so a tile can paint
  * immediately and upgrade in place.
@@ -78,9 +87,10 @@ export interface NewsItem {
   canonicalUrl: string;
   /** URL of the Fediverse post that surfaced this item (for attribution). */
   postUrl: string | null;
-  /** Ids of every source status (sharer) for this article; used to re-fetch
-   *  live interaction counts and aggregate engagement across sharers. */
-  sourceStatusIds: string[];
+  /** Every source status (sharer) of this article, keyed by status id, with its
+   *  last observed counts. `engagement` is their sum; the StatsUpdater re-fetches
+   *  the stalest entries to keep it live. */
+  sharers: Record<string, SharerStats>;
   /** ISO 8601 timestamp of the source post; used for the wall cache TTL. */
   sourcePostCreatedAt: string;
   kind: ContentKind;

@@ -16,6 +16,9 @@ import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
 import { RefreshScheduler } from "./RefreshScheduler.js";
+import { RequestBudget } from "./RequestBudget.js";
+import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
+import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
@@ -46,7 +49,13 @@ export class App {
   /** Live snapshot of blocked domains for UI-side filtering (seed/append). */
   private blockedDomains = new Set<string>();
   private readonly wallCache: WallCacheStore;
-  private readonly scheduler = new RefreshScheduler();
+  private readonly scheduler: RefreshScheduler;
+  /** Cross-tab refresh results (see RefreshProtocol). */
+  private readonly wallChannel: TabChannel<WallMessage>;
+  /** The last-refresh timestamp this tab's wall reflects (own refresh, a
+   *  received broadcast, or a cache merge) — behind the persisted one means a
+   *  result was missed and the wall cache should be merged. */
+  private syncedAt = 0;
   /** Set once a run starts; read by the dev debug hook + refresh loop. */
   private dashboard?: Dashboard;
   private refresher?: FeedRefresher;
@@ -64,6 +73,11 @@ export class App {
     );
     this.blockedOutlets = new BlockedOutletStore(this.platform.storage);
     this.wallCache = new WallCacheStore(this.platform.storage);
+    this.scheduler = new RefreshScheduler({
+      locks: this.platform.locks,
+      lastRefreshAt: () => this.wallCache.loadLastFetch(),
+    });
+    this.wallChannel = this.platform.channel<WallMessage>(WALL_CHANNEL);
   }
 
   async start(): Promise<void> {
@@ -200,34 +214,29 @@ export class App {
     });
     this.dashboard = dashboard;
 
+    // Other tabs' refresh results: merge them instead of re-fetching.
+    this.wallChannel.subscribe((msg) => this.onWallMessage(msg));
+    // A tab that was frozen/discarded may have missed broadcasts: catch up from
+    // the shared wall cache whenever it becomes visible again.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void this.syncFromCache();
+    });
+
     // Warm start: paint cached tiles (even day-old ones) instantly — no loading
-    // screen. Whether we ALSO fetch now depends on how long ago the feed was
-    // last fetched: on a quick reload within the refresh interval we keep the
-    // cached wall and defer the fetch, so reloading never re-hits the API more
-    // often than the interval. Cold start (no cache) always fetches. Stale tiles
+    // screen. Whether we ALSO fetch now is the scheduler's call: only when the
+    // refresh interval has elapsed since the last successful refresh by *any*
+    // tab, so reloading or opening more tabs never re-hits the API more often
+    // than the interval. Cold start (no cache) always fetches, under the
+    // refresh lock so two tabs opened together don't both do it. Stale tiles
     // are pruned only once a refresh brings fresher content.
-    const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
-    const lastFetchAt = await this.wallCache.loadLastFetch();
-    const sinceLastFetch = lastFetchAt == null ? Infinity : Date.now() - lastFetchAt;
-    const withinInterval = interval > 0 && sinceLastFetch < interval;
-    let didFetch = true;
     try {
       const cached = await this.wallCache.load();
       if (cached.length > 0) {
         log.info("warm start from cache", { tiles: cached.length });
         dashboard.seed(cached);
-        if (withinInterval) {
-          didFetch = false;
-          log.info("reload within refresh interval; deferring fetch", {
-            sinceLastFetchMs: Math.round(sinceLastFetch),
-            intervalMs: interval,
-          });
-        } else {
-          await this.refreshFeed();
-        }
+        this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
       } else {
-        await dashboard.load(this.refresher.buildPipeline());
-        await this.wallCache.saveLastFetch();
+        await this.coldLoad(dashboard);
       }
     } catch (err) {
       log.error("dashboard failed", err);
@@ -235,45 +244,108 @@ export class App {
       return;
     }
 
-    // If we deferred the fetch, schedule the first tick for when the interval
-    // since the last fetch elapses; otherwise use the normal full interval.
-    this.startScheduler(didFetch ? undefined : Math.max(0, interval - sinceLastFetch));
+    await this.startScheduler();
   }
 
   /**
-   * One background tick — two independent steps: (1) the pipeline fetches new
-   * items, (2) the stats updater re-scores existing tiles from their live
-   * Fediverse status. Errors are swallowed (logged) so a failed refresh never
-   * tears down the cached wall — the user keeps yesterday's tiles.
+   * First load with an empty cache: stream the full pipeline into the wall. Held
+   * under the refresh lock (waiting if needed); if another tab filled the cache
+   * while we waited, paint that instead of fetching again.
+   */
+  private async coldLoad(dashboard: Dashboard): Promise<void> {
+    const refresher = this.refresher!;
+    // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
+    await this.platform.locks.run(REFRESH_LOCK, async () => {
+      const cached = await this.wallCache.load();
+      if (cached.length > 0) {
+        log.info("cache filled by another tab while waiting; seeding from it");
+        dashboard.seed(cached);
+        this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
+        return;
+      }
+      await dashboard.load(refresher.stream({ delta: false }));
+      await this.wallCache.save(dashboard.currentItems);
+      await refresher.commitCursor();
+      const at = Date.now();
+      await this.wallCache.saveLastFetch(at);
+      this.syncedAt = at;
+    });
+  }
+
+  /**
+   * One background refresh (run by the scheduler under the cross-tab lock) —
+   * two steps sharing one request budget: (1) the pipeline fetches the timeline
+   * delta (plus due pending-card re-checks), (2) the stats updater re-scores
+   * existing tiles, re-fetching the stalest sharers within what's left of the
+   * budget. Then the result is persisted and broadcast to the other tabs.
+   * Throws on failure so the scheduler backs off; the cached wall stays up.
    */
   private async refreshFeed(): Promise<void> {
     const dashboard = this.dashboard;
     if (!dashboard || !this.refresher || !this.statsUpdater) return;
-    try {
-      // Fetch new items first (this folds them into the baseline), then re-score
-      // existing tiles — passing the statuses the timeline already returned for
-      // known URLs so the updater only re-fetches the gaps. Sequential so the
-      // updater never reads the topic tree / baseline mid-write.
-      const { newItems, knownStatuses } = await this.refresher.refresh(dashboard.knownUrls());
-      const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses);
-      dashboard.applyUpdates(updated);
-      dashboard.appendItems(newItems);
-      if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
-      // Record the fetch so a reload within the interval can skip re-fetching.
-      await this.wallCache.saveLastFetch();
-    } catch (err) {
-      log.warn("background refresh failed (keeping current wall)", err);
-    }
+    // If another tab refreshed and we missed its broadcast, adopt that first so
+    // our known-URL set (and thus the delta handling) is current.
+    await this.syncFromCache();
+    const budget = new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
+    // Fetch new items first (this folds them into the baseline), then re-score
+    // existing tiles — passing the statuses the timeline already returned for
+    // known URLs so the updater only re-fetches the gaps. Sequential so the
+    // updater never reads the topic tree / baseline mid-write.
+    const { newItems, knownStatuses } = await this.refresher.refresh(dashboard.knownUrls(), budget);
+    const updated = await this.statsUpdater.update(dashboard.currentItems, knownStatuses, {
+      budget,
+      visibleUrls: dashboard.visibleUrls(),
+    });
+    dashboard.applyUpdates(updated);
+    dashboard.appendItems(newItems);
+    if (newItems.length > 0 || updated.length > 0) dashboard.pruneExpired();
+    // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
+    await this.wallCache.save(dashboard.currentItems);
+    await this.refresher.commitCursor();
+    const at = Date.now();
+    await this.wallCache.saveLastFetch(at);
+    this.syncedAt = at;
+    this.wallChannel.post({ type: "refreshed", at, newItems, updated });
+    log.info("refresh complete", { requests: budget.spent, new: newItems.length });
+  }
+
+  /** Another tab finished a refresh: merge its delta (no network). */
+  private onWallMessage(msg: WallMessage): void {
+    const dashboard = this.dashboard;
+    if (!dashboard || msg.type !== "refreshed" || msg.at <= this.syncedAt) return;
+    dashboard.applyUpdates(msg.updated);
+    dashboard.appendItems(msg.newItems);
+    if (msg.newItems.length > 0 || msg.updated.length > 0) dashboard.pruneExpired();
+    this.syncedAt = msg.at;
+    log.info("merged another tab's refresh", { new: msg.newItems.length });
+  }
+
+  /** If the shared cache reflects a newer refresh than this wall, merge it in. */
+  private async syncFromCache(): Promise<void> {
+    const dashboard = this.dashboard;
+    if (!dashboard) return;
+    const at = await this.wallCache.loadLastFetch();
+    if (at == null || at <= this.syncedAt) return;
+    dashboard.mergeFrom(await this.wallCache.load());
+    this.syncedAt = at;
+    log.info("merged a newer wall from the cache");
   }
 
   /**
-   * (Re)start the periodic refresh from the current saved interval.
-   * `initialDelayMs` overrides when the first tick fires (default: a full
-   * interval); the reload-within-interval path passes the remaining time.
+   * (Re)start the periodic refresh from the current saved interval. The
+   * scheduler checks right away and refreshes only if the interval has elapsed
+   * since the last successful refresh by any tab. With refresh disabled
+   * (interval 0) the wall is still refreshed once on open, as before.
    */
-  private startScheduler(initialDelayMs?: number): void {
+  private async startScheduler(): Promise<void> {
     const interval = this.settings.progressiveKnobs.REFRESH_INTERVAL_MS;
-    this.scheduler.start(interval, () => this.refreshFeed(), initialDelayMs ?? interval);
+    const task = (): Promise<void> => this.refreshFeed();
+    if (interval <= 0) {
+      this.scheduler.stop();
+      await this.scheduler.runNow(task);
+      return;
+    }
+    await this.scheduler.start(interval, task);
   }
 
   /** Wire the header Settings button to a dialog holding settings + logout. */
@@ -293,7 +365,10 @@ export class App {
       onChangeReconcileSeconds: (seconds) =>
         void this.settings.setReconcileIntervalMs(seconds * 1000),
       onChangeRefreshMinutes: (minutes) =>
-        void this.settings.setRefreshIntervalMs(minutes * 60000).then(() => this.startScheduler()),
+        void this.settings.setRefreshIntervalMs(minutes * 60000).then(() => this.scheduler.start(
+          this.settings.progressiveKnobs.REFRESH_INTERVAL_MS,
+          () => this.refreshFeed(),
+        )),
       onChangeFeedSource: (source) => void this.settings.setFeedSource(source),
       onLogout: () => void this.handleLogout(),
     });

@@ -33,4 +33,25 @@ export class ContentFilter {
 
     return null;
   }
+
+  /**
+   * A post that links out but carries **no preview card yet**. Mastodon fetches
+   * link cards asynchronously after a post arrives, so a status seen within
+   * seconds of posting can lack the card that would make it an article. Such a
+   * post isn't classifiable now, but may be on a later look — the refresher
+   * remembers it as "pending card" and re-checks it a bounded number of times.
+   * Mentions and hashtags (`class="mention"`/`"hashtag"`, `rel="tag"`) are
+   * links too and don't count; posts with media attachments never get a card
+   * from Mastodon, so they don't qualify either.
+   */
+  awaitingCard(status: MastodonStatus): boolean {
+    if (status.card || status.mediaAttachments.length > 0) return false;
+    for (const tag of status.content.match(/<a\b[^>]*>/gi) ?? []) {
+      if (!/\bhref\s*=\s*["']?https?:/i.test(tag)) continue;
+      if (/\bclass\s*=\s*["'][^"']*\b(mention|hashtag)\b/i.test(tag)) continue;
+      if (/\brel\s*=\s*["'][^"']*\btag\b/i.test(tag)) continue;
+      return true;
+    }
+    return false;
+  }
 }

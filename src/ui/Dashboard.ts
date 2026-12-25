@@ -1,4 +1,4 @@
-import type { Pipeline } from "../pipeline/Pipeline.js";
+import type { PipelineEvent } from "../pipeline/Pipeline.js";
 import type { NewsItem } from "../domain/models.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { TileWall } from "./TileWall.js";
@@ -52,6 +52,10 @@ export class Dashboard {
   private readonly wall: TileWall;
   private readonly orderer = new ProgressiveOrderer();
   private readonly items: NewsItem[] = [];
+  /** URLs the user removed in this tab (dismissed, blocked outlet, pushed past
+   *  the hide gate) — never re-added by a refresh or another tab's results.
+   *  Expired tiles aren't listed: a merge prunes them again anyway. */
+  private readonly removed = new Set<string>();
   private reconcileTimer: ReturnType<typeof setInterval> | null = null;
   private lastNotifiedAt = 0;
 
@@ -99,6 +103,11 @@ export class Dashboard {
   /** Canonical URLs currently on the wall (what a refresh treats as "known"). */
   knownUrls(): Set<string> {
     return new Set(this.items.map((i) => i.canonicalUrl));
+  }
+
+  /** Canonical URLs currently rendered as tiles (refreshed first by the stats budget). */
+  visibleUrls(): Set<string> {
+    return new Set(this.visibleItems().map((i) => i.canonicalUrl));
   }
 
   /** How many tiles the wall renders at once; the rest stay in reserve. */
@@ -163,7 +172,7 @@ export class Dashboard {
   }
 
   /** Cold start: stream the pipeline with first-paint gating (no cache). */
-  async load(pipeline: Pipeline): Promise<void> {
+  async load(events: AsyncIterable<PipelineEvent>): Promise<void> {
     this.wall.showLoading(0, 0);
     let total = 0;
     let settled = 0;
@@ -187,18 +196,22 @@ export class Dashboard {
       }
     }, this.opts.timeoutMs);
 
-    for await (const event of pipeline.run()) {
+    let empty = false;
+    for await (const event of events) {
       if (event.type === "total") {
         total = event.count;
         if (total === 0) {
+          // Keep draining (don't `return`): the source finishes its own
+          // bookkeeping (delta cursor, pending cards) after the last event.
           clearTimeout(timer);
           this.wall.showEmpty();
-          return;
+          empty = true;
+          continue;
         }
         this.wall.showLoading(0, total);
         continue;
       }
-      if (event.type === "known") continue; // cold load has no known URLs
+      if (event.type !== "settled") continue; // no known URLs on a cold load
 
       settled++;
       if (!painted) {
@@ -221,6 +234,7 @@ export class Dashboard {
     }
 
     clearTimeout(timer);
+    if (empty) return;
     if (!painted) paint();
     log.info("load complete", { tiles: this.wall.size });
     if (this.wall.isEmpty()) this.wall.showEmpty();
@@ -234,6 +248,7 @@ export class Dashboard {
     let added = 0;
     for (const item of items) {
       if (known.has(item.canonicalUrl)) continue;
+      if (this.removed.has(item.canonicalUrl)) continue;
       if (this.excluded(item)) continue;
       this.items.push(item);
       added++;
@@ -253,8 +268,12 @@ export class Dashboard {
     let changed = 0;
     const nowHidden: string[] = [];
     for (let i = 0; i < this.items.length; i++) {
-      const next = byUrl.get(this.items[i]!.canonicalUrl);
+      const current = this.items[i]!;
+      const next = byUrl.get(current.canonicalUrl);
       if (!next) continue;
+      // `read` is local UI state: an update computed elsewhere (another tab,
+      // or before the user opened the tile) must not clear it.
+      if (current.read && !next.read) next.read = true;
       this.items[i] = next;
       // A re-score can push a tile past the hide gate (interest learned from
       // other tiles); drop it like a dismissal rather than render it.
@@ -301,6 +320,7 @@ export class Dashboard {
     if (idx === -1) return;
     const wasVisible = this.wall.has(url);
     this.items.splice(idx, 1);
+    this.removed.add(url);
     if (wasVisible) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
     log.info("tile dismissed", { url, visible: this.wall.size, total: this.items.length });
@@ -313,6 +333,7 @@ export class Dashboard {
     const visibleDropped = matches
       .filter((i) => this.wall.has(i.canonicalUrl))
       .map((i) => i.canonicalUrl);
+    for (const i of matches) this.removed.add(i.canonicalUrl);
     this.items.splice(0, this.items.length, ...this.items.filter((i) => i.outletDomain !== domain));
     for (const url of visibleDropped) this.backfillSlot(url);
     this.opts.onItemsChanged?.(this.items);
@@ -331,6 +352,19 @@ export class Dashboard {
     this.lastNotifiedAt = 0;
     this.opts.onItemsChanged?.(this.items);
     log.info("wall reordered", { visible: Math.min(fresh.length, this.maxVisible), total: fresh.length });
+  }
+
+  /**
+   * Adopt another context's refresh result from the shared wall cache (used when
+   * this tab missed the leader's broadcast): known items take the cached
+   * version (fresh counts/scores), unknown ones join as new — except URLs this
+   * tab removed itself. Nothing on screen moves; it's the same path as a
+   * refresh (`applyUpdates` + `appendItems`).
+   */
+  mergeFrom(items: NewsItem[]): void {
+    this.applyUpdates(items);
+    this.appendItems(items);
+    this.pruneExpired();
   }
 
   stop(): void {

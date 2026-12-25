@@ -208,6 +208,42 @@ export interface AppConfig {
     /** Buffered counts are written at most this long after the last observation. */
     flushDebounceMs: number;
   };
+  /** The background refresh cycle (app/RefreshScheduler.ts, StatsUpdater.ts, PendingCardStore.ts). */
+  refresh: {
+    /** app/RefreshScheduler.ts */
+    scheduler: {
+      /**
+       * Re-check delay after a refresh attempt that failed or found another
+       * tab holding the refresh lock (visibility changes don't cut it short).
+       */
+      retryMs: number;
+    };
+    /** app/StatsUpdater.ts */
+    statsUpdater: {
+      /**
+       * Max API requests one refresh tick may spend on re-fetching sharer
+       * statuses and re-checking pending link cards (timeline pages excluded —
+       * those are bounded by `pipeline.timelineSource.maxPages`).
+       */
+      requestBudget: number;
+      /**
+       * Fraction of that budget visible tiles may claim first; the reserve gets
+       * the rest (unused slots flow either way), so it always rotates forward.
+       */
+      visibleShare: number;
+    };
+    /** app/PendingCardStore.ts — link posts whose preview card wasn't generated yet. */
+    pendingCards: {
+      /** Max re-checks per tick (taken out of `statsUpdater.requestBudget`). */
+      maxPerTick: number;
+      /** Give up on a post after this many re-checks without a card. */
+      maxAttempts: number;
+      /** …or once it was first seen this long ago. */
+      maxAgeMs: number;
+      /** Upper bound on remembered posts (oldest dropped first). */
+      maxEntries: number;
+    };
+  };
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -368,6 +404,21 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxPairs: 30_000,
     pruneToFraction: 0.8,
     flushDebounceMs: 2000,
+  },
+  refresh: {
+    scheduler: {
+      retryMs: 2 * 60 * 1000,
+    },
+    statsUpdater: {
+      requestBudget: 40,
+      visibleShare: 0.75,
+    },
+    pendingCards: {
+      maxPerTick: 10,
+      maxAttempts: 3,
+      maxAgeMs: 30 * 60 * 1000,
+      maxEntries: 200,
+    },
   },
 };
 

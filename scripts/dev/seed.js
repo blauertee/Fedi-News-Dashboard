@@ -20,7 +20,7 @@
   const mk = (i, kind, topics, title) => ({
     canonicalUrl: "https://news.example/a" + i,
     postUrl: "https://social.example/@n/" + i,
-    sourceStatusIds: [String(i)],
+    sharers: { [String(i)]: { favourites: i, reblogs: 1, at: Date.now() } },
     sourcePostCreatedAt: now,
     kind,
     title,
@@ -45,7 +45,7 @@
   }
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", items, 1);
+  await s.set("CACHE", "wallItems", items, 2);
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   return "seeded";
 })();

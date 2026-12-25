@@ -13,6 +13,10 @@ import type { AuthFlow } from "../auth/AuthFlow.js";
 import { WebRedirectAuthFlow, ExtensionAuthFlow, CapacitorAuthFlow } from "../auth/AuthFlow.js";
 import type { Opener } from "../platform/open/Opener.js";
 import { WebOpener, CapacitorBrowserOpener } from "../platform/open/Opener.js";
+import type { LockRunner } from "../platform/sync/LockRunner.js";
+import { selectLockRunner } from "../platform/sync/LockRunner.js";
+import type { TabChannel } from "../platform/sync/TabChannel.js";
+import { selectTabChannel } from "../platform/sync/TabChannel.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -20,6 +24,10 @@ export interface Platform {
   storage: StorageFacade;
   authFlow: AuthFlow;
   opener: Opener;
+  /** Cross-tab mutual exclusion (Web Locks, else an in-tab mutex). */
+  locks: LockRunner;
+  /** Opens a named cross-tab message channel (BroadcastChannel, else a no-op). */
+  channel<M>(name: string): TabChannel<M>;
 }
 
 /**
@@ -38,7 +46,14 @@ export function bootstrapPlatform(): Platform {
     scrapePerHost: netConfig.scrapePerHost,
     userAgent: app.userAgent,
   });
-  return { net, storage, authFlow: selectAuthFlow(), opener: selectOpener() };
+  return {
+    net,
+    storage,
+    authFlow: selectAuthFlow(),
+    opener: selectOpener(),
+    locks: selectLockRunner(),
+    channel: <M>(name: string) => selectTabChannel<M>(name),
+  };
 }
 
 // Every selector tests `isNative()` first: the Android WebView is neither a

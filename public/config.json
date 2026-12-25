@@ -153,5 +153,20 @@
     "maxPairs": 30000,
     "pruneToFraction": 0.8,
     "flushDebounceMs": 2000
+  },
+  "refresh": {
+    "scheduler": {
+      "retryMs": 120000
+    },
+    "statsUpdater": {
+      "requestBudget": 40,
+      "visibleShare": 0.75
+    },
+    "pendingCards": {
+      "maxPerTick": 10,
+      "maxAttempts": 3,
+      "maxAgeMs": 1800000,
+      "maxEntries": 200
+    }
   }
 }

@@ -1,32 +1,64 @@
 import type { Platform } from "./Bootstrap.js";
 import type { TopicStore } from "../topics/TopicStore.js";
-import type { NewsItem, MastodonStatus, Engagement } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, Engagement, SharerStats } from "../domain/models.js";
+import { RequestBudget } from "./RequestBudget.js";
 import { MastodonApi } from "../mastodon/MastodonApi.js";
-import { Ranker } from "../pipeline/stages/Ranker.js";
+import { Ranker, byRank } from "../pipeline/stages/Ranker.js";
 import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBaselineStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
+import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
+import { debug } from "../util/debug.js";
 
 const log = createLogger("stats");
 
+export interface StatsUpdateOptions {
+  /** The tick's shared request allowance (default: a fresh full budget). */
+  budget?: RequestBudget;
+  /**
+   * URLs currently rendered as tiles — refreshed first. Defaults to the top
+   * `ui.tile.maxVisible` items by rank (what a wall would show), so a headless
+   * caller (a future background refresher) gets the same priority.
+   */
+  visibleUrls?: Set<string>;
+}
+
+/** One sharer status queued for a re-fetch. */
+interface Stale {
+  item: NewsItem;
+  id: string;
+  at: number;
+  tier: number;
+  rank: number;
+}
+
 /**
  * The **sole** updater of tiles already on the wall — independent of the pipeline
- * that fetches new items. For each tile it sums engagement across all of the
- * article's sharer statuses (`sourceStatusIds`) and re-scores it.
+ * that fetches new items. For each tile it keeps per-sharer interaction counts
+ * (`sharers`), sums them into `engagement`, and re-scores it.
  *
- * Counts come from two sources so we don't fetch the same status twice: the
- * statuses the timeline fetch already returned for that URL (passed in as
- * `knownStatuses`), plus an individual re-fetch of only the tile's stored ids
- * that were NOT in the timeline batch. New sharer ids seen in the timeline are
- * appended; ids that 404 (deleted) are dropped.
+ * Counts come from two sources:
  *
- * Each item's buffered baseline sample is **overwritten** with its matured
- * log-engagement (never a second insert), so the outlet baseline reflects the
- * same items it re-scores against without double-counting; samples that have
- * aged out of the window are left untouched (docs/SCORING.md §1).
+ *  1. **Free** — the statuses this tick's timeline fetch returned for the URL
+ *     (`knownStatuses`): new sharers and boosts of known posts arrive with
+ *     fresh counts at no extra cost.
+ *  2. **Budgeted** — individual re-fetches (`GET /api/v1/statuses/:id`) of the
+ *     *stalest* stored sharers, at most `budget.remaining` per tick. Visible
+ *     tiles get first call on up to `visibleShare` of it; the rest rotates
+ *     through the reserve, least-recently-observed first, so over consecutive
+ *     ticks every sharer gets refreshed while no tick exceeds its request
+ *     allowance. A 429 / closed rate-limit window stops the tick's re-fetches
+ *     at once.
+ *
+ * Only a definite "gone" (HTTP 404/410) drops a sharer; transient failures keep
+ * its last counts. Each item whose counts changed has its buffered baseline
+ * sample **overwritten** with the new log-engagement (never a second insert, so
+ * no double-count; aged-out samples are left alone — docs/SCORING.md §1). Every
+ * item is then re-scored (popularity against the updated baseline, interest
+ * against the current topic tree), including those not re-fetched this tick.
  */
 export class StatsUpdater {
   constructor(
@@ -42,79 +74,165 @@ export class StatsUpdater {
   async update(
     existing: NewsItem[],
     knownStatuses: Map<string, MastodonStatus[]>,
+    opts: StatsUpdateOptions = {},
   ): Promise<NewsItem[]> {
     if (existing.length === 0) return [];
+    const budget = opts.budget ?? new RequestBudget(getConfig().refresh.statsUpdater.requestBudget);
     const api = new MastodonApi(this.platform.net, this.instance);
     const ranker = new Ranker(getConfig().ranking);
     const baselines = new OutletBaselineStore(this.platform.storage);
     const cooccurrence = new CooccurrenceStore(this.platform.storage);
     const hierarchy = new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics);
     const topicScorer = new TopicScorer(hierarchy, cooccurrence);
+    const now = Date.now();
 
-    const topicScore = await topicScorer.snapshot();
+    // Working copies of each item's sharer table; `changed` marks items whose
+    // counts moved this tick (and so get a fresh baseline sample).
+    const sharers = new Map<string, Record<string, SharerStats>>();
+    const changed = new Set<string>();
+    const freshIds = new Set<string>();
+    for (const item of existing) {
+      const table: Record<string, SharerStats> = { ...item.sharers };
+      for (const s of knownStatuses.get(item.canonicalUrl) ?? []) {
+        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+        freshIds.add(s.id);
+        changed.add(item.canonicalUrl);
+      }
+      sharers.set(item.canonicalUrl, table);
+    }
 
-    // Pass 1 — refresh each tile's engagement from its sharer statuses. Items
-    // whose statuses are all unreachable pass through unchanged (no sample).
-    const refreshed = await Promise.all(
-      existing.map(async (item) => {
-        const fromTimeline = knownStatuses.get(item.canonicalUrl) ?? [];
-        const timelineIds = new Set(fromTimeline.map((s) => s.id));
-
-        // Re-fetch only the gaps: stored ids the timeline didn't already give us.
-        const gapIds = item.sourceStatusIds.filter((id) => !timelineIds.has(id));
-        const refetched = await Promise.all(
-          gapIds.map((id) => api.status(id).catch(() => null)),
-        );
-
-        const all = [...fromTimeline, ...refetched.filter((s): s is MastodonStatus => s !== null)];
-        if (all.length === 0) return { item, next: null as NewsItem | null };
-
-        // De-dupe by status id before summing: boosts of the same post resolve to
-        // the same original, and pagination can repeat a status, so the same id
-        // can appear several times in this fetch — count it once.
-        const byId = new Map<string, MastodonStatus>();
-        for (const s of all) byId.set(s.id, s);
-
-        const engagement = [...byId.values()].reduce<Engagement>(
-          (sum, s) => ({
-            favourites: sum.favourites + s.favouritesCount,
-            reblogs: sum.reblogs + s.reblogsCount,
-          }),
-          { favourites: 0, reblogs: 0 },
-        );
-        const next: NewsItem = {
-          ...item,
-          engagement,
-          // Surviving ids: appends new sharers, drops any that 404'd.
-          sourceStatusIds: [...byId.keys()],
-        };
-        return { item, next };
+    // Budgeted re-fetch of the stalest sharers, visible tiles first.
+    const queue = this.staleQueue(existing, sharers, freshIds, opts.visibleUrls);
+    const batch = pick(queue, budget.take(queue.length));
+    let limited = false;
+    let refetched = 0;
+    let dropped = 0;
+    await Promise.all(
+      batch.map(async ({ item, id }) => {
+        if (limited) return;
+        try {
+          const s = await api.status(id);
+          const table = sharers.get(item.canonicalUrl)!;
+          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+          changed.add(item.canonicalUrl);
+          refetched++;
+        } catch (err) {
+          if (isRateLimited(err)) {
+            limited = true;
+            budget.exhaust();
+          } else if (isGone(err)) {
+            const table = sharers.get(item.canonicalUrl)!;
+            if (Object.keys(table).length > 1) {
+              delete table[id];
+              changed.add(item.canonicalUrl);
+              dropped++;
+            } else {
+              // Keep the last sharer even if deleted (the tile stays as it was),
+              // but send it to the back of the rotation.
+              table[id] = { ...table[id]!, at: now };
+              changed.add(item.canonicalUrl);
+            }
+          }
+          // Anything else is transient: keep the last observed counts.
+        }
       }),
     );
 
-    // Overwrite each refreshed item's buffered sample with its matured
+    // Rebuild each changed item from its sharer table.
+    const next = existing.map((item) => {
+      if (!changed.has(item.canonicalUrl)) return { ...item };
+      const table = sharers.get(item.canonicalUrl)!;
+      return { ...item, sharers: table, engagement: sum(table) };
+    });
+
+    // Overwrite each changed item's buffered sample with its matured
     // log-engagement, so the baseline it is re-scored against reflects the same
     // items (docs/SCORING.md §1). Aged-out samples are ignored by `record`.
-    const samples: BaselineSample[] = [];
-    for (const { next } of refreshed) {
-      if (next) {
-        samples.push({
-          domain: next.outletDomain,
-          url: next.canonicalUrl,
-          value: ranker.logEngagement(next.engagement),
-        });
-      }
-    }
+    const samples: BaselineSample[] = next
+      .filter((n) => changed.has(n.canonicalUrl))
+      .map((n) => ({
+        domain: n.outletDomain,
+        url: n.canonicalUrl,
+        value: ranker.logEngagement(n.engagement),
+      }));
     const snapshot = await baselines.record(samples, { insertNew: false });
 
-    // Pass 2 — re-score against the freshly-updated baseline.
-    const updated = refreshed.map(({ item, next }) => {
-      if (!next) return item; // nothing reachable — keep as-is
-      next.popularity = ranker.popularity(snapshot, next.outletDomain, next.engagement);
-      ranker.applyScore(next, topicScore);
-      return next;
-    });
-    log.info("stats updated", { tiles: updated.length });
-    return updated;
+    // Re-score everything against the updated baseline + current topic tree.
+    const topicScore = await topicScorer.snapshot();
+    for (const n of next) {
+      n.popularity = ranker.popularity(snapshot, n.outletDomain, n.engagement);
+      ranker.applyScore(n, topicScore);
+    }
+
+    const summary = {
+      tiles: next.length,
+      queued: queue.length,
+      requests: batch.length,
+      refetched,
+      dropped,
+      rateLimited: limited,
+      fromTimeline: freshIds.size,
+    };
+    log.info("stats updated", summary);
+    debug.sample("refresh", { stage: "stats", ...summary });
+    return next;
   }
+
+  /**
+   * Every stored sharer not refreshed for free this tick, in refresh priority:
+   * visible tiles (tier 0) before the reserve (tier 1); within a tier the
+   * least-recently-observed first, ties broken by item rank.
+   */
+  private staleQueue(
+    items: NewsItem[],
+    sharers: Map<string, Record<string, SharerStats>>,
+    freshIds: Set<string>,
+    visibleUrls?: Set<string>,
+  ): Stale[] {
+    const ranked = [...items].sort(byRank);
+    const rankOf = new Map(ranked.map((it, i) => [it.canonicalUrl, i]));
+    const visible =
+      visibleUrls ??
+      new Set(ranked.slice(0, getConfig().ui.tile.maxVisible).map((it) => it.canonicalUrl));
+    const queue: Stale[] = [];
+    for (const item of items) {
+      const tier = visible.has(item.canonicalUrl) ? 0 : 1;
+      const rank = rankOf.get(item.canonicalUrl) ?? 0;
+      for (const [id, stats] of Object.entries(sharers.get(item.canonicalUrl) ?? {})) {
+        if (freshIds.has(id)) continue;
+        queue.push({ item, id, at: stats.at, tier, rank });
+      }
+    }
+    queue.sort((a, b) => a.tier - b.tier || a.at - b.at || a.rank - b.rank);
+    return queue;
+  }
+}
+
+/**
+ * Choose `n` entries from the priority-sorted queue: visible tiles (tier 0) get
+ * up to `refresh.statsUpdater.visibleShare` of the slots, the reserve the rest,
+ * and either side's unused slots go to the other. The reserve therefore always
+ * advances (no starvation when the visible tiles alone exceed the budget),
+ * while a budget that covers every visible sharer still refreshes all of them
+ * each tick.
+ */
+function pick(queue: Stale[], n: number): Stale[] {
+  const visible = queue.filter((s) => s.tier === 0);
+  const reserve = queue.filter((s) => s.tier !== 0);
+  let visibleSlots = Math.ceil(n * getConfig().refresh.statsUpdater.visibleShare);
+  if (reserve.length > 0 && n >= 2) visibleSlots = Math.min(visibleSlots, n - 1);
+  const v = Math.min(visible.length, visibleSlots);
+  const r = Math.min(reserve.length, n - v);
+  const extra = Math.min(visible.length - v, n - v - r);
+  return [...visible.slice(0, v + extra), ...reserve.slice(0, r)];
+}
+
+function sum(table: Record<string, SharerStats>): Engagement {
+  let favourites = 0;
+  let reblogs = 0;
+  for (const s of Object.values(table)) {
+    favourites += s.favourites;
+    reblogs += s.reblogs;
+  }
+  return { favourites, reblogs };
 }
