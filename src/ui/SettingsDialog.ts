@@ -51,6 +51,8 @@ export interface SettingsDialogOptions {
   onLogout: () => void;
   /** The dialog closed — the App applies changes that need a wall rebuild once, here. */
   onClose?: () => void;
+  /** "Back up or move your settings" (ui/ProfileTransferSection), above Advanced; absent where unsupported. */
+  transferSection?: HTMLElement;
 }
 
 /**
@@ -153,6 +155,7 @@ export class SettingsDialog {
         </div>
       </form>`;
     root.appendChild(this.dialog);
+    if (opts.transferSection) this.dialog.querySelector(".settings__advanced")?.before(opts.transferSection);
 
     const sourceSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
     if (sourceSelect) fillFeedSources(sourceSelect, this.feedSource, []);

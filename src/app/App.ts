@@ -11,6 +11,8 @@ import { Dashboard } from "../ui/Dashboard.js";
 import { SettingsDialog, type SettingsValues } from "../ui/SettingsDialog.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
+import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
+import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
 import { UpdatePill } from "../ui/UpdatePill.js";
 import { StatusBar } from "../ui/StatusBar.js";
 import { HostAccessBanner } from "../ui/HostAccessBanner.js";
@@ -561,6 +563,7 @@ export class App {
         void this.adoptRebuild();
         return;
       case "loggedOut":
+      case "profileReplaced":
         location.reload();
         return;
     }
@@ -726,6 +729,7 @@ export class App {
         void write(this.settings.setFeedSource(source));
       },
       onLogout: () => logout.open(),
+      transferSection: this.transferSection(),
       onClose: () => {
         if (!this.rebuildPending) return;
         this.rebuildPending = false;
@@ -736,6 +740,43 @@ export class App {
     this.root
       .querySelector<HTMLButtonElement>("#settings-btn")
       ?.addEventListener("click", () => this.openSettings());
+  }
+
+  /** The Settings block for saving / loading the profile, or none where files can't be handled (Android). */
+  private transferSection(): HTMLElement | undefined {
+    if (!this.platform.files.supported) return undefined;
+    const transfer = new ProfileTransfer(this.platform.storage);
+    return new ProfileTransferSection(this.root, {
+      files: this.platform.files,
+      exportFile: () => transfer.exportFile(),
+      parse: (text) => transfer.parse(text),
+      apply: (plan) => this.importProfile(transfer, plan),
+    }).element;
+  }
+
+  /**
+   * Replace the profile with a loaded file's (already validated and
+   * confirmed). Under the refresh lock, so no refresh writes the topic tree
+   * meanwhile; the wall cache is dropped too (it was ranked with the old
+   * interests and time span), then every tab reloads with the new profile.
+   * If storing fails the old profile is back and the scheduler resumes.
+   */
+  private async importProfile(transfer: ProfileTransfer, plan: ImportPlan): Promise<void> {
+    await this.settingsWrites;
+    this.scheduler.stop();
+    try {
+      await this.platform.locks.run(REFRESH_LOCK, async () => {
+        await transfer.apply(plan);
+        await this.wallCache.clear();
+      });
+    } catch (err) {
+      void this.startScheduler();
+      throw err;
+    }
+    this.rebuildPending = false; // the reload builds the wall afresh
+    this.dashboard?.stop();
+    this.wallChannel.post({ type: "profileReplaced" });
+    setTimeout(() => location.reload(), getConfig().profileTransfer.reloadDelayMs);
   }
 
   /** Wire the header Interests button to the topic-tree priority editor. */

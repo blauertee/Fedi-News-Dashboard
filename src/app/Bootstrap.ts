@@ -19,6 +19,8 @@ import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { selectTabChannel } from "../platform/sync/TabChannel.js";
 import type { HostAccess } from "../platform/ext/HostAccess.js";
 import { selectHostAccess } from "../platform/ext/HostAccess.js";
+import type { FileTransfer } from "../platform/files/FileTransfer.js";
+import { BrowserFileTransfer, UnsupportedFileTransfer } from "../platform/files/FileTransfer.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -32,6 +34,8 @@ export interface Platform {
   channel<M>(name: string): TabChannel<M>;
   /** The extension's withdrawable "read all websites" grant; null on other targets. */
   hostAccess: HostAccess | null;
+  /** Saving a file for the user / picking one to load (profile backup). */
+  files: FileTransfer;
 }
 
 /**
@@ -60,6 +64,7 @@ export function bootstrapPlatform(): Platform {
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
+    files: isNative() ? new UnsupportedFileTransfer() : new BrowserFileTransfer(),
   };
 }
 

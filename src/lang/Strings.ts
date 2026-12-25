@@ -214,6 +214,41 @@ export interface Strings {
     cancel: string;
     confirm: string;
   };
+  /** ui/ProfileTransferSection.ts — saving the settings to a file and loading them back. */
+  profileTransfer: {
+    heading: string;
+    hint: string;
+    exportButton: string;
+    importButton: string;
+    /** `{fileName}` */
+    exportDone: string;
+    exportFailed: string;
+    confirmTitle: string;
+    /** `{date}` — when the file was saved, already formatted */
+    confirmIntro: string;
+    partInterests: string;
+    /** `{count}` hidden websites in the file */
+    partBlockedSites: Plural;
+    /** The same part without a count (in the list of left-out parts). */
+    partBlockedSitesPlain: string;
+    partSettings: string;
+    partLanguage: string;
+    confirmKept: string;
+    /** Heading over the list of parts the file has from another app version. */
+    confirmSkipped: string;
+    confirmWarning: string;
+    confirmCancel: string;
+    confirmReplace: string;
+    importDone: string;
+    errorTooLarge: string;
+    errorNotJson: string;
+    errorNotProfile: string;
+    errorNewerFormat: string;
+    errorDamaged: string;
+    errorNothingUsable: string;
+    errorRead: string;
+    errorWrite: string;
+  };
   /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
   hostAccess: {
     title: string;
@@ -319,6 +354,11 @@ export function formatPercent(share: number): string {
 /** A clock time (hours and minutes) in the active locale. */
 export function formatClock(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
+/** A calendar date with clock time in the active locale ("25 Dec 2026, 10:00"). */
+export function formatDateTime(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { dateStyle: "medium", timeStyle: "short" }).format(at);
 }
 
 /**

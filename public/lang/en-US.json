@@ -147,6 +147,38 @@
     "cancel": "Cancel",
     "confirm": "Sign out"
   },
+  "profileTransfer": {
+    "heading": "Back up or move your settings",
+    "hint": "Save your interests, hidden websites and settings to a file, to keep as a backup or to load on another computer. Your sign-in is not included.",
+    "exportButton": "Save my settings to a file",
+    "importButton": "Load settings from a file",
+    "exportDone": "Saved. You'll find {fileName} in your downloads.",
+    "exportFailed": "Your settings couldn't be saved to a file. Please try again.",
+    "confirmTitle": "Replace your settings?",
+    "confirmIntro": "This file was saved on {date}. Loading it replaces the following on this device:",
+    "partInterests": "Your interests and topics",
+    "partBlockedSites": {
+      "one": "Your hidden websites ({count} in the file)",
+      "other": "Your hidden websites ({count} in the file)"
+    },
+    "partBlockedSitesPlain": "Your hidden websites",
+    "partSettings": "Your other settings, such as how far back to look",
+    "partLanguage": "Your language",
+    "confirmKept": "Anything not in the file goes back to its default. You stay signed in, and your choice of whose news to show stays as it is.",
+    "confirmSkipped": "These parts come from a different version of the app and can't be used, so they will be left out:",
+    "confirmWarning": "This can't be undone. If you might want your current settings back, save them to a file first.",
+    "confirmCancel": "Cancel",
+    "confirmReplace": "Replace my settings",
+    "importDone": "Your settings were loaded. The page will reload in a moment.",
+    "errorTooLarge": "This file is too large to be a settings file from this app. Nothing was changed.",
+    "errorNotJson": "This file can't be read. Please choose a settings file saved by this app (its name ends in .json). Nothing was changed.",
+    "errorNotProfile": "This isn't a settings file from this app. Nothing was changed.",
+    "errorNewerFormat": "This file was saved by a newer version of the app. Please update the app on this device first, then try again. Nothing was changed.",
+    "errorDamaged": "This file has been changed or damaged, so it can't be loaded. Nothing was changed.",
+    "errorNothingUsable": "This file comes from a version of the app that is too different, so none of it can be used. Nothing was changed.",
+    "errorRead": "The file couldn't be opened. Please try again.",
+    "errorWrite": "Your settings couldn't be stored on this device. Your previous settings were kept."
+  },
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",
     "body": "Fedi News is no longer allowed to read the news websites your stories link to. Allow it again to see each story's title, picture and summary.",
