@@ -1,4 +1,5 @@
 import { capacitor } from "../native/capacitor.js";
+import { httpUrl } from "../../util/url.js";
 
 /**
  * Opening an article is the v1 reader (README "Reader (v1): open in new tab"),
@@ -11,20 +12,25 @@ import { capacitor } from "../native/capacitor.js";
  * what the README anticipates for the mobile reader.
  */
 export interface Opener {
-  /** Open `url` outside the app, without disturbing the current view. */
+  /**
+   * Open `url` outside the app, without disturbing the current view. The URLs
+   * come from posts, so anything but http(s) (`javascript:`, …) is ignored.
+   */
   open(url: string): void;
 }
 
 /** Dev page, standalone and extension: a real new browser tab. */
 export class WebOpener implements Opener {
   open(url: string): void {
-    window.open(url, "_blank", "noopener");
+    const href = httpUrl(url);
+    if (href) window.open(href, "_blank", "noopener");
   }
 }
 
 /** Android: a Chrome Custom Tab layered over the app, which stays alive behind it. */
 export class CapacitorBrowserOpener implements Opener {
   open(url: string): void {
-    void capacitor().Plugins.Browser.open({ url });
+    const href = httpUrl(url);
+    if (href) void capacitor().Plugins.Browser.open({ url: href });
   }
 }
