@@ -1740,7 +1740,7 @@ export const DEFAULT_CONFIG: AppConfig = {
           "\\bnews-?(blog|ticker)\\b",
           "^\\s*\\+\\+\\+",
           "^die lage am (?:morgen|mittag|abend)\\b",
-          "^(?:tagesschau|tagesthemen|heute[ -]journal)\\s*(?:\\d|vom\\b|um\\b|am\\b|[-–:|]|$)",
+          "^(?:tagesschau|tagesthemen|heute[ -]journal)(?:\\s*(?:\\d|vom\\b|um\\b|am\\b|[:|]|$)|\\s+[-–])",
           "podcast",
           "\\bnewsletter\\b",
           "\\bquiz\\b",

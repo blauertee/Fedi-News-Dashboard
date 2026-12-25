@@ -81,11 +81,11 @@ export class EditionStore {
     });
   }
 
-  /** The editions before the current one, newest first. */
+  /** The editions before the current one that had stories, newest first. */
   async listPastEditions(): Promise<PastEditionInfo[]> {
     const current = (await this.load())?.id;
     return (await this.records())
-      .filter((e) => e.id !== current)
+      .filter((e) => e.id !== current && e.blocks.length > 0)
       .map((e) => {
         const stories = e.blocks.flatMap((b) => b.stories);
         return {

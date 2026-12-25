@@ -497,8 +497,10 @@ enter. Each story is claimed once, in this order:
 1. `briefing`, the top block: the lead plus the next most important stories.
    `importance` is the same for everyone — recency first, then coverage by several
    outlets, sharers and popularity as minority terms, and a bonus for the user's
-   primary sources. The lead must have a picture, come from an eligible section and
-   be fresh; if none qualifies, `Edition.lead` is null and there is no lead.
+   primary sources. The lead must have a picture, come from an eligible section, be
+   fresh and one story (no live blog or recurring format: `StoryFlags.live`,
+   `lead.formatPatterns`); if none qualifies, `Edition.lead` is null and there is no
+   lead.
    Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
    greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
    unread stories of the previous top block may stay (`Story.carriedFrom`).
@@ -518,7 +520,8 @@ page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `staleRefreshMs` — `refresh-then-compose`: refresh, wait up to `composeWaitMs`, ask
 `decideAfterRefresh`. Due means a break (`awayMs`, `minEditionAgeMs`,
 `minNewForAuto`) or a new part of the day (`daypartHours`, `daypartAwayMs`, one new
-story). Parts of the day are local calendar time; the evening lasts until morning.
+story). An edition without any story ends with the first one that comes. Parts of
+the day are local calendar time; the evening lasts until morning.
 `previewUpdate` is the dry run behind the update line. New means *arrived* since:
 `Edition.known` holds a short hash of every address the pool had at composition, so
 older stories moving up behind read ones aren't announced as news.

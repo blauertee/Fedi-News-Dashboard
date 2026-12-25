@@ -150,9 +150,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ---- when a new edition is due ------------------------------------------------
 
+/** What the timing rules look at. Without `blocks` an edition counts as having stories. */
+export type TimedEdition = Pick<Edition, "composedAt"> & Partial<Pick<Edition, "blocks">>;
+
 export interface EditionState {
   now: number;
-  edition: Pick<Edition, "composedAt"> | null;
+  edition: TimedEdition | null;
   /** Last user input in any tab (`EditionStore.loadLastSeen`), or null if unknown. */
   lastSeenAt: number | null;
   /** Last successful refresh (`WallCacheStore.loadLastFetch`), or null if never. */
@@ -191,12 +194,17 @@ export interface EditionDecision {
  *
  * With a pool older than `staleRefreshMs` the count means nothing yet, so the
  * answer is to refresh first — or offline, to keep the edition as `stale`.
+ *
+ * An edition without stories (composed before the first ones arrived, or when
+ * all had been read) is no reason to wait for either: one story ends it.
  */
 export function decideEdition(s: EditionState): EditionDecision {
   const knobs = getConfig().ui.edition;
   const oldPool = since(s.lastRefreshAt, s.now) > knobs.staleRefreshMs;
-  if (!s.edition) {
-    return { action: oldPool && s.online ? "refresh-then-compose" : "compose", reason: "first", stale: null };
+  if (!s.edition || isBlank(s.edition)) {
+    if (oldPool && s.online) return { action: "refresh-then-compose", reason: "first", stale: null };
+    if (!s.edition || s.qualifying() >= 1) return { action: "compose", reason: "first", stale: null };
+    return { action: "keep", reason: null, stale: null };
   }
   const { composedAt } = s.edition;
   // Never seen: count from the edition, when somebody was last known to be here.
@@ -224,7 +232,7 @@ export function decideAfterRefresh(
   outcome: "done" | "failed" | "timeout",
   s: Pick<EditionState, "edition" | "qualifying"> & { reason: EditionDecision["reason"] },
 ): EditionDecision {
-  if (!s.edition) return { action: "compose", reason: "first", stale: null };
+  if (!s.edition || (isBlank(s.edition) && s.qualifying() >= 1)) return { action: "compose", reason: "first", stale: null };
   if (outcome !== "failed" && s.qualifying() >= 1) {
     return { action: "compose", reason: s.reason, stale: null };
   }
@@ -233,6 +241,10 @@ export function decideAfterRefresh(
     reason: null,
     stale: outcome === "done" ? null : { since: s.edition.composedAt },
   };
+}
+
+function isBlank(edition: TimedEdition): boolean {
+  return edition.blocks?.length === 0;
 }
 
 /** Whether the edition on screen should say it is old: nothing newer could be fetched for a while. */
@@ -256,7 +268,7 @@ export interface UpdatePreview {
   /** Stories that weren't in the pool when `current` was composed and would now be
    *  in the top block or a visible section row. */
   newUrls: string[];
-  /** The lead a new edition would have, when it isn't the current one. */
+  /** The lead a new edition would have, when that is another story than the current one. */
   newLead: { url: string; title: string; isNew: boolean } | null;
 }
 
@@ -281,7 +293,10 @@ export function previewUpdate(
     .flatMap((b) => b.stories)
     .filter(isNew)
     .map((s) => s.leadUrl);
-  const lead = edition.lead !== null && edition.lead !== current?.lead ? edition.lead : null;
+  // The same story may be led by another article now, a main source's that came later.
+  const leading = edition.lead === null ? undefined : visibleStories(edition).find((s) => s.leadUrl === edition.lead);
+  const same = leading && [leading.leadUrl, ...leading.memberUrls].some((url) => url === current?.lead);
+  const lead = leading && !same ? leading.leadUrl : null;
   const item = lead === null ? undefined : pool.find((i) => i.canonicalUrl === lead);
   return {
     newUrls,
@@ -328,11 +343,16 @@ export function importance(
   return weight * decay(ageOf(members, ctx.now), briefing.recencyTauMs);
 }
 
-/** Age of the newest member; an unreadable date counts as old. */
+/**
+ * Age of the newest member. A date a little ahead is a clock that isn't quite
+ * right: brand new. An unreadable one counts as old — as does one further ahead
+ * than anything is kept, or it would lead the page until it is reached.
+ */
 function ageOf(members: readonly NewsItem[], now: number): number {
+  const { maxItemAgeMs } = getConfig().cache;
   const ages = members.map((m) => {
-    const t = Date.parse(m.sourcePostCreatedAt);
-    return Number.isNaN(t) ? getConfig().cache.maxItemAgeMs : Math.max(0, now - t);
+    const age = now - Date.parse(m.sourcePostCreatedAt);
+    return age >= -maxItemAgeMs ? Math.max(0, age) : maxItemAgeMs; // NaN too
   });
   return Math.min(...ages);
 }
@@ -350,6 +370,8 @@ interface Candidate {
   section: SectionId | null;
   /** Opinion, satire or behind a paywall: never in the top block. */
   flagged: boolean;
+  /** A live blog or a recurring format: in the top block, but never its lead. */
+  live: boolean;
   age: number;
   importance: number;
   /** Personalised rank below the top block: the wall score (with the interest boost), decayed. */
@@ -477,13 +499,15 @@ function prepare(
   const candidates = unread.map(({ story, members }): Candidate => {
     const lead = members[0]!;
     const age = ageOf(members, ctx.now);
+    const flags = ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags;
     return {
       story,
       lead,
       members,
       outlet: lead.outletDomain,
       section: firstOf(members, (m) => (ctx.sectionOf ? ctx.sectionOf(m) : m.section)),
-      flagged: isFlagged(ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags),
+      flagged: isFlagged(flags),
+      live: flags?.live === true,
       age,
       importance: importance(members, ctx),
       interest: Math.max(...members.map((m) => m.score)) * decay(age, section.recencyTauMs),
@@ -534,6 +558,7 @@ function pickLead(candidates: readonly Candidate[], ctx: EditionContext): { lead
     .filter(
       (c) =>
         !c.flagged &&
+        !c.live &&
         c.section !== null &&
         knobs.eligibleSections.includes(c.section) &&
         Boolean(c.lead.imageUrl || c.lead.video?.poster) &&
