@@ -14,7 +14,6 @@ public/                     Static assets served as-is (the dev surface)
     base.css                Design tokens, reset, typography
     layout.css              App shell (sticky bar + content)
     tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules
-    skeleton.css            Skeleton first-paint placeholders
     discover.css            Discover slide-in panel
   dist/                     tsc output (git-ignored)
 
@@ -87,7 +86,6 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
     TileWall.ts             The grid; append-don't-insert
     Tile.ts                 One tile, upgrades in place
-    Skeleton.ts             Placeholder tiles
     ProgressiveOrderer.ts   Three-ranks reconciliation
     ReorderBanner.ts        Non-blocking "wall is outdated — reorder?" prompt
     DiscoverPanel.ts        Discover UI

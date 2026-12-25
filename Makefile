@@ -75,7 +75,10 @@ ext-chrome: $(STAMP)
 ext-firefox: $(STAMP)
 	$(NODE) scripts/build-extension.mjs --target=firefox $(MINIFY_FLAG)
 
+# The old zips are removed first: `zip` appends into an existing archive, which
+# would keep files the current build no longer emits.
 ext-zip: extension
+	rm -f $(EXT_DIR)/chrome.zip $(EXT_DIR)/firefox.zip
 	cd $(EXT_DIR)/chrome  && zip -qr ../chrome.zip  . && cd - >/dev/null
 	cd $(EXT_DIR)/firefox && zip -qr ../firefox.zip . && cd - >/dev/null
 	@echo "wrote $(EXT_DIR)/chrome.zip and $(EXT_DIR)/firefox.zip"

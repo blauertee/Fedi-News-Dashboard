@@ -627,7 +627,8 @@ Two constraints shape the approach:
 Approach:
 
 1. **Skeleton first paint** — a fixed screenful of placeholder tiles (not one per
-   missed post, which is unknowable) for immediate perceived progress.
+   missed post, which is unknowable) for immediate perceived progress. (Not
+   built: the wall repaints instantly from the `WallCacheStore` cache instead.)
 2. **Rank-and-show the first page immediately** — render tiles from the preview card,
    upgrade with topic/score as enrichment resolves. Fills the first screen fast.
 3. **Freeze the visible region.** Background backfill lands in the not-yet-seen tail

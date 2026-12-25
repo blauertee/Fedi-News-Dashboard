@@ -26,7 +26,7 @@ _Shell & composition root_
 - [x] `public/index.html` + `src/main.ts` — static shell (no build step); `main.ts` finds `#app` and boots `App`
 - [x] `src/app/Bootstrap.ts` (`bootstrapPlatform` / `Platform`) — composition root, the ONLY place backends are chosen; feature-detect once and pick one backend per seam
 - [x] `src/app/App.ts` — minimal lifecycle (bootstrap platform, then hand off; full auth + pipeline wiring lands in 1B)
-- [x] `src/app/FoundationCheck.ts` — Phase-1A seam self-check rendered on the unauthenticated dev page (superseded by `FediLogin` in 1B)
+- [x] `src/app/FoundationCheck.ts` — Phase-1A seam self-check rendered on the unauthenticated dev page (superseded by `FediLogin` in 1B; since deleted as dead code)
 
 _Network seam_
 

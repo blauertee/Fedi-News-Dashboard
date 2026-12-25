@@ -144,11 +144,6 @@ export interface AppConfig {
       /** |affinity| at/above which the heat-bar tints up/down instead of neutral. */
       heatToneThreshold: number;
     };
-    /** ui/Skeleton.ts */
-    skeleton: {
-      /** Placeholder tiles drawn for the skeleton first paint. */
-      placeholderCount: number;
-    };
     /** ui/SettingsDialog.ts */
     settingsDialog: {
       /** Step (in percent) of the first-paint threshold input. */
@@ -301,9 +296,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       neutral: 0,
       levels: [-1, -0.5, 0, 0.5, 1],
       heatToneThreshold: 0.2,
-    },
-    skeleton: {
-      placeholderCount: 12,
     },
     settingsDialog: {
       firstPaintStepPercent: 5,
