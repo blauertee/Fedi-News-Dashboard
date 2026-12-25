@@ -77,16 +77,31 @@ owns it**, so opening the file reads as a map of the codebase:
 missing or a key is absent, so the app always runs. `config.json` is merged over
 those defaults; classes read values via `getConfig()`.
 
-**All strings live in [`public/lang/en-US.json`](public/lang/en-US.json)** (the
-default locale; BCP-47 naming). The JSON hierarchy mirrors the **dialogs/views**
-that own the text (`login.*`, `settings.*`, `interests.*`, `tile.*`,
-`tileWall.*`, `app.*`). `src/lang/Strings.ts` types them and exposes
-`getStrings()` plus `format()` for `{placeholder}` tokens. The JSON is the single
-source of truth; add a locale by dropping `public/lang/<bcp-47>.json` next to
-`en-US.json` and missing keys fall back to `en-US`.
+**All strings live in `public/lang/<bcp-47>.json`** — English
+([`en-US.json`](public/lang/en-US.json), the base locale) and German
+([`de-DE.json`](public/lang/de-DE.json)). The JSON hierarchy mirrors the
+**dialogs/views** that own the text (`login.*`, `settings.*`, `interests.*`,
+`tile.*`, `tileWall.*`, `app.*`, …). `src/lang/Strings.ts` types them and exposes
+`getStrings()`, `format()` for `{placeholder}` tokens, `plural()` for
+count-dependent text (`{ "one": …, "other": … }`, chosen by `Intl.PluralRules`),
+and `Intl`-based number / percent / clock / relative-time helpers in the active
+locale. The JSON is the single source of truth. **Every locale file has exactly
+the keys of `en-US.json`** — `npm test` (`scripts/lang.test.mjs`) fails on a
+missing or extra key, a placeholder mismatch, wrong plural categories or an
+empty string; at runtime a missing key would still fall back to `en-US`.
 
-The standalone `file://` build can't `fetch`, so `npm run standalone` inlines both
-files as globals the loaders read first.
+**Which language:** the user's stored choice (Settings ▸ Language, or the small
+switch on the login screen; "Automatic" by default), else the browser's
+preferred languages matched against `i18n.supportedLocales` in config (exact
+tag, then language: `de-AT` → `de-DE`), else `i18n.defaultLocale` (`en-US`).
+`main.ts` resolves it before anything renders and sets `<html lang>`; changing
+it reloads the page. To add a language: drop `public/lang/<tag>.json` with every
+key, add the tag to `i18n.supportedLocales`, and (for the extension's store
+name/description) `public/ext/_locales/<lang>/messages.json`.
+
+The standalone `file://` build can't `fetch`, so `npm run standalone` inlines
+config.json and every lang file (as a `{ tag: strings }` map) as globals the
+loaders read first.
 
 > **Adding a parameter or string is a fixed procedure** (extend the type, add the
 > default/value, read via `getConfig()`/`getStrings()` — never a literal). It is
@@ -1002,6 +1017,10 @@ pages answered over CDP) and checks the wall end to end — show more, load olde
 the end state, the 401 / 5xx / 429 header states, both empty states, the update
 pill and auto-apply, logout, and a settings rebuild — saving screenshots at 1280px
 and 390px (see [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
+`scripts/dev/verify-i18n.mjs` does the same for languages: German and English
+browsers, the language switch and the stored choice, the German wall, dialogs,
+error and empty states (checking nothing overflows or gets cut off), and the
+standalone and extension builds coming up in German.
 
 ---
 

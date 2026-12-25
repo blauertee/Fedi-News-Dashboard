@@ -9,7 +9,8 @@ public/                     Static assets served as-is (the dev surface)
   index.html                The shell; loads ./dist/main.js as an ES module
   config.json               All tunable parameters, grouped by module/class
   lang/
-    en-US.json              All user-facing strings, grouped by dialog/view
+    en-US.json              All user-facing strings, grouped by dialog/view (base locale)
+    de-DE.json              German — exactly the same keys (scripts/lang.test.mjs)
   styles/                   CSS only — one file per concern, composed by main.css
     base.css                Design tokens, reset, typography
     layout.css              App shell (sticky bar + content), header status area
@@ -111,7 +112,9 @@ src/                        TypeScript only — compiled to native ES modules
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
   lang/
-    Strings.ts              Strings type + loader for public/lang/<locale>.json
+    Strings.ts              Strings type + loader for public/lang/<locale>.json;
+                            format / plural / Intl number, clock, relative time
+    locale.ts               Locale choice: stored choice > browser languages > default
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
@@ -156,9 +159,18 @@ constructed, then read synchronously everywhere:
 
 - **`config/Config.ts` + `public/config.json`** — every tunable parameter, keyed
   by the module/class that owns it. Read via `getConfig()`.
-- **`lang/Strings.ts` + `public/lang/en-US.json`** — every user-facing string,
-  keyed by the dialog/view that owns it. Read via `getStrings()` (`format()` for
-  `{placeholders}`).
+- **`lang/Strings.ts` + `public/lang/<bcp-47>.json`** — every user-facing string,
+  keyed by the dialog/view that owns it, in every shipped language. Read via
+  `getStrings()` (`format()` for `{placeholders}`, `plural()` for counts).
+
+Boot order (`main.ts`): `loadConfig()` → `bootstrapPlatform()` (storage is now
+available) → read the language choice (`app/LocaleStore`, PROFILE `uiLocale`) →
+`resolveLocale()` (`lang/locale.ts`: the stored choice, else `navigator.languages`
+against `i18n.supportedLocales` — exact tag, then language — else
+`i18n.defaultLocale`) → `loadStrings(locale)` → `new App(root, platform, choice)`.
+`App.applyShellStrings` sets `<html lang>` and the shell's labels; the language
+selects (login screen, Settings — `ui/languagePicker.ts`, names from
+`Intl.DisplayNames`) store a new choice and reload.
 
 These are the one allowed exception to the one-directional layering rule: like
 the logger, any layer may read config/strings. **No new hard-coded parameter or

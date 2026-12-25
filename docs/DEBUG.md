@@ -105,6 +105,25 @@ node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots pill a
 Scenarios: `showMore`, `loadOlder`, `auth`, `server`, `rateLimit`, `coldError`, `hidden`,
 `noNews`, `pill`, `autoApply`, `logout`, `rebuild`. Each prints one line per check,
 saves screenshots (1280px and, for most, 390px) and exits non-zero on a failure.
+It is **locale-pinned** to en-US (`--lang`/`--accept-lang`) and reads some
+expected text from `public/lang/en-US.json`.
+
+- `verify-i18n.mjs` — the same harness for languages: each scenario starts Chrome
+  with a browser language and checks the UI against `public/lang/<tag>.json`.
+  Scenarios: `loginDe`, `loginEn`, `loginSwitch` (de-AT → German; switching on the
+  login screen stores the choice and survives reload), `wallDe` (status bar,
+  tiles, footer, Settings / logout / Interests dialogs), `errorsDe` (401, 429
+  with a 24-hour time, cold-start card), `emptyDe` (no news, all hidden: German
+  plurals), `storedChoice` (a stored English beats a German browser; switching in
+  Settings), `standalone` (needs `make app`) and `extension` (needs `make
+  extension`; runs Chrome with `LANGUAGE=de`, which is what picks the manifest's
+  `_locales` on Linux). Every scenario also fails on horizontal overflow (against
+  the emulated width — a mobile viewport widens itself) and on visible buttons /
+  labels whose text is cut off.
+
+```bash
+node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
+```
 The seeds write the stores directly, so they mirror the storage keys/revisions
 (`wallItems` rev 3, …) — bump them there when a revision changes (AGENTS.md Rule 4).
 

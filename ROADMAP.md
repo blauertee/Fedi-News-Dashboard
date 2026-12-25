@@ -93,6 +93,14 @@ _Storage seam_
 - [x] Stable layout (fixed `aspect-ratio` tiles, `content-visibility`/`contain`, scroll anchoring)
 - [x] **Done when:** an idle feed paints (at the threshold) and never reorders what you're currently looking at.
 
+**Languages** — _English and German_
+
+- [x] Every user-facing string in `public/lang/<bcp-47>.json`; German (`de-DE.json`) complete, key parity enforced by `npm test`
+- [x] Locale choice at boot: stored choice → browser languages (`de-AT` → `de-DE`) → `i18n.defaultLocale`; language switch on the login screen and in Settings
+- [x] Plurals via `Intl.PluralRules`; numbers, percentages, clock and relative times via `Intl` in the active locale
+- [x] Standalone build inlines every locale; extension name/description localised through `_locales`
+- [x] **Done when:** a German browser gets a German app on first run (login included), the choice survives reloads, and nothing is cut off at 390px.
+
 **1E · Profile portability** — _needs 1A_
 
 - [ ] Versioned `profile.json` export/import (topic tree + per-topic interest + ranking & topic knobs); secrets & cache never exported

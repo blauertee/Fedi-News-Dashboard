@@ -67,17 +67,34 @@ text: `login.*`, `settings.*`, `interests.*`, `tile.*`, `tileWall.*`, `app.*`.
 A new string goes under the group for the dialog it belongs to.
 
 The JSON is the **single source of truth** for prose — there is no in-code copy.
-Other locales are added as `public/lang/<bcp-47>.json` next to `en-US.json`;
-missing keys fall back to `en-US`.
+The app ships **English (`en-US.json`, the base locale) and German
+(`de-DE.json`)**; other locales are added as `public/lang/<bcp-47>.json` next to
+them and listed in `i18n.supportedLocales` in config. At runtime a missing key
+falls back to `en-US`, but that is a safety net, not a licence: **every locale
+file must carry every key.**
 
 ### Adding a string
 
 1. Add the key (with a `// placeholder` note if it has `{tokens}`) to the right
-   group of the `Strings` interface in `src/lang/Strings.ts`.
-2. Add the text to the matching group in `public/lang/en-US.json`.
-3. Render it via `getStrings()` (and `format()` for placeholders) — never a
-   literal. **Escape it** with `escapeHtml()` when interpolating into
-   `innerHTML`.
+   group of the `Strings` interface in `src/lang/Strings.ts`. Text that depends
+   on a number is typed `Plural`.
+2. Add the text to the matching group in **every** locale file —
+   `public/lang/en-US.json` **and** `public/lang/de-DE.json` (and any other). Write
+   the German as a native speaker would for a general audience: "Sie", plain
+   words over anglicisms, short enough for a button. `npm test`
+   (`scripts/lang.test.mjs`) **fails** if a locale is missing a key or has an
+   extra one, if a key's `{placeholder}` tokens differ from en-US, if a plural
+   doesn't supply exactly the locale's `Intl.PluralRules` categories (en/de:
+   `one` + `other`), if any string is empty, or if en-US doesn't match the
+   `Strings` interface.
+3. Render it via `getStrings()` (and `format()` for placeholders, `plural()` for
+   a `Plural`) — never a literal. **Escape it** with `escapeHtml()` when
+   interpolating into `innerHTML`.
+4. Numbers, percentages, clock times, dates and relative times go through the
+   `Intl` helpers in `lang/Strings.ts` (`formatNumber`, `formatPercent`,
+   `formatClock`, `formatRelative`; `format()` already localises numeric
+   params) — never `toLocale*String()` with the browser default or a literal
+   `"%"`.
 
 ### Reading strings
 
@@ -88,16 +105,27 @@ el.textContent = s.title;
 status.textContent = format(getStrings().login.connecting, { instance });
 ```
 
-Placeholders are `{name}` tokens filled by `format(template, params)`.
+Placeholders are `{name}` tokens filled by `format(template, params)`. A plural
+is an object of forms — `{ "one": "{count} new story", "other": "{count} new
+stories" }` — filled by `plural(forms, count, params)`; a form may leave out
+`{count}` ("in the last hour").
 
-`loadStrings()` runs once at boot (in `src/main.ts`) before any view renders;
+`loadStrings(locale)` runs once at boot (in `src/main.ts`, after the platform is
+bootstrapped so the stored language choice can be read) before any view renders;
 `getStrings()` throws if called before that, which never happens in normal flow.
+Changing the language stores the choice and reloads the page — don't build views
+that try to re-render themselves in place.
 
-### Out of scope (for now)
+### Shell HTML and the extension manifest
 
-Static text in `public/index.html` is populated from the locale at runtime via
-ids (see `App.applyShellStrings`). Keep that pattern: if you add shell chrome,
-give it an id and fill it from `getStrings().app`, don't hard-code the label.
+Static text in `public/index.html` (and `public/ext/dashboard.html`,
+`public/android/index.html`) is populated from the locale at runtime via ids
+(see `App.applyShellStrings`, which also sets `<html lang>` and the wall's
+`aria-label`). Keep that pattern: if you add shell chrome, give it an id and fill
+it from `getStrings().app`, don't hard-code the label, `lang` or `aria-label`.
+The extension's manifest strings (name, description, toolbar title) are browser
+i18n: `__MSG_*__` keys in `public/ext/_locales/<lang>/messages.json`, one
+directory per language, all with the same keys (also checked by the test).
 
 ## Rule 3 — Debug code is dev-only and must never change behaviour.
 
@@ -139,8 +167,9 @@ migration logic**: bumping a revision is how stale data is discarded.
 The app ships as a dev page, a browser extension (`scripts/build-extension.mjs`),
 an Android APK (`scripts/build-android.mjs` + Capacitor), and a single `file://`
 HTML (`scripts/build-standalone.mjs`). Only the `file://` build can't `fetch`, so
-it inlines `config.json` and `en-US.json` as `globalThis.__APP_CONFIG__` /
-`globalThis.__APP_STRINGS__`, which the loaders read first; the other three fetch
+it inlines `config.json` and every `public/lang/*.json` (a `{ tag: strings }`
+map) as `globalThis.__APP_CONFIG__` / `globalThis.__APP_STRINGS__`, which the
+loaders read first; the other three fetch
 copies packaged beside the bundle. **If you add a config/lang file, wire it into
 all three build scripts** — and note that a missing lang file is fatal, since
 `loadStrings` throws where `loadConfig` falls back to its defaults.
