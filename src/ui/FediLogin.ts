@@ -19,6 +19,8 @@ export class FediLogin {
     private readonly root: HTMLElement,
     private readonly onSubmit: (instance: string) => void,
     private readonly language?: LanguagePickerState & { onChange: (choice: LocaleChoice) => void },
+    /** Put the cursor in the instance field on render (not on a new-tab page). */
+    private readonly opts: { autofocus: boolean } = { autofocus: true },
   ) {}
 
   /** Render the instance-input form into the shell's content area. */
@@ -67,7 +69,7 @@ export class FediLogin {
     });
     const language = container.querySelector<HTMLSelectElement>("#login-language");
     language?.addEventListener("change", () => this.language?.onChange(language.value));
-    input?.focus();
+    if (this.opts.autofocus) input?.focus();
   }
 
   /** Reflect an in-flight or failed auth attempt back to the user. */

@@ -33,8 +33,12 @@ export interface SettingsDialogOptions {
   refreshMinutes: number;
   /** The currently selected feed source. */
   feedSource: FeedSource;
-  /** The user's lists, offered as alternative feed sources. */
-  lists: MastodonList[];
+  /**
+   * Fetch the user's lists, offered as alternative feed sources. Called the
+   * first time the dialog opens (not at startup — opening the page should cost
+   * no requests), again on a later open if it failed.
+   */
+  loadLists: () => Promise<MastodonList[]>;
   /** The language select's state (the choice is fixed for the page's lifetime). */
   language: LanguagePickerState;
   /** A new language was picked — the App persists it and reloads. */
@@ -56,12 +60,17 @@ export interface SettingsDialogOptions {
  */
 export class SettingsDialog {
   private readonly dialog: HTMLDialogElement;
+  /** The lists are in the feed-source select (or being fetched right now). */
+  private lists: "none" | "loading" | "loaded" = "none";
+  /** The feed source the select should show, kept for when the lists arrive. */
+  private feedSource: FeedSource;
 
   constructor(root: HTMLElement, private readonly opts: SettingsDialogOptions) {
     const s = getStrings().settings;
     const { FIRST_PAINT_FRACTION_MIN, RECONCILE_INTERVAL_MIN_MS } = getConfig().progressive;
     const { firstPaintStepPercent } = getConfig().ui.settingsDialog;
     // The inputs' lower bounds mirror SettingsStore's clamps (unit-converted).
+    this.feedSource = opts.feedSource;
     const firstPaintMin = Math.round(FIRST_PAINT_FRACTION_MIN * 100);
     const reconcileMin = Math.ceil(RECONCILE_INTERVAL_MIN_MS / 1000);
     this.dialog = document.createElement("dialog");
@@ -71,9 +80,7 @@ export class SettingsDialog {
         <h2 class="settings__title">${escapeHtml(s.title)}</h2>
         <label class="settings__field">
           <span class="settings__label">${escapeHtml(s.feedSourceLabel)}</span>
-          <select id="settings-feed-source" class="settings__input">
-            ${feedSourceOptions(opts.feedSource, opts.lists)}
-          </select>
+          <select id="settings-feed-source" class="settings__input"></select>
         </label>
         <p class="settings__hint">${escapeHtml(s.feedSourceHint)}</p>
 
@@ -148,11 +155,13 @@ export class SettingsDialog {
     root.appendChild(this.dialog);
 
     const sourceSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
+    if (sourceSelect) fillFeedSources(sourceSelect, this.feedSource, []);
     sourceSelect?.addEventListener("change", () => {
       const value = sourceSelect.value;
       const source: FeedSource =
         value === "home" ? { kind: "home" } : { kind: "list", listId: value.slice("list:".length) };
       log.info("feed source changed", { source });
+      this.feedSource = source;
       this.opts.onChangeFeedSource(source);
     });
 
@@ -189,11 +198,30 @@ export class SettingsDialog {
   open(values?: SettingsValues, focus?: "coverage" | "source"): void {
     if (values) this.sync(values);
     this.dialog.showModal();
+    void this.ensureLists();
     if (focus === "coverage") this.dialog.querySelector<HTMLInputElement>("#settings-min-hours")?.focus();
     if (focus === "source") this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source")?.focus();
   }
 
+  /** Fetch the lists into the feed-source select once; the select waits, disabled. */
+  private async ensureLists(): Promise<void> {
+    const select = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
+    if (!select || this.lists !== "none") return;
+    this.lists = "loading";
+    select.disabled = true;
+    try {
+      fillFeedSources(select, this.feedSource, await this.opts.loadLists());
+      this.lists = "loaded";
+    } catch (err) {
+      log.warn("lists fetch failed (the picker offers Home only)", err);
+      this.lists = "none"; // try again on the next open
+    } finally {
+      select.disabled = false;
+    }
+  }
+
   private sync(v: SettingsValues): void {
+    this.feedSource = v.feedSource;
     const set = (selector: string, value: string): void => {
       const el = this.dialog.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
       if (el) el.value = value;
@@ -211,17 +239,18 @@ export class SettingsDialog {
   }
 }
 
-/** `<option>`s for the feed-source select: Home plus each of the user's lists. */
-function feedSourceOptions(current: FeedSource, lists: MastodonList[]): string {
+/** Fill the feed-source select: Home plus each of the user's lists, `current` selected. */
+function fillFeedSources(select: HTMLSelectElement, current: FeedSource, lists: MastodonList[]): void {
   const s = getStrings().settings;
-  const selectedListId = current.kind === "list" ? current.listId : null;
-  const homeSelected = current.kind === "home" ? " selected" : "";
-  const options = [`<option value="home"${homeSelected}>${escapeHtml(s.homeOption)}</option>`];
-  for (const list of lists) {
-    const selected = list.id === selectedListId ? " selected" : "";
-    options.push(
-      `<option value="list:${escapeHtml(list.id)}"${selected}>${escapeHtml(format(s.listOption, { title: list.title }))}</option>`,
-    );
-  }
-  return options.join("");
+  const option = (value: string, label: string): HTMLOptionElement => {
+    const el = document.createElement("option");
+    el.value = value;
+    el.textContent = label;
+    return el;
+  };
+  select.replaceChildren(
+    option("home", s.homeOption),
+    ...lists.map((list) => option(`list:${list.id}`, format(s.listOption, { title: list.title }))),
+  );
+  select.value = current.kind === "list" ? `list:${current.listId}` : "home";
 }

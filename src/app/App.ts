@@ -14,6 +14,7 @@ import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { UpdatePill } from "../ui/UpdatePill.js";
 import { StatusBar } from "../ui/StatusBar.js";
 import { HostAccessBanner } from "../ui/HostAccessBanner.js";
+import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
 import { SettingsStore } from "./SettingsStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
@@ -211,6 +212,9 @@ export class App {
       this.root,
       (instance) => void this.beginLogin(instance, login),
       { ...this.languageState(), onChange: (choice) => void this.changeLanguage(choice) },
+      // The extension's page is the new-tab page, where the address bar must
+      // keep the keyboard focus; elsewhere the instance field takes it.
+      { autofocus: !isExtension() },
     );
     login.render();
     return login;
@@ -247,26 +251,14 @@ export class App {
     this.status = status;
     this.installOnlineState();
 
-    // Proof of token. A rejected token is worth saying right away (the cached
-    // wall still paints); anything else is left to the refresh to report.
+    // Nothing here waits on the network: in the extension this page is the
+    // browser's new-tab page, opened constantly, so the cached wall must paint
+    // straight from storage, and the only requests are the ones the refresh
+    // protocol decides on (the scheduler, below). A rejected token surfaces on
+    // the first refresh ("Sign in again"); the user's lists, which only the
+    // feed-source picker needs, are fetched when Settings is first opened.
     const api = new MastodonApi(this.platform.net, instance);
-    try {
-      const account = await api.verifyCredentials();
-      log.info("logged in", { acct: account.acct, followers: account.followersCount });
-    } catch (err) {
-      log.warn("verify_credentials failed (continuing to load timeline)", err);
-      const error = toAppError(err);
-      if (error.kind === "auth") status.finish(error);
-    }
-
-    // The user's lists populate the feed-source picker; best-effort.
-    let lists: MastodonList[] = [];
-    try {
-      lists = await api.lists();
-    } catch (err) {
-      log.warn("lists fetch failed (list-mode picker will show home only)", err);
-    }
-    this.installSettings(lists);
+    this.installSettings(() => api.lists());
     this.installInterests();
 
     this.refresher = new FeedRefresher(this.platform, this.settings, this.topicStore, instance);
@@ -698,7 +690,7 @@ export class App {
    * by restarting the scheduler, and a feed-source or time-span change by
    * rebuilding the wall once the dialog closes (so several edits cost one).
    */
-  private installSettings(lists: MastodonList[]): void {
+  private installSettings(loadLists: () => Promise<MastodonList[]>): void {
     const write = (p: Promise<void>): Promise<void> =>
       (this.settingsWrites = this.settingsWrites.then(() => p));
     const logout = new LogoutDialog(this.root, {
@@ -707,7 +699,7 @@ export class App {
     });
     const dialog = new SettingsDialog(this.root, {
       ...this.settingsValues(),
-      lists,
+      loadLists,
       language: this.languageState(),
       onChangeLanguage: (choice) => void this.changeLanguage(choice),
       onChangeMinHours: (hours) => {
