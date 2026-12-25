@@ -82,7 +82,7 @@ export function bootstrapPlatform(): Platform {
   return {
     net,
     storage,
-    authFlow: selectAuthFlow(),
+    authFlow: selectAuthFlow(storage),
     opener: selectOpener(net, storage, readerView),
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
@@ -111,11 +111,11 @@ function selectStorageBackend(): StorageBackend {
   return isExtension() ? new ExtensionBackend() : new DevIndexedDBBackend();
 }
 
-function selectAuthFlow(): AuthFlow {
+function selectAuthFlow(storage: StorageFacade): AuthFlow {
   // Android: Custom Tab + deep link. Extension: identity.launchWebAuthFlow
   // popup. Dev page: full-page redirect.
   if (isNative()) return new CapacitorAuthFlow();
-  return isExtension() ? new ExtensionAuthFlow() : new WebRedirectAuthFlow();
+  return isExtension() ? new ExtensionAuthFlow() : new WebRedirectAuthFlow(storage);
 }
 
 function hasBackgroundRefresh(): boolean {

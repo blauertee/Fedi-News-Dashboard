@@ -14,6 +14,7 @@
   },
   "auth": {
     "scopes": "read write:follows write:lists",
+    "readOnlyScopes": "read",
     "appName": "Fedi News Dashboard",
     "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
     "androidRedirectUri": "de.jakobheinrich.fedinews://oauth",

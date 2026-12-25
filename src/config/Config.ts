@@ -596,6 +596,8 @@ export interface AppConfig {
      * remembers its scopes).
      */
     scopes: string;
+    /** Asked for instead when a server refuses `scopes`: the news work, following doesn't. */
+    readOnlyScopes: string;
     /** OAuth client_name registered on each instance. */
     appName: string;
     appWebsite: string;
@@ -1158,6 +1160,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   auth: {
     scopes: "read write:follows write:lists",
+    readOnlyScopes: "read",
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",

@@ -130,6 +130,9 @@ There is no global "Fediverse login" — auth is per **instance**:
    `write:follows` and `write:lists` so [Discover](#source-discovery) can follow
    outlets and file them into a list. The granted scopes are stored with the token;
    older read-only sessions get an "Allow following" sign-in, profile kept.
+   A server that refuses these scopes — when the app registers, or with
+   `error=invalid_scope` from its authorize page — is asked once more for
+   `auth.readOnlyScopes` (`read`): the news work there, following doesn't.
 5. Persist token + instance + client creds (see [Client-side storage](#client-side-storage)).
 
 **When it goes wrong, say so plainly.** Failures at the net / auth / API boundary

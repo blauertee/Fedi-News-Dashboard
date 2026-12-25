@@ -62,6 +62,13 @@ export interface Session {
  * unreachable instance a `NetworkError`, and a flow that can't finish (lost
  * pending state, no token in the answer) an `AppError` of kind `signIn` — so
  * the UI can say something useful instead of showing raw HTTP text.
+ *
+ * **Read-only fallback.** Following (Discover) needs write scopes, and some
+ * servers don't know them. Reading the news doesn't need them, so a server that
+ * refuses the scopes is asked again for `auth.readOnlyScopes`: here if it
+ * refuses to register the app, in the `AuthFlow` if its authorize page does.
+ * What was granted is recorded as always, so Discover offers "Allow following",
+ * which asks for all scopes again.
  */
 export class OAuthClient {
   constructor(
@@ -128,7 +135,8 @@ export class OAuthClient {
     if (!state || answer.state !== state) throw new AppError("OAuth state mismatch", "signIn");
 
     log.info("completeLogin: exchanging authorization code", { instance });
-    const { token, scopes } = await this.exchangeCode(creds, answer.code, redirectUri, verifier);
+    const asked = answer.scopes ?? creds.scopes;
+    const { token, scopes } = await this.exchangeCode(creds, answer.code, redirectUri, verifier, asked);
     await this.storage.set("SECRET", ACCESS_TOKEN.key, token, ACCESS_TOKEN.rev);
     await this.storage.set("SECRET", "tokenScopes", scopes, TOKEN_SCOPES_REV);
     await this.storage.set("SECRET", "instance", instance, INSTANCE_REV);
@@ -169,6 +177,27 @@ export class OAuthClient {
   // --- primitives ---
 
   /**
+   * Register for the configured scopes — or for reading only if the server won't
+   * have those. It says so with a 400 or 422, which can mean other things too,
+   * in words that depend on its version and language; so the second attempt,
+   * which differs in nothing but the scopes, is what tells. If that fails as
+   * well, the scopes weren't it, and the first answer is the one to report.
+   */
+  private async registerApp(instance: string, redirectUri: string): Promise<InstanceCredentials> {
+    const { scopes, readOnlyScopes } = getConfig().auth;
+    try {
+      return await this.registerFor(scopes, instance, redirectUri);
+    } catch (err) {
+      const refused = err instanceof HttpError && (err.status === 400 || err.status === 422);
+      if (!refused || scopes === readOnlyScopes) throw err;
+      log.info("registration refused; trying again for reading only", { instance, status: err.status });
+      return this.registerFor(readOnlyScopes, instance, redirectUri).catch(() => {
+        throw err;
+      });
+    }
+  }
+
+  /**
    * `POST /api/v1/apps`, or the registration a recent attempt made: servers
    * allow only a few in a row, so trying again must not need another. One made
    * for other scopes (read-only, from before following existed) or another
@@ -177,11 +206,12 @@ export class OAuthClient {
    * The credentials are stored for the exchange after the redirect and for
    * revoking the token.
    */
-  private async registerApp(
+  private async registerFor(
+    scopes: string,
     instance: string,
     redirectUri: string,
   ): Promise<InstanceCredentials> {
-    const { scopes, registrationReuseMs } = getConfig().auth;
+    const { registrationReuseMs } = getConfig().auth;
     const recent = await this.loadCredentials(instance);
     const age = recent ? Date.now() - recent.registeredAt : Infinity;
     if (
@@ -193,7 +223,7 @@ export class OAuthClient {
       log.debug("reusing a recent app registration", { instance });
       return recent;
     }
-    log.info("registering app on instance", { instance, redirectUri });
+    log.info("registering app on instance", { instance, redirectUri, scopes });
     const res = await this.net.request({
       url: `https://${instance}/api/v1/apps`,
       method: "POST",
@@ -240,7 +270,7 @@ export class OAuthClient {
       response_type: "code",
       client_id: creds.clientId,
       redirect_uri: redirectUri,
-      scope: getConfig().auth.scopes,
+      scope: creds.scopes,
       code_challenge: challenge,
       code_challenge_method: "S256",
       state,
@@ -251,13 +281,14 @@ export class OAuthClient {
   /**
    * `POST /oauth/token`; returns the access token and the scopes it was
    * granted (the answer's `scope`; servers that leave it out granted what was
-   * asked for).
+   * `asked` for).
    */
   private async exchangeCode(
     creds: InstanceCredentials,
     code: string,
     redirectUri: string,
     verifier: string,
+    asked: string,
   ): Promise<{ token: string; scopes: string[] }> {
     const res = await this.net.request({
       url: `https://${creds.instance}/oauth/token`,
@@ -271,13 +302,13 @@ export class OAuthClient {
         redirect_uri: redirectUri,
         code,
         code_verifier: verifier,
-        scope: getConfig().auth.scopes,
+        scope: asked,
       }),
     });
     if (!res.ok) throw new HttpError(`token exchange failed: HTTP ${res.status}`, res.status);
     const body = await res.json<{ access_token?: string; scope?: string }>();
     if (!body.access_token) throw new AppError("token exchange returned no access_token", "signIn");
-    const scopes = (body.scope ?? getConfig().auth.scopes).split(/[\s,+]+/).filter(Boolean);
+    const scopes = (body.scope ?? asked).split(/[\s,+]+/).filter(Boolean);
     log.debug("token exchange succeeded", { instance: creds.instance, scopes });
     return { token: body.access_token, scopes };
   }
