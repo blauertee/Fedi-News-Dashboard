@@ -121,7 +121,8 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
   const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-ff-"));
   const mnPort = await freePort();
   const bidiPort = await freePort();
-  const all = { "marionette.port": mnPort, ...prefs };
+  // Always muted: the video checks play real videos on the developer's machine.
+  const all = { "marionette.port": mnPort, ...prefs, "media.volume_scale": "0.0" };
   writeFileSync(
     join(profile, "user.js"),
     Object.entries(all)

@@ -34,6 +34,8 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       "--headless=new",
       "--no-sandbox",
       "--disable-gpu",
+      // These checks play real videos: never through the developer's speakers.
+      "--mute-audio",
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
       `--window-size=${width},${height}`,
