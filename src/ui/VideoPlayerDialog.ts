@@ -107,6 +107,7 @@ export class VideoPlayerDialog {
     this.statusAction.type = "button";
     this.statusAction.addEventListener("click", () => this.leaveTo(this.item?.canonicalUrl));
     this.status.append(spinner, this.statusTitle, this.statusText, this.statusAction);
+    this.stage.append(this.status);
 
     const info = el("div", "video-dialog__info");
     this.title = el("h2", "video-dialog__title");
@@ -160,6 +161,9 @@ export class VideoPlayerDialog {
         return;
       }
       if (!this.historyPushed) return;
+      // Still on the player's entry: this is the late echo of an earlier step
+      // back (it can come after `popHistory` heard of it and pushed again).
+      if (onPlayerEntry()) return;
       this.historyPushed = false; // the entry is already gone: don't go back again
       this.close();
     });
@@ -207,7 +211,7 @@ export class VideoPlayerDialog {
   /** A history entry for the open player, so the browser's (or Android's) Back closes it. */
   private pushHistory(): void {
     // Already on such an entry (the page was reloaded with the player open).
-    if ((history.state as Record<string, unknown> | null)?.[HISTORY_MARK]) {
+    if (onPlayerEntry()) {
       this.historyPushed = true;
       return;
     }
@@ -471,6 +475,11 @@ export class VideoPlayerDialog {
     this.returnFocusUrl = null;
     target?.focus({ preventScroll: true });
   }
+}
+
+/** Whether the page is on the history entry an open player pushed. */
+function onPlayerEntry(): boolean {
+  return Boolean((history.state as Record<string, unknown> | null)?.[HISTORY_MARK]);
 }
 
 /** A poster for the stage background via CSSOM-safe quoting (http/https only). */
