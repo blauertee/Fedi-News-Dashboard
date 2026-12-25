@@ -182,6 +182,7 @@ scripts/
                             verify-video (player, filter, every provider; dev page + Chrome ext);
                             verify-discover.mjs: the Discover panel against a stubbed network;
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
+                            verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the seeded wall of real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;

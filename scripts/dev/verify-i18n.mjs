@@ -21,7 +21,7 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
+import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -126,12 +126,12 @@ async function session(name, { width = 1280, height = 900, locale, seed, route, 
   if (route) await stubNetwork(browser, route);
   if (url) {
     await send("Page.navigate", { url });
-    await sleep(1500);
+    await started(send);
   }
   if (seed) {
-    await evaluate(send, seed);
-    await send("Page.reload");
-    await sleep(2500);
+    if ((await evaluate(send, seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
+    await reload(send);
+    await sleep(2000);
   }
   const ev = (expr) => evaluate(send, expr);
   const shot = async (label) => {
@@ -139,9 +139,11 @@ async function session(name, { width = 1280, height = 900, locale, seed, route, 
     writeFileSync(join(outDir, `${name}-${label}-${width}.png`), Buffer.from(r.result.data, "base64"));
   };
   const click = (selector) => ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
-  const pick = (selector, value) => ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change')); return true; })()`);
+  /** Choose in a language select; the app then reloads by itself (`reloaded`). */
+  const pick = async (selector, value) => (await leaving(send)) && ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change')); return true; })()`);
   const reloaded = async () => {
-    await sleep(2500);
+    await started(send);
+    await sleep(1500);
   };
   return { ...browser, width, ev, shot, click, pick, reloaded };
 }
@@ -218,6 +220,7 @@ const scenarios = {
       await s.reloaded();
       check("picking English on the login screen reloads in English", (await s.ev(Q.loginTitle)) === EN.login.title && (await s.ev(Q.lang)) === "en-US");
       check("…and stores the choice", (await s.ev("window.__fedi.storage.get('PROFILE', 'uiLocale', 1)")) === "en-US");
+      await leaving(s.send);
       await s.send("Page.reload");
       await s.reloaded();
       check("…which survives a reload", (await s.ev(Q.loginTitle)) === EN.login.title);
@@ -335,6 +338,7 @@ const scenarios = {
       await s.reloaded();
       check("picking Deutsch in Settings reloads in German", (await s.ev(Q.status)) === DE.status.updatedJustNow && (await s.ev(Q.lang)) === "de-DE", await s.ev(Q.status));
       check("…and stores it", (await s.ev("window.__fedi.storage.get('PROFILE', 'uiLocale', 1)")) === "de-DE");
+      await leaving(s.send);
       await s.send("Page.reload");
       await s.reloaded();
       check("…which survives a reload", (await s.ev(Q.status)) === DE.status.updatedJustNow);

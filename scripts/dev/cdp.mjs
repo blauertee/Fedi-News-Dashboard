@@ -142,6 +142,29 @@ export async function stubNetwork({ send, on }, route) {
   return routed;
 }
 
+/**
+ * Wait until the app has started and shows something (the sign-in, or anything in
+ * the wall) — on a busy machine that takes far longer than any fixed pause. After
+ * `leaving()` a page counts only once it has been replaced (a reload in flight).
+ */
+export async function started(send, ms = 20000) {
+  const shows = "!window.__leaving && (!!document.querySelector('.login__title') || document.querySelector('#tile-wall')?.childElementCount > 0)";
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
+    if ((await evaluate(send, shows)) === true) return true;
+  }
+  return false;
+}
+
+/** Mark the page as about to be replaced (see `started`). */
+export const leaving = (send) => evaluate(send, "window.__leaving = true");
+
+/** Reload the page and wait until the app shows again. */
+export async function reload(send) {
+  await leaving(send);
+  await send("Page.reload");
+  return started(send);
+}
+
 /** Evaluate an expression in the page (awaiting promises) and return its value. */
 export async function evaluate(send, expression) {
   const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });

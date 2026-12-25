@@ -180,6 +180,14 @@ node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 node --experimental-websocket scripts/dev/verify-profile.mjs /tmp/profile-shots
 ```
 
+- `verify-profile-firefox.mjs` — the same file from the add-on's own page in a real
+  Firefox: a real download, two open tabs, loading it back.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-profile-firefox.mjs --firefox ~/firefox/firefox
+```
+
 - `verify-discover.mjs` — the Discover panel with every answer stubbed (Wikidata
   from `scripts/fixtures/discover/sparql-de.json`, `ard.social`'s directory, each
   account's home server with a delay so rows stream in, the instance's search /

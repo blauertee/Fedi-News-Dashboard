@@ -23,7 +23,7 @@
 import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
+import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -40,8 +40,8 @@ function check(name, cond, detail = "") {
 
 // ---- fixtures ------------------------------------------------------------------
 
-/** Page-side seed: a session, `count` cached items, optional blocks / due refresh. */
-function seedScript({ count = 0, blocked = [], due = false, titlePrefix = "Story" } = {}) {
+/** Page-side seed: a session, `count` cached items (every fifth a video, playable with `clips`), optional blocks / due refresh. */
+function seedScript({ count = 0, blocked = [], due = false, titlePrefix = "Story", clips = false } = {}) {
   return `(async () => {
     const s = window.__fedi.storage;
     const items = [];
@@ -52,6 +52,7 @@ function seedScript({ count = 0, blocked = [], due = false, titlePrefix = "Story
         sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: Date.now() } },
         sourcePostCreatedAt: new Date(Date.now() - i * 60000).toISOString(),
         kind: i % 5 === 0 ? "video" : "article",
+        ...(${clips} && i % 5 === 0 ? { video: { kind: "file", src: "https://news.example/clip" + i + ".mp4", poster: null, width: 0, height: 0, durationSec: 0, provider: "", rule: "file" } } : {}),
         title: "${titlePrefix} " + i + " — a headline about something happening today",
         description: "A short description of the story that appears beneath the headline.",
         imageUrl: null,
@@ -157,11 +158,11 @@ async function session(name, { width = 1280, height = 900, seed, route } = {}) {
   await send("Page.enable");
   if (route) await stubNetwork(browser, route);
   await send("Page.navigate", { url: URL_ });
-  await sleep(1500);
+  await started(send);
   if (seed) {
-    await evaluate(send, seed);
-    await send("Page.reload");
-    await sleep(2500);
+    if ((await evaluate(send, seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
+    await reload(send);
+    await sleep(2000);
   }
   const ev = (expr) => evaluate(send, expr);
   const shot = async (label) => {
@@ -444,7 +445,7 @@ const scenarios = {
       // The other tab saves its wall (any later change does), then a new tab opens.
       await s.ev(`document.querySelector("#tab2").contentDocument.querySelector("#tile-wall > .tile .tile__ni-main").click()`);
       await sleep(400);
-      await s.send("Page.reload");
+      await reload(s.send);
       await sleep(2000);
       check("…and stays away in a new tab", (await s.ev(Q.tiles)) === 20 && !(await s.ev(has("Story 0 "))));
       // Somebody else shares the same article: another tab's refresh brings it as new.
@@ -462,7 +463,7 @@ const scenarios = {
 
   async filterEmpty() {
     // Six stories, two of them videos; the wall shows only videos.
-    const s = await session("filterEmpty", { seed: seedScript({ count: 6 }), route: instanceRoute().route });
+    const s = await session("filterEmpty", { seed: seedScript({ count: 6, clips: true }), route: instanceRoute().route });
     try {
       await s.click('.wall-filter__option[data-filter="videos"]');
       await sleep(300);
@@ -508,7 +509,7 @@ const scenarios = {
     try {
       const cursor = { source: "home", maxId: "1", exhausted: true };
       await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify(cursor)}, 2)`);
-      await s.send("Page.reload");
+      await reload(s.send);
       await sleep(2000);
       check("the wall is at its end", (await s.ev(Q.footer)) === "end", await s.ev(Q.footer));
       await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify({ ...cursor, gap: { maxId: "900", sinceId: "800" } })}, 2)`);
@@ -528,7 +529,7 @@ const scenarios = {
     try {
       await until(s.ev, Q.empty, (v) => v !== null);
       const before = quiet.requests.length;
-      await s.send("Page.reload");
+      await reload(s.send);
       await sleep(2000);
       check("empty feed: a new tab explains itself without another fetch", (await s.ev(Q.empty)) === L.tileWall.emptyTitle && before > 0 && quiet.requests.length === before, `${before} → ${quiet.requests.length}`);
       reportErrors(s);
@@ -541,7 +542,7 @@ const scenarios = {
     try {
       await s.ev(`window.__fedi.storage.set("PROFILE", "progressiveKnobs", { REFRESH_INTERVAL_MS: 0 }, 1)`);
       const before = off.requests.length;
-      await s.send("Page.reload");
+      await reload(s.send);
       await sleep(2000);
       check("refresh off: a new tab soon after a refresh fetches nothing", (await s.ev(Q.tiles)) === 20 && off.requests.length === before, `${before} → ${off.requests.length}`);
       reportErrors(s);
@@ -570,7 +571,7 @@ const scenarios = {
           return req;
         };
       })()` });
-      await s.send("Page.reload");
+      await reload(s.send);
       await sleep(2000);
       const saved = await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", 4).then((w) => w.some((i) => i.title.startsWith("Fresh")))`);
       check("a tab opening during another's save keeps the newer wall", saved === true);
