@@ -358,7 +358,7 @@ const scenarios = {
           await s.realClick('.wall-filter__option[data-filter="videos"]');
           await sleep(400);
           const vids = await s.ev(Q.titles);
-          check(`${tag} Videos: only video tiles and the article with a clip`, vids.length === Object.keys(VIDEOS).length + 1 && !vids.some((t) => t.startsWith("Story ")), `${vids.length} tiles`);
+          check(`${tag} Videos: only what plays here, the article with a clip included`, vids.length === Object.keys(VIDEOS).length && Object.values(VIDEOS).every((v) => vids.includes(v.title)), `${vids.length} tiles`);
           await s.shot("filter-videos");
           await s.realClick('.wall-filter__option[data-filter="articles"]');
           await sleep(400);
@@ -692,6 +692,12 @@ const scenarios = {
       const ard = `.tile[data-url="${VIDEOS.ard.canonicalUrl}"]`;
       check("[chrome ext] ARD Mediathek (refuses chrome-extension:// parents) opens on the site instead: quiet marker, no ▶ button",
         (await s.ev(`Boolean(document.querySelector('${ard} .tile__play-mark')) && !document.querySelector('${ard} .tile__play')`)) === true);
+      await s.realClick('.wall-filter__option[data-filter="videos"]');
+      await sleep(400);
+      const vids = await s.ev(Q.titles);
+      check("[chrome ext] …and isn't listed under Videos", vids.length === Object.keys(VIDEOS).length - 1 && !vids.includes(VIDEOS.ard.title), `${vids.length} tiles`);
+      await s.realClick('.wall-filter__option[data-filter="all"]');
+      await sleep(400);
       const early = s.requests.filter((r) => r.at >= t0 && (isVideoHost(r.url) || VIDEO_FILES.includes(r.url) || /^https?:/.test(r.url) && !r.url.includes("files.mastodon.social")));
       check("[chrome ext] startup: no request to a video host (nor anything but posters)", early.length === 0, early.map((r) => r.url).join(", "));
       check("[chrome ext] no Referer rule before play", JSON.stringify(await s.ev("chrome.declarativeNetRequest.getSessionRules()")) === "[]");

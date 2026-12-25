@@ -30,14 +30,20 @@ export function asWallFilter(v: unknown, fallback: WallFilter = "all"): WallFilt
 /**
  * Whether the filter shows `item`. "Articles" are the stories to read (an
  * article that also embeds a clip included); "Videos" are the stories to
- * watch: video tiles, and articles that carry a playable video. The two
- * overlap on purpose — such an article is both. The filter only hides: it
- * never removes items from the wall's model, so switching back is instant and
- * needs no fetch.
+ * watch right here: video tiles and articles whose clip plays on this target
+ * (`canPlay`: Android and the Chrome extension can't play every provider). A
+ * video that only opens its site is listed under "All". The two overlap on
+ * purpose — an article with a clip is both. The filter only hides: it never
+ * removes items from the wall's model, so switching back is instant and needs
+ * no fetch.
  */
-export function passesFilter(item: NewsItem, filter: WallFilter): boolean {
+export function passesFilter(
+  item: NewsItem,
+  filter: WallFilter,
+  canPlay: (item: NewsItem) => boolean,
+): boolean {
   if (filter === "articles") return item.kind === "article";
-  if (filter === "videos") return item.kind === "video" || item.video !== undefined;
+  if (filter === "videos") return canPlay(item);
   return true;
 }
 

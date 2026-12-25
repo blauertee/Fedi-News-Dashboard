@@ -145,7 +145,7 @@ export class Dashboard {
         item.read = true;
         this.opts.onOpen?.(item);
       },
-      canPlay: (item) => Boolean(item.video && this.opts.canPlay?.(item)),
+      canPlay: this.canPlay,
       onPlay: (item) => {
         item.read = true;
         this.opts.onPlay?.(item);
@@ -242,7 +242,11 @@ export class Dashboard {
    * the header filter. Filtered items stay in `items` (and the cache) — the
    * filter only decides what's painted, revealed and counted as new.
    */
-  private offWall = (item: NewsItem): boolean => this.excluded(item) || !passesFilter(item, this.filter);
+  private offWall = (item: NewsItem): boolean => this.excluded(item) || !this.passes(item);
+
+  private passes = (item: NewsItem): boolean => passesFilter(item, this.filter, this.canPlay);
+
+  private canPlay = (item: NewsItem): boolean => Boolean(item.video && this.opts.canPlay?.(item));
 
   /**
    * Show a different slice of the held items — no fetch, nothing dropped. The
@@ -269,7 +273,7 @@ export class Dashboard {
    */
   nextVideo(url: string): NewsItem | null {
     const videos = this.items
-      .filter((i) => !this.offWall(i) && i.video && this.opts.canPlay?.(i))
+      .filter((i) => !this.offWall(i) && this.canPlay(i))
       .sort(byWallRank);
     const at = videos.findIndex((i) => i.canonicalUrl === url);
     return videos[at + 1] ?? null;
@@ -325,7 +329,7 @@ export class Dashboard {
       this.refreshFooter();
       return;
     }
-    const shown = sorted.filter((i) => passesFilter(i, this.filter));
+    const shown = sorted.filter(this.passes);
     if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
     else this.showEmptyState();
     this.refreshFooter();
@@ -353,7 +357,7 @@ export class Dashboard {
       this.countHidden(kept, allowed);
       const sorted = allowed.sort(byWallRank);
       this.items.push(...sorted);
-      const shown = sorted.filter((i) => passesFilter(i, this.filter));
+      const shown = sorted.filter(this.passes);
       if (shown.length > 0) this.wall.paint(shown.slice(0, this.visibleLimit));
       this.startReconcile();
       log.info("first paint", { tiles: Math.min(sorted.length, this.visibleLimit) });
@@ -398,7 +402,7 @@ export class Dashboard {
         // isn't excluded (blocked outlet / hidden topic).
         this.items.push(item);
         if (this.excluded(item)) this.hiddenCount++;
-        else if (passesFilter(item, this.filter) && this.wall.slotCount < this.visibleLimit) {
+        else if (this.passes(item) && this.wall.slotCount < this.visibleLimit) {
           this.wall.append(item);
         }
       }
@@ -580,7 +584,7 @@ export class Dashboard {
     const current = this.items.filter((i) => !isItemExpired(i) && !this.excluded(i));
     current.sort(byWallRank);
     this.items.splice(0, this.items.length, ...current);
-    const shown = current.filter((i) => passesFilter(i, this.filter));
+    const shown = current.filter(this.passes);
     if (shown.length > 0) this.wall.repaintInPlace(shown.slice(0, this.visibleLimit));
     else this.showEmptyState();
     this.fresh.clear();

@@ -1006,7 +1006,8 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   empty slice explains itself ("No videos right now" → Show everything), and the
   choice is remembered on the device (PROFILE `wallFilter`). "Articles" are the
   stories to read (an article with a clip included), "Videos" the ones to watch
-  (video tiles and articles with a playable clip).
+  here (video tiles and articles whose clip plays on this target; one that only
+  opens its site is under "All").
 
 ---
 
