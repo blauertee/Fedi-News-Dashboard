@@ -19,6 +19,7 @@ const { loadStrings } = await import(`${B}/lang/Strings.js`);
 await loadStrings();
 const { getConfig } = await import(`${B}/config/Config.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
@@ -134,6 +135,36 @@ function memBackend({ delay = 0 } = {}) {
     if ((await topics.getInterest("wahl")) !== value) lost++;
   }
   check("setInterest during a recompute is never lost", lost === 0, `${lost} of 12 lost`);
+}
+
+// ---- rate-limit gate: reset formats and wrong clocks -----------------------------
+
+{
+  const now = Date.parse("2026-12-25T12:00:00Z");
+  const { defaultBackoffMs, maxBackoffMs, minRemaining } = cfg.net.rateLimit;
+  const closedFor = (headers, status = 429) => {
+    const gate = new RateLimitGate(() => now);
+    gate.observe("h", { status, headers });
+    const until = gate.blockedUntil("h");
+    return until ? until - now : 0;
+  };
+  const iso = (offsetMs) => new Date(now + offsetMs).toISOString();
+  check("ISO reset", closedFor({ "x-ratelimit-reset": iso(120_000) }) === 120_000);
+  check("delta-seconds reset (not the year 1960)", closedFor({ "x-ratelimit-reset": "60" }) === 60_000);
+  check("epoch-seconds reset", closedFor({ "x-ratelimit-reset": String(now / 1000 + 90) }) === 90_000);
+  check("epoch-milliseconds reset", closedFor({ "x-ratelimit-reset": String(now + 90_000) }) === 90_000);
+  // Our clock an hour fast: the server's reset looks long past.
+  check("429 with a reset in the past still pauses", closedFor({ "x-ratelimit-reset": iso(-3600_000) }) === defaultBackoffMs);
+  check(
+    "…until the real reset when the Date header shows the skew",
+    closedFor({ date: new Date(now - 3600_000).toUTCString(), "x-ratelimit-reset": iso(-3600_000 + 200_000) }) === 200_000,
+  );
+  // Our clock a day slow: the reset looks a day away.
+  check("a far-future reset closes for at most maxBackoffMs", closedFor({ "x-ratelimit-reset": iso(86_400_000) }) === maxBackoffMs);
+  check(
+    "…also for the low-remaining pause",
+    closedFor({ "x-ratelimit-remaining": String(minRemaining), "x-ratelimit-reset": iso(86_400_000) }, 200) === maxBackoffMs,
+  );
 }
 
 // ---- report ----------------------------------------------------------------

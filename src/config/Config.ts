@@ -258,7 +258,7 @@ export interface AppConfig {
       minRemaining: number;
       /** First backoff after a 429 that carries no reset hint (doubles per repeat). */
       defaultBackoffMs: number;
-      /** Ceiling for that exponential backoff. */
+      /** Ceiling for that exponential backoff, and for any pause a server's reset time asks for. */
       maxBackoffMs: number;
     };
     /**
