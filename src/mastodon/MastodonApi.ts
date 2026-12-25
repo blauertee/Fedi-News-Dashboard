@@ -18,7 +18,7 @@ import {
   type RawRelationship,
   type Relationship,
 } from "./accounts.js";
-import { sameAcct } from "./acct.js";
+import { acctKey, sameAcct } from "./acct.js";
 
 const log = createLogger("mastodon");
 
@@ -68,7 +68,7 @@ export class MastodonApi {
       responseType: "json",
     });
     if (!res.ok) this.fail(res, "verify_credentials");
-    return mapAccount(await res.json<RawAccount>());
+    return mapAccount(await res.json<RawAccount>(), this.instance);
   }
 
   /** `GET /api/v1/lists` — the user's Mastodon lists (for list-mode feed). */
@@ -108,7 +108,7 @@ export class MastodonApi {
     if (!res.ok) this.fail(res, "timeline");
     const raw = await res.json<RawStatus[]>();
     log.info("timeline fetched", { count: raw.length });
-    return raw.map(mapStatus);
+    return raw.map((s) => mapStatus(s, this.instance));
   }
 
   /** `GET /api/v1/statuses/:id` — one status with its current interaction counts. */
@@ -118,7 +118,7 @@ export class MastodonApi {
       responseType: "json",
     });
     if (!res.ok) this.fail(res, "status");
-    return mapStatus(await res.json<RawStatus>());
+    return mapStatus(await res.json<RawStatus>(), this.instance);
   }
 
   /**
@@ -247,7 +247,7 @@ export class MastodonApi {
       responseType: "json",
     });
     if (!res.ok) this.fail(res, "account statuses");
-    return (await res.json<RawStatus[]>()).map(mapStatus);
+    return (await res.json<RawStatus[]>()).map((s) => mapStatus(s, this.instance));
   }
 
   private async postRelationship(accountId: string, action: "follow" | "unfollow"): Promise<Relationship> {
@@ -337,10 +337,11 @@ interface RawStatus {
   account: RawAccount;
 }
 
-function mapAccount(a: RawAccount): Account {
+/** `instance` completes the address of its own accounts, which it sends without a domain. */
+function mapAccount(a: RawAccount, instance: string): Account {
   return {
     id: a.id,
-    acct: a.acct,
+    acct: acctKey(a.acct, instance),
     displayName: a.display_name,
     url: a.url,
     followersCount: a.followers_count,
@@ -380,7 +381,7 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 }
 
-function mapStatus(s: RawStatus): MastodonStatus {
+function mapStatus(s: RawStatus, instance: string): MastodonStatus {
   return {
     id: s.id,
     uri: s.uri,
@@ -391,8 +392,8 @@ function mapStatus(s: RawStatus): MastodonStatus {
     reblogsCount: s.reblogs_count,
     card: s.card ? mapCard(s.card) : null,
     hashtags: (s.tags ?? []).map((t) => t.name),
-    reblog: s.reblog ? mapStatus(s.reblog) : null,
+    reblog: s.reblog ? mapStatus(s.reblog, instance) : null,
     mediaAttachments: (s.media_attachments ?? []).map(mapMedia),
-    account: mapAccount(s.account),
+    account: mapAccount(s.account, instance),
   };
 }

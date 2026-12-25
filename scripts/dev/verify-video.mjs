@@ -77,7 +77,7 @@ const devSeed = (items, extra = "") => `(async () => {
   const s = window.__fedi.storage;
   await s.set("SECRET", "instance", "${INSTANCE}", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", ${JSON.stringify(items)}, 4);
+  await s.set("CACHE", "wallItems", ${JSON.stringify(items)}, 5);
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   ${extra}
   return "seeded";
@@ -676,7 +676,7 @@ const scenarios = {
           req.onerror = () => reject(String(req.error));
           req.onsuccess = () => {
             const tx = req.result.transaction("kv", "readwrite");
-            tx.objectStore("kv").put({ rev: 4, value: ${JSON.stringify(items)} }, "wallItems");
+            tx.objectStore("kv").put({ rev: 5, value: ${JSON.stringify(items)} }, "wallItems");
             tx.objectStore("kv").put({ rev: 1, value: Date.now() }, "lastFetchAt");
             tx.oncomplete = () => { req.result.close(); resolve(); };
           };

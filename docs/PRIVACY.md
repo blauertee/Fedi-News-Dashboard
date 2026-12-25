@@ -87,6 +87,10 @@ site allows it).
 - In Firefox the background refresh (above) reads these pages too, so a site can
   see such a request while no news tab is open. Pictures and videos are never
   loaded in the background.
+- Some posts link through a link shortener (`dlvr.it`, `bit.ly`, …). The link is
+  then opened as posted, so the shortener's service sees the same kind of
+  request before passing it on to the article — or to wherever else it leads:
+  that isn't known before it is opened.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
   your browser's normal privacy settings.
 

@@ -13,7 +13,7 @@
  * 390px. Prints one line per check and exits non-zero if any failed.
  *
  * Scenarios: showMore, loadOlder, auth, server, rateLimit, coldError, hidden,
- * noNews, pill, autoApply, dismiss, filterEmpty, discardedWall, olderGap, startPage, missingList, logout, rebuild (default: all).
+ * noNews, pill, autoApply, dismiss, filterEmpty, discardedWall, olderGap, startPage, missingList, logout, rebuild, pool (default: all).
  *
  * Locale-pinned: Chrome runs with --lang/--accept-lang en-US, so the app's
  * "Automatic" language is English and the checks read English text (some
@@ -66,7 +66,7 @@ function seedScript({ count = 0, blocked = [], due = false, titlePrefix = "Story
     await s.set("SECRET", "instance", "${INSTANCE}", 1);
     await s.set("SECRET", "accessToken", "x", 1);
     if (items.length) {
-      await s.set("CACHE", "wallItems", items, 4);
+      await s.set("CACHE", "wallItems", items, 5);
       await s.set("CACHE", "lastFetchAt", Date.now() - (${due} ? 2 * 3600000 : 0), 1);
     }
     ${blocked.length ? `await s.set("PROFILE", "blockedOutlets", ${JSON.stringify(blocked)}, 1);` : ""}
@@ -244,7 +244,7 @@ const scenarios = {
       check("older stories appended at the end of the wall", tiles === 64 && (await s.ev(Q.lastTitle)).startsWith("Older story"), `tiles=${tiles}`);
       check("the first tile never moved", (await s.ev(Q.firstTitle)).startsWith("Story 0 "));
       check("bottom of the timeline → clear end state", state === "end" && (await s.ev(Q.footerText)).includes("all caught up"), `state=${state}`);
-      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 2)");
+      const cursor = await s.ev("window.__fedi.storage.get('CACHE', 'olderCursor', 3)");
       check("older cursor persisted as exhausted", cursor?.exhausted === true, JSON.stringify(cursor));
       await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
       await sleep(400);
@@ -359,7 +359,7 @@ const scenarios = {
         check(`[${width}] empty timeline → "No news to show yet"`, title === "No news to show yet");
         const buttons = await s.ev(Q.emptyButtons);
         check(`[${width}] …with load-older / settings / find-accounts actions`, buttons.length === 3, JSON.stringify(buttons));
-        check(`[${width}] …explaining the time span`, /last 3 hours/.test(await s.ev("document.querySelector('.wall-empty__text').textContent")));
+        check(`[${width}] …explaining the time span`, /last 24 hours/.test(await s.ev("document.querySelector('.wall-empty__text').textContent")));
         check(`[${width}] no horizontal overflow`, (await s.ev(Q.overflow)) === false);
         await s.shot("empty");
         await s.ev("[...document.querySelectorAll('.wall-empty button')].find((b) => /time span/.test(b.textContent)).click()");
@@ -489,7 +489,7 @@ const scenarios = {
     // refresh time isn't. That is no "nothing to show": the wall loads anew.
     const timeline = Array.from({ length: 12 }, (_, k) => rawStatus(200 + k, 5 + k));
     const s = await session("discardedWall", {
-      seed: seedScript({ count: 24 }).replace('"wallItems", items, 4)', '"wallItems", items, 1)'),
+      seed: seedScript({ count: 24 }).replace('"wallItems", items, 5)', '"wallItems", items, 1)'),
       route: instanceRoute({ timeline }).route,
     });
     try {
@@ -502,17 +502,49 @@ const scenarios = {
     }
   },
 
+  async pool() {
+    // A cold start on a day of posts: the last hours paint first, the rest of
+    // the day follows by itself — also posts with a picture and no card.
+    const day = Array.from({ length: 200 }, (_, i) => rawStatus(9000 - i, 1 + i * 7));
+    const picture = {
+      ...rawStatus(9001, 1),
+      card: null,
+      content: '<p>Ladenburg<br />A picture post with a headline of its own<br /><a href="https://older.example/s/picture-post-2026">https://older.example/s/picture-post-2026</a></p>',
+      media_attachments: [{ type: "image", url: "https://social.invalid/m/full.png", preview_url: "https://social.invalid/m/small.png", remote_url: null, meta: null }],
+      favourites_count: 50,
+    };
+    const fake = instanceRoute({ timeline: [picture, ...day] });
+    const s = await session("pool", { seed: seedScript({ count: 0, due: true }), route: fake.route });
+    try {
+      const saved = "window.__fedi.storage.get('CACHE', 'wallItems', 5).then((w) => w?.length ?? 0)";
+      check("cold start paints the wall", (await until(s.ev, Q.tiles, (n) => n === 20, 10000)) === 20);
+      const all = await until(s.ev, saved, (n) => n >= 201, 20000);
+      check("…and the whole day follows without a click", all === 201, `stories=${all}`);
+      const items = await s.ev("window.__fedi.storage.get('CACHE', 'wallItems', 5).then((w) => w.filter((i) => /picture-post/.test(i.canonicalUrl)))");
+      check("a picture post is a story, under its page's title", items.length === 1 && items[0].title === "Older story picture-post-2026", JSON.stringify(items[0]?.title));
+      check("…with the account that posted it", Object.values(items[0]?.sharers ?? {})[0]?.acct === "a@social.invalid");
+      const pages = fake.requests.filter((u) => u.includes("timelines/home"));
+      check("timeline pages stay within the bounds", pages.length <= 14, `pages=${pages.length}`);
+      const taps = await s.ev("[window.__fedi.samples.section?.length, window.__fedi.samples.engagement?.at(-1)]").catch(() => null);
+      check("debug taps: section and engagement", taps?.[0] > 0 && typeof taps?.[1]?.zeroPercent === "number", JSON.stringify(taps));
+      await s.shot("filled");
+      reportErrors(s);
+    } finally {
+      s.close();
+    }
+  },
+
   async olderGap() {
     // Another tab's (or the background's) refresh left a stretch unfetched after
     // this tab had reached the end: "Load older" is back.
     const s = await session("olderGap", { seed: seedScript({ count: 10 }), route: instanceRoute().route });
     try {
-      const cursor = { source: "home", maxId: "1", exhausted: true };
-      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify(cursor)}, 2)`);
+      const cursor = { source: "home", maxId: "1", oldestAt: 1, exhausted: true };
+      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify(cursor)}, 3)`);
       await reload(s.send);
       await sleep(2000);
       check("the wall is at its end", (await s.ev(Q.footer)) === "end", await s.ev(Q.footer));
-      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify({ ...cursor, gap: { maxId: "900", sinceId: "800" } })}, 2)`);
+      await s.ev(`window.__fedi.storage.set("CACHE", "olderCursor", ${JSON.stringify({ ...cursor, gap: { maxId: "900", oldestAt: 1, sinceId: "800" } })}, 3)`);
       await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + 1000, updated: [], newItems: [] })`);
       const footer = await until(s.ev, Q.footer, (v) => v === "loadOlder", 3000);
       check("a refresh elsewhere that skipped a stretch brings Load older back", footer === "loadOlder", footer);
@@ -573,7 +605,7 @@ const scenarios = {
       })()` });
       await reload(s.send);
       await sleep(2000);
-      const saved = await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", 4).then((w) => w.some((i) => i.title.startsWith("Fresh")))`);
+      const saved = await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", 5).then((w) => w.some((i) => i.title.startsWith("Fresh")))`);
       check("a tab opening during another's save keeps the newer wall", saved === true);
       await s.ev(`document.dispatchEvent(new Event("visibilitychange"))`);
       await sleep(500);

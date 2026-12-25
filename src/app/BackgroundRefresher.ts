@@ -67,8 +67,9 @@ export interface TickResult {
  * `refresh.scheduler.taskTimeoutMs` deadline. On success the wall, cursor and
  * timestamp are written and `refreshed` is posted on `WALL_CHANNEL`, exactly
  * as a tab would, so open tabs merge it and the next new tab paints it at
- * once. It runs less often than a tab and spends fewer requests on like counts
- * (`refresh.background.minIntervalMs` / `requestBudget`).
+ * once. It runs less often than a tab and spends fewer requests — on like counts
+ * and on pages that complete the time span together
+ * (`refresh.background.minIntervalMs`, `requestBudget`, `backfillPages`).
  *
  * Failures are quiet: no notification, just a back-off persisted in CACHE; the
  * next tab that opens still finds the refresh due and its status bar reports
@@ -143,6 +144,7 @@ export class BackgroundRefresher {
     const { instance } = session;
     const channel = platform.channel<WallMessage>(WALL_CHANNEL);
     const { taskTimeoutMs } = getConfig().refresh.scheduler;
+    const { requestBudget, backfillPages } = getConfig().refresh.background;
     const keepAlive = this.env.keepAlive
       ? setInterval(this.env.keepAlive, getConfig().refresh.background.keepAliveMs)
       : null;
@@ -184,7 +186,7 @@ export class BackgroundRefresher {
                 now: this.now,
               },
               target,
-              { signal, requestBudget: getConfig().refresh.background.requestBudget },
+              { signal, requestBudget, backfillPages },
             );
             log.info("background refresh committed", {
               new: cycle.newItems.length,

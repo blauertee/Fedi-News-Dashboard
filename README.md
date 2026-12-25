@@ -502,7 +502,8 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 ```
 
 - **Export** copies the portable PROFILE keys (`topics:tree`, `blockedOutlets`,
-  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `wallFilter`, `uiLocale`) with the storage
+  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `wallFilter`, `uiLocale`, and the outlet
+  lists `primarySources`, `regionalOutlets`, `satireSources`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
   (`feedSource`), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
@@ -536,7 +537,7 @@ candidate posts ── dedup by canonical URL, aggregate engagement across share
    │
    ▼
 FILTER: keep only article|video
-        (card.type → native video → page @type → known-video-host list)
+        (card.type → native video → link where no card will come → page @type)
    │
    ▼
 ENRICH (reverse fetch the linked page): JSON-LD ▸ OG ▸ IPTC
@@ -550,6 +551,10 @@ TAG: normalize the harvested tags into an open topic vocabulary, learn the
      tree from how tags co-occur (no fixed list, no LLM)
    │
    ▼
+CLASSIFY: front-page section (JSON-LD ▸ breadcrumb ▸ meta ▸ URL ▸ outlet ▸ tags)
+          + flags: opinion, satire, paywalled, live
+   │
+   ▼
 RANK: popularity p = blend(per-outlet zscore, absolute zscore) of ln(1+E) ∈ (0,1)
       score = (p + BETA·boost)·gate   (boost: idf-weighted love; gate: tree-aware hide)
    │
@@ -561,7 +566,8 @@ PERSIST: tiers S / P / C — the rendered wall is cached, so reopening repaints 
    │
    ▼
 REFRESH (every ~10 min, one tab at a time): since_id delta → append new items,
-        re-score existing tiles within a per-tick request budget, prune > 24 h —
+        re-score existing tiles within a per-tick request budget, complete the
+        24 h time span if anything is missing, prune > 36 h —
         see "Continuous updates" below
 ```
 
@@ -587,6 +593,18 @@ first; discard anything matching none:
 4. **Known video hosts** (no card at all): the link's host is one of
    `videoHosts` or a subdomain of one — matched on the host name, never as a
    substring (a URL merely *containing* "peertube" is not a video).
+5. **Picture + link posts**: Mastodon makes no card for a post with an
+   attachment, and many outlets post headline, picture and link — some nothing
+   else. The post's first link to an article counts as if it had a card: not
+   mentions, hashtags, other posts, social networks or the outlet's own appeals
+   for donations and subscriptions
+   ([`statusLinks`](src/pipeline/statusLinks.ts)). Rule 3 applies unchanged, so a
+   page that isn't an article is pruned. If the page can't be read, the post must
+   bring a headline-like line and an article-like address, or it is dropped. The
+   same story posted with and without a card is one tile; a shortened link takes
+   the address and outlet it leads to. A site that answers with its cookie-consent
+   page instead of the article proves nothing: a card item stays as its card
+   describes it.
 
 **Link posts without a card yet.** Mastodon generates preview cards
 asynchronously, so a post fetched seconds after it was written may link out but
@@ -594,9 +612,10 @@ carry no card — it fits none of the rules above *yet*. Rather than lose it (a
 `since_id` delta never returns the same status again), the refresher remembers
 it as **pending card** ([`PendingCardStore`](src/app/PendingCardStore.ts)) and
 re-fetches it on later ticks — at most `refresh.pendingCards.maxPerTick` per
-tick, charged to the tick's request budget, `maxAttempts` times, and only while
-the post is younger than `maxAgeMs`. Once the card exists it enters the pipeline
-like any timeline status.
+tick, charged to the tick's request budget, and at most `maxAttempts` times. Once
+the card exists it enters the pipeline like any timeline status; if none came by
+the last look, or the post is older than `maxAgeMs`, it is taken by its link as in
+rule 5.
 
 ### Reverse metadata fetch
 
@@ -738,7 +757,7 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   ([`WallCacheStore`](src/app/WallCacheStore.ts)) and painted on open *before* any
   network — **including day-old tiles**, so there's never a loading screen
   ("rather yesterday's tiles than a spinner"). Stale tiles (source post older than
-  `cache.maxItemAgeMs`, 24 h) are dropped only once a refresh has fresher content
+  `cache.maxItemAgeMs`, 36 h) are dropped only once a refresh has fresher content
   to replace them.
 - **Periodic refresh — only when due, only one tab.** A scheduler
   ([`RefreshScheduler`](src/app/RefreshScheduler.ts)) refreshes only when
@@ -772,9 +791,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
      the last complete fetch saw (persisted per feed source). The cursor resets
      when the source changes or the wall cache is cold, and a fetch where a later
      page failed keeps what it got (page 1 failing still fails the run) but
-     doesn't advance it. When more was posted than one delta fetches (it stops at
-     the time window — think of a night), the skipped stretch is kept for "Load
-     older". Due [pending-card](#filtering-articles--videos-only)
+     doesn't advance it. When more was posted than one delta fetches (it stops
+     after the most recent `pipeline.timelineSource.recentWindowMs`, 3 h — think of
+     a night), the skipped stretch is fetched right after (below). Due [pending-card](#filtering-articles--videos-only)
      posts are re-checked first. URLs already on the wall aren't rebuilt or
      re-folded into the baseline (no double-count); only genuinely new articles
      are added, appended to the tail.
@@ -787,6 +806,13 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
      allowance. It recomputes popularity/`score` (overwriting, never re-folding,
      each refreshed tile's baseline sample) — so a post that gathers favourites or
      boosts after it first appeared climbs the ranking.
+- **A day of news, the latest first.** The wall reaches back
+  `feed.MIN_TIME_WINDOW_MS` (24 h, "How far back to look" in Settings) and keeps
+  stories up to 36 h. The recent stories are shown and saved first; the rest of the
+  span — on a first start all of it, after a night away the hours missed — follows
+  in small steps (`refresh.poolBackfill`), each saved before the next, at most 12
+  timeline pages per run (6 in the background, out of its request budget). A wall
+  that is already covered costs nothing extra.
 - **Multi-sharer articles.** A tile keeps **all** the statuses that link its
   article with their last observed counts (`sharers`) and sums engagement across
   distinct sharers, so updating *some* sharers in a tick still sums correctly.
@@ -880,7 +906,7 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   older, the footer says so: *"You're all caught up."* Both only ever append below
   what's shown.
 - **Empty states explain themselves.** No news in the window says *why* ("Nobody
-  you follow has shared a news article or video in the last 3 hours") with buttons
+  you follow has shared a news article or video in the last 24 hours") with buttons
   that lead somewhere: look further back, change the time span or list (opens
   Settings at that field), find news accounts to follow (opens
   [Discover](#source-discovery)). A wall emptied by the user's own hiding says so
@@ -1023,8 +1049,8 @@ Two constraints shape the approach:
 - **No count primitive.** Mastodon exposes no total/unread count for timelines or
   lists (markers exist only for home/notifications, and give a *position*, not a
   count), so you can't know how big the backfill will get. **Bound it:** fetch a
-  recent window (time-boxed or page-capped) first and offer **"Load older"** for
-  the rest (built: a persisted per-source `max_id` cursor, bounded pages per click,
+  recent window (time-boxed or page-capped) first, complete the last day behind it
+  in bounded steps, and offer **"Load older"** for the rest (built: a persisted per-source `max_id` cursor, bounded pages per click,
   a clear end state), using the locally stored `since_id` (lists have no server
   marker) as the lower bound for refreshes. Don't try to fetch "everything since
   last online."

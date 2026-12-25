@@ -36,3 +36,9 @@ export const FEED_SOURCE = { key: "feedSource", rev: 1 } as const;
 export const UI_LOCALE = { key: "uiLocale", rev: 1 } as const;
 /** The header's All / Articles / Videos choice, a `WallFilter` string (`app/WallFilterStore`). */
 export const WALL_FILTER = { key: "wallFilter", rev: 1 } as const;
+/** The user's main news sources, most preferred first: outlet ids (`app/OutletListStore`). */
+export const PRIMARY_SOURCES = { key: "primarySources", rev: 1 } as const;
+/** Outlets marked as regional: outlet ids (`app/OutletListStore`). */
+export const REGIONAL_OUTLETS = { key: "regionalOutlets", rev: 1 } as const;
+/** Followed outlets recognised as satire: outlet ids (`app/OutletListStore`, `SatireSources`). */
+export const SATIRE_SOURCES = { key: "satireSources", rev: 1 } as const;

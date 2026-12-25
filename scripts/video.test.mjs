@@ -317,15 +317,16 @@ for (const c of classifyCases) {
     const fetched = [];
     const pipeline = new Pipeline({
       source: { async *fetch() { yield status; } },
-      dedup: { add: (s) => s.card?.url ?? s.url, engagementFor: () => ({ favourites: 0, reblogs: 0 }) },
+      dedup: { add: (s, link) => s.card?.url ?? link ?? s.url, engagementFor: () => ({ favourites: 0, reblogs: 0 }) },
       filter: new ContentFilter(),
-      enricher: { enrich: async (u) => (fetched.push(u), meta) },
+      enricher: { enrich: async (u) => (fetched.push(u), { meta: { ldSections: [], breadcrumb: [], metaSections: [], ldTypes: [], ...meta }, finalUrl: u }) },
       tagger: { normalize: (t) => t, tag: async (t) => t, flush: async () => {} },
       ranker: { logEngagement: () => 0, popularity: () => 0.5, applyScore: () => {} },
       baselines: { record: async () => ({}) },
       hierarchy: { recompute: async () => {} },
       topicScorer: { snapshot: async () => ({}) },
       blockedOutlets: { getBlocked: async () => new Set() },
+      outletLists: async () => ({ regional: new Set(), satire: new Set(["funny@social.example"]) }),
     });
     let item = null;
     for await (const e of pipeline.run()) if (e.type === "settled") item = e.item;
@@ -338,6 +339,16 @@ for (const c of classifyCases) {
   check("pipeline: a YouTube video never contacts YouTube before play", youtube.fetched.length === 0, youtube.fetched.join());
   check("pipeline: …shows the instance's picture and the card's title", youtube.item?.imageUrl === IMG && youtube.item.title === "Card title");
   check("pipeline: …and keeps the post's hashtags as topics", youtube.item?.topics.join() === "politics" && youtube.item.video?.rule === "youtube");
+  check("pipeline: …its outlet is still looked up", (await run({ ...base, account: { ...base.account, acct: "funny@social.example" }, card: vcard("https://www.youtube.com/watch?v=dQw4w9WgXcQ") })).item?.flags?.satire === true);
+  // Picture + link, no card: the same rule, going by the post's own words.
+  const pictureOf = (text) => ({
+    ...base,
+    content: `<p>${text}</p><p><a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">youtube.com/watch</a></p>`,
+    mediaAttachments: [{ type: "image", url: IMG, previewUrl: IMG, remoteUrl: null, width: 0, height: 0, durationSec: 0 }],
+  });
+  const bare = await run(pictureOf("Warum der Rhein gerade so wenig Wasser führt"));
+  check("pipeline: a YouTube link without a card contacts nobody either", bare.fetched.length === 0 && bare.item?.video?.rule === "youtube" && bare.item.title === "Warum der Rhein gerade so wenig Wasser führt", JSON.stringify(bare));
+  check("pipeline: …and without a headline in the post there is no story", (await run(pictureOf("Neu!"))).item === null);
   const peertube = await run({ ...base, card: vcard("https://tube.example/w/abcdefgh", { providerName: "PeerTube" }) });
   check("pipeline: another video keeps the instance's picture over the host's", peertube.fetched.length === 1 && peertube.item?.imageUrl === IMG);
   const article = await run({ ...base, card: { ...vcard("https://news.example/a"), type: "link" } }, { tags: [], contentKind: "article", imageUrl: "https://news.example/big.jpg" });

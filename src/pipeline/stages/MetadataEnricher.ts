@@ -2,6 +2,8 @@ import type { NetFacade } from "../../platform/net/NetFacade.js";
 import type { ContentKind } from "../../domain/models.js";
 import { getConfig, type AppConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
+import { hostMatches } from "../../util/url.js";
+import { decodeEntities } from "../statusLinks.js";
 import { parseDuration, type PageVideo, type PageVideoRef } from "../VideoResolver.js";
 
 const log = createLogger("enrich");
@@ -20,6 +22,8 @@ type EnricherConfig = {
   homeLabels: Set<string>;
   noise: RegExp;
   mentionCap: number;
+  sectionMetaNames: string[];
+  headlineMaxChars: number;
 };
 
 let cachedSource: AppConfig["pipeline"]["metadataEnricher"] | null = null;
@@ -37,6 +41,8 @@ function enricherConfig(): EnricherConfig {
       homeLabels: new Set(src.homeLabels),
       noise: new RegExp(src.noisePrefixPattern, "i"),
       mentionCap: src.mentionCap,
+      sectionMetaNames: src.sectionMetaNames,
+      headlineMaxChars: src.headlineMaxChars,
     };
   }
   return cached;
@@ -48,6 +54,22 @@ export interface PageMetadata {
   imageUrl?: string;
   /** The primary editorial section, if found. */
   section?: string;
+  /** The article node's JSON-LD `articleSection` values, as written. */
+  ldSections: string[];
+  /** The breadcrumb trail, root first, without the home page and the headline. */
+  breadcrumb: string[];
+  /** Sections named by `<meta>` (`metadataEnricher.sectionMetaNames`). */
+  metaSections: string[];
+  /** The article node's JSON-LD types (`["OpinionNewsArticle"]`). */
+  ldTypes: string[];
+  /**
+   * Whether the page says it can be read without paying
+   * (`article:content_tier`, else JSON-LD `isAccessibleForFree`); absent when
+   * it doesn't say, or says "metered".
+   */
+  freeToRead?: boolean;
+  /** Set when the page carries its publisher's own subscriber mark (`storyFlagger.paywallPageMarkers`). */
+  paywalled?: true;
   /**
    * The content kind the page's structured data confirms (`og:type` /
    * JSON-LD `@type`), or null if it identifies as neither an article nor a
@@ -68,6 +90,27 @@ export interface PageMetadata {
    * decides what of it may play. Absent when the page names no video.
    */
   video?: PageVideo;
+}
+
+/** What `enrich` found: the page's metadata and the address it was finally read from. */
+export interface EnrichedPage {
+  meta: PageMetadata;
+  /** After redirects — a shortened link's real target. */
+  finalUrl: string;
+}
+
+/** The page couldn't be read. */
+export class EnrichError extends Error {
+  constructor(
+    message: string,
+    /** The address that answered, after redirects; absent for a consent page. */
+    readonly finalUrl?: string,
+    /** The HTTP status, when that is what went wrong. */
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "EnrichError";
+  }
 }
 
 type LdNode = Record<string, unknown>;
@@ -95,9 +138,9 @@ type LdNode = Record<string, unknown>;
 export class MetadataEnricher {
   constructor(private readonly net: NetFacade) {}
 
-  async enrich(url: string): Promise<PageMetadata> {
+  async enrich(url: string): Promise<EnrichedPage> {
     log.debug("enriching", { url });
-    const { fetchTimeoutMs, maxBytes } = getConfig().pipeline.metadataEnricher;
+    const { fetchTimeoutMs, maxBytes, consentUrlPatterns } = getConfig().pipeline.metadataEnricher;
     const res = await this.net.scrape({
       url,
       responseType: "text",
@@ -105,12 +148,25 @@ export class MetadataEnricher {
       maxBytes,
       readUntil: metadataProbe(),
     });
-    if (!res.ok) throw new Error(`enrich fetch failed: HTTP ${res.status}`);
-    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    const finalUrl = res.finalUrl || url;
+    if (consentUrlPatterns.some((p) => new RegExp(p, "i").test(finalUrl))) {
+      throw new EnrichError("the site answered with its cookie-consent page");
+    }
+    if (!res.ok) throw new EnrichError(`enrich fetch failed: HTTP ${res.status}`, finalUrl, res.status);
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
     const meta = parsePage(doc);
+    if (hasPaywallMark(html, finalUrl)) meta.paywalled = true;
     log.debug("enriched", { url, section: meta.section, tags: meta.tags.length });
-    return meta;
+    return { meta, finalUrl };
   }
+}
+
+/** Whether the page source carries its publisher's own mark for subscriber stories. */
+export function hasPaywallMark(html: string, url: string): boolean {
+  return getConfig().pipeline.storyFlagger.paywallPageMarkers.some(
+    ({ host, pattern }) => hostMatches(url, [host]) && new RegExp(pattern).test(html),
+  );
 }
 
 /**
@@ -167,7 +223,14 @@ export function metadataProbe(): (soFar: string) => boolean {
 /** Harvest a parsed page (exported for the browser checks of real page fixtures). */
 export function parsePage(doc: Document): PageMetadata {
   const E = enricherConfig();
-  const out: PageMetadata = { tags: [], contentKind: null };
+  const out: PageMetadata = {
+    tags: [],
+    contentKind: null,
+    ldSections: [],
+    breadcrumb: [],
+    metaSections: [],
+    ldTypes: [],
+  };
   const tags = new Set<string>();
   const add = (s: string | undefined | null): void => {
     const t = s?.trim();
@@ -180,12 +243,15 @@ export function parsePage(doc: Document): PageMetadata {
   const primary = nodes.find((n) => hasType(n, E.articleTypes)) ?? nodes.find((n) => hasType(n, E.videoTypes));
 
   if (primary) {
-    out.title ??= asString(primary["headline"] ?? primary["name"]);
-    out.description ??= asString(primary["description"]);
+    // JSON-LD isn't HTML, yet some pages write it as if it were ("&quot;", "<em>MDR</em>").
+    out.title = plainText(asString(primary["headline"] ?? primary["name"]));
+    out.description = plainText(asString(primary["description"]));
     out.imageUrl ??= firstImage(primary["image"] ?? primary["thumbnailUrl"]);
 
     const sections = ldStrings(primary["articleSection"]).flatMap(commaSplit);
     out.section ??= sections[0];
+    out.ldSections = sections;
+    out.ldTypes = ldTypes(primary);
     addAll(sections);
     addAll(keywordTokens(primary["keywords"]));
     addAll(entityNames(primary["about"], index));
@@ -199,7 +265,8 @@ export function parsePage(doc: Document): PageMetadata {
     }
   }
 
-  addAll(breadcrumbTrail(nodes, index, primary, out.title));
+  out.breadcrumb = breadcrumbTrail(nodes, index, primary, out.title);
+  addAll(out.breadcrumb);
 
   // --- Content kind. A page that calls itself a video (`og:type video.*`) is
   //     a video; otherwise JSON-LD decides — an article node beats a
@@ -211,7 +278,10 @@ export function parsePage(doc: Document): PageMetadata {
   if (out.contentKind !== "video" && isFediverseObject(doc)) out.contentKind = null;
 
   // --- Open Graph / <meta>: fill singletons + add tags. ---
-  out.title ??= ogContent(doc, "og:title");
+  // Some CMSs put the teaser into the JSON-LD headline (br.de does); a title
+  // that long is none if the page has a shorter one.
+  const ogTitle = ogContent(doc, "og:title");
+  if (!out.title || (out.title.length > E.headlineMaxChars && ogTitle)) out.title = ogTitle;
   out.description ??= ogContent(doc, "og:description") ?? metaName(doc, "description");
   out.imageUrl ??= ogContent(doc, "og:image");
 
@@ -229,10 +299,30 @@ export function parsePage(doc: Document): PageMetadata {
   addAll(commaSplit(metaName(doc, "news_keywords")));
   addAll(commaSplit(metaName(doc, "keywords")));
 
+  out.metaSections = E.sectionMetaNames.flatMap((name) => metaAny(doc, name) ?? []);
+  const free = freeToRead(doc, primary);
+  if (free !== undefined) out.freeToRead = free;
+
   out.tags = [...tags];
   const video = harvestVideo(doc, nodes);
   if (video) out.video = video;
   return out;
+}
+
+/**
+ * Whether the page says the story is free. `article:content_tier` is the more
+ * precise statement (`free` / `locked` / `metered`, the last meaning "free for
+ * now"); JSON-LD comes as a boolean, a string or a schema.org URL.
+ */
+function freeToRead(doc: Document, primary: LdNode | undefined): boolean | undefined {
+  const tier = metaAny(doc, "article:content_tier")?.toLowerCase();
+  if (tier === "locked") return false;
+  if (tier === "free") return true;
+  if (tier === "metered") return undefined;
+  const claim = String(primary?.["isAccessibleForFree"] ?? "").toLowerCase();
+  if (/(?:^|\/)false$/.test(claim)) return false;
+  if (/(?:^|\/)true$/.test(claim)) return true;
+  return undefined;
 }
 
 /**
@@ -527,6 +617,11 @@ function ldTypes(node: LdNode): string[] {
 
 function asString(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() ? v.trim() : undefined;
+}
+
+/** Text without inline markup and entities. */
+function plainText(v: string | undefined): string | undefined {
+  return v && (decodeEntities(v.replace(/<\/?[a-z][^<>]*>/gi, "")).trim() || undefined);
 }
 
 function firstImage(v: unknown): string | undefined {

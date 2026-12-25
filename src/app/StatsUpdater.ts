@@ -8,6 +8,8 @@ import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBase
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
+import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
+import { loadOutletLists } from "./OutletListStore.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -30,7 +32,7 @@ export interface StatsUpdateOptions {
 interface Stale {
   item: NewsItem;
   id: string;
-  at: number;
+  staleness: number;
   tier: number;
   rank: number;
 }
@@ -48,9 +50,10 @@ interface Stale {
  *  2. **Budgeted** — individual re-fetches (`GET /api/v1/statuses/:id`) of the
  *     *stalest* stored sharers, at most `budget.remaining` per tick. Visible
  *     tiles get first call on up to `visibleShare` of it; the rest rotates
- *     through the reserve, least-recently-observed first, so over consecutive
- *     ticks every sharer gets refreshed while no tick exceeds its request
- *     allowance. A 429 / closed rate-limit window stops the tick's re-fetches
+ *     through the reserve, stalest first, so over consecutive ticks every sharer
+ *     gets refreshed while no tick exceeds its request allowance. "Stale" is
+ *     relative to the post's age (`staleness`): the pool holds a day and a half
+ *     of stories, and counts move in a story's first hours. A 429 / closed rate-limit window stops the tick's re-fetches
  *     at once.
  *
  * Only a definite "gone" (HTTP 404/410) drops a sharer; transient failures keep
@@ -94,7 +97,7 @@ export class StatsUpdater {
     for (const item of existing) {
       const table: Record<string, SharerStats> = { ...item.sharers };
       for (const s of knownStatuses.get(item.canonicalUrl) ?? []) {
-        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
         freshIds.add(s.id);
         changed.add(item.canonicalUrl);
       }
@@ -102,7 +105,7 @@ export class StatsUpdater {
     }
 
     // Budgeted re-fetch of the stalest sharers, visible tiles first.
-    const queue = this.staleQueue(existing, sharers, freshIds, opts.visibleUrls);
+    const queue = this.staleQueue(existing, sharers, freshIds, now, opts.visibleUrls);
     const batch = pick(queue, budget.take(queue.length));
     let limited = false;
     let refetched = 0;
@@ -113,7 +116,7 @@ export class StatsUpdater {
         try {
           const s = await api.status(id);
           const table = sharers.get(item.canonicalUrl)!;
-          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now };
+          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
           changed.add(item.canonicalUrl);
           refetched++;
         } catch (err) {
@@ -159,7 +162,9 @@ export class StatsUpdater {
 
     // Re-score everything against the updated baseline + current topic tree.
     const topicScore = await topicScorer.snapshot();
+    const lists = await loadOutletLists(this.platform.storage);
     for (const n of next) {
+      applyOutletLists(n, lists);
       n.popularity = ranker.popularity(snapshot, n.outletDomain, n.engagement);
       ranker.applyScore(n, topicScore);
     }
@@ -181,12 +186,13 @@ export class StatsUpdater {
   /**
    * Every stored sharer not refreshed for free this tick, in refresh priority:
    * visible tiles (tier 0) before the reserve (tier 1); within a tier the
-   * least-recently-observed first, ties broken by item rank.
+   * stalest first, ties broken by item rank.
    */
   private staleQueue(
     items: NewsItem[],
     sharers: Map<string, Record<string, SharerStats>>,
     freshIds: Set<string>,
+    now: number,
     visibleUrls?: Set<string>,
   ): Stale[] {
     const ranked = [...items].sort(byRank);
@@ -198,14 +204,29 @@ export class StatsUpdater {
     for (const item of items) {
       const tier = visible.has(item.canonicalUrl) ? 0 : 1;
       const rank = rankOf.get(item.canonicalUrl) ?? 0;
+      const posted = Date.parse(item.sourcePostCreatedAt);
       for (const [id, stats] of Object.entries(sharers.get(item.canonicalUrl) ?? {})) {
         if (freshIds.has(id)) continue;
-        queue.push({ item, id, at: stats.at, tier, rank });
+        queue.push({ item, id, staleness: staleness(posted, stats.at, now), tier, rank });
       }
     }
-    queue.sort((a, b) => a.tier - b.tier || a.at - b.at || a.rank - b.rank);
+    queue.sort((a, b) => a.tier - b.tier || b.staleness - a.staleness || a.rank - b.rank);
     return queue;
   }
+}
+
+/**
+ * How much a post's counts have probably moved since they were read: the time
+ * since then relative to the post's age at the time. Favourites and boosts come
+ * in roughly with the logarithm of a post's age, so ten minutes matter a lot to
+ * a post read at five minutes old and nothing to yesterday's. It keeps growing
+ * for every entry, so everything has its turn; among posts of one age it is
+ * simply "least recently read first".
+ */
+export function staleness(postedAt: number, readAt: number, now: number): number {
+  const { minPostAgeMs } = getConfig().refresh.statsUpdater;
+  const ageWhenRead = Number.isFinite(postedAt) ? readAt - postedAt : 0;
+  return (now - readAt) / Math.max(ageWhenRead, minPostAgeMs, 1);
 }
 
 /**

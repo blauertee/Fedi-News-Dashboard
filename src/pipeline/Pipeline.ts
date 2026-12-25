@@ -2,18 +2,21 @@ import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachmen
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
-import type { MetadataEnricher } from "./stages/MetadataEnricher.js";
+import { EnrichError, type MetadataEnricher, type PageMetadata } from "./stages/MetadataEnricher.js";
 import type { TopicTagger } from "./stages/TopicTagger.js";
 import type { Ranker } from "./stages/Ranker.js";
-import type { OutletBaselineStore } from "./OutletBaselineStore.js";
+import type { BaselineSample, OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
-import { domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
+import type { OutletLists } from "../app/OutletListStore.js";
+import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
+import { looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { classifyStory } from "./stages/StoryClassifier.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
-import { debug } from "../util/debug.js";
+import { debug, isDebugEnabled } from "../util/debug.js";
 
 const log = createLogger("pipeline");
 
@@ -28,6 +31,8 @@ export interface PipelineStages {
   hierarchy: TopicHierarchy;
   topicScorer: TopicScorer;
   blockedOutlets: BlockedOutletStore;
+  /** The regional and satire outlets, read once per run (`loadOutletLists`). */
+  outletLists: () => Promise<OutletLists>;
 }
 
 /**
@@ -57,6 +62,14 @@ export interface RunOptions {
   sinceId?: string;
   knownUrls?: Set<string>;
   /**
+   * Statuses already counted on a wall item: status id -> that item's canonical
+   * URL. A post with a shortened link is recognised by this when it comes back
+   * (boosted, or after a restart), without opening the link again.
+   */
+  knownStatuses?: ReadonlyMap<string, string>;
+  /** Ids of link posts whose preview card won't be waited for any longer. */
+  cardsGivenUp?: ReadonlySet<string>;
+  /**
    * Statuses re-fetched outside the timeline (pending-card posts whose card has
    * since appeared). They enter after the timeline's statuses and go through
    * exactly the same path.
@@ -70,6 +83,34 @@ interface Candidate {
   hashtags: string[];
   card: PreviewCard | null;
   attachments: MediaAttachment[];
+  /** Plain text of the post it came from. */
+  postText: string;
+  /**
+   * The post had no preview card: the item rests on the post's link and text
+   * until the page confirms it. The posts are kept in case the link turns out
+   * to lead to a story already on the wall.
+   */
+  linkOnly: boolean;
+  statuses: MastodonStatus[];
+  /** Behind a link shortener — the outlet isn't known before the page is opened. */
+  shortened: boolean;
+}
+
+/** What one enrichment came to. */
+interface Enriched {
+  item: NewsItem | null;
+  /** Posts that belong to a story already on the wall (its canonical URL). */
+  known?: { url: string; statuses: MastodonStatus[] };
+}
+
+/** One run's shared state for the enrichment tasks. */
+interface RunState {
+  knownUrls: ReadonlySet<string>;
+  blocked: ReadonlySet<string>;
+  lists: OutletLists;
+  dedup: Deduplicator;
+  /** Who represents a URL in this run: the candidate, later its finished item. */
+  owners: Map<string, NewsItem>;
 }
 
 /**
@@ -89,21 +130,31 @@ export class Pipeline {
 
   async *run(opts: RunOptions = {}): AsyncGenerator<PipelineEvent> {
     const { dedup, filter } = this.stages;
-    const emitted = new Set<string>();
+    const byUrl = new Map<string, Candidate>();
     const candidates: Candidate[] = [];
     const sharersByUrl = new Map<string, Record<string, SharerStats>>();
     const now = Date.now();
     const { descriptionMaxChars: maxDesc, titleMaxChars } = getConfig().ui.tile;
+    const { shortenerHosts } = getConfig().url;
     // Outlets the user blocked never enter the pipeline — not surfaced, not
     // enriched, and never folded into the per-outlet baseline.
     const blocked = await this.stages.blockedOutlets.getBlocked();
+    const lists = await this.stages.outletLists();
     let seen = 0;
 
     for await (const status of this.statuses(opts)) {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
-      const url = dedup.add(status);
+      // A post already counted on a tile — whatever its link looks like.
+      const knownAs = opts.knownStatuses?.get(status.id);
+      if (knownAs !== undefined) {
+        yield { type: "known", url: knownAs, status };
+        continue;
+      }
+      const waiting = { cardGivenUp: opts.cardsGivenUp?.has(status.id) ?? false };
+      const link = filter.linkOf(status, waiting, now);
+      const url = dedup.add(status, link);
       if (!url) continue;
       if (blocked.has(domainOf(url))) continue;
       const sharers = sharersByUrl.get(url) ?? sharersByUrl.set(url, {}).get(url)!;
@@ -112,6 +163,7 @@ export class Pipeline {
         favourites: status.favouritesCount,
         reblogs: status.reblogsCount,
         at: now,
+        acct: status.account.acct,
       };
 
       // Already on the wall: hand the status to the StatsUpdater (the sole
@@ -121,26 +173,45 @@ export class Pipeline {
         continue;
       }
 
-      const kind = filter.classify(status);
+      const kind = filter.classify(status, waiting);
       if (!kind) {
         if (filter.awaitingCard(status)) yield { type: "pendingCard", status };
         continue;
       }
 
-      // One tile per article; later sharers still aggregate engagement in the
-      // deduplicator, but we only consider the URL once.
-      if (emitted.has(url)) continue;
-      emitted.add(url);
-
       const card = status.card;
-      const hashtags = status.hashtags;
       const attachments = status.mediaAttachments;
+      // One tile per article; later sharers still aggregate engagement in the
+      // deduplicator, but we only consider the URL once. A later post *with* a
+      // card knows more than the bare link we started from, though.
+      const existing = byUrl.get(url);
+      if (existing) {
+        existing.statuses.push(status);
+        if (card && existing.linkOnly) {
+          existing.linkOnly = false;
+          existing.card = card;
+          existing.item.title = card.title.trim() || existing.item.title;
+          existing.item.description = card.description.trim() || existing.item.description;
+          existing.item.imageUrl = card.image ?? existing.item.imageUrl;
+        }
+        continue;
+      }
+
+      const hashtags = status.hashtags;
       const video = resolveVideo({ pageUrl: url, card, attachments, outlet: domainOf(url) });
       if (video) debug.sample("video", { url, stage: "card", video });
-      // A post without a card (a native video) is named by its own text.
       const text = textFromHtml(status.content);
-      const ownTitle = !card?.title?.trim() && text ? truncate(text, titleMaxChars) : "";
-      candidates.push({
+      // A post without a card is named by its own text: a native video as a
+      // whole, a link post by the line that reads like a headline.
+      const own = link ? statusText(status.content) : null;
+      const ownTitle = own ? own.title : !card?.title?.trim() && text ? truncate(text, titleMaxChars) : "";
+      const ownDescription = own
+        ? truncate(own.teaser, maxDesc)
+        : ownTitle && ownTitle.length >= text.length
+          ? ""
+          : truncate(text, maxDesc);
+      const picture = link ? attachments.find((m) => m.type === "image") : undefined;
+      const candidate: Candidate = {
         item: {
           canonicalUrl: url,
           postUrl: status.url,
@@ -150,10 +221,8 @@ export class Pipeline {
           title: card?.title?.trim() || ownTitle || domainOf(url),
           // OG description (the card) wins; otherwise fall back to the post
           // text — unless that text already is the whole title.
-          description:
-            card?.description?.trim() ||
-            (ownTitle && ownTitle.length >= text.length ? "" : truncate(text, maxDesc)),
-          imageUrl: card?.image ?? video?.poster ?? null,
+          description: card?.description?.trim() || ownDescription,
+          imageUrl: card?.image ?? video?.poster ?? picture?.previewUrl ?? picture?.url ?? null,
           outletDomain: domainOf(url),
           // Hashtags give instant topics; page tags merge in after enrichment.
           tags: [...hashtags],
@@ -169,7 +238,13 @@ export class Pipeline {
         hashtags,
         card,
         attachments,
-      });
+        postText: text,
+        linkOnly: link !== null,
+        statuses: [status],
+        shortened: hostMatches(url, shortenerHosts),
+      };
+      byUrl.set(url, candidate);
+      candidates.push(candidate);
     }
 
     // Engagement + the full sharer set are final once every sharer is seen.
@@ -183,17 +258,16 @@ export class Pipeline {
     // log-engagement into its outlet's ring buffer (keyed by URL, first sight)
     // and z-score each against the freshly-updated baseline.
     const { ranker, baselines, hierarchy, topicScorer } = this.stages;
+    // A shortened link's outlet is unknown until its page is opened (`settleUrl`
+    // records it then); until that it is judged against the pool.
     const snapshot = await baselines.record(
-      candidates.map(({ item }) => ({
-        domain: item.outletDomain,
-        url: item.canonicalUrl,
-        value: ranker.logEngagement(item.engagement),
-      })),
+      candidates.filter((c) => !c.shortened).map(({ item }) => this.baselineSample(item)),
       { insertNew: true },
     );
     for (const { item } of candidates) {
       item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
     }
+    sampleEngagement(candidates.map((c) => c.item));
 
     // RANK part 2 — interest. Recompute the tree from accumulated co-occurrence
     // (a batch op, not per item) and snapshot the scorer, so every item is scored
@@ -207,16 +281,24 @@ export class Pipeline {
 
     yield { type: "total", count: candidates.length };
 
-    const tasks = candidates.map((c) => this.enrich(c));
+    const state: RunState = {
+      knownUrls: opts.knownUrls ?? new Set(),
+      blocked,
+      lists,
+      dedup,
+      owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
+    };
+    const tasks = candidates.map((c) => this.enrich(c, state));
     let kept = 0;
     let pruned = 0;
-    for await (const item of asSettled(tasks)) {
+    for await (const { item, known } of asSettled(tasks)) {
       if (item) {
         kept++;
         ranker.applyScore(item, topicScore);
       } else {
         pruned++;
       }
+      for (const status of known?.statuses ?? []) yield { type: "known", url: known!.url, status };
       yield { type: "settled", item };
     }
     log.info("enrichment complete", { kept, pruned });
@@ -234,75 +316,183 @@ export class Pipeline {
   }
 
   /**
-   * Reverse-fetch one item's page. Returns the finished item, or `null` if it's
-   * a link-card candidate the page doesn't confirm as an article (pruned).
-   * A fetch failure keeps the item with its card-only data + hashtag topics
-   * (we can't disprove it). Videos pass through (already confirmed cheaply).
-   * A native video (no link card) has no page of its own beyond the post on
-   * its server, so it isn't fetched at all. Neither is a playable video on a
-   * video platform (`contentFilter.videoHosts`): the card already names it, and
+   * Reverse-fetch one item's page. Yields the finished item, or null if it was
+   * pruned: the page doesn't confirm it as an article, or it proved to be a
+   * story we already have.
+   *
+   * A fetch failure keeps a *card* item with its card-only data + hashtag topics
+   * (we can't disprove it). A *link-only* item has to be presentable by itself
+   * then: a headline-like line in the post, and a URL that looks like an article
+   * (`linkOnlyPresentable`). Videos pass through (already confirmed cheaply).
+   *
+   * Two kinds of video aren't fetched at all. A native video (no link) has no
+   * page of its own beyond the post on its server. And a playable video on a
+   * video platform (`contentFilter.videoHosts`): the post already names it, and
    * the platform must not learn of it before the user presses play
    * (docs/PRIVACY.md) — its page would add nothing either (YouTube's are over
    * 1 MB, with the same generic keywords on every video).
    */
-  private async enrich({ item, hashtags, card, attachments }: Candidate): Promise<NewsItem | null> {
+  private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
+    const { item, hashtags, card, attachments, postText } = c;
     const { videoHosts } = getConfig().pipeline.contentFilter;
     const onPlatform = item.video?.kind === "iframe" && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
-      const own = { ...item, topics: await this.stages.tagger.tag(hashtags) };
+      if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
+      const topics = await this.stages.tagger.tag(hashtags);
+      const own: NewsItem = { ...item, topics };
+      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
+      run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);
-      return own;
+      return { item: own };
     }
-    let meta;
+    let meta: PageMetadata | null = null;
+    let finalUrl = item.canonicalUrl;
+    let gone = false;
     try {
-      meta = await this.stages.enricher.enrich(item.canonicalUrl);
+      const page = await this.stages.enricher.enrich(item.canonicalUrl);
+      meta = page.meta;
+      finalUrl = page.finalUrl;
     } catch (err) {
-      log.warn("enrich failed; keeping card-only item", {
-        url: item.canonicalUrl,
-        err: String(err),
-      });
-      return item;
+      if (err instanceof EnrichError) {
+        finalUrl = err.finalUrl ?? finalUrl;
+        gone = err.status === 404 || err.status === 410;
+      }
+      log.warn("enrich failed; keeping what the post says", { url: item.canonicalUrl, err: String(err) });
     }
 
-    debug.sample("meta", { url: item.canonicalUrl, ...meta });
+    if (meta) debug.sample("meta", { url: item.canonicalUrl, ...meta });
 
-    if (item.kind === "article" && meta.contentKind === null) {
-      log.info("pruned: page not confirmed as article", { url: item.canonicalUrl });
-      debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason: "not-article" });
-      return null;
+    if (meta && item.kind === "article" && meta.contentKind === null) {
+      return this.prune(item, "not-article");
+    }
+    if (c.linkOnly) {
+      if (!meta && (gone || !linkOnlyPresentable(c, finalUrl))) return this.prune(item, "unconfirmed-link");
+      if (meta && !meta.title?.trim() && !statusTitle(c)) return this.prune(item, "no-title");
+      const settled = await this.settleUrl(c, canonicalUrl(finalUrl), run);
+      if (settled) return settled;
     }
 
-    const rawTags = [...new Set([...hashtags, ...meta.tags])];
-    const topics = await this.stages.tagger.tag(rawTags);
+    const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
+    // Without the page there is nothing to learn from: hashtags alone aren't recorded.
+    const topics = meta ? await this.stages.tagger.tag(rawTags) : item.topics;
 
     // The page may know a better (or the only) playable source: its own mp4,
     // og:video, twitter:player or JSON-LD embedUrl.
-    const video =
-      resolveVideo({
-        pageUrl: item.canonicalUrl,
-        card,
-        attachments,
-        page: meta.video ?? null,
-        outlet: item.outletDomain,
-      }) ?? item.video;
-    if (meta.video || video) debug.sample("video", { url: item.canonicalUrl, stage: "page", page: meta.video, video });
+    const video = meta
+      ? (resolveVideo({
+          pageUrl: item.canonicalUrl,
+          card: c.card,
+          attachments,
+          page: meta.video ?? null,
+          outlet: item.outletDomain,
+        }) ?? item.video)
+      : item.video;
+    if (meta?.video || (meta && video)) {
+      debug.sample("video", { url: item.canonicalUrl, stage: "page", page: meta.video, video });
+    }
 
-    const kind = meta.contentKind ?? item.kind;
+    const kind = meta?.contentKind ?? item.kind;
     // A video keeps the picture its instance already serves over the host's own.
-    const image = kind === "video" ? (item.imageUrl ?? meta.imageUrl) : (meta.imageUrl ?? item.imageUrl);
+    const image = kind === "video" ? (item.imageUrl ?? meta?.imageUrl) : (meta?.imageUrl ?? item.imageUrl);
+    // `item` may have gained sharers or a card since the task started: read it last.
     const enriched: NewsItem = {
       ...item,
       kind,
-      title: meta.title?.trim() || item.title,
-      description: meta.description?.trim() || item.description,
+      title: meta?.title?.trim() || item.title,
+      description: meta?.description?.trim() || item.description,
       imageUrl: image ?? video?.poster ?? null,
       tags: rawTags,
       topics,
     };
     if (video) enriched.video = video;
+    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists);
+    run.owners.set(enriched.canonicalUrl, enriched);
     debug.sample("item", enriched);
-    return enriched;
+    return { item: enriched };
   }
+
+  /**
+   * A link-only item's page was reached at `url`. If that is another website
+   * than the link named (a shortener), the item takes the real address and
+   * outlet — or, if that story is already here, hands over its posts and goes.
+   * Null when the item stays.
+   */
+  private async settleUrl(c: Candidate, url: string, run: RunState): Promise<Enriched | null> {
+    const { item } = c;
+    if (domainOf(url) === item.outletDomain) return null;
+    if (run.blocked.has(domainOf(url))) return this.prune(item, "blocked-outlet");
+    if (run.knownUrls.has(url)) {
+      log.debug("shortened link leads to a story on the wall", { link: item.canonicalUrl, url });
+      return { item: null, known: { url, statuses: c.statuses } };
+    }
+    const owner = run.owners.get(url);
+    if (owner) {
+      Object.assign(owner.sharers, item.sharers);
+      run.dedup.merge(item.canonicalUrl, url);
+      owner.engagement = run.dedup.engagementFor(url);
+      return { item: null };
+    }
+    run.dedup.merge(item.canonicalUrl, url);
+    run.owners.delete(item.canonicalUrl);
+    run.owners.set(url, item);
+    item.canonicalUrl = url;
+    item.outletDomain = domainOf(url);
+    const { baselines, ranker } = this.stages;
+    const snapshot = await baselines.record([this.baselineSample(item)], { insertNew: true });
+    item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
+    return null;
+  }
+
+  private baselineSample(item: NewsItem): BaselineSample {
+    return {
+      domain: item.outletDomain,
+      url: item.canonicalUrl,
+      value: this.stages.ranker.logEngagement(item.engagement),
+    };
+  }
+
+  private prune(item: NewsItem, reason: string): Enriched {
+    log.info("pruned", { url: item.canonicalUrl, reason });
+    debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason });
+    return { item: null };
+  }
+}
+
+/** The headline a link post's own text gave ("" when none; the item then shows the domain). */
+function statusTitle({ item }: Candidate): string {
+  return item.title === domainOf(item.canonicalUrl) ? "" : item.title;
+}
+
+/**
+ * The minimum for showing a link post whose page couldn't be read: its text has
+ * a headline, its address looks like one article's, and we know whose site it
+ * is (an unopened short link doesn't say).
+ */
+function linkOnlyPresentable(c: Candidate, finalUrl: string): boolean {
+  return (
+    statusTitle(c) !== "" &&
+    looksLikeArticleUrl(finalUrl) &&
+    !hostMatches(finalUrl, getConfig().url.shortenerHosts)
+  );
+}
+
+/**
+ * How much engagement this run's items carry — the reading the popularity
+ * caveat in docs/SCORING.md is about: a small home server sees few of the
+ * favourites and boosts a large one sees, often mostly zeros.
+ */
+function sampleEngagement(items: NewsItem[]): void {
+  if (!isDebugEnabled() || items.length === 0) return;
+  const values = items.map((i) => i.engagement.favourites + i.engagement.reblogs).sort((a, b) => a - b);
+  const share = (n: number): number => Math.round((values.filter((v) => v <= n).length / values.length) * 100);
+  debug.sample("engagement", {
+    items: values.length,
+    zeroPercent: share(0),
+    atMostOnePercent: share(1),
+    median: values[Math.floor(values.length / 2)],
+    max: values.at(-1),
+    distinctPopularity: new Set(items.map((i) => i.popularity.toFixed(3))).size,
+  });
 }
 
 /** Yield each promise's value in completion order. Inputs must not reject. */

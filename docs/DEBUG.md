@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `video`, `refresh`, `discover`, `edition` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -81,7 +81,23 @@ The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
 delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
 `FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
-newItems, exhausted, partial}` per "Load older" click.
+pages, newItems, exhausted, partial}` per "Load older" click and one
+`{stage:"backfill", …}` of the same shape per step of filling the time span.
+
+The `section` channel shows how each story got its front-page section and flags:
+`{url, section, source, ld, breadcrumb, meta, flags}`, where `source` names what
+decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `mixed`, `outlet`,
+`regional`, `tags`). A `null` section with labels in `ld`/`breadcrumb` usually
+means a word missing from `pipeline.sectionClassifier`.
+
+The `engagement` channel carries one record per pipeline run: `{items,
+zeroPercent, atMostOnePercent, median, max, distinctPopularity}` over favourites +
+boosts of the new stories. On a small home server most are 0 or 1 — see "A caveat"
+in [SCORING.md](SCORING.md).
+
+`pruned` names its `reason`: `not-article`, `unconfirmed-link` (a post without a
+card whose page couldn't be read and whose text isn't enough), `no-title`,
+`blocked-outlet`.
 
 The `video` channel shows what the video resolver made of each item: `{url,
 stage:"card", video}` when the card or attachments already give a playable

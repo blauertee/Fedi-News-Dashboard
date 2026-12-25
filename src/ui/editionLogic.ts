@@ -1,4 +1,4 @@
-import type { NewsItem, SectionId } from "../domain/models.js";
+import type { NewsItem, SectionId, StoryFlags } from "../domain/models.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
 import { acctKey, parseAcct } from "../mastodon/acct.js";
 import { isItemExpired } from "../util/age.js";
@@ -76,13 +76,6 @@ export interface Edition {
   relaxed: readonly Relaxation[];
   /** Short hashes of every address in the pool at composition: what isn't here is new. */
   known: readonly string[];
-}
-
-/** What a story's flags may say; filled by the pipeline, read through `flagsOf`. */
-export interface StoryFlags {
-  opinion?: boolean;
-  satire?: boolean;
-  paywalled?: boolean;
 }
 
 /** Groups items into stories. Items it leaves out become stories of their own. */
@@ -495,7 +488,7 @@ function prepare(
       members,
       outlet: lead.outletDomain,
       section: firstOf(members, (m) => (ctx.sectionOf ? ctx.sectionOf(m) : m.section)),
-      flagged: isFlagged(ctx.flagsOf ? ctx.flagsOf(lead) : (lead as { flags?: StoryFlags }).flags),
+      flagged: isFlagged(ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags),
       age,
       importance: importance(members, ctx),
       interest: Math.max(...members.map((m) => m.score)) * decay(age, section.recencyTauMs),

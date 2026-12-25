@@ -4,7 +4,10 @@ import {
   BLOCKED_OUTLETS,
   FEED_KNOBS,
   FEED_SOURCE,
+  PRIMARY_SOURCES,
   PROGRESSIVE_KNOBS,
+  REGIONAL_OUTLETS,
+  SATIRE_SOURCES,
   TOPIC_TREE,
   UI_LOCALE,
   WALL_FILTER,
@@ -12,6 +15,7 @@ import {
 import { getConfig } from "../config/Config.js";
 import { AUTO_LOCALE } from "../lang/locale.js";
 import { WALL_FILTERS } from "../ui/wallLogic.js";
+import { isOutletIdList } from "./OutletListStore.js";
 import { APP_VERSION } from "./version.js";
 import { createLogger } from "../util/log.js";
 import { MAX_TIMER_MS } from "../util/timer.js";
@@ -110,6 +114,9 @@ function transferRules(): Map<string, TransferRule> {
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
     [BACKGROUND_REFRESH.key, { rev: BACKGROUND_REFRESH.rev, part: "settings", valid: isBoolean }],
     [WALL_FILTER.key, { rev: WALL_FILTER.rev, part: "settings", valid: validWallFilter }],
+    [PRIMARY_SOURCES.key, { rev: PRIMARY_SOURCES.rev, part: "settings", valid: isOutletIdList }],
+    [REGIONAL_OUTLETS.key, { rev: REGIONAL_OUTLETS.rev, part: "settings", valid: isOutletIdList }],
+    [SATIRE_SOURCES.key, { rev: SATIRE_SOURCES.rev, part: "settings", valid: isOutletIdList }],
     [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
   ]);
 }

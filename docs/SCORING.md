@@ -84,14 +84,38 @@ as it aged, purely mechanically. So the baseline is **updatable by construction*
 
 The updater refreshes within a **per-tick request budget** (`refresh.statsUpdater`):
 the visible tiles every tick (as far as `visibleShare` of the budget covers them), the
-reserve in rotation, stalest first — so every buffered sample is re-observed within a
-few ticks, and buffer and items carry engagement of roughly the same maturity. The
-residual lag (a reserve item's `x` can be a rotation period old) only makes such an item
-look slightly *less* mature than it is, and it is bounded by the rotation, not by the
-item's age — the systematic "everything drifts hot as it ages" bias of a first-sight
+reserve in rotation, stalest first. The wall holds a day and a half of stories, so a
+full rotation takes hours; "stalest" is therefore relative to a post's age
+(`staleness`: time since its counts were read ÷ its age then). Counts grow roughly with
+the logarithm of a post's age, so this spends the budget where they still move: a post
+in its first hours comes round about every hour, yesterday's a few times a day. The
+residual lag only makes a reserve item look slightly *less* mature than it is, and it is
+bounded by the rotation, not by the item's age — the systematic "everything drifts hot as it ages" bias of a first-sight
 baseline still never appears. This also self-heals the cold-insert problem: a
 two-minute-old post's near-zero `x` doesn't permanently drag the outlet's mean down,
 because a later refresh overwrites it with the matured value.
+
+### A caveat: counts depend on the home server
+
+Favourites and boosts are what the **user's own server** has heard of. Mastodon
+doesn't collect them from everywhere: a server learns of a favourite if it is on
+its own accounts or the post's author is, and of a boost if somebody there follows
+the booster. The same story can show 200 boosts on a large server and 2 on a small
+one, and on a small one most counts are 0 or 1.
+
+Popularity stays defined there, but it says less:
+
+- Baselines are built from the same server's counts, so the *scale* cancels out —
+  a story isn't punished for being read on a small server.
+- With all counts equal, `σ` is 0 and `SIGMA_MIN` takes its place: `p = 0.5`
+  everywhere, never a division by zero, and the wall falls back to recency
+  (`byRank`). One favourite among zeros is a mild lead, not a hit.
+- The *resolution* is gone: most stories tie. Anything that picks a single story
+  should therefore not lean on `popularity` alone — source, section, flags and
+  recency carry more there.
+
+`supply.test.mjs` pins these cases down; the dev-only `engagement` debug channel
+shows how flat a real feed's counts are (see [DEBUG.md](DEBUG.md)).
 
 ### Blending, not switching: the shrinkage baseline
 

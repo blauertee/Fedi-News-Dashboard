@@ -8,6 +8,9 @@ import { RequestBudget } from "./RequestBudget.js";
 import { throwIfAborted } from "../platform/sync/Deadline.js";
 import { AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("refresh-cycle");
 
 /**
  * The wall a refresh cycle works on. The dashboard view (`ui/Dashboard`)
@@ -47,8 +50,10 @@ export interface RefreshCycleResult {
   at: number;
   newItems: NewsItem[];
   updated: NewsItem[];
-  /** API requests spent from the tick's budget (timeline pages excluded). */
+  /** API requests spent from the tick's budget (timeline pages excluded, unless `backfillPages` was given). */
   requests: number;
+  /** Stories added while completing the time span (`fillPool`). */
+  backfilled: number;
 }
 
 /**
@@ -64,6 +69,9 @@ export interface RefreshCycleResult {
  * `WALL_CHANNEL` — unless the run was abandoned (`signal`), when another
  * context may hold the lock, or the account signed out. Throws on failure;
  * nothing is committed then.
+ *
+ * With that committed, whatever is still missing of the wall's time span is
+ * filled in (`fillPool`).
  */
 export async function runRefreshCycle(
   deps: RefreshCycleDeps,
@@ -73,9 +81,17 @@ export async function runRefreshCycle(
     onProgress?: (done: number, total: number) => void;
     /** API requests the two steps may spend; default: a tab's `refresh.statsUpdater.requestBudget`. */
     requestBudget?: number;
+    /**
+     * Timeline pages `fillPool` may fetch, paid for from `requestBudget` (they
+     * are set aside before the like counts are read). Default: a tab's own
+     * allowance, `refresh.poolBackfill.maxPagesPerRun`, outside the budget.
+     */
+    backfillPages?: number;
   } = {},
 ): Promise<RefreshCycleResult> {
   const { signal } = opts;
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
   const budget = new RequestBudget(opts.requestBudget ?? getConfig().refresh.statsUpdater.requestBudget);
   // Fetch new items first (this folds them into the baseline), then re-score
   // existing ones — passing the statuses the timeline already returned for
@@ -86,8 +102,13 @@ export async function runRefreshCycle(
     budget,
     // An abandoned run goes on for a while; whoever watched it has moved on.
     (done, total) => signal?.aborted || opts.onProgress?.(done, total),
+    wall.currentItems,
   );
   throwIfAborted(signal);
+  const maxPages =
+    opts.backfillPages === undefined
+      ? undefined
+      : (await deps.refresher.needsBackfill(now())) ? budget.take(opts.backfillPages) : 0;
   const visibleUrls = wall.visibleUrls?.();
   const updated = await deps.statsUpdater.update(wall.currentItems, knownStatuses, {
     budget,
@@ -98,16 +119,80 @@ export async function runRefreshCycle(
   wall.appendItems(newItems);
   // Stories age off only when fresher ones take their place.
   if (newItems.length > 0) wall.pruneExpired();
-  if (deps.stillSignedIn && !(await deps.stillSignedIn())) {
-    throw new AppError("signed out while refreshing", "signIn");
-  }
+  await assertSignedIn(deps);
   throwIfAborted(signal);
   // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
   await deps.wallCache.save(wall.currentItems);
   throwIfAborted(signal);
   await deps.refresher.commitCursor();
-  const at = (deps.now ?? Date.now)();
+  const at = now();
   await deps.wallCache.saveLastFetch(at);
   deps.channel.post({ type: "refreshed", at, newItems, updated });
-  return { at, newItems, updated, requests: budget.spent };
+  const backfilled = await fillPool(deps, wall, {
+    startedAt,
+    ...(maxPages === undefined ? {} : { maxPages }),
+    ...(signal ? { signal } : {}),
+  });
+  return { at, newItems, updated, requests: budget.spent, backfilled };
+}
+
+/**
+ * Complete the wall's time span: page backwards from where its coverage ends
+ * until it reaches back over `feed.MIN_TIME_WINDOW_MS`, in steps of
+ * `refresh.poolBackfill.pagesPerStep` pages. Each step's stories join the wall,
+ * are saved with the moved cursor and posted to the other tabs before the next
+ * begins, so nothing is lost when the run ends early — after
+ * `maxPagesPerRun` pages or `maxRunMs`, on a failure (the refresh before it
+ * stands; the next one continues here), or because it was abandoned.
+ * `opts.maxPages` lowers that page limit (the background's smaller allowance).
+ *
+ * Usually there is nothing to do: refreshes keep a covered wall covered. The
+ * caller holds `REFRESH_LOCK`. Returns how many stories were added. Throws only
+ * if the run was abandoned or the account signed out.
+ */
+export async function fillPool(
+  deps: Pick<RefreshCycleDeps, "refresher" | "wallCache" | "channel" | "stillSignedIn" | "now">,
+  wall: RefreshWall,
+  opts: { signal?: AbortSignal; startedAt?: number; maxPages?: number } = {},
+): Promise<number> {
+  const { signal } = opts;
+  const now = deps.now ?? Date.now;
+  const { pagesPerStep, maxPagesPerRun, maxRunMs } = getConfig().refresh.poolBackfill;
+  const maxPages = Math.min(maxPagesPerRun, opts.maxPages ?? maxPagesPerRun);
+  const stopAt = (opts.startedAt ?? now()) + maxRunMs;
+  let pages = 0;
+  let added = 0;
+  while (pages < maxPages && now() < stopAt && (await deps.refresher.needsBackfill(now()))) {
+    let step;
+    try {
+      step = await deps.refresher.backfill(
+        wall.currentItems,
+        wall.knownUrls(),
+        Math.min(pagesPerStep, maxPages - pages),
+        now(),
+      );
+    } catch (err) {
+      throwIfAborted(signal);
+      log.warn("filling the pool stopped; the next refresh continues", { pages, err: String(err) });
+      break;
+    }
+    throwIfAborted(signal);
+    if (step.pages === 0) break;
+    pages += step.pages;
+    added += step.newItems.length;
+    wall.appendItems(step.newItems);
+    await assertSignedIn(deps);
+    await deps.wallCache.save(wall.currentItems);
+    throwIfAborted(signal);
+    await deps.refresher.commitOlderCursor();
+    if (step.newItems.length > 0) deps.channel.post({ type: "older", items: step.newItems });
+  }
+  if (pages > 0) log.info("pool filled", { pages, added, wall: wall.currentItems.length });
+  return added;
+}
+
+async function assertSignedIn(deps: Pick<RefreshCycleDeps, "stillSignedIn">): Promise<void> {
+  if (deps.stillSignedIn && !(await deps.stillSignedIn())) {
+    throw new AppError("signed out while refreshing", "signIn");
+  }
 }

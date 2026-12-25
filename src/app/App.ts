@@ -27,7 +27,7 @@ import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
 import { RefreshScheduler, type SchedulerEvent } from "./RefreshScheduler.js";
-import { runRefreshCycle } from "./RefreshCycle.js";
+import { fillPool, runRefreshCycle, type RefreshCycleDeps } from "./RefreshCycle.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
@@ -376,6 +376,7 @@ export class App {
     this.wallReady = true;
     void this.maybeOpenDiscover(!warm);
     await this.startScheduler();
+    if (!warm) void this.completePool();
   }
 
   /**
@@ -492,11 +493,14 @@ export class App {
       this.wallReady = true;
       void this.maybeOpenDiscover(true);
       await this.startScheduler();
+      void this.completePool();
     }
   }
 
   /**
-   * First load with an empty cache: stream the full pipeline into the wall. Held
+   * First load with an empty cache: stream the most recent stories into the wall
+   * (`completePool` adds the rest of the time span afterwards — unless there were
+   * none, then it is searched here before the wall says "no news"). Held
    * under the refresh lock (waiting if needed); if another tab filled the cache
    * while we waited, paint that instead of fetching again. Not deadline-bound:
    * every request in it has its own timeout, so it always finishes. Returns
@@ -516,6 +520,7 @@ export class App {
         const at = Date.now();
         await this.wallCache.saveLastFetch(at);
         this.syncedAt = at;
+        if (dashboard.currentItems.length === 0) await fillPool(this.cycleDeps(), dashboard);
       });
       this.status?.finish(null);
       this.status?.setUpdatedAt(this.syncedAt || null);
@@ -531,6 +536,38 @@ export class App {
       this.status?.finish(error);
       this.renderColdError(error);
       return false;
+    }
+  }
+
+  /** What a refresh cycle works with in this tab. */
+  private cycleDeps(): RefreshCycleDeps {
+    return {
+      refresher: this.refresher!,
+      statsUpdater: this.statsUpdater!,
+      wallCache: this.wallCache,
+      channel: this.wallChannel,
+    };
+  }
+
+  /**
+   * After a cold load: page back over the rest of the time span while the first
+   * stories can already be read (`fillPool`). Under the refresh lock and the task
+   * deadline, like a refresh. Quiet: it adds to the reserve, and if it fails or
+   * the tab is closed the next refresh continues.
+   */
+  private async completePool(): Promise<void> {
+    const dashboard = this.dashboard;
+    if (!dashboard || !this.refresher) return;
+    try {
+      await this.platform.locks.run(REFRESH_LOCK, () =>
+        withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
+          await this.syncFromCache();
+          await fillPool(this.cycleDeps(), dashboard, { signal });
+        }),
+      );
+      await this.syncOlderState();
+    } catch (err) {
+      log.warn("completing the time span failed", err);
     }
   }
 
@@ -568,12 +605,7 @@ export class App {
     // first so our known-URL set (and thus the delta handling) is current.
     await this.syncFromCache();
     const { at, newItems, requests } = await runRefreshCycle(
-      {
-        refresher: this.refresher,
-        statsUpdater: this.statsUpdater,
-        wallCache: this.wallCache,
-        channel: this.wallChannel,
-      },
+      this.cycleDeps(),
       dashboard,
       {
         ...(signal ? { signal } : {}),
@@ -817,6 +849,7 @@ export class App {
         const at = Date.now();
         await this.wallCache.saveLastFetch(at);
         this.syncedAt = at;
+        if (dashboard.currentItems.length === 0) await fillPool(this.cycleDeps(), dashboard);
       });
       this.status?.finish(null);
       this.status?.setUpdatedAt(this.syncedAt);
@@ -830,6 +863,7 @@ export class App {
     }
     this.wallReady = true;
     await this.startScheduler();
+    void this.completePool();
   }
 
   /** Another tab rebuilt the wall: reload settings, re-seed from its result. */
