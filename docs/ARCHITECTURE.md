@@ -17,6 +17,7 @@ public/                     Static assets served as-is (the dev surface)
     tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules, wall states + footer
     notification.css        The update pill ("3 new stories ↑")
     video.css               The inline video player dialog
+    start-page.css          Shortcuts, weather, daily clip, their Settings block, the watch queue's line
     discover.css            Discover side sheet (full screen on phones)
   dist/                     tsc output (git-ignored)
 
@@ -45,15 +46,19 @@ src/                        TypeScript only — compiled to native ES modules
     PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks)
     DiscoverController.ts   Discover glue: panel <-> discovery + following; built on first open
     DiscoverFlags.ts        CACHE flags: Discover auto-opened once / reopen after "Allow following"
+    StartPageController.ts  Start-page glue: services <-> strip + Settings block; render() reads storage only
     SourceSeeder.ts         Fill the wall from newly followed accounts' recent posts (budgeted)
   platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
       HostAccess.ts         The revocable "all websites" grant: check / request / onChange
+      DataConsent.ts        Firefox's optional consent to send the weather town's rough position
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
-      Opener.ts             New tab (web) vs Chrome Custom Tab (Android)
+      Opener.ts             open / openArticle / openHere: new tab (web) vs Chrome Custom Tab (Android)
+      ReaderOpener.ts       Firefox desktop: articles in the browser's reader view, with a way out of its dead ends
+      readable.ts           Has a page anything to show in the reader? (from its HTML; pure, linear time)
     video/                  What the video player's provider iframes can do per target
       EmbedSupport.ts       Dev page / file:// (origin as Referer or none), extension
                             (tab-scoped DNR session rule for YouTube's Referer), Android (files only)
@@ -120,6 +125,20 @@ src/                        TypeScript only — compiled to native ES modules
     SourceDiscovery.ts      Providers -> merge by address -> profiles; streams outlets (async generator)
     FollowService.ts        Resolve on the user's server, follow/unfollow, then add to list; who's followed
     TtlCache.ts             CACHE-tier values / maps with TTL and negative TTL
+  startpage/                The jobs of a browser start page — see "Start page services" below
+    services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
+    shortcuts.ts            "My pages": what a shortcut is, which addresses are acceptable (pure)
+    ShortcutStore.ts        PROFILE: list / add / update / remove / move / setIcon, checked and serialized
+    SiteIcon.ts             A site's own icon, from the site, once, when a shortcut is added
+    imageData.ts            Small raster pictures as data: URLs (sniffed, size-capped)
+    text.ts                 Tidying typed / remote short texts
+    StartPagePrefs.ts       PROFILE: weather town, clip choice, reader view, helper's name, simple mode
+    SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device
+    DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
+    weather/                weather.ts (model, glance, grid; pure), WeatherProvider (interface),
+                            OpenMeteoProvider, WeatherService
+    clip/                   dailyClip.ts (model, offer; pure), DailyClipProvider (interface),
+                            PodcastClipProvider (any outlet's video podcast feed), DailyClipService
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
     Dashboard.ts            Top-level view controller
@@ -129,6 +148,11 @@ src/                        TypeScript only — compiled to native ES modules
     TileWall.ts             The grid; append-don't-insert; loading/empty states; in-place repaint
     Tile.ts                 One tile, upgrades in place; the ▶ play affordance
     VideoPlayerDialog.ts    Inline video player (modal, outside the wall): build, play, tear down
+    watchQueue.ts           "Watch all": the finite, user-started queue as a pure state machine
+    plainStatus.ts          Errors / offline / signed out in words for the reader; technical text behind it
+    StartPageStrip.ts       Minimal bar: shortcuts, weather, daily clip, "Watch all" (hidden when empty)
+    StartPageSettings.ts    Minimal Settings block for all of it
+    weatherSymbols.ts       Weather condition → built-in symbol
     WallFilterControl.ts    All / Articles / Videos switch in the header
     ProgressiveOrderer.ts   Three-ranks reconciliation
     wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule,
@@ -171,6 +195,9 @@ scripts/
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
+  startpage.test.mjs        Shortcuts, weather, daily clip, setup, export, plain messages (npm test)
+  queue-opener.test.mjs     The watch queue's rules; openers, reader fallback, readability (npm test)
+  fixtures/startpage/       Real Open-Meteo answers and tagesschau podcast feeds
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-i18n / verify-profile
@@ -178,6 +205,7 @@ scripts/
                             verify-video (player, filter, every provider; dev page + Chrome ext);
                             verify-discover.mjs: the Discover panel against a stubbed network;
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
+                            verify-start-page.mjs: shortcuts, weather, clip, reader view, queue in a real Firefox;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the seeded wall of real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
@@ -345,6 +373,57 @@ The wall stays live after the first load:
   sets; `CooccurrenceStore` and `TopicStore` are written once per pipeline run
   (plus a debounce safety net) instead of once per item, and the counts are capped
   (`cooccurrence.*`).
+
+## Start page services
+
+The extension replaces the browser's new-tab page, so it also does a start
+page's jobs. Everything lives in `startpage/` without a view; `ui/StartPageStrip`
+and `ui/StartPageSettings` are deliberately plain views over it, and
+`app/StartPageController` connects them.
+
+- **Never a request at page open.** `render()` reads storage only: shortcut icons
+  and the clip's still are data URLs, weather symbols are text. The network is
+  used in two places: `services.refresh()` inside the refresh cycle
+  (`runRefreshCycle({ startPage })`, so tab and Firefox background alike, once per
+  due time for all tabs), and explicit clicks in Settings. After a first load —
+  which used the network anyway — it runs once outside the cycle. It never
+  throws, runs even when the news failed, and does nothing while nothing is
+  switched on. Other tabs re-read storage on `refreshed` or `startPage` messages.
+- **Weather.** Off until a town is confirmed. The place search is one request per
+  click; stored and sent afterwards are the name (stored only) and coordinates
+  rounded to `startPage.weather.gridDegrees`. A report holds 72 hours and three
+  days, so `glanceOf` shows the *current* hour and day from an older report
+  without asking again. **Open-Meteo** was chosen over Bright Sky (DWD): place
+  search, daily values and probabilities from one operator in ~2 KB, not only for
+  Germany; its price is *non-commercial use only* and the attribution link
+  (CC BY 4.0) that must stand next to the data. Another provider is a class behind
+  `WeatherProvider`.
+- **Daily clip.** Opt-in; `offered()` suggests it when stories of the outlet are on
+  the wall (or an account list is passed in). `PodcastClipProvider` reads the
+  outlet's **official video podcast feed**, not tagesschau's undocumented app
+  interface (`/api2u/channels` carries the same files); any programme with such a
+  feed is a config entry (`startPage.dailyClip.clips`). The edition is an ordinary
+  `VideoInfo` file for `VideoPlayerDialog` (`clipAsNewsItem`).
+- **Watch all.** `VideoPlayerDialog.openQueue(items)` drives `watchQueue.ts`: a list
+  fixed at the start, each step announced for `ui.videoPlayer.queueGapMs` with
+  Stop. Iframes can't report their end, so there the queue waits for "Next video".
+  Queue steps don't count as opening a story (nothing is learned from them).
+- **Openers.** `Opener.openHere` (shortcuts) uses the same tab — a start page has
+  done its job then, and Back returns to it; on Android it stays a Custom Tab
+  because the page is the app. `Opener.openArticle` is `ReaderOpener` in Firefox
+  on a computer: `tabs.create({ openInReaderMode, openerTabId })`, no extra
+  permission. The reader dead-ends on pages it can't parse and an extension can't
+  look into a reader tab, so the page is read once in parallel and judged by
+  `readerVerdict`; without enough running text, on an HTTP error, or when marked
+  subscribers-only the tab moves on to the normal page — after its first load,
+  because Firefox sometimes drops an address set earlier.
+- **Plain messages.** `plainStatus(input)` turns error kind, offline, signed-out and
+  the last refresh time into a sentence for the reader and keeps
+  `technical: { text, action }` for the helper. Not placed on the page yet.
+- **Setup state.** `SetupStore.progress()` for a checklist; `signedIn`, `sources`,
+  `town`, `shortcuts` and `helperName` are marked by the controller, the rest by
+  the views that will offer them. `StartPagePrefs.simpleMode` is stored, without
+  effect so far.
 
 ## Debugging with real data
 

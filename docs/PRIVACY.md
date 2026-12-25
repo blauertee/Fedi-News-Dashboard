@@ -19,6 +19,10 @@ storage on Android), never sent anywhere:
 - the app registration your server issued to this device;
 - your learned interests (the topic tree), hidden websites, language and
   settings;
+- your start page: the web pages under "My pages" with their icons, the town for
+  the weather (its name and a rounded position, never the exact one), which daily
+  clip you chose, the name of the person who helps with the page, and which
+  setup steps are done;
 - the saved wall of stories, the stories you sent away, refresh cursors and per-website statistics used
   for ranking.
 
@@ -27,7 +31,8 @@ interests and settings are kept on the device. Uninstalling the extension
 deletes everything.
 
 If you use **Settings → Save my settings to a file**, your interests, hidden
-websites, language and settings are written to a file in your downloads — on
+websites, language and settings — "My pages", the weather town and the helper's
+name included — are written to a file in your downloads — on
 your device, where you put it; nothing is uploaded. The file never contains
 your sign-in, your server's address or the saved wall. Treat it as private: it
 shows what you like to read about.
@@ -83,7 +88,15 @@ site allows it).
 - Which pages are fetched depends on your timeline, not on your browsing: the
   extension never looks at the websites you visit.
 - Opening a story opens the site in a normal tab — an ordinary visit, under
-  your browser's normal privacy settings.
+  your browser's normal privacy settings. In Firefox on a computer, articles open
+  in the **reader view**. That is Firefox's own feature: Firefox itself loads the
+  page (with that site's cookies, like any visit) and shows its text; nothing is
+  sent to us or to anyone else. To notice pages the reader can't show, the
+  extension reads that one page itself as well when you click (without cookies, at
+  most 1 MiB). Reader view can be switched off in Settings.
+- A page you add under **"My pages"** is contacted once, when you add it, to fetch
+  its icon — from that site itself, never from an icon service. After that
+  nothing is loaded until you click it.
 
 ### 3. Video hosts — only when you press play
 
@@ -145,7 +158,36 @@ opened (by you, or once right after signing in when your page is still empty).
   those servers or from Wikimedia Commons.
 - Searching and filtering the list happens on your device.
 
-### 5. Firefox and Mozilla
+### 5. The weather service — only if you choose a town
+
+The weather is **off** until someone enters a town in Settings. Then
+**Open-Meteo** (`open-meteo.com`, run by OpenMeteo GmbH) is involved:
+
+- **Once, when you search for the town**, its name is sent to Open-Meteo's place
+  search. In Firefox the browser first asks for your permission ("location").
+- **After that**, at most every two hours and only together with a news refresh,
+  the forecast is fetched for the town's position **rounded to about 11 km**. The
+  name isn't sent again. Open-Meteo sees that rough position and your IP address
+  (so: roughly where a user lives), but nothing about you, your account or your
+  news. It is the town you typed — the extension never asks the computer where it is.
+- By its own privacy notice Open-Meteo uses no cookies or tracking and deletes its
+  server logs, which can contain coordinates, after 90 days.
+
+Choosing "Turn weather off" deletes the town and the saved forecast. You can also
+withdraw the permission in Firefox (Add-ons → Fedi News Dashboard → Permissions
+and data): nothing is sent from then on.
+
+### 6. tagesschau — only if you switch the daily clip on
+
+The page may *offer* the daily video when there are tagesschau stories on it; that
+offer contacts nobody. Once you say yes, the programme's public podcast feed at
+`www.tagesschau.de` is read at most every 30 minutes, together with a news
+refresh, plus one small still picture per edition from `images.tagesschau.de`.
+tagesschau sees your IP address and that this app reads its feed — as with any
+podcast app — and no cookies or anything about you. The video itself is loaded only
+when you press play (section 3).
+
+### 7. Firefox and Mozilla
 
 Like every Firefox add-on, Firefox itself checks with Mozilla
 (addons.mozilla.org) about add-ons it has installed — for blocklist and
@@ -193,9 +235,16 @@ information with extension developer". That wording is fixed by Firefox for
 every extension; here the information goes to your own server, and the developer
 receives nothing.
 
+**Location is declared as optional.** The weather sends a town's name once and then
+its rough position, which is Mozilla's category *location* (`locationInfo`). As
+the feature is off until someone wants it, the category is listed under
+`optional`: Firefox doesn't show it at installation, doesn't ask again when an
+existing installation updates, and asks at the moment you search for a town. If you
+say no, nothing is sent and the weather stays off.
+
 Why nothing else: the extension does not transmit your browsing activity,
-the content of websites you visit, your interactions, search terms, location,
-or messages. It *receives* posts from your server and *downloads* public
+the content of websites you visit, your interactions, search terms,
+or messages, and your location only as just described. It *receives* posts from your server and *downloads* public
 pages; what you click and what you hide is processed only on your device.
 
 Playing a video doesn't change that. Pressing play loads that video's player
@@ -206,7 +255,8 @@ adds is the fixed app address as YouTube's `Referer`, which is the same for
 everyone. Discover adds no category either: its queries name an outlet
 language, never you, and the follows it sends go to your own server with the
 token already declared. So the declaration stays at authentication information
-only. If a later version adds something that falls under another category, the
+(required) and location (optional). The daily clip adds nothing: reading a public
+feed tells tagesschau nothing about you beyond the request itself. If a later version adds something that falls under another category, the
 declaration — and Firefox's prompt on update — will say so.
 
 ## Contact

@@ -410,7 +410,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, the user-edited knobs (time span, first-paint share, re-sort and refresh intervals), the header's All / Articles / Videos choice, the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, the start page's choices (shortcuts, weather town, daily clip, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, first-paint share, re-sort and refresh intervals), the header's All / Articles / Videos choice, the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -465,9 +465,10 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 ```
 
 - **Export** copies the portable PROFILE keys (`topics:tree`, `blockedOutlets`,
-  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `wallFilter`, `uiLocale`) with the storage
+  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `wallFilter`, `uiLocale`, and the start
+  page's `shortcuts`, `weatherPlace`, `dailyClip`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
-  (`feedSource`), SECRET and CACHE are never read. The download is a Blob behind
+  (`feedSource`, `setupState`), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
 - **Import validates the whole file before touching anything:** size cap
   (`profileTransfer.maxFileBytes`), JSON, app id, envelope `format` (a newer one
@@ -881,7 +882,9 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   `prefers-reduced-motion` (instant swap). Duration: `ui.tile.flipDurationMs`.
 - **Reader (v1): open in new tab.** Clicking a tile opens the source URL in a new
   browser tab; the dashboard stays put. This is the entire reader story for the
-  static dev site — it always works and needs nothing special.
+  static dev site — it always works and needs nothing special. In Firefox on a
+  computer that tab shows an article in the browser's own **reader view** (see
+  [Start page](#start-page)).
 - **In-app reader (maybe, extension only):** a later, *experimental* enhancement
   for the plugin build could render reading inside the dashboard — either a
   DNR-unblocked `<iframe>` with a right-hand nav rail, or a self-built
@@ -891,6 +894,29 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   framebusting, lazy/obfuscated DOMs, paywalled bodies that never reach the HTML),
   so neither approach will "just work" across outlets. New-tab stays the guaranteed
   fallback regardless.
+
+### Start page
+
+The extension *is* the browser's new-tab page, so it does a start page's jobs too
+(`src/startpage/`, all optional, set up under Settings → Start page):
+
+- **My pages** — up to 8 large shortcut buttons (https only, checked strictly),
+  opened in the same tab like on any start page. Icons come from the site itself,
+  once, when a page is added.
+- **Weather** — off until a town is chosen; Open-Meteo (non-commercial use,
+  CC BY 4.0), rounded coordinates, fetched with the news at most every two hours.
+- **Daily clip** — *tagesschau in 100 Sekunden* or the 20 Uhr edition from the
+  official podcast feed, played in the page's own player; opt-in.
+- **Reader view** — in Firefox on a computer, articles open in the browser's reader
+  view (on by default), falling back to the normal page where the reader has
+  nothing to show; closing the tab returns to the page.
+- **For the person who helps** — their name for plain messages ("Bitte sagen Sie
+  Anna Bescheid"), a record of the setup steps, and a stored simple-mode flag.
+
+None of it costs a request when the page opens. How it works:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#start-page-services); what is sent
+where: [docs/PRIVACY.md](docs/PRIVACY.md); the helper's checklist:
+[docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md#c4-setting-it-up-for-someone--the-helpers-list).
 
 ### Inline video
 
@@ -922,7 +948,9 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   re-renders on every score update): the real aspect ratio (portrait phone
   videos included), full-width on phones, fullscreen; title, outlet and
   description under it, "View post", "Next video" (the next playable video in
-  wall order — never automatically), and an always-visible **"Video not
+  wall order — by itself only in a queue the user started with **"Watch all"**
+  under the Videos filter: finite, each video announced with a Stop button, and
+  waiting for a click where a provider's player can't say it has ended), and an always-visible **"Video not
   playing? Watch on …"** — a cross-origin frame can't report a refused embed or
   a player-side error. A spinner until the player loads; an error or no load in
   `ui.videoPlayer.loadTimeoutMs` turns into "can't be played here" with the way
@@ -1257,6 +1285,9 @@ playback, teardown — `--offline` skips the parts that need the network).
 `scripts/dev/verify-video.mjs` does the same in Chrome — the resolver tables through the
 real `DOMParser`, the dev page (play buttons, filter, player dialog in English and
 German at 1280px and 390px, every provider playing) and the Chrome extension build.
+`scripts/dev/verify-start-page.mjs --firefox <path>` checks the start page in a real
+Firefox: no request with shortcuts, weather and the clip in place, reader view and its
+fallbacks, setup through Settings with Firefox's consent prompt, the clip and the queue.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
 
