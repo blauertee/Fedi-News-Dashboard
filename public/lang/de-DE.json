@@ -266,9 +266,9 @@
       "night": "Morgen Nacht"
     },
     "outlook": {
-      "freezingRain": "{when} ist gefrierender Regen möglich. Dann kann es glatt sein.",
+      "freezingRain": "{when} ist gefrierender Regen möglich. Dann kann es glatt werden.",
       "thunderstorm": "{when} sind Gewitter möglich.",
-      "gusts": "{when} wird es stürmisch, mit Böen bis {speed}.",
+      "gusts": "{when} wird es stürmisch, mit Böen bis zu {speed}.",
       "rain": "{when} ist Regen wahrscheinlich.",
       "snow": "{when} ist Schnee wahrscheinlich.",
       "rainEnds": "{when} hört der Regen voraussichtlich auf.",
@@ -285,7 +285,7 @@
     "asOf": "Stand {time} Uhr",
     "asOfDay": "Stand {weekday}, {time} Uhr",
     "old": "Diese Vorhersage ist schon etwas älter. Eine neue kommt, sobald der Wetterdienst antwortet.",
-    "partial": "Mehr Einzelheiten kommen mit der nächsten Aktualisierung.",
+    "partial": "Weitere Einzelheiten kommen mit der nächsten Aktualisierung.",
     "changeTown": "Ort ändern"
   },
   "notice": {
@@ -393,7 +393,7 @@
     "feedHome": "Allen, denen ich folge",
     "feedList": "Liste: {title}",
     "languages": "Sprachen der Meldungen",
-    "languagesHint": "Gilt auch für alles, was andere weiterempfehlen.",
+    "languagesHint": "Meldungen in anderen Sprachen erscheinen dann nicht, auch wenn jemand sie weiterempfiehlt.",
     "languagesWhen": "Die Seite wird neu aufgebaut, wenn Sie die Einstellungen schließen. Frühere Ausgaben bleiben, wie sie sind.",
     "languagesAll": "Alle Sprachen",
     "languagesSome": "Nur bestimmte",
@@ -483,7 +483,7 @@
       "simpleMode": "Fertig"
     },
     "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
-    "languagesText": "In welchen Sprachen dürfen Meldungen sein? Andere zeigt die Seite dann nie, auch wenn sie jemand weiterempfiehlt.",
+    "languagesText": "In welchen Sprachen sollen Meldungen erscheinen? Meldungen in anderen Sprachen zeigt die Seite dann nicht, auch wenn jemand sie weiterempfiehlt.",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
     "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",
