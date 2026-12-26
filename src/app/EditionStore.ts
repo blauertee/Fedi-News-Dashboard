@@ -1,6 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NewsItem } from "../domain/models.js";
 import type { Daypart, Edition } from "../ui/editionLogic.js";
+import type { EditionExplanation } from "../explain/record.js";
 import { pageOf, storiesOf, titleOf, type EditionPage } from "../ui/editionPage.js";
 import { outletNames } from "../pipeline/outletName.js";
 import { EDITION_LOCK } from "./RefreshProtocol.js";
@@ -28,6 +29,10 @@ const BROKEN_REVISION = 1;
 /** true: the current edition no longer fits the settings (`outdate`). */
 const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
+/** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
+const EXPLANATIONS_KEY = "editionExplanations";
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. */
+const EXPLANATIONS_REVISION = 1;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {
@@ -99,13 +104,17 @@ export class EditionStore {
    */
   next(
     after: string | null,
-    make: () => Promise<{ edition: Edition; pool: readonly NewsItem[]; provisional: boolean } | null>,
+    make: () => Promise<{ edition: Edition; pool: readonly NewsItem[]; provisional: boolean; explanation?: EditionExplanation } | null>,
   ): Promise<CurrentEdition | null> {
     return this.exclusively(async () => {
       const [stored, outdated] = await Promise.all([this.load(), this.isOutdated()]);
       if (stored && stored.edition.id !== after && !outdated) return stored;
       const made = await make();
-      if (made) return this.put(made.edition, made.pool, made.provisional);
+      if (made) {
+        const current = await this.put(made.edition, made.pool, made.provisional);
+        if (made.explanation) await attempt("store the explanation", this.keepExplanation(made.explanation));
+        return current;
+      }
       if (outdated) await this.retire(stored);
       return null;
     });
@@ -156,6 +165,27 @@ export class EditionStore {
     if (!before || before.provisional || before.page.blocks.length === 0) return;
     const kept = [before.page, ...(await this.past()).filter((e) => e.id !== before.page.id)];
     await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
+  }
+
+  /** Keep it for as long as its edition can be looked at, and the last few of the others. */
+  private async keepExplanation(explanation: EditionExplanation): Promise<void> {
+    const kept = new Set((await this.past()).map((e) => e.id));
+    const before = (await this.explanations()).filter((e) => e.id !== explanation.id && kept.has(e.id));
+    await this.storage.set("CACHE", EXPLANATIONS_KEY, [explanation, ...before].slice(0, getConfig().explain.maxRecords), EXPLANATIONS_REVISION);
+  }
+
+  private async explanations(): Promise<EditionExplanation[]> {
+    return (await this.storage.get<EditionExplanation[]>("CACHE", EXPLANATIONS_KEY, EXPLANATIONS_REVISION)) ?? [];
+  }
+
+  /** How edition `id` came about, or null: it was made with the switch off, or too long ago. */
+  async loadExplanation(id: string): Promise<EditionExplanation | null> {
+    return (await this.explanations()).find((e) => e.id === id) ?? null;
+  }
+
+  /** The switch was turned off. Waits for an edition being made: its explanation goes, too. */
+  async clearExplanations(): Promise<void> {
+    await this.exclusively(() => this.storage.delete("CACHE", EXPLANATIONS_KEY));
   }
 
   /** The editions before the current one, newest first. */
@@ -219,6 +249,7 @@ export class EditionStore {
       await this.storage.delete("CACHE", PLACE_KEY);
       await this.storage.delete("CACHE", BROKEN_KEY);
       await this.storage.delete("CACHE", OUTDATED_KEY);
+      await this.storage.delete("CACHE", EXPLANATIONS_KEY);
     });
   }
 

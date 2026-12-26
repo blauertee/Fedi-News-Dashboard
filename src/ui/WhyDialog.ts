@@ -6,9 +6,15 @@ import { createDialog, type DialogParts } from "./dialog.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
 
-/** "Why am I seeing this?": what brought a story onto the page, in sentences, and the post it came with. */
+/**
+ * "Why am I seeing this?": what brought a story onto the page, in sentences, and the post it
+ * came with. While "Explain the ranking" is on, the numbers follow below (`ui/RankingPanel`), and
+ * the window is as large as they need; it can then also tell of a story that isn't on the page.
+ */
 export class WhyDialog {
   private readonly parts: DialogParts;
+  /** The details asked for last: those of a story left meanwhile come too late. */
+  private wanted: Promise<HTMLElement> | null = null;
 
   constructor(
     root: HTMLElement,
@@ -17,10 +23,10 @@ export class WhyDialog {
     this.parts = createDialog(root, "why-dialog", getStrings().why.title, { size: "s" });
   }
 
-  open(story: StorySnapshot, onOverview: boolean): void {
+  open(story: StorySnapshot, onOverview: boolean, details?: Promise<HTMLElement>): void {
     const list = el("ul", "why");
     list.append(...reasons(story, onOverview).map((r) => el("li", "", r)));
-    this.parts.body.replaceChildren(el("p", "why__story", story.title), list);
+    const content = [el("p", "why__story", story.title), list];
     const post = story.postUrl ? httpUrl(story.postUrl) : null;
     if (post) {
       const show = button("btn btn--text why__post", getStrings().why.showPost, () => {
@@ -30,9 +36,37 @@ export class WhyDialog {
       show.append(icon("out", true));
       const row = el("div", "dlg__actions");
       row.append(show);
-      this.parts.body.append(row);
+      content.push(row);
     }
-    showOverlay(this.parts.dialog);
+    this.show(content, details);
+  }
+
+  /** A story that has only its numbers to show: it isn't on the page. */
+  explain(title: string, details: Promise<HTMLElement>): void {
+    this.show([el("p", "why__story", title)], details);
+  }
+
+  close(): void {
+    this.parts.dialog.close();
+  }
+
+  private show(content: HTMLElement[], details: Promise<HTMLElement> | null = null): void {
+    const { dialog, body } = this.parts;
+    dialog.classList.toggle("dlg--s", !details);
+    dialog.classList.toggle("dlg--l", details !== null);
+    dialog.classList.toggle("dlg--tall", details !== null);
+    this.wanted = details;
+    body.replaceChildren(...content);
+    if (details) {
+      const wait = el("p", "hint", getStrings().ranking.loading);
+      wait.setAttribute("role", "status");
+      body.append(wait);
+      void details.catch(() => el("p", "hint", getStrings().ranking.time.failed)).then((panel) => {
+        if (this.wanted === details) wait.replaceWith(panel);
+      });
+    }
+    showOverlay(dialog);
+    body.scrollTop = 0;
   }
 }
 

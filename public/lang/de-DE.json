@@ -202,6 +202,305 @@
     "overview": "Im Überblick steht das Wichtigste. Ihre Interessen spielen dort keine Rolle.",
     "showPost": "Mastodon-Beitrag zeigen"
   },
+  "ranking": {
+    "setting": "Rangfolge erklären",
+    "settingHint": "Zeigt bei jeder Meldung, wie sie an ihren Platz kam. An der Auswahl ändert das nichts.",
+    "table": "Rangfolge dieser Ausgabe",
+    "tableHint": "Alle Meldungen, die zur Wahl standen, mit ihren Werten – auch die, die es nicht auf die Seite geschafft haben.",
+    "tableOpen": "Ansehen",
+    "control": "Rang",
+    "controlLabel": "Rangfolge erklären: {title}",
+    "loading": "Einen Moment …",
+    "notRecorded": "Diese Ausgabe wurde ohne Erklärung erstellt. Die Werte unten sind jetzt neu berechnet und können abweichen. Ab der nächsten Ausgabe werden sie aufgezeichnet.",
+    "notRecordedPast": "Zu dieser früheren Ausgabe gibt es keine Erklärung. Aufgezeichnet wird nur, solange der Schalter an ist, und nur für die letzten Ausgaben.",
+    "noEdition": "Zurzeit ist keine Ausgabe zu sehen.",
+    "gone": "Diese Meldung ist nicht mehr im Bestand. Ihre Werte lassen sich nicht mehr berechnen.",
+    "groups": {
+      "place": "Wo sie steht",
+      "attention": "Reaktionen auf Mastodon",
+      "popularity": "Beliebtheit",
+      "interests": "Ihre Interessen",
+      "score": "Persönliche Wertung",
+      "importance": "Wichtigkeit",
+      "selection": "Wie die Auswahl lief",
+      "time": "Damals und jetzt",
+      "facts": "Weitere Angaben"
+    },
+    "place": {
+      "label": "Platz",
+      "lead": "{view}: großes Bild",
+      "row": "{view}: Platz {at} von {of}",
+      "block": "{view}, „{block}“: Platz {at} von {of}",
+      "none": "Nicht auf der Seite",
+      "reason": "Grund",
+      "under": "Steht unter",
+      "readInstead": "Gelesen wurde",
+      "byImportance": "Rang nach Wichtigkeit",
+      "byScore": "Rang nach persönlicher Wertung",
+      "rank": "{rank} von {of}"
+    },
+    "placeWhy": {
+      "lead": "Das große Bild im Überblick bekommt die wichtigste Meldung, die alle Bedingungen dafür erfüllt.",
+      "leadCovered": "Mehrere Medien berichten darüber. Darum bekam sie das große Bild, obwohl eine andere Meldung knapp wichtiger war.",
+      "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die erste mit Bild.",
+      "sectionLead": "Das große Bild eines Bereichs bekommt die erste Meldung seiner Reihe, die ein Bild hat.",
+      "sectionLeadPlain": "Keine Meldung dieses Bereichs hatte ein Bild. Darum steht oben die erste.",
+      "videoLead": "Oben steht das erste Video der Reihe.",
+      "followUp": "Sie führt eine Meldung fort, die Sie gelesen haben.",
+      "topics": "Sie kam nur über einen abonnierten Hashtag. Solche Meldungen stehen immer für sich."
+    },
+    "orders": {
+      "importance": "Die Reihenfolge richtet sich hier nach der Wichtigkeit. Ihre Interessen spielen dabei keine Rolle.",
+      "personal": "Die Reihenfolge richtet sich hier nach der persönlichen Wertung, nicht nach der Wichtigkeit."
+    },
+    "measures": {
+      "importance": "Wichtigkeit",
+      "personal": "persönliche Wertung"
+    },
+    "uses": {
+      "top": "Nach ihr richten sich der Überblick und sein großes Bild.",
+      "below": "Nach ihr richten sich die Bereiche, „Zum Anschauen“ und „Weitere Meldungen“ – nicht der Überblick.",
+      "both": "Nach ihr richtet sich die ganze Seite.",
+      "neither": "Nach ihr richtet sich zurzeit nichts auf der Seite."
+    },
+    "omitted": {
+      "expired": "Zu alt",
+      "hidden": "Durch Ihre Interessen ausgeblendet",
+      "excluded": "Ausgeschlossen",
+      "dismissed": "Von Ihnen weggeschickt",
+      "blocked": "Webseite ausgeblendet",
+      "language": "Andere Sprache",
+      "tagGone": "Hashtag nicht mehr abonniert",
+      "read": "Schon gelesen",
+      "member": "Gleiches Ereignis wie eine andere Meldung",
+      "outletCap": "Schon genug von dieser Quelle",
+      "noRoom": "Kein Platz mehr",
+      "noBlock": "Zu wenige Meldungen in ihrem Bereich",
+      "tagLimit": "Schon genug über Hashtags",
+      "tagRepeat": "Ähnliches steht schon da",
+      "tagFlagged": "Über Hashtag, aber Meinung, Satire oder Abo",
+      "tagAlone": "Keine Meldungen Ihrer eigenen Quellen"
+    },
+    "attention": {
+      "stranger": "Ein Konto, dem Sie nicht folgen",
+      "counts": "Favoriten {favourites}, geteilt {boosts}",
+      "readAt": "Stand {time}",
+      "direct": "kam direkt in Ihre Timeline",
+      "boostedBy": "zu Ihnen gebracht hat sie {accounts} durch Teilen",
+      "boostIncluded": "Dass jemand die Meldung geteilt und so zu Ihnen gebracht hat, ist in der Zahl „geteilt“ schon enthalten.",
+      "arrivalUnknown": "Ob sie erst durch jemandes Teilen zu Ihnen kam, ist nicht aufgezeichnet. Das geschieht erst, seit dieser Schalter an ist.",
+      "more": {
+        "one": "Dazu {count} weiterer Beitrag",
+        "other": "Dazu {count} weitere Beiträge"
+      },
+      "total": "Zusammen",
+      "points": "Punkte",
+      "posted": "Beitrag vom",
+      "note": "Das ist, was Ihr eigener Mastodon-Server weiß. Beim Server der Quelle können es mehr sein. Antworten liest die App nicht, sie zählen nirgends."
+    },
+    "terms": {
+      "favourites": "Favoriten",
+      "boosts": "Geteilt",
+      "points": "Punkte dieser Meldung",
+      "usualForOutlet": "Üblich bei dieser Quelle",
+      "usualForAll": "Üblich bei allen Quellen",
+      "ownShare": "Gewicht der Quelle im Maßstab",
+      "comparedWith": "Maßstab für diese Meldung",
+      "againstOutlet": "Gemessen an diesem Maßstab",
+      "againstAll": "Gemessen an allen Quellen",
+      "nothingToCompare": "Mittlerer Wert",
+      "strangers": "Fester Wert",
+      "popularity": "Beliebtheit",
+      "interest": "Zuschlag für Ihre Interessen",
+      "dislike": "Abschlag für Abneigung",
+      "noDislike": "Abschlag für Abneigung",
+      "hashtagCap": "Höchstwert über Hashtags",
+      "base": "Grundwert",
+      "coverage": "Berichtende Medien",
+      "sharers": "Beiträge dazu",
+      "primary": "Leitquelle",
+      "noPrimary": "Leitquelle",
+      "age": "Alter",
+      "bestPopularity": "Beliebtheit",
+      "score": "Wertung",
+      "bestScore": "Wertung",
+      "subtotal": "Zwischensumme"
+    },
+    "how": {
+      "boosts": "{weight} × {boosts}",
+      "points": "im Logarithmus {log}, damit einzelne Ausreißer nicht alles bestimmen",
+      "usualForOutlet": "Bekannte Meldungen: {count}. Im Logarithmus {mean} ± {sd}",
+      "usualForAll": "Bekannte Meldungen: {count}. Im Logarithmus {mean} ± {sd}",
+      "ownShare": "{count} eigene Meldungen, dazu alle Quellen zusammen mit dem Gewicht von {others}. Den Rest, {rest}, bestimmen also alle",
+      "comparedWith": "die Mischung aus beiden, im Logarithmus {mean} ± {sd}",
+      "againstOutlet": "{share} × {value}. 0,5 hieße: genau wie üblich",
+      "againstAll": "{share} × {value}",
+      "nothingToCompare": "Es gibt noch keine anderen Meldungen zum Vergleich",
+      "strangers": "Fremde Konten sagen nichts über eine Quelle",
+      "popularity": "{weight} × {value}",
+      "bestPopularity": "{weight} × {value}, dem höchsten Wert unter den Artikeln zum Ereignis",
+      "interest": "der höchste Wert eines Themas, höchstens {max}",
+      "dislike": "wegen „{topic}“. Unter {limit} erscheint eine Meldung gar nicht",
+      "noDislike": "keiner",
+      "base": "hat jede Meldung",
+      "coverage": "{weight} × ln({count})",
+      "sharers": "{weight} × ln(1 + {count})",
+      "primary": "Eintrag „{entry}“",
+      "noPrimary": "nein",
+      "age": "{age} alt. Der Wert halbiert sich alle {half}",
+      "bestScore": "die beste unter den Artikeln zum Ereignis"
+    },
+    "remarks": {
+      "lessThanUsual": "Das ist weniger als üblich.",
+      "asUsual": "Das ist ganz üblich.",
+      "moreThanUsual": "Das ist mehr als üblich.",
+      "fewPosts": "Von dieser Quelle sind zu wenige Meldungen bekannt für einen eigenen Maßstab: {count}. Gemessen wird sie darum vor allem an dem, was bei allen Quellen zusammen üblich ist. Eine Quelle, bei der viel üblich ist, verliert mit null Punkten mehr.",
+      "comparisonMoved": "Gerechnet wurde mit {value}, dem Wert vom letzten Abruf. Die Vergleichswerte haben sich danach noch etwas verschoben."
+    },
+    "whatIf": {
+      "title": "Zum Vergleich, bei sonst gleichen Werten",
+      "older": "{span} älter",
+      "mostPopular": "mit der größtmöglichen Beliebtheit"
+    },
+    "notAsked": {
+      "newsroom": "Nicht geprüft wird, ob hinter der Quelle eine Redaktion steht."
+    },
+    "interests": {
+      "noTopics": "Zu dieser Meldung ist kein Thema bekannt.",
+      "allNeutral": "Zu keinem ihrer Themen ist eine Vorliebe oder Abneigung bekannt.",
+      "unknown": "Die Interessen ließen sich nicht lesen.",
+      "fromTag": "Schlagwort „{spelling}“",
+      "fromTitle": "aus der Überschrift: „{spelling}“",
+      "fromTeaser": "aus dem Vorspann: „{spelling}“",
+      "tagNote": "Schlagwörter sind die Hashtags des Beitrags und die Angaben der Artikelseite. Welches woher kam, wird nicht aufbewahrt.",
+      "liked": "Vorliebe {affinity}, Gewicht {weight}: ergibt {value}",
+      "rare": "Vorliebe {affinity}, zu selten für einen Zuschlag",
+      "disliked": "Abneigung {affinity}",
+      "dislikedVia": "Abneigung {affinity} durch „{topic}“",
+      "neutral": "Ohne Einfluss",
+      "likedHow": "Die Vorliebe zählt quadriert. Das Gewicht ist hoch für Themen, die nur manche Meldungen haben und die oft genug vorkamen."
+    },
+    "results": {
+      "points": "Punkte",
+      "popularity": "Beliebtheit",
+      "score": "Wertung",
+      "personal": "Wertung mit Alter",
+      "importance": "Wichtigkeit"
+    },
+    "checks": {
+      "title": "Bedingungen für das große Bild im Überblick",
+      "yes": "Ja",
+      "no": "Nein",
+      "unread": "Noch nicht gelesen",
+      "single": "Keine wiederkehrende Sendung, kein Podcast, kein Newsletter",
+      "plain": "Keine Meinung, keine Satire, ohne Abo lesbar",
+      "steady": "Kein Liveblog",
+      "section": "Bereich: {sections}",
+      "picture": "Hat ein Bild",
+      "fresh": "Höchstens {age} alt"
+    },
+    "selection": {
+      "lead": "Sie wurde als Erste in den Überblick gesetzt. {count} Meldungen durften groß stehen.",
+      "carried": "Sie stand schon in der vorigen Ausgabe im Überblick, ist ungelesen und noch wichtig genug.",
+      "sections": "Als Nummer {step} in den Überblick gesetzt: die beste eines Bereichs, der noch fehlte.",
+      "best": "Als Nummer {step} in den Überblick gesetzt, mit {value} nach Abzug für Quellen und Bereiche, die dort schon standen.",
+      "relaxed": "Es gab zu wenige Meldungen, darum wurde dafür eine Grenze gelockert.",
+      "barred": {
+        "plain": "Meinung, Satire und Abo-Inhalte kommen nie in den Überblick.",
+        "single": "Wiederkehrende Sendungen, Podcasts und Newsletter kommen nie in den Überblick.",
+        "outlet": "In den Überblick kam sie nicht: Dort stand schon genug von dieser Quelle.",
+        "section": "In den Überblick kam sie nicht: Dort stand schon genug aus diesem Bereich.",
+        "carried": "In den Überblick kam sie nicht: Aus der vorigen Ausgabe blieben schon genug Meldungen.",
+        "sameStory": "In den Überblick kam sie nicht: Dort stand schon etwas zum selben Ereignis.",
+        "rank": "In den Überblick kam sie nicht: Andere lagen vorn."
+      },
+      "around": "Knapp davor und dahinter. Maß: {measure}",
+      "self": "Diese Meldung",
+      "notLead": "kam für das große Bild nicht infrage, nicht erfüllt: „{reason}“",
+      "others": "Andere Artikel zum selben Ereignis",
+      "preferred": {
+        "plain": "Dieser steht für alle, weil er weder Meinung noch Satire ist und ohne Abo lesbar.",
+        "source": "Dieser steht für alle, weil er aus einer Ihrer Leitquellen kommt.",
+        "picture": "Dieser steht für alle, weil er ein Bild hat.",
+        "popularity": "Dieser steht für alle, weil er am beliebtesten ist.",
+        "newest": "Dieser steht für alle, weil er der neueste ist."
+      },
+      "loosened": "Gelockerte Grenzen dieser Ausgabe",
+      "loosenedTo": "{cap}: {actual} statt {limit}",
+      "caps": {
+        "topOutlet": "Überblick, gleiche Quelle",
+        "topSection": "Überblick, gleicher Bereich",
+        "topSections": "Überblick, verschiedene Bereiche",
+        "carried": "Überblick, aus der vorigen Ausgabe",
+        "sectionOutlet": "Bereich, gleiche Quelle",
+        "videoOutlet": "„Zum Anschauen“, gleiche Quelle",
+        "share": "Anteil einer Quelle an der Seite"
+      }
+    },
+    "time": {
+      "composed": "Erstellt",
+      "frozen": "Alle Werte wurden in diesem Moment berechnet. Solange die Ausgabe zu sehen ist, ändert sich daran nichts. Was sich mit der Zeit verschiebt, zeigt erst die nächste.",
+      "then": "Damals",
+      "now": "Jetzt",
+      "nowNote": "„Jetzt“ ist eine Probe: So stünde die Meldung in einer Ausgabe, die in diesem Moment entstünde. Es wird nichts verändert.",
+      "reactions": "Reaktionen",
+      "failed": "Das ließ sich gerade nicht berechnen."
+    },
+    "facts": {
+      "section": "Bereich",
+      "sectionNone": "keiner erkannt",
+      "sectionPage": "nach den Angaben der Artikelseite",
+      "sectionBy": {
+        "url": "erkennbar an der Adresse des Artikels",
+        "politics": "Politik; im Inland oder Ausland nach Schlagwörtern und Überschrift",
+        "mixed": "Vermischtes, nach der Überschrift zugeordnet",
+        "keywords": "nach den Schlagwörtern, entgegen der Rubrik",
+        "outlet": "für diese Quelle so festgelegt",
+        "regional": "regionale Quelle",
+        "tags": "nach Schlagwörtern und Überschrift"
+      },
+      "language": "Sprache",
+      "languageUnknown": "nicht erkannt",
+      "languageWords": "passt zu Überschrift, Vorspann und Adresse",
+      "languagePage": "nach den Angaben von Artikelseite oder Beitrag",
+      "flags": "Art",
+      "live": "Liveblog oder wiederkehrende Sendung",
+      "outlet": "Quelle",
+      "article": "Adresse",
+      "openArticle": "Artikel öffnen",
+      "openPost": "Mastodon-Beitrag zeigen"
+    },
+    "list": {
+      "count": {
+        "one": "{count} Artikel stand zur Wahl.",
+        "other": "{count} Artikel standen zur Wahl."
+      },
+      "dropped": {
+        "one": "{count} weiterer ist nicht aufgezeichnet.",
+        "other": "{count} weitere sind nicht aufgezeichnet."
+      },
+      "legend": "Den Überblick ordnet die {top}, alles darunter die {below}. Ein Klick auf eine Zeile zeigt, wie die Werte zustande kamen.",
+      "sort": "Sortieren nach",
+      "ascending": "aufsteigend",
+      "descending": "absteigend",
+      "more": {
+        "one": "{count} weiteren zeigen",
+        "other": "{count} weitere zeigen"
+      },
+      "title": "Meldung",
+      "outlet": "Quelle",
+      "age": "Alter",
+      "favourites": "Favoriten",
+      "boosts": "Geteilt",
+      "popularity": "Beliebtheit",
+      "bonus": "Zuschlag",
+      "score": "Wertung",
+      "importance": "Wichtigkeit",
+      "section": "Bereich",
+      "place": "Platz oder Grund",
+      "unknown": "–"
+    }
+  },
   "saved": {
     "title": "Gemerkt und gelesen",
     "tabSaved": "Gemerkt",

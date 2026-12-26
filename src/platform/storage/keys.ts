@@ -64,6 +64,9 @@ export const APPEARANCE = { key: "appearance", rev: 1 } as const;
 /** Languages stories may be in, a `string[]` of primary subtags; empty or absent:
  *  all of them (`app/StoryLanguageStore`). */
 export const STORY_LANGUAGES = { key: "storyLanguages", rev: 1 } as const;
+/** "Explain the ranking", a boolean (`app/ExplainSwitch`). A tool for looking into this
+ *  device's page, and it stores more while it is on: it stays here, never exported. */
+export const EXPLAIN_RANKING = { key: "explainRanking", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 3: whether the checklist is

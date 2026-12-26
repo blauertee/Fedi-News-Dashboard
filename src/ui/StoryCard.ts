@@ -30,6 +30,8 @@ export interface StoryActions {
   onMenu(): void;
   /** Simple mode: the menu without "More like this", its button without a word. */
   simple: boolean;
+  /** "Explain the ranking" is on: a button more, to how the story came to its place. */
+  explain: boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export class StoryCard {
   readonly element: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
   private readonly menuButton: HTMLButtonElement;
+  private rankButton: HTMLButtonElement | null = null;
   private stub: HTMLElement | null = null;
 
   constructor(
@@ -96,6 +99,23 @@ export class StoryCard {
     acts.append(this.saveButton, more, done);
     text.append(acts);
     if (story.members.length > 0) text.append(this.also(editionAt));
+    if (actions.explain) this.setExplain(true);
+  }
+
+  /** The button to "Why am I seeing this?" with all numbers, in the line of actions — or gone. No box changes its size. */
+  setExplain(on: boolean): void {
+    this.rankButton?.remove();
+    this.rankButton = null;
+    this.element.classList.toggle("explains", on);
+    if (!on) return;
+    const s = getStrings().ranking;
+    const rank = button("act rank-btn", "", () => this.actions.onSteer("why", this.story, this));
+    rank.append(icon("rank"), el("span", "act__word", s.control));
+    rank.setAttribute("aria-label", format(s.controlLabel, { title: this.story.title }));
+    rank.setAttribute("aria-haspopup", "dialog");
+    rank.title = s.setting;
+    this.menuButton.parentElement!.after(rank);
+    this.rankButton = rank;
   }
 
   setRead(): void {

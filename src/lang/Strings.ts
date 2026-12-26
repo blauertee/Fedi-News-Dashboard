@@ -271,6 +271,341 @@ export interface Strings {
     overview: string;
     showPost: string;
   };
+  /** ui/RankingPanel.ts, ui/RankingDialog.ts — "Explain the ranking": an optional look at the numbers, for whoever wants to know. */
+  ranking: {
+    setting: string;
+    settingHint: string;
+    table: string;
+    tableHint: string;
+    tableOpen: string;
+    control: string;
+    /** `{title}` */
+    controlLabel: string;
+    loading: string;
+    notRecorded: string;
+    notRecordedPast: string;
+    noEdition: string;
+    gone: string;
+    groups: {
+      place: string;
+      attention: string;
+      popularity: string;
+      interests: string;
+      score: string;
+      importance: string;
+      selection: string;
+      time: string;
+      facts: string;
+    };
+    place: {
+      label: string;
+      /** `{view}` */
+      lead: string;
+      /** `{view}` `{at}` `{of}` */
+      row: string;
+      /** `{view}` `{block}` `{at}` `{of}` */
+      block: string;
+      none: string;
+      reason: string;
+      under: string;
+      readInstead: string;
+      byImportance: string;
+      byScore: string;
+      /** `{rank}` `{of}` */
+      rank: string;
+    };
+    placeWhy: {
+      lead: string;
+      leadCovered: string;
+      leadNone: string;
+      sectionLead: string;
+      sectionLeadPlain: string;
+      videoLead: string;
+      followUp: string;
+      topics: string;
+    };
+    orders: {
+      importance: string;
+      personal: string;
+    };
+    measures: {
+      importance: string;
+      personal: string;
+    };
+    uses: {
+      top: string;
+      below: string;
+      both: string;
+      neither: string;
+    };
+    omitted: {
+      expired: string;
+      hidden: string;
+      excluded: string;
+      dismissed: string;
+      blocked: string;
+      language: string;
+      tagGone: string;
+      read: string;
+      member: string;
+      outletCap: string;
+      noRoom: string;
+      noBlock: string;
+      tagLimit: string;
+      tagRepeat: string;
+      tagFlagged: string;
+      tagAlone: string;
+    };
+    attention: {
+      stranger: string;
+      /** `{favourites}` `{boosts}` */
+      counts: string;
+      /** `{time}` */
+      readAt: string;
+      direct: string;
+      /** `{accounts}` */
+      boostedBy: string;
+      boostIncluded: string;
+      arrivalUnknown: string;
+      /** `{count}` */
+      more: Plural;
+      total: string;
+      points: string;
+      posted: string;
+      note: string;
+    };
+    terms: {
+      favourites: string;
+      boosts: string;
+      points: string;
+      usualForOutlet: string;
+      usualForAll: string;
+      ownShare: string;
+      comparedWith: string;
+      againstOutlet: string;
+      againstAll: string;
+      nothingToCompare: string;
+      strangers: string;
+      popularity: string;
+      interest: string;
+      dislike: string;
+      noDislike: string;
+      hashtagCap: string;
+      base: string;
+      coverage: string;
+      sharers: string;
+      primary: string;
+      noPrimary: string;
+      age: string;
+      bestPopularity: string;
+      score: string;
+      bestScore: string;
+      subtotal: string;
+    };
+    how: {
+      /** `{weight}` `{boosts}` */
+      boosts: string;
+      /** `{log}` */
+      points: string;
+      /** `{count}` `{mean}` `{sd}` */
+      usualForOutlet: string;
+      /** `{count}` `{mean}` `{sd}` */
+      usualForAll: string;
+      /** `{count}` `{others}` `{rest}` */
+      ownShare: string;
+      /** `{mean}` `{sd}` */
+      comparedWith: string;
+      /** `{share}` `{value}` */
+      againstOutlet: string;
+      /** `{share}` `{value}` */
+      againstAll: string;
+      nothingToCompare: string;
+      strangers: string;
+      /** `{weight}` `{value}` */
+      popularity: string;
+      /** `{weight}` `{value}` */
+      bestPopularity: string;
+      /** `{max}` */
+      interest: string;
+      /** `{topic}` `{limit}` */
+      dislike: string;
+      noDislike: string;
+      base: string;
+      /** `{weight}` `{count}` */
+      coverage: string;
+      /** `{weight}` `{count}` */
+      sharers: string;
+      /** `{entry}` */
+      primary: string;
+      noPrimary: string;
+      /** `{age}` `{half}` */
+      age: string;
+      bestScore: string;
+    };
+    remarks: {
+      lessThanUsual: string;
+      asUsual: string;
+      moreThanUsual: string;
+      /** `{count}` */
+      fewPosts: string;
+      /** `{value}` */
+      comparisonMoved: string;
+    };
+    whatIf: {
+      title: string;
+      /** `{span}` */
+      older: string;
+      mostPopular: string;
+    };
+    notAsked: {
+      newsroom: string;
+    };
+    interests: {
+      noTopics: string;
+      allNeutral: string;
+      unknown: string;
+      /** `{spelling}` */
+      fromTag: string;
+      /** `{spelling}` */
+      fromTitle: string;
+      /** `{spelling}` */
+      fromTeaser: string;
+      tagNote: string;
+      /** `{affinity}` `{weight}` `{value}` */
+      liked: string;
+      /** `{affinity}` */
+      rare: string;
+      /** `{affinity}` */
+      disliked: string;
+      /** `{affinity}` `{topic}` */
+      dislikedVia: string;
+      neutral: string;
+      likedHow: string;
+    };
+    results: {
+      points: string;
+      popularity: string;
+      score: string;
+      personal: string;
+      importance: string;
+    };
+    checks: {
+      title: string;
+      yes: string;
+      no: string;
+      unread: string;
+      single: string;
+      plain: string;
+      steady: string;
+      /** `{sections}` */
+      section: string;
+      picture: string;
+      /** `{age}` */
+      fresh: string;
+    };
+    selection: {
+      /** `{count}` */
+      lead: string;
+      carried: string;
+      /** `{step}` */
+      sections: string;
+      /** `{step}` `{value}` */
+      best: string;
+      relaxed: string;
+      barred: {
+        plain: string;
+        single: string;
+        outlet: string;
+        section: string;
+        carried: string;
+        sameStory: string;
+        rank: string;
+      };
+      /** `{measure}` */
+      around: string;
+      self: string;
+      /** `{reason}` */
+      notLead: string;
+      others: string;
+      preferred: {
+        plain: string;
+        source: string;
+        picture: string;
+        popularity: string;
+        newest: string;
+      };
+      loosened: string;
+      /** `{cap}` `{actual}` `{limit}` */
+      loosenedTo: string;
+      caps: {
+        topOutlet: string;
+        topSection: string;
+        topSections: string;
+        carried: string;
+        sectionOutlet: string;
+        videoOutlet: string;
+        share: string;
+      };
+    };
+    time: {
+      composed: string;
+      frozen: string;
+      then: string;
+      now: string;
+      nowNote: string;
+      reactions: string;
+      failed: string;
+    };
+    facts: {
+      section: string;
+      sectionNone: string;
+      sectionPage: string;
+      sectionBy: {
+        url: string;
+        politics: string;
+        mixed: string;
+        keywords: string;
+        outlet: string;
+        regional: string;
+        tags: string;
+      };
+      language: string;
+      languageUnknown: string;
+      languageWords: string;
+      languagePage: string;
+      flags: string;
+      live: string;
+      outlet: string;
+      article: string;
+      openArticle: string;
+      openPost: string;
+    };
+    list: {
+      /** `{count}` */
+      count: Plural;
+      /** `{count}` */
+      dropped: Plural;
+      /** `{top}` `{below}` */
+      legend: string;
+      sort: string;
+      ascending: string;
+      descending: string;
+      /** `{count}` */
+      more: Plural;
+      title: string;
+      outlet: string;
+      age: string;
+      favourites: string;
+      boosts: string;
+      popularity: string;
+      bonus: string;
+      score: string;
+      importance: string;
+      section: string;
+      place: string;
+      unknown: string;
+    };
+  };
   /** ui/SavedDialog.ts — stories kept, and stories read. */
   saved: {
     title: string;
@@ -1023,6 +1358,22 @@ export function plural(
 /** A number in the active locale's notation. */
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat(currentLocale).format(n);
+}
+
+/** A number with exactly so many decimals ("0,40"), so that a column of them lines up. `signed`: with a plus, too. */
+export function formatDecimal(n: number, digits = 2, signed = false): string {
+  return new Intl.NumberFormat(currentLocale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: signed ? "exceptZero" : "auto",
+  }).format(n);
+}
+
+/** A length of time in short ("25 Min.", "3,5 Std."). */
+export function formatSpan(ms: number): string {
+  const minutes = Math.max(0, ms) / 60_000;
+  const [value, unit, digits] = minutes < 59.5 ? [minutes, "minute", 0] : [minutes / 60, "hour", 1];
+  return new Intl.NumberFormat(currentLocale, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
 }
 
 /** A 0..1 share as a whole percentage in the active locale (`42%` / `42 %`). */

@@ -3,6 +3,7 @@ import {
   APPEARANCE,
   BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
+  EXPLAIN_RANKING,
   FEED_KNOBS,
   FEED_SOURCE,
   HASHTAG_FOLLOW,
@@ -149,7 +150,7 @@ function transferRules(): Map<string, TransferRule> {
  * is loaded (the file may come from another account, where e.g. a list id means
  * nothing).
  */
-export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key];
+export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key, EXPLAIN_RANKING.key];
 
 /** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {

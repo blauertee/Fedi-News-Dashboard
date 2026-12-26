@@ -41,7 +41,12 @@ export class StorySteering {
 
   /** Whether the next edition must do without this story. */
   excludes(story: { canonicalUrl: string; outletDomain: string }): boolean {
-    return this.dismissed.has(story.canonicalUrl) || this.blocked.has(story.outletDomain);
+    return this.exclusionOf(story) !== null;
+  }
+
+  /** …and why. */
+  exclusionOf(story: { canonicalUrl: string; outletDomain: string }): "dismissed" | "blocked" | null {
+    return this.dismissed.has(story.canonicalUrl) ? "dismissed" : this.blocked.has(story.outletDomain) ? "blocked" : null;
   }
 
   async more(story: StorySnapshot): Promise<Undo> {

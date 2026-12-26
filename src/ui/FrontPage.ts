@@ -28,7 +28,7 @@ const log = createLogger("front-page");
 
 export interface FrontPageActions
   extends Omit<MastheadActions, "onView">,
-    Omit<StoryActions, "simple" | "hasPicture" | "onNoPicture"> {
+    Omit<StoryActions, "simple" | "explain" | "hasPicture" | "onNoPicture"> {
   /** These stories' pictures can't be shown: remember it for the next time the edition is drawn. */
   onNoPictures(urls: string[]): void;
   /** "Undo" on a story sent away before the page was drawn. */
@@ -105,6 +105,7 @@ export class FrontPage {
   /** When the page was last drawn or turned to another view (`performance.now()`). */
   private turnedAt = 0;
   private simple = false;
+  private explain = false;
   private update: UpdateState = { kind: "silent" };
   private placeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -178,6 +179,17 @@ export class FrontPage {
     this.simple = simple;
     this.masthead.setSimple(simple);
     this.notices.setSimple(simple);
+  }
+
+  /** Whether every story offers how it was ranked. Nothing is drawn anew, and nothing moves. */
+  setExplain(on: boolean): void {
+    if (on === this.explain) return;
+    this.explain = on;
+    for (const cards of this.cards.values()) for (const card of cards) card.setExplain(on);
+  }
+
+  get explains(): boolean {
+    return this.explain;
   }
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
@@ -422,6 +434,7 @@ export class FrontPage {
     const card = new StoryCard(story, form, this.page!.composedAt, {
       ...this.actions,
       simple: this.simple,
+      explain: this.explain,
       hasPicture: (s) => !this.broken.has(s.url),
       onNoPicture: (s) => {
         this.broken.add(s.url);
