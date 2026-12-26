@@ -84,6 +84,7 @@
     },
     "viewingPast": "Sie sehen die Ausgabe {from}.",
     "stale": "Diese Ausgabe ist {from}. Gerade kommen keine neuen Meldungen an.",
+    "overdue": "Das ist noch die Ausgabe {from}. Neue Meldungen werden gerade geholt.",
     "toCurrent": "Zur aktuellen Ausgabe"
   },
   "view": {

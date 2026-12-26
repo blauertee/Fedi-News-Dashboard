@@ -111,7 +111,8 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
 /**
  * Answer requests from `route(request)` via the CDP Fetch domain. `route` gets
  * `{ url, method, headers }` and returns `{ status, body, headers }` to fulfil
- * the request (body: string or JSON-able), or null to let it through. Call
+ * the request (body: string or JSON-able), `{ fail: "NameNotResolved" }` (a CDP
+ * `Network.ErrorReason`) for no answer at all, or null to let it through. Call
  * before navigating. Returns the log of routed requests (`{ url, status }`).
  * An attached iframe is covered once `Fetch.enable` was sent to its session.
  */
@@ -126,6 +127,11 @@ export async function stubNetwork({ send, on }, route) {
     }
     if (!answer) {
       await send("Fetch.continueRequest", { requestId }, sid);
+      return;
+    }
+    if (answer.fail) {
+      routed.push({ url: request.url, status: 0 });
+      await send("Fetch.failRequest", { requestId, errorReason: answer.fail }, sid);
       return;
     }
     // `body64`: bytes (a picture), already encoded.

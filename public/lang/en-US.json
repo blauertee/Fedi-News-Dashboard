@@ -84,6 +84,7 @@
     },
     "viewingPast": "You are seeing the edition {from}.",
     "stale": "This edition is {from}. No new stories are arriving at the moment.",
+    "overdue": "This is still the edition {from}. New stories are being fetched.",
     "toCurrent": "Go to the current edition"
   },
   "view": {

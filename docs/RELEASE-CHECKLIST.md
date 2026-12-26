@@ -64,6 +64,12 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **Left open overnight** with the page in a tab, the computer asleep → in the morning,
       on coming back to the tab: today's date and a new edition within a few seconds, or
       yesterday's with a line that says so; never an empty page.
+- [ ] **Woken up**: with the page open in a tab, put the computer to sleep in the evening, wake it
+      after five in the morning → "Ihre Morgenausgabe wird zusammengestellt …", then this
+      morning's edition by itself, without yesterday's in between. If the Wi-Fi takes longer than
+      about ten seconds: "Das ist noch die Ausgabe von gestern Abend. Neue Meldungen werden gerade
+      geholt."; hands off, and within a few minutes the new one takes its place, once. The same
+      with a click or a turn of the wheel meanwhile → the page stays, and the button offers the news.
 - [ ] **Started without a connection** (Wi-Fi off, then start Firefox) → the last edition at
       once, with "No internet connection"; Wi-Fi on → the line goes and news can be asked for,
       without a click.

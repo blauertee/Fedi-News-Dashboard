@@ -122,6 +122,8 @@ export interface Strings {
     viewingPast: string;
     /** `{from}` — kept although it is old, because nothing newer could be fetched */
     stale: string;
+    /** `{from}` — kept for the moment, while the news for the edition that is due are being fetched */
+    overdue: string;
     toCurrent: string;
   };
   /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. */

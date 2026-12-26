@@ -1229,6 +1229,8 @@
       "daypartAwayMs": 600000,
       "staleRefreshMs": 3600000,
       "composeWaitMs": 12000,
+      "composeRetryMs": 2000,
+      "composeRetries": 5,
       "carryOverMax": 3,
       "carryOverRankFactor": 2,
       "outletShareMax": 0.25,

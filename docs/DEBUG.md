@@ -219,7 +219,9 @@ Scenarios: `stable` (five openings with refreshes in between show the identical 
 editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
-down; offline), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
+down; offline), `woken` (the page is there before the network: for a moment, for longer, used
+meanwhile, in a tab left open), `updated` (the first start after an update has discarded pool,
+edition and forecast), `languages` (a timeline in several, only some chosen), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
 sizes, German and English: no sideways scrolling, every control at least 44 px),
 `first` (first load, failing load, no news, a deleted list), `tabs`, `settings`, `queue`, `signIn`,
 `setup` (from the first sign-in to simple mode, and again from the settings), `windows`

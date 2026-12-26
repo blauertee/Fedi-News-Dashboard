@@ -430,6 +430,21 @@ async function coldLoad(w) {
   check("rate-limited failure backs off until the server's reset", Math.abs(sched2["retryAfter"] - retryAt) < 50);
   sched2.stop();
 
+  // A page that opens asks before the loop is on. If that failed, the loop doesn't begin with the same at once.
+  let attempts = 0;
+  const fail = async () => {
+    attempts++;
+    throw new Errors.NetworkError("no connection", "network");
+  };
+  const early = new RefreshScheduler({ locks, lastRefreshAt: async () => null, visibility });
+  await early.refreshNow(fail);
+  await early.start(10 * 60_000, fail);
+  check("a failure before the loop starts holds for its first check, too", attempts === 1 && early["retryAfter"] > Date.now(), attempts);
+  early.resetBackoff();
+  await early.check();
+  check("…until the connection is back", attempts === 2);
+  early.stop();
+
   // Manual refresh: adopts a refresh another tab finished while we waited.
   let release;
   const held = locks.run("fedi-news:refresh", () => new Promise((r) => (release = r)));

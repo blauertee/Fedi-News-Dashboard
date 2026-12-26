@@ -45,6 +45,7 @@ src/                        TypeScript only — compiled to native ES modules
     ProfileTransfer.ts      profile.json: export the portable PROFILE keys, strictly validate + apply a file
     version.ts              APP_VERSION (= package.json; written into profile files)
     DismissedStore.ts       Dismissed story URLs (CACHE, bounded): stay away in every tab
+    patiently.ts            Ask again while there is no connection at all, for a page that waits (pure)
     FeedRefresher.ts        DOM-free: runs the pipeline on the recent window / a since_id delta / pages further back
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores known stories
     WallCacheStore.ts       Persists the news pool, last-refresh time + delta and older cursors to CACHE
@@ -656,7 +657,7 @@ over leaves its room; every state of a card has its room reserved; and what chan
 the stories all the same scrolls the page along (`FrontPage.steadily`). Coming back after a
 break brings a new edition — but once there was any input, the page stays and the control
 offers it instead. `verify-front-page.mjs` compares the boxes of all stories before and
-after each of these.
+after each of these. One exception, below: the edition that couldn't be fetched in time.
 
 What the user has just said holds for the next edition: `EditionDesk` reads hidden
 outlets anew (another tab may have hidden one) and has the pool scored by today's
@@ -670,6 +671,23 @@ by a complete one the next time nobody is looking, unless somebody has begun to 
 (`isBegun`): then only after a break. For a **due** edition with an old
 pool the page waits for `onFetched` (the new stories are there; like counts and older
 pages go on behind it), or after `composeWaitMs` takes what has arrived.
+
+**Without a network in the morning.** A computer that wakes up shows the page before it
+has a connection, and `navigator.onLine` already says it has one: the first request gets no
+answer at all. While the page waits, such a request is repeated (`app/patiently`: every
+`composeRetryMs`, at most `composeRetries` times, within the same `composeWaitMs`); an
+*answer* — signed out, too many requests, an error of the server, a timeout — is not. If nothing
+came by then, the last edition goes back up, saying that it is still that one and that news
+are being fetched, and the scheduler goes on trying every `retryMs`. When it succeeds the
+edition that was due **comes by itself, once, provided there was no input** since the old one was
+put up (`FrontPageController.overdue`): nobody has begun to read. After any input the page
+stays, and the button offers the news as always. What the pool held before is no reason to make
+one, only a refresh that succeeded since.
+
+**After an update** that has discarded pool, edition and forecast (Rule 4: nothing old is
+read), the page waits for its first edition like at the very first start, whenever the last
+refresh was; the forecast is fetched beside the news and stands in the top line as soon as it is
+there, usually before them.
 
 **Composition** (`compose`). Expired, hidden, excluded and read stories never
 enter. Each story is claimed once, in this order:
