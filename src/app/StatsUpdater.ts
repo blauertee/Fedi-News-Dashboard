@@ -188,7 +188,7 @@ export class StatsUpdater {
    * place; no request, nothing stored.
    */
   async rescore(items: readonly NewsItem[]): Promise<void> {
-    const topicScore = await this.topicScorer().snapshot();
+    const topicScore = await this.topicScorer().snapshot(new Set(items.flatMap((i) => i.topics)));
     const ranker = new Ranker(getConfig().ranking);
     for (const item of items) ranker.applyScore(item, topicScore);
   }

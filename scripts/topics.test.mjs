@@ -335,6 +335,26 @@ const week = await read(stories);
   check("… also on a story kept from before, under the old id", score(["fussball"]).gate === 0);
   check("… and nothing else", score(["Köln"]).gate === 1 && score(["doppelhaushalt"]).gate === 1);
   await topics.setInterest("sports", 0);
+
+  // An edition made while a tab opens reads the dictionary only if that can change a score.
+  let read = 0;
+  const counting = { current: () => hierarchy.current(), linker: () => (read++, hierarchy.linker()) };
+  const known = ["Fußball", "FC Bayern München", "Köln"];
+  const all = [...known, "Bobsport", "fussball", "doppelhaushalt", "never heard of"];
+  const compare = async (what, interests, asked, reads) => {
+    for (const [id, a] of interests) await topics.setInterest(id, a);
+    read = 0;
+    const quick = await new TopicScorer(counting, counts).snapshot(asked);
+    const opened = read;
+    const full = await new TopicScorer(hierarchy, counts).snapshot();
+    const same = [...asked.map((t) => [t]), asked].every((t) => JSON.stringify(quick(t)) === JSON.stringify(full(t)));
+    check(`scoring for an edition: ${what}`, same && opened === reads, { same, opened });
+    for (const [id] of interests) await topics.setInterest(id, 0);
+  };
+  await compare("no interests, no dictionary", [], all, 0);
+  await compare("something liked, all topics known: none either", [["Fußball", 0.8]], known, 0);
+  await compare("something liked, and a topic under an old name", [["Fußball", 0.8]], all, 1);
+  await compare("something turned down: what belongs to it", [["sports", -1]], known, 1);
 }
 
 // ---- "these are not the same" -------------------------------------------------------------

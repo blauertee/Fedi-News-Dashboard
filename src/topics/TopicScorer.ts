@@ -53,12 +53,16 @@ export class TopicScorer {
    * Load the tree + idf basis once and return a synchronous scorer. The Ranker
    * scores many items per run, so it reads the storage-backed state a single
    * time rather than per item.
+   *
+   * `only`: the scorer is asked about these topics and no others. Then the topic
+   * dictionary is read only if it can change a score, which it mostly can't — an edition
+   * made while a new tab opens should not wait for it.
    */
-  async snapshot(): Promise<TopicScoreFn> {
+  async snapshot(only?: Iterable<TopicId>): Promise<TopicScoreFn> {
     const tree = await this.hierarchy.current();
     const { n, df: counted } = await this.cooccurrence.snapshot();
     const df = { ...counted }; // the counts go on during a run, its scores don't
-    const linker = await this.hierarchy.linker?.();
+    const linker = only && !needsDictionary(only, tree, df) ? undefined : await this.hierarchy.linker?.();
     // A story kept from before a topic was understood still names it the old way.
     const current = (id: TopicId): TopicId => (tree[id] || df[id] || !linker ? id : linker.relink(id));
     const total = Math.max(n, 1);
@@ -81,6 +85,19 @@ export class TopicScorer {
   async score(topics: TopicId[]): Promise<InterestResponse> {
     return (await this.snapshot())(topics);
   }
+}
+
+/**
+ * Whether the dictionary can make a difference to the scores of these topics: it says what
+ * belongs under a topic that was turned down, and what a topic nobody counts under that
+ * name is called now — which matters once there is any interest at all.
+ */
+function needsDictionary(topics: Iterable<TopicId>, tree: TopicTree, df: Record<TopicId, number>): boolean {
+  const interests = Object.values(tree).map((n) => n.interest);
+  if (interests.some((a) => a < 0)) return true;
+  if (interests.every((a) => a === 0)) return false;
+  for (const id of topics) if (!tree[id] && !df[id]) return true;
+  return false;
 }
 
 interface ResponseKnobs {
