@@ -50,8 +50,10 @@ export interface FrontPageDeps {
   instance: string;
   /** Last successful refresh by any tab or the background. */
   lastRefreshAt(): Promise<number | null>;
+  /** Whether there is a saved pool: an update that changed its shape has discarded it. */
+  hasPool(): Promise<boolean>;
   /**
-   * Fetch news now, through the shared lock; true unless it failed. The first time
+   * Fetch news now, through the shared lock; null unless it failed. The first time
    * ever it loads the whole feed. `onFetched`: the new stories are in the pool,
    * though the refresh isn't done yet.
    */
@@ -353,7 +355,10 @@ export class FrontPageController {
     try {
       const { current } = this;
       const edition = current?.edition ?? null;
-      const [lastSeenAt, lastRefreshAt] = await Promise.all([this.editions.loadLastSeen(), this.deps.lastRefreshAt()]);
+      const lastSeenAt = await this.editions.loadLastSeen();
+      if (!current) await this.deps.loadPool();
+      // What a refresh brought is worth nothing once it was discarded: then there was none.
+      const lastRefreshAt = current || (await this.deps.hasPool()) ? await this.deps.lastRefreshAt() : null;
       this.refreshedAt = lastRefreshAt;
       if (current && (await this.editions.isOutdated())) return this.isUsed(since) ? undefined : await this.compose(opening ? "replace" : "push");
       const state = { now: Date.now(), edition, lastSeenAt, lastRefreshAt, online: navigator.onLine !== false };

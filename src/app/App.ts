@@ -301,6 +301,7 @@ export class App {
       blockedOutlets: this.blockedOutlets,
       instance,
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
+      hasPool: () => this.hasSavedPool(),
       refresh: (onFetched) => this.fetchNews(onFetched),
       rescore: () => this.session!.statsUpdater.rescore(pool.currentItems),
       takeArrived: () => this.takeArrived(),
@@ -655,10 +656,13 @@ export class App {
     this.loadError = null;
     this.retryOnShow = false;
     if (this.retryTimer) clearTimeout(this.retryTimer);
+    let startPage: Promise<void> | null = null;
     try {
       // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
       await this.platform.locks.run(REFRESH_LOCK, async () => {
         if (await this.hasSavedPool()) return this.syncFromCache(); // another tab loaded it while we waited
+        // Beside the news and shown as soon as it is there: after an update there may be no weather either.
+        startPage = services.refresh().then(() => front.renderWeather());
         for await (const event of refresher.stream({ delta: false })) {
           if (event.type === "settled" && event.item) pool.appendItems([event.item]);
         }
@@ -684,7 +688,7 @@ export class App {
     this.poolReady = true;
     front.setError(null);
     this.olderExhausted = await refresher.olderExhausted();
-    void services.refresh().then(() => front.renderWeather());
+    if (!startPage) void front.renderWeather(); // the other tab has fetched it
     // The first few hours make a thin edition: give the rest of the span a moment.
     const { composeWaitMs } = getConfig().ui.edition;
     await Promise.race([this.completePool(), new Promise((r) => setTimeout(r, composeWaitMs))]);
