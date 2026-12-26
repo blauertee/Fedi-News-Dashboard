@@ -117,6 +117,12 @@ const cfg = getConfig().pipeline.sources;
 // ---- what a page and a card say -----------------------------------------------------------------
 
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+// It is always six in the evening: what was posted within the last 22 hours is then of two days.
+{
+  const real = Date.now.bind(Date);
+  const shift = new Date(real()).setHours(18, 0, 0, 0) - real();
+  Date.now = () => real() + shift;
+}
 const DATE = new Date(Date.now() - 2 * HOUR).toISOString();
 const OG = '<meta property="og:type" content="article">';
 const DATED = `<meta property="article:published_time" content="${DATE}">`;
