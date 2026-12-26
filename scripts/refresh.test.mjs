@@ -811,7 +811,7 @@ function fakeLockManager() {
   const batched = new CooccurrenceStore(fb);
   await Promise.all(fixture.map((t) => batched.observe(t)));
   const beforeFlush = await batched.snapshot();
-  const storedBefore = await fb.get("CACHE", "cooccurrence", 2);
+  const storedBefore = await fb.get("CACHE", "cooccurrence", 3);
   await batched.flush();
   const afterFlush = await new CooccurrenceStore(fb).snapshot();
 
@@ -843,7 +843,8 @@ function fakeLockManager() {
   const memory = memBackend();
   let reads = 0;
   const fe = new StorageFacade({ ...memory, get: (t, k) => (k === "cooccurrence" && reads++, memory.get(t, k)) });
-  await fe.set("CACHE", "cooccurrence", await fb.get("CACHE", "cooccurrence", 2), 2);
+  await fe.set("CACHE", "cooccurrence", await fb.get("CACHE", "cooccurrence", 3), 3);
+  await fe.set("CACHE", "cooccurrencePairs", await fb.get("CACHE", "cooccurrencePairs", 1), 1);
   const run = new CooccurrenceStore(fe, Date.now, { forOneRun: true });
   const before = { ...(await run.snapshot()).df };
   for (const t of fixture.slice(0, 150)) await run.observe(t);

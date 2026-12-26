@@ -20,7 +20,7 @@
  * (scripts/fixtures/topics). Everything is answered here, nothing leaves the
  * machine. Exits non-zero if the longest task of a warm open or of a refresh is over
  * `--limit` ms (default 200). `--only refresh` leaves out the rest, `--profile
- * out.cpuprofile` records the last refresh. Run it alone, or it measures the other
+ * out.cpuprofile` keeps the recording of the worst refresh. Run it alone, or it measures the other
  * programs.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -126,6 +126,8 @@ await stubNetwork(browser, answer);
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `${clockScript(NOW)};(() => {
   window.__tasks = [];
   new PerformanceObserver((l) => window.__tasks.push(...l.getEntries().map((e) => ({ at: e.startTime, ms: e.duration })))).observe({ type: "longtask", buffered: true });
+  window.__changed = 0;
+  new MutationObserver(() => { window.__changed = performance.now(); }).observe(document, { subtree: true, attributeFilter: ["data-state"] });
   // Painted: the frame after the one in which the first story appears.
   new MutationObserver((_, o) => { if (!document.querySelector(".story")) return; o.disconnect(); requestAnimationFrame(() => setTimeout(() => { window.__painted = performance.now(); })); }).observe(document, { subtree: true, childList: true });
 })()` });
@@ -138,8 +140,8 @@ const open = async () => {
   await send("Page.navigate", { url: dash });
   await until("window.__painted > 0");
 };
-/** Nothing long has run for a second. */
-const settled = () => until("(() => { const last = window.__tasks.at(-1); return !last || performance.now() - last.at - last.ms > 1000; })()");
+/** Nothing long has run for a second, and the bar has said what it has to say (work done in slices is no long task). */
+const settled = () => until("(() => { const last = window.__tasks.at(-1); return performance.now() - Math.max(window.__painted + 1000, window.__changed + 1000, last ? last.at + last.ms : 0) > 1000; })()");
 const stats = (values) => {
   const v = [...values].sort((a, b) => a - b);
   return { median: Math.round(v[Math.floor(v.length / 2)]), worst: Math.round(v.at(-1)) };
@@ -241,7 +243,7 @@ try {
     await settled();
     timeline = Array.from({ length: 40 }, (_, k) => post(nextId + k, 1 + k / 2));
     nextId += 40;
-    if (profile && i === runs - 1) {
+    if (profile) {
       await send("Profiler.enable");
       await send("Profiler.setSamplingInterval", { interval: 500 });
       await send("Profiler.start");
@@ -250,9 +252,10 @@ try {
     await until("document.querySelector('.update')?.dataset.state === 'checking'");
     await until("document.querySelector('.update')?.dataset.state !== 'checking'", 120_000);
     await settled();
-    if (profile && i === runs - 1) writeFileSync(profile, JSON.stringify((await send("Profiler.stop")).result.profile));
+    const recorded = profile && (await send("Profiler.stop")).result.profile;
     const tasks = await ev("window.__tasks");
     refresh.push(Math.max(0, ...tasks.map((t) => t.ms)));
+    if (recorded && refresh.at(-1) === Math.max(...refresh)) writeFileSync(profile, JSON.stringify(recorded));
     total.push(tasks.reduce((sum, t) => sum + t.ms - 50, 0));
     took.push(Math.max(0, ...tasks.map((t) => t.at + t.ms)) - from);
   }

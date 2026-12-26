@@ -10,8 +10,12 @@ export type { CoData } from "./tagStatistics.js";
 const log = createLogger("cooccurrence");
 
 const KEY = "cooccurrence";
-/** Bump when the CoData shape changes (see AGENTS.md). Rev 2: counts per outlet, spellings, the fading day. */
-const REVISION = 2;
+/** Bump when the CoData shape changes (see AGENTS.md). Rev 2: counts per outlet, spellings, the fading day.
+ *  Rev 3: without the pairs. */
+const REVISION = 3;
+/** The pairs (`CoData.co`), more than half of it all: two records are read in two shorter steps. */
+const PAIRS_KEY = "cooccurrencePairs";
+const PAIRS_REVISION = 1;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -165,8 +169,11 @@ export class CooccurrenceStore {
   /** The stored counts, faded to today. */
   private async load(): Promise<CoData> {
     if (this.kept?.data) return this.kept.data;
-    const data = (await this.storage.get<CoData>("CACHE", KEY, REVISION)) ?? emptyData();
+    const counts = await this.storage.get<Omit<CoData, "co">>("CACHE", KEY, REVISION);
     await breath();
+    const co = counts && (await this.storage.get<CoData["co"]>("CACHE", PAIRS_KEY, PAIRS_REVISION));
+    await breath();
+    const data: CoData = counts ? { ...counts, co: co ?? {} } : emptyData();
     fade(data, Math.floor(this.now() / DAY_MS), getConfig().topics.statistics);
     if (this.kept) this.kept.data = data;
     return data;
@@ -174,7 +181,9 @@ export class CooccurrenceStore {
 
   private async save(data: CoData): Promise<void> {
     if (this.kept) this.kept.data = data;
-    await this.storage.set("CACHE", KEY, data, REVISION);
+    const { co, ...counts } = data;
+    await this.storage.set("CACHE", PAIRS_KEY, co, PAIRS_REVISION);
+    await this.storage.set("CACHE", KEY, counts, REVISION);
   }
 
   private serialize<T>(fn: () => Promise<T>): Promise<T> {
