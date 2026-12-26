@@ -22,8 +22,9 @@
  *   warmPage    with a seeded session + news pool (refresh not due), a new tab
  *               composes an edition, further tabs paint the same one from storage
  *               and make no network request (the seeded stories have no pictures;
- *               those are the browser's to cache) — with following hashtags switched on,
- *               two followed, weeks of reading noted and the daily look at them due
+ *               those are the browser's to cache) — with everything on that asks somebody
+ *               at other times: following hashtags (two followed, weeks of reading noted, the
+ *               daily look at them due), a town for the weather, and only German stories wanted
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmPage
  *   hostAccess  withdrawing "access your data for all websites" shows a message
@@ -150,12 +151,20 @@ const openNewTab = async () => {
 
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
 const seed = async ({ count, due, wall = null, keepEdition = false }) => {
-  const items = wall ? [...wall] : pool(count).map((i) => ({ ...i, imageUrl: null }));
+  // Every third made-up story is in another language than wanted.
+  const items = wall ? wall.map((i) => ({ ...i, lang: "de" })) : pool(count).map((i, n) => ({ ...i, imageUrl: null, lang: n % 3 === 2 ? "en" : "de" }));
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" }, tokenScopes: { rev: 1, value: ["read", "write:follows"] } };
   const now = Date.now();
   const stored = (entries) => Object.fromEntries(Object.entries(entries).map(([k, [value, rev]]) => [k, { rev, value }]));
-  const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow] });
+  const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow], storyLanguages: [["de"], 1], weatherPlace: [{ name: "Münster", region: "", lat: 52, lon: 7.6 }, 1] });
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const forecast = {
+    timeZone: null,
+    hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * HOUR, temperature: 7, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0.1, gusts: 20 })),
+    days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 24 * HOUR, min: 3, max: 9, condition: "cloudy", precipitation: 0.1, night: null })),
+  };
   const cache = {
+    ...stored({ weather: [{ subject: "52,7.6", value: forecast, fetchedAt: now, triedAt: now, failed: false }, REV.weather] }),
     ...stored(weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now })),
     ...(keepEdition ? {} : { wallItems: { rev: REV.wallItems, value: items }, edition: null }),
     lastFetchAt: { rev: 1, value: Date.now() - (due ? 11 * MINUTE : 0) },
@@ -431,6 +440,8 @@ try {
   check("a new tab paints the stored edition", painted > 0, `${painted} stories in ≤${paintMs} ms`);
   await sleep(2500); // give any stray request time to show up
   check("…the same stories in the same order", composed !== "" && (await titles()) === composed);
+  const glance = (await page("return document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).replace(/\u00a0/g, " ");
+  check("…with the weather, and only in the language that was chosen", glance.startsWith("Münster 7°") && !(await page("return [...document.querySelectorAll('.story')].map((s) => s.dataset.url).join(' ')")).split(" ").some((u) => pool(60).findIndex((i) => i.canonicalUrl === u) % 3 === 2), glance);
   const warmReqs = requests.filter((r) => r.at >= t0 && /^https?:/.test(r.url));
   check("…and no network request at all (refresh not due)", warmReqs.length === 0, warmReqs.map((r) => r.url).join(", "));
   await shot("page");
