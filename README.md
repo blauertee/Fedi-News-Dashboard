@@ -941,7 +941,8 @@ The extension *is* the browser's new-tab page, so it does a start page's jobs to
 (`src/startpage/`, all optional, set up in Settings):
 
 - **Weather** — off until a town is chosen; Open-Meteo (non-commercial use,
-  CC BY 4.0), rounded coordinates, fetched with the news at most every two hours.
+  CC BY 4.0), rounded coordinates, fetched with the news at most every two hours. A click
+  on it shows the coming hours and days on the page itself, from what was fetched last.
 - **Reader view** — in Firefox on a computer, articles open in the browser's reader
   view (on by default), falling back to the normal page where the reader has
   nothing to show; closing the tab returns to the page.
@@ -1305,6 +1306,8 @@ German at 1280px and 390px, every provider playing) and the Chrome extension bui
 `scripts/dev/verify-start-page.mjs --firefox <path>` checks the start page in a real
 Firefox: no request with the weather in place, reader view and its fallbacks, setup
 through Settings with Firefox's consent prompt, and the queue.
+`scripts/dev/verify-weather.mjs` checks the weather view on the dev page: opening and closing,
+no request, every window, text size and theme.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
 `scripts/dev/front-page-perf.mjs` measures the extension page with a throttled CPU, and

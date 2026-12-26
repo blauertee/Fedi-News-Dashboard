@@ -337,7 +337,8 @@ node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox
 
 - `verify-start-page.mjs` — the start page's services in the same kind of headless
   Firefox (in German): with a town and its forecast cached, a new tab
-  shows the weather with **zero** requests; articles from a local test site open in
+  shows the weather with **zero** requests, and so does the view behind it (looks and
+  content: `verify-weather.mjs`, on the dev page in Chrome); articles from a local test site open in
   the reader view next to the page, closing returns to it, and pages the reader
   can't show end up on the normal page; and, over the network, setup through the
   Settings dialog (Firefox's location consent before anything is sent, rounded

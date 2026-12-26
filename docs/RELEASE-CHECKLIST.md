@@ -70,7 +70,7 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **A video** of each kind there is (a broadcaster's file, YouTube, ARD Mediathek) → plays
       with sound in the page; *Close*, Esc and Back end it.
 - [ ] **Reader view** → an article opens as plain text; closing the tab leads back.
-- [ ] **Weather** → Firefox asks for the location once; the town's temperature at the top.
+- [ ] **Weather** → Firefox asks for the location once; the town's temperature at the top. Click it: now, the next parts of the day, seven days; "Schließen" leads back.
 - [ ] **Simple mode** → only *Saved* and *Settings* at the top; *For the helper* leads to
       everything else.
 - [ ] **A backup** (Settings → *Back up and sign out*) → a file in the downloads; loaded on

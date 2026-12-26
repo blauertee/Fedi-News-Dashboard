@@ -214,6 +214,16 @@ The weather is **off** until someone enters a town in the setup or in Settings. 
   name isn't sent again. Open-Meteo sees that rough position and your IP address
   (so: roughly where a user lives), but nothing about you, your account or your
   news. It is the town you typed — the extension never asks the computer where it is.
+  The request is the same every time: the coming eight days for that position, by
+  hour (temperature, what it feels like, chance of rain, clouds and rain, gusts,
+  daylight) and by day (highest and lowest temperature, chance of rain, clouds and rain).
+- **Clicking the weather contacts nobody.** The view it opens is part of the
+  extension and shows the forecast fetched last. Open-Meteo doesn't learn that, or
+  how often, you look at it. Only the credit "Weather data: Open-Meteo" is a link: it
+  opens that website in a tab, without your town in the address.
+- Official severe-weather warnings are **not** part of it: the service has none, and
+  the extension asks no other. What the view says about storm, frost or freezing
+  rain is read from the forecast.
 - By its own privacy notice Open-Meteo uses no cookies or tracking and deletes its
   server logs, which can contain coordinates, after 90 days.
 
