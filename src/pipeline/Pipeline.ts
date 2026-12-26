@@ -15,7 +15,7 @@ import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
@@ -230,11 +230,13 @@ export class Pipeline {
       const own = !card ? statusText(status.content) : null;
       const whole = !card?.title?.trim() && !link && text ? truncate(text, titleMaxChars) : "";
       const ownTitle = own?.title || whole;
-      const ownDescription = own?.title || link
-        ? truncate(own?.teaser ?? "", maxDesc)
-        : ownTitle && ownTitle.length >= text.length
-          ? ""
-          : truncate(text, maxDesc);
+      const ownDescription = card
+        ? truncate(statusTeaser(status), maxDesc)
+        : own?.title || link
+          ? truncate(own?.teaser ?? "", maxDesc)
+          : ownTitle && ownTitle.length >= text.length
+            ? ""
+            : truncate(text, maxDesc);
       // A post without any link (a native video) is its account's own story.
       const outletName = outletNameFrom(card?.providerName ?? (link ? "" : status.account.displayName));
       const picture = link ? attachments.find((m) => m.type === "image") : undefined;
@@ -377,7 +379,8 @@ export class Pipeline {
     const plays = item.video && [item.video, ...(item.video.fallbacks ?? [])].some((v) => v.kind === "iframe");
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
-      if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
+      // Not even a clip is worth a place without a word on what it shows.
+      if (!statusTitle(c)) return this.prune(item, "no-title");
       const words = { title: item.title, description: item.description, ...spoken(languageOf(c, item)) };
       const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run);
       const own: NewsItem = { ...item, ...words, topics };
