@@ -475,12 +475,12 @@ export class FrontPageController {
   private async preview(): Promise<void> {
     this.previewTimer = null;
     this.previewDirty = false;
-    if (this.busy) {
-      this.previewDirty = true;
-      return;
-    }
+    if (this.isPreparing()) return;
     await this.deps.loadPool();
     this.refreshedAt = await this.deps.lastRefreshAt();
+    // Asked again: meanwhile the page may have begun to wait for the news of the morning, and
+    // it is empty because of that — not because it wants whatever stories there are.
+    if (this.isPreparing()) return;
     const { current } = this;
     if (!current || this.page.shown === null) {
       // Nothing on the page, so nothing can be moved: the first stories appear by themselves.
@@ -493,12 +493,18 @@ export class FrontPageController {
     // A few, not yet worth an edition: nothing to offer, but "up to date" would be untrue.
     if (!this.desk.hasArrivals(current, least)) return this.say({ kind: "idle" });
     const { newUrls } = await this.desk.preview(current);
-    if (current !== this.current) return;
+    if (this.isPreparing() || current !== this.current) return;
     if (newUrls.length >= least) {
       this.page.setNotice("stale", null); // some have arrived after all
       this.say({ kind: "new", count: newUrls.length });
     } else if (this.asked) this.say({ kind: "none" });
     else this.say({ kind: newUrls.length > 0 ? "idle" : "current" });
+  }
+
+  /** Whether an edition is being dealt with. Then the pool is looked at again afterwards (`done`). */
+  private isPreparing(): boolean {
+    if (this.busy) this.previewDirty = true;
+    return this.busy;
   }
 
   private say(state: UpdateState): void {
