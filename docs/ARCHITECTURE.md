@@ -848,6 +848,13 @@ weather, `ui/SettingsDialog` and
   - *Parts of the day* roll: always the coming 24 hours, "tomorrow morning" included,
     never what is over. The place's own clock counts (`localTime`): the service keeps one offset
     for the whole answer, so around a clock change its days begin an hour off.
+  - *The glance never goes.* It is the only way into the view, so without room beside the date
+    it gets shorter (`Masthead.fitWeather`): town, now and tomorrow; town and now; symbol and
+    temperature; the symbol. At least 44 px, and always called by its full name.
+  - *Rain at night.* A day in the list has the symbol and the chance of its daytime. The night
+    after it is told beside them only where the day alone would mislead: "nachts 70 %" when it
+    is dry by day, both numbers when rain is likely at night and more so than by day. The night
+    belongs to the day before it, as in the parts of the day.
   - *Chance and symbol agree.* The chance comes from many model runs, the weather code from
     one, and the service sums a day up by its worst hour; side by side that gives "sunny,
     90 %". `summedUp` makes both from the same hours of daytime and lets a likely chance show

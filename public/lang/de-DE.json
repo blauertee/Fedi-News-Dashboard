@@ -236,6 +236,8 @@
       "night": "Morgen Nacht"
     },
     "rainChance": "Regen oder Schnee: {chance}",
+    "rainChanceNight": "Regen oder Schnee in der Nacht: {chance}",
+    "atNight": "nachts {chance}",
     "high": "Höchstwert {temperature}",
     "low": "Tiefstwert {temperature}",
     "condition": {

@@ -236,6 +236,8 @@
       "night": "Tomorrow night"
     },
     "rainChance": "Rain or snow: {chance}",
+    "rainChanceNight": "Rain or snow at night: {chance}",
+    "atNight": "night {chance}",
     "high": "High {temperature}",
     "low": "Low {temperature}",
     "condition": {

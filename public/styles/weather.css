@@ -23,7 +23,9 @@
 .parts b { font-size: var(--t-l); font-weight: 600; line-height: 1.3; }
 
 .days { align-self: start; }
-.days li { display: grid; grid-template-columns: minmax(0, 1fr) 2.25rem 4rem 2.75rem 2.75rem; align-items: center; gap: var(--s3); min-height: 2.875rem; }
+.days li { display: grid; grid-template-columns: minmax(0, 1fr) 2.25rem 6.5rem 2.75rem 2.75rem; align-items: center; gap: 0 var(--s2); min-height: 2.875rem; }
+.days__rain { display: grid; justify-items: start; }
+.days__rain .chance { line-height: 1.3; }
 .days__high, .days__low { text-align: right; font-variant-numeric: tabular-nums; }
 .days__high { grid-column: 4; font-weight: 600; }
 .days__low { grid-column: 5; color: var(--muted); }
@@ -42,13 +44,13 @@
   .weather__degrees { font-size: 3rem; }
   .parts { grid-template-columns: repeat(4, fit-content(5.75rem)); gap: var(--s2); }
   .parts__name { font-size: var(--t-xs); }
-  .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 3.5rem 2.375rem 2.375rem; gap: var(--s2); }
+  .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 6.5rem 2.375rem 2.375rem; column-gap: var(--s2); }
 }
 /* Large text on a phone: the parts of the day two by two, the chance of rain under the day's name. */
 @container dlg (max-width: 23rem) {
   .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s3); }
   .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 2.5rem 2.5rem; row-gap: 0; min-height: 3.25rem; }
-  .days .chance { grid-area: 2 / 1; }
+  .days__rain { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 0 var(--s2); }
   .days .sky, .days__high, .days__low, .days li:not(:has(.chance)) .days__name { grid-row: 1 / span 2; }
   .days__high { grid-column: 3; }
   .days__low { grid-column: 4; }

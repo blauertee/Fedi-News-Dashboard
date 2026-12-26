@@ -13,7 +13,7 @@ const log = createLogger("weather");
 
 const CACHE_KEY = "weather";
 /** Bump when `WeatherReport` or the cache entry changes shape. */
-const CACHE_REV = 2;
+const CACHE_REV = 3;
 
 /** Off (no town), on, or on but not allowed to send the town's position (Firefox's consent). */
 export type WeatherState = "off" | "on" | "needsConsent";

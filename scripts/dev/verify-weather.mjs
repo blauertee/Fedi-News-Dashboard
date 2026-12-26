@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
-import { HOUR, clockScript, pool, seedScript, server } from "./front-page.fixtures.mjs";
+import { HOUR, REV, clockScript, pool, seedScript, server } from "./front-page.fixtures.mjs";
 import { parseForecast } from "../../public/dist/startpage/weather/OpenMeteoProvider.js";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
@@ -75,7 +75,7 @@ async function session({ width = 1366, height = 650, lang = "de-DE", theme = "li
   const seed = seedScript({
     items: pool(60, NOW), lastFetchAt: NOW,
     profile: { simpleMode: [simple, 1], ...(weather ? { weatherPlace: [place, 1] } : {}) },
-    cache: weather ? { weather: [{ subject: "50.9,7", value: weather, fetchedAt, triedAt: NOW, failed: false }, 2] } : {},
+    cache: weather ? { weather: [{ subject: "50.9,7", value: weather, fetchedAt, triedAt: NOW, failed: false }, REV.weather] } : {},
   });
   if ((await ev(seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
   await reload(send);

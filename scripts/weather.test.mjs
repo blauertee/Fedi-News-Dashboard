@@ -73,6 +73,10 @@ const week = parseForecast(fixture("week"));
   // Rain in the night to the 27th makes that day's worst code "rain" and its chance 65 %.
   const sunday = week.days[1];
   check("a day is summed up by its daytime, not by a shower at night", sunday.condition === "partlyCloudy" && sunday.precipitation === 0.48 && fixture("week").daily.weather_code[1] === 63, sunday);
+  // …which is Saturday's to tell: whoever looks at its line must not take the night for dry.
+  const saturday = week.days[0];
+  const nightly = Math.max(...week.hours.filter((h) => h.at >= at("2026-12-26T23:00") && h.at < at("2026-12-27T06:00")).map((h) => h.precipitation));
+  check("…that shower stands with the day it follows, as that night's", saturday.night === nightly && nightly === 0.65, saturday);
   check("no day says likely rain without a symbol for it, going by the number on show", week.days.every((d) => (shownChance(d.precipitation) ?? 0) < getConfig().startPage.weather.likelyFrom || isWet(d.condition)), week.days);
 
   // An answer without the newer variables, as another service might give it.
@@ -137,6 +141,42 @@ const week = parseForecast(fixture("week"));
   holes.daily.temperature_2m_max[2] = null;
   const v = view(parseForecast(holes), at("2026-12-26T18:00"));
   check("a part without any hours is left out, a day without temperatures too", names(v) === "Abend | Nacht | Morgen Nachmittag | Morgen Abend" && list(v).startsWith("Heute Morgen Dienstag"), [names(v), list(v)]);
+}
+
+// ---- rain that comes only at night ----------------------------------------------------------------------
+{
+  /** A dry week, then the chances (per cent) for some hours: { "2026-12-28T23:00": 70 }. */
+  const forecast = (chances, code = 63) => {
+    const raw = fixture("week");
+    raw.hourly.precipitation_probability.fill(0);
+    raw.hourly.weather_code.fill(1);
+    raw.daily.precipitation_probability_max.fill(0);
+    raw.daily.weather_code.fill(1);
+    for (const [when, percent] of Object.entries(chances)) {
+      const i = raw.hourly.time.indexOf(at(when) / 1000) + 1; // the service gives an hour's rain with the next
+      raw.hourly.precipitation_probability[i] = percent;
+      if (percent >= 50) raw.hourly.weather_code[i] = code;
+      const d = raw.daily.time.findIndex((t, n) => t * 1000 <= at(when) && at(when) < (raw.daily.time[n + 1] ?? Infinity) * 1000);
+      raw.daily.precipitation_probability_max[d] = Math.max(raw.daily.precipitation_probability_max[d], percent);
+      if (percent >= 50) raw.daily.weather_code[d] = code;
+    }
+    return view(parseForecast(raw), at("2026-12-26T14:05")).days;
+  };
+  const line = (d) => [d.condition, shownChance(d.precipitation), shownChance(d.night)];
+  const is = (name, days, n, want) => check(`rain at night: ${name}`, same(line(days[n]), want), line(days[n]));
+  const wet = forecast({ "2026-12-28T23:00": 70, "2026-12-29T02:00": 60 });
+  is("a dry Monday, and rain in the night after it", wet, 2, ["clear", null, 0.7]);
+  is("…which isn't Tuesday's, though half of it is after midnight", wet, 3, ["clear", null, null]);
+  is("in the small hours it is the night before's", forecast({ "2026-12-29T04:00": 80 }), 2, ["clear", null, 0.8]);
+  is("tonight", forecast({ "2026-12-27T01:00": 40 }), 0, ["clear", null, 0.4]);
+  is("last night's is over", forecast({ "2026-12-26T03:00": 90 }), 0, ["clear", null, null]);
+  is("by day as well, and as likely: one number does", forecast({ "2026-12-28T12:00": 70, "2026-12-28T23:00": 70 }), 2, ["rain", 0.7, null]);
+  is("a chance by day, likely at night: both", forecast({ "2026-12-28T12:00": 30, "2026-12-28T23:00": 80 }), 2, ["clear", 0.3, 0.8]);
+  is("a chance by day, a little more at night: not worth two numbers", forecast({ "2026-12-28T12:00": 30, "2026-12-28T23:00": 50 }), 2, ["clear", 0.3, null]);
+  is("less than is ever shown", forecast({ "2026-12-28T23:00": 14 }), 2, ["clear", null, null]);
+  const bare = fixture("week");
+  bare.hourly.precipitation_probability = [];
+  check("rain at night: the service's own summary covers it", parseForecast(bare).days.every((d) => d.night === null) && parseForecast(bare).days[1].precipitation === 0.65);
 }
 
 // ---- when the clocks change ----------------------------------------------------------------------------
@@ -316,7 +356,7 @@ const week = parseForecast(fixture("week"));
   check("no town: no view", (await service.forecast()) === null);
   await prefs.setWeatherPlace(place);
   // What the version before stored: hours without a chance of rain, days without a time zone.
-  await storage.set("CACHE", "weather", { subject: "50.9,7", value: { hours: [], days: [{ start: at("2026-12-26T00:00"), min: 1, max: 2, condition: "sleet", precipitation: 0 }] }, fetchedAt: now, triedAt: now, failed: false }, 1);
+  await storage.set("CACHE", "weather", { subject: "50.9,7", value: { hours: [], days: [{ start: at("2026-12-26T00:00"), min: 1, max: 2, condition: "sleet", precipitation: 0 }] }, fetchedAt: now, triedAt: now, failed: false }, 2);
   check("a report of the older shape is thrown away, not misread", (await service.forecast()) === null && (await service.glance()) === null);
   check("…and the next refresh fetches one, however fresh the old one was", (await service.refreshIfDue()) === true && asked === 1);
   const v = await service.forecast();

@@ -58,6 +58,8 @@ export interface WeatherDay {
   condition: WeatherCondition;
   /** Chance of rain or snow in that time, 0..1; null when the provider doesn't say. */
   precipitation: number | null;
+  /** …and in the night that follows; null when its hours are missing, or the chance is the whole day's already. */
+  night: number | null;
 }
 
 /** One provider answer: enough hours and days ahead to stay useful while cached. */

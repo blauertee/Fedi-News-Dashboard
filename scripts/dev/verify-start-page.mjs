@@ -147,9 +147,9 @@ const place = { name: "Münster", region: "Nordrhein-Westfalen, Deutschland", la
 const report = {
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: 7, condition: "rain", isDay: true, feelsLike: 3, precipitation: 0.7, gusts: 30 })),
-  days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86400_000, min: 3, max: 9, condition: "rain", precipitation: 0.7 })),
+  days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86400_000, min: 3, max: 9, condition: "rain", precipitation: 0.7, night: 0.7 })),
 };
-const cached = (subject, value) => ({ rev: 2, value: { subject, value, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } });
+const cached = (subject, value) => ({ rev: REV.weather, value: { subject, value, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } });
 const file = (src) => ({ kind: "file", src, poster: null, width: 0, height: 0, durationSec: 151, provider: "tagesschau", rule: "file" });
 const item = (url, title, score, over = {}) => ({
   canonicalUrl: url, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date().toISOString(), kind: "article", title,

@@ -316,6 +316,10 @@ export interface Strings {
     };
     /** Read out in place of the drop. `{chance}` */
     rainChance: string;
+    /** `{chance}` — the same for the night after a day */
+    rainChanceNight: string;
+    /** `{chance}` — on screen, beside the drop: rain that comes only at night */
+    atNight: string;
     /** `{temperature}` — read out, on screen the two stand side by side. */
     high: string;
     /** `{temperature}` */

@@ -104,7 +104,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
 
   const report = O.parseForecast(forecast);
   check("forecast: 72 hours, 3 days", report.hours.length === 72 && report.days.length === 3);
-  check("forecast: a day", same(report.days[0], { start: 1798153200000, min: 10, max: 12, condition: "drizzle", precipitation: 1 }), report.days[0]);
+  check("forecast: a day", same(report.days[0], { start: 1798153200000, min: 10, max: 12, condition: "drizzle", precipitation: 1, night: null }), report.days[0]);
   const place = found[0];
   const noon = report.days[0].start + 12.5 * HOUR;
   const g = W.glanceOf(place, report, noon - HOUR, noon);
