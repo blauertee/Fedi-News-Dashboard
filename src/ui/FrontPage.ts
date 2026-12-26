@@ -22,13 +22,15 @@ import { format, getStrings, plural } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
 import { button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
+import { legendLine } from "./StoryReadout.js";
+import type { Readout } from "../explain/readout.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("front-page");
 
 export interface FrontPageActions
   extends Omit<MastheadActions, "onView">,
-    Omit<StoryActions, "simple" | "explain" | "hasPicture" | "onNoPicture"> {
+    Omit<StoryActions, "simple" | "readoutOf" | "hasPicture" | "onNoPicture"> {
   /** These stories' pictures can't be shown: remember it for the next time the edition is drawn. */
   onNoPictures(urls: string[]): void;
   /** "Undo" on a story sent away before the page was drawn. */
@@ -38,6 +40,8 @@ export interface FrontPageActions
   /** Back or Forward led to a place in another edition than the one on screen. */
   onReturnTo(place: Place): void;
   onOpenExternal(url: string): void;
+  /** "Ranking of this edition", from the line that explains the read-outs. */
+  onOpenRanking(): void;
 }
 
 /** What the page needs to know besides the edition itself. */
@@ -52,6 +56,8 @@ export interface PageState {
   place: Place | null;
   /** The current edition, when `page` is a past one. */
   current?: EditionPage | null;
+  /** While "Explain the ranking" is on: every story's read-out; null for a past edition nothing was noted about. */
+  readouts?: ReadonlyMap<string, Readout> | null;
 }
 
 export interface EmptyState {
@@ -106,6 +112,7 @@ export class FrontPage {
   private turnedAt = 0;
   private simple = false;
   private explain = false;
+  private readouts: ReadonlyMap<string, Readout> | null = null;
   private update: UpdateState = { kind: "silent" };
   private placeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -181,11 +188,9 @@ export class FrontPage {
     this.notices.setSimple(simple);
   }
 
-  /** Whether every story offers how it was ranked. Nothing is drawn anew, and nothing moves. */
+  /** Whether "Why am I seeing this?" gives all numbers. The read-outs come with the drawing (`PageState.readouts`). */
   setExplain(on: boolean): void {
-    if (on === this.explain) return;
     this.explain = on;
-    for (const cards of this.cards.values()) for (const card of cards) card.setExplain(on);
   }
 
   get explains(): boolean {
@@ -264,6 +269,11 @@ export class FrontPage {
     this.leftAt.clear();
     this.main.removeAttribute("aria-busy");
     this.main.replaceChildren();
+    this.readouts = state.readouts ?? null;
+    if (state.readouts !== undefined && this.views.length > 0) {
+      const recomputed = this.readouts && [...this.readouts.values()].some((r) => r.isRecomputed);
+      this.main.append(legendLine(recomputed, () => this.actions.onOpenRanking()));
+    }
     this.masthead.setViews(this.views);
     const titled = (p: EditionPage): EditionPage & { title: string } => ({ ...p, title: titleOf(p) });
     this.masthead.setEdition(titled(page), this.isPast ? titled(current!) : null);
@@ -434,7 +444,7 @@ export class FrontPage {
     const card = new StoryCard(story, form, this.page!.composedAt, {
       ...this.actions,
       simple: this.simple,
-      explain: this.explain,
+      readoutOf: (s) => this.readouts?.get(s.url) ?? null,
       hasPicture: (s) => !this.broken.has(s.url),
       onNoPicture: (s) => {
         this.broken.add(s.url);

@@ -210,7 +210,6 @@
     "tableHint": "Every story that was up for selection, with its numbers, including those that didn't make the page.",
     "tableOpen": "Show",
     "control": "Rank",
-    "controlLabel": "Explain the ranking: {title}",
     "loading": "One moment …",
     "notRecorded": "This edition was made without an explanation. The numbers below are worked out anew and may differ. From the next edition on they are recorded.",
     "notRecordedPast": "There is no explanation for this earlier edition. They are recorded only while the switch is on, and only for the last few editions.",
@@ -298,6 +297,58 @@
       "points": "Points",
       "posted": "Posted",
       "note": "This is what your own Mastodon server knows. On the outlet's server it may be more. The app doesn't read replies; they count nowhere."
+    },
+    "readout": {
+      "label": "Ranking of this story: {facts}",
+      "recomputed": "worked out anew",
+      "units": {
+        "minute": "{value} min",
+        "hour": "{value} h"
+      },
+      "legendLabel": "What the numbers on the pictures mean",
+      "short": {
+        "importance": "I {value}",
+        "personal": "S {value}",
+        "rank": "#{value}",
+        "favourites": "★{value}",
+        "boosts": "⟲{value}",
+        "popularity": "P {value}",
+        "interest": "T {value}",
+        "dislike": "T {value}",
+        "age": "{value}",
+        "freshness": "{value}",
+        "coverage": "{value} outlets",
+        "primary": "Main source"
+      },
+      "long": {
+        "importance": "Importance {value}",
+        "personal": "Score with age {value}",
+        "rank": "Rank {value} of {of}",
+        "favourites": "Favorites {value}",
+        "boosts": "boosts {value}",
+        "popularity": "Popularity {value}",
+        "interest": "Your interests {value}",
+        "dislike": "Dislike {value}",
+        "age": "{value} old",
+        "freshness": "Age {value}",
+        "coverage": "{value} outlets report",
+        "primary": "Main source",
+        "lead": "first to meet all conditions",
+        "leadCovered": "preferred: several report on it",
+        "leadNone": "first with a picture; none met all",
+        "fewPosts": "Outlet hardly known"
+      },
+      "legend": {
+        "importance": "I importance",
+        "personal": "S personal score",
+        "rank": "# rank",
+        "favourites": "★ favorites",
+        "boosts": "⟲ boosts",
+        "popularity": "P popularity",
+        "interest": "T your topics",
+        "freshness": "× reduction for age",
+        "recomputed": "≈ worked out anew"
+      }
     },
     "terms": {
       "favourites": "Favorites",

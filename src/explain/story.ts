@@ -39,6 +39,11 @@ export function measureOf(record: EditionExplanation, block: string | undefined)
   return block === "briefing" || block === "continuity" ? record.measures.top : record.measures.below;
 }
 
+/** The measure a story's place on the page goes by, wherever an edition worked out later would put it. */
+export function measureAt(record: EditionExplanation, { view, role }: StoryPlace): Measure {
+  return view === "overview" && role !== "topics" ? record.measures.top : record.measures.below;
+}
+
 export interface Rival {
   article: ExplainedArticle;
   rank: number;

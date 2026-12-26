@@ -30,6 +30,8 @@ import { WhyDialog } from "../ui/WhyDialog.js";
 import { RankingDialog, type RankingTable } from "../ui/RankingDialog.js";
 import { noRankingPanel, rankingPanel } from "../ui/RankingPanel.js";
 import { originsOf } from "../explain/origins.js";
+import { readoutOf } from "../explain/readout.js";
+import { placesOf } from "../explain/story.js";
 import { BoostLog } from "../explain/BoostLog.js";
 import type { TopicScoreFn } from "../topics/TopicScorer.js";
 import { ExplainSwitch } from "./ExplainSwitch.js";
@@ -107,6 +109,8 @@ export class FrontPageController {
   private readonly why: WhyDialog;
   private readonly explain: ExplainSwitch;
   private readonly ranking: RankingDialog;
+  /** How the edition on screen came about, if its read-outs show it: the panel and the table go by the same. */
+  private ranked: RankingTable | null = null;
   private readonly weatherDialog: WeatherDialog;
   private readonly savedDialog: SavedDialog;
   /** The current edition as this tab knows it — also while a past one is on screen. */
@@ -219,6 +223,7 @@ export class FrontPageController {
       onOpenInterests: () => deps.onOpenInterests(),
       onOpenSaved: () => void this.savedDialog.open(),
       onOpenSettings: () => deps.onOpenSettings(),
+      onOpenRanking: () => this.openRanking(),
       onOpenWeather: () => void attempt("show the weather", this.openWeather()),
     });
     deps.hashtags.attach(this.page, (text) => this.toast.show(text));
@@ -513,11 +518,11 @@ export class FrontPageController {
     const { current } = this;
     if (!current) return this.showEmpty();
     const { page } = current;
-    const [stored, broken] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id)]);
+    const [stored, broken, readouts] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id), this.readouts(page)]);
     this.broken = new Set(broken);
     const left = note === undefined ? stored : null;
     const place = at ? { ...at, done: left?.done ?? [] } : left;
-    this.page.show(page, this.pageState(place), entry);
+    this.page.show(page, { ...this.pageState(place), ...readouts }, entry);
     this.page.setNotice("past", null);
     void this.showTrouble(); // it names the edition on screen
     if (this.page.isBlank) return this.showEmpty();
@@ -660,7 +665,7 @@ export class FrontPageController {
     const page = await this.editions.loadPastEdition(id);
     if (!page) return this.showCurrent("replace");
     const s = getStrings().edition;
-    this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null }, entry);
+    this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null, ...(await this.readouts(page)) }, entry);
     this.page.setNotice("note", null);
     this.page.setNotice("readOn", null);
     this.page.setNotice("past", {
@@ -858,10 +863,25 @@ export class FrontPageController {
    * switch off — worked out now, and said to be. Null: a past one nobody noted anything about.
    */
   private async rankingOf(page: EditionPage): Promise<RankingTable | null> {
+    if (this.ranked?.page.id === page.id) return this.ranked; // what the read-outs on the page are from
     const record = await this.editions.loadExplanation(page.id);
     if (record) return { page, record, recorded: true };
     if (page.id !== this.current?.page.id) return null;
     return { page, record: (await this.explainNow()).explanation, recorded: false };
+  }
+
+  /**
+   * The read-outs to draw `page` with, while "Explain the ranking" is on. Before it is drawn, so
+   * that nothing on it moves later; from storage, or worked out from the pool — never the network.
+   */
+  private async readouts(page: EditionPage): Promise<Pick<PageState, "readouts">> {
+    this.ranked = null;
+    if (!this.page.explains) return {};
+    this.ranked = (await attempt("work out the read-outs", this.rankingOf(page))) ?? null;
+    if (!this.ranked) return { readouts: null };
+    const { record, recorded } = this.ranked;
+    const articles = new Map(record.articles.map((a) => [a.url, a]));
+    return { readouts: new Map([...placesOf(page)].map(([url, place]) => [url, readoutOf(record, articles.get(url), place, recorded)])) };
   }
 
   private async explainNow(): ReturnType<EditionDesk["explainNow"]> {
@@ -891,6 +911,13 @@ export class FrontPageController {
     });
   }
 
+  /** Where this tab stands in edition `id`. */
+  private async placeIn(id: string): Promise<Place | null> {
+    this.page.keepPlace();
+    const own = this.page.ownPlace(id);
+    return own && { edition: id, done: [], at: Date.now(), ...own };
+  }
+
   /** "Ranking of this edition": the table of all articles that were up for selection. */
   openRanking(): void {
     const page = this.page.shown;
@@ -898,9 +925,11 @@ export class FrontPageController {
     this.ranking.open(page ? this.rankingOf(page).then((r) => r ?? s.notRecordedPast) : Promise.resolve(s.noEdition));
   }
 
-  /** The switch was turned: the stories offer it, or no longer — and then nothing that was noted stays. */
+  /** The switch was turned: the page is drawn again, with the read-outs or without — and then nothing that was noted stays. */
   async explainChanged(): Promise<void> {
-    await this.applySimpleMode();
+    await this.redraw();
+    const { shown } = this.page;
+    if (shown && this.page.showsPast) await this.showEdition(shown.id, "none", await this.placeIn(shown.id));
     if (await this.explain.isOn()) return;
     await attempt("forget the explanations", this.editions.clearExplanations());
     await attempt("forget who boosted what", new BoostLog(this.deps.platform.storage).clear());
@@ -976,7 +1005,8 @@ export class FrontPageController {
     await this.applySimpleMode();
     if (this.busy || this.page.showsPast) return;
     if (!this.current || !this.page.shown) return this.showEmpty(); // it offers other things
-    this.page.show(this.current.page, this.pageState((await this.lastPlace()) ?? null));
+    const place = (await this.lastPlace()) ?? null;
+    this.page.show(this.current.page, { ...this.pageState(place), ...(await this.readouts(this.current.page)) });
     this.poolChanged();
   }
 

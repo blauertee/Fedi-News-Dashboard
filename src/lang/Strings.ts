@@ -281,8 +281,6 @@ export interface Strings {
     tableHint: string;
     tableOpen: string;
     control: string;
-    /** `{title}` */
-    controlLabel: string;
     loading: string;
     notRecorded: string;
     notRecordedPast: string;
@@ -375,6 +373,83 @@ export interface Strings {
       points: string;
       posted: string;
       note: string;
+    };
+    readout: {
+      /** `{facts}` */
+      label: string;
+      recomputed: string;
+      units: {
+        /** `{value}` */
+        minute: string;
+        /** `{value}` */
+        hour: string;
+      };
+      legendLabel: string;
+      short: {
+        /** `{value}` */
+        importance: string;
+        /** `{value}` */
+        personal: string;
+        /** `{value}` */
+        rank: string;
+        /** `{value}` */
+        favourites: string;
+        /** `{value}` */
+        boosts: string;
+        /** `{value}` */
+        popularity: string;
+        /** `{value}` */
+        interest: string;
+        /** `{value}` */
+        dislike: string;
+        /** `{value}` */
+        age: string;
+        /** `{value}` */
+        freshness: string;
+        /** `{value}` */
+        coverage: string;
+        primary: string;
+      };
+      long: {
+        /** `{value}` */
+        importance: string;
+        /** `{value}` */
+        personal: string;
+        /** `{value}` `{of}` */
+        rank: string;
+        /** `{value}` */
+        favourites: string;
+        /** `{value}` */
+        boosts: string;
+        /** `{value}` */
+        popularity: string;
+        /** `{value}` */
+        interest: string;
+        /** `{value}` */
+        dislike: string;
+        /** `{value}` */
+        age: string;
+        /** `{value}` */
+        freshness: string;
+        /** `{value}` */
+        coverage: string;
+        primary: string;
+        lead: string;
+        leadCovered: string;
+        leadNone: string;
+        fewPosts: string;
+      };
+      legend: {
+        importance: string;
+        personal: string;
+        rank: string;
+        favourites: string;
+        boosts: string;
+        popularity: string;
+        interest: string;
+        freshness: string;
+        recomputed: string;
+      };
     };
     terms: {
       favourites: string;
@@ -1375,10 +1450,12 @@ export function formatDecimal(n: number, digits = 2, signed = false): string {
   }).format(n);
 }
 
-/** A length of time in short ("25 Min.", "3,5 Std."). */
-export function formatSpan(ms: number): string {
+/** A length of time in short ("25 Min.", "3,5 Std."), or in `units` of one's own ("{value} h"). */
+export function formatSpan(ms: number, units?: { minute: string; hour: string }): string {
   const minutes = Math.max(0, ms) / 60_000;
-  const [value, unit, digits] = minutes < 59.5 ? [minutes, "minute", 0] : [minutes / 60, "hour", 1];
+  const [value, unit, digits]: [number, "minute" | "hour", number] = minutes < 59.5 ? [minutes, "minute", 0] : [minutes / 60, "hour", 1];
+  const own = units && { value: new Intl.NumberFormat(currentLocale, { maximumFractionDigits: digits }).format(value) };
+  if (own) return format(units[unit], own);
   return new Intl.NumberFormat(currentLocale, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
 }
 

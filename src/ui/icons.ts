@@ -15,7 +15,6 @@ const PATHS = {
   minus: ["M6 12h12"],
   full: ["M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"],
   next: ["M6 6l8.500 6L6 18z", "M18 6v12"],
-  rank: ["M5 19v-6M10 19V9M15 19v-8M20 19V5"],
   drop: ["M12 4.500c3 3.700 5 6.300 5 9a5 5 0 0 1-10 0c0-2.700 2-5.300 5-9z"],
 } as const;
 

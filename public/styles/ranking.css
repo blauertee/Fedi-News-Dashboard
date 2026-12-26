@@ -1,11 +1,45 @@
 /* "Explain the ranking" (ui/RankingPanel.ts, ui/RankingDialog.ts): the numbers of one story under
    "Why am I seeing this?", and the table of all of them. An expert's view: dense, never small. */
 
-/* The button on a story. Where the line is short its word goes first, then those beside it: no box grows. */
-.explains .more .act__word { display: none; }
-@container page (max-width: 79.99rem) { .item .rank-btn .act__word { display: none; } }
-@container page (min-width: 55rem) and (max-width: 62.49rem) { .explains.item .save__word { display: none; } .explains.item .save { padding-right: .625rem; } }
-@container page (max-width: 24rem) { .rank-btn .act__word { display: none; } .explains .done { margin-left: 0; } }
+/* A story's key numbers (ui/StoryReadout.ts): in the upper left corner of its picture — a video's
+   length has the lower one —, taking no room of their own; without a picture a line under source
+   and time. They wrap, the most telling first, and what is beyond --lines waits behind the click. */
+.readout { --lines: 3; display: flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; max-width: 100%; text-align: left; }
+.readout__box { display: flex; flex-wrap: wrap; column-gap: .5rem; min-width: 0; padding: .125rem .5rem; border-radius: var(--r-ctl); background: var(--fill); color: var(--ink); font-size: var(--t-xs); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.readout__part { color: var(--muted); white-space: nowrap; }
+.readout__part b { color: var(--ink); font-weight: 600; }
+.readout:hover .readout__box { background: var(--fill-2); }
+.readout + .title { min-height: 2.75rem; }
+.readout + .title a::after { inset: 0; }  /* the line above the headline is the read-out's here */
+.readout:not(.readout--on-pic) { padding-block: .25rem; }
+.explains { position: relative; }
+/* A strip across a small picture, a corner of the large one. What is past the last line is cut
+   at the inner edge of the border: with a padding the next line would show in it. */
+.readout--on-pic { position: absolute; grid-column: 1 / 2; top: 0; left: 0; right: 0; align-items: flex-start; }
+.readout--on-pic .readout__box { flex: 1; max-height: calc(var(--lines) * 1.4em + .25rem); padding: 0; border: solid transparent; border-width: .125rem .5rem; overflow: hidden; border-radius: var(--r-pic) var(--r-pic) 0 0; }
+.lead > .readout--on-pic { --lines: 4; right: auto; }
+.lead > .readout--on-pic .readout__box { column-gap: 1rem; max-width: 27rem; max-height: calc(var(--lines) * 1.4em + .75rem); border-width: .375rem .75rem; border-radius: var(--r-pic) 0 var(--r-ctl) 0; }
+.lead .readout__part { white-space: normal; }
+
+/* What the read-outs' letters mean, above the stories of every view. */
+.legend { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); padding-top: var(--s2); color: var(--muted); font-size: var(--t-xs); line-height: 1.4; }
+.legend__list { display: flex; flex-wrap: wrap; column-gap: .875rem; }
+.legend__table { margin-left: -.75rem; font-size: var(--t-xs); }
+
+@container page (max-width: 79.99rem) {
+  .item > .readout { --lines: 2; }
+}
+@container page (max-width: 43.74rem) {
+  .item > .readout--short { --lines: 1; }
+  .lead > .readout--on-pic { --lines: 3; right: 0; }
+  .lead > .readout--on-pic .readout__box { max-width: none; border-radius: var(--r-pic) var(--r-pic) 0 0; }
+  .item > .readout--on-pic { grid-column: 2 / 3; }
+  .item > .readout .readout__box { column-gap: .375rem; border-inline-width: .375rem; }
+}
+@container page (max-width: 23rem) {
+  .item > .readout--on-pic { top: .1875rem; left: auto; width: 5.5rem; }
+  .item > .readout .readout__box { border-inline-width: .25rem; }
+}
 
 .rank { font-size: var(--t-s); line-height: 1.45; }
 .rank__note { padding: .75rem 1rem; border-radius: var(--r-pic); background: var(--fill); text-wrap: pretty; }

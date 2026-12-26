@@ -1,3 +1,4 @@
+import type { ReadoutSpec } from "../explain/readout.js";
 import type {
   RankingKnobs,
   FeedKnobs,
@@ -1056,6 +1057,12 @@ export interface AppConfig {
     usualTo: number;
     /** "What if it were older?": by this much (ms). */
     olderMs: number;
+    /**
+     * explain/readout.ts — the numbers on a story's picture, the most telling first: as many
+     * as fit are shown. `lead`: on a view's large picture. A term of the ranking's lists is
+     * added by naming it; its words are `ranking.readout` in the locale files.
+     */
+    readout: { small: ReadoutSpec[]; lead: ReadoutSpec[] };
   };
   /** platform/net/NetFacade.ts (constructed in app/Bootstrap.ts) */
   net: {
@@ -1915,6 +1922,38 @@ export const DEFAULT_CONFIG: AppConfig = {
     usualFrom: 0.35,
     usualTo: 0.65,
     olderMs: 3 * 60 * 60 * 1000, // 3 hours
+    readout: {
+      small: [
+        { term: "measure" },
+        { term: "rank" },
+        { term: "points.favourites" },
+        { term: "points.boosts", show: "boosts" },
+        { term: "popularity" },
+        { term: "score.interest", zero: "dash" },
+        { term: "score.dislike" },
+        { term: "measure.age", show: "age" },
+        { term: "importance.coverage", show: "count", zero: "skip" },
+        { term: "importance.primary" },
+        { term: "measure.age", as: "freshness" },
+      ],
+      lead: [
+        { term: "measure" },
+        { term: "rank" },
+        { term: "points.favourites" },
+        { term: "points.boosts", show: "boosts" },
+        { term: "popularity" },
+        { term: "score.interest", zero: "dash" },
+        { term: "score.dislike" },
+        { term: "measure.age", show: "age" },
+        { term: "measure.age", as: "freshness" },
+        { term: "importance.coverage", show: "count", zero: "skip" },
+        { term: "importance.primary" },
+        { term: "lead.lead" },
+        { term: "lead.leadCovered" },
+        { term: "lead.leadNone" },
+        { term: "remarks.fewPosts" },
+      ],
+    },
   },
   net: {
     apiConcurrency: 6,

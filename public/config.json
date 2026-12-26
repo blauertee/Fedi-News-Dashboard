@@ -1363,7 +1363,39 @@
     "tableRows": 50,
     "usualFrom": 0.35,
     "usualTo": 0.65,
-    "olderMs": 10800000
+    "olderMs": 10800000,
+    "readout": {
+      "small": [
+        { "term": "measure" },
+        { "term": "rank" },
+        { "term": "points.favourites" },
+        { "term": "points.boosts", "show": "boosts" },
+        { "term": "popularity" },
+        { "term": "score.interest", "zero": "dash" },
+        { "term": "score.dislike" },
+        { "term": "measure.age", "show": "age" },
+        { "term": "importance.coverage", "show": "count", "zero": "skip" },
+        { "term": "importance.primary" },
+        { "term": "measure.age", "as": "freshness" }
+      ],
+      "lead": [
+        { "term": "measure" },
+        { "term": "rank" },
+        { "term": "points.favourites" },
+        { "term": "points.boosts", "show": "boosts" },
+        { "term": "popularity" },
+        { "term": "score.interest", "zero": "dash" },
+        { "term": "score.dislike" },
+        { "term": "measure.age", "show": "age" },
+        { "term": "measure.age", "as": "freshness" },
+        { "term": "importance.coverage", "show": "count", "zero": "skip" },
+        { "term": "importance.primary" },
+        { "term": "lead.lead" },
+        { "term": "lead.leadCovered" },
+        { "term": "lead.leadNone" },
+        { "term": "remarks.fewPosts" }
+      ]
+    }
   },
   "net": {
     "apiConcurrency": 6,

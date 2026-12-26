@@ -210,7 +210,6 @@
     "tableHint": "Alle Meldungen, die zur Wahl standen, mit ihren Werten – auch die, die es nicht auf die Seite geschafft haben.",
     "tableOpen": "Ansehen",
     "control": "Rang",
-    "controlLabel": "Rangfolge erklären: {title}",
     "loading": "Einen Moment …",
     "notRecorded": "Diese Ausgabe wurde ohne Erklärung erstellt. Die Werte unten sind jetzt neu berechnet und können abweichen. Ab der nächsten Ausgabe werden sie aufgezeichnet.",
     "notRecordedPast": "Zu dieser früheren Ausgabe gibt es keine Erklärung. Aufgezeichnet wird nur, solange der Schalter an ist, und nur für die letzten Ausgaben.",
@@ -298,6 +297,58 @@
       "points": "Punkte",
       "posted": "Beitrag vom",
       "note": "Das ist, was Ihr eigener Mastodon-Server weiß. Beim Server der Quelle können es mehr sein. Antworten liest die App nicht, sie zählen nirgends."
+    },
+    "readout": {
+      "label": "Rangfolge dieser Meldung: {facts}",
+      "recomputed": "neu berechnet",
+      "units": {
+        "minute": "{value} min",
+        "hour": "{value} h"
+      },
+      "legendLabel": "Was die Zahlen an den Bildern bedeuten",
+      "short": {
+        "importance": "W {value}",
+        "personal": "P {value}",
+        "rank": "#{value}",
+        "favourites": "★{value}",
+        "boosts": "⟲{value}",
+        "popularity": "B {value}",
+        "interest": "I {value}",
+        "dislike": "I {value}",
+        "age": "{value}",
+        "freshness": "{value}",
+        "coverage": "{value} Medien",
+        "primary": "Leitquelle"
+      },
+      "long": {
+        "importance": "Wichtigkeit {value}",
+        "personal": "Wertung mit Alter {value}",
+        "rank": "Platz {value} von {of}",
+        "favourites": "Favoriten {value}",
+        "boosts": "geteilt {value}",
+        "popularity": "Beliebtheit {value}",
+        "interest": "Interessen {value}",
+        "dislike": "Abneigung {value}",
+        "age": "{value} alt",
+        "freshness": "Alter {value}",
+        "coverage": "{value} Medien berichten",
+        "primary": "Leitquelle",
+        "lead": "erste, die alle Bedingungen erfüllt",
+        "leadCovered": "vorgezogen, weil mehrere berichten",
+        "leadNone": "erste mit Bild, keine erfüllte alles",
+        "fewPosts": "Quelle kaum bekannt"
+      },
+      "legend": {
+        "importance": "W Wichtigkeit",
+        "personal": "P persönliche Wertung",
+        "rank": "# Rang",
+        "favourites": "★ Favoriten",
+        "boosts": "⟲ geteilt",
+        "popularity": "B Beliebtheit",
+        "interest": "I Ihre Interessen",
+        "freshness": "× Abzug für das Alter",
+        "recomputed": "≈ neu berechnet"
+      }
     },
     "terms": {
       "favourites": "Favoriten",

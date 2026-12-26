@@ -2,8 +2,9 @@ import type { EditionExplanation, ExplainedArticle, ExplainedStory } from "../ex
 import type { StoryOrigins } from "../explain/origins.js";
 import type { EditionPage } from "./editionPage.js";
 import type { Measure, Relaxation } from "./editionLogic.js";
-import { total, type Breakdown, type Check, type Remark, type Said, type Saying } from "../domain/terms.js";
-import { placesOf, rivals, type Rival, type StoryPlace } from "../explain/story.js";
+import { total, type Breakdown, type Check, type Remark } from "../domain/terms.js";
+import { whyLead } from "../explain/readout.js";
+import { measureAt, placesOf, rivals, type Rival, type StoryPlace } from "../explain/story.js";
 import {
   format,
   formatDateTime,
@@ -11,7 +12,6 @@ import {
   formatList,
   formatNumber,
   formatPercent,
-  formatSpan,
   getStrings,
   plural,
 } from "../lang/Strings.js";
@@ -19,6 +19,7 @@ import { topicLabel } from "../topics/topicNames.js";
 import { httpUrl } from "../util/url.js";
 import { nameOfLanguage } from "./LanguageSettings.js";
 import { button, el, link } from "./dom.js";
+import { said, told, word } from "./termText.js";
 
 /** What the ranking of one article is shown from. */
 export interface RankingPanelInput {
@@ -59,7 +60,7 @@ export function rankingPanel(input: RankingPanelInput, actions: RankingPanelActi
   box.append(
     placeGroup(article, input, place, actions),
     ...(story ? [importanceGroup(story, input.record)] : []),
-    group("popularity", ...article.popularityBy.remarks.map(remark), breakdownList(article.popularityBy, s.results.popularity)),
+    group("popularity", ...article.popularityBy.remarks.map(remark), breakdownList({ ...article.popularityBy, value: article.popularity }, s.results.popularity)),
     attentionGroup(article),
     interestsGroup(article, input.origins),
     ...(story ? [scoreGroup(article, story, input.record)] : []),
@@ -103,29 +104,6 @@ export function placeOrReason(article: ExplainedArticle, place: StoryPlace | nul
 }
 
 // ---- terms, whatever they are ---------------------------------------------------------------
-
-/** The locale's words for a key; the key itself if there are none (a rule newer than its words). */
-function word(words: object, key: string): string {
-  return (words as Record<string, string | undefined>)[key] ?? key;
-}
-
-function said(value: Said): string {
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return formatDecimal(value);
-  if ("count" in value) return formatNumber(value.count);
-  if ("points" in value) return formatDecimal(value.points, 1);
-  if ("share" in value) return formatPercent(value.share);
-  if ("span" in value) return formatSpan(value.span);
-  if ("sections" in value) return formatList(value.sections.map((id) => getStrings().view.names[id]));
-  return topicLabel(value.topic);
-}
-
-/** A text with everything a term says about itself filled in — or none, if it says too little for it. */
-function told(words: object, key: string, saying: Saying = {}): string {
-  const text = (words as Record<string, string | undefined>)[key] ?? "";
-  const full = format(text, Object.fromEntries(Object.entries(saying).map(([k, v]) => [k, said(v)])));
-  return /\{\w+\}/.test(full) ? "" : full;
-}
 
 const remark = ({ key, with: saying }: Remark): HTMLElement => note(told(getStrings().ranking.remarks, key, saying) || key);
 
@@ -176,14 +154,14 @@ function facts(...rows: (Fact | null)[]): HTMLElement {
   return list;
 }
 
-function placeGroup(article: ExplainedArticle, { record, recorded, page }: RankingPanelInput, place: StoryPlace | null, actions: RankingPanelActions): HTMLElement {
+function placeGroup(article: ExplainedArticle, { record, recorded }: RankingPanelInput, place: StoryPlace | null, actions: RankingPanelActions): HTMLElement {
   const s = getStrings().ranking;
   const { story, omitted } = article;
   const of = article.viaTag ? record.rankedByTag : record.ranked;
   const other = record.articles.find((a) => a.url === omitted?.by);
   const inOverview = place?.view === "overview";
   // How an edition that was only worked out came about says nothing about the one on screen.
-  const why = place?.role === "lead" ? (inOverview && recorded && page.lead !== null ? record.lead.why : place.why) : place && place.role !== "row" ? place.role : null;
+  const why = place && (place.role === "lead" ? whyLead(record, place, recorded) : place.role === "row" ? null : place.role);
   return group(
     "place",
     facts(
@@ -194,7 +172,7 @@ function placeGroup(article: ExplainedArticle, { record, recorded, page }: Ranki
       story?.rank ? { term: s.place.byScore, value: format(s.place.rank, { rank: story.rank.personal, of }) } : null,
     ),
     why ? note(word(s.placeWhy, why)) : null,
-    place ? note(s.orders[inOverview && place.role !== "topics" ? record.measures.top : record.measures.below]) : null,
+    place ? note(s.orders[measureAt(record, place)]) : null,
     recorded && !inOverview && story?.barred && !article.viaTag ? note(word(s.selection.barred, story.barred)) : null,
   );
 }
