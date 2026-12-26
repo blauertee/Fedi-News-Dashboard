@@ -157,6 +157,9 @@ export interface StoryClustererKnobs {
    * help here: some outlets stuff them.
    */
   minSharedTitle: number;
+  /** …or just one, if the items are at least this similar and share at least this many rare facts. */
+  oneFactSimilarity: number;
+  oneFactRare: number;
   /** Rare facts both items must share. */
   minSharedRare: number;
   /**
@@ -1398,6 +1401,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       windowMs: 24 * 60 * 60 * 1000,
       sameOutletWindowMs: 20 * 60 * 60 * 1000,
       minSharedTitle: 2,
+      oneFactSimilarity: 0.4,
+      oneFactRare: 5,
       minSharedRare: 1,
       nameWords: 3,
       rareMaxItems: 30,

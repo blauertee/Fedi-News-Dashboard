@@ -486,6 +486,8 @@
       "windowMs": 86400000,
       "sameOutletWindowMs": 72000000,
       "minSharedTitle": 2,
+      "oneFactSimilarity": 0.4,
+      "oneFactRare": 5,
       "minSharedRare": 1,
       "nameWords": 3,
       "rareMaxItems": 30,
