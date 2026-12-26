@@ -3,12 +3,14 @@ import type { NewsPool } from "./NewsPool.js";
 import type { StorySteering } from "./StorySteering.js";
 import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
+import type { NewsItem } from "../domain/models.js";
 import { primarySources } from "./OutletListStore.js";
 import { compose, hash, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
-import { storyMatcher } from "../pipeline/StoryClusterer.js";
+import { storyMatcherInSlices, type StoryMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
 import { attempt } from "../util/attempt.js";
+import { breath } from "../util/breath.js";
 
 /**
  * Where editions are made: hands the composer everything it asks for — which
@@ -16,6 +18,9 @@ import { attempt } from "../util/attempt.js";
  * blocked — and stores the result. DOM-free.
  */
 export class EditionDesk {
+  /** Which stories the pool holds, as last worked out: "3 new stories" and the edition that shows them ask the same. */
+  private matched: { items: readonly NewsItem[]; count: number; main: string; stories: StoryMatcher } | null = null;
+
   constructor(
     private readonly deps: {
       storage: StorageFacade;
@@ -38,7 +43,7 @@ export class EditionDesk {
 
   /** What a new edition would bring compared with `current`. */
   async preview(current: CurrentEdition | null): Promise<UpdatePreview> {
-    const items = this.deps.pool.currentItems;
+    const { items, context } = await this.prepare(false);
     let edition = current?.edition ?? null;
     if (edition && current?.provisional) {
       // The pool was still being filled: what is older than the edition came late, but is no news.
@@ -46,7 +51,6 @@ export class EditionDesk {
       const older = items.filter((i) => Date.parse(i.sourcePostCreatedAt) <= composedAt);
       edition = { ...edition, known: [...edition.known, ...older.map((i) => hash(i.canonicalUrl))] };
     }
-    const context = await this.context(false);
     await breath();
     return previewUpdate(items, edition, context);
   }
@@ -66,34 +70,42 @@ export class EditionDesk {
     const before = previous?.provisional ? null : (previous?.edition ?? null);
     return this.deps.editions.next(previous?.edition.id ?? null, async () => {
       await attempt("score by today's interests", this.deps.rescore?.() ?? Promise.resolve());
-      const context = await this.context(true);
+      const { items, context } = await this.prepare(true);
       await breath();
-      const pool = this.deps.pool.currentItems;
-      const edition = compose(pool, before, context);
-      return edition.blocks.length === 0 ? null : { edition, pool, provisional: partial && before === null };
+      const edition = compose(items, before, context);
+      return edition.blocks.length === 0 ? null : { edition, pool: items, provisional: partial && before === null };
     });
   }
 
-  /** `followUps` takes a second look at the whole pool; the preview, which only counts, does without. */
-  private async context(followUps: boolean): Promise<EditionContext> {
+  /** The pool as it is now, and what the composer asks about it. `followUps` takes a second look at the whole pool; the preview, which only counts, does without. */
+  private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext }> {
     const { storage, pool, history, steering } = this.deps;
     const now = (this.deps.now ?? Date.now)();
     const [main, read] = await Promise.all([primarySources(storage).list(), history.list(now), steering.load()]);
     pool.markRead(read.map((r) => r.url));
-    const items = pool.currentItems;
-    const stories = storyMatcher(items, { leadRank: outletRank(main) });
+    const items = [...pool.currentItems]; // more may arrive meanwhile
+    const stories = await this.storiesIn(pool.currentItems, main);
+    const followUpOf = followUps && read.length > 0 ? await followUpMatcher(items, read, now) : null;
     return {
-      now,
-      primarySources: new Set(main),
-      excluded: (item) => steering.excludes(item),
-      cluster: stories.cluster,
-      sameStory: stories.sameStory,
-      ...(followUps && read.length > 0 ? { followUpOf: followUpMatcher(items, read, now) } : {}),
+      items,
+      context: {
+        now,
+        primarySources: new Set(main),
+        excluded: (item) => steering.excludes(item),
+        cluster: stories.cluster,
+        sameStory: stories.sameStory,
+        ...(followUpOf ? { followUpOf } : {}),
+      },
     };
   }
-}
 
-/** Let the browser react between two pieces of work that each keep a slow computer busy for a while. */
-function breath(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve));
+  /** The matcher for the pool — the one from before, as long as the pool hasn't changed (it grows in place, or is replaced). */
+  private async storiesIn(items: readonly NewsItem[], main: readonly string[]): Promise<StoryMatcher> {
+    const known = { items, count: items.length, main: main.join() };
+    const { matched } = this;
+    if (matched && matched.items === items && matched.count === known.count && matched.main === known.main) return matched.stories;
+    const stories = await storyMatcherInSlices(items, { leadRank: outletRank([...main]) });
+    this.matched = { ...known, stories };
+    return stories;
+  }
 }

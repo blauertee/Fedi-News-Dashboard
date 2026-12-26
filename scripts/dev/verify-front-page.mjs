@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { MINUTE, TOPICS, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
+import { MINUTE, REV, TOPICS, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -756,7 +756,7 @@ const scenarios = {
         check("first start: said that it is being prepared", ((await s.ev("document.querySelector('.wait__title')?.textContent")) ?? "Abendausgabe").includes("Abendausgabe"));
         const order = await s.until(Q.order, (o) => o.length > 0, 40_000);
         check("…then an edition from more than the last hours", order.length >= 4 && (await s.ev("window.__fedi.items().length")) > 60, [order.length, await s.ev("window.__fedi.items().length")]);
-        const all = await s.until("window.__fedi.storage.get('CACHE', 'wallItems', 6).then((w) => w.length)", (n) => n >= 160, 30_000);
+        const all = await s.until(`window.__fedi.storage.get('CACHE', 'wallItems', ${REV.wallItems}).then((w) => w.length)`, (n) => n >= 160, 30_000);
         check("the whole day follows by itself", all === 160, all);
         check("…without being announced as news", (await s.until(Q.update, (u) => u.state === "current")).state === "current", await s.ev(Q.update));
         check("timeline pages stay within the bounds", fake.requests.filter((r) => r.includes("timelines")).length <= 14);
@@ -892,7 +892,7 @@ const scenarios = {
       try {
         await s.until(Q.state, (v) => v === DE.update.upToDate);
         const id = await s.ev(pageId);
-        await s.ev("window.__fedi.storage.get('CACHE', 'edition', 2).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, provisional: true }, 2))");
+        await s.ev(`window.__fedi.storage.get('CACHE', 'edition', ${REV.edition}).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, provisional: true }, ${REV.edition}))`);
         await s.ev("scrollTo(0, 300)");
         await s.until("window.__fedi.storage.get('CACHE', 'frontPagePlace', 2).then((p) => p?.y ?? 0)", (y) => y === 300);
         await reload(s.send);
@@ -1001,7 +1001,7 @@ const scenarios = {
       // A stored edition nobody can draw.
       const s = await session("damaged", { seed: ready() });
       try {
-        await s.ev("window.__fedi.storage.get('CACHE', 'edition', 2).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, page: { id: e.page.id } }, 2))");
+        await s.ev(`window.__fedi.storage.get('CACHE', 'edition', ${REV.edition}).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, page: { id: e.page.id } }, ${REV.edition}))`);
         await reload(s.send);
         check("a damaged edition is made anew instead of leaving the page blank", (await s.until(Q.order, (o) => o.length > 0)).length > 0);
       } finally { s.close(); }
@@ -1162,7 +1162,7 @@ const scenarios = {
       await s.key("Escape");
       const rebuilt = await s.until(Q.order, (o) => o.length > 0 && o.every((t) => t.startsWith("Fresh")), 40_000);
       check("another time span: a new pool and a new edition when Settings closes", rebuilt.length > 0 && rebuilt[0] !== old[0], rebuilt);
-      check("…no edition of the old feed is left", (await s.ev("window.__fedi.storage.get('CACHE', 'pastEditions', 2)")) === null);
+      check("…no edition of the old feed is left", (await s.ev(`window.__fedi.storage.get('CACHE', 'pastEditions', ${REV.pastEditions})`)) === null);
 
       await s.click("#settings-btn");
       await s.until(visible("#settings-tab-account"), Boolean);

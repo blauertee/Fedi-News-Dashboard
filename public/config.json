@@ -14,6 +14,7 @@
   },
   "auth": {
     "scopes": "read write:follows write:lists",
+    "readOnlyScopes": "read",
     "appName": "Fedi News Dashboard",
     "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
     "androidRedirectUri": "de.jakobheinrich.fedinews://oauth",
@@ -247,7 +248,7 @@
         "science": [
           "wissen", "wissenschaft", "wissenschaften", "forschung", "gesundheit", "medizin",
           "medizin-gesundheit", "digital", "digitales", "digitale-welt", "technik", "technologie",
-          "netzwelt", "netzpolitik", "internet", "computer", "it", "ki", "kuenstliche-intelligenz",
+          "netzwelt", "netzpolitik", "internet", "computer", "ki", "kuenstliche-intelligenz",
           "mobiles", "klima", "klimawandel", "klimaschutz", "umwelt", "natur", "natur-umwelt", "oekologie",
           "raumfahrt", "weltraum", "space", "astronomie", "psychologie", "archaeologie", "geschichte",
           "science", "science-environment", "health", "tech", "technology", "gadgets", "ai", "climate",
@@ -263,7 +264,7 @@
           "familie", "kinder", "partnerschaft", "liebe", "religion", "kirche", "glaube", "essen",
           "essen-trinken", "kulinarik", "genuss", "rezepte", "feuilleton", "zeitgeist", "kriminalitaet",
           "justiz", "tatort-und-polizeiruf", "culture", "arts", "entertainment-arts", "books", "music",
-          "movies", "television", "media", "travel", "life", "style", "food", "features"
+          "movies", "television", "media", "travel", "life", "style", "food"
         ],
         "sport": [
           "sport", "sports", "sportnachrichten", "fussball", "bundesliga", "2-bundesliga", "dfb-pokal",
@@ -378,7 +379,9 @@
       "foreignTlds": [
         "at", "ch", "li", "lu", "uk", "fr", "it", "es", "nl", "be", "dk", "se", "no", "fi", "pl", "cz",
         "us", "ca", "au", "ie"
-      ]
+      ],
+      "contestedSections": ["economy"],
+      "contestingKeywords": 2
     },
     "storyFlagger": {
       "opinionLdTypes": ["OpinionNewsArticle"],
@@ -401,9 +404,9 @@
         "\\+\\+\\+",
         "^live\\s*[:|+–]",
         "\\btagesschau\\b.*\\b(?:in 100 sekunden|\\d{1,2}(?::\\d{2})? uhr)\\b",
-        "\\bheute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
-        "\\bdie lage (?:am|zum) \\p{L}+",
-        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am|vom|des) \\p{L}+|der tag im überblick)\\b"
+        "^heute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
+        "\\bdie lage (?:am (?:morgen|mittag|abend|wochenende)|zum (?:morgen|abend))\\b",
+        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am (?:morgen|mittag|abend)|vom tage?|des tages)|der tag im überblick)\\b"
       ],
       "paywallClaimIgnoredHosts": ["spiegel.de"],
       "paywallPageMarkers": [{"host": "spiegel.de", "pattern": "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true"}],
@@ -412,7 +415,7 @@
         "^https://www\\.heise\\.de/(?:[^?#]*/)?heiseplus/",
         "^https://[^/]+/plus/[^?#]+"
       ],
-      "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|\\s)€\\s*(?:$|https?:)"]
+      "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"]
     },
     "outlets": {
       "regional": [
@@ -430,7 +433,6 @@
       "sections": {
         "heise.de": "science",
         "golem.de": "science",
-        "netzpolitik.org": "science",
         "t3n.de": "science",
         "spektrum.de": "science",
         "scinexx.de": "science",
@@ -486,7 +488,9 @@
       "rareFactWeight": 4,
       "apartDiscount": 0.5,
       "linkSimilarity": 0.2,
+      "sameWordingShare": 0.6,
       "maxSize": 24,
+      "sliceMs": 12,
       "titleWeight": 2,
       "teaserWeight": 1,
       "tagWeight": 0.5,
@@ -578,7 +582,8 @@
             "video", "bilder", "lesen", "zeigen", "frage", "fragen", "antwort", "grund", "gründe",
             "plan", "pläne", "idee", "ziel", "erfolg"
           ],
-          "endings": ["ern", "em", "en", "er", "es", "e", "n", "s"]
+          "endings": ["ern", "em", "en", "er", "es", "e", "n", "s"],
+          "placePattern": "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Ii]m|[Bb]ei|[Aa]us|[Nn]ahe|[Nn]ach|[Aa]uf)\\s+(?:de[rmn]\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)"
         },
         "en": {
           "stopwords": [
@@ -643,7 +648,8 @@
             "risk", "fear", "hope", "concern", "critics", "critical", "right", "rights", "group",
             "members", "service", "services", "open", "close", "start", "end", "left", "behind"
           ],
-          "endings": ["ing", "ed", "es", "s", "e", "y", "ies"]
+          "endings": ["ing", "ed", "es", "s", "e", "y", "ies"],
+          "placePattern": "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Aa]t|[Oo]n|[Nn]ear|[Ff]rom)\\s+(?:the\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)"
         }
       },
       "formatPatterns": [
@@ -657,14 +663,17 @@
         "\\blage am (?:morgen|mittag|abend)\\b|\\bam (?:morgen|abend):|was (?:heute |jetzt )?wichtig (?:ist|wird|war)|nachrichtenüberblick|(?:morning|evening) briefing|^ki-update\\b",
         "\\bbilder (?:des tages|des jahres|der woche)\\b|\\bin pictures\\b|\\bphotos of (?:the|20\\d\\d)\\b",
         "^(?:das )?wetter\\b|wettervorhersage|wetteraussichten|weather forecast",
-        "jahresrückblick|year in review|^best of\\b"
+        "jahresrückblick|year in review|^best of\\b",
+        "\\bdax (?:schließt|startet|eröffnet|beendet|legt|gibt|verliert|gewinnt|fällt|steigt|kaum|im|mit|vor|nach)\\b|\\bwall street (?:opens|closes|ends)\\b"
       ],
       "turnPatterns": [
         "überstimm|\\bkipp|gekippt|aufgehoben|\\bhebt .* auf\\b|widerruf|overrid|overrul|overturn|\\brevers|\\blift(?:s|ed)\\b",
         "abgesagt|zurückgezogen|\\bzieht .* zurück\\b|stopp(?:t|en)\\b|scheiter|abgelehnt|\\blehnt .* ab\\b|\\bcancel|scrapp|withdr[ae]w|\\bcalls? off\\b|\\breject",
         "\\bverlänger|\\bextend",
-        "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b"
+        "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b",
+        "\\bbeendet\\b|\\bbefreit\\b|\\büberwältigt|\\bgefasst\\b|\\btot aufgefunden\\b|\\bfindet leiche|\\bfreed\\b|\\bfound (?:dead|safe)\\b|\\bcaptured\\b"
       ],
+      "kickerPattern": "^.{2,50}?(?::|\\s[-–|])\\s",
       "boilerplatePatterns": [
         "hier finden sie informationen zu dem thema[^.]*\\.",
         "\\blesen sie (?:jetzt|mehr|hier)\\b",
@@ -691,9 +700,105 @@
     "W_ABS": 0.5
   },
   "topics": {
-    "SUBSUMPTION_MIN": 0.8,
     "MIN_TAG_DF": 3,
-    "ROOT_EMERGENCE_DF": 25
+    "text": {
+      "minChars": 2,
+      "maxChars": 60,
+      "maxWords": 7,
+      "framingPattern": "^(?:schwerpunkt|thema|dossier|category|topic|tag|location)\\s*[:\\s]\\s*(?=\\S)",
+      "trailingYearPattern": "[\\s_-]*(?<!\\d)(?:19|20)\\d\\d$",
+      "codePattern": "^(?!category:|topic:|tag:|location:|thema:)[a-z]{2,20}:\\S|==?$|^(?:package|stream|eoy)-|^\\d+[.:-]?\\d*\\s*(?:uhr)?$|^\\d+\\+?-\\d+$|^paywall-|^(?:heute|today)\\s*\\d",
+      "notTopics": [
+        "abo", "actualidad", "actualite", "actualites", "affaires", "aktuell", "aktuelle", "aktuelles",
+        "alert", "allarticles", "allgemein", "analyse", "analysen", "analysis", "archiv", "archive",
+        "archives", "article", "articlepost", "articles", "articletype", "artikel", "audio", "beitraege",
+        "beitrag", "beitrage", "bestof", "bilder", "bildergalerie", "billet", "blickpunkt", "blog", "blogs",
+        "breaking", "breakingnews", "buntes", "category", "chroniques", "chroniqus", "column", "contigo",
+        "day", "dertag", "deutsch", "deutschlandundwelt", "deutschlandwelt", "dielageamabend",
+        "dielageammorgen", "dienstag", "dimanche", "domingo", "donnerstag", "dossier", "dossiers",
+        "eilmeldung", "empfehlung", "empfehlungen", "english", "enquetes", "enqutes", "epaper", "exclusive",
+        "exklusiv", "factiva", "feature", "features", "focus", "fokus", "fotos", "fotostrecke", "freitag",
+        "friday", "frontpage", "galerie", "gallery", "general", "gestern", "global", "heute", "hintergrund",
+        "home", "homepage", "inbrief", "infografik", "inland", "interview", "interviews", "jahresruckblick",
+        "jahresruckblick2026", "jahresrueckblick", "jahresrueckblick2026", "jeudi", "journal", "jueves",
+        "juves", "kurzmeldung", "kurzmeldungen", "kurznachrichten", "language", "latestnews", "leben",
+        "lesestuckrechercheundreportage", "lesestueckrechercheundreportage", "leute", "live", "liveblog",
+        "livestream", "liveticker", "local", "lokal", "lokales", "lokalnachrichten", "long", "longform",
+        "longread", "lundi", "lunes", "magazin", "magazine", "mardi", "martes", "medium", "meldungen",
+        "mercredi", "miercoles", "misc", "mittwoch", "monday", "montag", "morgen", "nachrichten", "national",
+        "nationales", "news", "newsblog", "newsletter", "newsletters", "newsticker", "noticias", "notizie",
+        "pagetype", "panorama", "partner", "paywall", "pensamiento", "people", "personalien", "photos",
+        "plus", "podcast", "podcasts", "premium", "presse", "pressemitteilung", "print", "prominente",
+        "quiz", "raetsel", "ratgeber", "ratsel", "region", "regional", "regionales", "regionen", "report",
+        "reportage", "reportagen", "reportageundrecherche", "reports", "sabado", "samedi", "samstag",
+        "saturday", "schlagzeilen", "schwerpunkt", "serie", "serien", "service", "short", "shortform",
+        "smartnews", "socialauswahl", "socialflow", "sonntag", "sonstiges", "special", "spezial",
+        "startseite", "stories", "story", "storytype", "subject", "sunday", "tag", "tagesstart",
+        "tageszusammenfassung", "tags", "thema", "themen", "thursday", "ticker", "time", "topic", "topics",
+        "topnews", "topposts", "topstories", "topstory", "tribunes", "tuesday", "tusday", "uberblick",
+        "ueberblick", "umfrage", "uncategorized", "unkategorisiert", "update", "updates", "vendredi",
+        "vermischtes", "verschiedenes", "video", "videonews", "videos", "viernes", "voices", "vorort",
+        "wednesday", "zeitung", "zusammenfassung"
+      ],
+      "minOutletName": 4,
+      "endings": {
+        "de": ["innen", "en", "er", "es", "e", "n", "s"],
+        "en": ["es", "s"],
+        "fr": ["s", "x"],
+        "es": ["es", "s"]
+      },
+      "minStem": 5
+    },
+    "dictionary": {
+      "url": "./topics/topics.txt"
+    },
+    "statistics": {
+      "halfLifeDays": 21,
+      "minCount": 0.25,
+      "boilerplateShare": 0.1,
+      "boilerplateMinStories": 20,
+      "minOutlets": 2,
+      "minDfOneOutlet": 12,
+      "related": {
+        "minTogether": 3,
+        "minOutlets": 2,
+        "minLift": 3,
+        "max": 5
+      }
+    },
+    "lookup": {
+      "enabled": false,
+      "endpoint": "https://{lang}.wikipedia.org/w/api.php",
+      "languages": ["de", "en", "fr", "es", "it"],
+      "batchSize": 50,
+      "maxRequestsPerRun": 2,
+      "maxRequestsPerDay": 12,
+      "minDf": 3,
+      "timeoutMs": 15000,
+      "maxlagSeconds": 5,
+      "ttlMs": 15552000000,
+      "negativeTtlMs": 2592000000,
+      "maxEntries": 4000,
+      "descriptions": [
+        { "pattern": "politiker|staatspräsident|ministerpräsident|bundeskanzler|politician|president of|prime minister|chancellor|diplomat|minister\\b", "kind": "person", "parent": "politics" },
+        { "pattern": "(?:fußball|handball|basketball|hockey|tennis|volleyball|football|soccer|rugby|ski|schach|golf)\\w*(?:spieler|trainer|fahrer|torwart| player| coach| manager)|athlet|sportler|rennfahrer|racing driver|skier|swimmer|schwimmer|boxer", "kind": "person", "parent": "sports" },
+        { "pattern": "schauspieler|sänger|musiker|schriftsteller|regisseur|autor\\b|rapper|\\bactor\\b|actress|singer|musician|writer|filmmaker|film director|author|moderator|presenter|comedian|kabarettist", "kind": "person", "parent": "culture" },
+        { "pattern": "unternehmer|manager|entrepreneur|business(?:man|woman|person)|executive\\b(?! department)|investor", "kind": "person", "parent": "business" },
+        { "pattern": "wissenschaftler|physiker|chemiker|biologe|informatiker|historiker|mathematiker|scientist|physicist|chemist|biologist|historian|economist|ökonom(?:in)?\\b", "kind": "person", "parent": "science" },
+        { "pattern": "bischof|papst|theologe|bishop|pope|theologian|journalist", "kind": "person", "parent": "society" },
+        { "pattern": "(?:fußball|sport|eishockey|handball|basketball)\\w*(?:verein|club|klub|mannschaft|verband|liga)|(?:football|hockey|basketball|sports) (?:club|team|league|association)", "kind": "org", "parent": "sports" },
+        { "pattern": "partei\\b|political party|ministerium|behörde|ministry|government agency|executive department|regierung\\b", "kind": "org", "parent": "politics" },
+        { "pattern": "zeitung|zeitschrift|rundfunk|fernsehsender|newspaper|magazine|broadcaster|television (?:channel|network)|nachrichtenagentur|news agency", "kind": "org", "parent": "culture" },
+        { "pattern": "(?:software|internet|technologie|halbleiter)\\w*(?:unternehmen|konzern|hersteller)|(?:technology|software|semiconductor|internet) company", "kind": "org", "parent": "technology" },
+        { "pattern": "unternehmen\\b|konzern|hersteller|company|corporation|manufacturer", "kind": "org", "parent": "business" },
+        { "pattern": "betriebssystem|programmiersprache|software|messenger|webbrowser|operating system|programming language|social networking|smartphone|chatbot", "kind": "product", "parent": "technology" },
+        { "pattern": "\\bkrieg|\\bschlacht|militär|\\bwar\\b|\\bbattle|military operation", "kind": "event", "parent": "conflict" },
+        { "pattern": "wahl\\b|election", "kind": "event", "parent": "politics" },
+        { "pattern": "spielfilm|fernsehserie|roman\\b|album|film by|television series|novel|computerspiel|video game", "kind": "work", "parent": "culture" },
+        { "pattern": "krankheit|infektion|disease|infection|medikament|medication", "kind": "subject", "parent": "health" },
+        { "pattern": "\\b(?:stadt|gemeinde|ort|stadtteil|landkreis|kreis|bundesland|kanton|region|insel|fluss|berg|staat)\\b|\\b(?:city|town|village|municipality|district|county|state|country|island|river|mountain)\\b", "kind": "place", "parent": null }
+      ]
+    }
   },
   "feed": {
     "MIN_TIME_WINDOW_MS": 86400000
@@ -906,8 +1011,8 @@
           "\\blive-?(blog|ticker)\\b",
           "\\bnews-?(blog|ticker)\\b",
           "^\\s*\\+\\+\\+",
-          "^die lage\\b",
-          "^(tagesschau|tagesthemen|heute journal)\\b",
+          "^die lage am (?:morgen|mittag|abend)\\b",
+          "^(?:tagesschau|tagesthemen|heute[ -]journal)(?:\\s*(?:\\d|vom\\b|um\\b|am\\b|[:|]|$)|\\s+[-–])",
           "podcast",
           "\\bnewsletter\\b",
           "\\bquiz\\b"
@@ -1008,8 +1113,9 @@
   },
   "cooccurrence": {
     "maxTags": 4000,
-    "maxPairs": 30000,
+    "maxPairs": 20000,
     "pruneToFraction": 0.8,
+    "maxSpellings": 8,
     "flushDebounceMs": 2000
   },
   "startPage": {

@@ -28,6 +28,8 @@ const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
 const { TopicScorer } = await import(`${B}/topics/TopicScorer.js`);
 const { getConfig } = await import(`${B}/config/Config.js`);
+// The tree's levels come from the topic dictionary (scripts/topics.test.mjs checks the real one).
+globalThis.__APP_TOPICS__ = ["politics\t7163\ts\t\tPolitics", "spd\t49768\to\tpolitics\tSPD", "sports\t349\ts\t\tSports", "world\t16502\ts\t\tWorld"].join("\n");
 const { domainOf } = await import(`${B}/util/url.js`);
 
 // ---- harness ---------------------------------------------------------------
@@ -211,7 +213,7 @@ const rankAt = (w) => new Ranker({ ...cfg.ranking, W_ABS: w });
 
 /**
  * A timeline where `spd` (niche) always co-occurs with `politics` (broad), plus
- * unrelated topics — so the hierarchy learns politics ⊃ spd, and idf separates
+ * unrelated topics. The dictionary files spd under politics, and idf separates
  * niche from broad.
  */
 async function topicWorld() {
@@ -307,9 +309,9 @@ async function topicWorld() {
   const world = await topicWorld();
   const tree = await world.hierarchy.current();
 
-  // T1 — precondition: the hierarchy actually learned politics ⊃ spd.
+  // T1 — precondition: the tree has spd under politics.
   const spdParent = tree["spd"]?.parents?.[0];
-  check("T1 hierarchy learned politics ⊃ spd", spdParent === "politics");
+  check("T1 the tree has politics ⊃ spd", spdParent === "politics");
 
   // T2 — hiding the root politics gates an item tagged ONLY with the child spd,
   // while an unrelated topic is untouched.

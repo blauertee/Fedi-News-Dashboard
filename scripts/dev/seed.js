@@ -47,7 +47,7 @@
   }
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", items, 6);
+  await s.set("CACHE", "wallItems", items, 7);
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   return "seeded";
 })();

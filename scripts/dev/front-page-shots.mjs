@@ -1,13 +1,15 @@
 /**
  * Screenshots of the front page with a pool of real items (real-pool.mjs), at a
  * chosen time of day. No request leaves the machine: the instance is a stub, and
- * pictures come from a folder of local ones — the pool's own are on the outlets'
- * servers, so what is judged here is the layout, not each crop.
+ * the pool's own pictures are on the outlets' servers. So each is drawn as a card
+ * with its address on it, which shows whether a story has *its* picture; with
+ * `--pictures` it is one of a folder of local ones instead — any of them, whatever
+ * the story is about — to judge the layout.
  *
  *   npm run build && npm run serve
  *   node --experimental-websocket scripts/dev/front-page-shots.mjs <pool.json> <now> <outDir> [options]
  *
- *   --pictures <dir>    local pictures to show (default: none, every story is text only)
+ *   --pictures <dir>    local pictures to show, dealt out blindly (default: each picture's address)
  *   --views a,b         views to open (default overview,germany,videos), and what lies over them:
  *                       menu, why, editions, saved, read, interests, settings, settings-<page>, pick, logout, player
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
@@ -18,7 +20,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
-import { TOPICS } from "./front-page.fixtures.mjs";
+import { REV, TOPICS } from "./front-page.fixtures.mjs";
 
 const [poolFile, at, outDir, ...rest] = process.argv.slice(2);
 if (!poolFile || !at || !outDir) {
@@ -55,12 +57,23 @@ await stubNetwork(browser, (req) => {
   if (u.pathname.endsWith("/verify_credentials")) return { status: 200, body: { id: "1", acct: "anna", display_name: "", url: "", followers_count: 0, following_count: 24 } };
   if (u.hostname === "social.invalid") return { status: 200, body: [] };
   if (/\.mp4|\/embed/.test(u.pathname)) return new Promise(() => {}); // a video that goes on loading
-  if (files.length === 0) return { status: 404, body: "" };
   let h = 0;
   for (const c of req.url) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  if (files.length === 0) return { status: 200, headers: { "Content-Type": "image/svg+xml" }, body: addressCard(u, h % 360) };
   const file = files[h % files.length];
   return { status: 200, headers: { "Content-Type": `image/${file.split(".").pop()}` }, body64: readFileSync(join(pictures, file)).toString("base64") };
 });
+/** A picture's host and the telling words of its path, as a picture. */
+function addressCard({ hostname, pathname }, hue) {
+  const words = decodeURIComponent(pathname).split(/[^\p{L}]+/u).filter((w) => w.length > 3 && !/^(?:image|images|jpe?g|webp|original|cache|preview|cards|files|bilder)$/i.test(w));
+  const lines = [];
+  for (const w of [...new Set(words)].slice(-12)) {
+    if (lines.length && lines.at(-1).length + w.length < 26) lines[lines.length - 1] += ` ${w}`;
+    else lines.push(w.slice(0, 30));
+  }
+  const text = [hostname, ...lines.slice(0, 5)].map((l, i) => `<text x="640" y="${250 + i * 74}" font-size="${i ? 62 : 40}">${l.replace(/[<&]/g, "")}</text>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="hsl(${hue} 35% 34%)"/><g fill="#fff" font-family="sans-serif" text-anchor="middle">${text}</g></svg>`;
+}
 const url = process.env.URL || "http://localhost:8080/";
 await send("Page.navigate", { url });
 await started(send);
@@ -71,7 +84,7 @@ await evaluate(send, `(async () => {
   const s = window.__fedi.storage;
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, 6);
+  await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, ${REV.wallItems});
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);

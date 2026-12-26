@@ -7,6 +7,7 @@ import {
   FEED_SOURCE,
   HELPER_NAME,
   PRIMARY_SOURCES,
+  PROFILE_EPOCH,
   PROGRESSIVE_KNOBS,
   READER_VIEW,
   REGIONAL_OUTLETS,
@@ -15,6 +16,7 @@ import {
   SAVED_STORIES,
   SETUP_STATE,
   SIMPLE_MODE,
+  TOPIC_SPLITS,
   TOPIC_TREE,
   UI_LOCALE,
   WEATHER_PLACE,
@@ -119,6 +121,7 @@ const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "saved", "settin
 function transferRules(): Map<string, TransferRule> {
   return new Map<string, TransferRule>([
     [TOPIC_TREE.key, { rev: TOPIC_TREE.rev, part: "interests", valid: validTopicTree, clean: cleanTopicTree }],
+    [TOPIC_SPLITS.key, { rev: TOPIC_SPLITS.rev, part: "interests", valid: validTopicSplits }],
     [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validHostList, clean: (v) => [...new Set(v as string[])] }],
     [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
@@ -144,9 +147,9 @@ function transferRules(): Map<string, TransferRule> {
  */
 export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key];
 
-/** Every PROFILE key this build knows (portable + account-bound), for the registry test. */
+/** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {
-  return [...transferRules().keys(), ...ACCOUNT_BOUND_KEYS];
+  return [...transferRules().keys(), ...ACCOUNT_BOUND_KEYS, PROFILE_EPOCH.key];
 }
 
 /**
@@ -247,7 +250,9 @@ export class ProfileTransfer {
    * failure the old profile is untouched and the error rethrown). Account-bound
    * keys stay, and so does what the file only has in another revision — wiping
    * the interests here because the file's can't be read would help nobody.
-   * Anything else the file doesn't have goes back to its default.
+   * Anything else the file doesn't have goes back to its default. Afterwards no
+   * page that read the old profile — this one included — can write to the new
+   * one (`StorageFacade`, "Profile epochs"); the caller reloads.
    */
   async apply(plan: ImportPlan): Promise<void> {
     await this.storage.importProfile(plan.entries, [...ACCOUNT_BOUND_KEYS, ...plan.skippedKeys]);
@@ -310,6 +315,17 @@ function validTopicTree(v: unknown): boolean {
     if (!isBoolean(locked)) return false;
   }
   return true;
+}
+
+/** Spelling keys → ids of the topics each was taken out of. */
+function validTopicSplits(v: unknown): boolean {
+  return (
+    isPlainObject(v) &&
+    Object.entries(v).every(
+      ([key, ids]) =>
+        key !== "" && !isBuiltInKey(key) && Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === "string" && id !== ""),
+    )
+  );
 }
 
 /**

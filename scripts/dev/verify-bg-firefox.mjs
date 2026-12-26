@@ -20,7 +20,8 @@
  *   alarm       with no dashboard tab open, an alarm fires and the background
  *               fetches the timeline and the article pages
  *   paint       a new tab then has an edition of the fresh news (titles from the
- *               parsed article pages) and makes no request of its own
+ *               parsed article pages), makes no request of its own and doesn't even
+ *               open the packaged topic dictionary (which its own refresh does)
  *   bgFirst     while the background holds the refresh lock (slow stub), a new
  *               tab with the refresh due makes no request; it merges the
  *               background's broadcast when that finishes, and offers the news
@@ -94,6 +95,10 @@ if (args.includes("--verbose")) {
   const bgFile = join(extDir, "background.js");
   writeFileSync(bgFile, readFileSync(bgFile, "utf8").replace("DEFAULT_CONFIG.logging.minLevel", "0"));
 }
+// What the page reads with `fetch`, its own packaged files too: no browser tool reports those.
+writeFileSync(join(extDir, "probe.js"), 'const real = window.fetch; window.fetch = (what, ...rest) => { const all = JSON.parse(document.documentElement.dataset.fetched ?? "[]"); document.documentElement.dataset.fetched = JSON.stringify([...all, String(what?.url ?? what)]); return real(what, ...rest); };');
+const shell = join(extDir, "dashboard.html");
+writeFileSync(shell, readFileSync(shell, "utf8").replace("<script", '<script src="probe.js"></script><script'));
 const manifest = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8"));
 const ID = manifest.browser_specific_settings.gecko.id;
 const UUID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -337,6 +342,9 @@ try {
   check("a new tab has an edition of the news the background fetched", fresh.length === 8, `${fresh.length} "Fresh story" of ${titles?.length}`);
   check("…its titles come from the article pages (parsed in the background)", fresh.length > 0 && !(titles ?? []).some((t) => t.startsWith("Card")));
   check("…and the tab makes no request of its own", anyReqs(tPaint).length === 0, anyReqs(tPaint).map((l) => l.path).join(", "));
+  const packaged = async () => JSON.parse(await page("return document.documentElement.dataset.fetched ?? '[]'")).filter((f) => !/^https?:/.test(f));
+  const opened = await packaged();
+  check("…nor does it read the topic dictionary", opened.some((f) => f.endsWith("config.json")) && !opened.some((f) => f.endsWith("topics.txt")), opened.join(", "));
   const last = await idb("fedi-news-cache", "get", "lastFetchAt");
   const cursor = await idb("fedi-news-cache", "get", "timelineCursor");
   check("…timestamp and delta cursor were written by the background", last?.value > tA && cursor?.value?.sinceId === "9008", `cursor ${cursor?.value?.sinceId}`);
@@ -385,6 +393,7 @@ try {
   await page("document.querySelector('.update .btn').click(); return 1;"); // "Check for news"
   const tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 10_000);
   check("the tab started a refresh (timeline request in flight)", tabStarted);
+  check("(control) that reads the topic dictionary, once", (await packaged()).filter((f) => f.endsWith("topics.txt")).length === 1, (await packaged()).join(", "));
   await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 200 }); return 1;`);
   await sleep(1500);
   const tabDone = await waitFor(() => stub.inFlight === 0, 20_000);
@@ -472,7 +481,8 @@ try {
       };
     });
     return Promise.all([keys("fedi-news-profile"), keys("fedi-news-cache"), browser.storage.local.get(null).then(Object.keys)]);`);
-  check("…and nothing of the account is written back", left[0].length === 0 && left[1].every((k) => k === "backgroundRefreshState" || k === "wallItems") && !((await idb("fedi-news-cache", "get", "wallItems"))?.value?.length > 0) && left[2].length === 0, JSON.stringify(left));
+  // Of the profile only the mark stays that keeps other pages from writing the old one back.
+  check("…and nothing of the account is written back", left[0].join() === "profileEpoch" && left[1].every((k) => k === "backgroundRefreshState" || k === "wallItems") && !((await idb("fedi-news-cache", "get", "wallItems"))?.value?.length > 0) && left[2].length === 0, JSON.stringify(left));
 } catch (err) {
   console.log("  FAIL", err.stack ?? err);
   failed++;

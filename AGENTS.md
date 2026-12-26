@@ -180,6 +180,9 @@ loaders read first; the other three fetch
 copies packaged beside the bundle. **If you add a config/lang file, wire it into
 all three build scripts** — and note that a missing lang file is fatal, since
 `loadStrings` throws where `loadConfig` falls back to its defaults.
+The topic dictionary (`public/topics/topics.txt`, `__APP_TOPICS__`) travels the
+same way; without it every tag just stands for itself. It is generated — change
+`scripts/dev/topics/curated.mjs` and rebuild (docs/TOPICS.md §9), never the file.
 
 Two rules that keep the dev page working, both easy to break by accident:
 

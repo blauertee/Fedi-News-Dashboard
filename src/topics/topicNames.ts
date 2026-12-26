@@ -1,0 +1,48 @@
+import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import type { TopicId } from "../domain/taxonomy.js";
+import { getLocale } from "../lang/Strings.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("topic-names");
+
+/** CACHE: how the topics in use are called. Written with every rebuild of the topics. */
+const NAMES = { key: "topicNames", rev: 1 } as const;
+
+/**
+ * A topic's name per language, or one for all (`any`) when nobody translated it.
+ * Kept in every language, because the page that shows a name and the background
+ * page that writes it needn't have the same one loaded.
+ */
+export type TopicNames = Record<TopicId, { any?: string } & Partial<Record<string, string>>>;
+
+let names: TopicNames = {};
+
+/** Read the names once, so that `topicLabel` can answer synchronously. Safe to skip: ids are readable. */
+export async function loadTopicNames(storage: StorageFacade): Promise<void> {
+  try {
+    names = (await storage.get<TopicNames>("CACHE", NAMES.key, NAMES.rev)) ?? names;
+  } catch (err) {
+    log.warn("topic names unavailable", { err: String(err) });
+  }
+}
+
+export async function saveTopicNames(storage: StorageFacade, next: TopicNames): Promise<void> {
+  if (JSON.stringify(next) === JSON.stringify(names)) return;
+  names = next;
+  await storage.set("CACHE", NAMES.key, next, NAMES.rev);
+}
+
+/** A topic's name in the interface language: "Künstliche Intelligenz" / "AI" for one and the same topic. */
+export function topicLabel(id: TopicId): string {
+  if (!id) return "";
+  const known = Object.hasOwn(names, id) ? names[id]! : undefined;
+  const language = getLocale().slice(0, 2);
+  return known?.[language] ?? known?.any ?? known?.["en"] ?? known?.["de"] ?? labelFromId(id);
+}
+
+/** `Bundesrat (Deutschland)` → Bundesrat, `sicherheitslucken` → Sicherheitslucken, `socialDemocrats` → Social Democrats. */
+function labelFromId(id: TopicId): string {
+  if (/^[^\p{Ll}]|\s/u.test(id)) return id.replace(/\s*\([^)]*\)$/, "");
+  const spaced = id.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}

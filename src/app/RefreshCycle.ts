@@ -16,7 +16,7 @@ const log = createLogger("refresh-cycle");
  * What a refresh cycle works on: the news pool (`app/NewsPool`), the same in a
  * tab and in the extension background.
  */
-export interface RefreshWall {
+export interface RefreshPool {
   /** Every item it holds (what gets saved). */
   readonly currentItems: NewsItem[];
   /** Canonical URLs the refresh treats as already known. */
@@ -97,12 +97,12 @@ export interface RefreshCycleResult {
  */
 export async function runRefreshCycle(
   deps: RefreshCycleDeps,
-  wall: RefreshWall,
+  pool: RefreshPool,
   opts: RefreshCycleOptions = {},
 ): Promise<RefreshCycleResult> {
   const startPage = deps.startPage?.refresh(opts.signal) ?? Promise.resolve();
   try {
-    return await refreshNews(deps, wall, opts, startPage);
+    return await refreshNews(deps, pool, opts, startPage);
   } finally {
     // Also when the news failed: the forecast doesn't depend on the instance.
     await startPage;
@@ -111,7 +111,7 @@ export async function runRefreshCycle(
 
 async function refreshNews(
   deps: RefreshCycleDeps,
-  wall: RefreshWall,
+  pool: RefreshPool,
   opts: RefreshCycleOptions,
   startPage: Promise<void>,
 ): Promise<RefreshCycleResult> {
@@ -124,11 +124,11 @@ async function refreshNews(
   // known URLs so the updater only re-fetches the gaps. Sequential so the
   // updater never reads the topic tree / baseline mid-write.
   const { newItems, knownStatuses } = await deps.refresher.refresh(
-    wall.knownUrls(),
+    pool.knownUrls(),
     budget,
     // An abandoned run goes on for a while; whoever watched it has moved on.
     (done, total) => signal?.aborted || opts.onProgress?.(done, total),
-    wall.currentItems,
+    pool.currentItems,
     (item) => signal?.aborted || opts.onItem?.(item),
   );
   throwIfAborted(signal);
@@ -137,27 +137,27 @@ async function refreshNews(
     opts.backfillPages === undefined
       ? undefined
       : (await deps.refresher.needsBackfill(now())) ? budget.take(opts.backfillPages) : 0;
-  const visibleUrls = wall.visibleUrls?.();
-  const updated = await deps.statsUpdater.update(wall.currentItems, knownStatuses, {
+  const visibleUrls = pool.visibleUrls?.();
+  const updated = await deps.statsUpdater.update(pool.currentItems, knownStatuses, {
     budget,
     ...(visibleUrls ? { visibleUrls } : {}),
   });
   throwIfAborted(signal);
-  wall.applyUpdates(updated);
-  wall.appendItems(newItems);
+  pool.applyUpdates(updated);
+  pool.appendItems(newItems);
   // Stories age off only when fresher ones take their place.
-  if (newItems.length > 0) wall.pruneExpired();
+  if (newItems.length > 0) pool.pruneExpired();
   await assertSignedIn(deps);
   throwIfAborted(signal);
   // Pool first, then cursor + timestamp (RefreshProtocol), then tell the others.
-  await deps.wallCache.save(wall.currentItems);
+  await deps.wallCache.save(pool.currentItems);
   throwIfAborted(signal);
   await deps.refresher.commitCursor();
   const at = now();
   await deps.wallCache.saveLastFetch(at);
   await startPage;
   deps.channel.post({ type: "refreshed", at, newItems, updated });
-  const backfilled = await fillPool(deps, wall, {
+  const backfilled = await fillPool(deps, pool, {
     startedAt,
     ...(maxPages === undefined ? {} : { maxPages }),
     ...(signal ? { signal } : {}),
@@ -181,7 +181,7 @@ async function refreshNews(
  */
 export async function fillPool(
   deps: Pick<RefreshCycleDeps, "refresher" | "wallCache" | "channel" | "stillSignedIn" | "now">,
-  wall: RefreshWall,
+  pool: RefreshPool,
   opts: { signal?: AbortSignal; startedAt?: number; maxPages?: number } = {},
 ): Promise<number> {
   const { signal } = opts;
@@ -195,8 +195,8 @@ export async function fillPool(
     let step;
     try {
       step = await deps.refresher.backfill(
-        wall.currentItems,
-        wall.knownUrls(),
+        pool.currentItems,
+        pool.knownUrls(),
         Math.min(pagesPerStep, maxPages - pages),
         now(),
       );
@@ -209,14 +209,14 @@ export async function fillPool(
     if (step.pages === 0) break;
     pages += step.pages;
     added += step.newItems.length;
-    wall.appendItems(step.newItems);
+    pool.appendItems(step.newItems);
     await assertSignedIn(deps);
-    await deps.wallCache.save(wall.currentItems);
+    await deps.wallCache.save(pool.currentItems);
     throwIfAborted(signal);
     await deps.refresher.commitOlderCursor();
     if (step.newItems.length > 0) deps.channel.post({ type: "older", items: step.newItems });
   }
-  if (pages > 0) log.info("pool filled", { pages, added, wall: wall.currentItems.length });
+  if (pages > 0) log.info("pool filled", { pages, added, stories: pool.currentItems.length });
   return added;
 }
 

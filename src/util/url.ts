@@ -19,10 +19,10 @@ export function canonicalUrl(raw: string): string {
   }
 }
 
-/** Registrable-ish domain from a URL: hostname without a leading `www.`. */
+/** Registrable-ish domain from a URL: hostname without a leading `www.` (or the root's trailing dot, which would dodge a block). */
 export function domainOf(raw: string): string {
   try {
-    return new URL(raw).hostname.replace(/^www\./, "");
+    return new URL(raw).hostname.replace(/^www\.|\.$/g, "");
   } catch {
     return raw;
   }

@@ -6,15 +6,30 @@
  */
 export type Tier = "SECRET" | "PROFILE" | "CACHE";
 
+/**
+ * A condition on a PROFILE write, checked **inside the write's own
+ * transaction**: `check` gets what is stored under `key` at that moment and
+ * throws to call the whole write off (nothing is stored, the error is passed
+ * on). Checking before the write instead would leave a gap for another tab.
+ */
+export interface WriteGuard {
+  key: string;
+  check(stored: unknown): void;
+}
+
 export interface StorageBackend {
   get(tier: Tier, key: string): Promise<unknown | null>;
-  set(tier: Tier, key: string, value: unknown): Promise<void>;
-  delete(tier: Tier, key: string): Promise<void>;
+  /** `guard` comes only with the PROFILE tier. */
+  set(tier: Tier, key: string, value: unknown, guard?: WriteGuard): Promise<void>;
+  /** `guard` comes only with the PROFILE tier. */
+  delete(tier: Tier, key: string, guard?: WriteGuard): Promise<void>;
   list(tier: Tier, prefix?: string): Promise<string[]>;
   /**
-   * Write `puts` and delete `deletes` in the PROFILE tier as one transaction:
-   * either all of it is stored or nothing changed — also when the disk is full
-   * or the page is closed halfway. PROFILE is IndexedDB on every target.
+   * Make `entries` the PROFILE tier's content, in one transaction: they are
+   * written and every other key is deleted, except those in `keep` — either all
+   * of it or nothing, also when the disk is full or the page is closed halfway.
+   * What to delete is decided inside the transaction, so a key another tab just
+   * added doesn't survive. PROFILE is IndexedDB on every target.
    */
-  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void>;
+  replaceProfile(entries: ReadonlyMap<string, unknown>, keep: readonly string[]): Promise<void>;
 }

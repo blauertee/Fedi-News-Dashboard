@@ -245,6 +245,12 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   loses("an opinion piece", { flags: { opinion: true } });
   loses("satire", { flags: { satire: true } });
   loses("behind a paywall", { flags: { paywalled: true } });
+  loses("a live blog, whatever it is called", { flags: { live: true }, title: "Hochwasser an der Elbe" });
+  check("…which may be in the top block all the same", top(best({ flags: { live: true } })).includes(star));
+  loses("dated next year", { sourcePostCreatedAt: new Date(NOW + 365 * 24 * HOUR).toISOString() });
+  for (const title of ["Die Lage in Gaza bleibt angespannt", "Tagesschau-Sprecherin hört auf", "Die Lage am Arbeitsmarkt"]) {
+    check(`lead: "${title}" is a story`, best({ title }).lead === star);
+  }
   for (const title of ["tagesschau in 100 Sekunden", "Liveblog Nahost: Lage angespannt", "+++ Newsticker +++", "Die Lage am Morgen", "F.A.Z. Podcast für Deutschland: Papst Leo"]) {
     loses(`"${title}"`, { title });
   }
@@ -337,13 +343,11 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
 // Section order: fixed, whatever the user likes; affinity only settles what the config leaves open.
 {
   const pool = SECTIONS.flatMap((s, i) => Array.from({ length: 8 }, (_, j) => item(`${s}${j}`, { section: s, outletDomain: `o${(i + j) % 9}.example`, score: i / 10 })));
-  const keys = (c) => compose(pool, null, c).blocks.filter((b) => b.kind === "section").map((b) => b.section);
-  check("section order ignores scores and affinity", keys(ctx()).join() === SECTIONS.join() &&
-    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).join() === SECTIONS.join());
+  const keys = () => compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section);
+  check("section order ignores scores", keys().join() === SECTIONS.join());
   const saved = K.section.order;
   K.section.order = ["germany", "world"];
-  check("sections the order leaves out follow, the favourite first",
-    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).slice(0, 3).join() === "germany,world,sport");
+  check("sections the order leaves out follow, always in the same order", keys().join() === "germany,world,culture,economy,region,science,sport", keys().join());
   K.section.order = saved;
 }
 
@@ -416,6 +420,14 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const p = E.previewUpdate([...pool, scoop], current, ctx());
   check("a new lead is named", p.newLead?.title === "Big news" && p.newLead.isNew && p.newUrls.includes(scoop.canonicalUrl));
   check("without an edition everything on it is new", E.qualifyingCount(pool, null, ctx()) > 0);
+
+  // The lead's story gains an article that leads it from now on: no new lead.
+  const lead = item("lead", { section: "world", popularity: 1, ageH: 0 });
+  const main = item("main", { section: "world", popularity: 1, ageH: 0 });
+  const cluster = () => [{ leadUrl: main.canonicalUrl, memberUrls: [lead.canonicalUrl] }];
+  const before = compose([...pool, lead], null, ctx({ now: NOW - HOUR }));
+  const joined = E.previewUpdate([...pool, lead, main], before, ctx({ cluster }));
+  check("another article on the lead's story is no new lead", before.lead === lead.canonicalUrl && joined.newLead === null && !joined.newUrls.includes(main.canonicalUrl), JSON.stringify(joined));
 }
 
 // ---- parts of the day ---------------------------------------------------------------------------------
@@ -492,6 +504,16 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     const got = decide(state);
     check(`decide: ${name}`, got === want, `${got}, expected ${want}`);
   }
+  // An edition without stories: composed on a first load that had none yet, or when all were read.
+  const blank = ({ n, fetchedMin = 1, online = true }) => {
+    const d = E.decideEdition({ now: t(13), edition: { composedAt: t(12, 59), blocks: [] }, lastSeenAt: t(13), lastRefreshAt: t(13) - fetchedMin * MIN, online, qualifying: () => n });
+    return `${d.action}/${d.reason}`;
+  };
+  check("decide: an empty edition ends with the first story, no break needed", blank({ n: 1 }) === "compose/first");
+  check("…and stays while there is none", blank({ n: 0 }) === "keep/null" && blank({ n: 0, fetchedMin: 600, online: false }) === "keep/null");
+  check("…after a refresh, if the pool is old", blank({ n: 0, fetchedMin: 600 }) === "refresh-then-compose/first");
+  check("…while one with stories is kept", E.decideEdition({ now: t(13), edition: compose(realPool(40, 6), null, ctx({ now: t(12, 59) })), lastSeenAt: t(13), lastRefreshAt: t(13), online: true, qualifying: () => 9 }).action === "keep");
+
   let asked = 0;
   E.decideEdition({ now: t(13), edition: { composedAt: t(12) }, lastSeenAt: t(12, 59), lastRefreshAt: t(12, 59), online: true, qualifying: () => ++asked });
   check("decide: no dry run while the user is here", asked === 0);
@@ -505,6 +527,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("…after the wait: compose with what arrived", after("timeout", 1) === "compose/daypart/-" && after("timeout", 0) === "keep/null/1");
   check("…a failed refresh keeps the edition, marked stale", after("failed", 9) === "keep/null/1");
   check("…with no edition there is nothing to keep", after("failed", 0, null) === "compose/first/-");
+  check("…nor with an empty one, if there is a story after all", after("failed", 1, { composedAt: 1, blocks: [] }) === "compose/first/-" && after("done", 0, { composedAt: 1, blocks: [] }) === "keep/null/-");
 }
 
 // ---- EditionStore -------------------------------------------------------------------------------------------
@@ -544,6 +567,10 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("store: the page needs nothing from the pool", now.page.blocks.every((b) => b.stories.every((s) => s.url && s.title && s.outlet && s.publishedAt && Array.isArray(s.members))));
   await store.save(current, realPool(60, 8, K.history.max + 3));
   check("store: saving the same edition again adds nothing", (await store.listPastEditions()).length === K.history.max);
+
+  await store.save(compose([], null, ctx({ now: NOW + 90 * HOUR })), []);
+  await store.save(compose(realPool(20, 5), null, ctx({ now: NOW + 91 * HOUR })), realPool(20, 5));
+  check("store: an edition without stories isn't listed among the past ones", (await store.listPastEditions()).every((p) => p.count > 0 && p.title));
 
   const huge = item("huge", { section: "world", title: "x".repeat(5000), imageUrl: `data:image/png;base64,${"A".repeat(9000)}`, kind: "video", video: VIDEO });
   const long = item("long", { canonicalUrl: `https://o.example/${"y".repeat(5000)}`, section: "world" });

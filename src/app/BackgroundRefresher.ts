@@ -62,10 +62,10 @@ export interface TickResult {
  * The extension background's refresh: on each wake-up (alarm, browser start,
  * back at the machine) decide from persisted state whether a refresh is due
  * (`BackgroundPolicy`), and if so run **the same cycle a tab runs**
- * (`runRefreshCycle`) on a `NewsPool` built from the wall cache — under
+ * (`runRefreshCycle`) on a `NewsPool` built from storage — under
  * `REFRESH_LOCK` taken with `ifAvailable` (a tab refreshing, loading older or
  * rebuilding wins; the background just looks again later) and the same
- * `refresh.scheduler.taskTimeoutMs` deadline. On success the wall, cursor and
+ * `refresh.scheduler.taskTimeoutMs` deadline. On success the pool, cursor and
  * timestamp are written and `refreshed` is posted on `WALL_CHANNEL`, exactly
  * as a tab would, so open tabs merge it and the next new tab paints it at
  * once. It runs less often than a tab and spends fewer requests — on like counts
@@ -105,6 +105,9 @@ export class BackgroundRefresher {
 
   private async tickOnce(trigger: string): Promise<TickResult> {
     const { storage, net } = this.env.platform;
+    // This page isn't reloaded when a settings file replaces the profile. Every
+    // run reads all of it anew; one that a replacement overtakes fails and keeps nothing.
+    storage.renewProfile();
     const settings = new SettingsStore(storage);
     await settings.load();
     const session = await new OAuthClient(net, storage).currentSession();
@@ -157,11 +160,11 @@ export class BackgroundRefresher {
       return now?.instance === instance && now.token === session.token;
     };
     const loggedOut = new AbortController();
-    let wall: NewsPool | null = null;
+    let pool: NewsPool | null = null;
     const unsubscribe = channel.subscribe((msg) => {
       if (msg.type === "stopBackground") loggedOut.abort();
       if (msg.type === "loggedOut") loggedOut.abort();
-      else if (msg.type === "dismissed" && msg.dismissed) wall?.dismiss(msg.url);
+      else if (msg.type === "dismissed" && msg.dismissed) pool?.dismiss(msg.url);
     });
     try {
       const result = await platform.locks.run(
@@ -175,7 +178,7 @@ export class BackgroundRefresher {
             const blocked = await new BlockedOutletStore(platform.storage).getBlocked();
             const dismissed = await new DismissedStore(platform.storage).load();
             const cached = await this.wallCache.load();
-            const target = (wall = new NewsPool(cached, (d) => blocked.has(d), dismissed));
+            const target = (pool = new NewsPool(cached, (d) => blocked.has(d), dismissed));
             const topicStore = new TopicStore(platform.storage);
             const cycle = await runRefreshCycle(
               {
@@ -194,7 +197,7 @@ export class BackgroundRefresher {
               new: cycle.newItems.length,
               updated: cycle.updated.length,
               requests: cycle.requests,
-              wall: target.currentItems.length,
+              stories: target.currentItems.length,
             });
             return cycle.at;
           });

@@ -8,11 +8,12 @@ import type { Ranker } from "./stages/Ranker.js";
 import type { BaselineSample, OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
+import type { WikipediaLookup } from "../topics/WikipediaLookup.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { isAppeal, looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { getConfig } from "../config/Config.js";
@@ -31,6 +32,8 @@ export interface PipelineStages {
   baselines: OutletBaselineStore;
   hierarchy: TopicHierarchy;
   topicScorer: TopicScorer;
+  /** Asks what unknown tags mean, after the run; does nothing unless switched on. */
+  lookup?: WikipediaLookup;
   blockedOutlets: BlockedOutletStore;
   /** The regional and satire outlets, read once per run (`loadOutletLists`). */
   outletLists: () => Promise<OutletLists>;
@@ -41,7 +44,7 @@ export interface PipelineStages {
  * UI can gate its first paint on a fraction of them); each `settled` carries one
  * candidate's enrichment result — the finished item, or `null` if the page
  * turned out not to be an article and it was pruned. `known` hands a status of
- * a URL already on the wall to the StatsUpdater; `pendingCard` reports a link
+ * a URL already in the pool to the StatsUpdater; `pendingCard` reports a link
  * post whose preview card doesn't exist yet (see `ContentFilter.awaitingCard`),
  * so the refresher can re-check it later instead of losing it.
  */
@@ -53,17 +56,17 @@ export type PipelineEvent =
 
 /**
  * Options for a run. `sinceId` asks the instance for only newer statuses (a
- * background refresh); `knownUrls` are canonical URLs already on the wall. The
+ * background refresh); `knownUrls` are canonical URLs already in the pool. The
  * pipeline does not rebuild or re-fold those (it stays additive for the
  * baseline), but it DOES surface each of their fetched statuses as a `known`
- * event so the `StatsUpdater` — the sole updater of existing tiles — can refresh
+ * event so the `StatsUpdater` — the sole updater of known stories — can refresh
  * their engagement without a second timeline fetch.
  */
 export interface RunOptions {
   sinceId?: string;
   knownUrls?: Set<string>;
   /**
-   * Statuses already counted on a wall item: status id -> that item's canonical
+   * Statuses already counted on an item of the pool: status id -> that item's canonical
    * URL. A post with a shortened link is recognised by this when it comes back
    * (boosted, or after a restart), without opening the link again.
    */
@@ -89,7 +92,7 @@ interface Candidate {
   /**
    * The post had no preview card: the item rests on the post's link and text
    * until the page confirms it. The posts are kept in case the link turns out
-   * to lead to a story already on the wall.
+   * to lead to a story already in the pool.
    */
   linkOnly: boolean;
   statuses: MastodonStatus[];
@@ -100,7 +103,7 @@ interface Candidate {
 /** What one enrichment came to. */
 interface Enriched {
   item: NewsItem | null;
-  /** Posts that belong to a story already on the wall (its canonical URL). */
+  /** Posts that belong to a story already in the pool (its canonical URL). */
   known?: { url: string; statuses: MastodonStatus[] };
 }
 
@@ -119,10 +122,10 @@ interface RunState {
  * flow. Orchestration only — each stage owns its own logic.
  *
  * Two phases, deliberately NOT card-first: first gather every candidate (no
- * tiles painted yet), then reverse-fetch each page concurrently (bounded by the
+ * stories shown yet), then reverse-fetch each page concurrently (bounded by the
  * net pool) and emit each result as it settles. Because nothing is painted
  * before enrichment, a candidate the page doesn't confirm as an article is
- * pruned *before* it is ever shown — no tile is painted and then yanked. The UI
+ * pruned *before* it is ever shown — none appears and is then taken away. The UI
  * decides when to first paint and how to order. Topic tagging happens here;
  * ranking still comes later.
  */
@@ -141,13 +144,14 @@ export class Pipeline {
     // enriched, and never folded into the per-outlet baseline.
     const blocked = await this.stages.blockedOutlets.getBlocked();
     const lists = await this.stages.outletLists();
+    await this.stages.tagger.prepare();
     let seen = 0;
 
     for await (const status of this.statuses(opts)) {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
-      // A post already counted on a tile — whatever its link looks like.
+      // A post already counted on a story — whatever its link looks like.
       const knownAs = opts.knownStatuses?.get(status.id);
       if (knownAs !== undefined) {
         yield { type: "known", url: knownAs, status };
@@ -167,8 +171,8 @@ export class Pipeline {
         acct: status.account.acct,
       };
 
-      // Already on the wall: hand the status to the StatsUpdater (the sole
-      // updater of existing tiles) instead of folding/enriching it here.
+      // Already in the pool: hand the status to the StatsUpdater (the sole
+      // updater of known stories) instead of folding/enriching it here.
       if (opts.knownUrls?.has(url)) {
         yield { type: "known", url, status };
         continue;
@@ -185,7 +189,7 @@ export class Pipeline {
 
       const card = status.card;
       const attachments = status.mediaAttachments;
-      // One tile per article; later sharers still aggregate engagement in the
+      // One story per article; later sharers still aggregate engagement in the
       // deduplicator, but we only consider the URL once. A later post *with* a
       // card knows more than the bare link we started from, though.
       const existing = byUrl.get(url);
@@ -236,7 +240,7 @@ export class Pipeline {
           ...(outletName ? { outletName } : {}),
           // Hashtags give instant topics; page tags merge in after enrichment.
           tags: [...hashtags],
-          topics: this.stages.tagger.normalize(hashtags),
+          topics: this.stages.tagger.normalize(hashtags, { outlet: domainOf(url) }),
           engagement: { favourites: 0, reblogs: 0 },
           popularity: 0,
           score: 0,
@@ -314,9 +318,11 @@ export class Pipeline {
     log.info("enrichment complete", { kept, pruned });
 
     // Persist this run's buffered topic observations in one write, then fold
-    // the harvested page tags back into the tree for next session.
+    // the harvested page tags back into the tree for next session — once more
+    // if some of them turned out to be topics Wikipedia knows.
     await this.stages.tagger.flush();
     await hierarchy.recompute();
+    if (await this.stages.lookup?.learn()) await hierarchy.recompute();
   }
 
   /** The timeline's statuses, then any re-checked ones. */
@@ -345,10 +351,11 @@ export class Pipeline {
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
     const { videoHosts } = getConfig().pipeline.contentFilter;
-    const onPlatform = item.video?.kind === "iframe" && hostMatches(item.canonicalUrl, videoHosts);
+    const plays = item.video && [item.video, ...(item.video.fallbacks ?? [])].some((v) => v.kind === "iframe");
+    const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
-      const topics = await this.stages.tagger.tag(hashtags);
+      const topics = await this.stages.tagger.tag(hashtags, { outlet: item.outletDomain });
       const own: NewsItem = { ...item, topics };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
@@ -378,13 +385,20 @@ export class Pipeline {
     if (c.linkOnly) {
       if (!meta && (gone || !linkOnlyPresentable(c, finalUrl))) return this.prune(item, "unconfirmed-link");
       if (meta && !meta.title?.trim() && !statusTitle(c)) return this.prune(item, "no-title");
-      const settled = await this.settleUrl(c, canonicalUrl(finalUrl), run);
+    }
+    // Shortened although it has a card: a server that didn't follow the link names no outlet either.
+    if (c.linkOnly || c.shortened) {
+      // The post's own link was public (`articleLink`); where it leads need not be.
+      if (!isPublicUrl(finalUrl)) return this.prune(item, "private-address");
+      const settled = await this.settleUrl(c, canonicalUrl(finalUrl), meta !== null, run);
       if (settled) return settled;
     }
 
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
     // Without the page there is nothing to learn from: hashtags alone aren't recorded.
-    const topics = meta ? await this.stages.tagger.tag(rawTags) : item.topics;
+    const topics = meta
+      ? await this.stages.tagger.tag(rawTags, { outlet: item.outletDomain, language: meta.language ?? null })
+      : item.topics;
 
     // The page may know a better (or the only) playable source: its own mp4,
     // og:video, twitter:player or JSON-LD embedUrl.
@@ -425,14 +439,19 @@ export class Pipeline {
    * A link-only item's page was reached at `url`. If that is another website
    * than the link named (a shortener), the item takes the real address and
    * outlet — or, if that story is already here, hands over its posts and goes.
-   * Null when the item stays.
+   * The same on the outlet's own site, where a post often has a short form of the
+   * address (`taz.de/!6238508`) and a preview card the long one — but only for a
+   * page that was read (`confirmed`) and still looks like one article, and not
+   * when nothing but the query differs. Null when the item stays.
    */
-  private async settleUrl(c: Candidate, url: string, run: RunState): Promise<Enriched | null> {
+  private async settleUrl(c: Candidate, url: string, confirmed: boolean, run: RunState): Promise<Enriched | null> {
     const { item } = c;
-    if (domainOf(url) === item.outletDomain) return null;
+    const sameSite = domainOf(url) === item.outletDomain;
+    if (url === item.canonicalUrl) return null;
+    if (sameSite && !(confirmed && looksLikeArticleUrl(url) && pageOf(url) !== pageOf(item.canonicalUrl))) return null;
     if (run.blocked.has(domainOf(url))) return this.prune(item, "blocked-outlet");
     if (run.knownUrls.has(url)) {
-      log.debug("shortened link leads to a story on the wall", { link: item.canonicalUrl, url });
+      log.debug("shortened link leads to a story in the pool", { link: item.canonicalUrl, url });
       return { item: null, known: { url, statuses: c.statuses } };
     }
     const owner = run.owners.get(url);
@@ -445,10 +464,11 @@ export class Pipeline {
     run.dedup.merge(item.canonicalUrl, url);
     run.owners.delete(item.canonicalUrl);
     run.owners.set(url, item);
+    const was = { domain: item.outletDomain, url: item.canonicalUrl };
     item.canonicalUrl = url;
     item.outletDomain = domainOf(url);
     const { baselines, ranker } = this.stages;
-    const snapshot = await baselines.record([this.baselineSample(item)], { insertNew: true });
+    const snapshot = await baselines.record([{ ...this.baselineSample(item), was }], { insertNew: true });
     item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
     return null;
   }
@@ -466,6 +486,11 @@ export class Pipeline {
     debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason });
     return { item: null };
   }
+}
+
+/** An address without its query. */
+function pageOf(url: string): string {
+  return url.split("?", 1)[0]!;
 }
 
 /** The headline a link post's own text gave ("" when none; the item then shows the domain). */

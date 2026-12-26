@@ -1,6 +1,7 @@
 import type { InterestChange, TopicStore } from "./TopicStore.js";
 import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId } from "../domain/taxonomy.js";
+import { TopicHierarchy } from "./TopicHierarchy.js";
 import { topicLabel } from "./TagNormalizer.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -28,6 +29,11 @@ export type LearnedStep = readonly InterestChange[];
  *
  * Topics the user **locked** are left untouched. All of an item's nudges commit
  * through a single batched `TopicStore` write, not one round-trip per topic.
+ *
+ * **Ids of today.** A story on the page may have been tagged before the dictionary
+ * knew a word, and names the topic the old way. It is learned under its present id
+ * (`current`), so that the next rebuild of the tree has nothing to rename and
+ * `undo` finds what it changed.
  */
 export class InterestLearner {
   constructor(
@@ -50,9 +56,23 @@ export class InterestLearner {
     return this.learn(topics, -1);
   }
 
-  /** Take a step back: the affinities are what they were before it. */
+  /**
+   * Take a step back: the affinities are what they were before it. That holds too
+   * when a new version of the dictionary has renamed a topic since — unless it made
+   * one of two topics: which of the two feelings survived can't be told, so then an
+   * affinity that isn't the step's own result is left alone.
+   */
   async undo(step: LearnedStep): Promise<void> {
-    await this.topics.revertInterests(step);
+    if (step.length === 0) return;
+    const tree = await this.topics.getTree();
+    if (step.every(({ id }) => tree[id])) return this.topics.revertInterests(step);
+    const linker = await this.hierarchy().linker();
+    await this.topics.revertInterests(
+      step.map((change) => {
+        const id = tree[change.id] ? change.id : linker.relink(change.id);
+        return id === change.id ? change : { ...change, id, renamed: true };
+      }),
+    );
   }
 
   /** The topic a step moved most — the most specific one, by how learning goes — by name; null if that is none to say aloud. */
@@ -65,10 +85,10 @@ export class InterestLearner {
   }
 
   private async learn(topics: TopicId[], dir: 1 | -1, strength = 1): Promise<LearnedStep> {
-    const ids = [...new Set(topics.filter(Boolean))];
-    if (ids.length === 0) return [];
+    if (!topics.some(Boolean)) return [];
     const { CLICK_STEP: alpha, DISMISS_DECAY: rho, R0, CREDIT_SPLIT } = getConfig().learning;
     const { n, df } = await this.cooccurrence.snapshot();
+    const ids = await this.current([...new Set(topics.filter(Boolean))], df);
     const total = Math.max(n, 1);
     // Split the interaction's credit across the item's topics: one click on a
     // page that emits a dozen keywords must not mint a dozen full-strength
@@ -81,5 +101,26 @@ export class InterestLearner {
       log.debug("affinity nudged", { topic: id, from: a, to: next, g, split });
       return next;
     });
+  }
+
+  /**
+   * The topics' present ids. What a run of the pipeline tagged is counted under
+   * them, so the dictionary is needed only for a story from before — a click on any
+   * other must not wait for it.
+   */
+  private async current(ids: TopicId[], df: Readonly<Record<TopicId, number>>): Promise<TopicId[]> {
+    if (ids.every((id) => Object.hasOwn(df, id))) return ids;
+    const hierarchy = this.hierarchy();
+    const linker = await hierarchy.linker();
+    const kept = ids.filter((id) => Object.hasOwn(df, id) || linker.isTopic(id)); // "news" once was one
+    const now = kept.map((id) => (Object.hasOwn(df, id) ? id : linker.relink(id)));
+    const tree = await this.topics.getTree();
+    // What was felt about the topic so far may still be under the old id as well.
+    if (now.some((id, i) => id !== kept[i] && tree[kept[i]!])) await hierarchy.recompute();
+    return [...new Set(now)];
+  }
+
+  private hierarchy(): TopicHierarchy {
+    return new TopicHierarchy(this.topics, this.cooccurrence, getConfig().topics);
   }
 }

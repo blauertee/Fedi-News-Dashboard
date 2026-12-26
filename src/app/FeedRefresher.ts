@@ -13,6 +13,7 @@ import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
+import { WikipediaLookup } from "../topics/WikipediaLookup.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
@@ -83,14 +84,15 @@ export class FeedRefresher {
 
   /** A fresh pipeline (stages rebuilt per run; persistent stores reload state). */
   buildPipeline(source: TimelineSource = this.buildSource()): Pipeline {
-    const cooccurrence = new CooccurrenceStore(this.platform.storage);
+    const cooccurrence = new CooccurrenceStore(this.platform.storage, Date.now, { forOneRun: true });
     const hierarchy = new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics);
     return new Pipeline({
       source,
       dedup: new Deduplicator(),
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),
-      tagger: new TopicTagger(new TagNormalizer(), cooccurrence, this.topicStore),
+      tagger: new TopicTagger(new TagNormalizer(this.platform.storage), cooccurrence),
+      lookup: new WikipediaLookup(this.platform.net, this.platform.storage),
       ranker: new Ranker(getConfig().ranking),
       baselines: new OutletBaselineStore(this.platform.storage),
       hierarchy,
@@ -104,11 +106,11 @@ export class FeedRefresher {
    * Run the pipeline and stream its events, keeping the delta cursor and the
    * pending-card list up to date around it. `delta: false` ignores the delta
    * cursor (the cold load); a `budget` enables pending-card re-checks, charged
-   * to it (capped by `refresh.pendingCards.maxPerTick`). `wall` (the pool) lets posts with
+   * to it (capped by `refresh.pendingCards.maxPerTick`). `pool` lets posts with
    * shortened links be recognised (`RunOptions.knownStatuses`).
    */
   async *stream(
-    opts: { knownUrls?: Set<string>; wall?: NewsItem[]; delta?: boolean; budget?: RequestBudget } = {},
+    opts: { knownUrls?: Set<string>; pool?: NewsItem[]; delta?: boolean; budget?: RequestBudget } = {},
   ): AsyncGenerator<PipelineEvent> {
     const run = this.beginRun();
     const sourceKey = feedSourceKey(this.settings.feedSource);
@@ -123,7 +125,7 @@ export class FeedRefresher {
     for await (const event of this.buildPipeline(source).run({
       ...(sinceId ? { sinceId } : {}),
       ...(opts.knownUrls ? { knownUrls: opts.knownUrls } : {}),
-      ...(opts.wall ? { knownStatuses: statusIndex(opts.wall) } : {}),
+      ...(opts.pool ? { knownStatuses: statusIndex(opts.pool) } : {}),
       cardsGivenUp,
       recheck: recheck.statuses,
     })) {
@@ -211,14 +213,14 @@ export class FeedRefresher {
     knownUrls: Set<string> = new Set(),
     budget?: RequestBudget,
     onProgress?: (done: number, total: number) => void,
-    wall: NewsItem[] = [],
+    pool: NewsItem[] = [],
     onItem?: (item: NewsItem) => void,
   ): Promise<{ newItems: NewsItem[]; knownStatuses: Map<string, MastodonStatus[]> }> {
     const newItems: NewsItem[] = [];
     const knownStatuses = new Map<string, MastodonStatus[]>();
     let total = 0;
     let done = 0;
-    for await (const event of this.stream({ knownUrls, wall, delta: true, ...(budget ? { budget } : {}) })) {
+    for await (const event of this.stream({ knownUrls, pool, delta: true, ...(budget ? { budget } : {}) })) {
       if (event.type === "total") {
         total = event.count;
         onProgress?.(done, total);
@@ -279,8 +281,8 @@ export class FeedRefresher {
    * oldest sharer status id in the pool. A gap a refresh left is filled first,
    * down to where the pool was covered before. An exhausted cursor makes no request.
    */
-  async loadOlder(wall: NewsItem[]): Promise<{ newItems: NewsItem[]; exhausted: boolean }> {
-    const { newItems, exhausted } = await this.pageBackwards(wall, new Set(wall.map((i) => i.canonicalUrl)), {
+  async loadOlder(pool: NewsItem[]): Promise<{ newItems: NewsItem[]; exhausted: boolean }> {
+    const { newItems, exhausted } = await this.pageBackwards(pool, new Set(pool.map((i) => i.canonicalUrl)), {
       maxPages: getConfig().pipeline.timelineSource.olderPagesPerClick,
     });
     const now = Date.now();
@@ -308,12 +310,12 @@ export class FeedRefresher {
    * is meant to show. The cursor is staged (`commitOlderCursor`).
    */
   async backfill(
-    wall: NewsItem[],
+    pool: NewsItem[],
     knownUrls: Set<string>,
     maxPages: number,
     now = Date.now(),
   ): Promise<{ newItems: NewsItem[]; pages: number }> {
-    const { newItems, pages } = await this.pageBackwards(wall, knownUrls, {
+    const { newItems, pages } = await this.pageBackwards(pool, knownUrls, {
       maxPages,
       untilMs: now - this.poolSpanMs(),
     });
@@ -327,7 +329,7 @@ export class FeedRefresher {
 
   /** Page backwards from the older cursor (its gap first) through the pipeline; stages the moved cursor. */
   private async pageBackwards(
-    wall: NewsItem[],
+    pool: NewsItem[],
     knownUrls: Set<string>,
     limit: { maxPages: number; untilMs?: number },
   ): Promise<{ newItems: NewsItem[]; exhausted: boolean; pages: number }> {
@@ -336,7 +338,7 @@ export class FeedRefresher {
     const cursor = await this.cursors.loadOlderCursor(sourceKey);
     const gap = cursor?.gap;
     if (cursor?.exhausted && !gap) return { newItems: [], exhausted: true, pages: 0 };
-    const maxId = gap?.maxId ?? cursor?.maxId ?? oldestSharerId(wall);
+    const maxId = gap?.maxId ?? cursor?.maxId ?? oldestSharerId(pool);
     if (!maxId) return { newItems: [], exhausted: true, pages: 0 };
 
     const source = this.buildSource({ maxId, ...limit });
@@ -344,7 +346,7 @@ export class FeedRefresher {
     const postponed: { id: string; postedAt: number }[] = [];
     for await (const event of this.buildPipeline(source).run({
       knownUrls,
-      knownStatuses: statusIndex(wall),
+      knownStatuses: statusIndex(pool),
       ...(gap ? { sinceId: gap.sinceId } : {}),
     })) {
       if (event.type === "settled" && event.item) newItems.push(event.item);

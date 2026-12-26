@@ -51,6 +51,7 @@ function check(name, cond, detail) {
   const slow = run(IDLE, start(a, c), { type: "slow" });
   check("a file that loads slowly offers the next by click", slow.phase === "playing" && slow.manual && currentOf(slow) === a && currentOf(run(slow, { type: "next" })) === c);
   check("…and goes on by itself again once it plays", (() => { const r = run(slow, { type: "loaded" }); return !r.manual && run(r, ended).phase === "announcing"; })());
+  check("a file that plays from a provider after all: only a click goes on", (() => { const r = run(IDLE, start(a, c), { type: "loaded", manual: true }); return r.manual && run(r, ended) === r; })());
   check("a slow file that then fails keeps waiting", run(slow, { type: "failed" }).manual === true);
   check("a provider's player that has loaded stays manual", run(second, { type: "slow" }) === second && run(second, { type: "loaded" }) === second);
   check("loading says nothing without a queue or during an announcement", run(IDLE, { type: "slow" }, { type: "loaded" }) === IDLE && run(q, { type: "slow" }, { type: "loaded" }) === q);

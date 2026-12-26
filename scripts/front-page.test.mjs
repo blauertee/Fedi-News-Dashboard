@@ -25,7 +25,7 @@ const { outletNameFrom, nameOfDomain, outletNames } = await import(`${B}/pipelin
 const { followUpMatcher } = await import(`${B}/pipeline/followUps.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
-const { interestRows, levelOf } = await import(`${B}/topics/interestRows.js`);
+const { interestRows, isFoundBy, levelOf } = await import(`${B}/topics/interestRows.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
@@ -109,6 +109,21 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("no story fit to lead: one with a picture stands at the top all the same", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
   check("nothing with a picture: no larger story", M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null })] }]))[0].lead === null);
   check("the rest: satire comes last", ids(M.storiesIn(M.frontViews(page([{ kind: "more", stories: [story("joke", { flags: { satire: true } }), story("a"), story("b")] }]))[0])) === "a,b,joke");
+  for (const flag of ["satire", "opinion", "paywalled", "live"]) {
+    const odd = (id, over = {}) => story(id, { flags: { [flag]: true }, ...over });
+    const plain = [story("p1", { imageUrl: null }), story("p2", { imageUrl: null })];
+    const views = M.frontViews(page([
+      { kind: "briefing", stories: [odd("o1"), odd("o2"), story("o3")] },
+      { kind: "section", section: "germany", stories: [odd("g1"), odd("g2"), odd("g3"), odd("g4"), story("g5")] },
+      { kind: "section", section: "world", stories: [odd("w1"), ...plain] },
+      { kind: "section", section: "sport", stories: [odd("s1"), odd("s2")] },
+      { kind: "videos", stories: [odd("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: VIDEO })] },
+      { kind: "more", stories: [odd("m1"), story("m2")] },
+    ]));
+    const leads = Object.fromEntries(views.map((v) => [v.id, v.lead ? ids([v.lead]) : null]));
+    check(`${flag}: leads no view — not without a picture elsewhere, not where there is nothing else`, same(leads, { overview: "o3", germany: "g5", world: "p1", sport: null, videos: "v2", more: null }), leads);
+    check(`${flag}: nor opens "More news"`, ids(M.storiesIn(views.at(-1))) === "m2,m1");
+  }
   check("an empty edition has no views", M.frontViews(page([])).length === 0);
   check("no top block: the page starts with the first section", M.frontViews(page([{ kind: "section", section: "world", stories: [story("x")] }])).map((v) => v.id).join() === "world");
   check("only follow-ups: still an overview, without a larger story", (() => { const [v] = M.frontViews(page([{ kind: "continuity", stories: [story("x")] }])); return v.id === "overview" && v.lead === null && v.followUps.length === 1; })());
@@ -212,11 +227,13 @@ function item(id, over = {}) {
 
 // ---- topics as the Interests dialog lists them --------------------------------------------------------
 {
-  const topic = (label, interest, df = 1, locked = false) => [label, { id: label, label, parents: [], children: [], df, interest, locked }];
-  const rows = interestRows(Object.fromEntries([topic("seen", 0, 9), topic("hated", -0.9), topic("liked", 0.3), topic("set", 0, 1, true), topic("often", 0, 20)]));
+  const topic = (label, interest, stories = 1, locked = false) => ({ id: label, label, kind: null, qid: null, root: false, parent: null, aliases: [], related: [], stories, share: 0, interest, locked });
+  const rows = interestRows([topic("seen", 0, 9), topic("hated", -0.9), topic("liked", 0.3), topic("set", 0, 1, true), topic("often", 0, 20)]);
   check("topics: the strongest first, then the most frequent", rows.map((r) => r.id).join() === "hated,liked,often,seen,set", rows.map((r) => r.id));
   check("topics: chosen, learned or just seen", rows.filter((r) => r.chosen).map((r) => r.id).join() === "set" && rows.filter((r) => r.learned).map((r) => r.id).join() === "hated,liked");
   check("topics: the nearest of the five levels", rows.find((r) => r.id === "hated").level === 0 && rows.find((r) => r.id === "liked").level === 3 && levelOf(0) === 2 && levelOf(1) === 4);
+  const [ai] = interestRows([{ ...topic("Künstliche Intelligenz", 0), aliases: ["AI", "KI"] }]);
+  check("topics: found by any name they go by", ["intell", " KÜNST", "ai", "Ki"].every((q) => isFoundBy(ai, q)) && !isFoundBy(ai, "klima") && isFoundBy(ai, ""));
 }
 
 // ---- less, more, nothing from here — and back ------------------------------------------------------
@@ -232,12 +249,12 @@ function item(id, over = {}) {
     onDismissed: (url, on) => posted.push([url.split("/").pop(), on]),
   });
   await steering.load();
-  const s = story("s", { topics: ["politics", "brandNew", "pinned"] });
+  const s = story("s", { topics: ["politics", "brandnew", "pinned"] });
   const pool = item("x", {});
   const before = JSON.stringify(await topics.getTree());
 
   let undo = await steering.less(s);
-  check("less: the topics count for less, the story is out of the next edition", (await topics.getInterest("politics")) < 0.12 && (await topics.getInterest("brandNew")) < 0 && steering.excludes({ canonicalUrl: s.url, outletDomain: "news.example" }));
+  check("less: the topics count for less, the story is out of the next edition", (await topics.getInterest("politics")) < 0.12 && (await topics.getInterest("brandnew")) < 0 && steering.excludes({ canonicalUrl: s.url, outletDomain: "news.example" }));
   check("less: remembered for other tabs and later", (await new DismissedStore(storage).load()).includes(s.url) && same(posted, [["s", true]]));
   await undo();
   check("less, undone: every affinity exactly as before, new topics gone again", JSON.stringify(await topics.getTree()) === before, await topics.getTree());
@@ -249,7 +266,7 @@ function item(id, over = {}) {
   const other = new TopicStore(opened);
   await other.setInterest("politics", 0.123456789);
   await new InterestLearner(other, new CooccurrenceStore(opened)).reinforce(s.topics);
-  check("more: counts for more than an open", wanted > (await other.getInterest("politics")) && (await topics.getInterest("brandNew")) > 0 && (await topics.getInterest("pinned")) === -0.4);
+  check("more: counts for more than an open", wanted > (await other.getInterest("politics")) && (await topics.getInterest("brandnew")) > 0 && (await topics.getInterest("pinned")) === -0.4);
   await undo();
   check("more, undone: exactly as before", JSON.stringify(await topics.getTree()) === before);
 
@@ -308,29 +325,29 @@ function item(id, over = {}) {
   pool.appendItems([0, 1, 2, 3].map((i) => item(`new${i}`, { ageH: -1, section: "world", popularity: 0.9, outletDomain: `n${i}.example` })));
   check("desk: arrivals are seen without a dry run", desk.hasArrivals(first, 4) && !desk.hasArrivals(first, 5));
   check("desk: new stories are counted", (await desk.count(first)) >= 3, await desk.count(first));
+  const matched = desk.matched;
   const second = await desk.compose(first);
+  check("desk: the stories counted and the stories shown come from one matching", matched !== null && desk.matched === matched && matched.count === pool.currentItems.length);
   const urls = storiesOf(second.page).map((s) => s.url);
   check("desk: read, dismissed and blocked are not in the next edition", !urls.includes(s1.url) && !urls.includes(s2.url) && !storiesOf(second.page).some((s) => s.outletDomain === s3.outletDomain));
   check("desk: the one before can be looked at again, story by story", same(await editions.loadPastEdition(first.page.id), first.page));
   check("desk: …drawn with the same views as then, though the pool has moved on", (() => { pool.reset(); return same(M.frontViews(first.page).map((v) => [v.id, ids(M.storiesIn(v))]), M.frontViews(structuredClone(first.page)).map((v) => [v.id, ids(M.storiesIn(v))])); })());
   check("desk: an empty pool makes no edition and keeps the last", (await desk.compose(second)) === null && (await editions.load()).edition.id === second.edition.id);
-  // Another tab has hidden an outlet since: an edition made here goes by it all the same.
-  await new BlockedOutletStore(storage).block("o7.example");
-  pool.appendItems([0, 1, 2, 3].map((i) => item(`far${i}`, { ageH: -1.2, section: "world", popularity: 0.9, outletDomain: i ? `f${i}.example` : "o7.example" })));
-  const third = await desk.compose(second);
-  check("desk: what another tab has hidden stays out", storiesOf(third.page).length === 3 && !storiesOf(third.page).some((s) => s.outletDomain === "o7.example"), storiesOf(third.page).map((s) => s.outletDomain));
-  // A full disk: the edition is shown, though it can't be kept.
-  const refusing = new EditionStore({ get: async () => null, set: async () => { throw new Error("full"); } });
-  check("editions: one that can't be stored is there all the same", (await refusing.next(null, async () => ({ edition: first.edition, pool: [], provisional: false })))?.edition.id === first.edition.id);
-  await editions.clear();
-  pool.reset();
-  await editions.save(first.edition, []);
-  await editions.save(second.edition, []);
   // Two tabs at once: one makes the edition, the other takes it.
   pool.appendItems(Array.from({ length: 40 }, (_, i) => item(`more${i}`, { outletDomain: `m${i % 12}.example`, section: sections[i % 4], ageH: -1.5 })));
   now += HOUR;
   const [a, b] = await Promise.all([desk.compose(second), desk.compose(second)]);
   check("desk: two at once make one edition", a.edition.id === b.edition.id && (await editions.listPastEditions()).length === 2, (await editions.listPastEditions()).length);
+
+  // Another tab has hidden an outlet since: an edition made here goes by it all the same.
+  pool.reset();
+  await new BlockedOutletStore(storage).block("o7.example");
+  pool.appendItems([0, 1, 2, 3].map((i) => item(`far${i}`, { ageH: -1.2, section: "world", popularity: 0.9, outletDomain: i ? `f${i}.example` : "o7.example" })));
+  const far = storiesOf((await desk.compose(a)).page).map((s) => s.outletDomain);
+  check("desk: what another tab has hidden stays out", far.length === 3 && !far.includes("o7.example"), far);
+  // A full disk: the edition is shown, though it can't be kept.
+  const refusing = new EditionStore({ get: async () => null, set: async () => { throw new Error("full"); } });
+  check("editions: one that can't be stored is there all the same", (await refusing.next(null, async () => ({ edition: first.edition, pool: [], provisional: false })))?.edition.id === first.edition.id);
 
   // The first edition ever, made while the pool is still being filled.
   await editions.clear();
@@ -366,21 +383,21 @@ function item(id, over = {}) {
     ["AfD-Verbot: Bundesrat beschließt Arbeitsgruppe", "Merz klar gegen Bund-Länder-Arbeitsgruppe", "from the decision to the answer"],
   ];
   for (const [before, after, name] of pairs) {
-    check(`follow-up: ${name}`, follow([before], Date.parse(find(after).sourcePostCreatedAt))(find(after)) === find(before).title, follow([before])(find(after)));
+    check(`follow-up: ${name}`, (await follow([before], Date.parse(find(after).sourcePostCreatedAt)))(find(after)) === find(before).title);
   }
   const all = ["Handball-Frauen erreichen EM-Halbfinale", "Corona-Masken: Erfolg für Bund", "Krim-Brücke: Ukraine greift offenbar erneut an"];
-  const next = follow(all, Date.parse(find(all[2]).sourcePostCreatedAt) + 3 * 24 * HOUR);
+  const next = await follow(all, Date.parse(find(all[2]).sourcePostCreatedAt) + 3 * 24 * HOUR);
   const found = news.filter((i) => next(i) !== null);
   const topics = { [all[0]]: /handball/i, [all[1]]: /mask/i, [all[2]]: /krim/i };
   check("follow-ups: each really continues what was read", found.length > 0 && found.every((i) => Object.entries(topics).some(([r, re]) => next(i) === find(r).title && re.test(i.title))), found.map((i) => i.title));
   check("follow-ups: never the story itself, nor the same news an hour later", next(find(all[0])) === null && found.every((i) => all.every((r) => next(i) !== find(r).title || Date.parse(i.sourcePostCreatedAt) - Date.parse(find(r).sourcePostCreatedAt) >= getConfig().pipeline.followUps.minGapMs)));
-  check("follow-ups: nothing read, nothing continued", followUpMatcher(news, [], last)(news[0]) === null);
-  check("follow-ups: what was read long ago is over", follow([pairs[0][0]], last + 30 * 24 * HOUR)(find(pairs[0][1])) === null);
+  check("follow-ups: nothing read, nothing continued", (await followUpMatcher(news, [], last))(news[0]) === null);
+  check("follow-ups: what was read long ago is over", (await follow([pairs[0][0]], last + 30 * 24 * HOUR))(find(pairs[0][1])) === null);
 
   const read1 = find(pairs[1][0]);
   const when = Date.parse(find(pairs[1][1]).sourcePostCreatedAt) + HOUR;
   const poolNow = news.filter((i) => Date.parse(i.sourcePostCreatedAt) <= when && when - Date.parse(i.sourcePostCreatedAt) < 30 * HOUR && i !== read1);
-  const e = E.compose(poolNow, null, { now: when, followUpOf: followUpMatcher(poolNow, [asRead(read1)], when) });
+  const e = E.compose(poolNow, null, { now: when, followUpOf: await followUpMatcher(poolNow, [asRead(read1)], when) });
   const block = e.blocks.find((b) => b.kind === "continuity");
   const inTop = e.blocks[0].stories.map((s) => s.leadUrl);
   check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);

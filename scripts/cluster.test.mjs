@@ -5,7 +5,9 @@
  * (scripts/fixtures/cluster/headlines.json).
  *
  * A wrong merge hides a story, a missed one repeats a headline. So: no wrong
- * merge at all on the labelled headlines, and a floor on what is found.
+ * merge at all on the labelled headlines, none on made-up look-alikes (two
+ * events of one day worded the same, which two weeks of real news hold few of;
+ * fixtures/cluster/lookalikes.json), and a floor on what is found.
  *
  * Run: `npm test` (or `tsc && node scripts/cluster.test.mjs`).
  */
@@ -18,7 +20,8 @@ const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
 const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 await loadConfig();
-const { clusterStories, sameStory, storyMatcher, why } = await import(`${B}/pipeline/StoryClusterer.js`);
+const { clusterStories, sameStory, storyMatcher, storyMatcherInSlices, why } = await import(`${B}/pipeline/StoryClusterer.js`);
+const { inSlices } = await import(`${B}/util/breath.js`);
 const { outletRank } = await import(`${B}/pipeline/outletIdentity.js`);
 const { compose, visibleStories } = await import(`${B}/ui/editionLogic.js`);
 
@@ -167,9 +170,30 @@ function label(a, b) {
   check("labels: enough same-story pairs", judged.same.size >= 60, judged.same.size);
   check("labels: enough hard negatives", hard.size >= 150, hard.size);
   check("precision 1.0: no two different events are ever one story", wrong.size === 0, [...wrong].join("\n      "));
-  // Today it is 0.565. The floor leaves room for a stricter setting, but not for
-  // one that hardly finds anything: every other pair must be caught.
-  check("recall holds", recall >= 0.5, recall.toFixed(3));
+  // Today 0.449 and 0.505. The floors leave a little room for a stricter setting,
+  // but not for one that hardly finds anything.
+  check("recall holds", recall >= 0.42, recall.toFixed(3));
+  check("nearly half of the repeated headlines go", 1 - left / repeats >= 0.47, (1 - left / repeats).toFixed(3));
+}
+
+// ---- look-alikes: the same kind of event twice on one day -------------------------
+
+{
+  const { tuned, checked, unseen } = JSON.parse(readFileSync(new URL("./fixtures/cluster/lookalikes.json", import.meta.url), "utf8"));
+  const newest = Math.max(...at);
+  const recent = news.filter((_, n) => at[n] > newest - 36 * HOUR);
+  const few = recent.filter((i) => ["tagesschau.de", "zdfheute.de", "deutschlandfunk.de", "br.de"].includes(i.outletDomain));
+  for (const [set, pairs] of Object.entries({ tuned, checked, unseen })) {
+    const merged = new Set();
+    for (const pool of [recent, few]) {
+      for (const { kind, a, b } of pairs) {
+        const x = item(...a, { sourcePostCreatedAt: new Date(newest - 3 * HOUR).toISOString() });
+        const y = item(...b, { sourcePostCreatedAt: new Date(newest - HOUR).toISOString() });
+        if (storyMatcher([...pool, x, y]).sameStory(x, y)) merged.add(kind);
+      }
+    }
+    check(`look-alikes (${set}): ${pairs.length} pairs, none one story`, pairs.length >= 30 && merged.size === 0, [...merged].join(", "));
+  }
 }
 
 // ---- properties -----------------------------------------------------------------
@@ -263,6 +287,22 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   check("what an outlet repeats every day stays apart", !sameStory(first, tomorrow));
 }
 {
+  // What "elsewhere" goes by.
+  const quake = (place, more = "") => item(`Erdbeben erschüttert Küste von ${place}`, `Ein Beben der Stärke 6,1 hat am Morgen die Küste erschüttert, Berichte über Schäden gibt es nicht. ${more}`);
+  check("each names another place: two events", why(quake("Chile"), quake("Japan")).mismatch === "elsewhere");
+  check("…unless one of them mentions the other's", why(quake("Chile"), quake("Valparaíso", "Das liegt in Chile.")).mismatch === null, JSON.stringify(why(quake("Chile"), quake("Valparaíso", "Das liegt in Chile."))));
+  const fire = (dateline, town) => item(`${dateline}: Zwei Tote bei Brand in Mehrfamilienhaus`, `In ${town} sind bei einem Wohnungsbrand zwei Menschen gestorben. Die Ursache ist noch unklar.`);
+  check("a dateline is a place", why(fire("Duisburg", "Duisburg"), fire("Essen", "Essen")).mismatch === "elsewhere");
+  check("a kicker isn't", sameStory(fire("Unglück", "Duisburg"), fire("Feuerwehreinsatz", "Duisburg")));
+  const toll = (n) => item(`Mindestens ${n} Tote bei Überschwemmungen in Kinshasa`, FLOOD[1]);
+  check("a rising death toll is one event", sameStory(toll(115), toll(142)));
+  check("groups keep them apart too", (() => {
+    const both = item("Erdbeben erschüttern Küsten von Chile und Japan", "Zwei Beben haben am Morgen die Küsten erschüttert, Berichte über Schäden gibt es nicht.");
+    const [chile, japan] = [quake("Chile"), quake("Japan")];
+    return !together(clusterStories([chile, japan, both]), chile, japan);
+  })());
+}
+{
   const formats = [
     "tagesschau in 100 Sekunden",
     "tagesschau 20:00 Uhr, 22.12.2026",
@@ -274,6 +314,7 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
     "11KM: der tagesschau-Podcast über die Pegel der Elbe",
     "Wetter in Deutschland: Die Pegel der Elbe steigen weiter an",
     "Quiz of the Year 2026: How well do you know the river Elbe?",
+    "Dax schließt im Minus: Die Pegel der Elbe steigen weiter an",
     "Morning briefing: the river Elbe is still rising in Germany",
   ];
   const teaser = "Die Nachrichten des Tages: In Dresden und in Magdeburg steigen die Pegel der Elbe weiter, die Deiche halten noch.";
@@ -387,6 +428,19 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   const read = page.map((i) => (i.canonicalUrl === event[0] ? { ...i, read: true } : i));
   const later = compose(read, null, { now: end, cluster, sameStory: same });
   check("an event read about at one outlet is read", !placed(later).some((s) => urls(s).some((u) => event.includes(u))));
+}
+
+// In slices, for a page being looked at: the same stories, with pauses.
+{
+  const items = news.slice(0, 300);
+  const sliced = await storyMatcherInSlices(items, {}, { ...getConfig().pipeline.storyClusterer, sliceMs: 0 });
+  check("matched in slices: the same stories", JSON.stringify(sliced.cluster(items)) === JSON.stringify(storyMatcher(items).cluster(items)));
+  let pauses = 0;
+  const steps = (function* () { for (let i = 0; i < 5; i++) yield; return "done"; })();
+  const Real = globalThis.MessageChannel;
+  globalThis.MessageChannel = class extends Real { constructor() { super(); pauses++; } };
+  check("slices: a pause after each when there is no time, and the result", (await inSlices(steps, 0)) === "done" && pauses === 5, pauses);
+  globalThis.MessageChannel = Real;
 }
 
 check(

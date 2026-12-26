@@ -93,7 +93,7 @@ src/                        TypeScript only — compiled to native ES modules
       DevIndexedDBBackend.ts  Dev page (page-origin IndexedDB) — implemented
       ExtensionBackend.ts   Extension: storage.local (SECRET) / IndexedDB (PROFILE + CACHE)
       AndroidBackend.ts     Android: Preferences (SECRET) / IndexedDB (PROFILE + CACHE)
-      StorageFacade.ts      export/import profile, logout-wipe, per-object revisions
+      StorageFacade.ts      export/import profile, logout-wipe, per-object revisions, profile epochs
       keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
     backgroundBase.ts       Toolbar button + first-install tab (every build)
@@ -112,7 +112,8 @@ src/                        TypeScript only — compiled to native ES modules
     statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
     outletIdentity.ts       Who published an item (accounts + domain), and matching it against an outlet list
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
-                            (embed allowlist, rebuilt player URLs, progressive files; pure)
+                            (embed allowlist, rebuilt player URLs, progressive files, what to
+                            try when a file is gone; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
     StoryClusterer.ts       Which items are obviously the same story (pure; see "Same story")
     followUps.ts            What happened next to a story the user has read (pure)
@@ -124,16 +125,24 @@ src/                        TypeScript only — compiled to native ES modules
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video (card, native video, or a link where no card will come)
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
-      TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
+      TopicTagger.ts        5. Tags → topics (spellings merged, rubrics dropped); count them
       StoryClassifier.ts    5b. NewsItem.section + flags: the two below, with the outlet looked up in the lists
       SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
       StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
-  topics/                   Open, learned topic vocabulary (no fixed taxonomy)
-    TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
-    CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE; batched, capped)
+  topics/                   Open topic vocabulary — see TOPICS.md
+    tagText.ts              What a raw tag says: folding, publishers' wrapping, codes and rubrics (pure)
+    EntityIndex.ts          The shipped dictionary (public/topics/topics.txt): spelling → concept, no request
+    TopicLinker.ts          Tag → topic: dictionary, learned links, the user's corrections; re-links old ids
+    TagNormalizer.ts        The linker as the tagger uses it; re-exports topicLabel
+    topicNames.ts           topicLabel(id): a topic's name in the interface language (CACHE)
+    tagStatistics.ts        What the counts say: vocabulary, house style, related topics, fading (pure)
+    CooccurrenceStore.ts    df, pairs, outlets and spellings per topic (tier CACHE; batched, capped, fading)
     TopicStore.ts           Topic tree + per-topic affinity a∈[−1,1] + lock (PROFILE)
-    TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
+    TopicHierarchy.ts       The tree: topics in use under the broader topics the dictionary names
+    TopicSplitStore.ts      "These are not the same" (PROFILE)
+    TopicCatalog.ts         The topics as data for an interests list: names, kinds, aliases, related
+    WikipediaLookup.ts      Optional, off: ask Wikipedia about unknown tags, within a daily budget
     TopicScorer.ts          Specificity-weighted boost + tree-aware hide gate
     InterestLearner.ts      Learn affinity from opens/dismissals (df-scaled)
   discovery/                Source discovery (Discover button) — see README "Source discovery"
@@ -196,6 +205,7 @@ src/                        TypeScript only — compiled to native ES modules
     merge.ts                Deep-merge helper (config + locale layering)
     age.ts                  isOlderThan(iso, ms) — how long the pool keeps a story
     attempt.ts              Do something on the side whose failure must not disturb the page
+    breath.ts               Long work in slices, so that a slow computer can react in between
     debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
 
 scripts/
@@ -221,10 +231,15 @@ scripts/
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
+  topics.test.mjs           Topics on 1480 real stories: merges, look-alikes, noise, the tree, lookup, splits (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
+  fakeidb.mjs               Just enough IndexedDB (transactions, abort) for the storage backends in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
-  fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related
+  fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
+                            made-up look-alikes: two events in the same words
+  fixtures/topics/          Tags of real stories, hand labels, one real Wikipedia answer
+  dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
                             verify-profile browser checks (all through cdp.mjs's muted launcher);
                             front-page.fixtures.mjs: the made-up pool, fake server and clock they share;
@@ -285,7 +300,9 @@ Boot order (`main.ts`): `loadConfig()` → `bootstrapPlatform()` (storage is now
 available) → read the language choice (`app/LocaleStore`, PROFILE `uiLocale`) →
 `resolveLocale()` (`lang/locale.ts`: the stored choice, else `navigator.languages`
 against `i18n.supportedLocales` — exact tag, then language — else
-`i18n.defaultLocale`) → `loadStrings(locale)` → `new App(root, platform, choice)`.
+`i18n.defaultLocale`) → `loadStrings(locale)`, along with the topics' names
+(`topics/topicNames`, CACHE — not the dictionary) and the look (`app/AppearanceStore`)
+→ `new App(root, platform, choice)`.
 `App.applyShellStrings` sets `<html lang>` and the title; the language
 selects (login screen, Settings — `ui/languagePicker.ts`, names from
 `Intl.DisplayNames`) store a new choice and reload.
@@ -305,14 +322,18 @@ same items (`NewsPool` just carries them).
   (`SECTION_IDS` in `domain/models.ts`), or absent. `SectionClassifier` asks, in
   this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
   URL's directories, the outlet's default, and finally tags and headline words;
-  the first clear answer wins. "Politik" is settled by places and institutions in
+  the first clear answer wins. One label is doubted: outlets file the business side of
+  anything under "Wirtschaft", so keywords that all name another section win over it
+  (`contestedSections`). An outlet has a default only if nearly all it writes belongs
+  there; netzpolitik.org, half technology and half politics, has none. "Politik" is settled by places and institutions in
   tags and headline, "Panorama" by whether the headline is about somewhere
   abroad. All words are in `pipeline.sectionClassifier`. No answer beats a wrong
-  one: 87 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
+  one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
   96 % of those a right one; `sections.test.mjs` holds the line.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
-  are there to keep such stories out of the lead.
+  are there to keep such stories out of the top block and from standing at the top of any
+  view (`mayLead` in `ui/frontPageModel`; a live format may be in the top block).
 - **Outlet identity** — `outletDomain` (host without `www.`) and
   `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
   the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,
@@ -337,7 +358,13 @@ must confirm it as an article like any other; if the page can't be read the item
 needs a headline of its own *and* an address that looks like an article's, or it
 is dropped. A link shortener (`url.shortenerHosts`) hides the outlet, so such an
 item gets its address, outlet and baseline sample only once its page was opened
-(`Pipeline.settleUrl`) — or joins the story it turns out to be. Posts already
+(`Pipeline.settleUrl`) — or joins the story it turns out to be. So does the
+outlet's own short form of an address (`taz.de/!6238508`), whose long form a post
+with a card has. Whatever a post claims, the site its link *ends* at is the
+outlet. Redirects are the browser's (it can't show them to us before following
+them; http(s) only, at most 20, within `fetchTimeoutMs`), so a link may still lead
+into the home network by a detour: that page is dropped, and a post that names
+such an address itself isn't followed at all (`isPublicHost`). Posts already
 counted in the pool are recognised by status id (`RunOptions.knownStatuses`), so
 the same short link isn't opened twice.
 
@@ -404,8 +431,8 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   more article pages, once per cold start; afterwards a refresh costs what it did
   before (1 timeline page, at most 40 status requests).
 - **What the page does with it.** `App` tells `FrontPageController.poolChanged`; that
-  asks the desk what a new edition would bring (`previewUpdate`, a dry run in two
-  tasks, skipped when fewer than `minNewForLine` stories have arrived at all) and sets
+  asks the desk what a new edition would bring (`previewUpdate`, a dry run in
+  slices, skipped when fewer than `minNewForLine` stories have arrived at all) and sets
   the update control. Nothing else on the page reacts to a refresh.
 - **Further back.** "Look further back" on an empty page:
   `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (the end
@@ -425,7 +452,16 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   reload settings and follow once the lock frees), cold-loads and composes anew.
 - **Profile import.** Loading a saved profile file replaces PROFILE under the
   same lock (account-bound keys kept), clears the pool and the editions, posts
-  `profileReplaced` and reloads; every other tab reloads on that message.
+  `profileReplaced` and reloads; every other tab reloads on that message. What
+  any of them still wants to store until then builds on the old profile and is
+  refused: each replacement (and "delete everything" when signing out) stores a
+  new **profile epoch** in the same transaction, a page remembers the epoch it
+  started with, and `StorageFacade` lets a PROFILE write through only while that
+  is still the stored one — compared inside the write's own transaction. A page
+  that missed the message reloads at its first refused write (`main.ts`); the
+  extension background starts every run with the current epoch. So a PROFILE write
+  can fail with `ProfileReplacedError` at any time: what the page stores on the
+  side goes through `util/attempt`.
 - **Background refresh (Firefox extension).** `ext/background-firefox.ts` wakes
   on one `alarms` alarm (set for the exact due time, with a
   `refresh.background.alarmPeriodMinutes` repeat as fallback), `runtime.onStartup`
@@ -457,10 +493,12 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   (`net.apiConcurrency` / `net.scrapeConcurrency`, plus `net.scrapePerHost`), and
   the enricher reads at most `pipeline.metadataEnricher.maxBytes` per page,
   stopping at `</head>` once the needed JSON-LD is in hand.
-- **Co-occurrence writes are batched.** `TopicTagger` buffers each run's topic
-  sets; `CooccurrenceStore` and `TopicStore` are written once per pipeline run
-  (plus a debounce safety net) instead of once per item, and the counts are capped
-  (`cooccurrence.*`).
+- **Topic counts are batched.** `TopicTagger` buffers each run's topics;
+  `CooccurrenceStore` writes them once per pipeline run (plus a debounce safety
+  net) instead of once per item, and they are capped (`cooccurrence.*`) and fade
+  (`topics.statistics.halfLifeDays`).
+- **The topic dictionary is read when a refresh needs it**, never to paint a page:
+  a new tab reads only the stored names of the topics in use.
 
 ## Editions
 
@@ -474,7 +512,9 @@ a new one or comes back after a real break. The parts are deliberately apart:
   story's address, so the same pool in any order gives the same edition.
 - **`app/EditionDesk.ts` provides** that context: *one* `storyMatcher` over the pool for
   both `cluster` and `sameStory`, the main sources, what was read, dismissed or hidden,
-  and what happened next (`followUpMatcher`).
+  and what happened next (`followUpMatcher`). Matching several hundred stories is the
+  longest work the page ever does, so it is done in slices (`util/breath`) and kept until
+  the pool changes: counting "3 new stories" and showing them match once.
 - **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
   (`ui/editionPage.ts`: a bounded copy of every story, all the views ever need), the
   last `history.max` pages before it, `lastSeenAt`, and where the user is on the page.
@@ -516,8 +556,10 @@ enter. Each story is claimed once, in this order:
 1. `briefing`, the top block: the lead plus the next most important stories.
    `importance` is the same for everyone — recency first, then coverage by several
    outlets, sharers and popularity as minority terms, and a bonus for the user's
-   primary sources. The lead must have a picture, come from an eligible section and
-   be fresh; if none qualifies, `Edition.lead` is null and there is no lead.
+   primary sources. The lead must have a picture, come from an eligible section, be
+   fresh and one story (no live blog or recurring format: `StoryFlags.live`,
+   `lead.formatPatterns`); if none qualifies, `Edition.lead` is null and there is no
+   lead.
    Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
    greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
    unread stories of the previous top block may stay (`Story.carriedFrom`).
@@ -540,7 +582,8 @@ page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `staleRefreshMs` — `refresh-then-compose`: refresh, wait up to `composeWaitMs`, ask
 `decideAfterRefresh`. Due means a break (`awayMs`, `minEditionAgeMs`,
 `minNewForAuto`) or a new part of the day (`daypartHours`, `daypartAwayMs`, one new
-story). Parts of the day are local calendar time; the evening lasts until morning.
+story). An edition without any story ends with the first one that comes. Parts of
+the day are local calendar time; the evening lasts until morning.
 `previewUpdate` is the dry run behind the update line. New means *arrived* since:
 `Edition.known` holds a short hash of every address the pool had at composition, so
 older stories moving up behind read ones aren't announced as news.
@@ -574,9 +617,9 @@ yes. All of it is tuned in `pipeline.storyClusterer`:
    half, everyday news words ("police", "Trump") half.
 3. **Conditions.** Published within a day; no recurring format in the title (live
    blog, "in 100 Sekunden", weather, comment); not one article before and one after a
-   turn of events (`turnPatterns`: a veto, and its override); two *facts* in common in
-   the titles — a run of neighbouring words is one fact, so two stories about "Alice
-   Weidel" share one.
+   turn of events (`turnPatterns`: a veto, and its override); not the same kind of
+   event in two places (`elsewhere`, below); two *facts* in common in the titles — a
+   run of neighbouring words is one fact, so two stories about "Alice Weidel" share one.
 4. **Score.** Cosine similarity, discounted if it rests on few or on not very rare
    facts, if a headline has words the other text never mentions, and with the hours
    between the two.
@@ -584,12 +627,22 @@ yes. All of it is tuned in `pipeline.storyClusterer`:
    somewhat alike, with one article per outlet: what an outlet publishes later is a
    follow-up, hence another story, unless it is nearly a copy.
 
+**Look-alikes** are what similarity alone gets wrong: "Black ice in Hamburg: many
+accidents" / "Black ice in Munich: many accidents", two recalls, two rulings, the
+women's and the men's relay. The more alike the wording, the surer it looked. So two
+items are apart if each headline names a place the other article never mentions
+(`placePattern`), or if the headlines are mostly the same words
+(`sameWordingShare`) and each still has a name or noun of its own. Different kickers
+don't count, a dateline does.
+
 `scripts/fixtures/cluster/headlines.json` holds real headlines with hand-made
-labels; the test allows no wrong merge on them and sets a floor on what is found
-(about half of the same-story pairs). What remains apart is mostly the same event
-told from another angle. Known limits: an early and a late article on a running
-story can end up together ("before the vote" / "after the vote"), and words are all
-it knows — two events reported in the same words on one day are one to it.
+labels, `lookalikes.json` 119 made-up look-alikes; the test allows no wrong merge on
+either and sets a floor on what is found (45 % of the same-story pairs, half of the
+repeated headlines). What remains apart is mostly the same event told from another
+angle, or under a synonym ("cyber attack" / "hacker attack"). Known limits: an early
+and a late article on a running story can end up together ("before the vote" /
+"after the vote"), and words are all it knows — it tells two events apart by what
+their headlines name, not by what happened.
 
 ## Start page services
 

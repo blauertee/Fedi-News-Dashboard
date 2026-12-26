@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters`, `topicLookup` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -79,7 +79,7 @@ npm run debug -- samples refresh 10
 
 The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
 delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
-`FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
+`FeedRefresher` and `{stage:"stats", stories, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
 pages, newItems, exhausted, partial}` per "Look further back" and one
 `{stage:"backfill", …}` of the same shape per step of filling the time span.
@@ -89,6 +89,12 @@ The `section` channel shows how each story got its front-page section and flags:
 decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `mixed`, `outlet`,
 `regional`, `tags`). A `null` section with labels in `ld`/`breadcrumb` usually
 means a word missing from `pipeline.sectionClassifier`.
+
+The `topicLookup` channel shows each question to Wikipedia: `{language, asked,
+found}`, `found` mapping a tag to its topic or null. Empty unless
+`topics.lookup.enabled` ([TOPICS.md](TOPICS.md) §3.5). What became of the tags:
+`npm run debug -- tree`. Why the dictionary takes a word for what it does:
+`node scripts/dev/topics/build.mjs --cache=… --why=<key>`.
 
 The `engagement` channel carries one record per pipeline run: `{items,
 zeroPercent, atMostOnePercent, median, max, distinctPopularity}` over favourites +
@@ -206,7 +212,10 @@ in German unless a scenario says otherwise: the longest labels.
 
 - `front-page-perf.mjs` — the Chrome extension build with the CPU throttled (4x): time to
   the first story of a stored edition and the longest main-thread task, switching views,
-  composing a new edition. Fails if a warm open blocks for more than 200 ms.
+  composing a new edition, and a refresh that brings 40 stories while the page is looked
+  at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
+  more than 200 ms at a time. `--only refresh` measures just that, `--profile
+  out.cpuprofile` records it for the DevTools.
 
 ```bash
 make extension
@@ -216,7 +225,9 @@ node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--thr
 - `real-pool.mjs` and `front-page-shots.mjs` — for looking at the page with real content:
   the first makes a pool from cached answers of outlets' servers (through the real
   pipeline, no request), the second photographs the page with it at a chosen time of
-  day, size, language, look and text size, dialogs and player included.
+  day, size, language, look and text size, dialogs and player included. The pictures are
+  on the outlets' servers, so each is drawn as a card with its own address — is it the
+  right one for the story? — unless `--pictures` names a folder of others.
 
 - `verify-i18n.mjs` — the same harness for languages: each scenario starts Chrome
   with a browser language and checks the UI against `public/lang/<tag>.json`.

@@ -1,4 +1,4 @@
-import type { MediaAttachment, PreviewCard, VideoInfo } from "../domain/models.js";
+import type { MediaAttachment, PreviewCard, VideoInfo, VideoSource } from "../domain/models.js";
 import { getConfig, type EmbedRule } from "../config/Config.js";
 import { httpUrl } from "../util/url.js";
 
@@ -28,6 +28,12 @@ import { httpUrl } from "../util/url.js";
  * card), its `embed_url`, the page's `og:video` (text/html), `twitter:player`
  * and JSON-LD `embedUrl`, and finally the shared URL itself (a YouTube watch
  * link, a `vimeo.com/<id>` page, …) rewritten by the same rules.
+ *
+ * **Fallbacks.** Files expire. So a file is remembered with what else is known
+ * (`VideoInfo.fallbacks`): the same file on the server the post came from, then the
+ * first provider's player. They pass the same checks, when resolved and again right
+ * before they load (`playableSources`), and nobody is contacted until the one
+ * before has failed.
  */
 
 /** Video metadata harvested from the linked page (raw, untrusted strings). */
@@ -271,12 +277,21 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
   const cardDims = { width: dim(card?.width), height: dim(card?.height) };
   const duration = parseDuration(page?.durationSec);
 
+  const player = findPlayer(sources, ctx, parse);
+  const withPlayer = (...others: VideoSource[]): Pick<VideoInfo, "fallbacks"> => {
+    const { kind, src, provider, rule } = player ?? {};
+    const fallbacks = player ? [...others, { kind: kind!, src: src!, provider: provider!, rule: rule! }] : others;
+    return fallbacks.length > 0 ? { fallbacks } : {};
+  };
+
   // --- Files: a native attachment, then the page's own progressive file. ---
   const media = attachments.find((m) => (m.type === "video" || m.type === "gifv") && safeHttpsUrl(m.url));
   if (media) {
+    const src = safeHttpsUrl(media.url)!.href;
+    const original = safeHttpsUrl(media.remoteUrl)?.href ?? src;
     return {
       kind: "file",
-      src: safeHttpsUrl(media.url)!.href,
+      src,
       poster: posterOf(media.previewUrl),
       width: dim(media.width),
       height: dim(media.height),
@@ -284,6 +299,7 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
       provider: "",
       rule: "file",
       ...(media.type === "gifv" ? { loop: true } : {}),
+      ...withPlayer(...(original !== src ? [{ kind: "file" as const, src: original, provider: "", rule: "file" }] : [])),
     };
   }
   for (const ref of page?.files ?? []) {
@@ -297,10 +313,20 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
       durationSec: duration,
       provider: sources.outlet ?? "",
       rule: "file",
+      ...withPlayer(),
     };
   }
+  return player && { ...player, poster: posterOf(card?.image, page?.thumbnail), durationSec: duration };
+}
 
-  // --- Players: card oEmbed, page metadata, then the shared URL itself. ---
+/** The first provider's player that may be embedded: from the card's oEmbed, the page's metadata, then the shared URL itself. */
+function findPlayer(
+  { card, page, pageUrl }: VideoSources,
+  ctx: EmbedContext,
+  parse: HtmlParser,
+): (VideoSource & Pick<VideoInfo, "width" | "height">) | null {
+  const pageDims = { width: dim(page?.width), height: dim(page?.height) };
+  const cardDims = { width: dim(card?.width), height: dim(card?.height) };
   const candidates: { url: unknown; width: number; height: number }[] = [];
   if (card?.type === "video") {
     candidates.push({ url: iframeSrcOf(card.html, parse), ...cardDims });
@@ -309,22 +335,13 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
   for (const ref of page?.embeds ?? []) {
     candidates.push({ url: ref.url, width: dim(ref.width) || pageDims.width, height: dim(ref.height) || pageDims.height });
   }
-  candidates.push({ url: sources.pageUrl, ...(cardDims.width ? cardDims : pageDims) });
+  candidates.push({ url: pageUrl, ...(cardDims.width ? cardDims : pageDims) });
   if (card?.url) candidates.push({ url: card.url, ...(cardDims.width ? cardDims : pageDims) });
 
   for (const c of candidates) {
     const match = matchEmbed(c.url, ctx);
     if (!match) continue;
-    return {
-      kind: "iframe",
-      src: match.src,
-      poster: posterOf(card?.image, page?.thumbnail),
-      width: c.width,
-      height: c.height,
-      durationSec: duration,
-      provider: match.rule.provider,
-      rule: match.rule.id,
-    };
+    return { kind: "iframe", src: match.src, width: c.width, height: c.height, provider: match.rule.provider, rule: match.rule.id };
   }
   return null;
 }
@@ -337,7 +354,7 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
  * rule accepts) — and is rebuilt. Returns what may be loaded, with the rule
  * (for its Referer needs), or null to open the site.
  */
-export function revalidate(video: VideoInfo): { src: string; rule: EmbedRule | null } | null {
+export function revalidate(video: Pick<VideoSource, "kind" | "src" | "rule">): { src: string; rule: EmbedRule | null } | null {
   if (video.kind === "file") {
     const url = safeHttpsUrl(video.src);
     return url ? { src: url.href, rule: null } : null;
@@ -348,4 +365,19 @@ export function revalidate(video: VideoInfo): { src: string; rule: EmbedRule | n
   const host = safeHttpsUrl(video.src)?.hostname.toLowerCase() ?? null;
   const match = matchEmbed(video.src, { peertube: stored.requires === "peertube" ? host : null });
   return match && match.rule.embed === stored.embed ? match : null;
+}
+
+/** A source that has just been checked; `rule` null: a file. */
+export interface PlayableSource {
+  src: string;
+  rule: EmbedRule | null;
+  provider: string;
+}
+
+/** Where a stored video may be loaded from, in the order to try: each source as `revalidate` lets it through. */
+export function playableSources(video: VideoInfo): PlayableSource[] {
+  return [video, ...(video.fallbacks ?? [])].flatMap((source) => {
+    const checked = revalidate(source);
+    return checked ? [{ ...checked, provider: source.provider }] : [];
+  });
 }

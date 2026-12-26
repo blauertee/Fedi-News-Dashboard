@@ -12,11 +12,11 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("edition");
 
 const EDITION_KEY = "edition";
-/** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 2: the page is stored with it. */
-const EDITION_REVISION = 2;
+/** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. */
+const EDITION_REVISION = 3;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 2: full story snapshots, without the current edition. */
-const PAST_REVISION = 2;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. */
+const PAST_REVISION = 3;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
@@ -120,7 +120,8 @@ export class EditionStore {
     const { id } = current.edition;
     const before = await this.load();
     await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
-    if (before && !before.provisional && before.edition.id !== id) {
+    // One that was to be replaced, or never had a story, is nothing to go back to.
+    if (before && !before.provisional && before.page.blocks.length > 0 && before.edition.id !== id) {
       const kept = [before.page, ...(await this.past()).filter((e) => e.id !== id && e.id !== before.page.id)];
       await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
     }

@@ -49,6 +49,8 @@ function enricherConfig(): EnricherConfig {
 }
 
 export interface PageMetadata {
+  /** Two-letter language the page says it is in (`<html lang>`). */
+  language?: string;
   title?: string;
   description?: string;
   imageUrl?: string;
@@ -231,6 +233,8 @@ export function parsePage(doc: Document): PageMetadata {
     metaSections: [],
     ldTypes: [],
   };
+  const language = /^[a-z]{2}(?=-|$)/i.exec(doc.documentElement?.lang ?? "")?.[0].toLowerCase();
+  if (language) out.language = language;
   const tags = new Set<string>();
   const add = (s: string | undefined | null): void => {
     const t = s?.trim();
@@ -282,6 +286,8 @@ export function parsePage(doc: Document): PageMetadata {
   // that long is none if the page has a shorter one.
   const ogTitle = ogContent(doc, "og:title");
   if (!out.title || (out.title.length > E.headlineMaxChars && ogTitle)) out.title = ogTitle;
+  // "Kicker: Headline" without a kicker leaves its colon (taz.de).
+  out.title = out.title?.replace(/^[\s:|]+/, "");
   out.description ??= ogContent(doc, "og:description") ?? metaName(doc, "description");
   out.imageUrl ??= ogContent(doc, "og:image");
 

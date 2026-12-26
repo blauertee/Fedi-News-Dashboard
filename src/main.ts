@@ -5,6 +5,7 @@ import { LocaleStore } from "./app/LocaleStore.js";
 import { getConfig, loadConfig } from "./config/Config.js";
 import { loadStrings } from "./lang/Strings.js";
 import { browserLanguages, resolveLocale } from "./lang/locale.js";
+import { loadTopicNames } from "./topics/topicNames.js";
 
 /**
  * Boot order matters: load config.json first (the platform and the locale
@@ -17,10 +18,14 @@ import { browserLanguages, resolveLocale } from "./lang/locale.js";
 async function main(): Promise<void> {
   await loadConfig();
   const platform = bootstrapPlatform();
+  platform.storage.onProfileReplaced(() => location.reload());
   // Text size and colours first, so nothing is painted in the wrong ones.
   const look = new AppearanceStore(platform.storage).load().then(applyAppearance);
   const choice = await new LocaleStore(platform.storage).load();
-  await loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n));
+  await Promise.all([
+    loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n)),
+    loadTopicNames(platform.storage), // so that a story's menu can name its topics at once
+  ]);
   await look.catch(() => undefined); // the defaults do
   const root = document.getElementById("app");
   if (root) await new App(root, platform, choice).start();

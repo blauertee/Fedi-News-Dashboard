@@ -29,6 +29,8 @@ export interface BaselineSample {
   url: string;
   /** `ln(1 + E)` for this item at observation time. */
   value: number;
+  /** What the item may have been recorded as before: that sample goes. */
+  was?: { domain: string; url: string };
 }
 
 /**
@@ -107,7 +109,13 @@ export class OutletBaselineStore {
     return this.serialize(async () => {
       const cap = Math.max(1, getConfig().ranking.BASELINE_WINDOW);
       const buffers = await this.getBuffers();
-      for (const { domain, url, value } of samples) {
+      for (const { domain, url, value, was } of samples) {
+        const old = was && buffers[was.domain];
+        const before = old ? old.u.indexOf(was.url) : -1;
+        if (old && before >= 0) {
+          old.u.splice(before, 1);
+          old.x.splice(before, 1);
+        }
         const buf = (buffers[domain] ??= { u: [], x: [] });
         const at = buf.u.indexOf(url);
         if (at >= 0) {

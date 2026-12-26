@@ -1,6 +1,6 @@
 import type { NewsItem } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
-import { storyMatcher } from "./StoryClusterer.js";
+import { storyMatcherInSlices } from "./StoryClusterer.js";
 
 /** What matching needs to know of a story read earlier (`app/ReadHistoryStore`). */
 export interface ReadStory {
@@ -24,11 +24,11 @@ export interface ReadStory {
  * point here, so those rules are off; an item published right after the story
  * read is the same news and doesn't count (`pipeline.followUps`).
  */
-export function followUpMatcher(
+export async function followUpMatcher(
   pool: readonly NewsItem[],
   read: readonly ReadStory[],
   now: number,
-): (item: NewsItem) => string | null {
+): Promise<(item: NewsItem) => string | null> {
   const { windowMs, minGapMs, threshold } = getConfig().pipeline.followUps;
   const known = new Set(read.map((r) => r.url));
   const recent = read
@@ -36,7 +36,7 @@ export function followUpMatcher(
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   if (recent.length === 0) return () => null;
   const before = recent.map((r) => ({ story: r, item: asItem(r) }));
-  const matcher = storyMatcher([...pool.filter((i) => !known.has(i.canonicalUrl)), ...before.map((b) => b.item)], {}, {
+  const matcher = await storyMatcherInSlices([...pool.filter((i) => !known.has(i.canonicalUrl)), ...before.map((b) => b.item)], {}, {
     ...getConfig().pipeline.storyClusterer,
     threshold,
     sameOutletThreshold: threshold,

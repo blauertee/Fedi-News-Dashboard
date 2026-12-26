@@ -64,7 +64,7 @@ export class SourceSeeder {
       if (event.type === "settled" && event.item) items.push(event.item);
     }
     const summary = { accounts: granted.length, requests: budget.spent, statuses: statuses.length, recent: recent.length, items: items.length, left: left.size, limited };
-    log.info("seeded the wall from new sources", summary);
+    log.info("seeded the pool from new sources", summary);
     debug.sample("discover", { stage: "seed", ...summary });
     return { items, left: [...left] };
   }

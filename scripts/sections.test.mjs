@@ -91,6 +91,11 @@ function check(name, cond, detail) {
     ["the article's own slug is not a label", { url: "https://news.de/sport-und-mehr-im-test" }, null],
     ["root-most label decides (Inland > Gesellschaft)", { breadcrumb: ["Inland", "Gesellschaft"] }, "germany", "breadcrumb"],
     ["root-most label decides (Wirtschaft > Schweiz)", { breadcrumb: ["Wirtschaft", "Schweiz"] }, "economy", "breadcrumb"],
+    ["Wirtschaft, but every keyword says culture", { breadcrumb: ["tagesschau.de", "Wirtschaft"], tags: ["Medien", "Serien", "Streaming", "Harry Potter", "London", "tagesschau.de", "Wirtschaft"], title: "Harry Potter kehrt zurück - diesmal als Serie" }, "culture", "keywords"],
+    ["…one keyword is not enough", { breadcrumb: ["Wirtschaft"], tags: ["Streaming", "Netflix-Aktie"] }, "economy", "breadcrumb"],
+    ["…nor are several beside one of economy", { breadcrumb: ["Wirtschaft"], tags: ["Film", "Fernsehen", "Aktien"] }, "economy", "breadcrumb"],
+    ["…nor two that disagree", { breadcrumb: ["Wirtschaft"], tags: ["Film", "Bundeswehr"] }, "economy", "breadcrumb"],
+    ["other labels are not doubted", { breadcrumb: ["Ausland"], tags: ["Film", "Fernsehen"] }, "world", "breadcrumb"],
     ["compound label", { ldSections: ["Science & Environment"] }, "science", "ld"],
     ["compound label by parts", { ldSections: ["Geld und Haushalt"] }, "economy", "ld"],
     ["a country is world", { breadcrumb: ["Nachrichten", "Ukraine"] }, "world", "breadcrumb"],
@@ -122,6 +127,8 @@ function check(name, cond, detail) {
     ["an Austrian outlet's economy stays economy", { url: "https://derstandard.at/wirtschaft/x" }, "economy", "url"],
     // outlets
     ["outlet default", { outletSection: "science" }, "science", "outlet"],
+    ["a kind of article is no section", { outletSection: "science", url: "https://arstechnica.com/features/2026/12/x-y-z/" }, "science", "outlet"],
+    ["nor is a language", { url: "https://news.example/it/notizie/x-y-z" }, null],
     ["a label beats the outlet default", { outletSection: "science", ldSections: ["Kultur"] }, "culture", "ld"],
     ["regional outlet without a label", { regional: true }, "region", "regional"],
     ["regional outlet with a label", { regional: true, url: "https://hz.de/sport/x-y" }, "sport", "url"],
@@ -131,6 +138,8 @@ function check(name, cond, detail) {
     // tags
     ["tags last", { tags: ["Bundesliga", "Trainer"] }, "sport", "tags"],
     ["headline words count as tags", { title: "Raumfahrt - Chinesische Mission startet 2027" }, "science", "tags"],
+    ["a country beside German politics stays open", { title: "Dobrindt verhandelt mit den USA" }, null],
+    ["…alone it is world", { title: "Wieder Streik in Frankreich" }, "world", "tags"],
     ["a tie stays open", { tags: ["Film", "Donald Trump"] }, null],
     ["the outlet beats the tags", { tags: ["Bundesliga"], outletSection: "economy" }, "economy", "outlet"],
     ["nothing known", { title: "Frohe Weihnachten" }, null],
@@ -139,6 +148,21 @@ function check(name, cond, detail) {
   for (const [name, signals, section, source] of cases) {
     const got = S(signals);
     check(name, (got?.section ?? null) === section && (section === null || got.source === source), got);
+  }
+}
+
+// An outlet between two sections has none by default: netzpolitik.org writes about technology and about
+// politics, and its pages don't say which. What the headline doesn't settle stands under "More news".
+{
+  const lists = await loadOutletLists(new StorageFacade(memBackend()));
+  const section = (title) => {
+    const url = "https://netzpolitik.org/2026/x-y-z/";
+    const item = { canonicalUrl: url, title, tags: [], outletDomain: "netzpolitik.org", sharers: {} };
+    classifyStory(item, { url, page: parsePage(new MiniDOMParser().parseFromString("<html><head></head></html>")), postText: "" }, lists);
+    return item.section;
+  };
+  for (const title of ["„Hinter der Forderung nach Bürokratieabbau stehen Verteilungskonflikte“", "Innenminister Dobrindt verhandelt mit den USA über Zugriff auf deutsche Polizeidaten"]) {
+    check(`left open: ${title}`, section(title) === undefined, section(title));
   }
 }
 
@@ -186,7 +210,7 @@ function pageOf({ meta = {}, ld = [] }) {
   const report = Object.fromEntries(
     Object.entries(stats).map(([k, t]) => [k, { n: t.n, coverage: pct(t.classified, t.n), precision: pct(t.right, t.classified) }]),
   );
-  // Measured: all 87 % classified, 96 % of those right; 95 % classified where pages carry metadata. The
+  // Measured: all 84 % classified, 96 % of those right; 93 % classified where pages carry metadata. The
   // thresholds leave a margin for word-list edits, not for a broken classifier.
   check("at least 350 labelled stories", stats.all.n >= 350, stats.all.n);
   check("≥ 80 % of all stories classified", report.all.coverage >= 80, report);
@@ -218,6 +242,9 @@ function pageOf({ meta = {}, ld = [] }) {
   check("paywalled: the post's mark (HZ+)", on(F({ postText: "(HZ+)Diese Verbesserungen http://dlvr.it/x" })) === "paywalled");
   check("paywalled: the post's € before the link", on(F({ postText: "Leicht verletzt € https://www.ejz.de/x" })) === "paywalled");
   check("an amount of money is no mark", on(F({ postText: "Bußgeld von 150 € für einen Wecker" })) === "");
+  for (const postText of ["Strompreise steigen um 30 € https://news.de/x", "Umbau kostet 2,5 Mio. € https://news.de/x", "Gewinn: 3 Milliarden € https://news.de/x", "Gespendet: 5.000 €"]) {
+    check(`…nor at the end: ${postText}`, on(F({ postText })) === "");
+  }
   check("a page that says free beats the post's mark", on(F({ postText: "(HZ+) x", page: page({ freeToRead: true }) })) === "");
   check("Spiegel claims every story closed: ignored", on(F({ url: "https://www.spiegel.de/panorama/x", page: page({ freeToRead: false }) })) === "");
   check("…its own mark counts", on(F({ url: "https://www.spiegel.de/panorama/x", page: page({ freeToRead: false, paywalled: true }) })) === "paywalled");
@@ -226,6 +253,9 @@ function pageOf({ meta = {}, ld = [] }) {
   check("Spiegel mark: free", hasPaywallMark(spiegel(false), "https://www.spiegel.de/a") === false);
   check("Spiegel mark elsewhere means nothing", hasPaywallMark(spiegel(true), "https://news.de/a") === false);
   const parse = (html) => parsePage(new MiniDOMParser().parseFromString(`<html><head>${html}</head></html>`));
+  for (const [title, want] of [[": Zu Unrecht geräumt?", "Zu Unrecht geräumt?"], ["taz: Zu Unrecht geräumt?", "taz: Zu Unrecht geräumt?"], ["-5 Grad in Berlin", "-5 Grad in Berlin"]]) {
+    check(`headline: ${title}`, parse(`<meta property="og:title" content="${title}">`).title === want);
+  }
   const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "H", ...o })}</script>`;
   for (const [v, want] of [[false, false], ["False", false], ["http://schema.org/False", false], [true, true], ["true", true], [undefined, undefined], ["maybe", undefined]]) {
     check(`isAccessibleForFree ${JSON.stringify(v)}`, parse(ld({ isAccessibleForFree: v })).freeToRead === want);
@@ -242,7 +272,7 @@ function pageOf({ meta = {}, ld = [] }) {
     "News kompakt: Hollywood trauert", "Live: Die Pressekonferenz", "Newsticker (2489)",
   ];
   for (const title of live) check(`live: ${title}`, F({ title }).live === true);
-  for (const title of ["Die Lage in Gaza bleibt angespannt", "So lebt es sich in Köln", "Live-Musik im Park", "Warum die tagesschau umzieht", "Heute beginnt der Winter"]) {
+  for (const title of ["Die Lage in Gaza bleibt angespannt", "So lebt es sich in Köln", "Live-Musik im Park", "Warum die tagesschau umzieht", "Heute beginnt der Winter", "Die Lage am Arbeitsmarkt bleibt angespannt", "Das Wichtigste vom Parteitag", "Sperrung ab heute 19:00 Uhr"]) {
     check(`not live: ${title}`, F({ title }).live === undefined);
   }
   check("live: LiveBlogPosting", F({ page: page({ ldTypes: ["LiveBlogPosting"] }) }).live === true);
@@ -279,9 +309,9 @@ function memBackend() {
     async delete(t, k) {
       m.delete(key(t, k));
     },
-    async transactProfile(puts, deletes) {
-      for (const k of deletes) m.delete(key("PROFILE", k));
-      for (const [k, v] of puts) m.set(key("PROFILE", k), structuredClone(v));
+    async replaceProfile(entries, keep) {
+      for (const k of [...m.keys()]) if (k.startsWith(key("PROFILE", "")) && !keep.some((x) => key("PROFILE", x) === k)) m.delete(k);
+      for (const [k, v] of entries) m.set(key("PROFILE", k), structuredClone(v));
     },
     async list(t, prefix = "") {
       return [...m.keys()].filter((k) => k.startsWith(key(t, prefix))).map((k) => k.slice(t.length + 1));

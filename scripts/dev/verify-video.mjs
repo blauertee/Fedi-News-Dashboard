@@ -602,6 +602,39 @@ const scenarios = {
       await s.ev("document.querySelector('#late .video-dialog__next').click()");
       const after = await until(lateState, (x) => x.media === 1, 4000);
       check("queue: 'Next video' goes on", after.title === "After it" && after.media === 1, JSON.stringify(after));
+
+      // A file that is gone, with other places to play from: they are tried in turn, and only then.
+      const GONE = `https://${SLOW}/gone.mp4`;
+      const spare = { kind: "file", src: `https://${SLOW}/original.mp4`, provider: "", rule: "file" };
+      const frame = { kind: "iframe", src: slow.video.src, provider: "PeerTube", rule: "peertube" };
+      const withSpare = (...fallbacks) => ({ ...file, title: "Gone clip", video: { ...file.video, src: GONE, fallbacks } });
+      await s.ev(`(() => {
+        window.__late.close();
+        const { opts } = window.__late;
+        window.__opened = 0;
+        window.__started = 0;
+        opts.onOpen = () => window.__opened++;
+        opts.onStart = () => window.__started++;
+        window.__sources = [];
+        new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => n.src && window.__sources.push(n.localName + " " + n.src)))).observe(document.querySelector("#late .video-dialog__stage"), { childList: true });
+        return 0;
+      })()`);
+      const asked = () => s.requests.filter((r) => r.url.startsWith(`https://${SLOW}/`)).map((r) => new URL(r.url).pathname);
+      const already = asked().length;
+      const tried = () => s.ev("window.__sources.splice(0)");
+      await s.ev(`window.__late.open(${JSON.stringify(withSpare(frame))})`);
+      const saved = await until(lateState, (x) => x.media === 1 && x.state === "playing", SLOW_MS + 5000);
+      const site = await s.ev("document.querySelector('#late .video-dialog__site').textContent");
+      check("a file that is gone gives way to the provider's player", saved.state === "playing" && saved.hit === "iframe" && JSON.stringify(await tried()) === JSON.stringify([`video ${GONE}`, `iframe ${frame.src}`]), JSON.stringify(saved));
+      check("…named as such, opened once", site.startsWith(V.openOnSite.replace("{site}", "PeerTube")) && (await s.ev("[window.__opened, window.__started].join()")) === "1,1", site);
+      check("…whose host was asked only after the file had failed", asked().slice(already)[0] === "/gone.mp4" && asked().slice(already).indexOf("/videos/embed/abcdefgh") > 0, asked().slice(already).join(" "));
+      await s.shot("fallback");
+      await s.ev(`window.__late.close(); window.__late.open(${JSON.stringify(withSpare(spare))})`);
+      const lost = await until(lateState, (x) => x.state === "failed", 4000);
+      check("no place left: the message, and nothing behind it", lost.state === "failed" && lost.media === 0 && lost.offer.startsWith(V.failedTitle) && JSON.stringify(await tried()) === JSON.stringify([`video ${GONE}`, `video ${spare.src}`]) && (await s.ev("[window.__opened, window.__started].join()")) === "2,2", JSON.stringify(lost));
+      await s.ev(`window.__late.close(); window.__late.openQueue(${JSON.stringify([withSpare(frame), { ...file, canonicalUrl: `https://${SLOW}/next`, title: "After it" }])})`);
+      const queued = await until(lateState, (x) => x.media === 1 && x.state === "playing", SLOW_MS + 5000);
+      check("queue: from a provider its end can't be known, so 'Next video' is offered", queued.queue === "playing" && queued.next && queued.title === "Gone clip", JSON.stringify(queued));
       const native = await s.ev(`(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const root = document.querySelector("#late");

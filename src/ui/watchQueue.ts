@@ -32,8 +32,8 @@ export type QueueEvent =
   | { type: "failed" }
   /** The player is taking long to load (it may still come). */
   | { type: "slow" }
-  /** The player has loaded. */
-  | { type: "loaded" }
+  /** The player has loaded. `manual`: whether its end can be known, if that isn't what the item says (it plays from elsewhere). */
+  | { type: "loaded"; manual?: boolean }
   /** The user played the finished video again while the next one was announced. */
   | { type: "resumed" }
   /** The announcement ran out. */
@@ -65,8 +65,8 @@ export function queueStep(state: QueueState, event: QueueEvent): QueueState {
       return state.phase === "playing" && !state.manual ? { ...state, manual: true } : state;
     case "loaded": {
       if (state.phase !== "playing") return state;
-      const now = playing(items, index);
-      return now.manual === state.manual ? state : now;
+      const manual = event.manual ?? playing(items, index).manual;
+      return manual === state.manual ? state : { ...state, manual };
     }
     case "resumed":
       return state.phase === "announcing" ? playing(items, index) : state;

@@ -167,7 +167,7 @@ export class StatsUpdater {
     }
 
     const summary = {
-      tiles: next.length,
+      stories: next.length,
       queued: queue.length,
       requests: batch.length,
       refetched,

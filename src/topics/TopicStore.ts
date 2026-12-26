@@ -1,7 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId, TopicNode, TopicTree } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
-import { topicLabel } from "./TagNormalizer.js";
+import { loadTopicNames, topicLabel } from "./topicNames.js";
 import { TOPIC_TREE } from "../platform/storage/keys.js";
 
 /** Key + revision live in the shared registry (`platform/storage/keys.ts`);
@@ -13,6 +13,8 @@ export interface InterestChange {
   id: TopicId;
   before: number | null;
   after: number;
+  /** Only for `revertInterests`: the change was made under another id, which has become this one since. */
+  renamed?: boolean;
 }
 
 /**
@@ -22,18 +24,21 @@ export interface InterestChange {
  * `TopicHierarchy.recompute`; this store owns persistence and the per-node
  * `df` snapshot, `interest` (−1..1 affinity, 0 neutral), and `locked` flag.
  *
- * Writes are serialized so concurrent `observe`/`setInterest`/`setLocked` calls
- * (enrichment runs in parallel) don't clobber each other through read-modify-
- * write races.
+ * Writes are serialized so concurrent `setInterest`/`setLocked`/`rebuild` calls
+ * don't clobber each other through read-modify-write races.
  */
 export class TopicStore {
   private chain: Promise<void> = Promise.resolve();
+  private names: Promise<void> | null = null;
 
-  constructor(private readonly storage: StorageFacade) {}
+  constructor(readonly storage: StorageFacade) {}
 
-  /** The whole tree (empty record if nothing stored yet). */
+  /** The whole tree (empty record if nothing stored yet), labelled in the interface language. */
   async getTree(): Promise<TopicTree> {
-    return (await this.storage.get<TopicTree>("PROFILE", TREE_KEY, TREE_REVISION)) ?? {};
+    await (this.names ??= loadTopicNames(this.storage));
+    const tree = (await this.storage.get<TopicTree>("PROFILE", TREE_KEY, TREE_REVISION)) ?? {};
+    for (const node of Object.values(tree)) node.label = topicLabel(node.id);
+    return tree;
   }
 
   /** Replace the tree wholesale. */
@@ -51,32 +56,6 @@ export class TopicStore {
       const tree = build(await this.getTree());
       await this.setTree(tree);
       return tree;
-    });
-  }
-
-  /** Ensure each topic exists as a node and bump its df snapshot. */
-  async observe(topics: TopicId[]): Promise<void> {
-    await this.observeMany([topics]);
-  }
-
-  /**
-   * `observe` for many items in one read-modify-write of the tree (the
-   * pipeline batches a whole run's items instead of rewriting the PROFILE tree
-   * once per item).
-   */
-  async observeMany(items: TopicId[][]): Promise<void> {
-    const sets = items.map((topics) => [...new Set(topics)].filter(Boolean)).filter((u) => u.length > 0);
-    if (sets.length === 0) return;
-    await this.serialize(async () => {
-      const tree = await this.getTree();
-      for (const uniq of sets) {
-        for (const id of uniq) {
-          const node = tree[id] ?? newNode(id);
-          node.df += 1;
-          tree[id] = node;
-        }
-      }
-      await this.setTree(tree);
     });
   }
 
@@ -130,16 +109,19 @@ export class TopicStore {
   /**
    * Take changes of `updateInterests` back exactly: a topic gets the affinity it
    * had, one that didn't exist goes again. If something else moved an affinity
-   * since, only the step itself is subtracted; one locked since stays as it is.
+   * since, only the step itself is subtracted; one locked since stays as it is, and
+   * so does one that was `renamed` and doesn't show the change (it may be another
+   * topic's).
    */
   async revertInterests(changes: readonly InterestChange[]): Promise<void> {
     if (changes.length === 0) return;
     await this.serialize(async () => {
       const tree = await this.getTree();
-      for (const { id, before, after } of changes) {
+      for (const { id, before, after, renamed } of changes) {
         const node = tree[id];
         if (!node || node.locked) continue;
         const untouched = node.interest === after;
+        if (renamed && !untouched) continue;
         const isNew = before === null && node.df === 0 && node.parents.length === 0 && node.children.length === 0;
         if (untouched && isNew) delete tree[id];
         else node.interest = untouched ? (before ?? neutral()) : clampAffinity(node.interest - (after - (before ?? neutral())));

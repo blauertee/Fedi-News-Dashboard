@@ -1,52 +1,68 @@
 import type { TopicId } from "../../domain/taxonomy.js";
 import type { TagNormalizer } from "../../topics/TagNormalizer.js";
+import type { TagContext, TopicLink } from "../../topics/TopicLinker.js";
 import type { CooccurrenceStore } from "../../topics/CooccurrenceStore.js";
-import type { TopicStore } from "../../topics/TopicStore.js";
+import { isHouseStyle } from "../../topics/tagStatistics.js";
+import { getConfig } from "../../config/Config.js";
 
 /**
- * Pipeline stage 5. Replaces the old fixed-taxonomy classifier. Given an item's
- * raw tags — the union of the post's hashtags and the page's harvested
- * metadata tags — it:
+ * Pipeline stage 5. Given an item's raw tags — the union of the post's hashtags
+ * and the page's harvested metadata tags — it:
  *
- *   1. normalizes them into canonical topic ids (`TagNormalizer`),
- *   2. records the set in the `CooccurrenceStore` (df/co for the subsumption
- *      tree) and the `TopicStore` (vocabulary + df snapshot), and
- *   3. returns the topic ids for the item.
+ *   1. turns them into topics (`TagNormalizer` → `TopicLinker`): spellings and
+ *      languages come together, codes and rubric names go,
+ *   2. counts them (`CooccurrenceStore`), with the outlet that used them, and
+ *   3. returns the item's topics, without the outlet's house style.
  *
- * Recording is **buffered**: nothing is written per item. `flush()` writes the
- * whole batch — one co-occurrence read-modify-write and one tree write — and
- * the pipeline calls it once per run, before the final hierarchy recompute.
+ * Counting is **buffered**: nothing is written per item. `flush()` writes the
+ * whole batch, and the pipeline calls it once per run, before the final rebuild
+ * of the topics. `prepare()` reads what both steps need, once per run.
  *
- * No LLM and no fixed vocabulary — the topic set is open and learned. See the
- * README "Topics" section.
+ * No model and no fixed vocabulary — the topic set is open and learned. See
+ * docs/TOPICS.md.
  */
 export class TopicTagger {
+  /** Whether a topic is one outlet's habit, by the counts at the start of the run. */
+  private houseStyle: (id: TopicId) => boolean = () => false;
+
   constructor(
     private readonly normalizer: TagNormalizer,
     private readonly cooccurrence: CooccurrenceStore,
-    private readonly topics: TopicStore,
   ) {}
 
-  /** Topic sets tagged since the last flush, for the batched TopicStore write. */
-  private pendingTopics: TopicId[][] = [];
-
-  /** Normalize for instant display (no recording). */
-  normalize(rawTags: string[]): TopicId[] {
-    return this.normalizer.normalizeAll(rawTags);
+  /** Load the dictionary, the learned links and the counts. Without it, tags stand for themselves. */
+  async prepare(): Promise<void> {
+    const [linker, data] = await Promise.all([this.normalizer.prepare(), this.cooccurrence.snapshot()]);
+    const knobs = getConfig().topics.statistics;
+    // Settled now: the run goes on counting in the same data.
+    const habits = new Set(Object.keys(data.df).filter((id) => isHouseStyle(data, id, (t) => linker.entity(t) !== undefined, knobs)));
+    this.houseStyle = (id) => habits.has(id);
   }
 
-  /** Normalize and record (buffered) into the co-occurrence stats and the topic tree. */
-  async tag(rawTags: string[]): Promise<TopicId[]> {
-    const topics = this.normalizer.normalizeAll(rawTags);
-    await this.cooccurrence.observe(topics);
-    if (topics.length > 0) this.pendingTopics.push(topics);
-    return topics;
+  /** The topics of a tag set, for instant display (nothing is counted). */
+  normalize(rawTags: string[], context?: TagContext): TopicId[] {
+    return this.shown(this.normalizer.links(rawTags, context));
   }
 
-  /** Persist everything recorded since the last flush (one write per store). */
+  /** The topics of a story, counted (buffered) for the vocabulary and the scorer. */
+  async tag(rawTags: string[], context: TagContext = {}): Promise<TopicId[]> {
+    const links = this.normalizer.links(rawTags, context);
+    await this.cooccurrence.observe(
+      links.map((l) => l.id),
+      {
+        ...(context.outlet ? { outlet: context.outlet, language: context.language ?? null } : {}),
+        spelled: Object.fromEntries(links.map((l) => [l.id, l.spelling])),
+      },
+    );
+    return this.shown(links);
+  }
+
+  /** Persist everything counted since the last flush (one write). */
   async flush(): Promise<void> {
-    const batch = this.pendingTopics;
-    this.pendingTopics = [];
-    await Promise.all([this.cooccurrence.flush(), this.topics.observeMany(batch)]);
+    await this.cooccurrence.flush();
+  }
+
+  private shown(links: TopicLink[]): TopicId[] {
+    return links.map((l) => l.id).filter((id) => !this.houseStyle(id));
   }
 }

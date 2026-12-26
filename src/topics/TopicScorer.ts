@@ -1,6 +1,7 @@
 import type { TopicHierarchy } from "./TopicHierarchy.js";
 import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId, TopicTree } from "../domain/taxonomy.js";
+import type { TopicLinker } from "./TopicLinker.js";
 import { getConfig } from "../config/Config.js";
 
 /** The two interest channels + display read-out for one item's topics. */
@@ -44,7 +45,7 @@ export type TopicScoreFn = (topics: TopicId[]) => InterestResponse;
  */
 export class TopicScorer {
   constructor(
-    private readonly hierarchy: TopicHierarchy,
+    private readonly hierarchy: Pick<TopicHierarchy, "current"> & Partial<Pick<TopicHierarchy, "linker">>,
     private readonly cooccurrence: CooccurrenceStore,
   ) {}
 
@@ -55,7 +56,11 @@ export class TopicScorer {
    */
   async snapshot(): Promise<TopicScoreFn> {
     const tree = await this.hierarchy.current();
-    const { n, df } = await this.cooccurrence.snapshot();
+    const { n, df: counted } = await this.cooccurrence.snapshot();
+    const df = { ...counted }; // the counts go on during a run, its scores don't
+    const linker = await this.hierarchy.linker?.();
+    // A story kept from before a topic was understood still names it the old way.
+    const current = (id: TopicId): TopicId => (tree[id] || df[id] || !linker ? id : linker.relink(id));
     const total = Math.max(n, 1);
     const { neutral } = getConfig().ui.interests;
     const { CONVEXITY, SPECIFICITY_REF, SPECIFICITY_EXP, SUPPORT_K } = getConfig().ranking;
@@ -63,7 +68,7 @@ export class TopicScorer {
     // idf at which a topic counts as fully specific (SPECIFICITY_REF of the corpus).
     const refIdf = Math.log(1 / Math.min(0.999, Math.max(1e-6, SPECIFICITY_REF)));
     return (topics: TopicId[]) =>
-      interestResponse(topics, tree, df, total, neutral, {
+      interestResponse(topics.map(current), tree, df, total, neutral, linker, {
         convexity: CONVEXITY,
         refIdf,
         specExp: SPECIFICITY_EXP,
@@ -92,6 +97,7 @@ function interestResponse(
   df: Record<TopicId, number>,
   total: number,
   neutral: number,
+  linker: TopicLinker | undefined,
   knobs: ResponseKnobs,
 ): InterestResponse {
   const affinity = (id: TopicId): number => tree[id]?.interest ?? neutral;
@@ -120,7 +126,7 @@ function interestResponse(
     // down, however rare (§4).
     let eff = a;
     let effId = t;
-    for (const ancestor of ancestorAffinities(tree, t)) {
+    for (const ancestor of ancestorAffinities(tree, t, linker)) {
       if (ancestor.a < eff) {
         eff = ancestor.a;
         effId = ancestor.id;
@@ -138,16 +144,20 @@ function interestResponse(
   return { boost01, gate, signal, gatingTopic };
 }
 
-/** Affinities of a topic's ancestors (walking `parents[0]` up to a root). */
+/**
+ * Affinities of a topic's ancestors, up to a root. The tree holds only topics in
+ * use; for a rarer one the dictionary knows where it belongs, so hiding "Sport"
+ * also covers an athlete mentioned for the first time.
+ */
 function* ancestorAffinities(
   tree: TopicTree,
   id: TopicId,
+  linker: TopicLinker | undefined,
 ): Generator<{ id: TopicId; a: number }> {
+  const above = (of: TopicId): TopicId | null | undefined => tree[of]?.parents[0] ?? linker?.entity(of)?.parent;
   const seen = new Set<TopicId>([id]);
-  let parent = tree[id]?.parents[0];
-  while (parent && !seen.has(parent) && tree[parent]) {
-    seen.add(parent);
-    yield { id: parent, a: tree[parent]!.interest };
-    parent = tree[parent]!.parents[0];
+  for (let up = above(id); up && !seen.has(up); up = above(up)) {
+    seen.add(up);
+    if (tree[up]) yield { id: up, a: tree[up]!.interest };
   }
 }

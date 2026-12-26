@@ -49,7 +49,8 @@ shows what you like to read about.
   (`write:follows`, `write:lists`) — the latter only so that Discover (below)
   can follow the news sources you pick. It can't post, delete, send messages
   or change your profile. (Sign-ins from before Discover were read-only; the
-  extension asks again only when you want to follow from Discover.)
+  extension asks again only when you want to follow from Discover. A server that
+  doesn't offer the second part is asked for reading only.)
 - **Using it.** With that token it reads your home timeline (or the list you
   picked), your lists (only when Settings or Discover is opened), your account's
   name and how many accounts it follows (only when Settings or the setup is opened), and the
@@ -129,6 +130,10 @@ exactly as if you had opened the video on a website that embeds it:
 | ARD Mediathek | `www.ardmediathek.de` (its embed player) |
 | tagesschau, and video files posted to Mastodon | the video file itself (e.g. `tagesschau-progressive.ard-mcdn.de`, or your Mastodon server's media), played by the browser's own player — no third-party player at all |
 
+If a video file no longer exists there, the player tries the next place it is known
+from: the server it was first posted on, then the player in the table above, if the
+post or page names one. Nobody but the first is contacted while that works.
+
 That host then sees your IP address, that this video is being played, and
 whatever its own player does from there (for example YouTube's or Vimeo's own
 statistics about the play). The extension sends nothing about you or your
@@ -173,6 +178,12 @@ opened (by you, or once right after signing in when your page is still empty).
 - The account pictures and logos in the list are ordinary image loads, from
   those servers or from Wikimedia Commons.
 - Searching and filtering the list happens on your device.
+
+Which topics a story is about is worked out **on your device**, with a dictionary
+that comes with the extension. (The code can also ask Wikipedia about words that
+dictionary doesn't know — words news outlets put on their stories, never what you
+read. This is switched off, and there is no setting that turns it on; if that ever
+changes, this page will say so first.)
 
 ### 5. The weather service — only if you choose a town
 
