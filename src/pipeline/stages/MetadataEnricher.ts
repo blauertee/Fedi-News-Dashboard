@@ -725,16 +725,30 @@ function firstImage(v: unknown): string | undefined {
   return undefined;
 }
 
+type MetaValues = Record<"property" | "name", Map<string, string>>;
+const metaValues = new WeakMap<Document, MetaValues>();
+
+/** A page's `<meta>` values, the first of each: collected once, as some thirty are asked for, and most aren't there. */
+function metasOf(doc: Document): MetaValues {
+  const known = metaValues.get(doc);
+  if (known) return known;
+  const found: MetaValues = { property: new Map(), name: new Map() };
+  for (const el of metaAll(doc, "meta")) {
+    for (const by of ["property", "name"] as const) {
+      const key = el.getAttribute(by);
+      if (key !== null && !found[by].has(key)) found[by].set(key, el.content.trim());
+    }
+  }
+  metaValues.set(doc, found);
+  return found;
+}
+
 function ogContent(doc: Document, property: string): string | undefined {
-  const v = doc
-    .querySelector<HTMLMetaElement>(`meta[property="${property}"]`)
-    ?.content?.trim();
-  return v || undefined;
+  return metasOf(doc).property.get(property) || undefined;
 }
 
 function metaName(doc: Document, name: string): string | undefined {
-  const v = doc.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content?.trim();
-  return v || undefined;
+  return metasOf(doc).name.get(name) || undefined;
 }
 
 function metaAll(doc: Document, selector: string): HTMLMetaElement[] {

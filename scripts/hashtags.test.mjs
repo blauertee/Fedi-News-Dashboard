@@ -13,6 +13,7 @@
  * permission, old servers, lost answers, sign-out, a replaced profile; the front
  * page's "On your topics" and the zones of its views; and the simulation's key figures.
  */
+import { MiniDOMParser } from "./minidom.mjs";
 import { readFileSync } from "node:fs";
 
 const B = "../public/dist";
@@ -257,16 +258,7 @@ function poolViewOf({ n, df }, rubrics, outlets, more = {}, roots = []) {
 }
 
 /** Just enough DOM for the enricher (`<meta>` tags) and for a post's text. */
-globalThis.DOMParser = class {
-  parseFromString(html) {
-    const metas = [...html.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)"/g)].map(([, key, content]) => ({ key, content }));
-    return {
-      querySelector: (sel) => metas.find((m) => sel === `meta[property="${m.key}"]` || sel === `meta[name="${m.key}"]`) ?? null,
-      querySelectorAll: () => [],
-      body: { textContent: html.replace(/<[^>]*>/g, " ") },
-    };
-  }
-};
+globalThis.DOMParser = MiniDOMParser;
 
 // ---- a fake server -------------------------------------------------------------------
 

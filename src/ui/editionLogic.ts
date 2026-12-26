@@ -583,9 +583,10 @@ export function compose(
 export function composeWithReport(
   pool: readonly NewsItem[],
   previous: Edition | null,
-  ctx: EditionContext,
+  given: EditionContext,
   trace?: CompositionTrace,
 ): { edition: Edition; report: CompositionReport } {
+  const ctx = askedOnce(given);
   const { candidates: all, known, counts } = prepare(pool, ctx, trace);
   // Stories nobody the user follows has shared never compete with the others.
   const candidates = all.filter((c) => c.lead.viaTag === undefined);
@@ -634,6 +635,21 @@ export function composeWithReport(
       sections: tally(candidates, (c) => c.section ?? "none"),
       leadEligible: top.leadEligible,
       unplaced: all.length - placed,
+    },
+  };
+}
+
+/** What each story's source stands for is asked by several rules, and doesn't change on the way. */
+function askedOnce(ctx: EditionContext): EditionContext {
+  const { standingOf } = ctx;
+  if (!standingOf) return ctx;
+  const known = new Map<NewsItem, Standing>();
+  return {
+    ...ctx,
+    standingOf(item) {
+      const standing = known.get(item) ?? standingOf(item);
+      known.set(item, standing);
+      return standing;
     },
   };
 }
