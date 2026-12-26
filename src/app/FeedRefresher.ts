@@ -84,7 +84,7 @@ export class FeedRefresher {
 
   /** A fresh pipeline (stages rebuilt per run; persistent stores reload state). */
   buildPipeline(source: TimelineSource = this.buildSource()): Pipeline {
-    const cooccurrence = new CooccurrenceStore(this.platform.storage);
+    const cooccurrence = new CooccurrenceStore(this.platform.storage, Date.now, { forOneRun: true });
     const hierarchy = new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics);
     return new Pipeline({
       source,

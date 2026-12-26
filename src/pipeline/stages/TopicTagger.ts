@@ -34,12 +34,9 @@ export class TopicTagger {
   async prepare(): Promise<void> {
     const [linker, data] = await Promise.all([this.normalizer.prepare(), this.cooccurrence.snapshot()]);
     const knobs = getConfig().topics.statistics;
-    const verdicts = new Map<TopicId, boolean>();
-    this.houseStyle = (id) => {
-      const known = verdicts.get(id) ?? isHouseStyle(data, id, (t) => linker.entity(t) !== undefined, knobs);
-      verdicts.set(id, known);
-      return known;
-    };
+    // Settled now: the run goes on counting in the same data.
+    const habits = new Set(Object.keys(data.df).filter((id) => isHouseStyle(data, id, (t) => linker.entity(t) !== undefined, knobs)));
+    this.houseStyle = (id) => habits.has(id);
   }
 
   /** The topics of a tag set, for instant display (nothing is counted). */

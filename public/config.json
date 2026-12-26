@@ -489,6 +489,7 @@
       "linkSimilarity": 0.2,
       "sameWordingShare": 0.6,
       "maxSize": 24,
+      "sliceMs": 12,
       "titleWeight": 2,
       "teaserWeight": 1,
       "tagWeight": 0.5,

@@ -1,5 +1,6 @@
 import type { NewsItem } from "../domain/models.js";
 import type { Story } from "../ui/editionLogic.js";
+import { atOnce, inSlices, type Steps } from "../util/breath.js";
 import { getConfig } from "../config/Config.js";
 import type { StoryClustererKnobs } from "../config/Config.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -151,17 +152,36 @@ interface Doc {
 /** Weigh the words of `pool` and find its stories. Everything returned answers from that. */
 export function storyMatcher(
   pool: readonly NewsItem[],
-  { leadRank = () => 0 }: MatcherOptions = {},
+  opts: MatcherOptions = {},
   cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
 ): StoryMatcher {
-  const { docs, vocabulary } = index(pool, cfg);
+  return atOnce(matching(pool, opts, cfg));
+}
+
+/** The same without keeping a slow computer busy for long at a time: several hundred items take a moment. */
+export function storyMatcherInSlices(
+  pool: readonly NewsItem[],
+  opts: MatcherOptions = {},
+  cfg: StoryClustererKnobs = getConfig().pipeline.storyClusterer,
+): Promise<StoryMatcher> {
+  return inSlices(matching(pool, opts, cfg), cfg.sliceMs);
+}
+
+function* matching(
+  pool: readonly NewsItem[],
+  { leadRank = () => 0 }: MatcherOptions,
+  cfg: StoryClustererKnobs,
+): Steps<StoryMatcher> {
+  const { docs, vocabulary } = yield* index(pool, cfg);
   const byUrl = new Map(docs.map((d, i) => [d.item.canonicalUrl, i]));
   const pairKey = (i: number, j: number): number => Math.min(i, j) * docs.length + Math.max(i, j);
 
-  const pairs = candidates(docs).flatMap(([i, j]) => {
+  const pairs: { i: number; j: number; score: number }[] = [];
+  for (const [i, j] of candidates(docs)) {
     const { mismatch, score } = compare(docs[i]!, docs[j]!, cfg);
-    return mismatch === null ? [{ i, j, score }] : [];
-  });
+    if (mismatch === null) pairs.push({ i, j, score });
+    yield;
+  }
   const alike = new Set(pairs.map((p) => pairKey(p.i, p.j)));
   const groups = group(docs, pairs, cfg);
 
@@ -331,7 +351,7 @@ interface Parsed {
   places: Map<number, number>;
 }
 
-function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc[]; vocabulary: string[] } {
+function* index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): Steps<{ docs: Doc[]; vocabulary: string[] }> {
   const lexicon = lexiconOf(cfg);
   const { languages } = lexicon;
   const known = new Map<string, Word>();
@@ -364,7 +384,7 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     return found;
   };
 
-  const parsed = unique(pool).map((item): Parsed => {
+  const parse = (item: NewsItem): Parsed => {
     const headline = item.title.toLowerCase();
     const below = item.description.toLowerCase();
     const cut = lexicon.boilerplate ? below.replace(lexicon.boilerplate, " ") : below;
@@ -393,7 +413,12 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     const turns = { title: inTitle, anywhere: inTitle | turnsIn(below, lexicon) };
     const text = ` ${[...texts[0], ...texts[1], ...wordsOf(item.tags.join(" "))].map((w) => w.text).join(" ")} `;
     return { item, language, title, names, named, text, teaser, places, format, turns };
-  });
+  };
+  const parsed: Parsed[] = [];
+  for (const item of unique(pool)) {
+    parsed.push(parse(item));
+    yield;
+  }
 
   // Counted per language: "die" in an English headline is a different word.
   const vocabulary = [...ids.keys()];
@@ -405,7 +430,7 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
     for (const t of places.keys()) count.having[t]! += 1;
   }
 
-  const docs = parsed.map(({ item, language, title, names, named, text, teaser, places, format, turns }): Doc => {
+  const weigh = ({ item, language, title, names, named, text, teaser, places, format, turns }: Parsed): Doc => {
     const written = (tokens: readonly number[]): string[] => tokens.map((t) => vocabulary[t]!);
     const doc: Doc = {
       item,
@@ -446,7 +471,12 @@ function index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): { docs: Doc
       }
     }
     return doc;
-  });
+  };
+  const docs: Doc[] = [];
+  for (const p of parsed) {
+    docs.push(weigh(p));
+    yield;
+  }
   return { docs, vocabulary };
 }
 

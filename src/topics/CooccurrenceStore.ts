@@ -1,6 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
+import { breath } from "../util/breath.js";
 import { createLogger } from "../util/log.js";
 import { emptyData, fade, pairKey, pairOf, type CoData } from "./tagStatistics.js";
 
@@ -49,16 +50,27 @@ export interface Observation {
  *
  * Bulky and fully recomputable, so it lives in the CACHE tier (never exported).
  * Flushes are serialized so overlapping flushes don't lose updates.
+ *
+ * **Read once a run.** Reading the counts back (a megabyte of small objects) is the
+ * longest thing a refresh does in one go. A run of the pipeline is their only
+ * writer (it holds `REFRESH_LOCK`) and asks for them half a dozen times: with
+ * `forOneRun` what was read stays in memory, and only this object changes it. A
+ * store that lives longer must read anew each time. Either way the reading is a task
+ * of its own, so that the page can react before the work on them starts.
  */
 export class CooccurrenceStore {
   private chain: Promise<void> = Promise.resolve();
   private pending: CoData = emptyData();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly kept: { data: CoData | null } | null;
 
   constructor(
     private readonly storage: StorageFacade,
     private readonly now: () => number = Date.now,
-  ) {}
+    { forOneRun = false }: { forOneRun?: boolean } = {},
+  ) {
+    this.kept = forOneRun ? { data: null } : null;
+  }
 
   /** Fold one item's topic set into the (buffered) counts. */
   async observe(topics: TopicId[], seen: Observation = {}): Promise<void> {
@@ -79,7 +91,7 @@ export class CooccurrenceStore {
       const data = await this.load();
       merge(data, delta);
       prune(data);
-      await this.storage.set("CACHE", KEY, data, REVISION);
+      await this.save(data);
     });
   }
 
@@ -100,10 +112,15 @@ export class CooccurrenceStore {
 
   /**
    * The full counts in one read (stored + not-yet-flushed), for the batch
-   * recompute and the scorer's idf snapshot. Looking up `co(a, b)` uses the
+   * recompute and the scorer's idf snapshot. To be looked at at once: a store for
+   * one run goes on counting in them. Looking up `co(a, b)` uses the
    * same unordered key scheme as `cooccurrence` (see `pairKeyFor`).
    */
   async snapshot(): Promise<CoData> {
+    if (this.kept) {
+      await this.flush();
+      return this.serialize(() => this.load());
+    }
     // Wait for an in-flight flush so its delta isn't missed in between.
     await this.chain;
     const data = await this.load();
@@ -121,7 +138,7 @@ export class CooccurrenceStore {
     await this.serialize(async () => {
       const data = await this.load();
       if (!Object.keys(data.df).some((id) => idFor(id) !== id)) return;
-      await this.storage.set("CACHE", KEY, regrouped(data, idFor), REVISION);
+      await this.save(regrouped(data, idFor));
     });
   }
 
@@ -147,9 +164,17 @@ export class CooccurrenceStore {
 
   /** The stored counts, faded to today. */
   private async load(): Promise<CoData> {
+    if (this.kept?.data) return this.kept.data;
     const data = (await this.storage.get<CoData>("CACHE", KEY, REVISION)) ?? emptyData();
+    await breath();
     fade(data, Math.floor(this.now() / DAY_MS), getConfig().topics.statistics);
+    if (this.kept) this.kept.data = data;
     return data;
+  }
+
+  private async save(data: CoData): Promise<void> {
+    if (this.kept) this.kept.data = data;
+    await this.storage.set("CACHE", KEY, data, REVISION);
   }
 
   private serialize<T>(fn: () => Promise<T>): Promise<T> {

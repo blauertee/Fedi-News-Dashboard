@@ -56,7 +56,8 @@ export class TopicScorer {
    */
   async snapshot(): Promise<TopicScoreFn> {
     const tree = await this.hierarchy.current();
-    const { n, df } = await this.cooccurrence.snapshot();
+    const { n, df: counted } = await this.cooccurrence.snapshot();
+    const df = { ...counted }; // the counts go on during a run, its scores don't
     const linker = await this.hierarchy.linker?.();
     // A story kept from before a topic was understood still names it the old way.
     const current = (id: TopicId): TopicId => (tree[id] || df[id] || !linker ? id : linker.relink(id));

@@ -839,6 +839,24 @@ function fakeLockManager() {
   await split.flush();
   check("overlapping flushes lose nothing", sameCounts(await split.snapshot(), ref));
 
+  // A run's own store reads once and ends up with the same counts, in storage too.
+  const memory = memBackend();
+  let reads = 0;
+  const fe = new StorageFacade({ ...memory, get: (t, k) => (k === "cooccurrence" && reads++, memory.get(t, k)) });
+  await fe.set("CACHE", "cooccurrence", await fb.get("CACHE", "cooccurrence", 2), 2);
+  const run = new CooccurrenceStore(fe, Date.now, { forOneRun: true });
+  const before = { ...(await run.snapshot()).df };
+  for (const t of fixture.slice(0, 150)) await run.observe(t);
+  await run.flush();
+  for (const t of fixture.slice(150)) await run.observe(t);
+  const seen = await run.snapshot();
+  const plain = new CooccurrenceStore(fb);
+  for (const t of fixture) await plain.observe(t);
+  await plain.flush();
+  check("a run's store: same counts as one that reads every time", sameCounts(seen, await plain.snapshot()) && JSON.stringify(before) !== JSON.stringify(seen.df));
+  check("…stored", sameCounts(await new CooccurrenceStore(fe).snapshot(), seen));
+  check("…read from storage once by the run", reads === 2, reads); // and once by the check above
+
   // Bounded pruning.
   const savedCo = { ...cfg.cooccurrence };
   Object.assign(cfg.cooccurrence, { maxTags: 20, maxPairs: 60, pruneToFraction: 0.5 });

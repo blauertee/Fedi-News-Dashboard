@@ -10,20 +10,29 @@
  *               main-thread task until everything has settled
  *   tab switch  click → the other view painted, for a view opened the first time and again
  *   new edition click on "Show n new stories" → painted, composed from the whole pool
+ *   refresh     the page is open and "Check for news" brings 40 stories: the topic
+ *               dictionary is read, pages are parsed, stories tagged and scored, the
+ *               topics rebuilt — the longest task, and how long the page was blocked
+ *               altogether (what each task takes beyond 50 ms)
  *
  * `pool.json` is a pool of real items (real-pool.mjs); without it a made-up one of
- * 300. Pictures are answered here with one small picture, nothing leaves the
- * machine. Exits non-zero if the longest task of a warm open is over `--limit` ms
- * (default 200). Run it alone, or it measures the other programs.
+ * 300. The topics in storage and on the new stories are those of a week of real ones
+ * (scripts/fixtures/topics). Everything is answered here, nothing leaves the
+ * machine. Exits non-zero if the longest task of a warm open or of a refresh is over
+ * `--limit` ms (default 200). `--only refresh` leaves out the rest, `--profile
+ * out.cpuprofile` records the last refresh. Run it alone, or it measures the other
+ * programs.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
-import { INSTANCE, REV, clockScript, item, pool, server } from "./front-page.fixtures.mjs";
+import { INSTANCE, REV, clockScript, item, name, pool, rawStatus, server } from "./front-page.fixtures.mjs";
 
 const args = process.argv.slice(2);
-const opt = (name, fallback) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : fallback);
+const text = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
+const opt = (name, fallback) => Number(text(name, fallback));
+const only = text("only", "");
 const file = args[0] && !args[0].startsWith("--") ? args[0] : null;
 const [throttle, runs, limit] = [opt("throttle", 4), opt("runs", 5), opt("limit", 200)];
 const ext = join(resolve(dirname(fileURLToPath(import.meta.url)), "../.."), "dist-ext/chrome");
@@ -35,6 +44,60 @@ const items = file ? JSON.parse(readFileSync(file, "utf8")) : pool(300);
 // The page's clock stands where the pool does.
 const NOW = file ? Math.max(...items.map((i) => Date.parse(i.sourcePostCreatedAt))) + 60_000 : Date.now();
 
+// ---- a week of topics, and the news a refresh finds --------------------------------------
+
+const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const week = JSON.parse(read("scripts/fixtures/topics/stories.json"));
+const tagged = week.stories.filter((s) => s[3].length > 0).map(([, outlet, language, tags]) => ({ outlet: week.outlets[outlet], language, tags }));
+
+/** Storage entries as a week of refreshes leaves them: [database, key, stored value]. */
+async function weekOfTopics() {
+  globalThis.__APP_CONFIG__ = JSON.parse(read("public/config.json"));
+  globalThis.__APP_STRINGS__ = { "en-US": JSON.parse(read("public/lang/en-US.json")) };
+  globalThis.__APP_TOPICS__ = read("public/topics/topics.txt");
+  const from = (path) => import(`../../public/dist/${path}.js`);
+  (await from("util/log")).log.settings.minLevel = 6;
+  await (await from("config/Config")).loadConfig();
+  await (await from("lang/Strings")).loadStrings("en-US");
+  const { StorageFacade } = await from("platform/storage/StorageFacade");
+  const { CooccurrenceStore } = await from("topics/CooccurrenceStore");
+  const { TagNormalizer } = await from("topics/TagNormalizer");
+  const { TopicStore } = await from("topics/TopicStore");
+  const { TopicHierarchy } = await from("topics/TopicHierarchy");
+  const { TopicTagger } = await from("pipeline/stages/TopicTagger");
+  const kept = new Map();
+  const at = (tier, key) => `${tier}|${key}`;
+  const storage = new StorageFacade({
+    get: async (t, k) => structuredClone(kept.get(at(t, k)) ?? null),
+    set: async (t, k, v) => void kept.set(at(t, k), structuredClone(v)),
+    delete: async (t, k) => void kept.delete(at(t, k)),
+    list: async () => [],
+  });
+  const counts = new CooccurrenceStore(storage, () => NOW);
+  const tagger = new TopicTagger(new TagNormalizer(storage), counts);
+  await tagger.prepare();
+  for (const { outlet, language, tags } of tagged) await tagger.tag(tags, { outlet, language });
+  await tagger.flush();
+  await new TopicHierarchy(new TopicStore(storage), counts, globalThis.__APP_CONFIG__.topics).recompute();
+  return [...kept].map(([where, value]) => [where.startsWith("PROFILE") ? "fedi-news-profile" : "fedi-news-cache", where.split("|")[1], value]);
+}
+
+/** Post `id` with the tags of a real story, and its page: a head of ordinary size, a list of links below. */
+const storyOf = (id) => tagged[(id * 37) % tagged.length];
+const post = (id, minutesAgo) => {
+  const s = rawStatus(id, minutesAgo, NOW);
+  s.card = { ...s.card, url: `https://www.${storyOf(id).outlet}/story-${id}`, provider_name: storyOf(id).outlet };
+  s.tags = storyOf(id).tags.slice(0, 3).map((t) => ({ name: t.replace(/[^\p{L}\p{N}]/gu, "") }));
+  return s;
+};
+const page = (id) => {
+  const { language, tags } = storyOf(id);
+  const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`, articleSection: ["Politik", "Wirtschaft", "Sport"][id % 3], keywords: tags };
+  const links = Array.from({ length: 400 }, (_, i) => `<li class="teaser teaser--small"><a href="/${name(i, 1)}-${i}"><span>${name(i, 2)}</span> ${name(i, 3)} ${name(i, 4)}</a></li>`).join("");
+  return `<!doctype html><html lang="${language}"><head><title>${ld.headline}</title><style>${".a{color:red}".repeat(4000)}</style></head><body><ul>${links}</ul><script type="application/ld+json">${JSON.stringify(ld)}</script></body></html>`;
+};
+let timeline = [];
+
 const browser = await launch({
   width: 1366, height: 768, quiet: true, waitFor: (t) => t.url.endsWith("/background.js"),
   args: [`--load-extension=${ext}`, `--disable-extensions-except=${ext}`, "--lang=de-DE", "--accept-lang=de-DE"],
@@ -43,9 +106,23 @@ const { send } = browser;
 const ev = (expr) => evaluate(send, expr);
 const dash = `chrome-extension://${new URL(browser.targets.find((t) => t.url.endsWith("/background.js")).url).host}/dashboard.html`;
 const picture = server().route;
+const answer = async (req) => {
+  if (!/^https?:/.test(req.url)) return null;
+  const u = new URL(req.url);
+  if (u.host !== INSTANCE) {
+    const story = /^\/story-(\d+)$/.exec(u.pathname);
+    if (story && !/\.example$/.test(u.host)) return { status: 200, headers: { "Content-Type": "text/html" }, body: page(Number(story[1])) };
+    return picture({ url: "https://pictures.example/1.png" });
+  }
+  const id = /^\/api\/v1\/statuses\/(\d+)$/.exec(u.pathname)?.[1];
+  if (id) return { status: 200, body: rawStatus(id, 60, NOW) };
+  if (u.pathname !== "/api/v1/timelines/home") return { status: 503, body: "" };
+  const [since, max] = ["since_id", "max_id"].map((k) => Number(u.searchParams.get(k) ?? (k === "max_id" ? Infinity : 0)));
+  return { status: 200, body: timeline.filter((s) => +s.id > since && +s.id < max).sort((a, b) => +b.id - +a.id).slice(0, 40) };
+};
 await send("Page.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
-await stubNetwork(browser, (req) => (/^https?:/.test(req.url) ? (new URL(req.url).host === INSTANCE ? { status: 503, body: "" } : picture({ url: "https://pictures.example/1.png" })) : null));
+await stubNetwork(browser, answer);
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `${clockScript(NOW)};(() => {
   window.__tasks = [];
   new PerformanceObserver((l) => window.__tasks.push(...l.getEntries().map((e) => ({ at: e.startTime, ms: e.duration })))).observe({ type: "longtask", buffered: true });
@@ -54,7 +131,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `${clockScript(NOW
 })()` });
 const until = async (expr, ms = 30_000) => {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (await ev(expr)) return true;
-  throw new Error(`waited too long for: ${expr}`);
+  throw new Error(`waited too long for: ${expr} — ${await ev("document.body.innerText.slice(0, 300) + ' | ' + document.querySelector('.update')?.outerHTML")}`);
 };
 const open = async () => {
   await send("Page.navigate", { url: "about:blank" });
@@ -79,17 +156,20 @@ try {
   await until("!!document.querySelector('#login-title')");
   await ev(`(async () => {
     await chrome.storage.local.set({ instance: { rev: 1, value: "${INSTANCE}" }, accessToken: { rev: 1, value: "x" } });
-    await new Promise((resolve, reject) => {
-      const req = indexedDB.open("fedi-news-cache", 1);
+    const put = (db, entries) => new Promise((resolve, reject) => {
+      const req = indexedDB.open(db, 1);
       req.onupgradeneeded = () => req.result.createObjectStore("kv");
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const tx = req.result.transaction("kv", "readwrite");
-        tx.objectStore("kv").put({ rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }, "wallItems");
-        tx.objectStore("kv").put({ rev: 1, value: Date.now() }, "lastFetchAt");
+        for (const [key, value] of entries) tx.objectStore("kv").put(value, key);
         tx.oncomplete = () => { req.result.close(); resolve(); };
       };
     });
+    const topics = ${JSON.stringify(await weekOfTopics())};
+    await put("fedi-news-cache", [["wallItems", { rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }], ["lastFetchAt", { rev: 1, value: Date.now() }],
+      ...topics.filter(([db]) => db === "fedi-news-cache").map(([, k, v]) => [k, v])]);
+    await put("fedi-news-profile", topics.filter(([db]) => db === "fedi-news-profile").map(([, k, v]) => [k, v]));
   })()`);
   await open(); // composes the edition
   await settled();
@@ -97,8 +177,9 @@ try {
   console.log(`${items.length} items, ${count} views, CPU throttled ${throttle}x, ${runs} runs`);
   await send("Emulation.setCPUThrottlingRate", { rate: throttle });
 
+  const most = only === "refresh" ? 0 : runs;
   const [painted, longest, before] = [[], [], []];
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < most; i++) {
     await open();
     await settled();
     const { at, tasks } = await ev("({ at: window.__painted, tasks: window.__tasks })");
@@ -106,9 +187,11 @@ try {
     longest.push(Math.max(0, ...tasks.map((t) => t.ms)));
     before.push(Math.max(0, ...tasks.filter((t) => t.at < at).map((t) => t.ms)));
   }
-  show("warm open: first story painted after", painted);
-  show("warm open: longest task until then", before);
-  failed = show("warm open: longest task at all", longest).median > limit;
+  if (most) {
+    show("warm open: first story painted after", painted);
+    show("warm open: longest task until then", before);
+    failed = show("warm open: longest task at all", longest).median > limit;
+  }
 
   const click = (selector, ready = "true") => ev(`new Promise((resolve) => {
     const t = performance.now();
@@ -117,18 +200,20 @@ try {
     check();
   })`);
   const [first, again] = [[], []];
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < most; i++) {
     await open();
     await settled();
     for (const times of [first, again]) {
       for (const id of await ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.id)")) times.push(await click(`#${id}`));
     }
   }
-  show("tab switch, view shown the first time", first);
-  show("tab switch, view shown again", again);
+  if (most) {
+    show("tab switch, view shown the first time", first);
+    show("tab switch, view shown again", again);
+  }
 
   const [composed, blocked] = [[], []];
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < most; i++) {
     const news = Array.from({ length: 8 }, (_, k) => item(2000 + 10 * i + k, { ageMin: 0, outletDomain: `new${i}-${k}.example`, section:["germany", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95 }, NOW + 60_000 * i));
     await ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(news)}, updated: [] }); 0`);
     await until("!!document.querySelector('.update[data-state=new] .btn')");
@@ -139,10 +224,46 @@ try {
     blocked.push(Math.max(0, ...(await ev("window.__tasks")).map((t) => t.ms)));
     await settled();
   }
-  show("new edition: painted after the click", composed);
-  show("new edition: longest task", blocked);
+  if (most) {
+    show("new edition: painted after the click", composed);
+    show("new edition: longest task", blocked);
+  }
+
+  const profile = text("profile", null);
+  const [refresh, total, took] = [[], [], []];
+  let nextId = 900_000;
+  for (let i = 0; i < runs; i++) {
+    await open(); // the dictionary is read once per page
+    await settled();
+    // The news of the run before are on offer: take them, so that the button means "Check for news" again.
+    await ev("document.querySelector('.update[data-state=new] .btn')?.click(); 0");
+    await until("!!document.querySelector('.update:not([data-state=new]) .btn')");
+    await settled();
+    timeline = Array.from({ length: 40 }, (_, k) => post(nextId + k, 1 + k / 2));
+    nextId += 40;
+    if (profile && i === runs - 1) {
+      await send("Profiler.enable");
+      await send("Profiler.setSamplingInterval", { interval: 500 });
+      await send("Profiler.start");
+    }
+    const from = await ev("(() => { window.__tasks.length = 0; document.querySelector('.update .btn').click(); return performance.now(); })()");
+    await until("document.querySelector('.update')?.dataset.state === 'checking'");
+    await until("document.querySelector('.update')?.dataset.state !== 'checking'", 120_000);
+    await settled();
+    if (profile && i === runs - 1) writeFileSync(profile, JSON.stringify((await send("Profiler.stop")).result.profile));
+    const tasks = await ev("window.__tasks");
+    refresh.push(Math.max(0, ...tasks.map((t) => t.ms)));
+    total.push(tasks.reduce((sum, t) => sum + t.ms - 50, 0));
+    took.push(Math.max(0, ...tasks.map((t) => t.at + t.ms)) - from);
+  }
+  const fresh = await ev("new Promise((resolve) => { const r = indexedDB.open('fedi-news-cache', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('wallItems'); g.onsuccess = () => { r.result.close(); resolve(g.result.value.filter((i) => /story-9\\d{5}$/.test(i.canonicalUrl)).length); }; }; })");
+  show("refresh with 40 new stories: longest task", refresh);
+  show("refresh: blocked altogether", total);
+  show("refresh: busy until", took);
+  if (fresh < 40 * runs * 0.8) throw new Error(`only ${fresh} new stories arrived`);
+  failed ||= stats(refresh).median > limit;
 } finally {
   browser.close();
 }
-if (failed) console.log(`\nFAIL: a warm open blocks for more than ${limit} ms`);
+if (failed) console.log(`\nFAIL: a warm open or a refresh blocks for more than ${limit} ms`);
 process.exit(failed ? 1 : 0);

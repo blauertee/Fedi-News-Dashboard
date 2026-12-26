@@ -251,8 +251,14 @@ one `noul` question per candidate pair.
 On the development machine while it was busy with other work, for a week of 460
 stories a day:
 
-- **Reading the dictionary:** 30–90 ms, once per page and only when a refresh runs.
+- **Reading the dictionary:** 30–90 ms, once per page and only when a refresh runs, the
+  Interests window is opened, or something is done with a story from before (§3.6).
   A new tab doesn't touch it; it reads only the small list of names.
+- **Reading the counts:** 30 ms, on a computer four times slower 130 — the longest single
+  step of a refresh. A run reads them once and goes on with them in memory
+  (`CooccurrenceStore`, `forOneRun`), and the page can react before work on them starts.
+  With both, no step of a refresh with 40 new stories blocks that slower computer for more
+  than about 130 ms (`scripts/dev/front-page-perf.mjs`).
 - **Tagging:** 0.1–0.2 ms a story. **Rebuilding the tree:** 70–100 ms, twice a run.
 - **Storage:** tree 85 KB (was 126), counts 0.96 MB (was 0.87).
 - **Requests:** none. With the lookup on: about 5 in the first week, then one now

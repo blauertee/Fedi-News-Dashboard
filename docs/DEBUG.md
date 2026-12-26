@@ -208,7 +208,10 @@ in German unless a scenario says otherwise: the longest labels.
 
 - `front-page-perf.mjs` — the Chrome extension build with the CPU throttled (4x): time to
   the first story of a stored edition and the longest main-thread task, switching views,
-  composing a new edition. Fails if a warm open blocks for more than 200 ms.
+  composing a new edition, and a refresh that brings 40 stories while the page is looked
+  at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
+  more than 200 ms at a time. `--only refresh` measures just that, `--profile
+  out.cpuprofile` records it for the DevTools.
 
 ```bash
 make extension

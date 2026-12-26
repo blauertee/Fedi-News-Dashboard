@@ -20,7 +20,8 @@ const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
 const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 await loadConfig();
-const { clusterStories, sameStory, storyMatcher, why } = await import(`${B}/pipeline/StoryClusterer.js`);
+const { clusterStories, sameStory, storyMatcher, storyMatcherInSlices, why } = await import(`${B}/pipeline/StoryClusterer.js`);
+const { inSlices } = await import(`${B}/util/breath.js`);
 const { outletRank } = await import(`${B}/pipeline/outletIdentity.js`);
 const { compose, visibleStories } = await import(`${B}/ui/editionLogic.js`);
 
@@ -427,6 +428,19 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   const read = page.map((i) => (i.canonicalUrl === event[0] ? { ...i, read: true } : i));
   const later = compose(read, null, { now: end, cluster, sameStory: same });
   check("an event read about at one outlet is read", !placed(later).some((s) => urls(s).some((u) => event.includes(u))));
+}
+
+// In slices, for a page being looked at: the same stories, with pauses.
+{
+  const items = news.slice(0, 300);
+  const sliced = await storyMatcherInSlices(items, {}, { ...getConfig().pipeline.storyClusterer, sliceMs: 0 });
+  check("matched in slices: the same stories", JSON.stringify(sliced.cluster(items)) === JSON.stringify(storyMatcher(items).cluster(items)));
+  let pauses = 0;
+  const steps = (function* () { for (let i = 0; i < 5; i++) yield; return "done"; })();
+  const Real = globalThis.MessageChannel;
+  globalThis.MessageChannel = class extends Real { constructor() { super(); pauses++; } };
+  check("slices: a pause after each when there is no time, and the result", (await inSlices(steps, 0)) === "done" && pauses === 5, pauses);
+  globalThis.MessageChannel = Real;
 }
 
 check(

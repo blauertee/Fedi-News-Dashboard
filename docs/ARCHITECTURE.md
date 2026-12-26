@@ -205,6 +205,7 @@ src/                        TypeScript only — compiled to native ES modules
     merge.ts                Deep-merge helper (config + locale layering)
     age.ts                  isOlderThan(iso, ms) — how long the pool keeps a story
     attempt.ts              Do something on the side whose failure must not disturb the page
+    breath.ts               Long work in slices, so that a slow computer can react in between
     debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
 
 scripts/
@@ -299,7 +300,9 @@ Boot order (`main.ts`): `loadConfig()` → `bootstrapPlatform()` (storage is now
 available) → read the language choice (`app/LocaleStore`, PROFILE `uiLocale`) →
 `resolveLocale()` (`lang/locale.ts`: the stored choice, else `navigator.languages`
 against `i18n.supportedLocales` — exact tag, then language — else
-`i18n.defaultLocale`) → `loadStrings(locale)` → `new App(root, platform, choice)`.
+`i18n.defaultLocale`) → `loadStrings(locale)`, along with the topics' names
+(`topics/topicNames`, CACHE — not the dictionary) and the look (`app/AppearanceStore`)
+→ `new App(root, platform, choice)`.
 `App.applyShellStrings` sets `<html lang>` and the title; the language
 selects (login screen, Settings — `ui/languagePicker.ts`, names from
 `Intl.DisplayNames`) store a new choice and reload.
@@ -424,8 +427,8 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   more article pages, once per cold start; afterwards a refresh costs what it did
   before (1 timeline page, at most 40 status requests).
 - **What the page does with it.** `App` tells `FrontPageController.poolChanged`; that
-  asks the desk what a new edition would bring (`previewUpdate`, a dry run in two
-  tasks, skipped when fewer than `minNewForLine` stories have arrived at all) and sets
+  asks the desk what a new edition would bring (`previewUpdate`, a dry run in
+  slices, skipped when fewer than `minNewForLine` stories have arrived at all) and sets
   the update control. Nothing else on the page reacts to a refresh.
 - **Further back.** "Look further back" on an empty page:
   `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (the end
@@ -505,7 +508,9 @@ a new one or comes back after a real break. The parts are deliberately apart:
   story's address, so the same pool in any order gives the same edition.
 - **`app/EditionDesk.ts` provides** that context: *one* `storyMatcher` over the pool for
   both `cluster` and `sameStory`, the main sources, what was read, dismissed or hidden,
-  and what happened next (`followUpMatcher`).
+  and what happened next (`followUpMatcher`). Matching several hundred stories is the
+  longest work the page ever does, so it is done in slices (`util/breath`) and kept until
+  the pool changes: counting "3 new stories" and showing them match once.
 - **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
   (`ui/editionPage.ts`: a bounded copy of every story, all the views ever need), the
   last `history.max` pages before it, `lastSeenAt`, and where the user is on the page.

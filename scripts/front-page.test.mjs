@@ -298,7 +298,9 @@ function item(id, over = {}) {
   pool.appendItems([0, 1, 2, 3].map((i) => item(`new${i}`, { ageH: -1, section: "world", popularity: 0.9, outletDomain: `n${i}.example` })));
   check("desk: arrivals are seen without a dry run", desk.hasArrivals(first, 4) && !desk.hasArrivals(first, 5));
   check("desk: new stories are counted", (await desk.count(first)) >= 3, await desk.count(first));
+  const matched = desk.matched;
   const second = await desk.compose(first);
+  check("desk: the stories counted and the stories shown come from one matching", matched !== null && desk.matched === matched && matched.count === pool.currentItems.length);
   const urls = storiesOf(second.page).map((s) => s.url);
   check("desk: read, dismissed and blocked are not in the next edition", !urls.includes(s1.url) && !urls.includes(s2.url) && !storiesOf(second.page).some((s) => s.outletDomain === s3.outletDomain));
   check("desk: the one before can be looked at again, story by story", same(await editions.loadPastEdition(first.page.id), first.page));
@@ -344,21 +346,21 @@ function item(id, over = {}) {
     ["AfD-Verbot: Bundesrat beschließt Arbeitsgruppe", "Merz klar gegen Bund-Länder-Arbeitsgruppe", "from the decision to the answer"],
   ];
   for (const [before, after, name] of pairs) {
-    check(`follow-up: ${name}`, follow([before], Date.parse(find(after).sourcePostCreatedAt))(find(after)) === find(before).title, follow([before])(find(after)));
+    check(`follow-up: ${name}`, (await follow([before], Date.parse(find(after).sourcePostCreatedAt)))(find(after)) === find(before).title);
   }
   const all = ["Handball-Frauen erreichen EM-Halbfinale", "Corona-Masken: Erfolg für Bund", "Krim-Brücke: Ukraine greift offenbar erneut an"];
-  const next = follow(all, Date.parse(find(all[2]).sourcePostCreatedAt) + 3 * 24 * HOUR);
+  const next = await follow(all, Date.parse(find(all[2]).sourcePostCreatedAt) + 3 * 24 * HOUR);
   const found = news.filter((i) => next(i) !== null);
   const topics = { [all[0]]: /handball/i, [all[1]]: /mask/i, [all[2]]: /krim/i };
   check("follow-ups: each really continues what was read", found.length > 0 && found.every((i) => Object.entries(topics).some(([r, re]) => next(i) === find(r).title && re.test(i.title))), found.map((i) => i.title));
   check("follow-ups: never the story itself, nor the same news an hour later", next(find(all[0])) === null && found.every((i) => all.every((r) => next(i) !== find(r).title || Date.parse(i.sourcePostCreatedAt) - Date.parse(find(r).sourcePostCreatedAt) >= getConfig().pipeline.followUps.minGapMs)));
-  check("follow-ups: nothing read, nothing continued", followUpMatcher(news, [], last)(news[0]) === null);
-  check("follow-ups: what was read long ago is over", follow([pairs[0][0]], last + 30 * 24 * HOUR)(find(pairs[0][1])) === null);
+  check("follow-ups: nothing read, nothing continued", (await followUpMatcher(news, [], last))(news[0]) === null);
+  check("follow-ups: what was read long ago is over", (await follow([pairs[0][0]], last + 30 * 24 * HOUR))(find(pairs[0][1])) === null);
 
   const read1 = find(pairs[1][0]);
   const when = Date.parse(find(pairs[1][1]).sourcePostCreatedAt) + HOUR;
   const poolNow = news.filter((i) => Date.parse(i.sourcePostCreatedAt) <= when && when - Date.parse(i.sourcePostCreatedAt) < 30 * HOUR && i !== read1);
-  const e = E.compose(poolNow, null, { now: when, followUpOf: followUpMatcher(poolNow, [asRead(read1)], when) });
+  const e = E.compose(poolNow, null, { now: when, followUpOf: await followUpMatcher(poolNow, [asRead(read1)], when) });
   const block = e.blocks.find((b) => b.kind === "continuity");
   const inTop = e.blocks[0].stories.map((s) => s.leadUrl);
   check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);

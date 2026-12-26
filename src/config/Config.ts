@@ -185,6 +185,8 @@ export interface StoryClustererKnobs {
   sameWordingShare: number;
   /** Most items one story takes — a safety net; a story has one article per outlet anyway. */
   maxSize: number;
+  /** In a page being looked at, matching a pool pauses after this long (ms) to let the browser react. */
+  sliceMs: number;
   /** What a word counts for by where it stands; added up if it stands in several places. */
   titleWeight: number;
   teaserWeight: number;
@@ -1323,6 +1325,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       linkSimilarity: 0.2,
       sameWordingShare: 0.6,
       maxSize: 24,
+      sliceMs: 12,
       titleWeight: 2,
       teaserWeight: 1,
       tagWeight: 0.5,

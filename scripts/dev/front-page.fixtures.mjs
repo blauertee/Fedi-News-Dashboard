@@ -8,13 +8,13 @@ import { deflateSync } from "node:zlib";
 export const INSTANCE = "social.invalid";
 export const HOUR = 3_600_000;
 export const MINUTE = 60_000;
-/** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
 /** A topic tree as learning leaves it: two topics set by hand, some learned, most of them just seen. */
 export const TOPICS = Object.fromEntries([
   ["Wissenschaft", 1, true], ["Promis", -1, true], ["Raumfahrt", 0.7], ["Klimawandel", 0.45], ["Kommunalpolitik", 0.3], ["Fußball-Bundesliga", -0.35], ["Künstliche Intelligenz", 0.25], ["Museum", 0.2],
   ["Bundestagswahl", 0], ["Verkehr", 0], ["Gesundheitspolitik und Pflegeversicherung", 0], ["Theater", 0], ["Wetter", 0], ["Börse", 0],
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
+/** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
 export const REV = { wallItems: 7, lastFetchAt: 1, edition: 3, pastEditions: 3, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
