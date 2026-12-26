@@ -286,6 +286,8 @@ export function parsePage(doc: Document): PageMetadata {
   // that long is none if the page has a shorter one.
   const ogTitle = ogContent(doc, "og:title");
   if (!out.title || (out.title.length > E.headlineMaxChars && ogTitle)) out.title = ogTitle;
+  // "Kicker: Headline" without a kicker leaves its colon (taz.de).
+  out.title = out.title?.replace(/^[\s:|]+/, "");
   out.description ??= ogContent(doc, "og:description") ?? metaName(doc, "description");
   out.imageUrl ??= ogContent(doc, "og:image");
 

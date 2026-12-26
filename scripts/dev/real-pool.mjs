@@ -6,9 +6,9 @@
  *
  *   npm run build && node scripts/dev/real-pool.mjs <cacheDir> <pool.json> [now] [account,…]
  *
- * <cacheDir> holds `api/*.statuses.json` ({ acct, host, statuses }: raw
+ * <cacheDir> holds `api/*.json` ({ acct, statuses }: raw
  * `/api/v1/accounts/:id/statuses` answers) and `pages/*.json` ({ url, finalUrl,
- * status, html }). `now` (ISO time, default: the newest post) is when the pool is
+ * status, html }) — what scripts/dev/topics/collect.mjs fetches. `now` (ISO time, default: the newest post) is when the pool is
  * looked at: later posts don't exist yet. The accounts default to the German
  * outlets in the cache.
  */
@@ -26,9 +26,9 @@ const GERMAN = [
   "tazgetroete", "tonline", "heiseonline", "netzpolitik_feed", "KSTA", "FR", "RNZonline", "lz", "derpostillon", "3sat",
 ];
 const wanted = new Set((accounts ? accounts.split(",") : GERMAN).map((a) => a.toLowerCase()));
-const files = readdirSync(join(dir, "api")).filter((f) => f.endsWith(".statuses.json") && wanted.has(f.split("@")[0].toLowerCase()));
+const files = readdirSync(join(dir, "api")).filter((f) => f.endsWith(".json") && !f.endsWith(".acct.json") && wanted.has(f.split("@")[0].toLowerCase()));
 const all = files.flatMap((f) => {
-  const { host, statuses } = JSON.parse(readFileSync(join(dir, "api", f), "utf8"));
+  const { acct, host = acct.split("@")[1], statuses } = JSON.parse(readFileSync(join(dir, "api", f), "utf8"));
   const full = (a) => ({ ...a, acct: a.acct.includes("@") ? a.acct : `${a.acct}@${host}` });
   return statuses.filter((s) => !s.reblog).map((s) => ({ ...s, account: full(s.account) }));
 });
@@ -45,6 +45,7 @@ const pages = new Map(readdirSync(join(dir, "pages")).map((f) => JSON.parse(read
 Date.now = () => NOW;
 globalThis.DOMParser = MiniDOMParser;
 globalThis.__APP_CONFIG__ = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
+globalThis.__APP_TOPICS__ = readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8");
 const B = "../../public/dist";
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
@@ -98,5 +99,6 @@ await refresher.commitCursor();
 await fillPool({ refresher, wallCache, channel: { post() {}, subscribe: () => () => {} } }, pool);
 
 writeFileSync(out, JSON.stringify(pool.currentItems));
-const read = pool.currentItems.filter((i) => pages.has(i.canonicalUrl) || byCanonical.has(i.canonicalUrl)).length;
+const finals = new Set([...pages.values()].filter((p) => p.status < 300).flatMap((p) => [canonicalUrl(p.url), canonicalUrl(p.finalUrl)]));
+const read = pool.currentItems.filter((i) => finals.has(i.canonicalUrl)).length;
 console.log(`${pool.currentItems.length} stories at ${new Date(NOW).toLocaleString()} from ${files.length} accounts, ${read} with their page read -> ${out}`);

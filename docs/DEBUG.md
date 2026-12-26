@@ -221,7 +221,9 @@ node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--thr
 - `real-pool.mjs` and `front-page-shots.mjs` — for looking at the page with real content:
   the first makes a pool from cached answers of outlets' servers (through the real
   pipeline, no request), the second photographs the page with it at a chosen time of
-  day, size, language, look and text size, dialogs and player included.
+  day, size, language, look and text size, dialogs and player included. The pictures are
+  on the outlets' servers, so each is drawn as a card with its own address — is it the
+  right one for the story? — unless `--pictures` names a folder of others.
 
 - `verify-i18n.mjs` — the same harness for languages: each scenario starts Chrome
   with a browser language and checks the UI against `public/lang/<tag>.json`.

@@ -699,6 +699,10 @@ export interface AppConfig {
       tagHints: Record<SectionId, string[]>;
       /** Top-level domains of outlets from other countries: their domestic news is `world`. */
       foreignTlds: string[];
+      /** Labels outlets also put on stories about something else … */
+      contestedSections: SectionId[];
+      /** … which this many keywords of one other section, and none of its own, show. */
+      contestingKeywords: number;
     };
     /** pipeline/stages/StoryFlagger.ts — opinion, satire, paywalled, live. RegExp sources are matched case-insensitively. */
     storyFlagger: {
@@ -1263,6 +1267,8 @@ export const DEFAULT_CONFIG: AppConfig = {
         sport: ["sport", "bundesliga"],
       },
       foreignTlds: ["at", "ch"],
+      contestedSections: ["economy"],
+      contestingKeywords: 2,
     },
     storyFlagger: {
       opinionLdTypes: ["OpinionNewsArticle"],

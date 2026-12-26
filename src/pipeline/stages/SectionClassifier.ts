@@ -25,7 +25,7 @@ export interface SectionSignals {
 }
 
 /** What decided — for the debug tap and the tests. */
-export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "mixed" | "outlet" | "regional" | "tags";
+export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "mixed" | "keywords" | "outlet" | "regional" | "tags";
 
 export interface SectionResult {
   section: SectionId;
@@ -105,6 +105,10 @@ function tables(): Tables {
  *    unless the headline is about somewhere abroad (`world`); at a regional
  *    outlet simply `region`.
  *
+ * And one label is doubted: outlets file the business side of anything under
+ * "Wirtschaft" (`contestedSections`), a new film series included. If the story's
+ * keywords name another section several times and economy never, that one it is.
+ *
  * Domestic news of an outlet from another country (`derstandard.at/inland`) is
  * `world` here.
  */
@@ -132,7 +136,10 @@ export function classifySection(s: SectionSignals): SectionResult | null {
     const result = { section: placed(section), source };
     const isPlace = section === "germany" || section === "world" || section === "region";
     const tagBag = source === "ld" && found.sections.length > 1;
-    if (!tagBag && (isPlace || !politics)) return result;
+    if (!tagBag && (isPlace || !politics)) {
+      const said = contestedBy(section, s, sources.flatMap(([, l]) => l), T);
+      return said ? { section: placed(said), source: "keywords" } : result;
+    }
     fallback ??= result;
   }
 
@@ -197,14 +204,32 @@ function leanOf(words: readonly string[], T: Tables): "germany" | "world" | null
   return world === germany ? null : world ? "world" : "germany";
 }
 
+/** The section a story's keywords speak for against a doubtful label, or null: the label stands. */
+function contestedBy(section: SectionId, s: SectionSignals, labels: readonly string[], T: Tables): SectionId | null {
+  const { contestedSections, contestingKeywords } = getConfig().pipeline.sectionClassifier;
+  if (!contestedSections.includes(section)) return null;
+  const said = new Set(labels.map(foldLabel)); // the harvester puts the labels among the keywords
+  const votes = new Map<SectionId, number>();
+  for (const key of new Set((s.tags ?? []).map(foldLabel))) {
+    const named = said.has(key) ? undefined : (T.labels.get(key) ?? T.tagHints.get(key));
+    if (named) votes.set(named, (votes.get(named) ?? 0) + 1);
+  }
+  const ranked = [...votes].sort((a, b) => b[1] - a[1]);
+  if (votes.has(section) || !ranked[0] || ranked[1]?.[1] === ranked[0][1]) return null;
+  return ranked[0][1] >= contestingKeywords ? ranked[0][0] : null;
+}
+
 /**
  * A section from the item's tags and the words of its headline: the one most of
- * them point to, if no other gets as many. The weakest signal — asked last.
+ * them point to, if no other gets as many. The weakest signal — asked last. The
+ * name of a country says nothing beside German politics ("Dobrindt … USA").
  */
 function tagSection(s: SectionSignals, T: Tables): SectionId | null {
   const votes = new Map<SectionId, number>();
-  for (const key of new Set([...(s.tags ?? []).map(foldLabel), ...phrases(s.title ?? "")])) {
-    const section = T.tagHints.get(key) ?? (T.foreign.has(key) ? "world" : null);
+  const words = new Set([...(s.tags ?? []).map(foldLabel), ...phrases(s.title ?? "")]);
+  const domestic = [...words].some((w) => T.germanyHints.has(w));
+  for (const key of words) {
+    const section = T.tagHints.get(key) ?? (T.foreign.has(key) && !domestic ? "world" : null);
     if (section) votes.set(section, (votes.get(section) ?? 0) + 1);
   }
   const ranked = [...votes].sort((a, b) => b[1] - a[1]);

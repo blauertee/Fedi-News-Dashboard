@@ -322,10 +322,13 @@ same items (`NewsPool` just carries them).
   (`SECTION_IDS` in `domain/models.ts`), or absent. `SectionClassifier` asks, in
   this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
   URL's directories, the outlet's default, and finally tags and headline words;
-  the first clear answer wins. "Politik" is settled by places and institutions in
+  the first clear answer wins. One label is doubted: outlets file the business side of
+  anything under "Wirtschaft", so keywords that all name another section win over it
+  (`contestedSections`). An outlet has a default only if nearly all it writes belongs
+  there; netzpolitik.org, half technology and half politics, has none. "Politik" is settled by places and institutions in
   tags and headline, "Panorama" by whether the headline is about somewhere
   abroad. All words are in `pipeline.sectionClassifier`. No answer beats a wrong
-  one: 87 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
+  one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
   96 % of those a right one; `sections.test.mjs` holds the line.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they

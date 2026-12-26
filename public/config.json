@@ -379,7 +379,9 @@
       "foreignTlds": [
         "at", "ch", "li", "lu", "uk", "fr", "it", "es", "nl", "be", "dk", "se", "no", "fi", "pl", "cz",
         "us", "ca", "au", "ie"
-      ]
+      ],
+      "contestedSections": ["economy"],
+      "contestingKeywords": 2
     },
     "storyFlagger": {
       "opinionLdTypes": ["OpinionNewsArticle"],
@@ -431,7 +433,6 @@
       "sections": {
         "heise.de": "science",
         "golem.de": "science",
-        "netzpolitik.org": "science",
         "t3n.de": "science",
         "spektrum.de": "science",
         "scinexx.de": "science",
