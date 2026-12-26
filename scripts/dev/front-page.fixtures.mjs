@@ -1,0 +1,143 @@
+/**
+ * What the browser checks of the front page share: a made-up news pool that fills
+ * every kind of view, a fake Mastodon server, a page clock that can be set, and
+ * the script that seeds a signed-in profile through the dev debug hook.
+ */
+export const INSTANCE = "social.invalid";
+export const HOUR = 3_600_000;
+export const MINUTE = 60_000;
+/** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
+export const REV = { wallItems: 6, lastFetchAt: 1, edition: 2, pastEditions: 2, lastSeenAt: 1, readHistory: 1, olderCursor: 3, progressiveKnobs: 2 };
+
+const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
+const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
+const SYLLABLES = ["bra", "kel", "mo", "tis", "lun", "ger", "fa", "rod", "wen", "ski", "pal", "dor", "him", "zec", "vul"];
+/** The `k`-th made-up name belonging to story `i`: every story has its own, so none are taken for the same event. */
+export function name(i, k) {
+  let n = Number(i) * 7 + k * 1009 + 31;
+  let out = "";
+  for (let s = 0; s < 4; s++, n = Math.floor(n / 15)) out += SYLLABLES[(n + s * 4) % 15];
+  return out[0].toUpperCase() + out.slice(1);
+}
+const WORDS = ["Bahnhof", "Brücke", "Museum", "Haushalt", "Hafen", "Wetter", "Theater", "Schule", "Forschung", "Markt", "Verkehr", "Energie"];
+
+/** One item. Headlines and teasers are all different, so nothing is grouped by accident. */
+export function item(i, over = {}, now = Date.now()) {
+  const { ageMin = 5 + i * 7, ...rest } = over;
+  const o = i % OUTLETS.length;
+  const outletDomain = `outlet${o}.example`;
+  return {
+    canonicalUrl: `https://${outletDomain}/story-${i}`,
+    postUrl: `https://${INSTANCE}/@o${o}/${5000 + i}`,
+    sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: now, acct: `o${o}@${INSTANCE}` } },
+    sourcePostCreatedAt: new Date(now - ageMin * MINUTE).toISOString(),
+    kind: "article",
+    title: `Meldung ${i}: ${WORDS[i % WORDS.length]} in ${name(i, 0)} wird nach ${name(i, 1)} verlegt`,
+    description: `${name(i, 2)} und ${name(i, 3)} haben sich geeinigt. Was das für ${name(i, 4)} bedeutet, steht erst im Frühjahr fest.`,
+    imageUrl: `https://pictures.example/${i}.png`,
+    outletDomain,
+    outletName: OUTLETS[o],
+    tags: [], topics: [`topic${i % 5}`],
+    engagement: { favourites: i % 7, reblogs: 1 },
+    popularity: 0.9 - (i % 40) / 60, score: 0.9 - (i % 40) / 60,
+    interestSignal: 0, gatingTopic: null, read: false,
+    section: SECTIONS[i % SECTIONS.length],
+    ...rest,
+  };
+}
+
+/** A pool for a full edition: every section, four videos, a few stories without a section, one event in three outlets. */
+export function pool(count = 60, now = Date.now()) {
+  const items = Array.from({ length: count }, (_, i) => item(i, i % 13 === 12 ? { section: undefined } : {}, now));
+  for (const [k, i] of [3, 10, 17, 24].entries()) {
+    if (!items[i]) continue;
+    Object.assign(items[i], { kind: "video", video: { kind: "file", src: `https://pictures.example/clip${i}.mp4`, poster: null, width: 640, height: 360, durationSec: 60 + 75 * k, provider: "", rule: "file" } });
+  }
+  const event = ["Schwerer Sturm reißt Leuchtturm auf Helgoland um", "Sturm auf Helgoland: Leuchtturm umgerissen", "Leuchtturm von Helgoland im Sturm umgerissen"];
+  const teaser = "Ein schwerer Sturm hat in der Nacht den alten Leuchtturm auf Helgoland umgerissen. Verletzt wurde niemand.";
+  event.forEach((title, k) => {
+    if (items[k + 1]) Object.assign(items[k + 1], { title, description: teaser, section: "germany", popularity: 0.95, score: 0.95 });
+  });
+  return items;
+}
+
+const freshTitle = (id) => `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`;
+
+/** A raw post as the server sends it, linking an article on news.example. */
+export function rawStatus(id, minutesAgo, now = Date.now()) {
+  return {
+    id: String(id), uri: `https://${INSTANCE}/s/${id}`, url: `https://${INSTANCE}/@a/${id}`,
+    created_at: new Date(now - minutesAgo * MINUTE).toISOString(), content: "<p>post</p>", favourites_count: 3, reblogs_count: 1,
+    card: { type: "link", url: `https://news${id % 9}.example/s/${id}`, title: freshTitle(id), description: `${name(id, 2)} and ${name(id, 3)} have agreed on ${name(id, 4)}.`, image: `https://pictures.example/${id}.png`, provider_name: `Paper ${id % 9}` },
+    tags: [{ name: "politics" }], reblog: null, media_attachments: [],
+    account: { id: "1", acct: "a", display_name: "", url: "", followers_count: 0 },
+  };
+}
+
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPpfDwAEKQHZ8YqQAAAAAABJRU5ErkJggg==";
+
+/**
+ * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
+ * for `news*.example`, a picture for every `pictures.example` address (404 for those
+ * in `broken`). `set()` changes it while a check runs; `delayMs` makes it slow.
+ */
+export function server(opts = {}) {
+  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], ...opts };
+  const requests = [];
+  const route = async (req) => {
+    const u = new URL(req.url);
+    if (u.host === "pictures.example") {
+      if (state.broken.includes(u.pathname)) return { status: 404, body: "" };
+      return { status: 200, headers: { "Content-Type": "image/png" }, body64: PIXEL };
+    }
+    if (/^news\d\.example$/.test(u.host)) {
+      const id = u.pathname.split("/").pop();
+      const section = { 0: "Politik/Ausland", 1: "Wirtschaft", 2: "Sport" }[id % 3];
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), articleSection: section, keywords: "politics" };
+      return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
+    }
+    if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 404, body: "" };
+    requests.push(req.url);
+    if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
+    if (state.apiStatus !== 200) return { status: state.apiStatus, body: { error: "stubbed" }, headers: state.headers };
+    if (u.pathname === "/api/v1/lists") return { status: 200, body: state.lists };
+    if (u.pathname === "/api/v1/timelines/home") {
+      const since = u.searchParams.get("since_id");
+      const max = u.searchParams.get("max_id");
+      const limit = Number(u.searchParams.get("limit") || 40);
+      const out = state.timeline.filter((s) => (!since || +s.id > +since) && (!max || +s.id < +max)).sort((a, b) => +b.id - +a.id).slice(0, limit);
+      return { status: 200, body: out };
+    }
+    return { status: 404, body: { error: "not stubbed" } };
+  };
+  return { route, requests, set: (next) => Object.assign(state, next) };
+}
+
+/** Page script: the page's clock runs from `now`; its start can be moved later through `localStorage.clock`. */
+export function clockScript(now) {
+  return `(() => {
+    const Real = Date;
+    let base = ${now};
+    try { base = Number(localStorage.getItem("clock")) || base; } catch {}
+    const shift = base - Real.now();
+    globalThis.Date = class extends Real {
+      constructor(...a) { a.length ? super(...a) : super(Real.now() + shift); }
+      static now() { return Real.now() + shift; }
+    };
+  })()`;
+}
+
+/** Page script: sign in, and store `cache` / `profile` entries ({ key: [value, revision] }). */
+export function seedScript({ items = null, lastFetchAt = null, cache = {}, profile = {} } = {}) {
+  const entries = { ...cache };
+  if (items) entries.wallItems = [items, REV.wallItems];
+  if (lastFetchAt !== null) entries.lastFetchAt = [lastFetchAt, REV.lastFetchAt];
+  return `(async () => {
+    const s = window.__fedi.storage;
+    await s.set("SECRET", "instance", ${JSON.stringify(INSTANCE)}, 1);
+    await s.set("SECRET", "accessToken", "x", 1);
+    for (const [k, [v, rev]] of Object.entries(${JSON.stringify(entries)})) await s.set("CACHE", k, v, rev);
+    for (const [k, [v, rev]] of Object.entries(${JSON.stringify(profile)})) await s.set("PROFILE", k, v, rev);
+    return "seeded";
+  })()`;
+}

@@ -4,7 +4,7 @@
  *   make extension
  *   node --experimental-websocket scripts/dev/extshot.mjs [out.png]
  *
- * Loads dist-ext/chrome, opens its dashboard page, and prints the wall's first
+ * Loads dist-ext/chrome, opens its dashboard page, and prints the page's first
  * text plus `typeof window.__fedi` — which must be "undefined" (the debug hook
  * never ships in the extension, AGENTS.md Rule 3). Writes a screenshot if a
  * path is given. Page exceptions / console errors are printed as they occur.
@@ -29,7 +29,7 @@ try {
   await sleep(3000);
   const text = await evaluate(
     send,
-    "(document.querySelector('#tile-wall')?.innerText ?? document.body.innerText).slice(0, 200) + ' | debugHook=' + typeof window.__fedi",
+    "(document.querySelector('#front-page')?.innerText ?? document.body.innerText).slice(0, 200) + ' | debugHook=' + typeof window.__fedi",
   );
   console.log("TEXT:", text);
   if (out) {

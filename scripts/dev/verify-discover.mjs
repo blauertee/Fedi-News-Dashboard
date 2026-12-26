@@ -10,10 +10,10 @@
  *
  * Scenarios (default: all), each at 1280 px and 390 px:
  *   firstRunDe — German, a pre-Discover (read-only) session with an empty
- *                wall: Discover opens by itself, rows stream in, the
+ *                page: Discover opens by itself, rows stream in, the
  *                "allow following" prompt shows and a Follow click points at it.
  *   followDe   — German, follow permission granted: one Follow, "Follow all"
- *                with confirmation and a 429 mid-way, closing fills the wall.
+ *                with confirmation and a 429 mid-way, closing fills the page.
  *   listEn     — English, list mode: the list note, filters + search, the
  *                address field, follow-then-list order on the wire.
  *   carefulDe  — German: a double-click follows once, unfollowing asks first,
@@ -28,6 +28,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, evaluate, sleep, stubNetwork, reload } from "./cdp.mjs";
+import { REV, pool } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -184,37 +185,14 @@ function makeRoute(opts = {}) {
   return { route, wire };
 }
 
-/** `count` cached wall items (a warm start). */
-function wallItems(count) {
-  return Array.from({ length: count }, (_, i) => ({
-    canonicalUrl: `https://news.example/a${i}`,
-    postUrl: `https://${INSTANCE}/@n/${5000 + i}`,
-    sharers: { [String(5000 + i)]: { favourites: 1, reblogs: 1, at: Date.now() } },
-    sourcePostCreatedAt: new Date(Date.now() - i * 60000).toISOString(),
-    kind: "article",
-    title: `Headline ${i}`,
-    description: "A short description.",
-    imageUrl: null,
-    outletDomain: "news.example",
-    tags: [],
-    topics: [],
-    engagement: { favourites: 1, reblogs: 1 },
-    popularity: 0.5,
-    score: 1 - i / 100,
-    interestSignal: 0,
-    gatingTopic: null,
-    read: false,
-  }));
-}
-
-function seedScript({ scopes = null, listId = null, wall = 0 } = {}) {
+function seedScript({ scopes = null, listId = null, stories = 0 } = {}) {
   return `(async () => {
     const s = window.__fedi.storage;
     await s.set("SECRET", "instance", "${INSTANCE}", 1);
     await s.set("SECRET", "accessToken", "x", 1);
     ${scopes ? `await s.set("SECRET", "tokenScopes", ${JSON.stringify(scopes)}, 1);` : ""}
     ${listId ? `await s.set("PROFILE", "feedSource", { kind: "list", listId: ${JSON.stringify(listId)} }, 1);` : ""}
-    ${wall ? `await s.set("CACHE", "wallItems", ${JSON.stringify(wallItems(wall))}, 5); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
+    ${stories ? `await s.set("CACHE", "wallItems", ${JSON.stringify(pool(stories))}, ${REV.wallItems}); await s.set("CACHE", "lastFetchAt", Date.now(), 1);` : ""}
     return "seeded";
   })()`;
 }
@@ -279,7 +257,7 @@ const Q = {
     .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0)
     .filter((el) => el.scrollWidth > el.clientWidth + 1)
     .map((el) => (el.className || el.tagName) + ': ' + el.textContent.trim().slice(0, 40))`,
-  tiles: "document.querySelectorAll('#tile-wall .tile:not(.tile--placeholder)').length",
+  stories: "document.querySelectorAll('.story').length",
 };
 
 async function fits(s, label) {
@@ -311,7 +289,7 @@ const scenarios = {
       const { route } = makeRoute();
       const s = await session("firstRunDe", { width, locale: "de-DE", seed: seedScript(), route });
       await run(s, async () => {
-        check(`[${width}] empty first wall → Discover opens by itself`, await until(s.ev, Q.open, (v) => v === true, 6000));
+        check(`[${width}] a feed without news → Discover opens by itself`, await until(s.ev, Q.open, (v) => v === true, 6000));
         check(`[${width}] German title`, (await s.ev(Q.title)) === DE.discover.title);
         const loading = await s.ev(Q.status);
         check(`[${width}] loading status in German`, loading === DE.discover.loadingSources || loading.startsWith("Konten werden geprüft"), loading);
@@ -342,10 +320,10 @@ const scenarios = {
         await fits(s, `[${width}] list`);
         await s.shot("rows");
         // The page's own header is wider than a phone at this size and would widen the panel with it.
-        await s.ev("document.querySelector('.app__bar').style.display = 'none'; document.documentElement.style.fontSize = '26px'; document.querySelector('.discover__list').scrollIntoView()");
+        await s.ev("document.querySelector('.top').style.display = 'none'; document.documentElement.style.fontSize = '26px'; document.querySelector('.discover__list').scrollIntoView()");
         await fits(s, `[${width}] large text`);
         await s.shot("large-text");
-        await s.ev("document.querySelector('.discover__people').scrollIntoView(); document.documentElement.style.fontSize = ''; document.querySelector('.app__bar').style.display = ''");
+        await s.ev("document.querySelector('.discover__people').scrollIntoView(); document.documentElement.style.fontSize = ''; document.querySelector('.top').style.display = ''");
         await sleep(200);
         await s.ev("document.querySelector('.discover-row[data-key=\"derpostillon@mastodon.social\"]').scrollIntoView()");
         await s.shot("groups");
@@ -357,7 +335,7 @@ const scenarios = {
         await s.click(".discover__close");
         await sleep(300);
         check(`[${width}] closes`, (await s.ev(Q.open)) === false);
-        check(`[${width}] empty-state button opens Discover again`, (await s.ev(`(() => { const b = [...document.querySelectorAll('.wall-empty button')].find((x) => x.textContent === ${JSON.stringify(DE.tileWall.emptyFollow)}); b?.click(); return !!b; })()`)) && (await until(s.ev, Q.open, (v) => v === true, 2000)));
+        check(`[${width}] empty-state button opens Discover again`, (await s.ev(`(() => { const b = [...document.querySelectorAll('.empty button')].find((x) => x.textContent === ${JSON.stringify(DE.empty.findSources)}); b?.click(); return !!b; })()`)) && (await until(s.ev, Q.open, (v) => v === true, 2000)));
         check(`[${width}] reopened instantly from memory`, (await s.ev(Q.rows)) === rows);
       });
     }
@@ -399,12 +377,12 @@ const scenarios = {
         const off = await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => t === DE.discover.follow, 4000);
         check(`[${width}] …then unfollows`, off === DE.discover.follow, off);
         await s.click(".discover__close");
-        const tiles = await until(s.ev, Q.tiles, (n) => n > 0, 10000);
-        check(`[${width}] the wall fills from the new sources' posts`, tiles > 0, `tiles ${tiles}`);
+        const stories = await until(s.ev, Q.stories, (n) => n > 0, 10000);
+        check(`[${width}] the page fills from the new sources' posts`, stories > 0, `stories ${stories}`);
         const statusCalls = net.wire.filter((w) => /\/accounts\/\d+\/statuses$/.test(w)).length;
         check(`[${width}] seeding within budget`, statusCalls > 0 && statusCalls <= 25, `requests ${statusCalls}`);
         await sleep(800);
-        await s.shot("wall");
+        await s.shot("page");
       });
     }
   },
@@ -437,11 +415,11 @@ const scenarios = {
   async listEn() {
     for (const width of [1280, 390]) {
       const net = makeRoute({ lookupDelayMs: 30 });
-      const s = await session("listEn", { width, locale: "en-US", seed: seedScript({ scopes: ["read", "write:follows", "write:lists"], listId: "7", wall: 12 }), route: net.route });
+      const s = await session("listEn", { width, locale: "en-US", seed: seedScript({ scopes: ["read", "write:follows", "write:lists"], listId: "7", stories: 12 }), route: net.route });
       await run(s, async () => {
         check(`[${width}] a warm start doesn't open Discover`, (await s.ev(Q.open)) === false);
         check(`[${width}] …nor ask Wikidata`, !net.wire.some((w) => w.includes("wikidata")));
-        await until(s.ev, Q.tiles, (n) => n > 0, 8000); // the wall is up, so the button is wired
+        await until(s.ev, Q.stories, (n) => n > 0, 8000);
         await s.click("#discover-btn");
         await until(s.ev, Q.open, (v) => v === true, 3000);
         await until(s.ev, Q.status, (t) => /^\d+ sources$/.test(t), 15000);

@@ -128,6 +128,7 @@ export async function stubNetwork({ send, on }, route) {
       await send("Fetch.continueRequest", { requestId }, sid);
       return;
     }
+    // `body64`: bytes (a picture), already encoded.
     const body = typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body ?? "");
     const headers = { "Content-Type": "application/json", ...answer.headers };
     routed.push({ url: request.url, status: answer.status });
@@ -135,7 +136,7 @@ export async function stubNetwork({ send, on }, route) {
       requestId,
       responseCode: answer.status,
       responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value: String(value) })),
-      body: Buffer.from(body).toString("base64"),
+      body: answer.body64 ?? Buffer.from(body).toString("base64"),
     }, sid);
   });
   await send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
@@ -144,11 +145,11 @@ export async function stubNetwork({ send, on }, route) {
 
 /**
  * Wait until the app has started and shows something (the sign-in, or anything in
- * the wall) — on a busy machine that takes far longer than any fixed pause. After
+ * the front page) — on a busy machine that takes far longer than any fixed pause. After
  * `leaving()` a page counts only once it has been replaced (a reload in flight).
  */
 export async function started(send, ms = 20000) {
-  const shows = "!window.__leaving && (!!document.querySelector('.login__title') || document.querySelector('#tile-wall')?.childElementCount > 0)";
+  const shows = "!window.__leaving && (!!document.querySelector('.login__title') || document.querySelector('#front-page')?.childElementCount > 0 && !document.querySelector('#front-page[aria-busy]'))";
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
     if ((await evaluate(send, shows)) === true) return true;
   }

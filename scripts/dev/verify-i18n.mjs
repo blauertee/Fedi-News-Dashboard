@@ -1,19 +1,18 @@
 /**
- * Browser check of the language support (work package 4): locale choice, the
- * German UI, and German labels fitting their buttons.
+ * Browser check of the language support: locale choice, the German UI, and German
+ * labels fitting their buttons.
  *
  *   npm run build && npm run serve      # in another terminal (port 8080)
  *   node --experimental-websocket scripts/dev/verify-i18n.mjs [outDir] [scenario…]
  *
  * Each scenario launches a fresh headless Chrome with a given browser language
- * (`--lang` + `--accept-lang`), optionally plants a fake session + cached wall
- * through the dev debug hook and stubs the fake instance `social.invalid`
- * (like verify-wall.mjs), then checks the DOM against public/lang/<tag>.json.
- * Screenshots land in outDir at 1280px and 390px; every scenario also checks
- * for horizontal page overflow and for visible buttons / labels whose text is
- * cut off (German runs longer than English).
+ * (`--lang` + `--accept-lang`), optionally plants a fake session and news pool
+ * and stubs the fake instance (front-page.fixtures.mjs), then checks the DOM
+ * against public/lang/<tag>.json. Screenshots land in outDir at 1280px and 390px;
+ * every scenario also checks for horizontal page overflow and for visible buttons /
+ * labels whose text is cut off (German runs longer than English).
  *
- * Scenarios: loginDe, loginEn, loginSwitch, wallDe, errorsDe, emptyDe,
+ * Scenarios: loginDe, loginEn, loginSwitch, pageDe, errorsDe, emptyDe,
  * storedChoice, standalone (needs `make app`), extension (needs
  * `make extension`). Default: all.
  */
@@ -22,9 +21,9 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
+import { INSTANCE, MINUTE, pool, seedScript, server } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
-const INSTANCE = "social.invalid";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const lang = (tag) => JSON.parse(readFileSync(join(repo, `public/lang/${tag}.json`), "utf8"));
 const DE = lang("de-DE");
@@ -38,79 +37,24 @@ function check(name, cond, detail = "") {
   if (!cond) failed++;
 }
 
-// ---- fixtures (a trimmed copy of verify-wall's) ------------------------------------
-
-function seedScript({ count = 0, blocked = [], due = false, locale = null } = {}) {
-  return `(async () => {
-    const s = window.__fedi.storage;
-    const items = [];
-    for (let i = 0; i < ${count}; i++) {
-      items.push({
-        canonicalUrl: "https://news.example/a" + i,
-        postUrl: "https://${INSTANCE}/@n/" + (5000 + i),
-        sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: Date.now() } },
-        sourcePostCreatedAt: new Date(Date.now() - i * 60000).toISOString(),
-        kind: i % 5 === 0 ? "video" : "article",
-        title: "Schlagzeile " + i + " — eine Meldung über etwas, das heute passiert ist",
-        description: "Eine kurze Beschreibung der Meldung unter der Überschrift.",
-        imageUrl: null,
-        outletDomain: "news.example",
-        tags: ["politics"], topics: ["politics"],
-        engagement: { favourites: i % 7, reblogs: 1 },
-        popularity: i % 3 === 0 ? 0.8 : 0.5, score: 1 - i / ${Math.max(1, count) * 2},
-        interestSignal: i === 1 ? -0.5 : 0, gatingTopic: i === 1 ? "politics" : null, read: false,
-      });
-    }
-    await s.set("SECRET", "instance", "${INSTANCE}", 1);
-    await s.set("SECRET", "accessToken", "x", 1);
-    if (items.length) {
-      await s.set("CACHE", "wallItems", items, 5);
-      await s.set("CACHE", "lastFetchAt", Date.now() - (${due} ? 2 * 3600000 : 0), 1);
-    }
-    ${blocked.length ? `await s.set("PROFILE", "blockedOutlets", ${JSON.stringify(blocked)}, 1);` : ""}
-    ${locale ? `await s.set("PROFILE", "uiLocale", ${JSON.stringify(locale)}, 1);` : ""}
-    return "seeded";
-  })()`;
-}
-
-/** A fake instance: an empty home timeline, or every API call failing with `apiStatus`. */
-function instanceRoute({ apiStatus = 200, headers = {} } = {}) {
-  return (req) => {
-    const u = new URL(req.url);
-    if (u.host !== INSTANCE) return null;
-    if (apiStatus !== 200) return { status: apiStatus, body: { error: "stubbed" }, headers };
-    if (u.pathname === "/api/v1/accounts/verify_credentials") {
-      return { status: 200, body: { id: "1", acct: "me", display_name: "", url: "", followers_count: 0 } };
-    }
-    if (u.pathname === "/api/v1/lists") return { status: 200, body: [{ id: "7", title: "Zeitungen" }] };
-    if (u.pathname === "/api/v1/timelines/home") return { status: 200, body: [] };
-    return { status: 404, body: { error: "not stubbed" } };
-  };
-}
-
 const Q = {
   lang: "document.documentElement.lang",
   title: "document.title",
   loginTitle: "document.querySelector('.login__title')?.textContent ?? null",
-  loginSubmit: "document.querySelector('.login__submit')?.textContent ?? null",
   options: (id) => `[...document.querySelectorAll('#${id} option')].map((o) => o.textContent)`,
   selected: (id) => `document.querySelector('#${id}')?.value ?? null`,
-  header: "[...document.querySelectorAll('.app__actions .btn')].map((b) => b.textContent)",
-  wallLabel: "document.querySelector('#tile-wall')?.getAttribute('aria-label')",
-  status: "document.querySelector('.status__text')?.textContent ?? ''",
-  refresh: "document.querySelector('.status__refresh-label')?.textContent ?? ''",
-  action: "(() => { const b = document.querySelector('.status__action'); return b && !b.hidden ? b.textContent : null; })()",
-  footer: "document.querySelector('.wall-footer__button')?.textContent ?? null",
-  empty: "document.querySelector('.wall-empty .wall-empty__title')?.textContent ?? null",
-  emptyText: "document.querySelector('.wall-empty .wall-empty__text')?.textContent ?? ''",
-  emptyButtons: "[...document.querySelectorAll('.wall-empty button')].map((b) => b.textContent)",
-  pop: "document.querySelector('.tile__pop')?.textContent ?? ''",
+  state: "document.querySelector('.beside__state')?.textContent ?? ''",
+  notice: "document.querySelector('.notice__text')?.textContent ?? null",
+  empty: "document.querySelector('.empty__title')?.textContent ?? null",
+  emptyText: "document.querySelector('.empty__text')?.textContent ?? ''",
+  emptyButtons: "[...document.querySelectorAll('.empty button')].map((b) => b.textContent)",
   // Against the emulated width: a mobile viewport widens itself to fit
   // overflowing content, so `innerWidth` alone would hide the overflow.
   overflow: (width) => `document.documentElement.scrollWidth > ${width} || window.innerWidth > ${width}`,
-  // Visible controls whose own text doesn't fit (ellipsis/clipping or spill).
-  clipped: `[...document.querySelectorAll('button, select, .status__text, .settings__label, .login__language-label, .wall-footer__note')]
-    .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0)
+  // Visible controls whose own text doesn't fit (ellipsis/clipping or spill). A
+  // tab carries its bold width along, a story's address may be cut on purpose.
+  clipped: `[...document.querySelectorAll('button, select, .set__name, .login__language-label, .notice__text, .end__title')]
+    .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0 && !el.matches('.contents__line, .editions button'))
     .filter((el) => el.scrollWidth > el.clientWidth + 1)
     .map((el) => (el.className || el.tagName) + ': ' + (el.textContent || el.value).trim().slice(0, 40))`,
 };
@@ -131,7 +75,7 @@ async function session(name, { width = 1280, height = 900, locale, seed, route, 
   if (seed) {
     if ((await evaluate(send, seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
     await reload(send);
-    await sleep(2000);
+    await until((expr) => evaluate(send, expr), "!!document.querySelector('.view .story, .empty')", Boolean, 15000);
   }
   const ev = (expr) => evaluate(send, expr);
   const shot = async (label) => {
@@ -148,7 +92,7 @@ async function session(name, { width = 1280, height = 900, locale, seed, route, 
   return { ...browser, width, ev, shot, click, pick, reloaded };
 }
 
-async function until(ev, expr, want, ms = 8000) {
+async function until(ev, expr, want, ms = 15000) {
   const t0 = Date.now();
   let v;
   while (Date.now() - t0 < ms) {
@@ -189,7 +133,6 @@ const scenarios = {
         check(`[${width}] first run in a German browser → German login`, (await s.ev(Q.loginTitle)) === DE.login.title, await s.ev(Q.loginTitle));
         check(`[${width}] <html lang> is de-DE`, (await s.ev(Q.lang)) === "de-DE");
         check(`[${width}] document title from the locale`, (await s.ev(Q.title)) === DE.app.documentTitle);
-        check(`[${width}] header buttons in German`, JSON.stringify(await s.ev(Q.header)) === JSON.stringify([DE.app.discover, DE.app.interests, DE.app.settings]));
         const options = await s.ev(Q.options("login-language"));
         check(`[${width}] language switch: Automatisch (Deutsch) / Deutsch / English`, JSON.stringify(options) === JSON.stringify(["Automatisch (Deutsch)", "Deutsch", "English"]), JSON.stringify(options));
         check(`[${width}] …set to automatic`, (await s.ev(Q.selected("login-language"))) === "auto");
@@ -231,43 +174,39 @@ const scenarios = {
     });
   },
 
-  async wallDe() {
+  async pageDe() {
     for (const width of [1280, 390]) {
-      const s = await session("wallDe", { width, locale: "de-DE", seed: seedScript({ count: 30 }), route: instanceRoute() });
+      const s = await session("pageDe", { width, locale: "de-DE", seed: seedScript({ items: pool(60), lastFetchAt: Date.now(), profile: { feedSource: [{ kind: "home" }, 1] } }), route: server({ lists: [{ id: "7", title: "Zeitungen" }] }).route });
       await run(s, async () => {
-        check(`[${width}] status: "${DE.status.updatedJustNow}"`, (await s.ev(Q.status)) === DE.status.updatedJustNow, await s.ev(Q.status));
-        check(`[${width}] refresh button in German`, (await s.ev(Q.refresh)) === DE.status.refresh);
-        check(`[${width}] wall aria-label from the locale`, (await s.ev(Q.wallLabel)) === DE.app.wallAriaLabel);
-        check(`[${width}] tile actions in German`, (await s.ev("document.querySelector('.tile__ni-main').textContent")) === DE.tile.notInterested);
-        check(`[${width}] popularity in German notation`, /\d\s%$/.test(await s.ev(Q.pop)), await s.ev(Q.pop));
-        await s.ev("window.scrollTo(0, document.documentElement.scrollHeight)");
-        await sleep(600);
-        check(`[${width}] footer in German`, (await s.ev(Q.footer)) === DE.wallFooter.loadOlder || (await s.ev(Q.footer)) === DE.wallFooter.showMore, await s.ev(Q.footer));
-        await fits(s, `[${width}] wall`);
-        await s.shot("footer");
-        await s.ev("window.scrollTo(0, 0)");
-        await sleep(300);
-        await fits(s, `[${width}] header`);
-        await s.shot("top");
-        // An older refresh time: "Aktualisiert vor 5 Minuten".
-        await s.ev(`window.__fedi.storage.set('CACHE', 'lastFetchAt', Date.now() - 5 * 60000 - 1000, 1)`);
+        const state = await until(s.ev, Q.state, (v) => v !== "");
+        check(`[${width}] "${DE.update.upToDate}"`, state === DE.update.upToDate, state);
+        check(`[${width}] the tabs, short and with their full names`, JSON.stringify(await s.ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => [t.textContent, t.getAttribute('aria-label')])")) === JSON.stringify(["overview", "germany", "world", "region", "economy", "science", "culture", "sport", "videos", "more"].map((v) => [DE.view.tabs[v], DE.view.names[v]])));
+        check(`[${width}] the top buttons`, JSON.stringify(await s.ev("[...document.querySelectorAll('.top__do .act[id]')].map((b) => b.textContent)")) === JSON.stringify([DE.top.sources, DE.top.interests, DE.top.saved, DE.top.settings]));
+        check(`[${width}] the edition by its part of the day`, new RegExp(`^(${Object.values(DE.edition.names).join("|")}) · Stand \\d{1,2}:\\d{2}$`).test(await s.ev("document.querySelector('.when__edition').textContent")), await s.ev("document.querySelector('.when__edition').textContent"));
+        check(`[${width}] times with "Uhr"`, /\d{1,2}:\d{2} Uhr|gestern/.test(await s.ev("document.querySelector('.meta').textContent")), await s.ev("document.querySelector('.meta').textContent"));
+        check(`[${width}] a story's buttons`, (await s.ev("document.querySelector('.save__word').textContent")) === DE.story.save && (await s.ev("document.querySelector('.act__word').textContent")) === DE.story.options);
+        await fits(s, `[${width}] overview`);
+        await s.shot("overview");
+        await s.click("#tab-more");
+        check(`[${width}] the end of the edition`, (await s.ev("document.querySelector('.view:not([hidden]) .end').textContent")).includes(DE.edition.next));
+        await fits(s, `[${width}] last view`);
         await s.click("#settings-btn");
-        await sleep(400);
-        check(`[${width}] Settings dialog in German`, (await s.ev("document.querySelector('.settings-dialog[open] .settings__title')?.textContent")) === DE.settings.title);
+        await until(s.ev, "!!document.querySelector('#settings-dialog[open] #settings-language')", Boolean);
+        check(`[${width}] Settings dialog in German`, (await s.ev("document.querySelector('#settings-dialog h2').textContent")) === DE.settings.title);
         const opts = await s.ev(Q.options("settings-language"));
         check(`[${width}] Settings language select`, JSON.stringify(opts) === JSON.stringify(["Automatisch (Deutsch)", "Deutsch", "English"]), JSON.stringify(opts));
-        check(`[${width}] list option in German`, (await s.ev(Q.options("settings-feed-source"))).includes("Liste: Zeitungen"));
-        await s.ev("document.querySelector('.settings__advanced').open = true");
-        await sleep(200);
+        const sources = await until(s.ev, Q.options("settings-feed-source"), (v) => v.some((o) => o.includes("Zeitungen")));
+        check(`[${width}] list option in German`, sources.includes("Liste: Zeitungen"), sources.join(" | "));
         await fits(s, `[${width}] settings`);
         await s.shot("settings");
         await s.click("#settings-logout");
-        await sleep(400);
-        check(`[${width}] logout dialog in German`, (await s.ev("document.querySelector('.logout-dialog[open] .settings__title')?.textContent")) === DE.logout.title);
+        await until(s.ev, "!!document.querySelector('dialog[open] #logout-confirm')", Boolean);
+        check(`[${width}] logout dialog in German`, (await s.ev("document.querySelector('dialog[open] h2').textContent")) === DE.logout.title);
         await fits(s, `[${width}] logout`);
         await s.shot("logout");
         await s.ev("document.querySelector('dialog[open]').close()");
         await s.click("#interests-btn");
+        await until(s.ev, "!!document.querySelector('dialog[open]')", Boolean);
         await sleep(500);
         await fits(s, `[${width}] interests`);
         await s.shot("interests");
@@ -276,73 +215,80 @@ const scenarios = {
   },
 
   async errorsDe() {
-    const s401 = await session("errorsDe", { width: 390, locale: "de-DE", seed: seedScript({ count: 24, due: true }), route: instanceRoute({ apiStatus: 401 }) });
+    const items = pool(40);
+    const due = (route) => ({ locale: "de-DE", seed: seedScript({ items, lastFetchAt: Date.now() - 20 * MINUTE }), route: server(route).route });
+    const s401 = await session("errorsDe", { width: 390, ...due({ apiStatus: 401 }) });
     await run(s401, async () => {
-      const action = await until(s401.ev, Q.action, (v) => v === DE.errors.signInAgain);
-      check("401 → 'Erneut anmelden'", action === DE.errors.signInAgain, action);
-      check("…with the German message", (await s401.ev(Q.status)) === DE.errors.auth.replace("{instance}", INSTANCE), await s401.ev(Q.status));
-      await fits(s401, "[390] auth error header");
+      const said = await until(s401.ev, Q.notice, Boolean);
+      check("401 → a German message for the user", said.endsWith(DE.startPage.status.askSomeone), said);
+      await s401.click(".notice__toggle");
+      check("…and one for the helper, with 'Erneut anmelden'", (await s401.ev("document.querySelector('.notice__helper').textContent")) === DE.errors.auth.replace("{instance}", INSTANCE) + DE.errors.signInAgain, await s401.ev("document.querySelector('.notice__helper').textContent"));
+      await fits(s401, "[390] auth error");
       await s401.shot("auth");
     });
-    const reset = new Date(Date.now() + 10 * 60_000).toISOString();
-    const s429 = await session("errorsDe", {
-      locale: "de-DE",
-      seed: seedScript({ count: 24, due: true }),
-      route: instanceRoute({ apiStatus: 429, headers: { "X-RateLimit-Reset": reset, "Access-Control-Expose-Headers": "X-RateLimit-Reset" } }),
-    });
+    const reset = new Date(Date.now() + 10 * MINUTE).toISOString();
+    const s429 = await session("errorsDe", due({ apiStatus: 429, headers: { "X-RateLimit-Reset": reset, "Access-Control-Expose-Headers": "X-RateLimit-Reset" } }));
     await run(s429, async () => {
-      const text = await until(s429.ev, Q.status, (v) => /Kurze Pause/.test(v));
-      check("429 → German note with a 24-hour clock time", /um \d{2}:\d{2} Uhr\.$/.test(text), text);
-      await fits(s429, "[1280] rate-limit header");
+      // A short pause is nothing to bother anybody with — unless they ask.
+      await sleep(1500);
+      check("429 → no message by itself", (await s429.ev(Q.notice)) === null, await s429.ev(Q.notice));
+      await s429.click(".update .btn");
+      const text = await until(s429.ev, "document.querySelector('.notice__helper p')?.textContent ?? ''", (v) => v !== "");
+      check("…asked for news: a German note with a 24-hour clock time", /um \d{1,2}:\d{2} Uhr\.$/.test(text), text);
+      await s429.click(".notice__toggle");
+      await fits(s429, "[1280] rate limit");
       await s429.shot("rateLimit");
     });
-    const cold = await session("errorsDe", { width: 390, locale: "de-DE", seed: seedScript({ count: 0 }), route: instanceRoute({ apiStatus: 503 }) });
+    const cold = await session("errorsDe", { width: 390, locale: "de-DE", seed: seedScript(), route: server({ apiStatus: 503 }).route });
     await run(cold, async () => {
       const title = await until(cold.ev, Q.empty, (v) => v !== null);
-      check("cold-start failure → German error card", title === DE.app.timelineErrorTitle, title);
+      check("cold-start failure → German page", title === DE.app.loadFailed, title);
       check("…offering 'Noch einmal versuchen'", JSON.stringify(await cold.ev(Q.emptyButtons)) === JSON.stringify([DE.errors.tryAgain]));
-      await fits(cold, "[390] error card");
+      await fits(cold, "[390] error page");
       await cold.shot("cold");
     });
   },
 
   async emptyDe() {
     for (const width of [1280, 390]) {
-      const s = await session("emptyDe", { width, locale: "de-DE", seed: seedScript({ count: 0 }), route: instanceRoute() });
+      const s = await session("emptyDe", { width, locale: "de-DE", seed: seedScript({ cache: { "discover:offered": [true, 1] } }), route: server().route });
       await run(s, async () => {
-        const title = await until(s.ev, Q.empty, (v) => v !== null, 10000);
-        check(`[${width}] empty timeline → "${DE.tileWall.emptyTitle}"`, title === DE.tileWall.emptyTitle, title);
-        check(`[${width}] …German plural for the time span`, /in den letzten \d+ Stunden/.test(await s.ev(Q.emptyText)), await s.ev(Q.emptyText));
-        check(`[${width}] …German actions`, (await s.ev(Q.emptyButtons)).includes(DE.tileWall.emptySettings));
+        const title = await until(s.ev, Q.empty, (v) => v !== null, 20000);
+        check(`[${width}] empty timeline → "${DE.empty.title}"`, title === DE.empty.title && (await s.ev(Q.emptyText)) === DE.empty.text, title);
+        check(`[${width}] …German actions`, (await s.ev(Q.emptyButtons))[0] === DE.empty.findSources, (await s.ev(Q.emptyButtons)).join(" | "));
         await fits(s, `[${width}] empty state`);
         await s.shot("empty");
       });
     }
-    const hidden = await session("emptyDe", { width: 390, locale: "de-DE", seed: seedScript({ count: 5, blocked: ["news.example"] }), route: instanceRoute() });
+    const items = pool(8);
+    const hidden = await session("emptyDe", { width: 390, locale: "de-DE", seed: seedScript({ items, lastFetchAt: Date.now(), profile: { blockedOutlets: [items.map((i) => i.outletDomain), 1] } }), route: server().route });
     await run(hidden, async () => {
-      check("all hidden → German title", (await hidden.ev(Q.empty)) === DE.tileWall.emptyHiddenTitle);
-      check("…German plural with the count", (await hidden.ev(Q.emptyText)).startsWith("Alle 5 Nachrichten"), await hidden.ev(Q.emptyText));
+      check("all hidden → German explanation", (await hidden.ev(Q.emptyText)) === DE.empty.allHidden, await hidden.ev(Q.emptyText));
+      check("…and the way to the hidden websites", (await hidden.ev(Q.emptyButtons)).includes(DE.empty.showHidden));
       await fits(hidden, "[390] hidden state");
       await hidden.shot("hidden");
     });
   },
 
   async storedChoice() {
-    const s = await session("storedChoice", { locale: "de-DE", seed: seedScript({ count: 24, locale: "en-US" }), route: instanceRoute() });
+    const s = await session("storedChoice", { locale: "de-DE", seed: seedScript({ items: pool(60), lastFetchAt: Date.now(), profile: { uiLocale: ["en-US", 1] } }), route: server().route });
     await run(s, async () => {
-      check("stored English beats the German browser", (await s.ev(Q.status)) === EN.status.updatedJustNow && (await s.ev(Q.lang)) === "en-US", await s.ev(Q.status));
+      const first = await s.ev("[...document.querySelectorAll('.title')].map((t) => t.textContent).join()");
+      const state = await until(s.ev, Q.state, (v) => v !== "");
+      check("stored English beats the German browser", state === EN.update.upToDate && (await s.ev(Q.lang)) === "en-US", state);
       await s.click("#settings-btn");
-      await sleep(300);
+      await until(s.ev, "!!document.querySelector('#settings-dialog[open] #settings-language')", Boolean);
       check("Settings shows English selected", (await s.ev(Q.selected("settings-language"))) === "en-US");
       await s.pick("#settings-language", "de-DE");
       await s.reloaded();
-      check("picking Deutsch in Settings reloads in German", (await s.ev(Q.status)) === DE.status.updatedJustNow && (await s.ev(Q.lang)) === "de-DE", await s.ev(Q.status));
+      const german = await until(s.ev, Q.state, (v) => v !== "");
+      check("picking Deutsch in Settings reloads in German", german === DE.update.upToDate && (await s.ev(Q.lang)) === "de-DE", german);
       check("…and stores it", (await s.ev("window.__fedi.storage.get('PROFILE', 'uiLocale', 1)")) === "de-DE");
       await leaving(s.send);
       await s.send("Page.reload");
       await s.reloaded();
-      check("…which survives a reload", (await s.ev(Q.status)) === DE.status.updatedJustNow);
-      check("the wall survives a language change", (await s.ev("document.querySelectorAll('#tile-wall > .tile').length")) === 20);
+      check("…which survives a reload", (await until(s.ev, Q.state, (v) => v !== "")) === DE.update.upToDate);
+      check("the edition survives a language change", (await s.ev("[...document.querySelectorAll('.title')].map((t) => t.textContent).join()")) === first);
     });
   },
 

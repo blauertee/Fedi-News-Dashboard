@@ -19,11 +19,12 @@
  *               "Your new tab has changed" notice appears and can be kept; after
  *               that the address bar keeps the focus on new tabs
  *   login       the sign-in screen renders in the chosen locale, nothing focused
- *   warmWall    with a seeded session + cached wall (refresh not due), a new tab
- *               paints the wall from storage and makes no network request (the
- *               seeded stories have no pictures; those are the browser's to cache)
+ *   warmPage    with a seeded session + news pool (refresh not due), a new tab
+ *               composes an edition, further tabs paint the same one from storage
+ *               and make no network request (the seeded stories have no pictures;
+ *               those are the browser's to cache)
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
- *               refresh protocol, nothing else) — the positive control for warmWall
+ *               refresh protocol, nothing else) — the positive control for warmPage
  *   hostAccess  withdrawing "access your data for all websites" shows the banner
  *               (via permissions.onRemoved); its button opens Firefox's prompt;
  *               accepting it hides the banner again
@@ -48,6 +49,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
 import { VIDEOS, VIDEO_HOSTS, seedItems } from "./video-wall.mjs";
+import { INSTANCE, MINUTE, REV, pool } from "./front-page.fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -77,7 +79,6 @@ const ID = manifest.browser_specific_settings.gecko.id;
 const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b"; // pinned via extensions.webextensions.uuids
 const BASE = `moz-extension://${UUID}/`;
 const DASH = `${BASE}dashboard.html`;
-const INSTANCE = "social.invalid";
 const L = JSON.parse(readFileSync(join(root, `public/lang/${locale}.json`), "utf8"));
 
 let failed = 0;
@@ -147,33 +148,12 @@ const openNewTab = async () => {
 };
 
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
-const seed = async ({ count, due, wall = null }) => {
-  const items = wall ? [...wall] : [];
-  for (let i = 0; i < (wall ? 0 : count); i++) {
-    items.push({
-      canonicalUrl: `https://news.example/a${i}`,
-      postUrl: `https://${INSTANCE}/@n/${5000 + i}`,
-      sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: Date.now() } },
-      sourcePostCreatedAt: new Date(Date.now() - i * 60000).toISOString(),
-      kind: i % 5 === 0 ? "video" : "article",
-      title: `Story ${i} — a headline about something happening today`,
-      description: "A short description of the story that appears beneath the headline.",
-      imageUrl: null,
-      outletDomain: "news.example",
-      tags: ["politics"],
-      topics: ["politics"],
-      engagement: { favourites: i % 7, reblogs: 1 },
-      popularity: 0.5,
-      score: 1 - i / (count * 2),
-      interestSignal: 0,
-      gatingTopic: null,
-      read: false,
-    });
-  }
+const seed = async ({ count, due, wall = null, keepEdition = false }) => {
+  const items = wall ? [...wall] : pool(count).map((i) => ({ ...i, imageUrl: null }));
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" } };
   const cache = {
-    wallItems: { rev: 5, value: items },
-    lastFetchAt: { rev: 1, value: Date.now() - (due ? 2 * 3600_000 : 0) },
+    ...(keepEdition ? {} : { wallItems: { rev: REV.wallItems, value: items }, edition: null }),
+    lastFetchAt: { rev: 1, value: Date.now() - (due ? 11 * MINUTE : 0) },
   };
   return page(
     `const [local, cache] = arguments;
@@ -184,7 +164,7 @@ const seed = async ({ count, due, wall = null }) => {
        req.onsuccess = () => {
          const db = req.result;
          const tx = db.transaction("kv", "readwrite");
-         for (const [k, v] of Object.entries(cache)) tx.objectStore("kv").put(v, k);
+         for (const [k, v] of Object.entries(cache)) v === null ? tx.objectStore("kv").delete(k) : tx.objectStore("kv").put(v, k);
          tx.oncomplete = () => { db.close(); resolve("seeded"); };
          tx.onerror = () => reject(String(tx.error));
        };
@@ -252,11 +232,11 @@ async function videoChecks() {
   const t0 = Date.now();
   await openNewTab();
   await useNewestDashboardTab();
-  await waitFor(() => page("return document.querySelectorAll('.tile__play--big').length"), 6000);
+  await waitFor(() => page("return document.querySelector('#tab-videos') !== null"), 8000);
+  await clickEl("#tab-videos");
   await sleep(2500);
-  const big = await page("return document.querySelectorAll('.tile__play--big').length");
-  check("video tiles show the big ▶ (all seven providers)", big === 7, String(big));
-  check("…the article with a clip its ▶ Video button", (await page("return document.querySelectorAll('.tile__play--pill').length")) === 1);
+  const big = await page("return document.querySelectorAll('.view:not([hidden]) .story .title a[aria-label]').length"); // "Watch the video: …"
+  check("every video of the page can be played: all providers, and the article with a clip", big === Object.keys(VIDEOS).length, String(big));
   const early = requests.filter((r) => r.at >= t0 && (isVideoHost(r.url) || VIDEO_FILES.includes(r.url)));
   check("no request to any video host before play", early.length === 0, early.map((r) => r.url).join(", "));
   check("no Referer rule before play", JSON.stringify(await sessionRules()) === "[]");
@@ -267,7 +247,7 @@ async function videoChecks() {
   }
 
   for (const [key, v] of Object.entries(VIDEOS)) {
-    const sel = `.tile[data-url="${v.canonicalUrl}"] .tile__play`;
+    const sel = `.view:not([hidden]) .story[data-url="${v.canonicalUrl}"] .title a`;
     const tPlay = Date.now();
     await clickEl(sel);
     await waitFor(() => page("return Boolean(document.querySelector('dialog.video-dialog[open]'))"), 4000);
@@ -427,24 +407,29 @@ try {
   const focus = await chrome("return { url: gBrowser.selectedBrowser.currentURI.spec, urlbar: gURLBar.focused }");
   check("after 'Keep Changes', a new tab focuses the address bar", url2 === DASH && focus.urlbar, JSON.stringify(focus));
 
-  // ---- warm wall: seeded, not due -----------------------------------------------------
-  console.log("\nwarmWall / dueRefresh");
+  // ---- warm page: seeded, not due -----------------------------------------------------
+  console.log("\nwarmPage / dueRefresh");
   await useNewestDashboardTab();
-  check("seed session + 24 cached stories", (await seed({ count: 24, due: false })) === "seeded");
+  check("seed session + 60 cached stories", (await seed({ count: 60, due: false })) === "seeded");
+  const titles = () => page("return [...document.querySelectorAll('.view:not([hidden]) .title')].map((t) => t.textContent).join('|')");
+  await openNewTab();
+  await useNewestDashboardTab();
+  await waitFor(() => page("return document.querySelectorAll('.story').length"), 8000);
+  const composed = await titles();
+  await waitFor(() => page("return document.querySelector('.beside__state').textContent"), 5000);
   const t0 = Date.now();
   await openNewTab();
   await useNewestDashboardTab();
-  const painted = await waitFor(() => page("return document.querySelectorAll('.tile').length"), 5000);
+  const painted = await waitFor(() => page("return document.querySelectorAll('.story').length"), 5000);
   const paintMs = Date.now() - t0;
-  check("a new tab paints the cached wall", painted > 0, `${painted} tiles in ≤${paintMs} ms`);
+  check("a new tab paints the stored edition", painted > 0, `${painted} stories in ≤${paintMs} ms`);
   await sleep(2500); // give any stray request time to show up
-  const firstTitle = await page("return document.querySelector('.tile')?.innerText.split('\\n').find(l => l.startsWith('Story')) ?? ''");
-  check("…with the seeded stories", firstTitle.startsWith("Story"), firstTitle.slice(0, 60));
+  check("…the same stories in the same order", composed !== "" && (await titles()) === composed);
   const warmReqs = requests.filter((r) => r.at >= t0 && /^https?:/.test(r.url));
   check("…and no network request at all (refresh not due)", warmReqs.length === 0, warmReqs.map((r) => r.url).join(", "));
-  await shot("wall");
+  await shot("page");
 
-  await seed({ count: 24, due: true });
+  await seed({ due: true, keepEdition: true });
   const t1 = Date.now();
   await openNewTab();
   await useNewestDashboardTab();
@@ -456,7 +441,7 @@ try {
     dueReqs.length > 0 && onlyInstance,
     [...new Set(dueReqs.map((r) => new URL(r.url).pathname))].join(", "),
   );
-  check("…the cached wall stays up meanwhile", (await page("return document.querySelectorAll('.tile').length")) > 0);
+  check("…the edition stays up meanwhile", (await titles()) === composed);
 
   // ---- host access banner ------------------------------------------------------------
   console.log("\nhostAccess");

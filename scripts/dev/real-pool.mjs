@@ -1,0 +1,102 @@
+/**
+ * A news pool made of real posts, without a request: cached answers of outlets'
+ * servers and cached article pages go through the real pipeline, as if one
+ * account followed them all — for looking at editions of real content
+ * (edition-stats.mjs prints one, front-page-shots.mjs shows it in the page).
+ *
+ *   npm run build && node scripts/dev/real-pool.mjs <cacheDir> <pool.json> [now] [account,…]
+ *
+ * <cacheDir> holds `api/*.statuses.json` ({ acct, host, statuses }: raw
+ * `/api/v1/accounts/:id/statuses` answers) and `pages/*.json` ({ url, finalUrl,
+ * status, html }). `now` (ISO time, default: the newest post) is when the pool is
+ * looked at: later posts don't exist yet. The accounts default to the German
+ * outlets in the cache.
+ */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { MiniDOMParser } from "../minidom.mjs";
+
+const [dir, out, at, accounts] = process.argv.slice(2);
+if (!dir || !out) {
+  console.error("usage: node scripts/dev/real-pool.mjs <cacheDir> <pool.json> [now] [account,…]");
+  process.exit(1);
+}
+const GERMAN = [
+  "tagesschau", "zdfheute", "ZDF", "deutschlandfunk", "deutschewelle", "BR24", "NDR", "swr3", "DasWissen", "DIEZEIT", "DerSpiegel",
+  "tazgetroete", "tonline", "heiseonline", "netzpolitik_feed", "KSTA", "FR", "RNZonline", "lz", "derpostillon", "3sat",
+];
+const wanted = new Set((accounts ? accounts.split(",") : GERMAN).map((a) => a.toLowerCase()));
+const files = readdirSync(join(dir, "api")).filter((f) => f.endsWith(".statuses.json") && wanted.has(f.split("@")[0].toLowerCase()));
+const all = files.flatMap((f) => {
+  const { host, statuses } = JSON.parse(readFileSync(join(dir, "api", f), "utf8"));
+  const full = (a) => ({ ...a, acct: a.acct.includes("@") ? a.acct : `${a.acct}@${host}` });
+  return statuses.filter((s) => !s.reblog).map((s) => ({ ...s, account: full(s.account) }));
+});
+const NOW = at ? Date.parse(at) : Math.max(...all.map((s) => Date.parse(s.created_at)));
+// The home server gives posts its own ids, ascending with time.
+const timeline = all
+  .filter((s) => Date.parse(s.created_at) <= NOW)
+  .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+  .map((s, i) => ({ ...s, id: String(1000 + i) }))
+  .reverse();
+const pages = new Map(readdirSync(join(dir, "pages")).map((f) => JSON.parse(readFileSync(join(dir, "pages", f), "utf8"))).map((p) => [p.url, p]));
+
+// The clock stands at NOW: every age and window is worked out from it.
+Date.now = () => NOW;
+globalThis.DOMParser = MiniDOMParser;
+globalThis.__APP_CONFIG__ = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
+const B = "../../public/dist";
+const { log } = await import(`${B}/util/log.js`);
+log.settings.minLevel = 6;
+const { loadConfig } = await import(`${B}/config/Config.js`);
+await loadConfig();
+const { canonicalUrl } = await import(`${B}/util/url.js`);
+const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
+const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
+const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
+const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
+const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
+const { NewsPool } = await import(`${B}/app/NewsPool.js`);
+const { fillPool } = await import(`${B}/app/RefreshCycle.js`);
+
+const byCanonical = new Map([...pages.values()].map((p) => [canonicalUrl(p.url), p]));
+const answer = (status, body, finalUrl) => {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  return { finalUrl, status, ok: status < 300, headers: {}, text: async () => text, json: async () => JSON.parse(text) };
+};
+const backend = {
+  async request({ url }) {
+    const u = new URL(url);
+    if (u.host !== "home.example") {
+      const page = pages.get(url) ?? byCanonical.get(url);
+      return page ? answer(page.status, page.html, page.finalUrl) : answer(503, "", url);
+    }
+    const since = u.searchParams.get("since_id");
+    const max = u.searchParams.get("max_id");
+    const limit = Number(u.searchParams.get("limit") ?? 40);
+    return answer(200, timeline.filter((s) => (!since || +s.id > +since) && (!max || +s.id < +max)).slice(0, limit), url);
+  },
+};
+const memory = new Map();
+const storage = new StorageFacade({
+  get: async (t, k) => structuredClone(memory.get(`${t}|${k}`) ?? null),
+  set: async (t, k, v) => void memory.set(`${t}|${k}`, structuredClone(v)),
+  delete: async (t, k) => void memory.delete(`${t}|${k}`),
+  list: async (t) => [...memory.keys()].filter((k) => k.startsWith(`${t}|`)).map((k) => k.slice(t.length + 1)),
+});
+await storage.set("SECRET", "accessToken", "x", 1);
+const net = new NetFacade(backend, storage, { apiConcurrency: 6, scrapeConcurrency: 12, scrapePerHost: 6, userAgent: "test", apiTimeoutMs: 60_000, deadlineGraceMs: 1000 });
+const settings = new SettingsStore(storage);
+await settings.load();
+const refresher = new FeedRefresher({ net, storage }, settings, new TopicStore(storage), "home.example");
+const wallCache = new WallCacheStore(storage);
+const pool = new NewsPool();
+for await (const event of refresher.stream({ delta: false })) if (event.type === "settled" && event.item) pool.appendItems([event.item]);
+await wallCache.save(pool.currentItems);
+await refresher.commitCursor();
+await fillPool({ refresher, wallCache, channel: { post() {}, subscribe: () => () => {} } }, pool);
+
+writeFileSync(out, JSON.stringify(pool.currentItems));
+const read = pool.currentItems.filter((i) => pages.has(i.canonicalUrl) || byCanonical.has(i.canonicalUrl)).length;
+console.log(`${pool.currentItems.length} stories at ${new Date(NOW).toLocaleString()} from ${files.length} accounts, ${read} with their page read -> ${out}`);

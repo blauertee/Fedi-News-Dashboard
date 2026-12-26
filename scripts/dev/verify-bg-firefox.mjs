@@ -9,7 +9,7 @@
  * The stub is a local HTTPS server (self-signed; the test session accepts it)
  * standing in for both the instance (`127.0.0.1:<port>` is the signed-in
  * instance) and the news sites its link cards point at (served pages carry
- * `og:title` "Fresh story N", so a tile titled that proves the article page
+ * `og:title` "Fresh story N …", so a story titled that proves the article page
  * was fetched and parsed — the enricher's `DOMParser` — in the background).
  *
  * The add-on is a **copy** of dist-ext/firefox with shorter timings in its
@@ -19,11 +19,11 @@
  * Checks:
  *   alarm       with no dashboard tab open, an alarm fires and the background
  *               fetches the timeline and the article pages
- *   paint       a new tab then paints the fresh wall (titles from the parsed
- *               article pages) and makes no request of its own
+ *   paint       a new tab then has an edition of the fresh news (titles from the
+ *               parsed article pages) and makes no request of its own
  *   bgFirst     while the background holds the refresh lock (slow stub), a new
  *               tab with the refresh due makes no request; it merges the
- *               background's broadcast when that finishes
+ *               background's broadcast when that finishes, and offers the news
  *   tabFirst    while a tab refreshes (slow stub), an alarm fires: the
  *               background makes no request — never two refreshes at once
  *   keepAlive   a background run longer than Firefox's 30 s event-page idle
@@ -42,6 +42,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
+import { REV, item, name } from "./front-page.fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -125,7 +126,7 @@ const status = (id) => ({
   reblogs_count: 1,
   card: {
     type: "link",
-    url: `https://${INSTANCE}/article/${id}`,
+    url: `https://127.0.0.${2 + (id % 7)}:${PORT}/article/${id}`, // seven outlets: one alone may not fill an edition
     title: `Card ${id}`,
     description: "card description",
     image: null,
@@ -140,9 +141,8 @@ const addStatuses = (from, to) => {
   for (let id = from; id <= to; id++) stub.timeline.push(status(id));
 };
 
-const server = createServer(
-  { key: readFileSync(join(work, "key.pem")), cert: readFileSync(join(work, "cert.pem")) },
-  async (req, res) => {
+const tls = { key: readFileSync(join(work, "key.pem")), cert: readFileSync(join(work, "cert.pem")) };
+const answer = async (req, res) => {
     const u = new URL(req.url, `https://${INSTANCE}`);
     const entry = { path: u.pathname, start: Date.now(), end: 0 };
     stub.log.push(entry);
@@ -175,16 +175,21 @@ const server = createServer(
         200,
         "text/html; charset=utf-8",
         `<!doctype html><html><head><meta property="og:type" content="article">
-         <meta property="og:title" content="Fresh story ${am[1]}">
-         <meta property="og:description" content="Parsed from the article page.">
-         <title>Fresh story ${am[1]}</title></head><body><p>Body</p></body></html>`,
+         <meta property="og:title" content="Fresh story ${am[1]}: ${name(am[1], 0)} moves to ${name(am[1], 1)}">
+         <meta property="og:description" content="${name(am[1], 2)} and ${name(am[1], 3)} have agreed on ${name(am[1], 4)}.">
+         <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", articleSection: ["Ausland", "Wirtschaft", "Sport"][am[1] % 3] })}</script>
+         <title>Fresh story ${am[1]}: ${name(am[1], 0)} moves to ${name(am[1], 1)}</title></head><body><p>Body</p></body></html>`,
       );
     }
     return done(404, "text/plain", "not found");
-  },
-);
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-PORT = server.address().port;
+};
+const servers = [];
+for (let n = 1; n <= 8; n++) {
+  const server = createServer(tls, answer); // the instance, then the seven outlets, all on this machine
+  await new Promise((r) => server.listen(PORT, `127.0.0.${n}`, r));
+  PORT = server.address().port;
+  servers.push(server);
+}
 INSTANCE = `127.0.0.1:${PORT}`;
 const timelineReqs = (since) => stub.log.filter((l) => l.path === "/api/v1/timelines/home" && l.start >= since);
 const anyReqs = (since) => stub.log.filter((l) => l.start >= since);
@@ -263,9 +268,15 @@ const idb = (db, op, key, value) =>
      });`,
     [db, op, key, value ?? null],
   );
-const tileTitles = () =>
-  // textContent, not innerText: off-screen tiles skip rendering (content-visibility: auto).
-  page("return [...document.querySelectorAll('.tile')].map(t => (t.textContent.match(/(Fresh story|Card|Story) \\S+/) ?? [''])[0])");
+/** The titles of the whole edition ("Fresh story N", "Card N", "Meldung N"), every view of it, from its stored page. */
+const storyTitles = async () => {
+  const stored = await idb("fedi-news-cache", "get", "edition");
+  const shown = await page("return document.querySelectorAll('.story').length");
+  const titles = (stored?.value.page.blocks ?? []).flatMap((b) => b.stories.map((s) => s.title));
+  return shown ? titles.map((t) => (t.match(/(Fresh story|Card|Meldung) \d+/) ?? [""])[0]) : [];
+};
+/** What the bar offers: how many new stories, 0 for none. */
+const offered = () => page("const b = document.querySelector('.update[data-state=new] .btn'); return b ? Number(b.getAttribute('aria-label').match(/\\d+/)[0]) : 0");
 
 try {
   await chrome(`
@@ -291,30 +302,12 @@ try {
   const tA = Date.now(); // once seeded a refresh is due: the alarm may come any time
   addStatuses(9001, 9008);
   const stale = Date.now() - 2 * 3600_000;
-  const oldItems = Array.from({ length: 6 }, (_, i) => ({
-    canonicalUrl: `https://old.example/a${i}`,
-    postUrl: `https://${INSTANCE}/@n/${5000 + i}`,
-    sharers: {},
-    sourcePostCreatedAt: new Date(Date.now() - 3600_000 - i * 60_000).toISOString(),
-    kind: "article",
-    title: `Story ${i} from yesterday's wall`,
-    description: "Old.",
-    imageUrl: null,
-    outletDomain: "old.example",
-    tags: [],
-    topics: [],
-    engagement: { favourites: 0, reblogs: 0 },
-    popularity: 0.1,
-    score: 0.01,
-    interestSignal: 0,
-    gatingTopic: null,
-    read: false,
-  }));
+  const oldItems = Array.from({ length: 6 }, (_, i) => ({ ...item(i, { ageMin: 60 + i }), sharers: {}, imageUrl: null, popularity: 0.1, score: 0.01 }));
   await page(
     `return browser.storage.local.set({ instance: { rev: 1, value: arguments[0] }, accessToken: { rev: 1, value: "stub-token" } }).then(() => "ok")`,
     [INSTANCE],
   );
-  await idb("fedi-news-cache", "put", "wallItems", { rev: 5, value: oldItems });
+  await idb("fedi-news-cache", "put", "wallItems", { rev: REV.wallItems, value: oldItems });
   await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: stale });
   await closeDashboards();
   check("no dashboard tab open", (await dashboardTabs()) === 0, (await tabUrls()).join(", "));
@@ -336,12 +329,12 @@ try {
   const tPaint = Date.now();
   await openNewTab();
   const titles = await waitFor(async () => {
-    const t = await tileTitles();
+    const t = await storyTitles();
     return t.length ? t : null;
   }, 5000);
   await sleep(2500);
   const fresh = (titles ?? []).filter((t) => t.startsWith("Fresh story"));
-  check("a new tab paints the fresh wall written by the background", fresh.length === 8, `${fresh.length} "Fresh story" tiles of ${titles?.length}`);
+  check("a new tab has an edition of the news the background fetched", fresh.length === 8, `${fresh.length} "Fresh story" of ${titles?.length}`);
   check("…its titles come from the article pages (parsed in the background)", fresh.length > 0 && !(titles ?? []).some((t) => t.startsWith("Card")));
   check("…and the tab makes no request of its own", anyReqs(tPaint).length === 0, anyReqs(tPaint).map((l) => l.path).join(", "));
   const last = await idb("fedi-news-cache", "get", "lastFetchAt");
@@ -363,22 +356,25 @@ try {
   const tB2 = Date.now();
   await openNewTab(); // refresh is due by the timestamp — but the lock is held
   await sleep(1500);
-  const before = await tileTitles();
+  const before = (await storyTitles()).join();
   check("a due tab opened meanwhile makes no timeline request", timelineReqs(tB2).length === 0, timelineReqs(tB2).map((l) => l.path).join(", "));
-  const merged = await waitFor(async () => (await tileTitles()).some((t) => /Fresh story 90(09|10|11)/.test(t)), 25_000);
+  const merged = await waitFor(async () => (await offered()) === 3, 25_000);
   await sleep(3000);
   const bState = await idb("fedi-news-cache", "get", "backgroundRefreshState");
   const bLast = await idb("fedi-news-cache", "get", "lastFetchAt");
   const bWall = await idb("fedi-news-cache", "get", "wallItems");
   check(
-    "…it merges the background's broadcast when the run ends",
+    "…it merges the background's broadcast when the run ends, and offers the three new stories",
     merged,
-    `tiles ${before.length} → ${(await tileTitles()).join(" / ")}; bg state ${JSON.stringify(bState?.value)}, ` +
+    `offered ${await offered()}; bg state ${JSON.stringify(bState?.value)}, ` +
       `committed ${bLast ? Math.round((bLast.value - tB) / 1000) : "?"} s after start, cached ${bWall?.value?.length}; ` +
       `requests ${anyReqs(tB).map((l) => l.path).join(" ")}`,
   );
   check("…one timeline request in flight at a time, from one run", stub.maxInFlight === 1 && timelineReqs(tB).length === 1, `${timelineReqs(tB).length} timeline requests`);
+  check("…the edition on the page is still the same", before !== "" && (await storyTitles()).join() === before);
   await shot("bg-first-merged");
+  await page("document.querySelector('.update .btn')?.click(); return 1;");
+  check("…a click brings them", await waitFor(async () => [9009, 9010, 9011].every(((all) => (n) => all.includes(`Fresh story ${n}`))(await storyTitles())), 5000), (await storyTitles()).join(" / "));
 
   // ---- tabFirst: a tab refreshes, an alarm fires ---------------------------------------
   console.log("\ntabFirst");
@@ -386,13 +382,8 @@ try {
   stub.maxInFlight = 0;
   await idb("fedi-news-cache", "put", "lastFetchAt", { rev: 1, value: Date.now() - 2 * INTERVAL_MS });
   const tC = Date.now();
-  await page("document.querySelector('.status-bar__refresh, [data-action=refresh], .status__refresh')?.click(); return 1;");
-  let tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 3000);
-  if (!tabStarted) {
-    // No button found by those selectors: let the tab's own due check run.
-    await page("document.dispatchEvent(new Event('visibilitychange')); return 1;");
-    tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 10_000);
-  }
+  await page("document.querySelector('.update .btn').click(); return 1;"); // "Check for news"
+  const tabStarted = await waitFor(() => timelineReqs(tC).length > 0, 10_000);
   check("the tab started a refresh (timeline request in flight)", tabStarted);
   await page(`browser.alarms.create(${JSON.stringify(ALARM)}, { when: Date.now() + 200 }); return 1;`);
   await sleep(1500);
@@ -463,7 +454,9 @@ try {
   check("the background is fetching", (await waitFor(() => stub.inFlight === 1, 30_000)) === true);
   await openNewTab();
   await waitFor(() => page("return !!document.querySelector('#logout-confirm')"), 4000);
-  await page(`document.querySelector("#settings-btn").click(); document.querySelector("#settings-logout").click();
+  await page("document.querySelector('#settings-btn').click(); return 1;");
+  await waitFor(() => page("return !!document.querySelector('#settings-logout')?.offsetParent"), 5000);
+  await page(`document.querySelector("#settings-logout").click();
     document.querySelector("#logout-keep").checked = false; document.querySelector("#logout-confirm").click(); return 1;`);
   check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('.login__title')"), 4000));
   await waitFor(() => stub.inFlight === 0, 20_000);
@@ -495,7 +488,7 @@ try {
     // browser already gone
   }
   await ff.close();
-  server.close();
+  for (const server of servers) server.close();
   rmSync(work, { recursive: true, force: true });
 }
 

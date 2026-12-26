@@ -4,15 +4,15 @@
  *   npm run build && npm run serve        # in another terminal (port 8080)
  *   node --experimental-websocket scripts/dev/shot.mjs <url> <out.png> [w] [h] [waitMs]
  *
- * e.g. `... shot.mjs http://localhost:8080/ /tmp/wall.png 1280 800 3000`
+ * e.g. `... shot.mjs http://localhost:8080/ /tmp/page.png 1280 800 3000`
  *
  * Env vars:
  *   SEED=<file.js>  evaluated in the page after the first load (needs the dev
  *                   debug hook, i.e. a localhost URL), then the page is reloaded
- *                   — see seed.js, which plants a fake logged-in cached wall.
+ *                   — see seed.js, which plants a fake sign-in and cached news.
  *   EVAL=<expr>     evaluated (awaited) before the screenshot; its value is printed.
  *
- * Prints page exceptions / console warnings, the wall's first text, and the
+ * Prints page exceptions / console warnings, the page's first text, and the
  * document scroll width (to catch horizontal overflow at phone widths). Widths
  * under 600px emulate a mobile device.
  */
@@ -49,7 +49,7 @@ try {
   writeFileSync(out, Buffer.from(shot.result.data, "base64"));
   const text = await evaluate(
     send,
-    "(document.querySelector('#tile-wall')?.innerText ?? '').slice(0, 300) + ' | scrollW=' + document.documentElement.scrollWidth",
+    "(document.querySelector('#front-page')?.innerText ?? '').slice(0, 300) + ' | scrollW=' + document.documentElement.scrollWidth",
   );
   console.log("TEXT:", text);
 } finally {

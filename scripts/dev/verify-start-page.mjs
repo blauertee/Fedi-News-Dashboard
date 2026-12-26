@@ -6,9 +6,8 @@
  *   node --experimental-websocket scripts/dev/verify-start-page.mjs --firefox /path/to/firefox [--out dir] [--offline]
  *
  * Checks, in order:
- *   warm      with shortcuts, weather and the daily clip stored and cached, a new
- *             tab shows all three and makes no network request at all
- *   shortcut  [network] a shortcut opens in the same tab; Back returns to the page
+ *   warm      with a town chosen and its forecast cached, a new tab shows the
+ *             weather with its source and makes no network request at all
  *   reader    an article opens in the reader view (pages from a local server) in a
  *             tab next to the page; closing it comes back here even with other
  *             tabs open; a page without text and a missing one end up on the
@@ -16,9 +15,7 @@
  *             open normally
  *   setup     [network] through the Settings dialog: a town search asks for
  *             Firefox's location consent first, sends the name once and then only
- *             rounded coordinates; adding a page fetches its icon from that site
- *             only; switching the clip on fetches the feed
- *   clip      [network] the daily clip plays in the page's video player
+ *             rounded coordinates
  *   queue     [network] "Watch all": the next video is announced and starts, a
  *             provider's player waits for a click, Stop and closing end it
  *
@@ -30,6 +27,8 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
+import { REV, item as story } from "./front-page.fixtures.mjs";
+import { VIDEOS } from "./video-wall.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -80,8 +79,7 @@ const ff = await launchFirefox({
     "extensions.webextensions.uuids": JSON.stringify({ [ID]: UUID }),
     "intl.accept_languages": "de-DE, de",
     // The test's news site is on this machine. Firefox guards those addresses
-    // against pages in a tab that was on a public site before (as after the
-    // shortcut check); real news sites are public, so the guard never applies.
+    // against public pages; real news sites are public, so the guard never applies.
     "network.lna.enabled": false,
   },
 });
@@ -122,7 +120,7 @@ const openDashboard = async () => {
   await chrome("BrowserCommands.openTab();");
   await sleep(500);
   await useNewestDashboard();
-  await waitFor(() => page("return document.querySelectorAll('.tile').length"));
+  await waitFor(() => page("return document.querySelectorAll('.story').length"));
 };
 /** A trusted click (user activation) on the first element matching `selector`. */
 const click = async (selector) => {
@@ -142,7 +140,6 @@ const shot = async (name) => {
 const selected = () => chrome("return gBrowser.selectedBrowser.currentURI.spec");
 
 // ---- seeding ------------------------------------------------------------------------------
-const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const midnight = new Date().setHours(0, 0, 0, 0);
 const place = { name: "Münster", region: "Nordrhein-Westfalen, Deutschland", lat: 52, lon: 7.6 };
 const report = {
@@ -185,7 +182,7 @@ const seed = ({ items, profile = {}, cache = {} }) =>
        .then(() => Promise.all(Object.entries(dbs).map(([n, e]) => put(n, e)))).then(() => "seeded");`,
     [{
       "fedi-news-profile": profile,
-      "fedi-news-cache": { wallItems: { rev: 5, value: items }, lastFetchAt: { rev: 1, value: Date.now() }, ...cache },
+      "fedi-news-cache": { wallItems: { rev: REV.wallItems, value: items }, lastFetchAt: { rev: 1, value: Date.now() }, ...cache },
     }],
   );
 const profileValue = (key) =>
@@ -194,11 +191,13 @@ const profileValue = (key) =>
        const g = r.result.transaction("kv").objectStore("kv").get(arguments[0]); g.onsuccess = () => { r.result.close(); resolve(g.result?.value ?? null); }; }; });`,
     [key],
   );
-const extrasText = () => page("const s = document.querySelector('.start-strip'); return s && !s.hidden ? s.innerText : ''");
+const weatherText = async () => (await page("return document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).replace(/\u00a0/g, " ");
 
-/** Click a wall tile's story; the address its tab ends up on (`want`, or whatever is there after 10 s). */
+/** Click a story, in whichever view it is; the address its tab ends up on (`want`, or whatever is there after 10 s). */
 async function openStory(url, want) {
-  await click(`.tile[data-url="${url}"] .tile__title`);
+  const sel = `.view:not([hidden]) .story[data-url="${url}"] .title a`;
+  await page(`for (const tab of document.querySelectorAll('.tab[id^=tab-]')) { if (document.querySelector(arguments[0])) break; tab.click(); }`, [sel]);
+  await click(sel);
   await waitFor(async () => (await selected()) === want, 10_000);
   await sleep(1500); // …and stays on
   return selected();
@@ -220,49 +219,18 @@ try {
 
   // ---- warm ------------------------------------------------------------------------------
   console.log("\nwarm");
-  const clip = {
-    clipId: "tagesschau100", title: "tagesschau in 100 Sekunden", publishedAt: Date.now() - 3600_000, durationSec: 151,
-    poster: "https://images.tagesschau.de/x.jpg?width=512", posterData: PNG, video: file("https://tagesschau-progressive.ard-mcdn.de/x.mp4"),
-    sourceName: "tagesschau", sourceUrl: "https://www.tagesschau.de/x.html",
-  };
   await seed({
     items: ARTICLES,
-    profile: {
-      shortcuts: { rev: 1, value: [{ id: "a", label: "Beispiel", url: "https://example.org/", icon: PNG }, { id: "b", label: "Bahn", url: "https://www.bahn.de/", symbol: "🚆" }] },
-      weatherPlace: { rev: 1, value: place },
-      dailyClip: { rev: 1, value: "tagesschau100" },
-    },
-    cache: { weather: cached("52,7.6", report), dailyClip: cached("tagesschau100", clip) },
+    profile: { weatherPlace: { rev: 1, value: place } },
+    cache: { weather: cached("52,7.6", report) },
   });
   const t0 = Date.now();
   await openDashboard();
   await sleep(3000);
-  const text = await extrasText();
-  check("shortcuts, weather and the clip are on the page", /Beispiel/.test(text) && /Münster: 7 °C, Regen/.test(text.replace(/ /g, " ")) && /tagesschau in 100 Sekunden/.test(text), text.replace(/\s+/g, " "));
-  check("the weather names its source", text.includes(L.startPage.weather.attribution));
-  check("icon and still are shown", await page("return [...document.querySelectorAll('.start-strip img')].length === 2 && [...document.querySelectorAll('.start-strip img')].every((i) => i.complete && i.naturalWidth > 0)"));
+  check("the weather is on the page", /Münster 7\s?°/.test(await weatherText()), await weatherText());
+  check("…and names its source", (await page("return document.querySelector('.foot a')?.textContent ?? ''")) === L.startPage.weather.attribution);
   check("NO network request with all of it configured and cached", web(t0).length === 0, web(t0).join(", "));
   await shot("warm");
-
-  // ---- shortcut --------------------------------------------------------------------------
-  if (!offline) {
-    console.log("\nshortcut");
-    const tabsBefore = await chrome("return gBrowser.tabs.length");
-    await click(".start-strip__shortcut");
-    const there = await waitFor(async () => (await selected()) === "https://example.org/", 10000);
-    check("a shortcut opens in the same tab", there && (await chrome("return gBrowser.tabs.length")) === tabsBefore, await selected());
-    await sleep(500);
-    const tBack = Date.now();
-    await chrome("gBrowser.goBack();");
-    await waitFor(async () => (await selected()) === DASH);
-    await sleep(1500);
-    check("Back returns to the page, without a request", (await selected()) === DASH && web(tBack).length === 0, web(tBack).join(", "));
-    await useNewestDashboard();
-    check("…which still shows everything", /Beispiel/.test(await extrasText()));
-    const where = await openStory("https://example.org/", "https://example.org/");
-    check("after Back, a story whose page has no article text still ends up on the normal page (public site)", where === "https://example.org/", where);
-    await closeTab();
-  }
 
   // ---- reader ------------------------------------------------------------------------------
   console.log("\nreader");
@@ -284,9 +252,8 @@ try {
   check("a video's site opens normally", where === `${SITE}/video`, where);
   await closeTab();
   await click("#settings-btn");
-  await click(".start-settings > summary");
-  await waitFor(() => page("return document.querySelector('#start-reader')?.checked === true"));
-  await click("#start-reader");
+  await waitFor(() => page("return document.querySelector('#settings-reader')?.checked === true"));
+  await click("#settings-reader");
   await page("document.querySelector('dialog[open]').close()");
   await sleep(300);
   where = await openStory(`${SITE}/artikel`, `${SITE}/artikel`);
@@ -298,12 +265,9 @@ try {
     console.log("\nsetup");
     await seed({ items: ARTICLES });
     await openDashboard();
-    check("nothing set up: no extra bar on the page, not even with tagesschau stories on it", (await extrasText()) === "");
+    check("no town: no weather on the page", (await weatherText()) === "");
     await click("#settings-btn");
-    await click(".start-settings > summary");
-    await sleep(500);
-    const suggestion = L.startPage.clip.suggest.replace("{title}", config.startPage.dailyClip.clips[0].title);
-    check("Settings suggests the daily clip to the helper", (await page("return document.querySelector('.start-settings').textContent")).includes(suggestion));
+    await waitFor(() => page("return Boolean(document.querySelector('#start-town')?.offsetParent)"));
     let t = Date.now();
     await type("#start-town", "Münster");
     await click("#start-town-search");
@@ -311,13 +275,13 @@ try {
     check("the town search first asks for Firefox's consent", Boolean(prompt), String(prompt).slice(0, 200));
     check("…and nothing was sent before the answer", web(t).length === 0, web(t).join(", "));
     await chrome("PopupNotifications.getNotification('addon-webext-permissions').mainAction.callback({});");
-    await waitFor(() => page("return document.querySelectorAll('.start-settings__places button').length"), 20_000);
-    const options = await page("return [...document.querySelectorAll('.start-settings__places button')].map((b) => b.textContent)");
+    await waitFor(() => page("return document.querySelectorAll('.places button').length"), 20_000);
+    const options = await page("return [...document.querySelectorAll('.places button')].map((b) => b.textContent)");
     check("matches are offered with their region", options[0] === "Münster (Nordrhein-Westfalen, Deutschland)", options.join(" | "));
     await shot("setup-town");
-    await click(".start-settings__places button");
-    const weatherNote = () => page("return document.querySelectorAll('.start-settings__note')[1].textContent");
-    const answered = async () => (await waitFor(async () => (await weatherNote()).startsWith(L.startPage.saved), 40_000)) && /Münster/.test(await extrasText());
+    await click(".places button");
+    const weatherNote = () => page("return document.querySelector('#settings-weather-note').textContent");
+    const answered = async () => (await waitFor(async () => (await weatherNote()).startsWith(L.startPage.saved), 40_000)) && /Münster/.test(await weatherText());
     let forecastShown = await answered();
     const weatherReqs = web(t);
     check("one place search, one forecast", weatherReqs.length === 2 && weatherReqs[0].startsWith(config.startPage.weather.geocodingUrl) && weatherReqs[1].startsWith(config.startPage.weather.forecastUrl), weatherReqs.join(", "));
@@ -327,70 +291,46 @@ try {
       // The service can be slow to reach; the page must say so, and a second try must ask at once.
       check("the forecast didn't arrive: the page says it will follow", (await weatherNote()) === L.startPage.savedLater, await weatherNote());
       await click("#start-town-search");
-      await waitFor(() => page("return document.querySelectorAll('.start-settings__places button').length"), 20_000);
-      await click(".start-settings__places button").catch(() => {});
+      await waitFor(() => page("return document.querySelectorAll('.places button').length"), 20_000);
+      await click(".places button").catch(() => {});
       await sleep(500);
       forecastShown = await answered();
     }
-    check("the weather is on the page", forecastShown, (await extrasText()).replace(/\s+/g, " "));
+    check("the weather is on the page", forecastShown, await weatherText());
 
-    t = Date.now();
-    await type("#start-shortcut-name", "Wikipedia");
-    await type("#start-shortcut-url", "javascript:alert(1)");
-    await click("#start-shortcut-add");
-    await sleep(300);
-    check("a script address is refused with a plain message", (await page("return document.querySelector('.start-settings__note').textContent")) === L.startPage.shortcuts.problem.notHttps);
-    await type("#start-shortcut-url", "de.wikipedia.org");
-    await click("#start-shortcut-add");
-    await waitFor(() => page("return document.querySelectorAll('.start-strip__shortcut img').length"), 40_000);
-    const saved = (await profileValue("shortcuts"))?.[0];
-    check("a page is added with the site's own icon", saved?.url === "https://de.wikipedia.org/" && /^data:image\//.test(saved.icon ?? ""), `${saved?.url} ${saved?.icon?.slice(0, 40)} (${saved?.icon?.length} chars)`);
-    check("…asking only that site", web(t).every((u) => /(^|\.)wikipedia\.org$/.test(new URL(u).hostname)), web(t).join(", "));
-
-    t = Date.now();
-    await page("const s = document.querySelector('#start-clip'); s.value = 'tagesschau100'; s.dispatchEvent(new Event('change'));");
-    await waitFor(() => page("return Boolean(document.querySelector('.start-strip__clip'))"), 40_000);
-    check("switching the clip on reads its feed and one still", web(t).length === 2 && web(t)[0] === config.startPage.dailyClip.clips[0].feedUrl, web(t).join(", "));
     await page("document.querySelector('dialog[open]').close()");
     await shot("setup-done");
     t = Date.now();
     await openDashboard();
     await sleep(2500);
-    check("a new tab right after setup makes no request", web(t).length === 0 && /Wikipedia/.test(await extrasText()), web(t).join(", "));
+    check("a new tab right after setup makes no request", web(t).length === 0 && /Münster/.test(await weatherText()), web(t).join(", "));
 
-    // ---- clip -----------------------------------------------------------------------------------
-    console.log("\nclip");
-    await click(".start-strip__clip");
     const video = () => page("const v = document.querySelector('video.video-dialog__media'); return v && { t: v.currentTime, d: v.duration, w: v.videoWidth, err: v.error?.code ?? null, src: v.currentSrc }");
-    const playing = await waitFor(async () => ((await video())?.t > 1 ? video() : null), 20000);
-    check("the daily clip plays in the page's player", Boolean(playing), JSON.stringify(playing ?? (await video())));
-    await shot("clip");
-    await click(".video-dialog__close");
-    check("closed: nothing keeps playing", (await page("return document.querySelectorAll('video, iframe').length")) === 0);
 
     // ---- queue ------------------------------------------------------------------------------------
     console.log("\nqueue");
-    const src = playing?.src ?? "";
+    const { src } = VIDEOS.article.video; // half a minute
+    const top = Array.from({ length: 12 }, (_, i) => ({ ...story(i), imageUrl: null }));
     const youtube = { kind: "iframe", src: "https://www.youtube-nocookie.com/embed/zgWVsSY8yRk?autoplay=1&rel=0", poster: null, width: 200, height: 113, durationSec: 0, provider: "YouTube", rule: "youtube" };
     await seed({
       items: [
-        item("https://v.example/1", "Erstes Video", 0.9, { kind: "video", video: file(src) }),
-        item("https://v.example/a", "Ein Artikel dazwischen", 0.8),
-        item("https://v.example/2", "Zweites Video", 0.7, { kind: "video", video: file(src) }),
-        item("https://v.example/3", "Drittes Video", 0.6, { kind: "video", video: youtube }),
-        item("https://v.example/4", "Viertes Video", 0.5, { kind: "video", video: file(src) }),
+        item("https://v1.example/1", "Erstes Video", 0.9, { kind: "video", outletDomain: "v1.example", popularity: 0, video: file(src) }),
+        ...top.map((i) => ({ ...i, popularity: 1 })),
+        item("https://v2.example/2", "Zweites Video", 0.7, { kind: "video", outletDomain: "v2.example", popularity: 0, video: file(src) }),
+        item("https://v3.example/3", "Drittes Video", 0.6, { kind: "video", outletDomain: "v3.example", popularity: 0, video: youtube }),
+        item("https://v4.example/4", "Viertes Video", 0.5, { kind: "video", outletDomain: "v4.example", popularity: 0, video: file(src) }),
       ],
-      profile: { wallFilter: { rev: 1, value: "videos" } },
     });
     await openDashboard();
+    await click("#tab-videos");
     const state = () => page(`const d = document.querySelector('dialog.video-dialog'); const n = document.querySelector('.video-dialog__next');
       return { open: d.open, title: document.querySelector('.video-dialog__title').textContent, phase: document.querySelector('.video-dialog__queue').hidden ? null : document.querySelector('.video-dialog__queue').dataset.phase,
-        line: document.querySelector('.video-dialog__queue-text').textContent, next: !n.hidden, primary: n.classList.contains('btn--primary') }`);
+        line: document.querySelector('.video-dialog__queue-text').textContent, next: !n.hidden, primary: n.classList.contains('btn--main') }`);
     const toEnd = async () => {
       await waitFor(async () => (await video())?.t > 0.2, 15000);
       await page("const v = document.querySelector('video.video-dialog__media'); v.currentTime = v.duration - 0.4;");
     };
-    await click(".start-strip__watch-all");
+    await click(".watch__all");
     let q = await waitFor(async () => ((await state()).open ? state() : null));
     check("Watch all starts with the first video", q?.title === "Erstes Video" && q.line === "Video 1 von 4", JSON.stringify(q));
     await toEnd();
@@ -415,7 +355,7 @@ try {
     q = await state();
     check("after the last one it is over, and nothing starts again", q.title === "Viertes Video" && q.phase === null, JSON.stringify(q));
     await click(".video-dialog__close");
-    await click(".start-strip__watch-all");
+    await click(".watch__all");
     await toEnd();
     await waitFor(async () => (await state()).phase === "announcing", 15000);
     await click(".video-dialog__queue-stop");

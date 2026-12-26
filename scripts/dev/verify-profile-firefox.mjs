@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
+import { REV, pool } from "./front-page.fixtures.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const at = process.argv.indexOf("--firefox");
@@ -117,20 +118,15 @@ try {
   };
   await open();
   await page(`return browser.storage.local.set({ instance: { rev: 1, value: "social.invalid" }, accessToken: { rev: 1, value: "tok-SECRET-123" } }).then(() => true)`);
-  // A refresh interval of 0 and a fresh wall: nothing else touches the storage.
-  const item = {
-    canonicalUrl: "https://news.example/a", postUrl: "https://social.invalid/@n/1", sharers: { 1: { favourites: 1, reblogs: 1, at: Date.now() } },
-    sourcePostCreatedAt: new Date().toISOString(), kind: "article", title: "Story", description: "", imageUrl: null, outletDomain: "news.example",
-    tags: [], topics: [], engagement: { favourites: 1, reblogs: 1 }, popularity: 0.5, score: 1, interestSignal: 0, gatingTopic: null, read: false,
-  };
-  await put("fedi-news-cache", [["wallItems", [item], 5], ["lastFetchAt", Date.now(), 1]]);
+  // A fresh pool: nothing else touches the storage.
+  await put("fedi-news-cache", [["wallItems", pool(20).map((i) => ({ ...i, imageUrl: null })), REV.wallItems], ["lastFetchAt", Date.now(), 1]]);
   await put("fedi-news-profile", [["topics:tree", TREE, 3], ["blockedOutlets", ["tabloid.example"], 1]]);
 
   const other = await open(); // a second tab, left in the background
-  await until(() => page("return document.querySelectorAll('.tile').length > 0"));
+  await until(() => page("return document.querySelectorAll('.story').length > 0"));
   await page("window.name = 'other tab'; window.__mark = 1; return 1");
   const main = await open();
-  await until(() => page("return document.querySelectorAll('.tile').length > 0"));
+  await until(() => page("return document.querySelectorAll('.story').length > 0"));
 
   console.log(`\nFirefox ${ff.version}: save`);
   await click("#settings-btn");
@@ -176,7 +172,7 @@ try {
   check("the page says it worked", (await until(async () => (await message()) === L.importDone, 5000)) === true, await message());
   // The page reloads itself after a moment, then starts.
   await until(() => page("return document.querySelector('#transfer-confirm-replace') === null || !document.querySelector('#settings-transfer-message')?.textContent"), 15_000).catch(() => {});
-  await until(() => page("return document.querySelector('#tile-wall')?.childElementCount > 0"), 15_000);
+  await until(() => page("return document.querySelectorAll('.story').length > 0"), 15_000);
   await sleep(1000);
   check("the interests are back", JSON.stringify((await read("topics:tree"))?.tech) === JSON.stringify(TREE.tech), JSON.stringify((await read("topics:tree"))?.tech));
   check("the hidden websites are back", JSON.stringify(await read("blockedOutlets")) === '["tabloid.example"]');

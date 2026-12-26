@@ -1,9 +1,9 @@
 /*
  * Page-side seed for scripts/dev/shot.mjs (SEED=scripts/dev/seed.js): plants a
- * fake logged-in session and a cached wall of 24 items through the dev debug
- * hook (`window.__fedi`, localhost only), so the wall renders without a real
+ * fake logged-in session and 24 cached stories through the dev debug
+ * hook (`window.__fedi`, localhost only), so the front page renders without a real
  * instance. The fetch that follows fails against `social.invalid`, which is
- * expected; the cached wall stays up.
+ * expected; the page stays up.
  *
  * Mix: every 3rd item is untagged, every 5th a video, item 2 is "loved",
  * item 3 "suppressed", item 4 carries a hostile image URL (must not inject
@@ -17,6 +17,8 @@
   const now = new Date().toISOString();
   const image = (i) =>
     i === 4 ? "https://img.example/x.png'),url(https://evil.example/" : i % 2 ? "https://img.example/" + i + ".png" : null;
+  // A word of its own for every story, or they would be taken for one event.
+  const WORDS = "Harbour Bridge Theatre Forest Railway Market Museum Budget Glacier Library Airport Festival Orchard Tunnel Lighthouse Stadium Quarry Castle Hospital Vineyard Reservoir Observatory Shipyard Monastery".split(" ");
   const mk = (i, kind, topics, title) => ({
     canonicalUrl: "https://news.example/a" + i,
     postUrl: "https://social.example/@n/" + i,
@@ -25,7 +27,7 @@
     kind,
     title,
     description:
-      "A short description of the story that would appear beneath the headline on the tile wall.",
+      "Story " + i + " in two sentences. They stand under the headline of the larger story.",
     imageUrl: image(i),
     outletDomain: "news.example",
     tags: topics,
@@ -40,12 +42,12 @@
   const items = [];
   for (let i = 0; i < 24; i++) {
     const topics = i % 3 === 0 ? [] : ["politics", "climateChange"];
-    const title = "Headline number " + i + " about something happening in the world today";
+    const title = "Headline " + i + ": " + WORDS[i] + " makes the news today";
     items.push(mk(i, i % 5 === 0 ? "video" : "article", topics, title));
   }
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", items, 5);
+  await s.set("CACHE", "wallItems", items, 6);
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   return "seeded";
 })();

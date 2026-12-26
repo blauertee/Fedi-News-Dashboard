@@ -1,5 +1,5 @@
 /**
- * Browser check of "Back up or move your settings" (roadmap 1E): the Settings
+ * Browser check of "Back up or move your settings": the Settings
  * controls in German and English at 1280px and 390px, a real download of the
  * profile file, and loading that file back (confirmation → replace → reload).
  *
@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
+import { REV } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const INSTANCE = "social.invalid";
@@ -39,7 +40,7 @@ const TREE = {
 };
 const BLOCKED = ["tabloid.example", "spam.example"];
 const FEED = { MIN_TIME_WINDOW_MS: 6 * 3600000 };
-const PROGRESSIVE = { FIRST_PAINT_FRACTION: 0.9, RECONCILE_INTERVAL_MS: 5000, REFRESH_INTERVAL_MS: 0 };
+const PROGRESSIVE = { REFRESH_INTERVAL_MS: 0 };
 
 const seed = `(async () => {
   const s = window.__fedi.storage;
@@ -49,7 +50,7 @@ const seed = `(async () => {
   await s.set("PROFILE", "topics:tree", ${JSON.stringify(TREE)}, 3);
   await s.set("PROFILE", "blockedOutlets", ${JSON.stringify(BLOCKED)}, 1);
   await s.set("PROFILE", "feedKnobs", ${JSON.stringify(FEED)}, 1);
-  await s.set("PROFILE", "progressiveKnobs", ${JSON.stringify(PROGRESSIVE)}, 1);
+  await s.set("PROFILE", "progressiveKnobs", ${JSON.stringify(PROGRESSIVE)}, ${REV.progressiveKnobs});
   await s.set("PROFILE", "feedSource", { kind: "list", listId: "7" }, 1);
   return "seeded";
 })()`;
@@ -159,7 +160,7 @@ for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
     try {
       await s.click("#settings-btn");
       await sleep(400);
-      check(`${tag} section heading`, (await s.text("#settings-transfer h3")) === t.heading, await s.text("#settings-transfer h3"));
+      check(`${tag} section heading`, (await s.text("#settings-transfer .set__name")) === t.heading, await s.text("#settings-transfer .set__name"));
       check(`${tag} save button`, (await s.text("#settings-export")) === t.exportButton);
       check(`${tag} load button`, (await s.text("#settings-import")) === t.importButton);
       check(`${tag} explanation`, (await s.text("#settings-transfer .settings__hint")) === t.hint);

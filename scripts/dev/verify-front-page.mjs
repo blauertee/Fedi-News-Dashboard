@@ -1,0 +1,687 @@
+/**
+ * Browser check of the front page (dev page, headless Chrome) with a seeded pool
+ * and a stubbed network — no real instance needed.
+ *
+ *   npm run build && npm run serve      # in another terminal (port 8080; else URL=…)
+ *   node --experimental-websocket scripts/dev/verify-front-page.mjs [outDir] [scenario…]
+ *
+ * Every scenario starts a fresh browser, plants a session and a news pool through
+ * the dev debug hook, answers `social.invalid` (the instance), the news sites and
+ * the pictures itself, sets the page's clock, then drives the page and checks what
+ * it shows. Screenshots land in outDir. One line per check; exits non-zero if any
+ * failed. Run it alone: on a busy machine the waits get long, but they are waits
+ * for a state, not fixed pauses.
+ *
+ * Chrome runs in German unless a scenario says otherwise: the longest labels.
+ */
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
+import { MINUTE, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
+
+const URL_ = process.env.URL || "http://localhost:8080/";
+const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
+const DE = strings("de-DE");
+const [outDir = join(tmpdir(), "fedi-front-page"), ...only] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const EVENING = new Date(2026, 11, 25, 17, 5).getTime();
+
+let failed = 0;
+let passed = 0;
+function check(name, cond, detail = "") {
+  console.log(`${cond ? "  ok  " : "  FAIL"} ${name}${!cond && detail !== "" ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
+  cond ? passed++ : failed++;
+}
+
+// ---- page helpers ------------------------------------------------------------------------
+
+const Q = {
+  order: "[...document.querySelectorAll('.view:not([hidden]) .story .title')].map((t) => t.textContent)",
+  tabs: "[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.id.slice(4))",
+  tab: "document.querySelector('.tab[aria-selected=true]')?.id.slice(4) ?? null",
+  update: "(() => { const u = document.querySelector('.update'); const b = u?.querySelector('.btn'); return { state: u?.dataset.state, label: b?.getAttribute('aria-label') ?? u?.textContent ?? '' }; })()",
+  state: "document.querySelector('.beside__state').textContent",
+  notice: "document.querySelector('.notice__text')?.textContent ?? null",
+  line: "document.querySelector('.when__edition').textContent",
+  scroll: "Math.round(scrollY)",
+  dialog: "document.querySelector('dialog[open]')?.id || document.querySelector('dialog[open]')?.className || null",
+  overflow: "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+  boxes: "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story:not([hidden]), .view:not([hidden]) .stub')].map((s) => { const r = s.getBoundingClientRect(); return [s.dataset.url ?? 'stub', [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join()]; }))",
+  // Every control one can see, too small to hit comfortably (44 px, half a pixel of rounding).
+  small: `[...document.querySelectorAll("button, select, input:not([type=radio]):not([type=checkbox]), [role=tab], .choice label, .check, summary, .foot a")]
+    .filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden" && (!document.querySelector("dialog[open]") || e.closest("dialog[open]")))
+    .map((e) => { const r = e.getBoundingClientRect(); return { r, what: (e.id || e.className || e.tagName) + " " + Math.round(r.width) + "x" + Math.round(r.height) }; })
+    .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5)).map((x) => x.what)`,
+};
+
+async function session(name, { width = 1366, height = 768, lang = "de-DE", now = EVENING, seed, route = server().route, before = "", theme } = {}) {
+  const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${lang}`, `--accept-lang=${lang}`], quiet: true });
+  const { send } = browser;
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  if (theme) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+  await send("Page.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `${clockScript(now)};${before}` });
+  await stubNetwork(browser, route);
+  await send("Page.navigate", { url: URL_ });
+  await started(send);
+  const ev = (expr) => evaluate(send, expr);
+  const until = async (expr, want, ms = 15_000) => {
+    let v;
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) {
+      v = await ev(expr);
+      if (want(v)) return v;
+    }
+    return v;
+  };
+  if (seed) {
+    if ((await ev(seed)) !== "seeded") throw new Error("couldn't seed the page's storage");
+    await reload(send);
+    await until("!!document.querySelector('.view')", Boolean);
+  }
+  const shot = async (label) => {
+    await ev("Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => 1)");
+    const r = await send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(outDir, `${name}-${label}-${width}.png`), Buffer.from(r.result.data, "base64"));
+  };
+  const click = (selector) => ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.click(); return !!e; })()`);
+  const key = async (k, code = k, modifiers = 0) => {
+    const vk = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39, ArrowDown: 40, ArrowUp: 38, End: 35, Home: 36 }[k] ?? 0;
+    const base = { key: k, code, windowsVirtualKeyCode: vk, modifiers };
+    await send("Input.dispatchKeyEvent", { type: k === "Enter" ? "keyDown" : "rawKeyDown", ...base, ...(k === "Enter" ? { text: "\r" } : {}) });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  };
+  /** Another tab, or the background, has refreshed: `items` are new. */
+  const refreshed = (items, updated = []) => ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(items)}, updated: ${JSON.stringify(updated)} }); 0`);
+  const opened = () => ev("window.__opened ?? []");
+  await ev("window.open = (url) => { (window.__opened ??= []).push(url); return null; }; 0");
+  return { ...browser, ev, until, shot, click, key, refreshed, opened, name };
+}
+
+function reportErrors(s) {
+  const real = s.errors.filter((e) => !/\.invalid|\.example|ERR_|Failed to load resource|net::/.test(e));
+  check("no page exceptions", real.length === 0, real.slice(0, 2).join(" | "));
+}
+
+/** Shared by many: the first of the new stories is the one a new edition leads with. */
+const MANY = Object.fromEntries(Array.from({ length: 4000 }, (_, k) => [String(7000 + k), { favourites: 9, reblogs: 9, at: EVENING, acct: `s${k}@social.invalid` }]));
+const fresh = (n, from = 900, now = EVENING) => Array.from({ length: n }, (_, k) => item(from + k, { ageMin: 0, title: item(from + k).title.replace("Meldung", "Neue Meldung"), section: ["germany", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95, ...(k === 0 ? { sharers: MANY } : {}) }, now));
+const ready = (now = EVENING, count = 60) => seedScript({ items: pool(count, now), lastFetchAt: now });
+
+// ---- scenarios -------------------------------------------------------------------------------
+
+const scenarios = {
+  /** (1) Opened again and again, with refreshes in between: the same page; (2) looked at: no change at all. */
+  async stable() {
+    const posts = Array.from({ length: 12 }, (_, k) => rawStatus(9000 + k, 1, EVENING));
+    const fake = server({ timeline: [] });
+    const s = await session("stable", { seed: ready(), route: fake.route });
+    try {
+      const first = await s.ev(Q.order);
+      check("an edition is composed from the pool: a larger story and more", first.length === 7, first.length);
+      check("tabs: overview, sections in their order, videos, the rest", (await s.ev(Q.tabs)).join() === "overview,germany,world,region,economy,science,culture,sport,videos,more", await s.ev(Q.tabs));
+      check("nothing new yet, and it says so", (await s.until(Q.state, (v) => v === DE.update.upToDate)) === DE.update.upToDate);
+      await s.shot("first");
+      const orders = [];
+      for (let i = 0; i < 5; i++) {
+        // Each opening finds a refresh due, and each refresh brings something.
+        fake.set({ timeline: posts.slice(0, 3 * (i + 1)) });
+        await s.ev(`window.__fedi.storage.set("CACHE", "lastFetchAt", Date.now() - ${11 * MINUTE}, 1)`);
+        await reload(s.send);
+        await s.until("!!document.querySelector('.view .story')", Boolean);
+        orders.push(JSON.stringify(await s.ev(Q.order)));
+      }
+      check("opened five times: the identical stories in the identical order", orders.every((o) => o === JSON.stringify(first)));
+      const news = await s.until(Q.update, (u) => u.state === "new", 20_000);
+      check("…only the update control has changed", news.state === "new" && /^\d+ neue Meldungen anzeigen$/.test(news.label), news);
+      check("…and the stories still stand", JSON.stringify(await s.ev(Q.order)) === JSON.stringify(first));
+      check("the first requests were the server's timeline only", fake.requests.every((r) => /timelines|statuses/.test(r)), fake.requests.slice(0, 3));
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  async still() {
+    const s = await session("still", { seed: ready() });
+    try {
+      await s.until(Q.state, (v) => v === DE.update.upToDate);
+      await s.ev(`(() => { window.__mutations = []; new MutationObserver((l) => window.__mutations.push(...l.map((m) => m.type + " " + (m.target.className || m.target.nodeName)))).observe(document.querySelector("#front-page"), { subtree: true, childList: true, attributes: true, characterData: true }); return 0; })()`);
+      const boxes = JSON.stringify(await s.ev(Q.boxes));
+      const rescored = pool(60, EVENING).map((i, n) => ({ ...i, score: (n % 9) / 9, popularity: (n % 5) / 5 }));
+      for (let i = 0; i < 4; i++) {
+        await s.refreshed(fresh(3, 900 + 3 * i), rescored);
+        await sleep(900);
+      }
+      const u = await s.until(Q.update, (v) => v.state === "new" && /^1\d /.test(v.label));
+      check("while it is looked at, news only reach the update control", u.state === "new", u);
+      check("…no change at all among the stories", (await s.ev("window.__mutations")).length === 0, await s.ev("window.__mutations.slice(0, 5)"));
+      check("…nothing moved", JSON.stringify(await s.ev(Q.boxes)) === boxes);
+      check("the headline a new edition would lead with is named", (await s.ev(Q.state)).startsWith("Neu: "), await s.ev(Q.state));
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** (3) The update button. */
+  async update() {
+    const fake = server({ timeline: [] });
+    const s = await session("update", { seed: ready(), route: fake.route });
+    try {
+      const before = await s.ev(Q.order);
+      await s.click(".lead .title a");
+      const more = await s.ev("document.querySelectorAll('.view:not([hidden]) .item .title a')[1].click(); document.querySelectorAll('.is-read').length");
+      check("opened stories are read at once", more === 2, more);
+      check("…and opened through the opener, once each", (await s.opened()).length === 2);
+      await s.click("#tab-world");
+      await s.refreshed(fresh(8));
+      await s.until(Q.update, (v) => v.state === "new");
+      await s.shot("offer");
+      await s.click(".update .btn");
+      await s.until(Q.notice, Boolean);
+      const after = await s.ev(Q.order);
+      const id = await s.ev("window.__fedi.page().id");
+      check("a new edition, at the top of the overview", (await s.ev(Q.tab)) === "overview" && (await s.ev(Q.scroll)) === 0 && after.some((t) => t.startsWith("Neue Meldung")), after);
+      check("…with a line that says so", /^Neue Ausgabe von 17:0\d Uhr · \d+ neue Meldungen$/.test(await s.until(Q.notice, Boolean)), await s.ev(Q.notice));
+      const all = await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((s) => s.title))");
+      check("…without the stories read before", !all.includes(before[0]) && !all.includes(before[2]), [before[0], before[2]]);
+      check("…and up to date again", (await s.until(Q.update, (v) => v.state === "current")).state === "current");
+      await s.click("#tab-germany");
+      check("the line goes with the next step", (await s.ev(Q.notice)) === null);
+
+      // The edition before, from its own copies.
+      await s.click(".when");
+      await s.until("document.querySelectorAll('.editions li').length", (n) => n === 2);
+      check("the list of editions names both, the shown one marked", (await s.ev("[...document.querySelectorAll('.editions b')].map((b) => b.textContent).join()")) === `${DE.edition.day.today.evening},${DE.edition.day.today.evening}` && (await s.ev("document.querySelector('.editions [aria-current]') === document.querySelector('.editions button')")));
+      await s.shot("editions");
+      await s.ev("document.querySelectorAll('.editions button')[1].click()");
+      const old = await s.until(Q.order, (o) => o[0] === before[0]);
+      check("a past edition shows exactly what it had", JSON.stringify(old) === JSON.stringify(before));
+      check("…under a banner that says which", (await s.ev(Q.notice)) === "Sie sehen die Ausgabe von heute Abend." && (await s.ev(Q.update)).state === "silent", await s.ev(Q.notice));
+      await s.shot("past");
+      await s.click(".notice__action");
+      check("…and back, to the view one was on", (await s.until("window.__fedi.page().id", (v) => v === id)) === id && (await s.ev(Q.tab)) === "germany" && (await s.ev(Q.notice)) === null);
+      await s.ev("history.back()");
+      check("the browser's Back finds the past edition again", (await s.until(Q.order, (o) => o[0] === before[0]))[0] === before[0]);
+      await s.ev("history.forward()");
+      await s.until("window.__fedi.page().id", (v) => v === id);
+
+      // "Check for news": nothing there, then something.
+      await s.click(".update .btn");
+      const none = await s.until(Q.update, (v) => v.state === "none", 20_000);
+      check("asked for news, nothing there: it says since when", /^Nichts Neues seit 17:\d\d Uhr$/.test(none.label), none);
+      fake.set({ timeline: [rawStatus(9100, 0, EVENING)] });
+      await s.ev(`window.__fedi.config.ui.frontPage.noneNewMs = 50; 0`);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** (4) Tabs, Back and Forward, places. */
+  async places() {
+    const s = await session("places", { seed: ready() });
+    try {
+      await s.click("#tab-germany");
+      check("a tab shows its view from the top", (await s.ev(Q.tab)) === "germany" && (await s.ev(Q.scroll)) === 0);
+      const germany = await s.ev(Q.order);
+      check("a section shows all of its stories at once", germany.length >= 6 && (await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'germany').stories.length")) === germany.length, germany.length);
+      await s.ev("scrollTo(0, 400)");
+      await sleep(500);
+      await s.ev(`[...document.querySelectorAll(".end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).click()`);
+      check("\"Next\" leads on, from the top", (await s.ev(Q.tab)) === "world" && (await s.ev(Q.scroll)) === 0);
+      check("…and marks the section as gone through", (await s.ev("document.querySelector('#tab-germany').classList.contains('is-finished')")) === true);
+      check("…with the view as the place of the keyboard", (await s.ev("document.activeElement.id")) === "view-world");
+      await s.ev("scrollTo(0, 250)");
+      await sleep(500);
+      await s.ev("history.back()");
+      await s.until(Q.tab, (t) => t === "germany");
+      check("Back: the view before, where it was left", (await s.until(Q.scroll, (y) => y === 400)) === 400, await s.ev(Q.scroll));
+      await s.ev("history.forward()");
+      await s.until(Q.tab, (t) => t === "world");
+      check("Forward: likewise", (await s.until(Q.scroll, (y) => y === 250)) === 250, await s.ev(Q.scroll));
+      await sleep(600);
+      await s.send("Page.navigate", { url: "about:blank" });
+      await sleep(300);
+      await s.send("Page.navigate", { url: URL_ });
+      await started(s.send);
+      await s.until("!!document.querySelector('.view .story')", Boolean);
+      check("a new tab opens at the last view and place", (await s.ev(Q.tab)) === "world" && (await s.until(Q.scroll, (y) => y === 250)) === 250, [await s.ev(Q.tab), await s.ev(Q.scroll)]);
+      check("…and still knows what was gone through", (await s.ev("document.querySelector('#tab-germany').classList.contains('is-finished')")) === true);
+
+      await s.click("#tab-overview");
+      const lines = await s.ev("[...document.querySelectorAll('.contents li')].map((l) => [l.dataset.view, l.querySelector('.contents__first').textContent, l.classList.contains('is-finished')])");
+      check("the contents list every view with its first headline", lines.length === 9 && lines.every(([, t]) => t.length > 0) && lines[0][0] === "germany" && lines[0][2] === true && lines[1][2] === false, lines);
+      check("its button leads to the first one still open", (await s.ev("document.querySelector('.contents__go').textContent")) === DE.view.goTo.world);
+      await s.ev("document.querySelector('.contents li:nth-child(4) button').click()");
+      check("the whole line is the way in", (await s.ev(Q.tab)) === "economy");
+      await s.click("#tab-more");
+      const end = await s.ev("document.querySelector('.view:not([hidden]) .end').textContent");
+      check("the last view ends the edition, without promising a time", end.includes("Das war die Abendausgabe.") && end.includes(DE.edition.next) && !/\d\d?:\d\d|\d Uhr/.test(end), end);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** (5) What the user does to one story moves no other. */
+  async steady() {
+    for (const width of [1366, 390]) {
+      const s = await session("steady", { width, seed: ready() });
+      try {
+        const same = async (what, ignore = []) => {
+          const now = await s.ev(Q.boxes);
+          const moved = Object.keys(boxes).filter((u) => !ignore.includes(u) && now[u] !== boxes[u]);
+          check(`[${width}] ${what}: nothing else moves`, moved.length === 0, moved.map((u) => `${u} ${boxes[u]} -> ${now[u]}`).slice(0, 2));
+        };
+        await s.until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)", Boolean);
+        const boxes = await s.ev(Q.boxes);
+        const urls = Object.keys(boxes);
+        const card = (i) => `.story[data-url="${urls[i]}"]`;
+        await s.click(`${card(2)} .title a`);
+        check(`[${width}] read: said in words and colour`, (await s.ev(`(() => { const c = document.querySelector('${card(2)}'); return c.classList.contains('is-read') && getComputedStyle(c.querySelector('.done')).visibility; })()`)) === "visible");
+        await same("reading a story");
+        await s.click(`${card(3)} .save`);
+        await same("saving a story");
+        check(`[${width}] saved: the button says so`, (await s.ev(`document.querySelector('${card(3)} .save__word').textContent`)) === DE.story.saved);
+        const also = await s.ev("document.querySelector('.view:not([hidden]) .also__btn')?.closest('.story').dataset.url ?? null");
+        check(`[${width}] an event in three outlets is one story`, also !== null && (await s.ev(`document.querySelectorAll('.story[data-url="${also}"] .also li').length`)) === 2);
+        await s.click(`.story[data-url="${also}"] .also__btn`);
+        check(`[${width}] …the others' headlines open`, (await s.ev(`document.querySelector('.story[data-url="${also}"] .also a').offsetParent !== null`)) === true);
+        await same("opening \"Also in …\"");
+        if (width === 1366) await s.shot("also");
+        await s.ev(`document.querySelector('.story[data-url="${also}"] .also a').focus()`);
+        await s.key("Escape");
+        check(`[${width}] …and close with Esc`, (await s.ev(`document.querySelector('.story[data-url="${also}"] .also ul').hidden`)) === true);
+
+        const affinity = "window.__fedi.tree().then((t) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, n]) => [k, n.interest]))))";
+        const before = await s.ev(affinity);
+        await s.click(`${card(1)} [aria-haspopup=menu]`);
+        const menu = await s.ev("[...document.querySelectorAll('.menu button')].map((b) => b.textContent)");
+        check(`[${width}] the menu`, menu.length === 4 && menu[0] === DE.story.menu.more && menu[2].startsWith("Nichts mehr von ") && !menu[2].includes(".example"), menu);
+        if (width === 390) await s.shot("menu");
+        await s.click(".menu [data-action=less]");
+        await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
+        const stub = (await s.ev(Q.boxes)).stub;
+        check(`[${width}] dismissed: a stub of exactly its size, in its place`, stub === boxes[urls[1]], [stub, boxes[urls[1]]]);
+        await same("dismissing a story", [urls[1]]);
+        check(`[${width}] …the answer says what follows`, (await s.ev("document.querySelector('.toast p').textContent")) === DE.toast.less);
+        await s.until(affinity, (a) => a !== before);
+        await s.shot("stub");
+        await s.click(".stub button");
+        await same("undoing it");
+        check(`[${width}] …undone completely: story and interests`, (await s.until(affinity, (a) => a === before)) === before && (await s.ev("window.__fedi.storage.get('CACHE', 'dismissed', 1)")).length === 0);
+
+        await s.click(`${card(1)} [aria-haspopup=menu]`);
+        await s.click(".menu [data-action=block]");
+        await s.until("window.__fedi.storage.get('PROFILE', 'blockedOutlets', 1)", (b) => b?.length === 1);
+        await same("\"Nothing more from …\"", [urls[1]]);
+        await s.click(".toast button");
+        check(`[${width}] …undone from the toast`, ((await s.until("window.__fedi.storage.get('PROFILE', 'blockedOutlets', 1)", (b) => b?.length === 0)) ?? [1]).length === 0 && (await s.ev("document.querySelectorAll('.stub').length")) === 0);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** (6) Without a mouse. */
+  async keyboard() {
+    const s = await session("keyboard", { seed: ready() });
+    try {
+      const seen = new Set();
+      const here = "(() => { const e = document.activeElement; return e === document.body ? 'body' : (e.id || e.closest('.story')?.dataset.url + ' ' + (e.className || e.tagName)); })()";
+      const reached = [];
+      for (let i = 0; i < 90; i++) {
+        await s.key("Tab");
+        const at = await s.ev(here);
+        if (seen.has(at) && seen.size > 30) break;
+        seen.add(at);
+        reached.push(at);
+      }
+      const missing = await s.ev(`(() => {
+        const reached = new Set(${JSON.stringify(reached)});
+        const name = (e) => e.id || e.closest('.story')?.dataset.url + ' ' + (e.className || e.tagName);
+        return [...document.querySelectorAll('.top button, .view:not([hidden]) .title a, .view:not([hidden]) .story button')].filter((e) => e.offsetParent !== null).map(name).filter((n) => !reached.has(n));
+      })()`);
+      check("every headline and control can be reached with Tab", missing.length === 0, missing.slice(0, 5));
+      check("the first stop skips to the stories", reached[0] !== undefined && (await s.ev("document.querySelector('a').className")) === "skip");
+      check("the tabs are one stop", reached.filter((r) => r.startsWith("tab-")).length === 1, reached.filter((r) => r.startsWith("tab-")));
+      await s.ev("document.querySelector('#tab-overview').focus()");
+      await s.key("ArrowRight");
+      check("arrow keys move along the tabs", (await s.ev(Q.tab)) === "germany" && (await s.ev("document.activeElement.id")) === "tab-germany");
+      await s.key("End");
+      check("End: the last one", (await s.ev(Q.tab)) === "more");
+      await s.key("ArrowRight");
+      check("…and round again", (await s.ev(Q.tab)) === "overview");
+      const trigger = "document.querySelector('.item [aria-haspopup=menu]')";
+      await s.ev(`${trigger}.focus()`);
+      await s.key("Enter");
+      check("a menu opens with the first entry focused", (await s.ev("document.activeElement.dataset.action")) === "more");
+      await s.key("ArrowDown");
+      check("…and is walked with the arrows", (await s.ev("document.activeElement.dataset.action")) === "less");
+      await s.key("Escape");
+      check("Esc closes it and returns", (await s.ev("document.querySelector('.menu') === null")) && (await s.ev(`document.activeElement === ${trigger}`)));
+      await s.ev("document.querySelector('.when').focus()");
+      await s.key("Enter");
+      await s.until("!document.querySelector('.editions').hidden", Boolean);
+      await s.key("Escape");
+      check("Esc closes the list of editions", (await s.ev("document.querySelector('.editions').hidden")) === true && (await s.ev("document.activeElement.className")) === "when");
+      for (const [open, dialog] of [["#saved-btn", "saved-dialog"], ["#settings-btn", "settings-dialog"]]) {
+        await s.click(open);
+        await s.until(Q.dialog, Boolean);
+        check(`${dialog} opens`, (await s.ev(Q.dialog)) === dialog);
+        await s.key("Escape");
+        check("…and closes with Esc", (await s.until(Q.dialog, (d) => d === null)) === null);
+      }
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** (7) The morning after, and without a connection. */
+  async morning() {
+    const evening = pool(60, EVENING);
+    const MORNING = new Date(2026, 11, 26, 7, 0).getTime();
+    const posts = Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING));
+    const nextDay = (s, extra = "") => s.ev(`localStorage.setItem("clock", ${MORNING}); window.__fedi.storage.set("CACHE", "lastSeenAt", ${EVENING}, 1).then(() => window.__fedi.storage.set("CACHE", "lastFetchAt", ${EVENING}, 1))${extra}`);
+    {
+      const fake = server({ timeline: posts, delayMs: 1500 });
+      const s = await session("morning", { seed: seedScript({ items: evening, lastFetchAt: EVENING }), route: fake.route });
+      try {
+        const yesterday = await s.ev(Q.order);
+        await nextDay(s);
+        await leaving(s.send);
+        await s.send("Page.reload");
+        const waiting = await s.until("!window.__leaving && (document.querySelector('.wait__title')?.textContent ?? '')", Boolean, 20_000);
+        check("the morning after: the new edition is announced while it is prepared", waiting === "Ihre Morgenausgabe wird zusammengestellt …", waiting);
+        await s.shot("waiting");
+        const today = await s.until(Q.order, (o) => o.length > 0, 20_000);
+        check("…then it is there, with the night's news", today.some((t) => t.startsWith("Fresh story")) && JSON.stringify(today) !== JSON.stringify(yesterday), today);
+        check("…and says what it is", (await s.ev(Q.line)).startsWith("Morgenausgabe · Stand 7:0"), await s.ev(Q.line));
+        await s.click(".when");
+        await s.until("document.querySelectorAll('.editions li').length", (n) => n === 2);
+        check("…yesterday's is in the list", (await s.ev("document.querySelectorAll('.editions b')[1].textContent")) === DE.edition.day.yesterday.evening);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      // A server that doesn't answer in time: the old edition, after a bounded wait.
+      const s = await session("morning-slow", { seed: seedScript({ items: evening, lastFetchAt: EVENING }), route: server({ apiStatus: 503 }).route });
+      try {
+        const yesterday = await s.ev(Q.order);
+        await nextDay(s);
+        await reload(s.send);
+        const kept = await s.until(Q.order, (o) => o.length > 0, 20_000);
+        check("nothing new can be fetched: yesterday's edition stays", JSON.stringify(kept) === JSON.stringify(yesterday));
+        const said = await s.until(Q.notice, Boolean);
+        check("…saying from when it is", /gestern/.test(said), said);
+        check("…in the line too", (await s.ev(Q.line)).startsWith("Gestern Abend · Stand 17:0"), await s.ev(Q.line));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const s = await session("offline", { seed: seedScript({ items: evening, lastFetchAt: EVENING }), route: server({ apiStatus: 503 }).route, before: "try { if (localStorage.offline) Object.defineProperty(navigator, 'onLine', { get: () => false }); } catch {}" });
+      try {
+        const yesterday = await s.ev(Q.order);
+        await nextDay(s, "; localStorage.setItem('offline', '1')");
+        await reload(s.send);
+        await s.until("!!document.querySelector('.view .story')", Boolean);
+        check("offline: yesterday's edition at once, no waiting", JSON.stringify(await s.ev(Q.order)) === JSON.stringify(yesterday));
+        const said = await s.until(Q.notice, Boolean);
+        check("…and a calm line that says so", said === "Keine Internetverbindung. Sie sehen die Ausgabe von gestern Abend.", said);
+        check("…without a technical word or button", (await s.ev("document.querySelector('.notice button')")) === null);
+        await s.shot("banner");
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** (8) Signed out by the server. */
+  async signedOut() {
+    for (const [helper, want] of [["Anna", "Bitte sagen Sie Anna Bescheid."], ["", "Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat."]]) {
+      const profile = { ...(helper ? { helperName: [helper, 1] } : {}), simpleMode: [true, 1] };
+      const s = await session("signed-out", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING - 20 * MINUTE, profile }), route: server({ apiStatus: 401, delayMs: 1200 }).route });
+      try {
+        const boxes = JSON.stringify(await s.ev(Q.boxes));
+        const said = await s.until(Q.notice, Boolean, 20_000);
+        check(`[helper: ${helper || "none"}] a rejected sign-in, in plain words`, said.startsWith("Seit heute 16 Uhr kommen keine neuen Nachrichten.") && said.endsWith(want), said);
+        check("…the edition stays, and no story moves", (await s.ev(Q.order)).length === 7 && JSON.stringify(await s.ev(Q.boxes)) === boxes);
+        check("…the message is in view", (await s.ev("(() => { const r = document.querySelector('.notice').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()")) === true);
+        await s.shot("over");
+        await s.click("#tab-germany");
+        await s.click("#tab-overview");
+        check("…with the next view it takes its place above the stories", (await s.ev("document.querySelector('.notice').getBoundingClientRect().bottom < document.querySelector('.lead').getBoundingClientRect().top")) === true);
+        check("…no claim to be up to date", (await s.until(Q.state, (v) => v === "")) === "");
+        check("…the fix is there, but not in the way", (await s.ev("document.querySelector('.notice__helper').hidden")) === true);
+        await s.shot(helper ? "named" : "unnamed");
+        await s.click(".notice__toggle");
+        check("…for the helper", (await s.ev("document.querySelector('.notice__fix').textContent")) === DE.errors.signInAgain && (await s.ev("document.querySelector('.notice__helper').offsetParent !== null")));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** (9) Pictures that don't come. */
+  async pictures() {
+    const fake = server();
+    const s = await session("pictures", { seed: ready(), route: fake.route });
+    try {
+      const urls = await s.ev("[...document.querySelectorAll('.view:not([hidden]) img')].map((i) => new URL(i.src).pathname)");
+      fake.set({ broken: [urls[0], urls[2]] });
+      await reload(s.send);
+      await s.until("document.querySelectorAll('.no-pic').length", (n) => n >= 2);
+      check("a picture that fails goes completely: no frame, no hole", (await s.ev("document.querySelectorAll('.view:not([hidden]) .no-pic .pic').length")) === 0);
+      check("…its story takes the width", (await s.ev("(() => { const c = document.querySelector('.item.no-pic'); return c.querySelector('.story__text').getBoundingClientRect().width >= c.getBoundingClientRect().width - 1; })()")) === true);
+      check("the others keep theirs, at 16:9", (await s.ev("[...document.querySelectorAll('.view:not([hidden]) .pic')].every((p) => Math.abs(p.offsetWidth / p.offsetHeight - 16 / 9) < 0.03)")) === true);
+      await s.shot("fallback");
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** (10) Three widths, two languages, dark and light; every control big enough. */
+  async sizes() {
+    for (const lang of ["de-DE", "en-US"]) {
+      for (const [width, height] of [[1366, 650], [1093, 520], [390, 844]]) {
+        for (const textSize of width === 390 ? ["large", "xlarge"] : ["normal", "large", "xlarge"]) {
+          const tag = `${lang} ${width} ${textSize}`;
+          const s = await session(`sizes-${lang}-${textSize}`, { width, height, lang, theme: textSize === "large" ? "dark" : "light", seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1] } }) });
+          try {
+            await s.refreshed(fresh(9));
+            await s.until(Q.update, (v) => v.state === "new");
+            for (const view of ["overview", "germany", "videos", "more"]) {
+              await s.click(`#tab-${view}`);
+              const over = await s.ev(Q.overflow);
+              check(`[${tag}] ${view}: no sideways scrolling`, over <= 0, over);
+              const small = await s.ev(Q.small);
+              check(`[${tag}] ${view}: every control at least 44 px`, small.length === 0, small.slice(0, 4));
+              if (view === "overview" || view === "videos") await s.shot(view);
+            }
+            check(`[${tag}] the chosen tab is in view`, (await s.ev("(() => { const t = document.querySelector('.tab[aria-selected=true]').getBoundingClientRect(); return t.left >= -1 && t.right <= innerWidth + 1; })()")) === true);
+            if (textSize !== "xlarge") for (const [open, focus] of [["#settings-btn", ""], ["#saved-btn", ""]]) {
+              await s.click(open);
+              await s.until(Q.dialog, Boolean);
+              const small = await s.ev(Q.small);
+              check(`[${tag}] ${open}: every control at least 44 px${focus}`, small.length === 0, small.slice(0, 4));
+              check(`[${tag}] ${open}: fits`, (await s.ev("(() => { const d = document.querySelector('dialog[open]'); const b = d.querySelector('.dlg__body'); return b.scrollWidth <= b.clientWidth && d.getBoundingClientRect().right <= innerWidth + 1; })()")) === true);
+              await s.shot(open.slice(1));
+              await s.key("Escape");
+              await s.until(Q.dialog, (d) => d === null);
+            }
+            reportErrors(s);
+          } finally { s.close(); }
+        }
+      }
+    }
+  },
+
+  /** The first time: nothing stored; then trouble, a feed without news, a deleted list. */
+  async first() {
+    const day = Array.from({ length: 160 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING));
+    {
+      const fake = server({ timeline: day });
+      const s = await session("first", { seed: seedScript(), route: fake.route });
+      try {
+        check("first start: said that it is being prepared", ((await s.ev("document.querySelector('.wait__title')?.textContent")) ?? "Abendausgabe").includes("Abendausgabe"));
+        const order = await s.until(Q.order, (o) => o.length > 0, 40_000);
+        check("…then an edition from more than the last hours", order.length >= 4 && (await s.ev("window.__fedi.items().length")) > 60, [order.length, await s.ev("window.__fedi.items().length")]);
+        const all = await s.until("window.__fedi.storage.get('CACHE', 'wallItems', 6).then((w) => w.length)", (n) => n >= 160, 30_000);
+        check("the whole day follows by itself", all === 160, all);
+        check("…without being announced as news", (await s.until(Q.update, (u) => u.state === "current")).state === "current", await s.ev(Q.update));
+        check("timeline pages stay within the bounds", fake.requests.filter((r) => r.includes("timelines")).length <= 14);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const fake = server({ apiStatus: 503 });
+      const s = await session("first-error", { width: 390, seed: seedScript(), route: fake.route });
+      try {
+        const title = await s.until("document.querySelector('.empty__title')?.textContent ?? null", Boolean, 30_000);
+        check("a first load that fails: said in words, with a way on", title === DE.app.loadFailed && (await s.ev("document.querySelector('.empty .btn').textContent")) === DE.errors.tryAgain, title);
+        await s.shot("card");
+        fake.set({ apiStatus: 200, timeline: day.slice(0, 30) });
+        await s.click(".empty .btn");
+        check("…which works once the server is back", (await s.until(Q.order, (o) => o.length > 0, 40_000)).length > 0);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const fake = server({ timeline: [] });
+      const s = await session("no-news", { seed: seedScript(), route: fake.route });
+      try {
+        const title = await s.until("document.querySelector('.empty__title')?.textContent ?? null", Boolean, 30_000);
+        check("a feed without news explains itself", title === DE.empty.title && (await s.ev("[...document.querySelectorAll('.empty .btn')].map((b) => b.textContent)")).includes(DE.empty.findSources), title);
+        const before = fake.requests.length;
+        await s.ev("window.__fedi.storage.set('CACHE', 'discover:offered', true, 1)");
+        await s.ev("localStorage.setItem('clock', Date.now()); 0"); // the page's clock runs on
+        await reload(s.send);
+        await s.until("document.querySelector('.empty__title') !== null", Boolean);
+        await sleep(1500);
+        check("…and costs no further request in the next tab", before > 0 && fake.requests.length === before, fake.requests);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const fake = server({ timeline: day.slice(0, 20) });
+      const s = await session("missing-list", { seed: seedScript({ items: pool(40, EVENING), lastFetchAt: EVENING - 20 * MINUTE, profile: { feedSource: [{ kind: "list", listId: "99" }, 1] } }), route: fake.route });
+      try {
+        check("a deleted list falls back to everyone followed", (await s.until("window.__fedi.settings.feedSource.kind", (k) => k === "home", 20_000)) === "home");
+        const order = await s.until(Q.order, (o) => o.some((t) => t.startsWith("Fresh story")), 40_000);
+        check("…with an edition of that feed", order.length > 0 && order.every((t) => t.startsWith("Fresh story")), order);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** Several tabs. */
+  async tabs() {
+    const s = await session("tabs", { seed: ready() });
+    try {
+      // A second tab, as another document of the same origin.
+      await s.ev(`new Promise((r) => { const f = document.createElement("iframe"); f.id = "tab2"; f.style.cssText = "position:fixed;left:-3000px;width:1300px;height:900px"; f.onload = r; f.src = location.href; document.body.append(f); }).then(() => 1)`);
+      const in2 = (expr) => s.ev(`(() => { const window = globalThis.document.querySelector("#tab2").contentWindow; const document = window.document; return ${expr}; })()`);
+      for (let i = 0; i < 100 && !(await in2("!!document.querySelector('.view .story')")); i++) await sleep(100);
+      const first = await in2("document.querySelector('.title').textContent");
+      const own = await s.ev(Q.order);
+      check("both tabs show the same edition", first === own[0]);
+      await s.click(".lead .title a");
+      await sleep(600);
+      check("read here: the other tab, being looked at, doesn't change", (await in2("document.querySelectorAll('.is-read').length")) === 0);
+      await in2(`(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new window.Event("visibilitychange")); return 0; })()`);
+      check("…once hidden, it knows", (await (async () => { for (let i = 0; i < 40; i++) { if ((await in2("document.querySelectorAll('.is-read').length")) > 0) return true; await sleep(100); } return false; })()));
+      await s.refreshed(fresh(8));
+      await s.until(Q.update, (v) => v.state === "new");
+      await s.click(".update .btn");
+      const now = await s.until(Q.order, (o) => o[0] !== own[0]);
+      let other = "";
+      for (let i = 0; i < 60 && other !== now[0]; i++) { other = await in2("document.querySelector('.view:not([hidden]) .title')?.textContent"); await sleep(100); }
+      check("a new edition made here reaches the hidden tab", other === now[0], [other, now[0]]);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
+  /** Settings: simple mode, looks, sources, hidden websites; saved stories; a rebuild; signing out. */
+  async settings() {
+    const fake = server({ timeline: Array.from({ length: 40 }, (_, k) => rawStatus(9000 + k, 5 + 9 * k, EVENING)) });
+    const s = await session("settings", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { helperName: ["Anna", 1], simpleMode: [true, 1], blockedOutlets: [["outlet9.example"], 1] } }), route: fake.route });
+    const visible = (sel) => `(document.querySelector(${JSON.stringify(sel)})?.offsetParent ?? null) !== null`;
+    try {
+      check("simple mode: no sources, no interests at the top", !(await s.ev(visible("#discover-btn"))) && !(await s.ev(visible("#interests-btn"))) && (await s.ev(visible("#saved-btn"))));
+      await s.click(".item [aria-haspopup=menu]");
+      check("…and a shorter menu", (await s.ev("[...document.querySelectorAll('.menu button')].map((b) => b.dataset.action).join()")) === "less,block,why");
+      await s.click(".menu [data-action=why]");
+      await s.until(Q.dialog, Boolean);
+      check("\"Why am I seeing this?\" answers", (await s.ev("document.querySelectorAll('.why li').length")) >= 2 && (await s.ev("document.querySelector('.why__post').textContent")) === DE.why.showPost);
+      await s.shot("why");
+      await s.key("Escape");
+      await s.click("#settings-btn");
+      await s.until(Q.dialog, Boolean);
+      check("settings: text size, look and whom to ask — the rest behind one button", (await s.ev(visible("#settings-for-helper"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-dialog').textContent")).includes("Bitte wenden Sie sich an Anna."));
+      await s.shot("simple");
+      const size = () => s.ev("parseFloat(getComputedStyle(document.documentElement).fontSize)");
+      check("large text is the default", (await size()) === 18, await size());
+      await s.click("input[name=settings-size][value=xlarge]");
+      check("very large, at once", (await size()) === 20);
+      await s.click("input[name=settings-theme][value=dark]");
+      check("dark, at once", (await s.ev("getComputedStyle(document.body).backgroundColor")) === "rgb(17, 19, 22)");
+      await s.click("input[name=settings-size][value=normal]");
+      await s.click("input[name=settings-theme][value=light]");
+      await s.click("#settings-for-helper");
+      check("\"For the helper\" shows the rest", await s.ev(visible("#settings-hours")));
+      await s.shot("helper");
+      check("the hidden website is listed", (await s.ev("document.querySelector('#settings-hidden').textContent")).includes("Landbote") || (await s.ev("document.querySelector('#settings-hidden').textContent")).includes("Outlet9"));
+      await s.click("#settings-hidden button");
+      check("…and can be shown again", (await s.until("window.__fedi.storage.get('PROFILE', 'blockedOutlets', 1)", (b) => b.length === 0)).length === 0);
+      await s.click("#settings-primary summary");
+      check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#settings-primary .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
+      for (const n of [1, 2, 3]) await s.click(`#settings-primary .check:nth-child(${n}) input`);
+      check("…three at most", (await s.ev("document.querySelectorAll('#settings-primary input:disabled').length")) > 0);
+      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 2)", (v) => v?.primarySources === "done"))?.primarySources === "done");
+      await s.click("#settings-simple");
+      await s.until("window.__fedi.storage.get('PROFILE', 'simpleMode', 1)", (v) => v === false);
+      await s.key("Escape");
+      await s.until(Q.dialog, (d) => d === null);
+      check("simple mode off: everything is back at the top", await s.until(visible("#discover-btn"), Boolean));
+
+      await s.click(".item .save");
+      await s.until("window.__fedi.storage.get('PROFILE', 'savedStories', 1)", (l) => l?.length === 1);
+      check("the first story saved: where to find it", (await s.ev("document.querySelector('.toast p').textContent")) === DE.toast.firstSaved);
+      await s.click(".lead .title a");
+      await sleep(300);
+      await s.click("#saved-btn");
+      await s.until(Q.dialog, Boolean);
+      check("\"Saved\" lists it", (await s.ev("document.querySelectorAll('#saved-panel-saved .rows li').length")) === 1);
+      await s.shot("saved");
+      await s.click("#saved-tab-read");
+      check("\"Recently read\" lists what was opened", (await s.ev("document.querySelectorAll('#saved-panel-read .rows li').length")) === 1 && (await s.ev(visible("#saved-panel-read .rows"))));
+      await s.shot("read");
+      await s.click("#saved-tab-saved");
+      await s.click("#saved-panel-saved .act");
+      check("…removed again, on the page too", (await s.until("document.querySelectorAll('#saved-panel-saved .rows li').length", (n) => n === 0)) === 0 && (await s.ev("document.querySelectorAll('.is-saved').length")) === 0);
+      await s.key("Escape");
+
+      const old = await s.ev(Q.order);
+      await s.click("#settings-btn");
+      await s.until(visible("#settings-hours"), Boolean);
+      await s.ev("(() => { const i = document.querySelector('#settings-hours'); i.value = '12'; i.dispatchEvent(new Event('change')); return 0; })()");
+      await s.key("Escape");
+      const rebuilt = await s.until(Q.order, (o) => o.length > 0 && o.every((t) => t.startsWith("Fresh")), 40_000);
+      check("another time span: a new pool and a new edition when Settings closes", rebuilt.length > 0 && rebuilt[0] !== old[0], rebuilt);
+      check("…no edition of the old feed is left", (await s.ev("window.__fedi.storage.get('CACHE', 'pastEditions', 2)")) === null);
+
+      await s.click("#settings-btn");
+      await s.until(visible("#settings-logout"), Boolean);
+      await s.click("#settings-logout");
+      await s.until(Q.dialog, (d) => /logout/.test(d ?? ""));
+      await s.shot("logout");
+      await leaving(s.send);
+      await s.click("#logout-confirm");
+      await started(s.send);
+      check("signed out: the sign-in page, editions and reading history gone, settings kept", (await s.ev("!!document.querySelector('.login')")) && (await s.ev("window.__fedi.storage.list('CACHE')")).length === 0 && (await s.ev("window.__fedi.storage.list('PROFILE')")).includes("primarySources"));
+      await s.shot("login");
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+};
+
+for (const [name, run] of Object.entries(scenarios)) {
+  if (only.length && !only.includes(name)) continue;
+  console.log(`\n# ${name}`);
+  try {
+    await run();
+  } catch (err) {
+    check(`${name} ran`, false, String(err?.stack ?? err).slice(0, 400));
+  }
+}
+console.log(`\n${failed ? `${failed} check(s) FAILED, ${passed} passed` : `all ${passed} checks passed`} — screenshots in ${outDir}`);
+process.exit(failed ? 1 : 0);

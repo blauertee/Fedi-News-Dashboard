@@ -1,5 +1,5 @@
 /**
- * The seeded wall the video checks run against (scripts/dev/verify-video.mjs in
+ * The seeded news the video checks run against (scripts/dev/verify-video.mjs in
  * Chrome, scripts/dev/verify-firefox.mjs --video in Firefox): one item per
  * provider, with the real URLs those services served in December 2026 — so
  * the "play" checks need the network, everything before play does not.
@@ -8,6 +8,8 @@
  * files.mastodon.social), never a video host: the page must not contact a
  * video host before the user presses play.
  */
+
+import { item } from "./front-page.fixtures.mjs";
 
 const MS = "https://files.mastodon.social";
 const POST = (path) => `https://mastodon.social/${path}`;
@@ -176,11 +178,12 @@ export const VIDEOS = {
 };
 
 /**
- * The full wall: the playable items above (in that rank order), a video
- * nothing can play (Dailymotion — falls back to the site), and plain articles.
+ * All of them: the playable items above (in that rank order), a video nothing
+ * can play (Dailymotion — opens on the site), and articles that matter more, so
+ * that the top of the page is theirs.
  * `instance` is the fake instance's host.
  */
-export function seedItems(instance, plainArticles = 10) {
+export function seedItems(instance, articles = 14) {
   const now = Date.now();
   const base = (i) => ({
     sharers: { [String(9000 + i)]: { favourites: 5, reblogs: 1, at: now } },
@@ -189,7 +192,7 @@ export function seedItems(instance, plainArticles = 10) {
     tags: ["news"],
     topics: ["news"],
     engagement: { favourites: 5, reblogs: 1 },
-    popularity: 0.5,
+    popularity: 0,
     score: 1 - i / 100,
     interestSignal: 0,
     gatingTopic: null,
@@ -206,16 +209,6 @@ export function seedItems(instance, plainArticles = 10) {
     outletDomain: "dai.ly",
     imageUrl: null,
   });
-  for (let k = 0; k < plainArticles; k++) {
-    items.push({
-      ...base(i++),
-      canonicalUrl: `https://news.example/a${k}`,
-      postUrl: `https://${instance}/@n/${8000 + k}`,
-      kind: "article",
-      title: `Story ${k} — a headline about something happening today`,
-      outletDomain: "news.example",
-      imageUrl: null,
-    });
-  }
+  for (let k = 0; k < articles; k++) items.push({ ...item(k, { ageMin: 1 }, now), imageUrl: null, popularity: 1 });
   return items;
 }
