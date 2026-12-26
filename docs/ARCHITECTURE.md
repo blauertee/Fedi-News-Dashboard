@@ -145,6 +145,7 @@ src/                        TypeScript only — compiled to native ES modules
     standing.ts             From evidence to a standing: trusted, probable, unknown, none (pure)
     SourceBook.ts           The evidence: who brought what, which accounts speak for a site (CACHE, fading)
     gate.ts                 Which story of the pool the page leaves out, and why (pure)
+    leftOut.ts              Whose stories those are, for the settings (pure)
   topics/                   Open topic vocabulary — see TOPICS.md
     tagText.ts              What a raw tag says: folding, publishers' wrapping, codes and rubrics (pure)
     EntityIndex.ts          The shipped dictionary (public/topics/topics.txt): spelling → concept, no request
@@ -219,6 +220,7 @@ src/                        TypeScript only — compiled to native ES modules
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
+    LeftOutSettings.ts      "What isn't shown": which accounts and websites are missing, and why
     HashtagSettings.ts      "Follow topics automatically": the switch, what is followed and why; hashtagText.ts: its words
     ExposureWatcher.ts      Which stories were really looked at (half of it, a second, in a tab on show)
     InterestsDialog.ts      Topics as a list, a step less or more
@@ -436,7 +438,7 @@ worked out for each user from their own timeline.
 
 **What never is a story** (`sources/sourceKind`, `pageClaim.noNewsPage`), whoever shares it and
 whatever the settings say: pages of encyclopedias, archives, shops, petition platforms, fan
-fiction, code hosts, documents and social networks — by kinds of host and address
+fiction, code hosts, documents, event calendars, appeals for money and social networks — by kinds of host and address
 (`pipeline.sources.noNewsHosts`, `.noNewsAddresses`) and by what the page's head says
 (MediaWiki as generator, `og:type=product`, a `Product` or `Event` without an article). The
 hosts named there publish no news of their own, whoever runs them; an outlet is never added.
@@ -449,22 +451,41 @@ us" has no date, a diary names a person as its publisher. Many outlets refuse ev
 the user's server; for them the preview card counts (`cardClaim`), whose date, author and publisher the
 server took from the same declarations. A bare card is no claim.
 
+**Who has to prove what.** Whoever the user follows they chose. An article such an account posts
+itself is shown, *whether its page can be read or not*, unless it is of a kind that is never
+news: many newspapers answer every program with 403, and the first version of this gate
+asked for proof all the same — on an account that follows nothing but outlets one newspaper's
+97 stories were gone without a word. Proof is asked for what somebody merely passed on, and for videos, whose page
+says nothing about them.
+
 **Who is a newsroom** (`sources/standing`, from the evidence in `SourceBook`):
 
 | Standing | A site has it if |
 |---|---|
-| `trusted` | the user marked it (main source, regional outlet); or its pages declare news *and* its own account is followed, or the Discover catalogue lists it, or two followed accounts brought it on two days |
-| `probable` | the catalogue lists it; or, with two stories seen, one of these: its own account is followed, its pages declare news, three followed accounts brought it. A single story counts as `probable` if its own page claims `news` |
+| `trusted` | the user marked it (main source, regional outlet); or its pages declare news *and* a followed account vouches for it, or the Discover catalogue lists it, or two followed accounts brought it on two days |
+| `probable` | the catalogue lists it; or, with two stories seen, one of these: a followed account vouches for it, its pages declare news, three followed accounts brought it. A single story counts as `probable` if its own page claims `news` |
 | `unknown` | nothing speaks for it — or most of its pages declare no dated article at all |
 | `none` | a platform (`carrierHosts`), or one of the kinds above |
 
-*Its own account*: a followed account whose profile links the site, which goes by the site's
-name, and of whose links at least half lead there. The name keeps out the journalist whose
-profile names the paper. Checked on the several
-hundred accounts of a real personal timeline: 96 % of those marked really speak for their
-site, and 20 of the 24 followed newsrooms are marked (the others go by another name than
-their site, post short links, or link elsewhere as often). After two days of timeline 31
-sites stood at `probable` or better, 29 of them newsrooms.
+*A followed account vouches for a site* in one of two ways:
+
+- **It is the site's own**: its profile links the site (or its server is the site's), it goes
+  by the site's name, and at least half of its links lead there. The name keeps out the
+  journalist whose profile names the paper.
+- **It links to hardly anything else**: at least nine in ten of its links, ten or more, on two
+  days or more, to addresses that look like articles. So a feed of a newspaper on somebody else's server
+  vouches for it though its profile says nothing and nobody can read the pages. A shop's
+  feed looks alike; its pages tell (`Product`, no date, `/products/`), and a puzzle's or a ticker's addresses are no articles'.
+
+An account of the first kind, or of the second that goes by the site's name, *speaks* for it:
+then its own videos are the newsroom's, too.
+
+Checked on the several hundred accounts of a real personal timeline: 96 % of those that speak
+for a site really do, and 21 of the 24 followed newsrooms are vouched for (the others post
+short links, or link elsewhere as often). The second way adds three accounts: a feed of
+tagesschau.de, a magazine with a name unlike its address, and — wrongly — an institute
+that posts pages of its state's website; there the pages decide. After two days of
+timeline 30 sites stood at `probable` or better, 28 of them newsrooms.
 
 Evidence halves after 30 days (`book.halfLifeMs`); who brought a site is a short hash, enough
 to count. What only a hashtag brought is never evidence. The one accessor is
@@ -475,7 +496,7 @@ to count. What only a hashtag brought is never evidence. The one accessor is
 
 | | A followed account's own post | Only boosted |
 |---|---|---|
-| Article | shown, unless its page is a `page` of a site that isn't trusted, or unread with nothing else to vouch for it | only from a newsroom |
+| Article | shown | only from a newsroom: by its site's standing, or because the page declares news. Not an undated page, unless the site is trusted |
 | Video | only from a newsroom: its site, or the account that posted it | the same |
 
 *None* leaves out everything that was only boosted; *all* leaves out nothing but what is no
@@ -489,25 +510,43 @@ doesn't see it, topic statistics leave it out. The stories stay in the pool, so 
 setting asks nobody anything; it outdates the edition (`EditionStore.outdate`), and the
 next one is made when the settings close. With every story hidden, the page says why.
 
-Measured on real timelines of that account, a holiday and a working day, as a first load finds them; "news" is
+**Nothing goes missing silently.** *Settings → Sources → What isn't shown* lists the accounts and websites the
+gate keeps off the page, with the number of stories and the reason — first those of which nothing is shown at all,
+among them followed accounts whose links never led to an article (`sources/leftOut`). The ranking explained has the
+same reasons for every single story ([SCORING.md](SCORING.md) §8).
+
+**Measured** — three checks belong together, and all of them after every change here:
+
+*1. A personal timeline*, a holiday and a working day, as a first load finds them; "news" is
 journalism as judged by hand:
 
 | | Before | After |
 |---|---|---|
 | Holiday, all stories | 146, 71 % news | 108, 94 % |
 | — only boosted | 60, 52 % | 30, 93 % |
+| — posted by followed accounts | 86, 85 % | 78, 94 % |
 | — videos | 22, none news | 1 |
-| Working day, all stories | 213, 66 % news | 150, 88 % |
-| — only boosted | 69, 49 % | 32, 91 % |
+| Working day, all stories | 207, 68 % news | 155, 87 % |
+| — only boosted | 66, 52 % | 30, 97 % |
+| — posted by followed accounts | 141, 75 % | 125, 85 % |
 | — videos | 39, 5 % | 3, two of them news |
 
-The price: 3 of 104 and 8 of 140 news stories. They come from outlets that refuse to be read and
-whose card has no author, or that declare a plain `Article`; most appear once the outlet
-has been brought a second time. What still gets through is a dated page of somebody the user
-follows: a ministry's leaflet, an institute's workshop, a private blog.
+The price: 3 of 104 and 5 of 140 news stories, all of them only boosted, from outlets nobody
+followed that refuse to be read or declare a plain `Article`. No followed account
+loses a news story. What still gets through is a dated page of somebody the user follows: a
+ministry's leaflet, a library's Christmas greeting, a private blog.
 
-**Known limits.** On the first day the evidence is thin. A followed company's blog stays, as its posts
-are what the user asked for. Two news sites of the same registered domain are one site.
+*2. An account that follows nothing but outlets*, "Find news sources" never opened
+(`scripts/dev/real-pool.mjs --gate`): 17 German outlets, 308 stories, none left out; 38
+outlets in five languages, 615 stories, none left out. *3. The same with the catalogue
+stored*: the same.
+
+`sources.test.mjs` builds such a timeline with a paper nobody can read and fails if one of its stories is missing.
+
+**Known limits.** On the first day the evidence is thin: an unreadable outlet's stories are
+there, but until its account has posted ten links on two days they can't lead. An account that
+posts short links (`dlvr.it`) never vouches for anything. A followed company's blog stays, as its
+posts are what the user asked for. Two news sites of the same registered domain are one site.
 
 ### The language of a story
 

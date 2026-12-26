@@ -268,7 +268,6 @@
     },
     "omitted": {
       "noStory": "The page isn't a news article",
-      "unconfirmed": "Page can't be read, and the source is unknown",
       "unknownVideo": "A video that isn't a news source's",
       "unknownSource": "Only boosted, and not from a known news source",
       "boosted": "Only boosted, and shared posts are switched off",
@@ -791,6 +790,14 @@
     "sharedNoneHint": "Shows only what your sources post themselves. Fits if you mostly follow news outlets.",
     "sharedAll": "Everything",
     "sharedAllHint": "Also shows private websites, blogs and videos. Much of that isn't news.",
+    "leftOut": "What isn't shown",
+    "leftOutCount": {
+      "one": "{count} story left out",
+      "other": "{count} stories left out"
+    },
+    "leftOutNone": "Nothing at the moment",
+    "leftOutLook": "Look",
+    "leftOutLookLabel": "See whose stories aren't shown",
     "span": "How far back",
     "spanHint": "Stories from this period. Applies when you close this window.",
     "spanHours": {
@@ -842,6 +849,13 @@
     "hiddenStoriesText": "These stories aren't on the page because they are in another language, or because their language couldn't be determined.",
     "hiddenStoryFrom": "{outlet} · {language}",
     "languageUnknown": "language unclear",
+    "leftOutText": "These accounts and websites are missing from the page, altogether or in part. If something is missing by mistake: under “News”, “Shared posts” set to “Everything” shows these stories, too.",
+    "leftOutAll": {
+      "one": "Not shown at the moment ({count} story).",
+      "other": "Not shown at the moment ({count} stories)."
+    },
+    "leftOutSome": "Left out: {hidden} of {all}.",
+    "leftOutNoArticles": "Not shown at the moment. What this account links to are no articles, or they are gone.",
     "empty": "Once there are stories, you can choose sources here.",
     "done": "Done"
   },

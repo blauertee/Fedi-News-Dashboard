@@ -12,6 +12,10 @@ In plain words, for whoever uses the page or looks after it. How things work and
   It now works out from what your own sources post which websites are news sources, and what
   somebody merely passed on (a boost) appears only if a news source published it. *Settings →
   News → Shared posts (boosts)* changes that to nothing at all, or everything.
+- **What isn't shown, and why.** *Settings → Sources → What isn't shown* lists the accounts and
+  websites whose stories are left out, those first of which nothing appears at all. What the
+  accounts you follow post themselves is always there, unless it is a shop, an encyclopedia or
+  the like, or a private video.
 - **Pictures behind a warning stay hidden.** If a post marks its picture as sensitive or has a
   content warning, the page shows the story without the picture, and never large.
 

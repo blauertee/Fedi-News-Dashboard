@@ -262,6 +262,8 @@ make extension
 node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--throttle 4] [--runs 5]
 ```
 
+- `real-pool.mjs --gate` — what the gate would leave out of an account that follows only outlets, per account
+  and with the reason ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)); to be run after every change there.
 - `real-pool.mjs` and `front-page-shots.mjs` — for looking at the page with real content:
   the first makes a pool from cached answers of outlets' servers (through the real
   pipeline, no request), the second photographs the page with it at a chosen time of

@@ -5,6 +5,8 @@ import type { StorySteering } from "./StorySteering.js";
 import type { StoryLanguageStore } from "./StoryLanguageStore.js";
 import type { PageGate } from "./loadStoryGate.js";
 import { SharedPostsStore } from "./SharedPostsStore.js";
+import { SourceBook } from "../sources/SourceBook.js";
+import { leftOut } from "../sources/leftOut.js";
 import type { NewsItem } from "../domain/models.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import type { StartPageServices } from "../startpage/services.js";
@@ -205,7 +207,7 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate, explainRanking] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
@@ -218,6 +220,7 @@ export class SettingsController {
       languages.load(),
       this.deps.sources.load(),
       this.explain.isOn(),
+      SourceBook.open(storage),
     ]);
     return {
       appearance,
@@ -232,6 +235,7 @@ export class SettingsController {
       explainRanking,
       languages: { allowed: allowed && [...allowed], stories: this.stories(items) },
       sharedPosts: gate.mode,
+      leftOut: leftOut(items.filter((i) => !isItemExpired(i)), gate, book.linking(settings.feedKnobs.MIN_TIME_WINDOW_MS)),
       // Main and regional sources to choose from: newsrooms, not every website somebody once boosted.
       outlets: outletsIn(items.filter((i) => gate.problem(i) === null)),
       primary,

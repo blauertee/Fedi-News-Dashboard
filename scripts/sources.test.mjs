@@ -24,6 +24,8 @@ const { siteOf, noNewsKind, originalOf, isCarrier, isHosted } = await import(`${
 const { claimOf, cardClaim, noNewsPage } = await import(`${B}/sources/pageClaim.js`);
 const { standingOfSite, standingOfStory } = await import(`${B}/sources/standing.js`);
 const { storyGate, SHARED_POSTS } = await import(`${B}/sources/gate.js`);
+const { leftOut } = await import(`${B}/sources/leftOut.js`);
+const { leftOutText } = await import(`${B}/ui/LeftOutSettings.js`);
 const { SourceBook } = await import(`${B}/sources/SourceBook.js`);
 const { parsePage } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
 const { Ranker } = await import(`${B}/pipeline/stages/Ranker.js`);
@@ -83,6 +85,12 @@ const cfg = getConfig().pipeline.sources;
     "https://laden.example/products/lampe": "shop",
     "https://weact.campact.de/petitions/x": "campaign",
     "https://verein.example/petition/x": "campaign",
+    "https://verein.example/mitmachen/urgent-action/abc": "campaign",
+    "https://verein.example/termine/34274": "event",
+    "https://zeitung.example/spenden": "appeal",
+    "https://zeitung.example/newsletter/": "appeal",
+    "https://zeitung.example/newsletter/der-morgen/ausgabe-12-2026": null, // an issue of one
+    "https://zeitung.example/politik/termine-der-woche-im-bundestag-100.html": null,
     "https://archiveofourown.org/works/1": "fiction",
     "https://github.com/a/b": "code",
     "https://bsky.app/profile/a/post/b": "social",
@@ -155,7 +163,7 @@ const NEWS = ld({ "@type": "NewsArticle", headline: "x", datePublished: DATE, pu
 
 /** A post as the pipeline sees it. */
 const account = (acct, sites = [], displayName = acct) => ({ id: acct, acct, displayName, url: "", followersCount: 1, sites });
-const status = (acct, url, o = {}) => ({ account: account(acct, o.sites, o.name), card: url ? { url } : null, content: "", ...o });
+const status = (acct, url, o = {}) => ({ createdAt: new Date(Date.now() - (o.daysAgo ?? 0) * DAY).toISOString(), account: account(acct, o.sites, o.name), card: url ? { url } : null, content: "", ...o });
 function memBackend() {
   const m = new Map();
   const id = (t, k) => `${t}\u0001${k}`;
@@ -183,6 +191,21 @@ function memBackend() {
   check("without the site in the profile it isn't", voice("nordkurier@inst.example", [Z, Z]) === null);
   check("what it boosts says nothing", voice("nordkurier@inst.example", [Z, Z], { ...own, boostedBy: account("anna") }) === null);
   check("short names: a word of their own, not letters in another", voice("mirable@inst.example", ["https://ab.example/x"], { sites: ["ab.example"], name: "Mirable" }) === null && voice("wetter@inst.example", ["https://ab.example/x"], { sites: ["ab.example"], name: "Wetterdienst (AB)" }) === "ab.example");
+
+  check("its own server says as much as a profile", voice("nordkurier@nordkurier.example", [Z, Z, X]) === "nordkurier.example");
+
+  // Links to hardly anything else: a site is vouched for though no profile names it.
+  const vouches = (acct, urls, o = {}) => {
+    const book = SourceBook.empty();
+    urls.forEach((url, i) => book.posted(status(acct, url, { daysAgo: i % 3, ...o })));
+    return [book.facts("nordkurier.example")?.hasVoice ?? false, book.voiceOf(acct)];
+  };
+  const articles = Array.from({ length: 12 }, (_, i) => `https://www.nordkurier.example/politik/2026-12/ein-langer-titel-${i}`);
+  check("a feed of a paper vouches for it, by whatever name", same(vouches("schlagzeilen@inst.example", articles), [true, null]));
+  check("…and speaks for it if it goes by that", same(vouches("DerNordkurier@inst.example", articles), [true, "nordkurier.example"]));
+  check("…not after a few posts, nor on one day", same(vouches("schlagzeilen@inst.example", articles.slice(0, 6)), [false, null]) && same(vouches("schlagzeilen@inst.example", articles, { daysAgo: 0 }), [false, null]));
+  check("…nor if it links elsewhere as well", same(vouches("schlagzeilen@inst.example", [...articles, X, X]), [false, null]));
+  check("…nor if what it links to doesn't look like articles: a daily puzzle, a price list", same(vouches("raetsel@inst.example", articles.map((_, i) => `https://nordkurier.example/?n=${i}`)), [false, null]));
 
   // Kept, faded, and never learned from a hashtag.
   const storage = new StorageFacade(memBackend());
@@ -239,7 +262,9 @@ const known = {
     ownNoDate: item({ claim: "page" }),
     ownUnread: item({ claim: undefined }),
     newsroomUnread: item({ claim: undefined, outletDomain: "blatt.example" }),
-    voiceUnread: item({ claim: undefined, outletDomain: "verein.example", by: [["verein@inst.example", true]] }),
+    boostedNoDate: item({ by: boosted, claim: "page" }),
+    boostedUnread: item({ by: boosted, claim: undefined }),
+    boostedNewsroomUnread: item({ by: boosted, claim: undefined, outletDomain: "blatt.example" }),
     boostedArticle: item({ by: boosted }),
     boostedNews: item({ by: boosted, claim: "news" }),
     boostedNewsroom: item({ by: boosted, outletDomain: "zeitung.example" }),
@@ -251,16 +276,33 @@ const known = {
   };
   const problems = (mode) => Object.fromEntries(Object.entries(cases).map(([k, i]) => [k, storyGate(mode, known).problem(i)]).filter(([, p]) => p));
   const news = {
-    ownNoDate: "noStory", ownUnread: "unconfirmed", boostedArticle: "unknownSource", boostedHosted: "unknownSource",
+    boostedNoDate: "noStory", boostedUnread: "unknownSource", boostedArticle: "unknownSource", boostedHosted: "unknownSource",
     boostedPlatformVideo: "unknownVideo", postedPlatformVideo: "unknownVideo",
   };
   check("boosts of news sources only (as shipped)", same(problems("news"), news) && cfg.sharedPosts === "news", problems("news"));
-  check("no boosts: the user's own sources by the same measure", same(problems("none"), {
-    ownNoDate: "noStory", ownUnread: "unconfirmed", boostedArticle: "boosted", boostedNews: "boosted", boostedNewsroom: "boosted",
-    boostedHosted: "boosted", boostedPlatformVideo: "boosted", postedPlatformVideo: "unknownVideo",
+  check("no boosts: the user's own sources, by the same measure", same(problems("none"), {
+    boostedNoDate: "boosted", boostedUnread: "boosted", boostedNewsroomUnread: "boosted", boostedArticle: "boosted", boostedNews: "boosted",
+    boostedNewsroom: "boosted", boostedHosted: "boosted", boostedPlatformVideo: "boosted", postedPlatformVideo: "unknownVideo",
   }), problems("none"));
   check("all boosts: whatever calls itself an article or video", same(problems("all"), {}));
   check("a platform's own template never makes a newsroom", standingOfStory(cases.boostedPlatformVideo, known) === "none" && standingOfStory(cases.newsroomsVideo, known) === "trusted");
+}
+
+// ---- whose stories are missing: said in the settings ----------------------------------------------------
+
+{
+  const boosted = [["fremd@far.example", false]];
+  const clip = (acct) => item({ kind: "video", outletDomain: "inst.example", by: [[acct, true]] });
+  const items = [
+    item({ outletDomain: "zeitung.example", by: [["bert@inst.example", true]] }), clip("bert@inst.example"),
+    clip("clips@inst.example"), clip("clips@inst.example"), clip("clips@inst.example"),
+    item({ by: boosted, outletDomain: "www.blog.example" }), item({ by: boosted, outletDomain: "blog.example", claim: "page" }),
+    item({ by: boosted, outletDomain: "zeitung.example" }), item({ viaTag: "KI", by: boosted }),
+  ];
+  const rows = leftOut(items, storyGate("news", known), ["bert@inst.example", "still@inst.example"]);
+  check("whoever is missing altogether comes first, accounts before websites", same(rows.map((r) => [r.acct ?? r.site, r.shown, r.hidden]), [["clips@inst.example", 0, 3], ["still@inst.example", 0, 0], ["blog.example", 0, 2], ["bert@inst.example", 1, 1]]), rows);
+  check("…with the reason in words", leftOutText(rows[0]).startsWith("Erscheint derzeit nicht (3 Meldungen). ") && leftOutText(rows[3]).startsWith("Ausgeblendet: 1 von 2. ") && /\(1\); .*\(1\)\.$/.test(leftOutText(rows[2])) && leftOutText(rows[1]).includes("keine Artikel"), rows.map(leftOutText));
+  check("everything on the page: nothing to say", leftOut(items.slice(0, 1), storyGate("news", known)).length === 0);
 }
 
 // ---- warned media ----------------------------------------------------------------------------------
@@ -454,6 +496,31 @@ const PAGES = {
   await store.save("news");
   await w.refresh(...["berta", "carl", "dora"].map((who, i) => entry(who, `https://gesperrt.example/n${i}`)));
   check("a site that three followed accounts bring is a newsroom, readable or not", (await w.gate()).ohne === null && (await w.gate()).n0 === null, await w.gate());
+}
+
+// Following nothing but outlets, "Find news sources" never opened: whatever they post is there, whether
+// their websites let anybody read them or not. A whole newspaper must never go missing.
+{
+  const w = world({ "tagblatt.example/": OG + NEWS, "laden.example/": '<meta property="og:type" content="product">' });
+  const slug = (site, i) => `https://www.${site}/politik/2026-12/meldung-aus-der-welt-nummer-${i}`;
+  const posts = (acct, site, n, o = {}) => Array.from({ length: n }, (_, i) => entry(acct, slug(site, i), { at: Date.now() - (1 + (i * 22) / n) * HOUR, ...o }));
+  await w.refresh(
+    ...posts("feed@platform.example", "gesperrt.example", 20), // 403, bare cards, a profile that says nothing, on somebody else's server
+    ...posts("inoffiziell@inst.example", "rundfunk.example", 4), // the same, and hardly any posts yet
+    ...posts("tagblatt", "tagblatt.example", 6, { site: "tagblatt.example" }),
+    entry("tagblatt", "https://www.laden.example/abo-tasse", { site: "tagblatt.example" }),
+  );
+  const gate = await loadStoryGate(w.storage);
+  const per = {};
+  for (const i of w.pool.currentItems) {
+    const acct = Object.values(i.sharers)[0].acct;
+    (per[acct] ??= { shown: 0, hidden: 0 })[gate.problem(i) ? "hidden" : "shown"]++;
+  }
+  check("outlets only: no followed account loses a story because its pages can't be read", per["feed@platform.example"]?.shown === 20 && per["inoffiziell@inst.example"]?.shown === 4 && per[`tagblatt@${INSTANCE}`]?.shown === 6 && Object.values(per).every((p) => p.hidden === 0), per);
+  check("…what is no news all the same isn't there", !w.pool.currentItems.some((i) => i.outletDomain === "laden.example"));
+  const leads = await loadStoryGate(w.storage);
+  const of = (site) => leads.standingOf(w.pool.currentItems.find((i) => i.outletDomain.endsWith(site)));
+  check("…and the one nobody can read is a newsroom by its feed, may lead and counts as coverage", of("gesperrt.example") === "probable" && of("rundfunk.example") === "unknown" && of("tagblatt.example") === "trusted", ["gesperrt.example", "rundfunk.example", "tagblatt.example"].map(of));
 }
 
 // The user's own marks are the strongest word.

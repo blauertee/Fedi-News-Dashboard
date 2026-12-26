@@ -363,7 +363,6 @@ export interface Strings {
       boosted: string;
       unknownSource: string;
       unknownVideo: string;
-      unconfirmed: string;
       noStory: string;
     };
     attention: {
@@ -965,6 +964,12 @@ export interface Strings {
     sharedNoneHint: string;
     sharedAll: string;
     sharedAllHint: string;
+    /** Whose stories the page leaves out because of where they come from (page "Sources"). */
+    leftOut: string;
+    leftOutCount: Plural;
+    leftOutNone: string;
+    leftOutLook: string;
+    leftOutLookLabel: string;
     span: string;
     spanHint: string;
     /** `{count}` */
@@ -1017,6 +1022,11 @@ export interface Strings {
     /** `{outlet}` `{language}` */
     hiddenStoryFrom: string;
     languageUnknown: string;
+    leftOutText: string;
+    leftOutAll: Plural;
+    /** `{hidden}` `{all}` */
+    leftOutSome: string;
+    leftOutNoArticles: string;
     empty: string;
     done: string;
   };

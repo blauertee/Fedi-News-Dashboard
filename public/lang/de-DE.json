@@ -268,7 +268,6 @@
     },
     "omitted": {
       "noStory": "Die Seite ist kein Nachrichtenartikel",
-      "unconfirmed": "Seite nicht lesbar und Quelle unbekannt",
       "unknownVideo": "Video, das nicht von einer Nachrichtenquelle kommt",
       "unknownSource": "Nur geteilt, und keine bekannte Nachrichtenquelle",
       "boosted": "Nur geteilt, und geteilte Beiträge sind abgestellt",
@@ -791,6 +790,14 @@
     "sharedNoneHint": "Zeigt nur, was Ihre Quellen selbst veröffentlichen. Passt, wenn Sie vor allem Medien folgen.",
     "sharedAll": "Alles",
     "sharedAllHint": "Zeigt auch private Webseiten, Blogs und Videos. Darunter ist vieles, was keine Nachricht ist.",
+    "leftOut": "Was nicht erscheint",
+    "leftOutCount": {
+      "one": "{count} Meldung ausgeblendet",
+      "other": "{count} Meldungen ausgeblendet"
+    },
+    "leftOutNone": "Zurzeit nichts",
+    "leftOutLook": "Ansehen",
+    "leftOutLookLabel": "Ansehen, wessen Meldungen nicht erscheinen",
     "span": "Wie weit zurück",
     "spanHint": "Meldungen aus diesem Zeitraum. Gilt, sobald Sie dieses Fenster schließen.",
     "spanHours": {
@@ -842,6 +849,13 @@
     "hiddenStoriesText": "Diese Meldungen stehen nicht auf der Seite, weil sie in einer anderen Sprache sind oder weil sich ihre Sprache nicht erkennen ließ.",
     "hiddenStoryFrom": "{outlet} · {language}",
     "languageUnknown": "Sprache unklar",
+    "leftOutText": "Diese Konten und Webseiten fehlen ganz oder teilweise auf der Seite. Fehlt etwas zu Unrecht: Unter „Nachrichten“ zeigt „Geteilte Beiträge“ mit der Auswahl „Alles“ auch diese Meldungen.",
+    "leftOutAll": {
+      "one": "Erscheint derzeit nicht ({count} Meldung).",
+      "other": "Erscheint derzeit nicht ({count} Meldungen)."
+    },
+    "leftOutSome": "Ausgeblendet: {hidden} von {all}.",
+    "leftOutNoArticles": "Erscheint derzeit nicht. Was dieses Konto verlinkt, sind keine Artikel, oder sie sind nicht mehr da.",
     "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
     "done": "Fertig"
   },

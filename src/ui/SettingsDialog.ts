@@ -10,6 +10,8 @@ import { checkList, choice, optionOf, selectBox, setChoice, settingRow, textFiel
 import { HashtagSettings, type HashtagActions } from "./HashtagSettings.js";
 import type { HashtagState } from "../hashtags/state.js";
 import { languageRow, type LanguageActions, type LanguageValues } from "./LanguageSettings.js";
+import { leftOutRow } from "./LeftOutSettings.js";
+import type { LeftOut } from "../sources/leftOut.js";
 import { sharedPostsRow, type SharedPostsActions } from "./SharedPostsSettings.js";
 import type { SharedPosts } from "../sources/gate.js";
 import { icon } from "./icons.js";
@@ -43,6 +45,8 @@ export interface SettingsValues {
   languages: LanguageValues;
   /** What becomes of stories the followed accounts merely boosted. */
   sharedPosts: SharedPosts;
+  /** Whose stories the page leaves out because of where they come from. */
+  leftOut: LeftOut[];
   /** Outlets seen in the news, by name. */
   outlets: OutletChoice[];
   /** Outlet ids, most preferred first. */
@@ -362,6 +366,7 @@ export class SettingsDialog {
       count,
       this.outletRow("primary", v),
       this.outletRow("regional", v),
+      leftOutRow(v.leftOut, (title, content) => this.openPicker(title, content)),
       this.hiddenSites(v),
     ];
   }

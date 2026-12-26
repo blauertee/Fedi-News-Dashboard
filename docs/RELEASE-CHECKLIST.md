@@ -47,6 +47,10 @@ Use an account of your own first. Its server sees every one of these steps.
       or music video; the videos are those of outlets; nothing with a content warning shows its
       picture. The story at the top is one an evening news programme would have, too.
       Whatever isn't news is worth noting, with its address and who shared it.
+- [ ] With an account that follows **only outlets**, "Find news sources" never opened on that
+      device: every outlet it follows is on the page within a day, also those whose website
+      can't be read (zeit.de). Settings → *Sources* → *What isn't shown* → *Look*: no outlet
+      stands there as "Not shown at the moment".
 - [ ] Settings → *News* → *Shared posts (boosts)* → *Everything*, close → blogs and videos turn up as
       well, and what still doesn't are encyclopedias, shops and archives. *None of it* → nothing that nobody
       you follow published. Back to *Only from news sources*.

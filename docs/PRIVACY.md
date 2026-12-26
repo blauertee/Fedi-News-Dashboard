@@ -36,8 +36,8 @@ storage on Android), never sent anywhere:
   per-website statistics used for ranking;
 - notes on which websites are news sources: how many of the accounts you follow shared a
   website's stories and on which days (each account as a short scrambled code, not by name),
-  what its pages say they are, and which accounts you follow seem to be a website's own —
-  those by their address. Worked out on your device from the posts it reads anyway, faded
+  what its pages say they are, and to which few websites the accounts you follow link most —
+  those accounts by their address. Worked out on your device from the posts it reads anyway, faded
   after weeks, never in a saved file, deleted when you sign out.
 
 Signing out deletes the token, the editions and the list of what you read; you
