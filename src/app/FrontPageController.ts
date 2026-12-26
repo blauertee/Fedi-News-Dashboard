@@ -123,6 +123,8 @@ export class FrontPageController {
   private busy = false;
   /** The settings asked for a new edition while one was being dealt with. */
   private renewLater = false;
+  /** Whether the pool covered the whole time span when it was last looked at; only a provisional edition asks. */
+  private isFilled = false;
   private stopped = false;
 
   constructor(
@@ -491,9 +493,12 @@ export class FrontPageController {
 
   // ---- anything new? -------------------------------------------------------------------------
 
-  /** A first load has filled the pool: replace a provisional edition if nobody is looking. */
-  poolFilled(): void {
-    if (document.hidden) void attempt("complete the first edition", this.reconsider());
+  /**
+   * A first load has filled the pool: replace a provisional edition if nobody is looking
+   * (`isCovered`: something else is in front of it). Else the bar offers it.
+   */
+  poolFilled(isCovered = false): void {
+    if (document.hidden || isCovered) void attempt("complete the first edition", this.reconsider());
     this.poolChanged();
   }
 
@@ -523,6 +528,7 @@ export class FrontPageController {
       if (this.page.shown === null && this.deps.pool.currentItems.length > 0) await this.compose("replace");
       return;
     }
+    if (current.provisional) this.isFilled = await this.deps.isPoolFull();
     const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
     // Most openings: nothing has come since. That is quick to see, a dry run isn't.
     if (!this.desk.hasArrivals(current, 1)) return this.say({ kind: this.asked ? "none" : "current" });
@@ -548,6 +554,8 @@ export class FrontPageController {
     if (this.checking) return;
     // Without a connection or a sign-in there is nothing to press here: the message says what is the matter.
     if (state.kind !== "new" && this.isCutOff) return this.page.setUpdate({ kind: "silent" });
+    // Made of the last few hours, it isn't up to date, whether anything new has come or not.
+    if (state.kind !== "new" && this.current?.provisional) return this.page.setUpdate({ kind: this.isFilled ? "complete" : "filling" });
     this.page.setUpdate(state.kind === "current" && !this.isUpToDate ? { kind: "idle" } : state);
   }
 

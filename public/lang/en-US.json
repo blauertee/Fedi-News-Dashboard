@@ -28,6 +28,9 @@
       "one": "{count} new story",
       "other": "{count} new stories"
     },
+    "filling": "Earlier stories are still being added",
+    "showComplete": "Show the full edition",
+    "showCompleteShort": "Full edition",
     "newEditionNote": {
       "one": "New edition, {time} · {count} new story",
       "other": "New edition, {time} · {count} new stories"

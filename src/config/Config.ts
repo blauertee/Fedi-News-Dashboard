@@ -1134,7 +1134,11 @@ export interface AppConfig {
     poolBackfill: {
       /** Timeline pages per step; each step's stories are saved and shown before the next. */
       pagesPerStep: number;
-      /** Timeline pages one run may fetch; what is missing then follows with the next refresh. */
+      /**
+       * Timeline pages one run may fetch; what is missing then follows with the next
+       * refresh. A Mastodon server keeps 800 posts of a home timeline, 20 pages: with
+       * as many, one run reaches the end of any.
+       */
       maxPagesPerRun: number;
       /** No new step starts this long after the run began (must stay well under `scheduler.taskTimeoutMs`). */
       maxRunMs: number;
@@ -1973,7 +1977,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     poolBackfill: {
       pagesPerStep: 2,
-      maxPagesPerRun: 12,
+      maxPagesPerRun: 20,
       maxRunMs: 100_000,
     },
     pendingCards: {

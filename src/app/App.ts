@@ -708,7 +708,7 @@ export class App {
    * fails or the tab is closed the next refresh continues.
    */
   private async completePool(): Promise<void> {
-    const { pool, front } = this.session!;
+    const { pool, front, setup } = this.session!;
     try {
       await this.platform.locks.run(REFRESH_LOCK, () =>
         withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
@@ -716,7 +716,7 @@ export class App {
           await fillPool(this.cycleDeps(), pool, { signal });
         }),
       );
-      front.poolFilled();
+      front.poolFilled(setup.isShown);
     } catch (err) {
       log.warn("completing the time span failed", err);
     }

@@ -28,6 +28,9 @@
       "one": "{count} neue Meldung",
       "other": "{count} neue Meldungen"
     },
+    "filling": "Ältere Meldungen kommen noch dazu",
+    "showComplete": "Vollständige Ausgabe zeigen",
+    "showCompleteShort": "Vollständige Ausgabe",
     "newEditionNote": {
       "one": "Neue Ausgabe von {time} Uhr · {count} neue Meldung",
       "other": "Neue Ausgabe von {time} Uhr · {count} neue Meldungen"

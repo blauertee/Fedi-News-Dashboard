@@ -57,6 +57,11 @@ export interface Strings {
     showNew: Plural;
     /** `{count}` */
     showNewShort: Plural;
+    /** The very first edition: the rest of the day is still being fetched. */
+    filling: string;
+    /** …and is there: the button to the edition with all of it, and its short form. */
+    showComplete: string;
+    showCompleteShort: string;
     /** `{time}` `{count}` */
     newEditionNote: Plural;
   };

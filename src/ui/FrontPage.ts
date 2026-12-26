@@ -537,8 +537,10 @@ export class FrontPage {
   private syncEndButton(root: ParentNode = this.main): void {
     const b = root.querySelector<HTMLButtonElement>(".end__new");
     if (!b) return;
-    b.hidden = this.update.kind !== "new";
-    if (this.update.kind === "new") b.textContent = plural(getStrings().update.showNew, this.update.count);
+    const s = getStrings().update;
+    b.hidden = this.update.kind !== "new" && this.update.kind !== "complete";
+    if (this.update.kind === "new") b.textContent = plural(s.showNew, this.update.count);
+    else if (this.update.kind === "complete") b.textContent = s.showComplete;
   }
 
   private refreshFinished(): void {
