@@ -20,6 +20,9 @@ export const ACCESS_TOKEN = { key: "accessToken", rev: 1 } as const;
  *  Rev 3: `interest` is a signed −1..1 affinity (neutral 0), replacing the
  *  0..1 scale — stale data resets to neutral rather than mis-reading as disliked. */
 export const TOPIC_TREE = { key: "topics:tree", rev: 3 } as const;
+/** "These are not the same": spelling key → ids of the topics it was taken out
+ *  of, a `Record<string, string[]>` (`topics/TopicSplitStore`). */
+export const TOPIC_SPLITS = { key: "topics:splits", rev: 1 } as const;
 /** Blocked outlet domains, a `string[]` (`app/BlockedOutletStore`). */
 export const BLOCKED_OUTLETS = { key: "blockedOutlets", rev: 1 } as const;
 /** User-edited `FeedKnobs` (`app/SettingsStore`). */

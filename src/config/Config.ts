@@ -1,10 +1,10 @@
 import type {
   RankingKnobs,
-  TopicKnobs,
   FeedKnobs,
   LearningKnobs,
   ProgressiveKnobs,
 } from "./settings.js";
+import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
 import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -789,8 +789,8 @@ export interface AppConfig {
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
-  /** topics/TopicHierarchy.ts */
-  topics: TopicKnobs;
+  /** topics/* — how tags become topics (typed in topicsConfig.ts). */
+  topics: TopicsConfig;
   /** app/SettingsStore.ts (PROFILE) */
   feed: FeedKnobs;
   /** ui/Dashboard.ts + app/SettingsStore.ts */
@@ -1023,6 +1023,8 @@ export interface AppConfig {
     maxPairs: number;
     /** Prune down to this fraction of a cap (hysteresis: not on every flush). */
     pruneToFraction: number;
+    /** Spellings remembered per topic (the most frequent ones). */
+    maxSpellings: number;
     /** Buffered counts are written at most this long after the last observation. */
     flushDebounceMs: number;
   };
@@ -1545,11 +1547,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     GATE_HIDE_EPS: 0.1,
     W_ABS: 0.5,
   },
-  topics: {
-    SUBSUMPTION_MIN: 0.8,
-    MIN_TAG_DF: 3,
-    ROOT_EMERGENCE_DF: 25,
-  },
+  topics: DEFAULT_TOPICS,
   feed: {
     MIN_TIME_WINDOW_MS: 24 * 60 * 60 * 1000, // 24 hours
   },
@@ -1816,8 +1814,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   cooccurrence: {
     maxTags: 4000,
-    maxPairs: 30_000,
+    maxPairs: 20_000,
     pruneToFraction: 0.8,
+    maxSpellings: 8,
     flushDebounceMs: 2000,
   },
   startPage: {

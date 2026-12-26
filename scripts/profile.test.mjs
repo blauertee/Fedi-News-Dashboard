@@ -96,7 +96,6 @@ async function seededDevice() {
   const backend = memBackend();
   const storage = new StorageFacade(backend);
   const topics = new TopicStore(storage);
-  await topics.observe(["tech", "sports", "climate"]);
   await topics.setInterest("tech", 0.7);
   await topics.setLocked("tech", true);
   await topics.setInterest("sports", -0.5);
@@ -338,14 +337,14 @@ async function readProfile(storage) {
   const forest = [node("a", [], ["b", "c"]), node("b", ["a"], ["d"]), node("c", ["a"]), node("d", ["b"])];
   check("a proper tree keeps its links", isDeepStrictEqual(load(forest), Object.fromEntries(forest.map((n) => [n.id, n]))));
 
-  // …and so does what the app itself builds: a tree with real links.
+  // …and so does what the app itself builds: a tree with real links (from a dictionary of three topics).
+  globalThis.__APP_TOPICS__ = ["sports\t349\ts\t\tSports", "football\t2736\ts\tsports\tFootball", "bundesliga\t82595\ts\tfootball\tBundesliga"].join("\n");
   const real = new StorageFacade(memBackend());
   const topics = new TopicStore(real);
   const counts = new CooccurrenceStore(real);
   for (let i = 0; i < 40; i++) {
     const item = ["sports", ...(i % 2 ? ["football", ...(i % 4 === 1 ? ["bundesliga"] : [])] : [])];
     await counts.observe(item);
-    await topics.observe(item);
   }
   await new TopicHierarchy(topics, counts, getConfig().topics).recompute();
   const built = await topics.getTree();
@@ -405,7 +404,8 @@ async function readProfile(storage) {
   // Every module that touches the PROFILE tier must be one whose keys are
   // registered in keys.ts + ProfileTransfer's table — a new one fails here.
   const exempt = new Set(["src/platform/storage/StorageFacade.ts", "src/platform/storage/StorageBackend.ts", "src/platform/storage/ExtensionBackend.ts", "src/platform/storage/AndroidBackend.ts", "src/platform/storage/DevIndexedDBBackend.ts", "src/util/debug.ts"]);
-  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/startpage/SetupStore.ts", "src/startpage/ShortcutStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicStore.ts"];
+  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/startpage/SetupStore.ts", "src/startpage/ShortcutStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicSplitStore.ts",
+    "src/topics/TopicStore.ts"];
   const users = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

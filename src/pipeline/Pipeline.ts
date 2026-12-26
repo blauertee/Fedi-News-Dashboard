@@ -8,6 +8,7 @@ import type { Ranker } from "./stages/Ranker.js";
 import type { BaselineSample, OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import type { TopicScorer } from "../topics/TopicScorer.js";
+import type { WikipediaLookup } from "../topics/WikipediaLookup.js";
 import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
@@ -30,6 +31,8 @@ export interface PipelineStages {
   baselines: OutletBaselineStore;
   hierarchy: TopicHierarchy;
   topicScorer: TopicScorer;
+  /** Asks what unknown tags mean, after the run; does nothing unless switched on. */
+  lookup?: WikipediaLookup;
   blockedOutlets: BlockedOutletStore;
   /** The regional and satire outlets, read once per run (`loadOutletLists`). */
   outletLists: () => Promise<OutletLists>;
@@ -140,6 +143,7 @@ export class Pipeline {
     // enriched, and never folded into the per-outlet baseline.
     const blocked = await this.stages.blockedOutlets.getBlocked();
     const lists = await this.stages.outletLists();
+    await this.stages.tagger.prepare();
     let seen = 0;
 
     for await (const status of this.statuses(opts)) {
@@ -226,7 +230,7 @@ export class Pipeline {
           outletDomain: domainOf(url),
           // Hashtags give instant topics; page tags merge in after enrichment.
           tags: [...hashtags],
-          topics: this.stages.tagger.normalize(hashtags),
+          topics: this.stages.tagger.normalize(hashtags, { outlet: domainOf(url) }),
           engagement: { favourites: 0, reblogs: 0 },
           popularity: 0,
           score: 0,
@@ -304,9 +308,11 @@ export class Pipeline {
     log.info("enrichment complete", { kept, pruned });
 
     // Persist this run's buffered topic observations in one write, then fold
-    // the harvested page tags back into the tree for next session.
+    // the harvested page tags back into the tree for next session — once more
+    // if some of them turned out to be topics Wikipedia knows.
     await this.stages.tagger.flush();
     await hierarchy.recompute();
+    if (await this.stages.lookup?.learn()) await hierarchy.recompute();
   }
 
   /** The timeline's statuses, then any re-checked ones. */
@@ -338,7 +344,7 @@ export class Pipeline {
     const onPlatform = item.video?.kind === "iframe" && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
-      const topics = await this.stages.tagger.tag(hashtags);
+      const topics = await this.stages.tagger.tag(hashtags, { outlet: item.outletDomain });
       const own: NewsItem = { ...item, topics };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
@@ -374,7 +380,9 @@ export class Pipeline {
 
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
     // Without the page there is nothing to learn from: hashtags alone aren't recorded.
-    const topics = meta ? await this.stages.tagger.tag(rawTags) : item.topics;
+    const topics = meta
+      ? await this.stages.tagger.tag(rawTags, { outlet: item.outletDomain, language: meta.language ?? null })
+      : item.topics;
 
     // The page may know a better (or the only) playable source: its own mp4,
     // og:video, twitter:player or JSON-LD embedUrl.

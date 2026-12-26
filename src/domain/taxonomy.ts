@@ -1,12 +1,12 @@
 /**
- * The topic vocabulary is **open and learned**, not a fixed list. Topics are
- * normalized tag ids harvested from each item's own metadata (hashtags, Open
- * Graph, JSON-LD, IPTC) and arranged into a tree by co-occurrence (see the
- * README "Topics" section and `src/topics/`).
+ * The topic vocabulary is **open and learned**, not a fixed list. Topics come
+ * from each item's own metadata (hashtags, Open Graph, JSON-LD, IPTC); what
+ * belongs under what comes from the shipped dictionary (see docs/TOPICS.md and
+ * `src/topics/`).
  *
- * The hierarchy is *seeded* with the stable top-level categories below so the
- * wall is legible from the first post, but it is not closed: new roots and
- * children emerge from the data as tags are observed.
+ * The tree is *seeded* with the stable top-level categories below so it is
+ * legible from the first post, but it is not closed: a topic that belongs to
+ * none of them stands on its own.
  */
 export const SEED_TOPIC_ROOTS = [
   "world",
@@ -19,14 +19,20 @@ export const SEED_TOPIC_ROOTS = [
   "culture",
   "sports",
   "entertainment",
+  "society",
+  "justice",
+  "conflict",
+  "disaster",
   "opinion",
   "other",
 ] as const;
 
 /**
- * A topic is the canonical (camelCase) form of a tag, e.g. `socialDemocrats`.
- * Open set — any normalized tag can be a topic, so this is a plain string alias
- * rather than a closed union. See `TagNormalizer`.
+ * A topic's identity (`topics/TopicLinker`): for one the dictionary or Wikipedia
+ * knows, its article's title in the German Wikipedia (`Künstliche Intelligenz`,
+ * from whichever language and spelling it was tagged); for a root, its short id
+ * below; for any other tag, its letters (`doppelhaushalt`). Open set, so a plain
+ * string alias rather than a closed union. Show it with `topicLabel(id)`.
  */
 export type TopicId = string;
 
@@ -38,7 +44,7 @@ export interface TopicNode {
   /** Parents after tree reduction (usually one; empty for a root). */
   parents: TopicId[];
   children: TopicId[];
-  /** Document frequency: how many items have carried this topic. */
+  /** Document frequency: how many recent items carry this topic (older ones count less). */
   df: number;
   /** Per-topic affinity on a −1..1 scale (0 = neutral, +1 loved, −1 hidden).
    *  Learned from opens / dismissals and settable in the Interests dialog. */

@@ -4,6 +4,7 @@ import { LocaleStore } from "./app/LocaleStore.js";
 import { getConfig, loadConfig } from "./config/Config.js";
 import { loadStrings } from "./lang/Strings.js";
 import { browserLanguages, resolveLocale } from "./lang/locale.js";
+import { loadTopicNames } from "./topics/topicNames.js";
 
 /**
  * Boot order matters: load config.json first (the platform and the locale
@@ -17,7 +18,10 @@ async function main(): Promise<void> {
   await loadConfig();
   const platform = bootstrapPlatform();
   const choice = await new LocaleStore(platform.storage).load();
-  await loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n));
+  await Promise.all([
+    loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n)),
+    loadTopicNames(platform.storage), // tiles name their topics as soon as they are painted
+  ]);
   const root = document.getElementById("app");
   if (root) await new App(root, platform, choice).start();
 }

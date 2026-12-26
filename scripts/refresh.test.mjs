@@ -811,7 +811,7 @@ function fakeLockManager() {
   const batched = new CooccurrenceStore(fb);
   await Promise.all(fixture.map((t) => batched.observe(t)));
   const beforeFlush = await batched.snapshot();
-  const storedBefore = await fb.get("CACHE", "cooccurrence", 1);
+  const storedBefore = await fb.get("CACHE", "cooccurrence", 2);
   await batched.flush();
   const afterFlush = await new CooccurrenceStore(fb).snapshot();
 

@@ -14,6 +14,7 @@ import {
   SETUP_STATE,
   SHORTCUTS,
   SIMPLE_MODE,
+  TOPIC_SPLITS,
   TOPIC_TREE,
   UI_LOCALE,
   WALL_FILTER,
@@ -119,6 +120,7 @@ const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "settings", "lan
 function transferRules(): Map<string, TransferRule> {
   return new Map<string, TransferRule>([
     [TOPIC_TREE.key, { rev: TOPIC_TREE.rev, part: "interests", valid: validTopicTree, clean: cleanTopicTree }],
+    [TOPIC_SPLITS.key, { rev: TOPIC_SPLITS.rev, part: "interests", valid: validTopicSplits }],
     [BLOCKED_OUTLETS.key, { rev: BLOCKED_OUTLETS.rev, part: "blockedSites", valid: validHostList, clean: (v) => [...new Set(v as string[])] }],
     [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
@@ -310,6 +312,17 @@ function validTopicTree(v: unknown): boolean {
     if (!isBoolean(locked)) return false;
   }
   return true;
+}
+
+/** Spelling keys → ids of the topics each was taken out of. */
+function validTopicSplits(v: unknown): boolean {
+  return (
+    isPlainObject(v) &&
+    Object.entries(v).every(
+      ([key, ids]) =>
+        key !== "" && !isBuiltInKey(key) && Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === "string" && id !== ""),
+    )
+  );
 }
 
 /**

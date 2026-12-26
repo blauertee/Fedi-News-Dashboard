@@ -676,9 +676,105 @@
     "W_ABS": 0.5
   },
   "topics": {
-    "SUBSUMPTION_MIN": 0.8,
     "MIN_TAG_DF": 3,
-    "ROOT_EMERGENCE_DF": 25
+    "text": {
+      "minChars": 2,
+      "maxChars": 60,
+      "maxWords": 7,
+      "framingPattern": "^(?:schwerpunkt|thema|dossier|category|topic|tag|location)\\s*[:\\s]\\s*(?=\\S)",
+      "trailingYearPattern": "[\\s_-]*(?<!\\d)(?:19|20)\\d\\d$",
+      "codePattern": "^(?!category:|topic:|tag:|location:|thema:)[a-z]{2,20}:\\S|==?$|^(?:package|stream|eoy)-|^\\d+[.:-]?\\d*\\s*(?:uhr)?$|^\\d+\\+?-\\d+$|^paywall-|^(?:heute|today)\\s*\\d",
+      "notTopics": [
+        "abo", "actualidad", "actualite", "actualites", "affaires", "aktuell", "aktuelle", "aktuelles",
+        "alert", "allarticles", "allgemein", "analyse", "analysen", "analysis", "archiv", "archive",
+        "archives", "article", "articlepost", "articles", "articletype", "artikel", "audio", "beitraege",
+        "beitrag", "beitrage", "bestof", "bilder", "bildergalerie", "billet", "blickpunkt", "blog", "blogs",
+        "breaking", "breakingnews", "buntes", "category", "chroniques", "chroniqus", "column", "contigo",
+        "day", "dertag", "deutsch", "deutschlandundwelt", "deutschlandwelt", "dielageamabend",
+        "dielageammorgen", "dienstag", "dimanche", "domingo", "donnerstag", "dossier", "dossiers",
+        "eilmeldung", "empfehlung", "empfehlungen", "english", "enquetes", "enqutes", "epaper", "exclusive",
+        "exklusiv", "factiva", "feature", "features", "focus", "fokus", "fotos", "fotostrecke", "freitag",
+        "friday", "frontpage", "galerie", "gallery", "general", "gestern", "global", "heute", "hintergrund",
+        "home", "homepage", "inbrief", "infografik", "inland", "interview", "interviews", "jahresruckblick",
+        "jahresruckblick2026", "jahresrueckblick", "jahresrueckblick2026", "jeudi", "journal", "jueves",
+        "juves", "kurzmeldung", "kurzmeldungen", "kurznachrichten", "language", "latestnews", "leben",
+        "lesestuckrechercheundreportage", "lesestueckrechercheundreportage", "leute", "live", "liveblog",
+        "livestream", "liveticker", "local", "lokal", "lokales", "lokalnachrichten", "long", "longform",
+        "longread", "lundi", "lunes", "magazin", "magazine", "mardi", "martes", "medium", "meldungen",
+        "mercredi", "miercoles", "misc", "mittwoch", "monday", "montag", "morgen", "nachrichten", "national",
+        "nationales", "news", "newsblog", "newsletter", "newsletters", "newsticker", "noticias", "notizie",
+        "pagetype", "panorama", "partner", "paywall", "pensamiento", "people", "personalien", "photos",
+        "plus", "podcast", "podcasts", "premium", "presse", "pressemitteilung", "print", "prominente",
+        "quiz", "raetsel", "ratgeber", "ratsel", "region", "regional", "regionales", "regionen", "report",
+        "reportage", "reportagen", "reportageundrecherche", "reports", "sabado", "samedi", "samstag",
+        "saturday", "schlagzeilen", "schwerpunkt", "serie", "serien", "service", "short", "shortform",
+        "smartnews", "socialauswahl", "socialflow", "sonntag", "sonstiges", "special", "spezial",
+        "startseite", "stories", "story", "storytype", "subject", "sunday", "tag", "tagesstart",
+        "tageszusammenfassung", "tags", "thema", "themen", "thursday", "ticker", "time", "topic", "topics",
+        "topnews", "topposts", "topstories", "topstory", "tribunes", "tuesday", "tusday", "uberblick",
+        "ueberblick", "umfrage", "uncategorized", "unkategorisiert", "update", "updates", "vendredi",
+        "vermischtes", "verschiedenes", "video", "videonews", "videos", "viernes", "voices", "vorort",
+        "wednesday", "zeitung", "zusammenfassung"
+      ],
+      "minOutletName": 4,
+      "endings": {
+        "de": ["innen", "en", "er", "es", "e", "n", "s"],
+        "en": ["es", "s"],
+        "fr": ["s", "x"],
+        "es": ["es", "s"]
+      },
+      "minStem": 5
+    },
+    "dictionary": {
+      "url": "./topics/topics.txt"
+    },
+    "statistics": {
+      "halfLifeDays": 21,
+      "minCount": 0.25,
+      "boilerplateShare": 0.1,
+      "boilerplateMinStories": 20,
+      "minOutlets": 2,
+      "minDfOneOutlet": 12,
+      "related": {
+        "minTogether": 3,
+        "minOutlets": 2,
+        "minLift": 3,
+        "max": 5
+      }
+    },
+    "lookup": {
+      "enabled": false,
+      "endpoint": "https://{lang}.wikipedia.org/w/api.php",
+      "languages": ["de", "en", "fr", "es", "it"],
+      "batchSize": 50,
+      "maxRequestsPerRun": 2,
+      "maxRequestsPerDay": 12,
+      "minDf": 3,
+      "timeoutMs": 15000,
+      "maxlagSeconds": 5,
+      "ttlMs": 15552000000,
+      "negativeTtlMs": 2592000000,
+      "maxEntries": 4000,
+      "descriptions": [
+        { "pattern": "politiker|staatspräsident|ministerpräsident|bundeskanzler|politician|president of|prime minister|chancellor|diplomat|minister\\b", "kind": "person", "parent": "politics" },
+        { "pattern": "(?:fußball|handball|basketball|hockey|tennis|volleyball|football|soccer|rugby|ski|schach|golf)\\w*(?:spieler|trainer|fahrer|torwart| player| coach| manager)|athlet|sportler|rennfahrer|racing driver|skier|swimmer|schwimmer|boxer", "kind": "person", "parent": "sports" },
+        { "pattern": "schauspieler|sänger|musiker|schriftsteller|regisseur|autor\\b|rapper|\\bactor\\b|actress|singer|musician|writer|filmmaker|film director|author|moderator|presenter|comedian|kabarettist", "kind": "person", "parent": "culture" },
+        { "pattern": "unternehmer|manager|entrepreneur|business(?:man|woman|person)|executive\\b(?! department)|investor", "kind": "person", "parent": "business" },
+        { "pattern": "wissenschaftler|physiker|chemiker|biologe|informatiker|historiker|mathematiker|scientist|physicist|chemist|biologist|historian|economist|ökonom(?:in)?\\b", "kind": "person", "parent": "science" },
+        { "pattern": "bischof|papst|theologe|bishop|pope|theologian|journalist", "kind": "person", "parent": "society" },
+        { "pattern": "(?:fußball|sport|eishockey|handball|basketball)\\w*(?:verein|club|klub|mannschaft|verband|liga)|(?:football|hockey|basketball|sports) (?:club|team|league|association)", "kind": "org", "parent": "sports" },
+        { "pattern": "partei\\b|political party|ministerium|behörde|ministry|government agency|executive department|regierung\\b", "kind": "org", "parent": "politics" },
+        { "pattern": "zeitung|zeitschrift|rundfunk|fernsehsender|newspaper|magazine|broadcaster|television (?:channel|network)|nachrichtenagentur|news agency", "kind": "org", "parent": "culture" },
+        { "pattern": "(?:software|internet|technologie|halbleiter)\\w*(?:unternehmen|konzern|hersteller)|(?:technology|software|semiconductor|internet) company", "kind": "org", "parent": "technology" },
+        { "pattern": "unternehmen\\b|konzern|hersteller|company|corporation|manufacturer", "kind": "org", "parent": "business" },
+        { "pattern": "betriebssystem|programmiersprache|software|messenger|webbrowser|operating system|programming language|social networking|smartphone|chatbot", "kind": "product", "parent": "technology" },
+        { "pattern": "\\bkrieg|\\bschlacht|militär|\\bwar\\b|\\bbattle|military operation", "kind": "event", "parent": "conflict" },
+        { "pattern": "wahl\\b|election", "kind": "event", "parent": "politics" },
+        { "pattern": "spielfilm|fernsehserie|roman\\b|album|film by|television series|novel|computerspiel|video game", "kind": "work", "parent": "culture" },
+        { "pattern": "krankheit|infektion|disease|infection|medikament|medication", "kind": "subject", "parent": "health" },
+        { "pattern": "\\b(?:stadt|gemeinde|ort|stadtteil|landkreis|kreis|bundesland|kanton|region|insel|fluss|berg|staat)\\b|\\b(?:city|town|village|municipality|district|county|state|country|island|river|mountain)\\b", "kind": "place", "parent": null }
+      ]
+    }
   },
   "feed": {
     "MIN_TIME_WINDOW_MS": 86400000
@@ -991,8 +1087,9 @@
   },
   "cooccurrence": {
     "maxTags": 4000,
-    "maxPairs": 30000,
+    "maxPairs": 20000,
     "pruneToFraction": 0.8,
+    "maxSpellings": 8,
     "flushDebounceMs": 2000
   },
   "startPage": {

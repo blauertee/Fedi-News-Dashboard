@@ -46,9 +46,12 @@ for (const f of (await readdir(join(root, "public/lang"))).sort()) {
   if (!f.endsWith(".json")) continue;
   locales[f.slice(0, -".json".length)] = JSON.parse(await readFile(join(root, "public/lang", f), "utf8"));
 }
+// The topic dictionary too (topics/EntityIndex.ts), as text: it is parsed only when a refresh needs it.
+const topics = await readFile(join(root, "public/topics/topics.txt"), "utf8");
 const prelude =
   `globalThis.__APP_CONFIG__ = ${config};\n` +
-  `globalThis.__APP_STRINGS__ = ${JSON.stringify(locales)};\n`;
+  `globalThis.__APP_STRINGS__ = ${JSON.stringify(locales)};\n` +
+  `globalThis.__APP_TOPICS__ = ${JSON.stringify(topics)};\n`;
 
 // `</script>` appearing inside the bundled JS would close the inline tag early;
 // the escaped form is equivalent to the parser but never terminates the block.
