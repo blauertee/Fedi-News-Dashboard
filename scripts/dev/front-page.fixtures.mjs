@@ -186,7 +186,8 @@ export function clockScript(now) {
       base = Number(localStorage.getItem("clock")) || Number(localStorage.getItem("clockWas")) || base;
       localStorage.removeItem("clock");
     } catch {}
-    const shift = base - Real.now();
+    let shift = base - Real.now();
+    globalThis.__later = (ms) => void (shift += ms); // time passes with the page open
     globalThis.Date = class extends Real {
       constructor(...a) { a.length ? super(...a) : super(Real.now() + shift); }
       static now() { return Real.now() + shift; }
