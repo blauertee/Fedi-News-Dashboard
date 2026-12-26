@@ -471,15 +471,14 @@ export class App {
       const signIn = { label: s.errors.signInAgain, onClick: () => void this.signInAgain() };
       return { title: s.app.loadFailed, text: view.text, actions: [view.action === "signIn" ? signIn : retry] };
     }
-    // Hidden topics stay in the pool; what a hidden website posts never gets there, so that can only be offered.
-    const allHidden = session.pool.currentItems.length > 0;
-    const hidden = allHidden || session.front.steering.blocked.size > 0;
+    // What a hidden website posts never reaches the pool: with one hidden, that is the likely reason.
+    const hidden = session.pool.currentItems.length > 0 || session.front.steering.blocked.size > 0;
     const findSources = { label: s.empty.findSources, helper: true, onClick: () => session.discover.open() };
     const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
     const lookBack = { label: s.empty.lookBack, helper: true, onClick: () => void this.lookBack() };
     return {
       title: s.empty.title,
-      text: allHidden ? s.empty.allHidden : s.empty.text,
+      text: hidden ? s.empty.allHidden : s.empty.text,
       actions: [...(hidden ? [showHidden] : []), findSources, ...(this.olderExhausted ? [] : [lookBack])],
     };
   }
