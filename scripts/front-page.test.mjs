@@ -109,6 +109,21 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("no story fit to lead: one with a picture stands at the top all the same", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
   check("nothing with a picture: no larger story", M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null })] }]))[0].lead === null);
   check("the rest: satire comes last", ids(M.storiesIn(M.frontViews(page([{ kind: "more", stories: [story("joke", { flags: { satire: true } }), story("a"), story("b")] }]))[0])) === "a,b,joke");
+  for (const flag of ["satire", "opinion", "paywalled", "live"]) {
+    const odd = (id, over = {}) => story(id, { flags: { [flag]: true }, ...over });
+    const plain = [story("p1", { imageUrl: null }), story("p2", { imageUrl: null })];
+    const views = M.frontViews(page([
+      { kind: "briefing", stories: [odd("o1"), odd("o2"), story("o3")] },
+      { kind: "section", section: "germany", stories: [odd("g1"), odd("g2"), odd("g3"), odd("g4"), story("g5")] },
+      { kind: "section", section: "world", stories: [odd("w1"), ...plain] },
+      { kind: "section", section: "sport", stories: [odd("s1"), odd("s2")] },
+      { kind: "videos", stories: [odd("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: VIDEO })] },
+      { kind: "more", stories: [odd("m1"), story("m2")] },
+    ]));
+    const leads = Object.fromEntries(views.map((v) => [v.id, v.lead ? ids([v.lead]) : null]));
+    check(`${flag}: leads no view — not without a picture elsewhere, not where there is nothing else`, same(leads, { overview: "o3", germany: "g5", world: "p1", sport: null, videos: "v2", more: null }), leads);
+    check(`${flag}: nor opens "More news"`, ids(M.storiesIn(views.at(-1))) === "m2,m1");
+  }
   check("an empty edition has no views", M.frontViews(page([])).length === 0);
   check("no top block: the page starts with the first section", M.frontViews(page([{ kind: "section", section: "world", stories: [story("x")] }])).map((v) => v.id).join() === "world");
   check("only follow-ups: still an overview, without a larger story", (() => { const [v] = M.frontViews(page([{ kind: "continuity", stories: [story("x")] }])); return v.id === "overview" && v.lead === null && v.followUps.length === 1; })());

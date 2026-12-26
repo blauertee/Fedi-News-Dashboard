@@ -332,7 +332,8 @@ same items (`NewsPool` just carries them).
   96 % of those a right one; `sections.test.mjs` holds the line.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
-  are there to keep such stories out of the lead.
+  are there to keep such stories out of the top block and from standing at the top of any
+  view (`mayLead` in `ui/frontPageModel`; a live format may be in the top block).
 - **Outlet identity** — `outletDomain` (host without `www.`) and
   `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
   the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,

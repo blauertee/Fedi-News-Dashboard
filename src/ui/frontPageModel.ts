@@ -34,10 +34,11 @@ export function frontViews(page: EditionPage): FrontView[] {
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, LEAD_CANDIDATES)) ?? pictured(b.stories) ?? b.stories[0]!)),
-    ...split("videos", of("videos"), of("videos")[0] ?? null),
-    // They belong together only because they fit nowhere else: none leads, and a joke doesn't open them.
-    ...split("more", [...of("more")].sort((a, b) => Number(a.flags?.satire ?? false) - Number(b.flags?.satire ?? false)), null),
+    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, LEAD_CANDIDATES)) ?? pictured(b.stories) ?? b.stories.find(mayLead) ?? null)),
+    // The first video carries the buttons that start them, so there is always one.
+    ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null),
+    // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
+    ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const overview = view("overview", top, top.find((s) => s.url === page.lead) ?? pictured(top));
   const followUps = of("continuity");
@@ -52,10 +53,14 @@ function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null):
   return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], already: [] };
 }
 
-/** The first story with a picture; satire, opinion and closed ones don't lead a page. */
+/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view. */
+function mayLead({ flags }: StorySnapshot): boolean {
+  return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
+}
+
+/** The first story with a picture that may lead. */
 function pictured(stories: StorySnapshot[]): StorySnapshot | null {
-  const plain = ({ flags }: StorySnapshot): boolean => !flags?.satire && !flags?.opinion && !flags?.paywalled;
-  return stories.find((s) => s.imageUrl !== null && plain(s)) ?? null;
+  return stories.find((s) => s.imageUrl !== null && mayLead(s)) ?? null;
 }
 
 /** Every story of a view that is drawn in it, in order. */
