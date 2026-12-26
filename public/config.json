@@ -1350,6 +1350,19 @@
     "R0": 0.1,
     "EXPLICIT_FACTOR": 5
   },
+  "explain": {
+    "maxRecords": 3,
+    "maxArticles": 600,
+    "maxPosts": 5,
+    "maxTopics": 12,
+    "maxArrivals": 3000,
+    "titleMaxChars": 140,
+    "neighbours": 3,
+    "tableRows": 50,
+    "usualFrom": 0.35,
+    "usualTo": 0.65,
+    "olderMs": 10800000
+  },
   "net": {
     "apiConcurrency": 6,
     "scrapeConcurrency": 12,

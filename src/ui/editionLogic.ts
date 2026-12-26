@@ -1,6 +1,7 @@
 import type { NewsItem, SectionId, StoryFlags } from "../domain/models.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
-import { matchesOutlet, outletIdentity } from "../pipeline/outletIdentity.js";
+import { matchedOutletId, outletIdentity } from "../pipeline/outletIdentity.js";
+import { breakdown, type Breakdown, type Check, type Saying, type Term } from "../domain/terms.js";
 import { isItemExpired } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
 import { debug } from "../util/debug.js";
@@ -88,8 +89,8 @@ export type Clusterer = (items: readonly NewsItem[]) => Story[];
 /** Everything a composition needs besides the pool. Only `now` is required. */
 export interface EditionContext {
   now: number;
-  /** Blocked outlets, dismissed stories. (Hidden topics and expiry are checked here anyway.) */
-  excluded?: (item: NewsItem) => boolean;
+  /** Blocked outlets, dismissed stories: true, or why. (Hidden topics and expiry are checked here anyway.) */
+  excluded?: (item: NewsItem) => boolean | Exclusion | null;
   /** The user's primary sources ("Leitquellen"): outlet ids (`pipeline/outletIdentity`). */
   primarySources?: ReadonlySet<string>;
   /** Default: `item.section`. */
@@ -102,6 +103,9 @@ export interface EditionContext {
   /** The title of a story read earlier that this item continues, or null (`pipeline/followUps`). */
   followUpOf?: (item: NewsItem) => string | null;
 }
+
+/** What the user ruled out: sent the story away, hid the outlet, chose other languages, gave up the hashtag. */
+export type Exclusion = "dismissed" | "blocked" | "language" | "tagGone";
 
 /** The stories visible before anything is expanded, in page order. */
 export function visibleStories(edition: Pick<Edition, "blocks">): Story[] {
@@ -332,19 +336,43 @@ export function importance(
   members: readonly NewsItem[],
   ctx: Pick<EditionContext, "now" | "primarySources">,
 ): number {
+  return importanceTerms(members, ctx).value;
+}
+
+/** `importance` as its terms, of which it is the total. A term added here counts, and is shown (domain/terms). */
+export function importanceTerms(
+  members: readonly NewsItem[],
+  ctx: Pick<EditionContext, "now" | "primarySources">,
+): Breakdown {
   const { briefing, lead } = getConfig().ui.edition;
   const popularity = Math.max(...members.map((m) => m.popularity));
   const outlets = new Set(members.map((m) => m.outletDomain)).size;
   const sharers = new Set(members.flatMap((m) => Object.keys(m.sharers))).size;
   const { primarySources } = ctx;
-  const primary = primarySources !== undefined && members.some((m) => matchesOutlet(outletIdentity(m), primarySources));
-  const weight =
-    1 +
-    briefing.popularityWeight * popularity +
-    briefing.coverageWeight * Math.log(outlets) +
-    briefing.sharerWeight * Math.log1p(sharers) +
-    (primary ? lead.primarySourceBonus : 0);
-  return weight * decay(ageOf(members, ctx.now), briefing.recencyTauMs);
+  const primary = primarySources ? firstOf(members, (m) => matchedOutletId(outletIdentity(m), primarySources)) : null;
+  return breakdown([
+    { key: "base", op: "start", value: 1 },
+    { key: members.length > 1 ? "bestPopularity" : "popularity", op: "add", value: briefing.popularityWeight * popularity, with: { weight: briefing.popularityWeight, value: popularity } },
+    { key: "coverage", op: "add", value: briefing.coverageWeight * Math.log(outlets), with: { weight: briefing.coverageWeight, count: { count: outlets } } },
+    { key: "sharers", op: "add", value: briefing.sharerWeight * Math.log1p(sharers), with: { weight: briefing.sharerWeight, count: { count: sharers } } },
+    primary === null
+      ? { key: "noPrimary", op: "add", value: 0 }
+      : { key: "primary", op: "add", value: lead.primarySourceBonus, with: { entry: primary } },
+    ageTerm(ageOf(members, ctx.now), briefing.recencyTauMs),
+  ]);
+}
+
+/** Older counts less: e^(−age/τ). */
+function ageTerm(age: number, tau: number): Term {
+  return { key: "age", op: "times", value: decay(age, tau), with: { age: { span: age }, half: { span: tau * Math.LN2 } } };
+}
+
+/** What a story counts for below the top block: the best personal score among its articles, decayed with age. */
+function personalTerms(members: readonly NewsItem[], age: number): Breakdown {
+  return breakdown([
+    { key: members.length > 1 ? "bestScore" : "score", op: "start", value: Math.max(...members.map((m) => m.score)) },
+    ageTerm(age, getConfig().ui.edition.section.recencyTauMs),
+  ]);
 }
 
 /**
@@ -384,6 +412,9 @@ interface Candidate {
 
 const byImportance = (a: Candidate, b: Candidate): number => b.importance - a.importance || tie(a, b);
 const byInterest = (a: Candidate, b: Candidate): number => b.interest - a.interest || tie(a, b);
+/** What each part of the page goes by. */
+const TOP: { measure: Measure; order: typeof byImportance } = { measure: "importance", order: byImportance };
+const BELOW: { measure: Measure; order: typeof byImportance } = { measure: "personal", order: byInterest };
 /** Newer first, then by address: no two stories are ever equal. */
 const tie = (a: Candidate, b: Candidate): number => a.age - b.age || byText(a.story.leadUrl, b.story.leadUrl);
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -407,13 +438,97 @@ export interface CompositionReport {
   unplaced: number;
 }
 
+// What a composition notes down on the way, when it is given a `CompositionTrace` — for the user's
+// "Explain the ranking" (explain/). It only ever takes notes: the edition is the same without.
+
+/** Why an article of the pool has no place of its own on the page. */
+export type Omission =
+  | "expired"
+  | "hidden"
+  | "excluded"
+  | Exclusion
+  /** It, or another article of its story, was read. */
+  | "read"
+  /** Another article stands for its story. */
+  | "member"
+  /** Its outlet had all the places it may have when its turn came. */
+  | "outletCap"
+  /** Its section is on the page, or it has none, and better placed stories took all the room. */
+  | "noRoom"
+  /** Its section has too few stories for a block, and there was no room among the rest either. */
+  | "noBlock"
+  /** Brought by a hashtag: there are enough of those; one like it is on the page already; opinion, satire
+   *  or paywalled; or the page has no story of the user's own sources. */
+  | "tagLimit"
+  | "tagRepeat"
+  | "tagFlagged"
+  | "tagAlone";
+
+/** Why a story isn't in the top block; `rank`: others were more important. */
+export type TopBar = "plain" | "single" | "outlet" | "section" | "carried" | "sameStory" | "rank";
+
+/** By what a block's stories are ordered; what it is called: `ranking.measures`. */
+export type Measure = "importance" | "personal";
+
+/** A story as the selection saw it. */
+export interface TracedStory {
+  story: Story;
+  lead: NewsItem;
+  members: readonly NewsItem[];
+  section: SectionId | null;
+  /** The story by every measure there is, with its terms. */
+  by: Record<Measure, Breakdown>;
+  /** Everything it takes to lead the page; it could have if all of them hold. */
+  checks: Check[];
+  /** Its importance if one thing were different, by the very same rule. */
+  whatIf: { key: string; value: number; with?: Saying }[];
+}
+
+/** One story taken into the top block. */
+export interface TopStep {
+  url: string;
+  /** `carried`: it was there before and still matters. `sections`: the best of a section still missing. */
+  how: "lead" | "carried" | "sections" | "best";
+  /** Its importance less what an outlet or section already there costs. */
+  value: number;
+  /** The cap that had to be loosened to get there. */
+  relaxed: "carried" | "section" | "outlet" | null;
+}
+
+export interface CompositionTrace {
+  omitted: Map<string, { why: Omission; /** The read article, or the one that stands for the story. */ by?: string }>;
+  /** Every story that is no hashtag's find in order of importance, the read ones among them; then the hashtags'. */
+  stories: TracedStory[];
+  /** The addresses of the same, ordered by each measure. */
+  order: Record<Measure, string[]>;
+  /** What the top block and the others go by. */
+  measures: { top: Measure; below: Measure };
+  /** How many could have led; and why the lead does (`ranking.placeWhy`), null without one. */
+  lead: { eligible: number; why: "lead" | "leadCovered" | null };
+  steps: TopStep[];
+  barred: Map<string, TopBar>;
+}
+
+export function newTrace(): CompositionTrace {
+  return {
+    omitted: new Map(),
+    stories: [],
+    order: { importance: [], personal: [] },
+    measures: { top: TOP.measure, below: BELOW.measure },
+    lead: { eligible: 0, why: null },
+    steps: [],
+    barred: new Map(),
+  };
+}
+
 /** Compose a new edition from the pool. `previous` is the one it replaces, if any. */
 export function compose(
   pool: readonly NewsItem[],
   previous: Edition | null,
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): Edition {
-  const { edition, report } = composeWithReport(pool, previous, ctx);
+  const { edition, report } = composeWithReport(pool, previous, ctx, trace);
   debug.sample("edition", {
     id: edition.id,
     daypart: edition.daypart,
@@ -430,13 +545,14 @@ export function composeWithReport(
   pool: readonly NewsItem[],
   previous: Edition | null,
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): { edition: Edition; report: CompositionReport } {
-  const { candidates: all, known, counts } = prepare(pool, ctx);
+  const { candidates: all, known, counts } = prepare(pool, ctx, trace);
   // Stories nobody the user follows has shared never compete with the others.
   const candidates = all.filter((c) => c.lead.viaTag === undefined);
-  const top = pickBriefing(candidates, previous, ctx);
+  const top = pickBriefing(candidates, previous, ctx, trace);
   const next = pickFollowUps(candidates, top.picks, ctx);
-  const page = layoutBelow(candidates, [...top.picks, ...next], ctx);
+  const page = layoutBelow(candidates, [...top.picks, ...next], ctx, trace);
 
   const blocks: EditionBlock[] = [];
   const add = (kind: BlockKind, row: Row, section?: SectionId): void => {
@@ -453,7 +569,8 @@ export function composeWithReport(
   add("briefing", { visible: top.picks, overflow: [] });
   add("continuity", { visible: next, overflow: [] });
   // Never alone: a page of nothing but strangers' finds is no edition.
-  if (candidates.length > 0) add("topics", { visible: pickTopics(all, [...top.picks, ...next], ctx), overflow: [] });
+  if (candidates.length > 0) add("topics", { visible: pickTopics(all, [...top.picks, ...next], ctx, trace), overflow: [] });
+  else if (trace) for (const c of all) trace.omitted.set(c.story.leadUrl, { why: "tagAlone" });
   for (const { id, row } of page.sections.slice(0, afterSection)) add("section", row, id);
   add("videos", page.videos);
   for (const { id, row } of page.sections.slice(afterSection)) add("section", row, id);
@@ -485,12 +602,12 @@ export function composeWithReport(
 function prepare(
   pool: readonly NewsItem[],
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): {
   candidates: Candidate[];
   known: string[];
   counts: Pick<CompositionReport, "pool" | "expired" | "excluded" | "read">;
 } {
-  const { section } = getConfig().ui.edition;
   const byUrl = new Map<string, NewsItem>();
   const ordered = [...pool].sort(
     (a, b) =>
@@ -506,7 +623,7 @@ function prepare(
   // the user has read about is read news too.
   const stories = groupStories(shown, ctx.cluster);
   const unread = stories.filter(({ members }) => !members.some((m) => m.read)).map(ownFirst);
-  const candidates = unread.map(({ story, members }): Candidate => {
+  const candidate = ({ story, members }: { story: Story; members: NewsItem[] }): Candidate => {
     const lead = members[0]!;
     const age = ageOf(members, ctx.now);
     const flags = ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags;
@@ -520,9 +637,27 @@ function prepare(
       live: flags?.live === true,
       age,
       importance: importance(members, ctx),
-      interest: Math.max(...members.map((m) => m.score)) * decay(age, section.recencyTauMs),
+      interest: personalTerms(members, age).value,
     };
-  });
+  };
+  const candidates = unread.map(candidate);
+  if (trace) {
+    for (const i of byUrl.values()) {
+      const why = isItemExpired(i, ctx.now) ? "expired" : isHidden(i) ? "hidden" : ctx.excluded?.(i);
+      if (why) trace.omitted.set(i.canonicalUrl, { why: why === true ? "excluded" : why });
+    }
+    const read = stories.filter(({ members }) => members.some((m) => m.read));
+    for (const { members } of read) {
+      const by = members.find((m) => m.read)!.canonicalUrl;
+      for (const m of members) trace.omitted.set(m.canonicalUrl, { why: "read", ...(m.canonicalUrl === by ? {} : { by }) });
+    }
+    for (const { story, members } of stories) {
+      if (trace.omitted.has(story.leadUrl)) continue;
+      const stands = ownFirst({ story, members }).story.leadUrl;
+      for (const m of members) if (m.canonicalUrl !== stands) trace.omitted.set(m.canonicalUrl, { why: "member", by: stands });
+    }
+    traceStories(trace, candidates, read.map(ownFirst).map(candidate), ctx);
+  }
   return {
     candidates,
     known: alive.map((i) => hash(i.canonicalUrl)),
@@ -533,6 +668,33 @@ function prepare(
       read: stories.length - unread.length,
     },
   };
+}
+
+/** Note every story with its terms, by the functions the selection itself uses. */
+function traceStories(trace: CompositionTrace, unread: readonly Candidate[], read: readonly Candidate[], ctx: EditionContext): void {
+  const { olderMs } = getConfig().explain;
+  const isRead = new Set(read);
+  const isFormat = formatTest();
+  const viaTag = (c: Candidate): number => Number(c.lead.viaTag !== undefined);
+  const all = [...unread, ...read];
+  const ordered = (order: typeof byImportance): Candidate[] => [...all].sort((a, b) => viaTag(a) - viaTag(b) || order(a, b));
+  trace.stories = ordered(byImportance).map((c) => ({
+    story: c.story,
+    lead: c.lead,
+    members: c.members,
+    section: c.section,
+    by: { importance: importanceTerms(c.members, ctx), personal: personalTerms(c.members, c.age) },
+    checks: [
+      { key: "unread", ok: !isRead.has(c) },
+      { key: "single", ok: !isFormat(c) },
+      ...LEAD_RULES.map(({ key, holds, saying }) => ({ key, ok: holds(c, ctx.now), ...(saying ? { with: saying() } : {}) })),
+    ],
+    whatIf: [
+      { key: "older", value: importance(c.members, { ...ctx, now: ctx.now + olderMs }), with: { span: { span: olderMs } } },
+      { key: "mostPopular", value: importance(c.members.map((m) => ({ ...m, popularity: 1 })), ctx) },
+    ],
+  }));
+  trace.order = { importance: trace.stories.map((s) => s.story.leadUrl), personal: ordered(byInterest).map((c) => c.story.leadUrl) };
 }
 
 /** Run the clusterer and make its answer safe: every item in exactly one story. */
@@ -570,26 +732,42 @@ function isFlagged(f: StoryFlags | undefined): boolean {
   return Boolean(f?.opinion || f?.satire || f?.paywalled);
 }
 
-/** The best story that may lead the page (see `ui.edition.lead`), and how many could. */
-function pickLead(candidates: readonly Candidate[], ctx: EditionContext): { lead: Candidate | null; eligible: number } {
+/** Whether a story is one of a recurring format (`lead.formatPatterns`): not for the top block. */
+function formatTest(): (c: Candidate) => boolean {
+  const formats = getConfig().ui.edition.lead.formatPatterns.map((p) => new RegExp(p, "iu"));
+  return (c) => formats.some((f) => f.test(c.lead.title));
+}
+
+/** What a story of the top block must be to lead the page (see `ui.edition.lead`). A rule added here holds, and is shown. */
+const LEAD_RULES: readonly { key: string; holds: (c: Candidate, now: number) => boolean; saying?: () => Saying }[] = [
+  { key: "plain", holds: (c) => !c.flagged },
+  { key: "steady", holds: (c) => !c.live },
+  {
+    key: "section",
+    holds: (c) => c.section !== null && getConfig().ui.edition.lead.eligibleSections.includes(c.section),
+    saying: () => ({ sections: { sections: getConfig().ui.edition.lead.eligibleSections } }),
+  },
+  { key: "picture", holds: (c) => Boolean(c.lead.imageUrl || c.lead.video?.poster) },
+  {
+    key: "fresh",
+    holds: (c, now) => ageOf([c.lead], now) <= getConfig().ui.edition.lead.maxAgeMs,
+    saying: () => ({ age: { span: getConfig().ui.edition.lead.maxAgeMs } }),
+  },
+];
+/** What one might expect to be asked, and isn't: said along with the rules. Whoever adds such a rule takes it out here. */
+export const NOT_ASKED: readonly string[] = ["newsroom"];
+
+/** The best story that may lead the page, and how many could. */
+function pickLead(candidates: readonly Candidate[], ctx: EditionContext, trace?: CompositionTrace): { lead: Candidate | null; eligible: number } {
   const { lead: knobs } = getConfig().ui.edition;
-  const eligible = candidates
-    .filter(
-      (c) =>
-        !c.flagged &&
-        !c.live &&
-        c.section !== null &&
-        knobs.eligibleSections.includes(c.section) &&
-        Boolean(c.lead.imageUrl || c.lead.video?.poster) &&
-        ageOf([c.lead], ctx.now) <= knobs.maxAgeMs,
-    )
-    .sort(byImportance);
+  const eligible = candidates.filter((c) => LEAD_RULES.every(({ holds }) => holds(c, ctx.now))).sort(TOP.order);
   const best = eligible[0] ?? null;
   const covered = eligible.find(
     (c) =>
       new Set(c.members.map((m) => m.outletDomain)).size >= knobs.clusterMinOutlets &&
       c.importance >= best!.importance - knobs.clusterPreferMargin,
   );
+  if (trace) trace.lead = { eligible: eligible.length, why: best === null ? null : covered && covered !== best ? "leadCovered" : "lead" };
   return { lead: covered ?? best, eligible: eligible.length };
 }
 
@@ -604,12 +782,12 @@ function pickBriefing(
   all: readonly Candidate[],
   previous: Edition | null,
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): { lead: Candidate | null; leadEligible: number; picks: Candidate[]; relaxed: Relaxation[] } {
-  const { briefing: knobs, lead: leadKnobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
-  const formats = leadKnobs.formatPatterns.map((p) => new RegExp(p, "iu"));
-  const isFormat = (c: Candidate): boolean => formats.some((f) => f.test(c.lead.title));
-  const candidates = all.filter((c) => !c.flagged && !isFormat(c)).sort(byImportance);
-  const { lead, eligible } = pickLead(candidates, ctx);
+  const { briefing: knobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
+  const isFormat = formatTest();
+  const candidates = all.filter((c) => !c.flagged && !isFormat(c)).sort(TOP.order);
+  const { lead, eligible } = pickLead(candidates, ctx, trace);
 
   const before = new Map(
     (previous?.blocks.find((b) => b.kind === "briefing")?.stories ?? []).flatMap((s) =>
@@ -632,11 +810,23 @@ function pickBriefing(
     );
 
   const caps = { outlet: knobs.perOutletMax, section: knobs.perSectionMax, carried: carryOverMax };
-  const allowed = (c: Candidate): boolean =>
-    sameOutlet(c) < caps.outlet &&
-    sameSection(c) < caps.section &&
-    (carriedFrom(c) === undefined || count((p) => carriedFrom(p) !== undefined) < caps.carried) &&
-    !repeats(c);
+  /** What bars a story from the block as it is so far. */
+  const barrier = (c: Candidate): TopBar | null =>
+    sameOutlet(c) >= caps.outlet
+      ? "outlet"
+      : sameSection(c) >= caps.section
+        ? "section"
+        : carriedFrom(c) !== undefined && count((p) => carriedFrom(p) !== undefined) >= caps.carried
+          ? "carried"
+          : repeats(c)
+            ? "sameStory"
+            : null;
+  const allowed = (c: Candidate): boolean => barrier(c) === null;
+  let relaxedCap: TopStep["relaxed"] = null;
+  const pick = (c: Candidate, how: TopStep["how"]): void => {
+    trace?.steps.push({ url: c.story.leadUrl, how, value: penalised(c), relaxed: relaxedCap });
+    picks.push(c);
+  };
   const best = (pool: readonly Candidate[]): Candidate | undefined => {
     let found: Candidate | undefined;
     // `pool` is in importance order, so the first of equals wins.
@@ -650,26 +840,34 @@ function pickBriefing(
       // section either way, so this only rules out never getting there.
       const covered = new Set(picks.map((p) => p.section).filter((s) => s !== null));
       const other = open.filter((c) => c.section !== null && !covered.has(c.section));
-      const next = best(covered.size < knobs.minDistinctSections && other.length > 0 ? other : open);
+      const bySection = covered.size < knobs.minDistinctSections && other.length > 0;
+      const next = best(bySection ? other : open);
       if (!next) return;
-      picks.push(next);
+      pick(next, bySection ? "sections" : "best");
     }
   };
 
-  if (lead) picks.push(lead);
+  if (lead) pick(lead, "lead");
   for (const c of candidates.slice(0, carryOverRankFactor * knobs.size)) {
-    if (picks.length < knobs.size && carriedFrom(c) !== undefined && allowed(c)) picks.push(c);
+    if (picks.length < knobs.size && carriedFrom(c) !== undefined && allowed(c)) pick(c, "carried");
   }
   fill(knobs.size);
   for (const cap of ["carried", "section", "outlet"] as const) {
+    relaxedCap = cap;
     while (picks.length < knobs.minSize && caps[cap] < candidates.length) {
       caps[cap] += 1;
       fill(knobs.minSize);
     }
   }
+  if (trace) {
+    for (const c of all) {
+      if (picks.includes(c)) continue;
+      trace.barred.set(c.story.leadUrl, c.flagged ? "plain" : isFormat(c) ? "single" : (barrier(c) ?? "rank"));
+    }
+  }
 
   // Page order: the lead, then by the same rule within the chosen stories.
-  const chosen = picks.splice(0).sort(byImportance);
+  const chosen = picks.splice(0).sort(TOP.order);
   if (lead) picks.push(lead);
   while (picks.length < chosen.length) picks.push(best(chosen.filter((c) => !picks.includes(c)))!);
 
@@ -701,7 +899,7 @@ function pickFollowUps(all: readonly Candidate[], top: readonly Candidate[], ctx
   const taken = new Set(top.map((c) => c.story.leadUrl));
   const found: Candidate[] = [];
   const seen = new Set<string>();
-  for (const c of [...all].filter((c) => !c.flagged && !taken.has(c.story.leadUrl)).sort(byImportance)) {
+  for (const c of [...all].filter((c) => !c.flagged && !taken.has(c.story.leadUrl)).sort(TOP.order)) {
     if (found.length >= getConfig().ui.edition.continuity.max) break;
     const follows = ctx.followUpOf(c.lead);
     // One line per story read: its newest turn is enough.
@@ -713,14 +911,21 @@ function pickFollowUps(all: readonly Candidate[], top: readonly Candidate[], ctx
 }
 
 /** "On your topics": a few stories that hashtags brought, at most `perTagMax` of one, none that is above it already. */
-function pickTopics(all: readonly Candidate[], above: readonly Candidate[], ctx: EditionContext): Candidate[] {
+function pickTopics(all: readonly Candidate[], above: readonly Candidate[], ctx: EditionContext, trace?: CompositionTrace): Candidate[] {
   const { max, perTagMax } = getConfig().ui.edition.topics;
   const row: Candidate[] = [];
   const repeats = (c: Candidate): boolean =>
     ctx.sameStory !== undefined && [...above, ...row].some((p) => p.members.some((a) => ctx.sameStory!(a, c.lead)));
-  for (const c of all.filter((c) => c.lead.viaTag !== undefined && !c.flagged).sort(byInterest)) {
+  for (const c of all.filter((c) => c.lead.viaTag !== undefined && !c.flagged).sort(BELOW.order)) {
     if (row.length >= max) break;
-    if (row.filter((r) => r.lead.viaTag === c.lead.viaTag).length < perTagMax && !repeats(c)) row.push(c);
+    if (row.filter((r) => r.lead.viaTag === c.lead.viaTag).length >= perTagMax) continue;
+    if (!repeats(c)) row.push(c);
+    else trace?.omitted.set(c.story.leadUrl, { why: "tagRepeat" });
+  }
+  for (const c of trace ? all : []) {
+    const url = c.story.leadUrl;
+    if (c.lead.viaTag === undefined || row.includes(c) || trace!.omitted.has(url)) continue;
+    trace!.omitted.set(url, { why: c.flagged ? "tagFlagged" : "tagLimit" });
   }
   return row;
 }
@@ -749,10 +954,11 @@ function layoutBelow(
   all: readonly Candidate[],
   top: readonly Candidate[],
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): Pick<Below, "sections" | "videos" | "more"> & { relaxed: Relaxation[] } {
   const { briefing, section, videos, more, outletShareMax, outletMinStories } = getConfig().ui.edition;
   const inTop = new Set(top.map((c) => c.story.leadUrl));
-  const rest = all.filter((c) => !inTop.has(c.story.leadUrl)).sort(byInterest);
+  const rest = all.filter((c) => !inTop.has(c.story.leadUrl)).sort(BELOW.order);
   const outlets = new Set(all.map((c) => c.outlet)).size;
   const share = Math.max(outletShareMax, 1 / Math.max(1, outlets));
   const fullPage = briefing.size + section.max * section.rowSize + videos.size + more.size;
@@ -762,9 +968,14 @@ function layoutBelow(
   while (page.outletMost > share * page.visible && budget > outletMinStories) {
     budget -= 1;
     const tighter = layout(rest, top, budget, ctx);
-    if (tighter.visible < page.visible) break;
+    if (tighter.visible < page.visible) {
+      budget += 1;
+      break;
+    }
     page = tighter;
   }
+  // Laid out once more by the same rules, this time with notes on what found no place.
+  if (trace) layout(rest, top, budget, ctx, trace);
 
   const relaxed: Relaxation[] = [];
   if (page.outletMost > outletShareMax * page.visible) {
@@ -792,8 +1003,11 @@ function layout(
   top: readonly Candidate[],
   budget: number,
   ctx: EditionContext,
+  trace?: CompositionTrace,
 ): Below {
   const { section: S, videos: V, more: M } = getConfig().ui.edition;
+  /** Stories passed over because of their outlet, though there was room. */
+  const capped = trace && new Set<Candidate>();
   const shownPer = new Map<string, number>();
   let visible = 0;
   const show = (c: Candidate): void => {
@@ -817,6 +1031,7 @@ function layout(
         const inRow = [...row].filter((r) => r.outlet === c.outlet).length;
         const onPage = (shownPer.get(c.outlet) ?? 0) + inRow;
         if (!row.has(c) && inRow < limit && onPage < budget) row.add(c);
+        else if (!row.has(c)) capped?.add(c);
       }
     }
     return ranked.filter((c) => row.has(c));
@@ -835,6 +1050,7 @@ function layout(
       for (const c of rest) {
         if (behind.length >= size) break;
         if (!behind.includes(c) && behind.filter((b) => b.outlet === c.outlet).length < limit) behind.push(c);
+        else if (!behind.includes(c)) capped?.add(c);
       }
     }
     return { visible: row, overflow: behind };
@@ -850,6 +1066,7 @@ function layout(
   if (ranked.length >= V.minStories) {
     const row = rowOf(ranked, V, V.perOutletMax);
     if (row.visible.length >= V.minStories) videos = claim(row);
+    capped?.clear(); // no video of the block, but a story of its section still
   }
 
   const groups = new Map<SectionId, Candidate[]>();
@@ -883,6 +1100,10 @@ function layout(
     more = { visible: tail.slice(0, S.rowSize), overflow: tail.slice(S.rowSize).slice(0, M.expandSize * M.maxExpansions) };
   }
   claim(more);
+  for (const c of trace ? tail : []) {
+    if (taken.has(c)) continue;
+    trace!.omitted.set(c.story.leadUrl, { why: capped!.has(c) ? "outletCap" : c.section === null || homed(c) ? "noRoom" : "noBlock" });
+  }
   return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()) };
 }
 

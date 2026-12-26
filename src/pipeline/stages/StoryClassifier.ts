@@ -1,7 +1,7 @@
 import type { NewsItem, SectionId } from "../../domain/models.js";
 import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
-import { classifySection } from "./SectionClassifier.js";
+import { classifySection, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
 import { matchedOutletId, matchesOutlet, outletIdentity } from "../outletIdentity.js";
 import { getConfig } from "../../config/Config.js";
@@ -25,19 +25,7 @@ export interface StoryContext {
  */
 export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLists): void {
   const outlet = outletIdentity(item);
-  const { sections } = getConfig().pipeline.outlets;
-  const sectionId = matchedOutletId(outlet, { has: (id) => Object.hasOwn(sections, id) });
-  const outletSection: SectionId | undefined = sectionId ? sections[sectionId] : undefined;
-  const result = classifySection({
-    url: ctx.url,
-    ldSections: ctx.page?.ldSections ?? [],
-    breadcrumb: ctx.page?.breadcrumb ?? [],
-    metaSections: ctx.page?.metaSections ?? [],
-    tags: item.tags,
-    title: item.title,
-    regional: matchesOutlet(outlet, lists.regional),
-    ...(outletSection ? { outletSection } : {}),
-  });
+  const result = sectionOf(item, ctx, lists);
   if (result) item.section = result.section;
   else delete item.section;
 
@@ -60,6 +48,25 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
     flags: item.flags,
   });
 }
+
+/** Which section the item belongs to by what is known of it, and what said so. */
+export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">, lists: Pick<OutletLists, "regional">): SectionResult | null {
+  const outlet = outletIdentity(item);
+  const { sections } = getConfig().pipeline.outlets;
+  const sectionId = matchedOutletId(outlet, { has: (id) => Object.hasOwn(sections, id) });
+  const outletSection: SectionId | undefined = sectionId ? sections[sectionId] : undefined;
+  return classifySection({
+    url: ctx.url,
+    ldSections: ctx.page?.ldSections ?? [],
+    breadcrumb: ctx.page?.breadcrumb ?? [],
+    metaSections: ctx.page?.metaSections ?? [],
+    tags: item.tags,
+    title: item.title,
+    regional: matchesOutlet(outlet, lists.regional),
+    ...(outletSection ? { outletSection } : {}),
+  });
+}
+type SectionedItem = Pick<NewsItem, "outletDomain" | "sharers" | "tags" | "title">;
 
 /**
  * Apply the current outlet lists to an item classified earlier — an outlet can
