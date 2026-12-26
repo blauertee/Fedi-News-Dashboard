@@ -8,6 +8,7 @@ import { isTimeZone, localTime } from "./localTime.js";
 import {
   coarsePlace,
   dateOf,
+  highest,
   summedUp,
   type WeatherCondition,
   type WeatherDay,
@@ -142,15 +143,18 @@ export function parseForecast(body: unknown): WeatherReport {
     });
   });
   // The provider's own words for a day are the worst of its 24 hours: one shower at night, and the week looks like
-  // rain. They are only for a day whose hours are missing or don't say how likely rain is.
+  // rain. They are only for a day whose hours are missing or don't say how likely rain is. Else day and night are
+  // summed up apart; the night belongs to the day before it, as everywhere in the view.
   const [morning, night] = [view.partStarts[0]!, view.partStarts[view.partStarts.length - 1]!];
   const byDay = new Map<string, WeatherHour[]>();
+  const byNight = new Map<string, WeatherHour[]>();
   for (const h of hours) {
     const { date, hour } = localTime(h.at, timeZone);
-    if (hour < morning || hour >= night) continue;
-    const list = byDay.get(date);
-    if (list) list.push(h);
-    else byDay.set(date, [h]);
+    const isNight = hour < morning || hour >= night;
+    const day = hour < morning ? localTime(h.at - 12 * HOUR_S * 1000, timeZone).date : date;
+    const [groups, own] = isNight ? [byNight, byNight.get(day)] : [byDay, byDay.get(day)];
+    if (own) own.push(h);
+    else groups.set(day, [h]);
   }
   const days: WeatherDay[] = [];
   const [max, min] = [column("daily", "temperature_2m_max"), column("daily", "temperature_2m_min")];
@@ -158,9 +162,12 @@ export function parseForecast(body: unknown): WeatherReport {
   column("daily", "time").forEach((t, i) => {
     const [hi, lo, code, p] = [max[i], min[i], dayCodes[i], dayRain[i]];
     if (!isNumber(t) || !isNumber(hi) || !isNumber(lo) || !isNumber(code)) return;
-    const d: WeatherDay = { start: t * 1000, min: degrees(lo), max: degrees(hi), condition: conditionOf(code), precipitation: isNumber(p) ? share(p) : null };
-    const byHours = summedUp(byDay.get(dateOf(d, timeZone)) ?? []);
-    days.push(byHours && byHours.precipitation !== null ? { ...d, ...byHours } : d); // one or the other: mixed, sun could stand beside "100 %"
+    const d: WeatherDay = { start: t * 1000, min: degrees(lo), max: degrees(hi), condition: conditionOf(code), precipitation: isNumber(p) ? share(p) : null, night: null };
+    const date = dateOf(d, timeZone);
+    const byHours = summedUp(byDay.get(date) ?? []);
+    // One or the other: mixed, sun could stand beside "100 %".
+    if (byHours === null || byHours.precipitation === null) days.push(d);
+    else days.push({ ...d, ...byHours, night: highest((byNight.get(date) ?? []).map((h) => h.precipitation)) });
   });
   if (days.length === 0) throw malformed();
   return { timeZone, hours: hours.slice(0, hourlyDays * 24), days };

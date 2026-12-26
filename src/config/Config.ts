@@ -357,6 +357,10 @@ export interface EditionConfig {
   staleRefreshMs: number;
   /** …and wait at most this long (ms) for that refresh before composing with what arrived. */
   composeWaitMs: number;
+  /** app/patiently.ts: without any connection, ask again after this pause (ms) while waiting… */
+  composeRetryMs: number;
+  /** …at most this many times. */
+  composeRetries: number;
   /** Unread stories of the previous top block that may stay in the new one. */
   carryOverMax: number;
   /** …if they still rank in the top (this × briefing size) by importance. */
@@ -1773,6 +1777,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       daypartAwayMs: 10 * 60 * 1000,
       staleRefreshMs: 60 * 60 * 1000,
       composeWaitMs: 12_000,
+      composeRetryMs: 2_000,
+      composeRetries: 5,
       carryOverMax: 3,
       carryOverRankFactor: 2,
       outletShareMax: 0.25,

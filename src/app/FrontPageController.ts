@@ -10,6 +10,7 @@ import type { HashtagFeature } from "./HashtagFeature.js";
 import { DismissedStore } from "./DismissedStore.js";
 import { EditionDesk } from "./EditionDesk.js";
 import { EditionStore, type CurrentEdition, type Place } from "./EditionStore.js";
+import { patiently } from "./patiently.js";
 import { ReadHistoryStore } from "./ReadHistoryStore.js";
 import { SavedStore } from "./SavedStore.js";
 import { StorySteering, type Undo } from "./StorySteering.js";
@@ -19,6 +20,7 @@ import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../
 import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
 import { FrontPage, type EmptyState, type PageState } from "../ui/FrontPage.js";
 import type { UpdateState } from "../ui/Masthead.js";
+import type { Notice } from "../ui/Notice.js";
 import type { SteerAction, StoryCard } from "../ui/StoryCard.js";
 import { SavedDialog } from "../ui/SavedDialog.js";
 import { Toast } from "../ui/Toast.js";
@@ -33,7 +35,7 @@ import type { TopicScoreFn } from "../topics/TopicScorer.js";
 import { ExplainSwitch } from "./ExplainSwitch.js";
 import { plainStatus, whomToAsk } from "../ui/plainStatus.js";
 import { actionLabel } from "../ui/statusText.js";
-import { retryAtOf, type AppError } from "../platform/net/NetErrors.js";
+import { retryAtOf, toAppError, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { attempt } from "../util/attempt.js";
@@ -56,12 +58,14 @@ export interface FrontPageDeps {
   instance: string;
   /** Last successful refresh by any tab or the background. */
   lastRefreshAt(): Promise<number | null>;
+  /** Whether there is a saved pool: an update that changed its shape has discarded it. */
+  hasPool(): Promise<boolean>;
   /**
-   * Fetch news now, through the shared lock; true unless it failed. The first time
+   * Fetch news now, through the shared lock; null unless it failed. The first time
    * ever it loads the whole feed. `onFetched`: the new stories are in the pool,
    * though the refresh isn't done yet.
    */
-  refresh(onFetched?: () => void): Promise<boolean>;
+  refresh(onFetched?: () => void): Promise<AppError | null>;
   /** Score these stories by the interests as they are now; what they were scored by. */
   rescore(items: readonly NewsItem[]): Promise<TopicScoreFn>;
   /** Put what a refresh still running has found so far into the pool. */
@@ -86,7 +90,9 @@ export interface FrontPageDeps {
  * looked at never changes by itself.** Refreshes only fill the pool and update the
  * control in the bar. Another edition appears when the page is opened or shown
  * again (`decideEdition`), when a newer one was made in another tab and this one
- * was hidden, or when the user asks.
+ * was hidden, or when the user asks. One exception, once: an edition that was due but
+ * couldn't be made for want of a connection comes by itself, as long as nobody has
+ * touched the page in the meantime (`overdue`).
  */
 export class FrontPageController {
   readonly editions: EditionStore;
@@ -128,6 +134,12 @@ export class FrontPageController {
   private busy = false;
   /** The settings asked for a new edition while one was being dealt with. */
   private renewLater = false;
+  /**
+   * A new edition was due, the news for it couldn't be fetched, and the page has the
+   * last one (`edition`) back up, `since` (`performance.now()`). `refreshedAt`: the
+   * last successful refresh then; `failures`: those that have failed since.
+   */
+  private overdue: { edition: string; since: number; refreshedAt: number | null; failures: number } | null = null;
   private stopped = false;
 
   constructor(
@@ -363,7 +375,10 @@ export class FrontPageController {
     try {
       const { current } = this;
       const edition = current?.edition ?? null;
-      const [lastSeenAt, lastRefreshAt] = await Promise.all([this.editions.loadLastSeen(), this.deps.lastRefreshAt()]);
+      const lastSeenAt = await this.editions.loadLastSeen();
+      if (!current) await this.deps.loadPool();
+      // What a refresh brought is worth nothing once it was discarded: then there was none.
+      const lastRefreshAt = current || (await this.deps.hasPool()) ? await this.deps.lastRefreshAt() : null;
       this.refreshedAt = lastRefreshAt;
       if (current && (await this.editions.isOutdated())) return this.isUsed(since) ? undefined : await this.compose(opening ? "replace" : "push");
       const state = { now: Date.now(), edition, lastSeenAt, lastRefreshAt, online: navigator.onLine !== false };
@@ -378,6 +393,7 @@ export class FrontPageController {
         if (document.hidden && !opening) return; // when somebody comes back
         if (this.isUsed(since)) return;
         decision = await this.refreshFirst(decision); // from here on no story is on the page
+        if (decision.stale && current) this.overdue = { edition: current.edition.id, since: performance.now(), refreshedAt: lastRefreshAt, failures: 0 };
       }
       // The first edition had to do without the older stories of the day: now they are there.
       const complete =
@@ -426,11 +442,17 @@ export class FrontPageController {
     this.page.showWaiting(daypartOf(Date.now()), edition === null);
     let isFetched = (): void => {};
     const fetched = new Promise<"done">((resolve) => (isFetched = () => resolve("done")));
-    const refreshed = this.deps.refresh(isFetched).catch(() => false); // e.g. the store can't be read
+    const { composeWaitMs, composeRetryMs, composeRetries } = getConfig().ui.edition;
+    const refreshed = patiently(() => this.deps.refresh(isFetched).catch(toAppError), { // e.g. the store can't be read
+      pauseMs: composeRetryMs,
+      retries: composeRetries,
+      until: performance.now() + composeWaitMs,
+      goOn: () => !this.stopped && navigator.onLine !== false,
+    }).then((error) => error === null);
     let outcome = await Promise.race<"done" | "failed" | "timeout">([
       fetched,
       refreshed.then((ok) => (ok ? "done" : "failed")),
-      after(getConfig().ui.edition.composeWaitMs).then(() => "timeout" as const),
+      after(composeWaitMs).then(() => "timeout" as const),
     ]);
     await this.deps.loadPool();
     if (outcome === "timeout") this.deps.takeArrived(); // better than yesterday's edition
@@ -440,7 +462,8 @@ export class FrontPageController {
     return decideAfterRefresh(outcome, { edition, qualifying: () => count, reason: decision.reason });
   }
 
-  private async compose(entry: "push" | "replace", note?: number): Promise<void> {
+  /** `note`: see `showCurrent`. `wanted`: asked once it is made — if not any more, it waits to be asked for. */
+  private async compose(entry: "push" | "replace", note?: number, wanted: () => boolean = () => true): Promise<void> {
     await this.deps.loadPool();
     const outdated = await this.editions.isOutdated();
     const made = await this.desk.compose(this.current, !(await this.deps.isPoolFull()));
@@ -450,10 +473,36 @@ export class FrontPageController {
       this.current = null;
       return this.showEmpty();
     }
-    this.current = made;
     this.deps.channel.post({ type: "edition", id: made.edition.id });
+    if (!wanted()) return void (this.previewDirty = true); // offered (`showNew` finds it stored)
+    this.current = made;
     this.showStale(null);
     await this.showCurrent(entry, note);
+  }
+
+  /** Whether the edition on screen should have been another, and nobody has touched it yet. */
+  private get isOverdue(): boolean {
+    const { overdue } = this;
+    return overdue !== null && this.page.shown?.id === overdue.edition && !this.isUsed(overdue.since);
+  }
+
+  /** …and by now the news for it have come. What was there before is no reason: it was no reason then. */
+  private get canMakeUp(): boolean {
+    return this.isOverdue && this.refreshedAt !== this.overdue!.refreshedAt;
+  }
+
+  /** The edition that was due takes its place now, once, and says so. */
+  private async makeUp(count: number): Promise<void> {
+    const before = this.page.shown;
+    this.busy = true;
+    try {
+      await this.compose("replace", undefined, () => this.isOverdue);
+      const page = this.page.shown;
+      if (page && page !== before) this.page.setNotice("note", newsNote(page, count));
+    } finally {
+      this.overdue = null;
+      this.done();
+    }
   }
 
   /**
@@ -472,9 +521,7 @@ export class FrontPageController {
     this.page.setNotice("past", null);
     void this.showTrouble(); // it names the edition on screen
     if (this.page.isBlank) return this.showEmpty();
-    const isNews = note !== undefined && note > 0;
-    const text = isNews ? plural(getStrings().update.newEditionNote, note, { time: formatTime(page.composedAt) }) : "";
-    this.page.setNotice("note", isNews ? { text, line: true } : null);
+    this.page.setNotice("note", note !== undefined && note > 0 ? newsNote(page, note) : null);
     this.page.setNotice("readOn", null);
     if (note !== undefined) this.page.focusView();
     this.say({ kind: "current" });
@@ -491,7 +538,8 @@ export class FrontPageController {
 
   private showStale(stale: EditionDecision["stale"]): void {
     const page = this.current?.page;
-    const text = stale && page ? format(getStrings().edition.stale, { from: editionFrom(page, Date.now()) }) : null;
+    const s = getStrings().edition;
+    const text = stale && page ? format(this.isOverdue ? s.overdue : s.stale, { from: editionFrom(page, Date.now()) }) : null;
     this.page.setNotice("stale", text ? { text } : null);
   }
 
@@ -529,13 +577,14 @@ export class FrontPageController {
       if (this.page.shown === null && this.deps.pool.currentItems.length > 0) await this.compose("replace");
       return;
     }
-    const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
+    const least = this.asked || this.canMakeUp ? 1 : getConfig().ui.edition.minNewForLine;
     // Most openings: nothing has come since. That is quick to see, a dry run isn't.
     if (!this.desk.hasArrivals(current, 1)) return this.say({ kind: this.asked ? "none" : "current" });
     // A few, not yet worth an edition: nothing to offer, but "up to date" would be untrue.
     if (!this.desk.hasArrivals(current, least)) return this.say({ kind: "idle" });
     const { newUrls } = await this.desk.preview(current);
     if (this.isPreparing() || current !== this.current) return;
+    if (newUrls.length > 0 && this.canMakeUp) return this.makeUp(newUrls.length);
     if (newUrls.length >= least) {
       this.page.setNotice("stale", null); // some have arrived after all
       this.say({ kind: "new", count: newUrls.length });
@@ -574,8 +623,8 @@ export class FrontPageController {
     this.page.setUpdate({ kind: "checking" });
     this.asked = true;
     if (this.askedTimer) clearTimeout(this.askedTimer);
-    const ok = await this.deps.refresh().finally(() => (this.checking = false));
-    if (ok) await this.preview();
+    const error = await this.deps.refresh().finally(() => (this.checking = false));
+    if (error === null) await this.preview();
     else this.say({ kind: "idle" });
     await this.showTrouble();
     this.askedTimer = setTimeout(() => {
@@ -631,6 +680,7 @@ export class FrontPageController {
   /** How the last refresh in this tab ended; null: well. */
   setError(error: AppError | null): void {
     this.error = error;
+    if (error && this.overdue) this.overdue.failures++;
     // News arrive again: nothing may say any longer that they don't.
     if (error === null && navigator.onLine !== false) this.page.setNotice("stale", null);
     void this.showTrouble();
@@ -655,6 +705,8 @@ export class FrontPageController {
     });
     // Without any story the empty page itself says why.
     if (!this.page.shown && status?.situation !== "offline") status = null;
+    // The page has only just begun to look, and says so: no reason yet to send for help.
+    if (this.isOverdue && this.overdue!.failures === 0 && !this.isCutOff) status = null;
     if (this.isCutOff || !status) this.poolChanged(); // the update control goes by it as well
     const why = { urgent: this.isCutOff, asked: this.asked };
     if (!status) return this.page.setNotice("trouble", null, why);
@@ -944,6 +996,11 @@ export class FrontPageController {
     if (!forecast) return this.renderWeather(); // switched off in another tab, or too old by now: the glance goes too
     this.weatherDialog.open(forecast, httpUrl(weather.attributionUrl), simple);
   }
+}
+
+/** "New edition of 7:02 · 12 new stories". */
+function newsNote({ composedAt }: EditionPage, count: number): Notice {
+  return { text: plural(getStrings().update.newEditionNote, count, { time: formatTime(composedAt) }), line: true };
 }
 
 function after(ms: number): Promise<void> {

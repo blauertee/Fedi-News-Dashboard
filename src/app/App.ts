@@ -33,7 +33,7 @@ import { fillPool, runRefreshCycle, type RefreshCycleDeps } from "./RefreshCycle
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { withDeadline, throwIfAborted } from "../platform/sync/Deadline.js";
-import { toAppError, retryAtOf, type AppError } from "../platform/net/NetErrors.js";
+import { AppError, toAppError, retryAtOf } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, getLocale, format } from "../lang/Strings.js";
 import { AUTO_LOCALE, browserLanguages, resolveLocale, type LocaleChoice } from "../lang/locale.js";
@@ -104,6 +104,8 @@ export class App {
   /** What the refresh running now has found so far, and who waits for the rest of it. */
   private arrived: NewsItem[] = [];
   private onFetched: (() => void) | null = null;
+  /** Why the last refresh failed. */
+  private refreshError: AppError | null = null;
   /** Why the first load failed, for the empty page. It is tried again by itself (`retryLater`). */
   private loadError: AppError | null = null;
   private loadRetry: Promise<void> | null = null;
@@ -301,6 +303,7 @@ export class App {
       blockedOutlets: this.blockedOutlets,
       instance,
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
+      hasPool: () => this.hasSavedPool(),
       refresh: (onFetched) => this.fetchNews(onFetched),
       rescore: (items) => this.session!.statsUpdater.rescore(items),
       takeArrived: () => this.takeArrived(),
@@ -450,15 +453,16 @@ export class App {
   /**
    * Fetch news because the page asks for it (an edition is due, "Check for
    * news"): the first load if there is no pool yet, else a refresh through the
-   * shared lock. False if it failed. `onFetched`: the new stories are in the pool,
+   * shared lock. Null, or why it failed. `onFetched`: the new stories are in the pool,
    * though the refresh still has other things to do.
    */
-  private async fetchNews(onFetched: (() => void) | null = null): Promise<boolean> {
+  private async fetchNews(onFetched: (() => void) | null = null): Promise<AppError | null> {
+    const failed = (error: AppError | null): AppError => error ?? new AppError("no news fetched", "unknown");
     await this.loadPool();
     if (!this.poolReady) {
-      const loaded = await this.coldLoad();
-      if (loaded) void this.startScheduler(); // it may have been given up on when the first try failed
-      return loaded;
+      if (!(await this.coldLoad())) return failed(this.loadError);
+      void this.startScheduler(); // it may have been given up on when the first try failed
+      return null;
     }
     this.onFetched = onFetched;
     // The task goes along: when a page opens, the loop hasn't been started yet. It must not
@@ -466,7 +470,7 @@ export class App {
     const outcome = await this.scheduler.refreshNow((signal) => this.refreshFeed(signal));
     if (outcome === "skipped" || outcome === "busy") await this.syncFromCache();
     this.onFetched = null;
-    return outcome !== "failed";
+    return outcome === "failed" ? failed(this.refreshError) : null;
   }
 
   /** Put what the running refresh has found so far into the pool. */
@@ -656,10 +660,13 @@ export class App {
     this.loadError = null;
     this.retryOnShow = false;
     if (this.retryTimer) clearTimeout(this.retryTimer);
+    let startPage: Promise<void> | null = null;
     try {
       // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
       await this.platform.locks.run(REFRESH_LOCK, async () => {
         if (await this.hasSavedPool()) return this.syncFromCache(); // another tab loaded it while we waited
+        // Beside the news and shown as soon as it is there: after an update there may be no weather either.
+        startPage = services.refresh().then(() => front.renderWeather());
         for await (const event of refresher.stream({ delta: false })) {
           if (event.type === "settled" && event.item) pool.appendItems([event.item]);
         }
@@ -685,7 +692,7 @@ export class App {
     this.poolReady = true;
     front.setError(null);
     this.olderExhausted = await refresher.olderExhausted();
-    void services.refresh().then(() => front.renderWeather());
+    if (!startPage) void front.renderWeather(); // the other tab has fetched it
     // The first few hours make a thin edition: give the rest of the span a moment.
     const { composeWaitMs } = getConfig().ui.edition;
     await Promise.race([this.completePool(), new Promise((r) => setTimeout(r, composeWaitMs))]);
@@ -782,7 +789,7 @@ export class App {
     if (!front || event.type === "started") return;
     void front.renderWeather(); // the weather comes with the refresh, even a failed one
     if (event.outcome === "failed") {
-      const error = toAppError(event.error);
+      const error = (this.refreshError = toAppError(event.error));
       if (this.isListGone(error)) {
         void this.settings.resetFeedSource().then(() => this.rebuildPool());
         return;

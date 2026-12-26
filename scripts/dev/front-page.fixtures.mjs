@@ -3,6 +3,7 @@
  * every kind of view, a fake Mastodon server, a page clock that can be set, and
  * the script that seeds a signed-in profile through the dev debug hook.
  */
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
 export const INSTANCE = "social.invalid";
@@ -15,7 +16,7 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 10, lastFetchAt: 1, edition: 5, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
+export const REV = { wallItems: 10, weather: 3, lastFetchAt: 1, edition: 5, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -187,11 +188,13 @@ export function weeksOfReading({ topic, tag, now, days = 60 }) {
  * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
  * for `news*.example` and `*.press.example` (`pressStatus`), a picture for every `pictures.example` address (404 for those
  * in `broken`). Hashtags: `followed` (names) is what the account follows, `tagPosts` what
- * a tag's timeline has; everybody but account 1 is a stranger. `set()` changes it while a
- * check runs; `delayMs` makes it slow.
+ * a tag's timeline has; everybody but account 1 is a stranger. `forecast`: what Open-Meteo
+ * answers. `unreachable`: so many more timeline requests get no answer at all, as from a
+ * computer without a network. `settings` changes the page's config.json. `set()` changes
+ * all this while a check runs; `delayMs` makes it slow.
  */
 export function server(opts = {}) {
-  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], ...opts };
+  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], forecast: null, unreachable: 0, settings: null, ...opts };
   const requests = [];
   const posts = [];
   /** Article pages opened on `*.press.example`. */
@@ -208,6 +211,12 @@ export function server(opts = {}) {
       const section = { 0: "Politik/Ausland", 1: "Wirtschaft", 2: "Sport" }[id % 3];
       const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), articleSection: section, keywords: "politics" };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
+    }
+    if (u.host === "api.open-meteo.com" && state.forecast) return { status: 200, body: state.forecast };
+    if (state.settings && u.pathname.endsWith("/config.json")) {
+      const config = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
+      state.settings(config);
+      return { status: 200, body: config };
     }
     const press = /^o\d\.(de|en|fr)\.press\.example$/.exec(u.host);
     if (press) {
@@ -239,6 +248,10 @@ export function server(opts = {}) {
     if (u.pathname.startsWith("/api/v1/timelines/tag/")) return { status: 200, body: state.tagPosts };
     if (u.pathname === "/api/v1/accounts/relationships") return { status: 200, body: u.searchParams.getAll("id[]").map((id) => ({ id, following: id === "1", requested: false })) };
     if (u.pathname === "/api/v1/timelines/home") {
+      if (state.unreachable > 0) {
+        state.unreachable--;
+        return { fail: "NameNotResolved" };
+      }
       const since = u.searchParams.get("since_id");
       const max = u.searchParams.get("max_id");
       const limit = Number(u.searchParams.get("limit") || 40);

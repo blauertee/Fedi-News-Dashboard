@@ -122,6 +122,8 @@ export interface Strings {
     viewingPast: string;
     /** `{from}` — kept although it is old, because nothing newer could be fetched */
     stale: string;
+    /** `{from}` — kept for the moment, while the news for the edition that is due are being fetched */
+    overdue: string;
     toCurrent: string;
   };
   /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. */
@@ -649,6 +651,10 @@ export interface Strings {
     };
     /** Read out in place of the drop. `{chance}` */
     rainChance: string;
+    /** `{chance}` — the same for the night after a day */
+    rainChanceNight: string;
+    /** `{chance}` — on screen, beside the drop: rain that comes only at night */
+    atNight: string;
     /** `{temperature}` — read out, on screen the two stand side by side. */
     high: string;
     /** `{temperature}` */

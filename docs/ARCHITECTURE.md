@@ -46,6 +46,7 @@ src/                        TypeScript only — compiled to native ES modules
     ProfileTransfer.ts      profile.json: export the portable PROFILE keys, strictly validate + apply a file
     version.ts              APP_VERSION (= package.json; written into profile files)
     DismissedStore.ts       Dismissed story URLs (CACHE, bounded): stay away in every tab
+    patiently.ts            Ask again while there is no connection at all, for a page that waits (pure)
     FeedRefresher.ts        DOM-free: runs the pipeline on the recent window / a since_id delta / pages further back
     StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores known stories
     WallCacheStore.ts       Persists the news pool, last-refresh time + delta and older cursors to CACHE
@@ -380,6 +381,9 @@ same items (`NewsPool` just carries them).
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
   are there to keep such stories out of the top block and from standing at the top of any
   view (`mayLead` in `ui/frontPageModel`; a live format may be in the top block).
+  `paywalled` goes by what the page declares. spiegel.de declares every one of its articles
+  not free, so that claim is ignored (`paywallClaimIgnoredHosts`) and only the mark its pages
+  carry for subscriber stories counts; without its page a Spiegel story passes for free.
 - **Outlet identity** — `outletDomain` (host without `www.`) and
   `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
   the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,
@@ -666,7 +670,7 @@ over leaves its room; every state of a card has its room reserved; and what chan
 the stories all the same scrolls the page along (`FrontPage.steadily`). Coming back after a
 break brings a new edition — but once there was any input, the page stays and the control
 offers it instead. `verify-front-page.mjs` compares the boxes of all stories before and
-after each of these.
+after each of these. One exception, below: the edition that couldn't be fetched in time.
 
 What the user has just said holds for the next edition: `EditionDesk` reads hidden
 outlets anew (another tab may have hidden one) and has the pool scored by today's
@@ -680,6 +684,23 @@ by a complete one the next time nobody is looking, unless somebody has begun to 
 (`isBegun`): then only after a break. For a **due** edition with an old
 pool the page waits for `onFetched` (the new stories are there; like counts and older
 pages go on behind it), or after `composeWaitMs` takes what has arrived.
+
+**Without a network in the morning.** A computer that wakes up shows the page before it
+has a connection, and `navigator.onLine` already says it has one: the first request gets no
+answer at all. While the page waits, such a request is repeated (`app/patiently`: every
+`composeRetryMs`, at most `composeRetries` times, within the same `composeWaitMs`); an
+*answer* — signed out, too many requests, an error of the server, a timeout — is not. If nothing
+came by then, the last edition goes back up, saying that it is still that one and that news
+are being fetched, and the scheduler goes on trying every `retryMs`. When it succeeds the
+edition that was due **comes by itself, once, provided there was no input** since the old one was
+put up (`FrontPageController.overdue`): nobody has begun to read. After any input the page
+stays, and the button offers the news as always. What the pool held before is no reason to make
+one, only a refresh that succeeded since.
+
+**After an update** that has discarded pool, edition and forecast (Rule 4: nothing old is
+read), the page waits for its first edition like at the very first start, whenever the last
+refresh was; the forecast is fetched beside the news and stands in the top line as soon as it is
+there, usually before them.
 
 **Composition** (`compose`). Expired, hidden, excluded and read stories never
 enter. Each story is claimed once, in this order:
@@ -822,15 +843,17 @@ weather, `ui/SettingsDialog` and
 - **Never a request at page open.** The page reads storage only. The network is
   used in two places: `services.refresh()` inside the refresh cycle
   (`runRefreshCycle({ startPage })`, so tab and Firefox background alike, once per
-  due time for all tabs), and explicit clicks in the settings or the setup. After a first load —
-  which used the network anyway — it runs once outside the cycle. It never
+  due time for all tabs), and explicit clicks in the settings or the setup. A first load, which is
+  no cycle, runs it beside the news. It never
   throws, runs even when the news failed, and does nothing while nothing is
   switched on. Other tabs re-read storage on `refreshed` or `startPage` messages.
 - **Weather.** Off until a town is confirmed. The place search is one request per
   click; stored and sent afterwards are the name (stored only) and coordinates
   rounded to `startPage.weather.gridDegrees`. A report holds 72 hours and eight
   days, so `glanceOf` shows the *current* hour and day from an older report
-  without asking again. **Open-Meteo** was chosen over Bright Sky (DWD): place
+  without asking again. An answer that fails is not asked for again for
+  `negativeCacheTtlMs` — unless there was no connection at all, which says nothing about the
+  service. **Open-Meteo** was chosen over Bright Sky (DWD): place
   search, daily values and probabilities from one operator in ~6 KB, not only for
   Germany; its price is *non-commercial use only* and the attribution link
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind
@@ -849,6 +872,13 @@ weather, `ui/SettingsDialog` and
   - *Parts of the day* roll: always the coming 24 hours, "tomorrow morning" included,
     never what is over. The place's own clock counts (`localTime`): the service keeps one offset
     for the whole answer, so around a clock change its days begin an hour off.
+  - *The glance never goes.* It is the only way into the view, so without room beside the date
+    it gets shorter (`Masthead.fitWeather`): town, now and tomorrow; town and now; symbol and
+    temperature; the symbol. At least 44 px, and always called by its full name.
+  - *Rain at night.* A day in the list has the symbol and the chance of its daytime. The night
+    after it is told beside them only where the day alone would mislead: "nachts 70 %" when it
+    is dry by day, both numbers when rain is likely at night and more so than by day. The night
+    belongs to the day before it, as in the parts of the day.
   - *Chance and symbol agree.* The chance comes from many model runs, the weather code from
     one, and the service sums a day up by its worst hour; side by side that gives "sunny,
     90 %". `summedUp` makes both from the same hours of daytime and lets a likely chance show

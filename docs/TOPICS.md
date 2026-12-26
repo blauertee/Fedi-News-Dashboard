@@ -414,7 +414,7 @@ story"), not the post's: all of derstandard.at's claim to be English.
 weight. There is no mark and no second class, because only what is good enough to hide a story
 gets in — at 96 % it is more reliable than the tags it stands in for. Keeping the teaser's
 other mentions (85 %) would have needed one: a field on every story, a rule that they never
-hide, a bumped revision of the pool. Five points of coverage aren't worth that.
+hide, a third state in the scorer. Five points of coverage aren't worth that.
 
 **In the counts** it is one of the story's topics (`df`, pairs, `n`), so it shows in the
 Interests list and an interest in it can work (`MIN_TAG_DF`). But nobody *tagged* with it: it
@@ -435,8 +435,8 @@ Counts from before the choice stay, and fade.
 **Stability.** A function of the words, the dictionary and the user's own corrections
 (`separate`, §4): the same on every device and run, whatever else is in the pool.
 
-**Stored data** keeps its shape. Stories already in the pool stay as they were tagged and are
-gone after a day and a half.
+**Stored data** keeps its shape, but the pool got a new revision with it: a story tagged by the
+old rules would pass for one that is about nothing. The counts stay as they are.
 
 ### 10.5 Cost
 

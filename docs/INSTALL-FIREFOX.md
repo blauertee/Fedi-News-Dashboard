@@ -92,9 +92,10 @@ What it does, step by step (it prints each step):
    `package.json`'s version isn't higher. To bump it:
 
    ```bash
-   npm version patch --no-git-tag-version   # 0.9.0 → 0.9.1
-   # and the same number in src/app/version.ts (npm test compares them)
-   git commit -am "chore(release): 0.9.1"
+   npm version patch --no-git-tag-version   # 0.9.1 → 0.9.2
+   # and the same number in src/app/version.ts (npm test compares them),
+   # and a word on what is new in docs/CHANGELOG.md
+   git commit -am "chore(release): 0.9.2"
    ```
 
 5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
@@ -114,7 +115,7 @@ What it does, step by step (it prints each step):
    source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
    for Mozilla's signature and downloads it.
 10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
-    `fedi_news_dashboard-0.9.0.xpi`), the version is added to
+    `fedi_news_dashboard-0.9.1.xpi`), the version is added to
     `release/firefox-versions.json`, and the next steps are printed.
 
 Then **commit the version record** (the script prints the command). The next
@@ -272,19 +273,24 @@ brings the list back.
 
 1. **Sign in** (C.3) and **follow the news sources** the person actually reads
    (**Sources** / "Quellen").
-2. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
+2. **Languages of stories** ("Sprachen der Meldungen"). Suggested is the page's own; tick the
+   others the person reads, or *All languages*. It holds once you press *Next*, strictly:
+   what others share in another language isn't shown either. How many stories that leaves
+   out, and which, is under Settings → *News*.
+3. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
    event, theirs is the article shown, and what they report counts for more on the
    overview. **Regional sources** ("Regionale Quellen") fill *Your region* ("Aus der Region"). Both are
    chosen among the outlets in the news of the last day.
-3. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
+4. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the
    matches. Only a rounded position is stored and sent
-   ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)).
-4. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
+   ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)). A click on the
+   weather at the top shows the coming hours and days.
+5. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
    it together on that screen. Light or dark is under Settings → *Display*.
-5. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
+6. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
    messages that tell the person whom to ask when something stops working.
-6. **Extras** ("Zusätzliches"), three switches:
+7. **Extras** ("Zusätzliches"), three switches:
    - **Open articles in reader view** ("Artikel in der Leseansicht öffnen") is already on:
      articles open as large, plain text in Firefox's reader. Show the person **once** that
      closing the tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout**
@@ -299,14 +305,14 @@ brings the list back.
      ("Interessen"). Agree on it with them: it changes something on their account
      ([PRIVACY.md](PRIVACY.md#1-your-mastodon-server--the-one-you-sign-in-to)). What is
      followed, and why, is listed under Settings → *Topics*.
-7. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
+8. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
    top line and leaves text size, appearance and your name in the settings; the rest is
    behind *For the helper* ("Für Helfer"). It is a tidier page, not a lock.
-8. Open a new tab and check: the page and the weather are there straight away. Show the
+9. Open a new tab and check: the page and the weather are there straight away. Show the
    person **"Show n new stories"** ("… neue Meldungen anzeigen") — nothing on the page
    changes until it is pressed or the page is opened after a break — and **Save**
    ("Merken").
-9. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
+10. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
    the above (but not the sign-in), so a new computer is set up by loading it. On the
    new computer Firefox asks for the location permission again: Settings →
    *Reading and weather* → **Allow**.
@@ -316,7 +322,9 @@ brings the list back.
 Make a new signed release (Part B, with a higher version), copy the new `.xpi`
 over and install it **the same way as in C.1** (Install Add-on From File). It
 replaces the old version in place: **the sign-in, interests, hidden websites,
-settings and saved stories are all kept.** Firefox only asks again if a new
+settings and saved stories are all kept.** An update may fetch the news and the weather anew
+once, so the first page takes a little longer; what is new is in
+[CHANGELOG.md](CHANGELOG.md). Firefox only asks again if a new
 version needs new permissions that come with a warning. (The weather's location
 permission is optional and asked for only when a town is searched.) (The ones added so far
 don't: `declarativeNetRequestWithHostAccess` for playing videos on the page,

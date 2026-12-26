@@ -494,6 +494,123 @@ const scenarios = {
     }
   },
 
+  /**
+   * The computer wakes up, and the page is there before the network is, though the browser
+   * says it is online: the first requests get no answer at all.
+   */
+  async woken() {
+    const evening = pool(60, EVENING);
+    const MORNING = new Date(2026, 11, 26, 7, 0).getTime();
+    const posts = Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING));
+    const nextDay = (s) => s.ev(`localStorage.setItem("clock", ${MORNING}); window.__fedi.storage.set("CACHE", "lastSeenAt", ${EVENING}, 1).then(() => window.__fedi.storage.set("CACHE", "lastFetchAt", ${EVENING}, 1))`);
+    /** Every first headline the page ever shows, in their order. */
+    const watch = "(() => { const seen = (window.__seen = []); const look = () => { const t = document.querySelector('.view .story .title')?.textContent; if (t && t !== seen.at(-1)) seen.push(t); requestAnimationFrame(look); }; look(); })()";
+    const opened = async (name, opts = {}) => {
+      const fake = server({ timeline: posts, ...opts });
+      const s = await session(name, { seed: seedScript({ items: evening, lastFetchAt: EVENING }), route: fake.route, before: watch });
+      const yesterday = await s.ev(Q.order);
+      await nextDay(s);
+      return { fake, s, yesterday };
+    };
+    {
+      const { fake, s, yesterday } = await opened("woken");
+      try {
+        fake.set({ unreachable: 1 });
+        await reload(s.send);
+        const today = await s.until(Q.order, (o) => o.length > 0, 20_000);
+        check("woken up before the network: the morning edition comes by itself, a moment later", today.some((t) => t.startsWith("Fresh story")) && (await s.ev(Q.line)).startsWith("Morgenausgabe"), today);
+        const seen = await s.ev("window.__seen");
+        check("…and yesterday's was never on the page", seen.length === 1 && seen[0] !== yesterday[0], seen);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    // Longer than the page waits. The scheduler's two minutes pass in three seconds here.
+    const sooner = { settings: (c) => void (c.refresh.scheduler.retryMs = 3000) };
+    for (const touched of [false, true]) {
+      const { fake, s, yesterday } = await opened(touched ? "woken-used" : "woken-late", sooner);
+      const id = "window.__fedi.page()?.id ?? null";
+      try {
+        fake.set({ unreachable: Infinity });
+        await leaving(s.send);
+        await s.send("Page.reload");
+        await s.until("!window.__leaving && document.querySelector('.wait__title') !== null", Boolean, 20_000);
+        const t0 = Date.now();
+        const kept = await s.until(Q.order, (o) => o.length > 0, 25_000);
+        const waited = Date.now() - t0;
+        const before = await s.ev(id);
+        if (!touched) {
+          check("no network for longer: yesterday's edition, after as long as a slow answer gets", JSON.stringify(kept) === JSON.stringify(yesterday) && waited > 6000 && waited < 14_000, waited);
+          const said = await s.until(Q.notice, Boolean);
+          check("…saying that it is, and that news are being fetched", said === "Das ist noch die Ausgabe von gestern Abend. Neue Meldungen werden gerade geholt.", said);
+          check("…without a word for the helper", (await s.ev("document.querySelector('.notice .notice__helper')")) === null);
+          await s.shot("late");
+        } else await s.ev("window.dispatchEvent(new WheelEvent('wheel')); 0");
+        await s.ev(`__later(${2 * MINUTE})`);
+        fake.set({ unreachable: 0 });
+        if (!touched) {
+          const now = await s.until(id, (v) => v !== null && v !== before, 20_000);
+          check("two minutes later, nobody has touched the page: the morning edition comes by itself", now !== before && (await s.ev(Q.order)).some((t) => t.startsWith("Fresh story")) && (await s.ev(Q.line)).startsWith("Morgenausgabe"), await s.ev(Q.line));
+          const note = await s.until(Q.notice, (t) => /Neue Ausgabe/.test(t ?? ""));
+          check("…and says so", /^Neue Ausgabe von 7:0\d Uhr · \d+ neue Meldungen$/.test(note), note);
+          await sleep(3000);
+          const seen = await s.ev("window.__seen");
+          check("…once: nothing else was on the page in between or after", seen.length === 2 && seen[0] === yesterday[0], seen);
+          check("…Back doesn't lead out of it", (await s.ev(id)) === now);
+          await s.shot("made-up");
+        } else {
+          const offer = await s.until(Q.update, (u) => u.state === "new", 20_000);
+          await sleep(1500);
+          check("…somebody has: the page stays, and the button offers the news", offer.state === "new" && (await s.ev(id)) === before && JSON.stringify(await s.ev("window.__seen")) === JSON.stringify([yesterday[0]]), [offer, await s.ev("window.__seen")]);
+          check("…nobody says any more that news are being fetched", (await s.ev("getComputedStyle(document.querySelector('.notices')).visibility")) === "hidden" || (await s.ev(Q.notice)) === null);
+          await s.click(".update .btn");
+          check("…and brings them", (await s.until(Q.order, (o) => o.some((t) => t.startsWith("Fresh story")))).some((t) => t.startsWith("Fresh story")));
+        }
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      // The tab stayed open all night.
+      const fake = server({ timeline: posts });
+      const s = await session("woken-tab", { seed: ready(), route: fake.route, before: watch });
+      const show = (on) => s.ev(`(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => ${!on} }); document.dispatchEvent(new Event("visibilitychange")); return 0; })()`);
+      try {
+        fake.set({ timeline: [] });
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        await show(false);
+        await sleep(300);
+        fake.set({ timeline: posts, unreachable: 2 });
+        await s.ev(`__later(${MORNING - EVENING})`);
+        await s.ev("window.__seen.length = 0");
+        await show(true);
+        const today = await s.until(Q.order, (o) => o.some((t) => t.startsWith("Fresh story")), 25_000);
+        const seen = await s.ev("window.__seen");
+        check("the same in a tab left open overnight", today.some((t) => t.startsWith("Fresh story")) && seen.at(-1) === today[0] && seen.length <= 2, seen);
+        check("…no button to press for it", (await s.ev(Q.update)).state !== "new", await s.ev(Q.update));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** The first start after an update has discarded the pool, the edition and the forecast. */
+  async updated() {
+    const day = Array.from({ length: 60 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING));
+    const forecast = JSON.parse(readFileSync(new URL("../fixtures/startpage/open-meteo.week.json", import.meta.url), "utf8"));
+    const NOON = new Date(2026, 11, 26, 12, 5).getTime();
+    const fake = server({ timeline: day, forecast, delayMs: 1200 });
+    const place = { name: "Köln", region: "Nordrhein-Westfalen, Deutschland", lat: 50.9, lon: 7 };
+    const watch = "(() => { const seen = (window.__seen = []); const look = () => { const w = document.querySelector('.beside__weather:not([hidden])') ? 'weather' : null, e = document.querySelector('.empty') ? 'empty' : document.querySelector('.wait') ? 'waiting' : document.querySelector('.story') ? 'news' : null; for (const x of [w, e]) if (x && !seen.includes(x)) seen.push(x); requestAnimationFrame(look); }; look(); })()";
+    // What a version before leaves: its own revisions, and a refresh a moment ago.
+    const seed = seedScript({ lastFetchAt: NOON - 5 * MINUTE, profile: { weatherPlace: [place, 1] }, cache: { wallItems: [pool(20, NOON), REV.wallItems - 2], edition: [{}, REV.edition - 1], weather: [{ subject: "50.9,7", value: { hours: [], days: [] }, fetchedAt: NOON - HOUR, triedAt: NOON - HOUR, failed: false }, 1] } });
+    const s = await session("updated", { now: NOON, seed, route: fake.route, before: watch });
+    try {
+      await s.until(Q.order, (o) => o.length > 0, 30_000);
+      const seen = await s.ev("window.__seen");
+      check("after an update: the page says that it is putting an edition together, not that there are no news", seen.includes("waiting") && !seen.includes("empty") && seen.includes("news"), seen);
+      check("…and the weather is there before the news", seen.indexOf("weather") >= 0 && seen.indexOf("weather") < seen.indexOf("news"), seen);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
   /** (8) Signed out by the server. */
   async signedOut() {
     for (const [helper, want] of [["Anna", "Bitte sagen Sie Anna Bescheid."], ["", "Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat."]]) {
@@ -1047,6 +1164,7 @@ const scenarios = {
       for (const [where, y] of [["at the top", 0], ["further down", 700]]) {
         const s = await session("arrivals", { width, height, seed: ready() });
         try {
+          if (y === 0) check(`[${width}] a page that opens stands at its very top`, (await s.ev(Q.scroll)) === 0, await s.ev(Q.scroll));
           await s.until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)", Boolean);
           await s.until(Q.state, (v) => v === DE.update.upToDate);
           await s.ev(`scrollTo(0, ${y})`);

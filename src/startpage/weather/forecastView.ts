@@ -1,7 +1,7 @@
 import { getConfig } from "../../config/Config.js";
 import { localTime, noonOf } from "./localTime.js";
 import { outlookOf, type Outlook } from "./outlook.js";
-import { dateOf, highest, hourAt, summedUp, type WeatherCondition, type WeatherHour, type WeatherPlace, type WeatherReport } from "./weather.js";
+import { dateOf, highest, hourAt, isLikely, shownChance, summedUp, type WeatherCondition, type WeatherDay, type WeatherHour, type WeatherPlace, type WeatherReport } from "./weather.js";
 
 /**
  * What the weather view shows (`ui/WeatherDialog.ts`), worked out from a cached
@@ -37,8 +37,11 @@ export interface DayView {
   name: "today" | "tomorrow" | null;
   min: number;
   max: number;
+  /** By day, as is the chance of rain… */
   condition: WeatherCondition;
   precipitation: number | null;
+  /** …and that of the night after it, if it has to be said as well (`nightRain`). */
+  night: number | null;
 }
 
 export interface ForecastView {
@@ -86,6 +89,7 @@ export function forecastView(place: WeatherPlace, report: WeatherReport, fetched
       max: d.max,
       condition: d.condition,
       precipitation: d.precipitation,
+      night: nightRain(d),
     };
   });
   const own = localTime(now, null);
@@ -105,6 +109,17 @@ export function forecastView(place: WeatherPlace, report: WeatherReport, fetched
     isPartial: hour === null || parts.length < PARTS_OF_DAY.length || days.length < view.days,
     timeZone: own.date === local.date && own.hour === local.hour ? null : timeZone,
   };
+}
+
+/**
+ * The chance of rain in the night after a day, where the day's alone would mislead: there
+ * is none by day, or it is likely at night and more so than by day. Else one number does.
+ */
+function nightRain({ precipitation, night }: WeatherDay): number | null {
+  const byDay = shownChance(precipitation);
+  const atNight = shownChance(night);
+  if (atNight === null) return null;
+  return byDay === null || (isLikely(night) && atNight > byDay) ? night : null;
 }
 
 /** The coming hours, a part of the day at a time. */

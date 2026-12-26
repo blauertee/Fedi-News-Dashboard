@@ -3,6 +3,7 @@ import type { DataConsent } from "../../platform/ext/DataConsent.js";
 import type { StartPagePrefs } from "../StartPagePrefs.js";
 import type { WeatherProvider } from "./WeatherProvider.js";
 import { DueCache } from "../DueCache.js";
+import { toAppError } from "../../platform/net/NetErrors.js";
 import { forecastView, type ForecastView } from "./forecastView.js";
 import { coarsePlace, glanceOf, type WeatherGlance, type WeatherPlace, type WeatherReport } from "./weather.js";
 import { getConfig } from "../../config/Config.js";
@@ -12,7 +13,7 @@ const log = createLogger("weather");
 
 const CACHE_KEY = "weather";
 /** Bump when `WeatherReport` or the cache entry changes shape. */
-const CACHE_REV = 2;
+const CACHE_REV = 3;
 
 /** Off (no town), on, or on but not allowed to send the town's position (Firefox's consent). */
 export type WeatherState = "off" | "on" | "needsConsent";
@@ -109,16 +110,19 @@ export class WeatherService {
     const subject = subjectOf(place);
     if (signal?.aborted || !(await this.cache.isDue(subject, cacheTtlMs, negativeCacheTtlMs))) return false;
     let report: WeatherReport | null = null;
+    let reached = true;
     try {
       report = await this.deps.provider.forecast(place);
     } catch (err) {
+      // Without a connection — the computer has just woken up — nobody was asked: the next refresh may.
+      reached = toAppError(err).kind !== "network";
       log.info("no forecast this time", String(err));
     }
     // Switched off or moved while we asked: this answer is nobody's.
     const still = await this.deps.prefs.weatherPlace();
     if (signal?.aborted || !still || subjectOf(still) !== subject) return false;
     if (report) await this.cache.store(subject, report);
-    else await this.cache.storeFailure(subject);
+    else if (reached) await this.cache.storeFailure(subject);
     return report !== null;
   }
 }

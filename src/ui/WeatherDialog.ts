@@ -110,7 +110,7 @@ function day(d: DayView): HTMLElement {
     e.append(shown, el("span", "vh", format(label, { temperature: said })));
     return e;
   };
-  li.append(el("span", "days__name", dayName(d)), ...depicted(d.condition, true), ...rain(d.precipitation), degrees("b", "days__high", d.max, s.high), degrees("span", "days__low", d.min, s.low));
+  li.append(el("span", "days__name", dayName(d)), ...depicted(d.condition, true), ...chances(d), degrees("b", "days__high", d.max, s.high), degrees("span", "days__low", d.min, s.low));
   return li;
 }
 
@@ -119,12 +119,23 @@ function depicted(...[condition, isDay]: Parameters<typeof weatherSymbol>): (Ele
   return [weatherSymbol(condition, isDay), el("span", "vh", conditionWord(condition, isDay))];
 }
 
-function rain(precipitation: number | null): HTMLElement[] {
+/** By day, and at night if that is another matter: one below the other. */
+function chances(d: DayView): HTMLElement[] {
+  const both = [...rain(d.precipitation), ...rain(d.night, true)];
+  if (both.length === 0) return [];
+  const box = el("span", "days__rain");
+  box.append(...both);
+  return [box];
+}
+
+function rain(precipitation: number | null, atNight = false): HTMLElement[] {
   const chance = shownChance(precipitation);
   if (chance === null) return [];
-  const said = format(getStrings().weather.rainChance, { chance: formatPercent(chance) });
+  const s = getStrings().weather;
+  const percent = { chance: formatPercent(chance) };
+  const said = format(atNight ? s.rainChanceNight : s.rainChance, percent);
   const e = el("span", "chance");
-  const shown = el("span", "", formatPercent(chance));
+  const shown = el("span", "", atNight ? format(s.atNight, percent) : percent.chance);
   shown.setAttribute("aria-hidden", "true");
   e.title = said;
   e.append(icon("drop"), shown, el("span", "vh", said));

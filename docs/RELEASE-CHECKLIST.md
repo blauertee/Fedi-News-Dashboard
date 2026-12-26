@@ -42,6 +42,9 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] There, *See them* → the stories left out, with their language. Look for German ones among
       them: each is a mistake worth noting, with its address. Choose *All languages* once →
       they are back in the next edition.
+- [ ] A story from an outlet that doesn't tag (for example derstandard.at or Deutschlandfunk) with
+      a well-known name in the headline → its menu, *More like this* → the message names that
+      topic, and *Interests* lists it.
 - [ ] Leave it for a day with normal use → no "signed out", no error; new editions in the
       morning and the evening.
 
@@ -64,6 +67,12 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **Left open overnight** with the page in a tab, the computer asleep → in the morning,
       on coming back to the tab: today's date and a new edition within a few seconds, or
       yesterday's with a line that says so; never an empty page.
+- [ ] **Woken up**: with the page open in a tab, put the computer to sleep in the evening, wake it
+      after five in the morning → "Ihre Morgenausgabe wird zusammengestellt …", then this
+      morning's edition by itself, without yesterday's in between. If the Wi-Fi takes longer than
+      about ten seconds: "Das ist noch die Ausgabe von gestern Abend. Neue Meldungen werden gerade
+      geholt."; hands off, and within a few minutes the new one takes its place, once. The same
+      with a click or a turn of the wheel meanwhile → the page stays, and the button offers the news.
 - [ ] **Started without a connection** (Wi-Fi off, then start Firefox) → the last edition at
       once, with "No internet connection"; Wi-Fi on → the line goes and news can be asked for,
       without a click.
@@ -76,7 +85,13 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **A video** of each kind there is (a broadcaster's file, YouTube, ARD Mediathek) → plays
       with sound in the page; *Close*, Esc and Back end it.
 - [ ] **Reader view** → an article opens as plain text; closing the tab leads back.
-- [ ] **Weather** → Firefox asks for the location once; the town's temperature at the top. Click it: now, the next parts of the day, seven days; "Schließen" leads back.
+- [ ] **Weather** → Firefox asks for the location once; the town's temperature at the top.
+      Click it → now, the next parts of the day, seven days; *Schließen*, Esc and Back lead
+      back to where one was. With the text size *Very large* it is still there, if only as a symbol.
+      Compare it with a forecast you trust, above all rain "nachts".
+- [ ] **An update** (from 0.9.1 on, once a second version is signed) → the page says that it is
+      putting the edition together, then shows it; the weather is back, interests, saved stories
+      and earlier editions are still there.
 - [ ] **Simple mode** → only *Saved* and *Settings* at the top; *For the helper* leads to
       everything else.
 - [ ] **A backup** (Settings → *Back up and sign out*) → a file in the downloads; loaded on
