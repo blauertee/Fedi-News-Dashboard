@@ -1,4 +1,4 @@
-import type { InterestRow } from "../topics/interestRows.js";
+import { isFoundBy, type InterestRow } from "../topics/interestRows.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
@@ -55,8 +55,8 @@ export class InterestsDialog {
   private draw(): void {
     const s = getStrings().interests;
     const { learnedMax, othersMax } = getConfig().ui.interests;
-    const query = this.search.value.trim().toLocaleLowerCase();
-    const found = this.rows.filter((r) => r.label.toLocaleLowerCase().includes(query));
+    const query = this.search.value.trim();
+    const found = this.rows.filter((r) => isFoundBy(r, query));
     const learned = found.filter((r) => r.learned).slice(0, learnedMax);
     const others = found.filter((r) => !r.chosen && !learned.includes(r));
     const section = (title: string, rows: InterestRow[]): HTMLElement[] => (rows.length > 0 ? [topicList(title, rows, this.opts)] : []);

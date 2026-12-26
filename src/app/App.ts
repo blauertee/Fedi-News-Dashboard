@@ -11,6 +11,7 @@ import { SetupView } from "../ui/SetupView.js";
 import { SetupStore } from "../startpage/SetupStore.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { interestRows } from "../topics/interestRows.js";
+import { TopicCatalog } from "../topics/TopicCatalog.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
 import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
@@ -294,7 +295,7 @@ export class App {
     });
     blocked.clear(); // from here on the list the user can change counts
     const interests = new InterestsDialog(this.root, {
-      load: async () => interestRows(await this.topicStore.getTree()),
+      load: async () => interestRows(await new TopicCatalog(this.platform.storage, this.topicStore).list()),
       onChoose: (id, level) => this.setInterest(id, getConfig().ui.interests.levels[level]!, true),
       onReset: (id) => this.setInterest(id, getConfig().ui.interests.neutral, false),
     });

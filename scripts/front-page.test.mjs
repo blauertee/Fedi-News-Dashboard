@@ -25,7 +25,7 @@ const { outletNameFrom, nameOfDomain, outletNames } = await import(`${B}/pipelin
 const { followUpMatcher } = await import(`${B}/pipeline/followUps.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
-const { interestRows, levelOf } = await import(`${B}/topics/interestRows.js`);
+const { interestRows, isFoundBy, levelOf } = await import(`${B}/topics/interestRows.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
@@ -212,11 +212,13 @@ function item(id, over = {}) {
 
 // ---- topics as the Interests dialog lists them --------------------------------------------------------
 {
-  const topic = (label, interest, df = 1, locked = false) => [label, { id: label, label, parents: [], children: [], df, interest, locked }];
-  const rows = interestRows(Object.fromEntries([topic("seen", 0, 9), topic("hated", -0.9), topic("liked", 0.3), topic("set", 0, 1, true), topic("often", 0, 20)]));
+  const topic = (label, interest, stories = 1, locked = false) => ({ id: label, label, kind: null, qid: null, root: false, parent: null, aliases: [], related: [], stories, share: 0, interest, locked });
+  const rows = interestRows([topic("seen", 0, 9), topic("hated", -0.9), topic("liked", 0.3), topic("set", 0, 1, true), topic("often", 0, 20)]);
   check("topics: the strongest first, then the most frequent", rows.map((r) => r.id).join() === "hated,liked,often,seen,set", rows.map((r) => r.id));
   check("topics: chosen, learned or just seen", rows.filter((r) => r.chosen).map((r) => r.id).join() === "set" && rows.filter((r) => r.learned).map((r) => r.id).join() === "hated,liked");
   check("topics: the nearest of the five levels", rows.find((r) => r.id === "hated").level === 0 && rows.find((r) => r.id === "liked").level === 3 && levelOf(0) === 2 && levelOf(1) === 4);
+  const [ai] = interestRows([{ ...topic("Künstliche Intelligenz", 0), aliases: ["AI", "KI"] }]);
+  check("topics: found by any name they go by", ["intell", " KÜNST", "ai", "Ki"].every((q) => isFoundBy(ai, q)) && !isFoundBy(ai, "klima") && isFoundBy(ai, ""));
 }
 
 // ---- less, more, nothing from here — and back ------------------------------------------------------
@@ -232,12 +234,12 @@ function item(id, over = {}) {
     onDismissed: (url, on) => posted.push([url.split("/").pop(), on]),
   });
   await steering.load();
-  const s = story("s", { topics: ["politics", "brandNew", "pinned"] });
+  const s = story("s", { topics: ["politics", "brandnew", "pinned"] });
   const pool = item("x", {});
   const before = JSON.stringify(await topics.getTree());
 
   let undo = await steering.less(s);
-  check("less: the topics count for less, the story is out of the next edition", (await topics.getInterest("politics")) < 0.12 && (await topics.getInterest("brandNew")) < 0 && steering.excludes({ canonicalUrl: s.url, outletDomain: "news.example" }));
+  check("less: the topics count for less, the story is out of the next edition", (await topics.getInterest("politics")) < 0.12 && (await topics.getInterest("brandnew")) < 0 && steering.excludes({ canonicalUrl: s.url, outletDomain: "news.example" }));
   check("less: remembered for other tabs and later", (await new DismissedStore(storage).load()).includes(s.url) && same(posted, [["s", true]]));
   await undo();
   check("less, undone: every affinity exactly as before, new topics gone again", JSON.stringify(await topics.getTree()) === before, await topics.getTree());
@@ -249,7 +251,7 @@ function item(id, over = {}) {
   const other = new TopicStore(opened);
   await other.setInterest("politics", 0.123456789);
   await new InterestLearner(other, new CooccurrenceStore(opened)).reinforce(s.topics);
-  check("more: counts for more than an open", wanted > (await other.getInterest("politics")) && (await topics.getInterest("brandNew")) > 0 && (await topics.getInterest("pinned")) === -0.4);
+  check("more: counts for more than an open", wanted > (await other.getInterest("politics")) && (await topics.getInterest("brandnew")) > 0 && (await topics.getInterest("pinned")) === -0.4);
   await undo();
   check("more, undone: exactly as before", JSON.stringify(await topics.getTree()) === before);
 
