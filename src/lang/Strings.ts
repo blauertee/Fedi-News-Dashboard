@@ -245,6 +245,10 @@ export interface Strings {
     firstSaved: string;
     removed: string;
     undone: string;
+    /** Something couldn't be stored, so it was taken back. */
+    notKept: string;
+    /** Where the setup goes on. */
+    setupLater: string;
   };
   /** ui/WhyDialog.ts — "Why am I seeing this?" */
   why: {

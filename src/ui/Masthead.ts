@@ -64,6 +64,8 @@ export class Masthead {
   /** The edition on screen, and the current one if that is another. */
   private shown: ShownEdition | null = null;
   private current: ShownEdition | null = null;
+  /** The day the date was written on. */
+  private day = "";
 
   constructor(private readonly actions: MastheadActions) {
     const s = getStrings();
@@ -107,7 +109,7 @@ export class Masthead {
     this.tabs.setAttribute("aria-label", s.view.tabsLabel);
     this.tabs.addEventListener("keydown", (e) => {
       const all = [...this.tabOf.values()];
-      const to = arrowTarget(e.key, all, document.activeElement as HTMLButtonElement);
+      const to = arrowTarget(e.key, all, document.activeElement as HTMLButtonElement, true);
       if (!to) return;
       e.preventDefault();
       to.click();
@@ -153,15 +155,26 @@ export class Masthead {
   setEdition(shown: ShownEdition | null, current: ShownEdition | null, now = Date.now()): void {
     this.shown = shown;
     this.current = current;
+    this.when.disabled = shown === null;
+    this.sayWhen(now);
+    this.closeEditions(false);
+  }
+
+  /** Say today's date, and the edition as seen from today, if the day has changed since. */
+  keepDate(now = Date.now()): void {
+    if (this.day !== new Date(now).toDateString()) this.sayWhen(now);
+  }
+
+  private sayWhen(now: number): void {
+    const { shown } = this;
+    this.day = new Date(now).toDateString();
     const s = getStrings().top;
     const date = formatDay(now);
     this.date.textContent = date;
     this.line.textContent = shown ? editionLine(shown, now) : "";
-    this.when.disabled = shown === null;
     if (shown) {
       this.when.setAttribute("aria-label", format(s.editionButton, { date, edition: editionName(shown, now), time: formatTime(shown.composedAt) }));
     } else this.when.setAttribute("aria-label", date);
-    this.closeEditions(false);
   }
 
   /** The name of an edition being prepared, in place of the line. */
@@ -207,14 +220,18 @@ export class Masthead {
   }
 
   select(id: ViewId): void {
+    const row = this.tabs;
+    const hadFocus = row.contains(document.activeElement);
     for (const [view, tab] of this.tabOf) {
       const on = view === id;
       tab.setAttribute("aria-selected", String(on));
       tab.tabIndex = on ? 0 : -1;
-      const row = this.tabs;
-      this.fitTabs();
-      if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.clientWidth / 2 + tab.offsetWidth / 2;
     }
+    this.fitTabs();
+    const tab = this.tabOf.get(id);
+    if (!tab) return;
+    if (hadFocus) tab.focus({ preventScroll: true }); // Back turned the page: the row's one stop goes along
+    if (row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.clientWidth / 2 + tab.offsetWidth / 2;
   }
 
   /** More tabs than room: their row runs out at the edge, and the current one is in view. */
@@ -236,16 +253,23 @@ export class Masthead {
   // ---- anything new? ---------------------------------------------------------------
 
   setUpdate(state: UpdateState): void {
+    this.drawUpdate(state);
+    this.fitTabs(); // the control takes its room from theirs
+  }
+
+  private drawUpdate(state: UpdateState): void {
     const s = getStrings().update;
     const hadFocus = this.update.contains(document.activeElement);
     this.bar.classList.toggle("bar--new", state.kind === "new");
     this.top.classList.toggle("top--new", state.kind === "new");
     this.update.className = `update${state.kind === "new" ? "" : " update--quiet"}`;
     this.update.dataset["state"] = state.kind;
-    this.topCheck.hidden = state.kind === "silent" || state.kind === "new";
+    // Beside a bar its room is kept: without, the line above the stories could become lower.
+    const isOver = state.kind === "silent" || state.kind === "new";
+    this.topCheck.hidden = isOver && this.bar.hidden;
+    this.topCheck.classList.toggle("is-over", isOver);
     this.topCheck.disabled = state.kind === "checking";
     this.topCheck.textContent = state.kind === "checking" ? s.checking : s.check;
-    this.fitTabs();
     const nothing = format(s.noneNew, { time: formatTime(this.shown?.composedAt ?? Date.now()) });
     // While it is being looked into, what was said last still holds.
     const said = state.kind === "current" || state.kind === "none" ? s.upToDate : state.kind === "checking" ? this.state.textContent : "";
@@ -264,7 +288,9 @@ export class Masthead {
     }
     if (state.kind === "none") {
       const p = el("p", "update__none", nothing);
+      p.tabIndex = -1;
       this.update.replaceChildren(p);
+      if (hadFocus) p.focus({ preventScroll: true }); // the button is gone for a moment: this is its answer
       return;
     }
     const checking = state.kind === "checking";

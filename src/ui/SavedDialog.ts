@@ -46,7 +46,7 @@ export class SavedDialog {
     this.tabs = { saved: tab("saved", s.tabSaved), read: tab("read", s.tabRead) };
     row.append(this.tabs.saved, this.tabs.read);
     row.addEventListener("keydown", (e) => {
-      const to = arrowTarget(e.key, [this.tabs.saved, this.tabs.read], document.activeElement as HTMLButtonElement);
+      const to = arrowTarget(e.key, [this.tabs.saved, this.tabs.read], document.activeElement as HTMLButtonElement, true);
       if (!to) return;
       e.preventDefault();
       to.click();

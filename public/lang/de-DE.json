@@ -185,14 +185,16 @@
     "blocked": "Ab der nächsten Ausgabe sehen Sie nichts mehr von {outlet}.",
     "firstSaved": "Gemerkt. Sie finden die Meldung oben unter „Gemerkt“.",
     "removed": "Aus „Gemerkt“ entfernt.",
-    "undone": "Rückgängig gemacht."
+    "undone": "Rückgängig gemacht.",
+    "notKept": "Das konnte auf diesem Gerät nicht gespeichert werden.",
+    "setupLater": "Weiter geht es unter „Einstellungen“ bei „Einfacher Modus“."
   },
   "why": {
     "title": "Warum sehe ich das?",
     "postedBy": "Ein Beitrag von {account} auf Mastodon hat diese Meldung gebracht.",
     "alsoAt": "Auch {outlets} berichten darüber.",
     "alsoAtOne": "Auch {outlet} berichtet darüber.",
-    "interest": "Es passt zu dem, was Sie oft lesen.",
+    "interest": "Die Meldung passt zu Ihren Interessen.",
     "follows": "Sie haben „{title}“ gelesen. Hier geht es weiter.",
     "overview": "Im Überblick steht das Wichtigste. Ihre Interessen spielen dort keine Rolle.",
     "showPost": "Mastodon-Beitrag zeigen"
@@ -273,7 +275,7 @@
       "other": "{count} Stunden"
     },
     "refresh": "Nach Neuem schauen",
-    "refreshHint": "Nur solange die Seite offen ist. Häufiger braucht mehr Daten.",
+    "refreshHint": "Nur solange die Seite offen ist. Je öfter, desto mehr Daten werden übertragen.",
     "refreshMinutes": {
       "one": "Jede Minute",
       "other": "Alle {count} Minuten"
@@ -336,10 +338,10 @@
       "extras": "Zusätzliches",
       "simpleMode": "Fertig"
     },
-    "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig wird jede Ausgabe gut gefüllt.",
+    "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
     "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
-    "textSizeText": "Am besten wählt sie aus, wer die Seite später liest. Sie ändert sich sofort.",
+    "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",
     "helperText": "Wer hilft, wenn etwas nicht mehr geht? Der Name steht dann auf der Seite. Ein Vorname genügt.",
     "helperLabel": "Vorname",
     "extrasText": "Was Sie sonst noch an- oder ausschalten können.",
@@ -408,7 +410,7 @@
   "logout": {
     "title": "Abmelden?",
     "body": "Um Ihre Nachrichten wieder zu sehen, müssen Sie sich erneut bei {instance} anmelden.",
-    "question": "Was soll mit Ihren Interessen, ausgeblendeten Webseiten und Einstellungen geschehen?",
+    "question": "Was soll mit Ihren gemerkten Meldungen, Interessen, ausgeblendeten Webseiten und Einstellungen geschehen?",
     "keep": "Auf diesem Gerät behalten",
     "keepHint": "Richtig, wenn Sie sich später wieder anmelden.",
     "delete": "Löschen",
@@ -553,7 +555,7 @@
   },
   "startPage": {
     "saved": "Gespeichert.",
-    "savedLater": "Gespeichert. Es erscheint, sobald der Dienst antwortet.",
+    "savedLater": "Gespeichert. Das Wetter erscheint, sobald der Dienst antwortet.",
     "weather": {
       "title": "Wetter",
       "hint": "Aus, bis Sie einen Ort auswählen. Der Ortsname wird dann einmal bei Open-Meteo.com nachgeschlagen; danach wird nur die ungefähre Lage dorthin geschickt, um die Vorhersage zu holen.",
@@ -572,7 +574,7 @@
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",
-      "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommt man, indem man den Tab schließt. Seiten ohne lesbaren Text öffnen sich ganz normal."
+      "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal."
     },
     "helper": {
       "label": "Wer hilft bei dieser Seite?",
@@ -611,7 +613,7 @@
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
     "picturesMissing": "Bei den Nachrichten fehlen gerade Bilder.",
-    "body": "Diese Seite darf die Webseiten der Medien nicht mehr lesen. Erlauben Sie es wieder, dann sind Titel, Bild und Zusammenfassung zurück.",
+    "body": "Diese Seite darf die Webseiten der Medien nicht mehr lesen. Wenn Sie es wieder erlauben, bekommen neue Meldungen auch wieder Bilder und Zusammenfassungen.",
     "grant": "Zugriff erlauben",
     "declined": "Der Zugriff wurde nicht erlaubt. Sie können es jederzeit erneut versuchen."
   }

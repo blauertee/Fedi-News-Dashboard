@@ -824,6 +824,8 @@ export interface AppConfig {
       queueMaxSeconds: number;
       /** "Nothing new" stays this long (ms). */
       noneNewMs: number;
+      /** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best (ui/frontPageModel.ts). */
+      leadCandidates: number;
     };
     /** ui/VideoPlayerDialog.ts */
     videoPlayer: {
@@ -858,6 +860,11 @@ export interface AppConfig {
        * video is announced this long, with a Stop button, before it plays (ms).
        */
       queueGapMs: number;
+    };
+    /** ui/overlays.ts */
+    overlays: {
+      /** A reload waits at most this long for the step back from a closed dialog's history entry (ms). */
+      stepBackMs: number;
     };
     /** ui/SetupView.ts — the checklist for whoever sets the page up. */
     setup: {
@@ -1645,6 +1652,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       restoreMs: 30 * 60 * 1000,
       queueMaxSeconds: 15 * 60,
       noneNewMs: 60_000,
+      leadCandidates: 3,
     },
     videoPlayer: {
       loadTimeoutMs: 20_000,
@@ -1658,6 +1666,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxAspect: 2.4,
       queueGapMs: 5000,
     },
+    overlays: { stepBackMs: 1000 },
     setup: { fewSources: 5 },
     interests: {
       neutral: 0,

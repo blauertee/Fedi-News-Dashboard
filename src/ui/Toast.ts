@@ -25,7 +25,8 @@ export class Toast {
       back?.();
     });
     this.element.append(this.text, this.undo);
-    this.element.addEventListener("pointerleave", () => this.element.hidden || this.wait());
+    // It stays while somebody is about to press Undo; from then on the time runs anew.
+    for (const type of ["pointerleave", "focusout"]) this.element.addEventListener(type, () => this.element.hidden || this.wait());
   }
 
   show(text: string, undo: (() => void) | null = null): void {
@@ -41,9 +42,7 @@ export class Toast {
   private wait(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      // Not away from under somebody about to press Undo.
-      if (this.element.contains(document.activeElement)) this.undo.addEventListener("blur", () => this.hide(), { once: true });
-      else if (!this.element.matches(":hover")) this.hide(); // else once the mouse has left
+      if (!this.element.contains(document.activeElement) && !this.element.matches(":hover")) this.hide();
     }, getConfig().ui.story.toastMs);
   }
 

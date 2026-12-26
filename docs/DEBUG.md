@@ -202,7 +202,11 @@ sizes, German and English: no sideways scrolling, every control at least 44 px),
 `first` (first load, failing load, no news, a deleted list), `tabs`, `settings`, `queue`, `signIn`,
 `setup` (from the first sign-in to simple mode, and again from the settings), `windows`
 (every dialog and every page of the settings: nothing cut off, every control at least
-44 px, at three widths in German and English). Each
+44 px, at three widths in German and English), `comeBack` (a tab left open overnight, used
+at once, offline and online again, a provisional edition), `arrivals` (news arrive at four
+widths, at the top and further down: no story moves on the screen), `trouble` (a first
+start offline, a server out of reach without a saved pool, a full disk, a damaged edition),
+`hands` (arrow keys, middle button, focus after Back, two tabs, the setup again). Each
 prints one line per check, saves screenshots and exits non-zero on a failure. It runs
 in German unless a scenario says otherwise: the longest labels.
 

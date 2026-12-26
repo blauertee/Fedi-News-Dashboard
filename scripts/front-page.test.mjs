@@ -190,7 +190,7 @@ function item(id, over = {}) {
   const back = asNewsItem({ ...s, video: VIDEO });
   check("page: a story as the player's item", back.canonicalUrl === s.url && back.video === VIDEO && back.outletName === "Paper");
   await L.loadStrings("en-US");
-  check("why: only what is known", same(reasons(s, false), ["You read “Before”. This is what happened next.", "A post by @outlet@home.example on Mastodon brought this story.", "Radio reports on it too.", "It matches what you often read."]), reasons(s, false));
+  check("why: only what is known", same(reasons(s, false), ["You read “Before”. This is what happened next.", "A post by @outlet@home.example on Mastodon brought this story.", "Radio reports on it too.", "The story matches your interests."]), reasons(s, false));
   check("why: on the overview interests play no part", reasons({ ...s, follows: undefined, members: [] }, true).at(-1) === "The overview holds what matters most. Your interests play no part there.");
 }
 
@@ -276,6 +276,18 @@ function item(id, over = {}) {
   await undo();
   check("undone later: only the step itself is taken back", (await topics.getInterest("politics")) > between && Math.abs((await topics.getInterest("politics")) - 0.323456789) < 1e-9, await topics.getInterest("politics"));
 
+  // The same story sent away in two tabs, each working from storage: one Undo takes back all of it.
+  const tab = () => new StorySteering({ learner: new InterestLearner(topics, new CooccurrenceStore(storage)), blockedOutlets: new BlockedOutletStore(storage), dismissedStories: new DismissedStore(storage), onDismissed() {} });
+  const asItWas = JSON.stringify(await topics.getTree());
+  const [here, there] = [tab(), tab()];
+  await here.less(s);
+  await (await there.less(s))();
+  check("sent away in two tabs, undone in one: exactly as before", JSON.stringify(await topics.getTree()) === asItWas, await topics.getInterest("politics"));
+  await here.block(s);
+  await there.less(s);
+  await here.restore(s.url);
+  check("…also a hidden outlet and a topic", JSON.stringify(await topics.getTree()) === asItWas && !(await new BlockedOutletStore(storage).isBlocked("news.example")));
+
   undo = await steering.block(s);
   check("nothing from here: the outlet is blocked, the topics keep their weight", (await new BlockedOutletStore(storage).isBlocked("news.example")) && steering.excludes({ canonicalUrl: pool.canonicalUrl, outletDomain: "news.example" }));
   await undo();
@@ -326,6 +338,16 @@ function item(id, over = {}) {
   now += HOUR;
   const [a, b] = await Promise.all([desk.compose(second), desk.compose(second)]);
   check("desk: two at once make one edition", a.edition.id === b.edition.id && (await editions.listPastEditions()).length === 2, (await editions.listPastEditions()).length);
+
+  // Another tab has hidden an outlet since: an edition made here goes by it all the same.
+  pool.reset();
+  await new BlockedOutletStore(storage).block("o7.example");
+  pool.appendItems([0, 1, 2, 3].map((i) => item(`far${i}`, { ageH: -1.2, section: "world", popularity: 0.9, outletDomain: i ? `f${i}.example` : "o7.example" })));
+  const far = storiesOf((await desk.compose(a)).page).map((s) => s.outletDomain);
+  check("desk: what another tab has hidden stays out", far.length === 3 && !far.includes("o7.example"), far);
+  // A full disk: the edition is shown, though it can't be kept.
+  const refusing = new EditionStore({ get: async () => null, set: async () => { throw new Error("full"); } });
+  check("editions: one that can't be stored is there all the same", (await refusing.next(null, async () => ({ edition: first.edition, pool: [], provisional: false })))?.edition.id === first.edition.id);
 
   // The first edition ever, made while the pool is still being filled.
   await editions.clear();

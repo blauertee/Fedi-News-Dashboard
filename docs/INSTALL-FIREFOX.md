@@ -231,11 +231,11 @@ the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 ### C.3 First sign-in
 
 On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`;
-their full handle, `@name@mastodon.social`, works too), click **Sign in**, log
-in on the server's page that pops up and approve the access (reading, plus
+their full handle, `@name@mastodon.social`, works too), click **Continue to sign-in**
+("Weiter zur Anmeldung"), log in on the server's page that pops up and approve the access (reading, plus
 following accounts and managing lists — for Discover). The window closes and
 a short **setup** ("Einrichten") comes up, step by step; *Continue later* ("Später
-weitermachen") leaves it for now. Meanwhile the first edition is put together. From
+weitermachen") leaves it for now; it goes on in Settings → *Simple mode*. Meanwhile the first edition is put together. From
 then on every new tab shows the page straight away as it was, and fetches new posts
 only when the refresh
 interval (10 minutes by default) has passed. While Firefox is open the add-on
@@ -245,7 +245,7 @@ Settings → "Keep up to date in the background" turns that off.
 
 If the account doesn't follow any news outlets yet, the first step of the setup leads to
 **Find news sources** ("Nachrichtenquellen finden"); once the setup is left with the page
-still empty, that opens by itself: pick the language,
+still empty, that opens by itself (not in simple mode): pick the language,
 click **Follow** ("Folgen") next to the outlets the user reads — or
 **Follow … sources at once** ("… Quellen auf einmal folgen") after narrowing by
 country or type; it lists the names first — and close the panel. Their latest
@@ -272,7 +272,7 @@ brings the list back.
    (**Sources** / "Quellen").
 2. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
    event, theirs is the article shown, and what they report counts for more on the
-   overview. **Regional sources** ("Regionale Quellen") fill *From your region*. Both are
+   overview. **Regional sources** ("Regionale Quellen") fill *Your region* ("Aus der Region"). Both are
    chosen among the outlets in the news of the last day.
 3. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the

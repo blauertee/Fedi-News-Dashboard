@@ -97,6 +97,8 @@ export class FrontPage {
   private passed = new Set<ViewId>();
   private finished = new Set<ViewId>();
   private view: ViewId = "overview";
+  /** What had the focus in a view when it was left, for Back. */
+  private readonly leftAt = new Map<ViewId, HTMLElement>();
   private isPast = false;
   /** When the page was last drawn or turned to another view (`performance.now()`). */
   private turnedAt = 0;
@@ -153,7 +155,6 @@ export class FrontPage {
     this.simple = simple;
     this.masthead.setSimple(simple);
     this.notices.setSimple(simple);
-    document.documentElement.dataset["mode"] = simple ? "simple" : "helper";
   }
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
@@ -178,8 +179,34 @@ export class FrontPage {
 
   setUpdate(state: UpdateState): void {
     this.update = this.isPast || !this.page ? { kind: "silent" } : state;
-    this.masthead.setUpdate(this.update);
+    this.steadily(() => {
+      this.masthead.setUpdate(this.update);
+      this.masthead.keepDate();
+    });
     this.syncEndButton();
+  }
+
+  /** A new day may have begun with the page open: the date at the top has to be right. */
+  keepDate(): void {
+    this.masthead.keepDate();
+  }
+
+  /** The page was hidden while it was drawn (behind the setup): make up for what needs its measures. */
+  reveal(): void {
+    this.hideAway();
+    this.masthead.select(this.view);
+  }
+
+  /**
+   * Change something above the stories — on a phone the update button takes a row of
+   * its own — while they stay where they are on the screen: the page scrolls along.
+   */
+  private steadily(change: () => void): void {
+    const top = (): number => this.main.getBoundingClientRect().top;
+    const before = top();
+    change();
+    const moved = top() - before;
+    if (this.built.size > 0 && moved !== 0) window.scrollBy(0, moved);
   }
 
   // ---- drawing an edition -----------------------------------------------------------
@@ -199,6 +226,7 @@ export class FrontPage {
     this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
     this.cards.clear();
     this.built.clear();
+    this.leftAt.clear();
     this.main.removeAttribute("aria-busy");
     this.main.replaceChildren();
     this.masthead.setViews(this.views);
@@ -248,6 +276,7 @@ export class FrontPage {
     this.views = [];
     this.cards.clear();
     this.built.clear();
+    this.leftAt.clear();
     this.main.removeAttribute("aria-busy");
     this.masthead.setEdition(null, null);
     this.masthead.setViews([]);
@@ -317,6 +346,8 @@ export class FrontPage {
     closeMenu();
     this.notices.settle();
     this.turnedAt = performance.now();
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLElement && this.built.get(this.view)?.contains(activeElement)) this.leftAt.set(this.view, activeElement);
     this.view = id;
     const v = this.views.find((x) => x.id === id);
     if (v && !this.built.has(id)) {
@@ -394,8 +425,8 @@ export class FrontPage {
     for (const story of stories) {
       const href = httpUrl(story.url);
       if (!href) continue;
-      const a = link(this.read.has(story.url) ? "is-read" : "", href, () => this.actions.onOpen(story, story.url));
-      a.textContent = story.title;
+      const a = link(this.read.has(story.url) ? "is-read" : "", href, () => this.actions.onOpen(story, story.url), () => this.actions.onSeen(story));
+      a.append(el("span", "", story.title), el("span", "vh lines__read", ` (${getStrings().story.read})`));
       a.dataset["same"] = story.url;
       const li = el("li", "");
       li.append(a);
@@ -472,8 +503,9 @@ export class FrontPage {
       return end;
     }
     const showNew = button("btn btn--l end__new", "", () => this.actions.onShowNew());
-    end.append(el("p", "", `${short}${s.edition.next}`), showNew);
+    end.append(el("p", "", `${short}${s.edition.next}`));
     if (v.id !== "overview") end.append(button("btn btn--l btn--soft end__back", s.view.backToOverview, () => this.next("overview")));
+    end.append(showNew); // last: it comes by itself, and must not push away what is about to be pressed
     this.syncEndButton(end);
     return end;
   }
@@ -498,7 +530,8 @@ export class FrontPage {
     const entry = (state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
     if (!this.page) return;
     if (!entry) {
-      // Not one of ours: the video player's — or an address like "#sport" was typed.
+      if (state !== null) return; // the video player's, by Forward
+      // An address like "#sport" was typed.
       const named = this.viewInAddress();
       if (named && named !== this.view) this.go(named);
       return;
@@ -509,7 +542,11 @@ export class FrontPage {
       return;
     }
     if (entry.view === this.view) return; // the player closed: nothing to do, the page stands where it stood
+    const { activeElement } = document;
+    const inView = !activeElement || activeElement === document.body || this.main.contains(activeElement);
     this.select(entry.view, entry.y);
+    // The keyboard was in the view that is gone now: on with what was pressed last in this one.
+    if (inView) (this.leftAt.get(entry.view) ?? this.built.get(entry.view))?.focus({ preventScroll: true });
     this.savePlace();
   }
 

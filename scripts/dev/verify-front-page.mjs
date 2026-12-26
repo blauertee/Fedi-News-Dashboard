@@ -845,6 +845,239 @@ const scenarios = {
     } finally { s.close(); }
   },
 
+  /** Left open and come back to: a new edition after a night, but never under somebody who is using the page. */
+  async comeBack() {
+    const MORNING = new Date(2026, 11, 26, 7, 0).getTime();
+    const show = (s, on) => s.ev(`(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => ${!on} }); document.dispatchEvent(new Event("visibilitychange")); return 0; })()`);
+    const pageId = "window.__fedi.page()?.id ?? null";
+    {
+      const fake = server({ timeline: [], delayMs: 700 });
+      const s = await session("come-back", { seed: ready(), route: fake.route });
+      try {
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        const id = await s.ev(pageId);
+        await show(s, false);
+        await sleep(300);
+        fake.set({ timeline: Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING)) });
+        await s.ev(`__later(${MORNING - EVENING})`);
+        await show(s, true);
+        const now = await s.until(pageId, (v) => v !== null && v !== id, 25_000);
+        check("a tab left open overnight: a new edition for whoever comes back", now !== null && now !== id && (await s.ev(Q.order)).some((t) => t.startsWith("Fresh story")), await s.ev(Q.order));
+        check("…and the page knows what day it is", (await s.ev("document.querySelector('.when__date').textContent")).includes("26.") && (await s.ev(Q.line)).startsWith("Morgenausgabe"), await s.ev("document.querySelector('.when').textContent"));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const s = await session("come-back-busy", { seed: ready() });
+      try {
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        const id = await s.ev(pageId);
+        await show(s, false);
+        await s.refreshed(fresh(8, 900, EVENING + 50 * MINUTE));
+        await sleep(300);
+        await s.ev(`__later(${50 * MINUTE}); window.__fedi.storage.set("CACHE", "lastFetchAt", Date.now(), 1)`);
+        await show(s, true);
+        await s.ev("window.dispatchEvent(new WheelEvent('wheel')); 0");
+        await s.until(Q.update, (u) => u.state === "new", 15_000);
+        await sleep(1500);
+        check("back after a break and reading already: the page stays, the news are offered", (await s.ev(pageId)) === id && (await s.ev(Q.update)).state === "new", [id, await s.ev(pageId), await s.ev(Q.update)]);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      // Yesterday's edition without a connection, over midnight, then online again.
+      const fake = server({ timeline: Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING)) });
+      const s = await session("back-online", { seed: ready(), route: fake.route, before: "try { Object.defineProperty(navigator, 'onLine', { get: () => !localStorage.offline }); } catch {}" });
+      try {
+        await s.ev(`localStorage.setItem("clock", ${MORNING}); localStorage.setItem("offline", "1"); window.__fedi.storage.set("CACHE", "lastSeenAt", ${EVENING}, 1).then(() => window.__fedi.storage.set("CACHE", "lastFetchAt", ${EVENING}, 1))`);
+        await reload(s.send);
+        await s.until(Q.notice, Boolean);
+        await sleep(1000); // the page has settled: from now on nothing may move
+        await s.ev("localStorage.removeItem('offline'); window.dispatchEvent(new Event('online')); 0");
+        await s.until(Q.update, (u) => u.state === "new", 20_000);
+        check("online again: the message is gone, its room is kept", (await s.ev("getComputedStyle(document.querySelector('.notice')).visibility")) === "hidden");
+        await s.click("#tab-germany");
+        check("…and no other says that nothing arrives, for it does", (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      // The first edition, made of half a pool: complete by now, but somebody is in the middle of it.
+      const s = await session("provisional", { seed: ready() });
+      try {
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        const id = await s.ev(pageId);
+        await s.ev(`window.__fedi.storage.get('CACHE', 'edition', ${REV.edition}).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, provisional: true }, ${REV.edition}))`);
+        await s.ev("scrollTo(0, 300)");
+        await s.until("window.__fedi.storage.get('CACHE', 'frontPagePlace', 2).then((p) => p?.y ?? 0)", (y) => y === 300);
+        await reload(s.send);
+        await s.until(pageId, Boolean);
+        check("a first edition somebody is reading isn't replaced by the complete one", (await s.ev(pageId)) === id && (await s.until(Q.scroll, (y) => y === 300)) === 300, [id, await s.ev(pageId)]);
+        await s.ev(`localStorage.setItem("clock", Date.now() + ${40 * MINUTE}); window.__fedi.storage.set("CACHE", "lastFetchAt", Date.now() + ${40 * MINUTE}, 1)`);
+        await reload(s.send);
+        check("…but once they were away", (await s.until(pageId, (v) => v !== null && v !== id)) !== id);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
+  /** What arrives by itself, on every width: the stories on the screen stay where they are. */
+  async arrivals() {
+    const seen = "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.url, [r.x, r.y, r.width, r.height].map(Math.round).join()]; }))";
+    for (const [width, height] of [[390, 844], [911, 700], [1093, 520], [1366, 650]]) {
+      for (const [where, y] of [["at the top", 0], ["further down", 700]]) {
+        const s = await session("arrivals", { width, height, seed: ready() });
+        try {
+          await s.until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)", Boolean);
+          await s.until(Q.state, (v) => v === DE.update.upToDate);
+          await s.ev(`scrollTo(0, ${y})`);
+          await sleep(600);
+          const before = await s.ev(seen);
+          await s.refreshed(fresh(9));
+          await s.until(Q.update, (u) => u.state === "new");
+          await sleep(400);
+          const after = await s.ev(seen);
+          const moved = Object.keys(before).filter((u) => before[u] !== after[u]);
+          check(`[${width}] news arrive, ${where}: no story moves on the screen`, moved.length === 0, moved.slice(0, 1).map((u) => `${before[u]} -> ${after[u]}`));
+          if (y > 0) {
+            check(`[${width}] …more tabs than room run out at the edge`, (await s.ev("(() => { const t = document.querySelector('.tabs'); return t.classList.contains('is-cut') === t.scrollWidth > t.clientWidth + 1; })()")) === true);
+            await s.click("#tab-more");
+            const back = "Math.round([...document.querySelectorAll('.view:not([hidden]) .end .btn')].find((b) => b.textContent === " + JSON.stringify(DE.view.backToOverview) + ").getBoundingClientRect().top - document.querySelector('.view:not([hidden]) .end').getBoundingClientRect().top)";
+            const at = await s.ev(back);
+            await s.ev("document.querySelector('.end__new').hidden = true");
+            check(`[${width}] …nor the button at the end one is about to press`, (await s.ev(back)) === at, [at, await s.ev(back)]);
+          }
+          reportErrors(s);
+        } finally { s.close(); }
+      }
+    }
+  },
+
+  /** What goes wrong: a first start without a connection, a full disk, a word that can't be kept. */
+  async trouble() {
+    const day = Array.from({ length: 60 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING));
+    const FULL = "try { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (localStorage.full) throw new DOMException('full', 'QuotaExceededError'); return put.apply(this, a); }; } catch {}";
+    {
+      const fake = server({ apiStatus: 503 });
+      const s = await session("offline-start", { seed: seedScript({ profile: { simpleMode: [true, 1] } }), route: fake.route, before: "try { Object.defineProperty(navigator, 'onLine', { get: () => !localStorage.offline }); } catch {}" });
+      try {
+        await s.ev("localStorage.setItem('offline', '1')");
+        await reload(s.send);
+        await s.until("!!document.querySelector('.empty__title')", Boolean, 20_000);
+        fake.set({ apiStatus: 200, timeline: day });
+        await s.ev("localStorage.removeItem('offline'); window.dispatchEvent(new Event('online')); 0");
+        check("a first start offline: the news come by themselves once there is a connection", (await s.until(Q.order, (o) => o.length > 0, 30_000)).length > 0);
+        check("…and nobody in simple mode is sent to look for sources", (await s.ev(Q.dialog)) === null);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      // An update has discarded the saved pool, the edition is still there.
+      const fake = server({ apiStatus: 503 });
+      const s = await session("no-pool", { seed: ready(), route: fake.route });
+      try {
+        await s.ev(`window.__fedi.storage.delete("CACHE", "wallItems").then(() => window.__fedi.storage.set("CACHE", "lastFetchAt", ${EVENING} - ${4 * 60 * MINUTE}, 1))`);
+        await reload(s.send);
+        await s.until("!!document.querySelector('.view .story')", Boolean);
+        await s.until(Q.update, (u) => u.state === "idle");
+        await sleep(1500);
+        check("the server is out of reach: nobody claims to be up to date", (await s.ev(Q.state)) === "", await s.ev(Q.state));
+        await s.click(".update .btn");
+        const said = await s.until(Q.notice, Boolean);
+        check("…and asked for news, the page says that none come", (said ?? "").includes("keine neuen Nachrichten"), said);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    {
+      const s = await session("full-disk", { seed: ready(), before: FULL });
+      try {
+        const before = await s.ev(Q.order);
+        await s.refreshed(fresh(8));
+        await s.until(Q.update, (u) => u.state === "new");
+        await s.ev("localStorage.setItem('full', '1')");
+        await s.click(".item .save");
+        check("a story that can't be kept isn't marked as saved", (await s.until("document.querySelectorAll('.is-saved').length", (n) => n === 0)) === 0 && (await s.until("(() => { const t = document.querySelector('.toast'); return t.hidden ? null : t.textContent; })()", Boolean))?.includes(DE.toast.notKept), await s.ev("document.querySelector('.toast').textContent"));
+        await s.click(".update .btn");
+        check("the disk is full: a new edition is shown all the same", (await s.until(Q.order, (o) => o[0] !== before[0]))[0] !== before[0]);
+        const real = s.errors.filter((e) => /EXC/.test(e));
+        check("…without an exception", real.length === 0, real.slice(0, 2));
+      } finally { s.close(); }
+    }
+    {
+      const MORNING = new Date(2026, 11, 26, 7, 0).getTime();
+      const s = await session("full-morning", { seed: ready(), route: server({ timeline: Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING)) }).route, before: FULL });
+      try {
+        await s.ev(`localStorage.setItem("clock", ${MORNING}); window.__fedi.storage.set("CACHE", "lastSeenAt", ${EVENING}, 1).then(() => window.__fedi.storage.set("CACHE", "lastFetchAt", ${EVENING}, 1)).then(() => localStorage.setItem("full", "1"))`);
+        await reload(s.send);
+        check("…and nobody is left with an empty page in the morning", (await s.until(Q.order, (o) => o.length > 0, 25_000)).length > 0);
+      } finally { s.close(); }
+    }
+    {
+      // A stored edition nobody can draw.
+      const s = await session("damaged", { seed: ready() });
+      try {
+        await s.ev(`window.__fedi.storage.get('CACHE', 'edition', ${REV.edition}).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, page: { id: e.page.id } }, ${REV.edition}))`);
+        await reload(s.send);
+        check("a damaged edition is made anew instead of leaving the page blank", (await s.until(Q.order, (o) => o.length > 0)).length > 0);
+      } finally { s.close(); }
+    }
+  },
+
+  /** Hands: arrow keys that scroll, the middle button, where the keyboard is after Back, two tabs, the setup again. */
+  async hands() {
+    const s = await session("hands", { seed: ready() });
+    try {
+      await s.click("#tab-germany");
+      await s.ev("document.querySelector('#tab-germany').focus()");
+      await s.key("ArrowDown");
+      check("Down scrolls the page, it doesn't turn it", (await s.ev(Q.tab)) === "germany");
+      await s.ev("(() => { const a = document.querySelector('.view:not([hidden]) .item .title a'); a.focus(); window.__left = a; return 0; })()");
+      await s.ev(`[...document.querySelectorAll(".view:not([hidden]) .end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).focus(); 0`);
+      await s.key("Enter");
+      await s.until(Q.tab, (t) => t === "world");
+      await s.ev("history.back()");
+      await s.until(Q.tab, (t) => t === "germany");
+      check("after Back the keyboard is where it was", (await s.until("document.activeElement.textContent", (t) => t === DE.view.goTo.world)) === DE.view.goTo.world, await s.ev("document.activeElement.tagName + document.activeElement.id"));
+      const at = await s.ev("(() => { scrollTo(0, 0); const a = document.querySelector('.view:not([hidden]) .item .title a'); const r = a.getBoundingClientRect(); return [r.left + 20, r.top + 10]; })()");
+      for (const type of ["mousePressed", "mouseReleased"]) await s.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "middle", clickCount: 1 });
+      check("a story opened with the middle button is read, too", (await s.until("document.querySelector('.view:not([hidden]) .item').classList.contains('is-read')", Boolean)) === true);
+
+      // Another tab hides an outlet; this one makes the next edition.
+      await s.click("#tab-overview");
+      await s.ev(`new Promise((r) => { const f = document.createElement("iframe"); f.id = "tab2"; f.style.cssText = "position:fixed;left:-3000px;width:1300px;height:900px"; f.onload = r; f.src = location.href; document.body.append(f); }).then(() => 1)`);
+      const in2 = (expr) => s.ev(`(() => { const window = globalThis.document.querySelector("#tab2").contentWindow; const document = window.document; return ${expr}; })()`);
+      for (let i = 0; i < 100 && !(await in2("!!document.querySelector('.view .story')")); i++) await sleep(100);
+      await in2("(document.querySelectorAll('.view:not([hidden]) .item [aria-haspopup=menu]')[2].click(), document.querySelector('.menu [data-action=block]').click(), 1)");
+      const [blocked] = await s.until("window.__fedi.storage.get('PROFILE', 'blockedOutlets', 1)", (b) => b?.length === 1);
+      await s.refreshed(fresh(9));
+      await s.until(Q.update, (u) => u.state === "new");
+      // A topic hidden just now, with no refresh since that would score the stories anew.
+      await s.ev("window.__fedi.topicStore.setInterest('topic3', -1)");
+      await s.click(".update .btn");
+      await s.until(Q.notice, Boolean);
+      check("a topic hidden a moment ago is gone from the next edition", (await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories).filter((x) => x.topics.includes('topic3')).length")) === 0);
+      check("hidden in one tab, gone from the edition made in another", (await s.ev(`window.__fedi.page().blocks.flatMap((b) => b.stories).filter((x) => x.outletDomain === ${JSON.stringify(blocked)}).length`)) === 0, blocked);
+      await s.ev("document.querySelector('#tab2').remove()");
+
+      // Sent away, then the setup is gone through once more.
+      await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
+      await s.click(".menu [data-action=less]");
+      await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
+      for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
+        await s.click(button);
+        await sleep(300);
+      }
+      await s.until("!!document.querySelector('#setup-finish')", Boolean);
+      await s.click("#setup-finish");
+      await s.until("!document.querySelector('#setup')", Boolean);
+      await sleep(600);
+      check("after the setup a story sent away is still away", (await s.ev("document.querySelectorAll('.stub').length")) === 1);
+      check("simple mode: the menu's button has no word", (await s.ev("[...document.querySelectorAll('.view:not([hidden]) .act__word')].filter((e) => e.offsetParent !== null).length")) === 0);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
   /** Settings: simple mode, looks, sources, hidden websites; saved stories; a rebuild; signing out. */
   async settings() {
     const fake = server({ timeline: Array.from({ length: 40 }, (_, k) => rawStatus(9000 + k, 5 + 9 * k, EVENING)) });

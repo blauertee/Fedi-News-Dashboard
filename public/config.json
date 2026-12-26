@@ -951,7 +951,8 @@
       "settleMs": 500,
       "restoreMs": 1800000,
       "queueMaxSeconds": 900,
-      "noneNewMs": 60000
+      "noneNewMs": 60000,
+      "leadCandidates": 3
     },
     "videoPlayer": {
       "loadTimeoutMs": 20000,
@@ -965,6 +966,7 @@
       "maxAspect": 2.4,
       "queueGapMs": 5000
     },
+    "overlays": { "stepBackMs": 1000 },
     "setup": { "fewSources": 5 },
     "interests": {
       "neutral": 0,

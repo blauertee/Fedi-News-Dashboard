@@ -33,6 +33,7 @@ export class NoticeSlot {
   readonly element = el("div", "notices wrap");
   private readonly notices = new Map<NoticeKind, Notice>();
   private shown = "";
+  private shownKind: NoticeKind | null = null;
   private simple = false;
 
   constructor() {
@@ -47,24 +48,21 @@ export class NoticeSlot {
   set(kind: NoticeKind, notice: Notice | null, timing: NoticeTiming = "now"): void {
     if (notice) this.notices.set(kind, notice);
     else this.notices.delete(kind);
-    if (timing === "now") this.settle();
-    // What it says is over, though: keep the room, not the words.
-    else if (this.first === undefined) this.element.classList.add("notices--gone");
+    if (timing === "now") return this.settle();
+    // If what stands there is over: keep the room, not the words — whatever else there is to say.
+    this.element.classList.toggle("notices--gone", this.shownKind !== null && !this.notices.has(this.shownKind));
   }
 
   /** The page changes anyway: show what there is to say. */
   settle(): void {
     this.element.classList.remove("notices--gone");
-    const { first } = this;
+    this.shownKind = KINDS.find((k) => this.notices.has(k)) ?? null;
+    const first = this.shownKind ? this.notices.get(this.shownKind) : undefined;
     // The same message again must not be read out again, nor close what is open.
     const key = first ? JSON.stringify([first.text, first.action?.label, first.helper?.text, first.helper?.action?.label, this.simple]) : "";
     if (key === this.shown) return;
     this.shown = key;
     this.element.replaceChildren(...(first ? [draw(first, this.simple)] : []));
-  }
-
-  private get first(): Notice | undefined {
-    return KINDS.map((k) => this.notices.get(k)).find((n) => n !== undefined);
   }
 }
 

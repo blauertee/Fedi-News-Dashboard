@@ -26,15 +26,19 @@ export function button(className: string, label: string, onClick: (e: MouseEvent
 /**
  * A real link whose plain click is ours: `go` decides where it leads (the
  * platform's `Opener`, the player). With Ctrl, Shift, or the middle button the
- * browser does what it always does with a link.
+ * browser does what it always does with a link; `elsewhere` is told that it was
+ * opened that way.
  */
-export function link(className: string, href: string, go: () => void): HTMLAnchorElement {
+export function link(className: string, href: string, go: () => void, elsewhere: () => void = () => {}): HTMLAnchorElement {
   const a = el("a", className);
   a.href = href;
   a.addEventListener("click", (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return elsewhere();
     e.preventDefault();
     go();
+  });
+  a.addEventListener("auxclick", (e) => {
+    if (e.button === 1) elsewhere();
   });
   return a;
 }
@@ -54,13 +58,16 @@ export function closeOnBackdrop(dialog: HTMLDialogElement): void {
   });
 }
 
-/** Move along `items` with the arrow keys, Home and End; returns the one to focus, or null for another key. */
-export function arrowTarget<T>(key: string, items: readonly T[], current: T): T | null {
+/**
+ * Move along `items` with the arrow keys, Home and End; returns the one to focus, or
+ * null for another key. In a `row` Up and Down are such: they scroll the page.
+ */
+export function arrowTarget<T>(key: string, items: readonly T[], current: T, row = false): T | null {
   const at = items.indexOf(current);
   if (at < 0 || items.length === 0) return null;
   const n = items.length;
-  if (key === "ArrowRight" || key === "ArrowDown") return items[(at + 1) % n]!;
-  if (key === "ArrowLeft" || key === "ArrowUp") return items[(at - 1 + n) % n]!;
+  if (key === "ArrowRight" || (key === "ArrowDown" && !row)) return items[(at + 1) % n]!;
+  if (key === "ArrowLeft" || (key === "ArrowUp" && !row)) return items[(at - 1 + n) % n]!;
   if (key === "Home") return items[0]!;
   if (key === "End") return items[n - 1]!;
   return null;

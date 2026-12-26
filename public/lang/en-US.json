@@ -185,14 +185,16 @@
     "blocked": "From the next edition on you'll see nothing more from {outlet}.",
     "firstSaved": "Saved. You'll find the story at the top under “Saved”.",
     "removed": "Removed from “Saved”.",
-    "undone": "Undone."
+    "undone": "Undone.",
+    "notKept": "That couldn't be stored on this device.",
+    "setupLater": "You can go on in “Settings” under “Simple mode”."
   },
   "why": {
     "title": "Why am I seeing this?",
     "postedBy": "A post by {account} on Mastodon brought this story.",
     "alsoAt": "{outlets} report on it too.",
     "alsoAtOne": "{outlet} reports on it too.",
-    "interest": "It matches what you often read.",
+    "interest": "The story matches your interests.",
     "follows": "You read “{title}”. This is what happened next.",
     "overview": "The overview holds what matters most. Your interests play no part there.",
     "showPost": "Show the Mastodon post"
@@ -273,7 +275,7 @@
       "other": "{count} hours"
     },
     "refresh": "Check for news",
-    "refreshHint": "Only while the page is open. More often uses more data.",
+    "refreshHint": "Only while the page is open. The more often, the more data is used.",
     "refreshMinutes": {
       "one": "Every minute",
       "other": "Every {count} minutes"
@@ -336,7 +338,7 @@
       "extras": "Extras",
       "simpleMode": "Finish"
     },
-    "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty make for a full edition.",
+    "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty sources make for a full edition.",
     "primaryText": "Which one to three outlets should come first in the overview?",
     "regionalText": "Which sources report from the area? Their stories get a section of their own.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",
@@ -408,7 +410,7 @@
   "logout": {
     "title": "Sign out?",
     "body": "You'll need to sign in to {instance} again to see your news.",
-    "question": "What should happen to your interests, hidden websites and settings?",
+    "question": "What should happen to your saved stories, interests, hidden websites and settings?",
     "keep": "Keep them on this device",
     "keepHint": "Right if you'll sign in again later.",
     "delete": "Delete them",
@@ -553,7 +555,7 @@
   },
   "startPage": {
     "saved": "Saved.",
-    "savedLater": "Saved. It will appear as soon as the service answers.",
+    "savedLater": "Saved. The weather will appear as soon as the service answers.",
     "weather": {
       "title": "Weather",
       "hint": "Off until you choose a town. The town's name is then looked up once at Open-Meteo.com; after that only its rough position is sent there, to fetch the forecast.",
@@ -611,7 +613,7 @@
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",
     "picturesMissing": "The stories are missing their pictures at the moment.",
-    "body": "This page is no longer allowed to read the outlets' websites. Allow it again to get titles, pictures and summaries back.",
+    "body": "This page is no longer allowed to read the outlets' websites. Allow it again, and new stories will have pictures and summaries once more.",
     "grant": "Allow access",
     "declined": "Access was not allowed. You can try again at any time."
   }

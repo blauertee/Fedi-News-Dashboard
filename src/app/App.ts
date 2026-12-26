@@ -17,6 +17,7 @@ import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
 import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
+import { steppedBack } from "../ui/overlays.js";
 import type { EmptyState } from "../ui/FrontPage.js";
 import { FrontPageController } from "./FrontPageController.js";
 import { SettingsController } from "./SettingsController.js";
@@ -44,6 +45,7 @@ import { SourceSeeder } from "./SourceSeeder.js";
 import { createStartPageServices, type StartPageServices } from "../startpage/services.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
+import { MAX_TIMER_MS } from "../util/timer.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
 
 const log = createLogger("app");
@@ -100,8 +102,12 @@ export class App {
   /** What the refresh running now has found so far, and who waits for the rest of it. */
   private arrived: NewsItem[] = [];
   private onFetched: (() => void) | null = null;
-  /** Why the first load failed, for the empty page. */
+  /** Why the first load failed, for the empty page. It is tried again by itself (`retryLater`). */
   private loadError: AppError | null = null;
+  private loadRetry: Promise<void> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** That time came while the tab was hidden. */
+  private retryOnShow = false;
 
   /** The user's language choice (PROFILE); changing it reloads the page. */
   private readonly localeStore: LocaleStore;
@@ -277,7 +283,7 @@ export class App {
     const front: FrontPageController = new FrontPageController(this.root, {
       platform: this.platform,
       pool,
-      loadPool: () => this.loadPool(),
+      loadPool: () => this.syncFromCache(this.loadPool()),
       channel: this.wallChannel,
       services,
       learner: this.learner,
@@ -285,6 +291,7 @@ export class App {
       instance,
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
       refresh: (onFetched) => this.fetchNews(onFetched),
+      rescore: () => this.session!.statsUpdater.rescore(pool.currentItems),
       takeArrived: () => this.takeArrived(),
       isPoolFull: async () => !(await this.session!.refresher.needsBackfill()),
       emptyState: () => this.emptyState(),
@@ -338,7 +345,7 @@ export class App {
         actions: settings.actions,
         progress: () => services.setup.progress(),
         mark: async (step, state) => void (await attempt("note a setup step", services.setup.mark(step, state))),
-        onClose: () => void this.closeSetup(),
+        onClose: (later) => void this.closeSetup(later),
       }),
       refresher: new FeedRefresher(this.platform, this.settings, this.topicStore, instance),
       statsUpdater: new StatsUpdater(this.platform, this.topicStore, instance),
@@ -353,6 +360,7 @@ export class App {
       if (document.hidden) return;
       void this.syncFromCache();
       void front.renderWeather();
+      if (this.retryOnShow) void this.retryColdLoad();
     });
 
     if ((await services.setup.isRunning()) && !(await services.prefs.simpleMode())) {
@@ -367,8 +375,13 @@ export class App {
     await front.start();
     await this.loadPool();
     if (!this.poolReady && !(await this.hasSavedPool())) {
-      // Nothing saved, and nothing fetched on the way: the first load, now.
-      if (!(await this.fetchNews())) return;
+      // Nothing saved, and nothing fetched on the way: the first load, now — unless
+      // that has just failed. Then it is tried again later, and takes over from here.
+      if (!this.loadError) await this.fetchNews();
+      if (!this.poolReady) {
+        if (!front.page.shown) await front.composeAnew(); // says why there is nothing
+        return;
+      }
       front.poolChanged();
     }
     this.poolReady = true;
@@ -424,13 +437,17 @@ export class App {
    */
   private async fetchNews(onFetched: (() => void) | null = null): Promise<boolean> {
     await this.loadPool();
-    if (!this.poolReady) return this.coldLoad();
+    if (!this.poolReady) {
+      const loaded = await this.coldLoad();
+      if (loaded) void this.startScheduler(); // it may have been given up on when the first try failed
+      return loaded;
+    }
     this.onFetched = onFetched;
-    await this.scheduler.start(0, (signal) => this.refreshFeed(signal)); // the task, without the timer
-    const outcome = await this.scheduler.refreshNow();
+    // The task goes along: when a page opens, the loop hasn't been started yet. It must not
+    // be stopped for this either — it may just have begun the very refresh asked for.
+    const outcome = await this.scheduler.refreshNow((signal) => this.refreshFeed(signal));
     if (outcome === "skipped" || outcome === "busy") await this.syncFromCache();
     this.onFetched = null;
-    void this.startScheduler();
     return outcome !== "failed";
   }
 
@@ -446,10 +463,15 @@ export class App {
     const session = this.session!;
     if (this.loadError) {
       const view = errorText(this.loadError.kind, { instance: this.instance, retryAt: retryAtOf(this.loadError) });
-      const retry = { label: s.errors.tryAgain, onClick: () => void this.retryColdLoad() };
+      const again = (): void => {
+        session.front.prepare();
+        void this.retryColdLoad();
+      };
+      const retry = { label: s.errors.tryAgain, onClick: again };
       const signIn = { label: s.errors.signInAgain, onClick: () => void this.signInAgain() };
       return { title: s.app.loadFailed, text: view.text, actions: [view.action === "signIn" ? signIn : retry] };
     }
+    // What a hidden website posts never reaches the pool: with one hidden, that is the likely reason.
     const hidden = session.pool.currentItems.length > 0 || session.front.steering.blocked.size > 0;
     const findSources = { label: s.empty.findSources, helper: true, onClick: () => session.discover.open() };
     const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
@@ -492,17 +514,20 @@ export class App {
   }
 
   /** Finished, or to be continued later: to the news. */
-  private async closeSetup(): Promise<void> {
+  private async closeSetup(later: boolean): Promise<void> {
     const { setup, services, settings, front } = this.session!;
     await settings.settled();
     await attempt("note that the setup is closed", services.setup.setRunning(false));
     const sourcesChanged = setup.hide();
     setup.element.remove();
     this.root.classList.remove("is-setup");
+    front.page.reveal();
     window.scrollTo(0, 0);
+    if (later) front.answer(getStrings().toast.setupLater);
     // An edition nobody has seen yet is made again with the sources chosen just now.
     if (sourcesChanged && this.setupFirst && front.page.shown) {
-      await front.forget();
+      await front.editions.clear();
+      front.forget();
       await front.composeAnew();
     }
     this.setupFirst = false;
@@ -520,6 +545,7 @@ export class App {
     if (await flags.takeResume()) return this.session?.discover.open();
     if (this.session?.setup.isShown) return; // finding sources is its first step
     if (!getConfig().ui.discover.firstRunAutoOpen || (this.session?.pool.currentItems.length ?? 0) > 0) return;
+    if (await this.session?.services.prefs.simpleMode()) return; // that is the helper's to do
     if (await flags.takeFirstRun()) this.session?.discover.open();
   }
 
@@ -569,13 +595,30 @@ export class App {
     return left;
   }
 
-  /** Retry a failed first load; once it works, the scheduler takes over. */
-  private async retryColdLoad(): Promise<void> {
-    const { front } = this.session!;
-    if (!(await this.coldLoad())) return front.composeAnew(); // the error may be another one now
-    await front.composeAnew();
-    await this.startScheduler();
-    void this.maybeOpenDiscover();
+  /** Try a failed first load again, once at a time; when it works, the scheduler takes over. */
+  private retryColdLoad(): Promise<void> {
+    this.loadRetry ??= (async () => {
+      const { front } = this.session!;
+      const loaded = await this.coldLoad();
+      // An edition from before stays; an empty page gets its news, or the reason as it is now.
+      if (!front.page.shown) await front.composeAnew();
+      if (!loaded) return;
+      front.poolChanged();
+      await this.startScheduler();
+      void this.maybeOpenDiscover();
+    })().finally(() => (this.loadRetry = null));
+    return this.loadRetry;
+  }
+
+  /** The first load failed: again in a while, or as soon as the connection is back — unless only signing in helps. */
+  private retryLater(error: AppError): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (error.kind === "auth" || error.kind === "signIn") return;
+    const wait = Math.max(getConfig().refresh.scheduler.retryMs, (retryAtOf(error) ?? 0) - Date.now());
+    this.retryTimer = setTimeout(() => {
+      if (document.hidden) this.retryOnShow = true; // hidden tabs don't fetch
+      else void this.retryColdLoad();
+    }, Math.min(wait, MAX_TIMER_MS));
   }
 
   /**
@@ -589,6 +632,8 @@ export class App {
   private async coldLoad(): Promise<boolean> {
     const { pool, refresher, services, front } = this.session!;
     this.loadError = null;
+    this.retryOnShow = false;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
     try {
       // Waiting (not `ifAvailable`) acquisition always ends up holding the lock.
       await this.platform.locks.run(REFRESH_LOCK, async () => {
@@ -611,6 +656,8 @@ export class App {
         return this.coldLoad();
       }
       this.loadError = error;
+      front.setError(navigator.onLine === false ? null : error);
+      this.retryLater(error);
       return false;
     }
     this.poolReady = true;
@@ -781,9 +828,9 @@ export class App {
   }
 
   /** If the saved pool reflects another refresh than this tab's, merge it in. */
-  private async syncFromCache(): Promise<void> {
-    if (!this.session || !this.poolLoad) return;
-    await this.poolLoad;
+  private async syncFromCache(loaded = this.poolLoad): Promise<void> {
+    if (!this.session || !loaded) return;
+    await loaded;
     const at = await this.wallCache.loadLastFetch();
     // Different, not later: a corrected clock can take the time backwards.
     if (at == null || at === this.syncedAt) return;
@@ -816,7 +863,9 @@ export class App {
   private installOnlineState(): void {
     const update = (): void => {
       void this.session?.front.showTrouble();
-      if (navigator.onLine === false || !this.poolReady) return;
+      if (navigator.onLine === false) return;
+      if (this.loadError) return void this.retryColdLoad();
+      if (!this.poolReady) return;
       this.scheduler.resetBackoff();
       void this.scheduler.check();
     };
@@ -839,7 +888,8 @@ export class App {
     this.poolReady = false;
     await this.platform.locks.run(REFRESH_LOCK, async () => {
       await this.wallCache.clear();
-      await front.forget();
+      await front.editions.clear();
+      front.forget();
       pool.reset();
       this.wallChannel.post({ type: "reset" });
     });
@@ -858,7 +908,7 @@ export class App {
     this.scheduler.stop();
     await this.settings.load();
     pool.reset();
-    await front.forget();
+    front.forget();
     await this.platform.locks.run(REFRESH_LOCK, async () => {
       pool.appendItems(await this.wallCache.load());
       this.syncedAt = (await this.wallCache.loadLastFetch()) ?? 0;
@@ -929,6 +979,7 @@ export class App {
       await this.platform.storage.wipeProfile();
     }
     this.wallChannel.post({ type: "loggedOut" });
+    await steppedBack(); // the question has just closed
     location.reload(); // re-boot; `start` finds no session and shows login
   }
 }

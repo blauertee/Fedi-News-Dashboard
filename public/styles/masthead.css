@@ -19,9 +19,10 @@
 .beside__weather a:hover { text-decoration: underline; text-underline-offset: .18em; }
 .top__do { flex: none; display: flex; align-items: center; margin: 0 -.625rem 0 auto; }
 .top__do .act { font-size: var(--t-m); color: var(--ink); white-space: nowrap; }
-.top__check, .top--new .top__check { display: none; }
+.top__check { display: none; }
+.top__check.is-over { visibility: hidden; }  /* its room stays, so that nothing below moves */
 /* A single view needs no bar: its control stands up here. */
-.top--nobar:not(.top--new) .top__check { display: inline-flex; }
+.top--nobar .top__check { display: inline-flex; }
 .top__new { margin-left: .625rem; }
 
 /* The bar: tabs left, update control right, 53 px in all. */
@@ -80,7 +81,7 @@
 }
 /* Under 1000 px the bar keeps the tabs to itself; the quiet check moves up, the solid button stays. */
 @container page (max-width: 62.49rem) {
-  .top:not(.top--new) .top__check { display: inline-flex; }
+  .top__check { display: inline-flex; }
   .update--quiet { display: none; }
   .tabs { margin-right: calc(-1 * var(--gutter)); }
   .bar--new .tabs { margin-right: 0; }
@@ -93,7 +94,8 @@
   .beside > * { justify-content: flex-end; }
   .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
   .top__do .act { padding-inline: .3125rem; }
-  :root:not([data-text="xlarge"]) .top__do .act { font-size: min(var(--t-s), 4cqi); }  /* three of them in one line */
+  :root:not([data-text="xlarge"]) .top__do .act { font-size: max(15px, min(var(--t-s), 4cqi)); }  /* three of them in one line, never smaller than the smallest text */
+  .top--new .top__check { display: none; }  /* the row it may leave free up here goes to the button below the tabs */
   .beside__tomorrow { display: none; }
   .bar__in { flex-wrap: wrap; gap: 0; }
   .tabs { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-left: calc(var(--gutter) - .625rem); }

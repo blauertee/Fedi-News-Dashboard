@@ -298,26 +298,27 @@ export class SettingsDialog {
   }
 
   private async fetchLists(): Promise<void> {
-    const select = this.pages.news.querySelector<HTMLSelectElement>("#settings-feed-source");
-    if (!select) return;
-    this.lists = [];
-    select.disabled = true;
+    this.lists = []; // being asked for
     try {
       this.lists = await this.opts.loadLists();
-      this.fillFeeds(select, this.values!.feedSource);
+      // The dialog may have been closed and opened again meanwhile, with a select of its own.
+      const select = this.pages.news.querySelector<HTMLSelectElement>("#settings-feed-source");
+      if (select) this.fillFeeds(select, this.values!.feedSource);
     } catch (err) {
       log.warn("lists fetch failed (only the home timeline is offered)", err);
       this.lists = null; // once more next time
-    } finally {
-      select.disabled = false;
     }
   }
 
   private fillFeeds(select: HTMLSelectElement, current: FeedSource): void {
     const s = getStrings().settings;
+    const lists = this.lists ?? [];
+    const unnamed = current.kind === "list" && !lists.some((l) => l.id === current.listId);
     select.replaceChildren(
       optionOf("home", s.feedHome),
-      ...(this.lists ?? []).map((l) => optionOf(`list:${l.id}`, format(s.feedList, { title: l.title }))),
+      ...lists.map((l) => optionOf(`list:${l.id}`, format(s.feedList, { title: l.title }))),
+      // The list in use, before (or without) an answer that names it: the choice must not look empty.
+      ...(unnamed ? [optionOf(`list:${current.listId}`, format(s.feedList, { title: "…" }))] : []),
     );
     select.value = current.kind === "list" ? `list:${current.listId}` : "home";
   }
