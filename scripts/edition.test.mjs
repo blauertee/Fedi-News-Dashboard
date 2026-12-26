@@ -212,8 +212,9 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const base = item(1);
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   check("importance: older counts less", imp([item(1, { ageH: 8 })]) < imp([base]));
-  check("importance: decays with the configured tau",
-    near(imp([item(1, { ageH: 17 })]) / imp([base]), Math.exp((-16 * HOUR) / K.briefing.recencyTauMs)));
+  check("importance: nothing is lost in the first hours, then it decays with the configured tau",
+    near(imp([item(1, { ageH: K.briefing.freshMs / HOUR })]), imp([base])) &&
+    near(imp([item(1, { ageH: 17 })]) / imp([base]), Math.exp((-17 * HOUR + K.briefing.freshMs) / K.briefing.recencyTauMs)));
   check("importance: more outlets count more", imp([base, item(2)]) > imp([base]));
   check("importance: the personal score doesn't matter", imp([{ ...base, score: 9 }]) === imp([base]));
   check("importance: popularity is a minority term — all of it is worth less than half a day",

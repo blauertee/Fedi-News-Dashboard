@@ -1,6 +1,6 @@
 import type { SectionId } from "../domain/models.js";
 import { editionDay, type Daypart } from "./editionLogic.js";
-import type { EditionPage, StorySnapshot } from "./editionPage.js";
+import type { EditionPage, PageBlock, StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
@@ -30,20 +30,25 @@ export interface FrontView {
 
 /** The edition's views in page order: overview, sections, videos, the rest. Empty when it has no story. */
 export function frontViews(page: EditionPage): FrontView[] {
-  const { leadCandidates } = getConfig().ui.frontPage;
   const of = (kind: string): StorySnapshot[] => page.blocks.find((b) => b.kind === kind)?.stories ?? [];
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, leadCandidates))?? pictured(b.stories) ?? b.stories.find(mayLead) ?? null)),
+    ...sections.map((b) => view(b.section!, b.stories, leadOf(b))),
     // The first video carries the buttons that start them, so there is always one.
     ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null),
     // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
     ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
-  const overview = view("overview", top, top.find((s) => s.url === page.lead) ?? pictured(top));
+  const briefing = page.blocks.find((b) => b.kind === "briefing");
+  const overview = view("overview", top, briefing ? leadOf(briefing) : null);
   const followUps = of("continuity");
   return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps, topics: of("topics") }, ...inner];
+}
+
+/** The story the composer chose to stand out. */
+function leadOf({ lead, stories }: PageBlock): StorySnapshot | null {
+  return stories.find((s) => s.url === lead) ?? null;
 }
 
 function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView[] {
@@ -54,14 +59,9 @@ function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null):
   return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
 }
 
-/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view. */
+/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (in the others the composer sees to that). */
 function mayLead({ flags }: StorySnapshot): boolean {
   return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
-}
-
-/** The first story with a picture that may lead. */
-function pictured(stories: StorySnapshot[]): StorySnapshot | null {
-  return stories.find((s) => s.imageUrl !== null && mayLead(s)) ?? null;
 }
 
 /** Every story of a view that is drawn in it, in order. */

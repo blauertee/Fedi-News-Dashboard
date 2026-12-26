@@ -389,14 +389,16 @@ export interface EditionConfig {
     outletPenalty: number;
     /** Importance a candidate loses per story already picked from its section. */
     sectionPenalty: number;
-    /** Importance decays by e^(−age/τ); τ in ms. */
+    /** A story loses no importance in its first hours (ms): what matters at noon was often reported in the morning. */
+    freshMs: number;
+    /** From then on importance decays by e^(−(age − freshMs)/τ); τ in ms. */
     recencyTauMs: number;
     /**
      * Weight of popularity (0..1), against a base of 1 every story has: what
      * Mastodon users like is a hint, not a measure of importance.
      */
     popularityWeight: number;
-    /** Weight of ln(outlets covering the story). */
+    /** Weight of ln(newsrooms covering the story). */
     coverageWeight: number;
     /** Weight of ln(1 + posts that shared it). */
     sharerWeight: number;
@@ -406,12 +408,16 @@ export interface EditionConfig {
     /** Only stories of these sections. */
     eligibleSections: SectionId[];
     maxAgeMs: number;
-    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. */
+    /** A section's big story may be this old (ms). */
+    sectionMaxAgeMs: number;
+    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. A lead comes from one of them if any qualifies. */
     primarySourceBonus: number;
     /** A story covered by several outlets leads if it is within this much importance of the best one. */
     clusterPreferMargin: number;
     /** "Several outlets": at least this many. */
     clusterMinOutlets: number;
+    /** Reported by this many newsrooms, a story may lead whatever its section, or without one. */
+    anySectionMinOutlets: number;
     /** Titles of recurring formats (live blogs, podcasts): never in the top block. RegExp sources, case-insensitive. */
     formatPatterns: string[];
   };
@@ -896,8 +902,6 @@ export interface AppConfig {
       queueMaxSeconds: number;
       /** "Nothing new" stays this long (ms). */
       noneNewMs: number;
-      /** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best (ui/frontPageModel.ts). */
-      leadCandidates: number;
     };
     /** ui/VideoPlayerDialog.ts */
     videoPlayer: {
@@ -1739,7 +1743,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       restoreMs: 30 * 60 * 1000,
       queueMaxSeconds: 15 * 60,
       noneNewMs: 60_000,
-      leadCandidates: 3,
     },
     videoPlayer: {
       loadTimeoutMs: 20_000,
@@ -1783,17 +1786,20 @@ export const DEFAULT_CONFIG: AppConfig = {
         minDistinctSections: 3,
         outletPenalty: 0.1,
         sectionPenalty: 0.05,
+        freshMs: 6 * 60 * 60 * 1000,
         recencyTauMs: 16 * 60 * 60 * 1000,
         popularityWeight: 0.3,
-        coverageWeight: 0.25,
+        coverageWeight: 0.5,
         sharerWeight: 0.1,
       },
       lead: {
         eligibleSections: ["germany", "world", "economy", "region"],
         maxAgeMs: 12 * 60 * 60 * 1000,
+        sectionMaxAgeMs: 24 * 60 * 60 * 1000,
         primarySourceBonus: 0.3,
         clusterPreferMargin: 0.1,
         clusterMinOutlets: 2,
+        anySectionMinOutlets: 3,
         formatPatterns: [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",

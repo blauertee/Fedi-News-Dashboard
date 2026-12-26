@@ -2,11 +2,12 @@ import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NewsPool } from "./NewsPool.js";
 import type { StorySteering } from "./StorySteering.js";
 import type { StoryLanguageStore } from "./StoryLanguageStore.js";
+import type { PageGate } from "./loadStoryGate.js";
 import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
 import type { NewsItem } from "../domain/models.js";
 import { primarySources } from "./OutletListStore.js";
-import { compose, hash, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
+import { compose, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
 import { storyMatcherInSlices, type StoryMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
@@ -15,15 +16,16 @@ import { bringsStories } from "../hashtags/state.js";
 import { tagKey } from "../hashtags/specificity.js";
 import { attempt } from "../util/attempt.js";
 import { breath } from "../util/breath.js";
+import { hash } from "../util/hash.js";
 
 /**
  * Where editions are made: hands the composer everything it asks for — which
- * items are one story, the user's main sources, what was read, sent away, blocked or
- * is in a language they don't want — and stores the result. DOM-free.
+ * items are one story, the user's main sources, what was read, sent away, blocked,
+ * is in a language they don't want or comes from no newsroom — and stores the result. DOM-free.
  */
 export class EditionDesk {
   /** Which stories the pool holds, as last worked out: "3 new stories" and the edition that shows them ask the same. */
-  private matched: { items: readonly NewsItem[]; count: number; main: string; stories: StoryMatcher } | null = null;
+  private matched: { items: readonly NewsItem[]; count: number; shown: number; main: string; stories: StoryMatcher } | null = null;
 
   constructor(
     private readonly deps: {
@@ -34,6 +36,7 @@ export class EditionDesk {
       steering: StorySteering;
       /** As last loaded; read anew for every edition. */
       languages: StoryLanguageStore;
+      sources: PageGate;
       /** Score the pool by the interests as they are now (`StatsUpdater.rescore`). */
       rescore?: () => Promise<void>;
       now?: () => number;
@@ -43,9 +46,9 @@ export class EditionDesk {
   /** Whether `least` stories or more have reached the pool since `current` was made — an upper bound for `preview`, at next to no cost. */
   hasArrivals(current: CurrentEdition, least: number): boolean {
     const known = new Set(current.edition.known);
-    const { pool, languages } = this.deps;
+    const { pool, languages, sources } = this.deps;
     let left = least;
-    return pool.currentItems.some((i) => !languages.hides(i) && !known.has(hash(i.canonicalUrl)) && --left <= 0);
+    return pool.currentItems.some((i) => !languages.hides(i) && !sources.hides(i) && !known.has(hash(i.canonicalUrl)) && --left <= 0);
   }
 
   /** What a new edition would bring compared with `current`. */
@@ -86,12 +89,21 @@ export class EditionDesk {
 
   /** The pool as it is now, and what the composer asks about it. `followUps` takes a second look at the whole pool; the preview, which only counts, does without. */
   private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext }> {
-    const { storage, pool, history, steering, languages } = this.deps;
+    const { storage, pool, history, steering, languages, sources } = this.deps;
     const now = (this.deps.now ?? Date.now)();
-    const [main, read, hashtags] = await Promise.all([primarySources(storage).list(), history.list(now), readHashtagState(storage), steering.load(), languages.load()]);
+    const [main, read, hashtags, gate] = await Promise.all([
+      primarySources(storage).list(),
+      history.list(now),
+      readHashtagState(storage),
+      sources.load(),
+      steering.load(),
+      languages.load(),
+    ]);
     pool.markRead(read.map((r) => r.url));
     const items = [...pool.currentItems]; // more may arrive meanwhile
-    const stories = await this.storiesIn(pool.currentItems, main);
+    // Matched among themselves: an article the page leaves out would otherwise keep two others apart.
+    const isShown = (item: NewsItem): boolean => !languages.hides(item) && gate.problem(item) === null;
+    const stories = await this.storiesIn(pool.currentItems, isShown, main);
     const followUpOf = followUps && read.length > 0 ? await followUpMatcher(items, read, now) : null;
     return {
       items,
@@ -99,7 +111,9 @@ export class EditionDesk {
         now,
         primarySources: new Set(main),
         // A hashtag given up: what it brought goes with the next edition.
-        excluded: (item) => steering.excludes(item) || languages.hides(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
+        excluded: (item) =>
+          steering.excludes(item) || !isShown(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
+        standingOf: (item) => gate.standingOf(item),
         cluster: stories.cluster,
         sameStory: stories.sameStory,
         ...(followUpOf ? { followUpOf } : {}),
@@ -107,12 +121,13 @@ export class EditionDesk {
     };
   }
 
-  /** The matcher for the pool — the one from before, as long as the pool hasn't changed (it grows in place, or is replaced). */
-  private async storiesIn(items: readonly NewsItem[], main: readonly string[]): Promise<StoryMatcher> {
-    const known = { items, count: items.length, main: main.join() };
+  /** The matcher for what is shown of the pool — the one from before, as long as neither has changed (the pool grows in place, or is replaced). */
+  private async storiesIn(items: readonly NewsItem[], isShown: (item: NewsItem) => boolean, main: readonly string[]): Promise<StoryMatcher> {
+    const shown = items.filter(isShown);
+    const known = { items, count: items.length, shown: shown.length, main: main.join() };
     const { matched } = this;
-    if (matched && matched.items === items && matched.count === known.count && matched.main === known.main) return matched.stories;
-    const stories = await storyMatcherInSlices(items, { leadRank: outletRank([...main]) });
+    if (matched && matched.items === items && matched.count === known.count && matched.shown === known.shown && matched.main === known.main) return matched.stories;
+    const stories = await storyMatcherInSlices(shown, { leadRank: outletRank([...main]) });
     this.matched = { ...known, stories };
     return stories;
   }

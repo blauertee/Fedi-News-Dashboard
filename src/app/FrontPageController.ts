@@ -14,6 +14,7 @@ import { ReadHistoryStore } from "./ReadHistoryStore.js";
 import { SavedStore } from "./SavedStore.js";
 import { StorySteering, type Undo } from "./StorySteering.js";
 import { StoryLanguageStore } from "./StoryLanguageStore.js";
+import { PageGate } from "./loadStoryGate.js";
 import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
 import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
 import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
@@ -86,6 +87,8 @@ export class FrontPageController {
   readonly editions: EditionStore;
   readonly steering: StorySteering;
   readonly languages: StoryLanguageStore;
+  /** Which stories are left out because of where they come from. */
+  readonly sources: PageGate;
   readonly saved: SavedStore;
   readonly history: ReadHistoryStore;
   readonly player: VideoPlayerDialog;
@@ -132,6 +135,7 @@ export class FrontPageController {
     this.saved = new SavedStore(storage);
     this.history = new ReadHistoryStore(storage);
     this.languages = new StoryLanguageStore(storage);
+    this.sources = new PageGate(storage);
     this.steering = new StorySteering({
       learner: deps.learner,
       blockedOutlets: deps.blockedOutlets,
@@ -142,7 +146,7 @@ export class FrontPageController {
       },
     });
     const { pool } = deps;
-    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, rescore: () => deps.rescore() });
+    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, sources: this.sources, rescore: () => deps.rescore() });
     this.player = new VideoPlayerDialog(root, {
       embeds: platform.embeds,
       onOpenExternal: (url) => platform.opener.open(url),

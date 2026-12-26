@@ -1277,8 +1277,7 @@
       "settleMs": 500,
       "restoreMs": 1800000,
       "queueMaxSeconds": 900,
-      "noneNewMs": 60000,
-      "leadCandidates": 3
+      "noneNewMs": 60000
     },
     "videoPlayer": {
       "loadTimeoutMs": 20000,
@@ -1322,17 +1321,20 @@
         "minDistinctSections": 3,
         "outletPenalty": 0.1,
         "sectionPenalty": 0.05,
+        "freshMs": 21600000,
         "recencyTauMs": 57600000,
         "popularityWeight": 0.3,
-        "coverageWeight": 0.25,
+        "coverageWeight": 0.5,
         "sharerWeight": 0.1
       },
       "lead": {
         "eligibleSections": ["germany", "world", "economy", "region"],
         "maxAgeMs": 43200000,
+        "sectionMaxAgeMs": 86400000,
         "primarySourceBonus": 0.3,
         "clusterPreferMargin": 0.1,
         "clusterMinOutlets": 2,
+        "anySectionMinOutlets": 3,
         "formatPatterns": [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",
