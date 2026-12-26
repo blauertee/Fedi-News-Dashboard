@@ -24,7 +24,7 @@
  *               and make no network request (the seeded stories have no pictures;
  *               those are the browser's to cache) — with everything on that asks somebody
  *               at other times: following hashtags (two followed, weeks of reading noted, the
- *               daily look at them due), a town for the weather, and only German stories wanted; then
+ *               daily look at them due), a town for the weather, only German stories wanted, and boosts only from news sources; then
  *               the same with "Explain the ranking" on
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmPage
@@ -150,14 +150,18 @@ const openNewTab = async () => {
   return chrome("return gBrowser.selectedBrowser.currentURI.spec");
 };
 
+const PASSED_ON = "fremd.example";
+/** The story as somebody's boost of a page nobody vouches for (src/sources/gate.ts). */
+const passedOn = ({ claim, ...i }) => ({ ...i, imageUrl: null, lang: "de", canonicalUrl: i.canonicalUrl.replace(i.outletDomain, PASSED_ON), outletDomain: PASSED_ON, sharers: Object.fromEntries(Object.entries(i.sharers).map(([id, { followed, ...s }]) => [id, s])) });
+
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
 const seed = async ({ count, due, wall = null, keepEdition = false, explain = false }) => {
-  // Every third made-up story is in another language than wanted.
-  const items = wall ? wall.map((i) => ({ ...i, lang: "de" })) : pool(count).map((i, n) => ({ ...i, imageUrl: null, lang: n % 3 === 2 ? "en" : "de" }));
+  // Every third made-up story is in another language than wanted, every tenth only a boost from nobody known.
+  const items = wall ? wall.map((i) => ({ ...i, lang: "de" })) : pool(count).map((i, n) => (n % 10 === 4 ? passedOn(i) : { ...i, imageUrl: null, lang: n % 3 === 2 ? "en" : "de" }));
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" }, tokenScopes: { rev: 1, value: ["read", "write:follows"] } };
   const now = Date.now();
   const stored = (entries) => Object.fromEntries(Object.entries(entries).map(([k, [value, rev]]) => [k, { rev, value }]));
-  const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow], storyLanguages: [["de"], 1], weatherPlace: [{ name: "Münster", region: "", lat: 52, lon: 7.6 }, 1] });
+  const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow], storyLanguages: [["de"], 1], sharedPosts: ["news", 1], weatherPlace: [{ name: "Münster", region: "", lat: 52, lon: 7.6 }, 1] });
   profile.explainRanking = explain ? { rev: 1, value: true } : null;
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const forecast = {
@@ -445,6 +449,7 @@ try {
   check("…the same stories in the same order", composed !== "" && (await titles()) === composed);
   const glance = (await page("return document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).replace(/\u00a0/g, " ");
   check("…with the weather, and only in the language that was chosen", glance.startsWith("Münster 7°") && !(await page("return [...document.querySelectorAll('.story')].map((s) => s.dataset.url).join(' ')")).split(" ").some((u) => pool(60).findIndex((i) => i.canonicalUrl === u) % 3 === 2), glance);
+  check("…nothing that was only boosted from an unknown website", (await page("return document.querySelectorAll('.story').length")) > 5 && !(await page("return JSON.stringify([...document.querySelectorAll('[data-url]')].map((s) => s.dataset.url))")).includes(PASSED_ON));
   const warmReqs = requests.filter((r) => r.at >= t0 && /^https?:/.test(r.url));
   check("…and no network request at all (refresh not due)", warmReqs.length === 0, warmReqs.map((r) => r.url).join(", "));
   await shot("page");
