@@ -10,11 +10,13 @@
  * Commands and events can be scoped to an attached target (an out-of-process
  * iframe, via `Target.setAutoAttach` with `flatten`): `send(method, params,
  * sessionId)`, and handlers receive the event's `sessionId` as second argument.
+ * A command nobody answers fails after a while, by name (replies.mjs).
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Replies, inTime } from "./replies.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,7 +29,6 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export async function launch({ width = 1280, height = 800, args = [], waitFor, quiet = false } = {}) {
   const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-cdp-"));
-  const port = 9333 + Math.floor(Math.random() * 600);
   const chrome = spawn(
     process.env.CHROME || "google-chrome",
     [
@@ -38,7 +39,9 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       // Some three seconds after its start Chrome (133) sets up a built-in extension it gets through this,
       // and every request a page sends within those 20 ms fails ("Failed to fetch"): scripts, an unfollow, a refresh.
       "--disable-background-networking",
-      `--remote-debugging-port=${port}`,
+      // A free port of its own choice, told in the profile: with a number drawn here one could
+      // end up talking to another check's browser, or to one that is just closing.
+      "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       `--window-size=${width},${height}`,
       ...args,
@@ -53,7 +56,8 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
   let targets = [];
   for (let i = 0; i < 60; i++) {
     try {
-      targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      const [port] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n");
+      targets = await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(5000) })).json();
       if (targets.some((t) => t.type === "page") && (!waitFor || targets.some(waitFor))) break;
     } catch {
       // Chrome not listening yet.
@@ -64,19 +68,17 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
   if (!page) throw new Error("no page target — is Chrome installed? (set $CHROME)");
 
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r) => ws.addEventListener("open", r));
+  await inTime("the DevTools socket", new Promise((r) => ws.addEventListener("open", r)));
   let id = 0;
-  const pending = new Map();
+  const replies = new Replies();
+  let closing = false;
+  ws.addEventListener("close", () => replies.end("the browser is gone"));
   const listeners = new Map();
   const errors = [];
   const report = (line) => (quiet ? errors.push(line) : console.log(line));
   ws.addEventListener("message", (e) => {
     const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-      return;
-    }
+    if (m.id && replies.has(m.id)) return replies.resolve(m.id, m);
     if (m.sessionId) {
       // An attached iframe's events: only to explicit listeners, never reported.
     } else if (m.method === "Runtime.exceptionThrown") {
@@ -88,21 +90,26 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       const args = m.params.args.map((a) => a.value ?? a.description);
       report("CONSOLE " + m.params.type + " " + JSON.stringify(args).slice(0, 300));
     }
-    for (const handler of listeners.get(m.method) ?? []) handler(m.params, m.sessionId);
+    for (const handler of listeners.get(m.method) ?? []) {
+      // What a handler asked for as the browser was closed is of no interest any more.
+      Promise.resolve(handler(m.params, m.sessionId)).catch((err) => closing || report(`EXC in the handler of ${m.method}: ${err.message}`));
+    }
   });
   const on = (method, handler) => {
     if (!listeners.has(method)) listeners.set(method, new Set());
     listeners.get(method).add(handler);
   };
-  const send = (method, params = {}, sessionId) =>
-    new Promise((r) => {
-      const i = ++id;
-      pending.set(i, r);
-      ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
-    });
+  const send = (method, params = {}, sessionId) => {
+    const i = ++id;
+    const answer = replies.wait(i, params.expression ? `${method} "${params.expression.slice(0, 80)}"` : method);
+    ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
+    return answer;
+  };
   await send("Runtime.enable");
 
   const close = () => {
+    closing = true;
+    replies.end("the browser was closed");
     ws.close();
     chrome.kill();
     // Give Chrome a moment to release the profile before removing it.
@@ -155,14 +162,22 @@ export async function stubNetwork({ send, on }, route) {
 /**
  * Wait until the app has started and shows something (the sign-in, or anything in
  * the front page) — on a busy machine that takes far longer than any fixed pause. After
- * `leaving()` a page counts only once it has been replaced (a reload in flight).
+ * `leaving()` a page counts only once it has been replaced (a reload in flight). If it
+ * doesn't start, that is an error, with what is known: whatever is checked next would only fail for it.
+ * (Scripts "not loaded 0": the computer's network has changed meanwhile, see verify-all.mjs.)
  */
 export async function started(send, ms = 20000) {
   const shows = "!window.__leaving && (!!document.querySelector('#login-title') || document.querySelector('#front-page')?.childElementCount > 0 && !document.querySelector('#front-page[aria-busy]'))";
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
-    if ((await evaluate(send, shows)) === true) return true;
+    if ((await evaluate(send, shows)) === true) return;
   }
-  return false;
+  const why = await evaluate(send, `(async () => {
+    const main = document.querySelector('script[type=module][src$="dist/main.js"]');
+    const lost = performance.getEntriesByType("resource").filter((e) => e.responseStatus === 0 || e.responseStatus >= 400).map((e) => e.name + " " + e.responseStatus);
+    const code = main && (await Promise.race([import(main.src).then(() => "loaded", String), new Promise((r) => setTimeout(() => r("still loading"), 3000))]));
+    return [location.href, document.readyState, "leaving: " + Boolean(window.__leaving), "code: " + code, "not loaded: " + lost.slice(0, 5).join(", "), document.body?.innerText.slice(0, 120)].join(" | ");
+  })()`);
+  throw new Error(`the page didn't start within ${ms / 1000} s — ${typeof why === "string" ? why : JSON.stringify(why)}`);
 }
 
 /** Mark the page as about to be replaced (see `started`). */

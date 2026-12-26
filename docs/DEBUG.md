@@ -209,7 +209,18 @@ node scripts/dev/cluster-stats.mjs pool.json        # or: pool.json 0.18
 `--experimental-websocket`, Chrome from `$CHROME` or `google-chrome`). Every
 browser they start is headless, has a throwaway profile, is **muted** and ends
 with the script: start new ones through `launch()` (`cdp.mjs`) or
-`launchFirefox()` (`marionette.mjs`) only, never directly.
+`launchFirefox()` (`marionette.mjs`) only, never directly. A command a browser doesn't
+answer fails after 45 seconds, by name (`replies.mjs`).
+
+- `verify-all.mjs` — **all of them, before a release**: one after the other, each with a time
+  limit and a log, and a summary with the commit each ran on. They run in a network of their
+  own that leads nowhere (Linux): a VPN that reconnects makes Chrome drop every request under
+  way, those to localhost too, and then a page doesn't start.
+
+```bash
+npm run build && make extension app
+node scripts/dev/verify-all.mjs --firefox ~/firefox/firefox --out /tmp/checks   # [name …] for some
+```
 
 - `shot.mjs` — screenshot a URL, optionally after a page-side seed (`SEED=seed.js`
   plants a fake session + 24 cached stories) and an `EVAL` expression.
