@@ -55,7 +55,7 @@ export const PROFILE_FORMAT_VERSION = 1;
  *
  * ```json
  * { "app": "fedi-news-dashboard", "format": 1,
- *   "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.1.0",
+ *   "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.0",
  *   "entries": { "topics:tree": { "rev": 3, "value": { … } }, … } }
  * ```
  *
