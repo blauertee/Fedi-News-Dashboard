@@ -58,7 +58,7 @@ export class SettingsStore {
     return this.source;
   }
 
-  /** Whether the extension background may refresh the wall (default on). */
+  /** Whether the extension background may refresh the pool (default on). */
   get backgroundRefresh(): boolean {
     return this.background;
   }
@@ -91,22 +91,6 @@ export class SettingsStore {
     log.info("min time window saved", { ms: this.feed.MIN_TIME_WINDOW_MS });
   }
 
-  async setFirstPaintFraction(fraction: number): Promise<void> {
-    const minFraction = getConfig().progressive.FIRST_PAINT_FRACTION_MIN;
-    const clamped = Math.min(1, Math.max(minFraction, fraction));
-    this.progressive = { ...this.progressive, FIRST_PAINT_FRACTION: clamped };
-    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
-    log.info("first-paint fraction saved", { fraction: clamped });
-  }
-
-  async setReconcileIntervalMs(ms: number): Promise<void> {
-    const minMs = getConfig().progressive.RECONCILE_INTERVAL_MIN_MS;
-    const clamped = Math.min(MAX_TIMER_MS, Math.max(minMs, Math.round(ms)));
-    this.progressive = { ...this.progressive, RECONCILE_INTERVAL_MS: clamped };
-    await this.storage.set("PROFILE", PROGRESSIVE_KEY, this.progressive, PROGRESSIVE_REV);
-    log.info("reconcile interval saved", { ms: clamped });
-  }
-
   /** Background refresh cadence; 0 disables. Takes effect on the next save tick. */
   async setRefreshIntervalMs(ms: number): Promise<void> {
     const minMs = getConfig().progressive.REFRESH_INTERVAL_MIN_MS;
@@ -124,7 +108,6 @@ function defaultFeedKnobs(): FeedKnobs {
 
 /** The user-editable progressive-knob defaults (the persisted subset only). */
 function defaultProgressiveKnobs(): ProgressiveKnobs {
-  const { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS, REFRESH_INTERVAL_MS } =
-    getConfig().progressive;
-  return { FIRST_PAINT_FRACTION, RECONCILE_INTERVAL_MS, REFRESH_INTERVAL_MS };
+  const { REFRESH_INTERVAL_MS } = getConfig().progressive;
+  return { REFRESH_INTERVAL_MS };
 }

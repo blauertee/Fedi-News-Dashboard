@@ -3,7 +3,7 @@ import { getConfig, type EmbedRule } from "../config/Config.js";
 import { httpUrl } from "../util/url.js";
 
 /**
- * Decides whether — and how — an item's video can play in the wall's own
+ * Decides whether — and how — an item's video can play in the page's own
  * player, from what the pipeline already knows: the post's preview card, its
  * media attachments, and the video metadata the enricher read off the page.
  * Pure (no network, no storage, no DOM writes) and unit-tested from node
@@ -88,7 +88,7 @@ export interface EmbedContext {
   /**
    * The host of the shared page when its card names PeerTube as the oEmbed
    * provider, else null. The provider name is the site's own claim, so it only
-   * ever vouches for that very host: the player that opens is the site the tile
+   * ever vouches for that very host: the player that opens is the site the story
    * names, never a third one.
    */
   peertube: string | null;
@@ -257,7 +257,7 @@ function posterOf(...candidates: (string | null | undefined)[]): string | null {
 
 /**
  * The playable video of an item, or null when nothing playable is known (the
- * tile then opens the site, as before). See the file comment for the rules.
+ * story then opens the site, as before). See the file comment for the rules.
  */
 export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParser): VideoInfo | null {
   const { card, page } = sources;
@@ -330,7 +330,7 @@ export function resolveVideo(sources: VideoSources, parse: HtmlParser = domParse
 }
 
 /**
- * Check a stored video again right before it plays (the wall cache outlives
+ * Check a stored video again right before it plays (the saved pool outlives
  * config changes): a file must still be a safe https URL; a player URL must
  * still be accepted — by the same rule, or one that builds the same player (a
  * youtu.be link's player URL is on youtube-nocookie.com, which the `youtube`

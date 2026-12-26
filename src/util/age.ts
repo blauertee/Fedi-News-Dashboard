@@ -8,7 +8,7 @@ export function isOlderThan(iso: string, ms: number, now = Date.now()): boolean 
 }
 
 /**
- * Whether an item has aged off the wall: its source post is older than
+ * Whether an item has aged out of the pool: its source post is older than
  * `cache.maxItemAgeMs` — unless "Load older" fetched it less than
  * `cache.backfillKeepMs` ago (such items are old by definition).
  */

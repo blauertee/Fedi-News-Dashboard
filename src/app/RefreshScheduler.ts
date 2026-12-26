@@ -70,7 +70,7 @@ export interface SchedulerDeps {
  *  - The task runs under the cross-tab `REFRESH_LOCK` (Web Locks) taken with
  *    `ifAvailable`: if another tab — or the Firefox extension's background refresher
  *    taking the same lock — is already refreshing, this tab skips the tick
- *    (picking the result up from the holder's broadcast / the wall cache) and
+ *    (picking the result up from the holder's broadcast / the saved pool) and
  *    re-checks after `refresh.scheduler.retryMs` — by then the holder has
  *    written the timestamp, so the re-check just re-arms for the next interval.
  *    Inside the lock the timestamp is re-checked, so a tab that got the lock

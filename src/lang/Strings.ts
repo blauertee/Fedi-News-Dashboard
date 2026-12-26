@@ -24,17 +24,263 @@ export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
 export type Plural = Partial<Record<PluralCategory, string>> & { other: string };
 
 export interface Strings {
-  /** App shell: header + document title (ui populated from index.html ids). */
+  /** App shell: document title and what the page says when nothing could be loaded. */
   app: {
     documentTitle: string;
-    headerTitle: string;
-    discover: string;
+    skip: string;
+    loadFailed: string;
+  };
+  /** ui/Masthead.ts — the top line. */
+  top: {
+    /** `{edition}` `{time}` */
+    editionLine: string;
+    /** `{date}` `{edition}` `{time}` */
+    editionButton: string;
+    /** `{place}` `{temperature}` */
+    weatherNow: string;
+    /** `{temperature}` */
+    weatherTomorrow: string;
+    actionsLabel: string;
+    sources: string;
     interests: string;
+    saved: string;
     settings: string;
-    /** Accessible name of the tile wall (`#tile-wall` aria-label). */
-    wallAriaLabel: string;
-    /** App.ts renderColdError */
-    timelineErrorTitle: string;
+  };
+  /** ui/Masthead.ts — is there anything new? */
+  update: {
+    check: string;
+    checking: string;
+    upToDate: string;
+    /** `{time}` */
+    noneNew: string;
+    /** `{count}` */
+    showNew: Plural;
+    /** `{count}` */
+    showNewShort: Plural;
+    /** `{title}` — the story a new edition would lead with */
+    newLead: string;
+    /** `{time}` `{count}` */
+    newEditionNote: Plural;
+  };
+  /** The front page as editions (ui/editionLogic.ts, ui/frontPageModel.ts). */
+  edition: {
+    names: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    namesInline: {
+      morning: string;
+      midday: string;
+      evening: string;
+    };
+    /** `{edition}` (from `namesInline`) */
+    composing: string;
+    composingHint: string;
+    /** `{edition}` (from `namesInline`) */
+    end: string;
+    /** What comes after the end, whatever the time of day. */
+    next: string;
+    short: string;
+    listTitle: string;
+    /** `{time}` */
+    stand: string;
+    shown: string;
+    day: {
+      today: {
+        morning: string;
+        midday: string;
+        evening: string;
+      };
+      yesterday: {
+        morning: string;
+        midday: string;
+        evening: string;
+      };
+      weekday: {
+        /** `{weekday}` */
+        morning: string;
+        /** `{weekday}` */
+        midday: string;
+        /** `{weekday}` */
+        evening: string;
+      };
+    };
+    from: {
+      today: {
+        morning: string;
+        midday: string;
+        evening: string;
+      };
+      yesterday: {
+        morning: string;
+        midday: string;
+        evening: string;
+      };
+      /** `{date}` */
+      older: string;
+    };
+    /** `{from}` */
+    viewingPast: string;
+    /** `{from}` — kept although it is old, because nothing newer could be fetched */
+    stale: string;
+    toCurrent: string;
+  };
+  /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. */
+  view: {
+    tabsLabel: string;
+    names: {
+      overview: string;
+      germany: string;
+      world: string;
+      region: string;
+      economy: string;
+      science: string;
+      culture: string;
+      sport: string;
+      videos: string;
+      more: string;
+    };
+    tabs: {
+      overview: string;
+      germany: string;
+      world: string;
+      region: string;
+      economy: string;
+      science: string;
+      culture: string;
+      sport: string;
+      videos: string;
+      more: string;
+    };
+    finished: string;
+    /** `{name}` */
+    finishedName: string;
+    contents: string;
+    alreadyInOverview: string;
+    goTo: {
+      germany: string;
+      world: string;
+      region: string;
+      economy: string;
+      science: string;
+      culture: string;
+      sport: string;
+      videos: string;
+      more: string;
+    };
+    endOf: {
+      germany: string;
+      world: string;
+      region: string;
+      economy: string;
+      science: string;
+      culture: string;
+      sport: string;
+      videos: string;
+      more: string;
+    };
+    /** `{title}` */
+    upNext: string;
+    backToOverview: string;
+    allFinished: string;
+  };
+  /** ui/FrontPage.ts — blocks only the overview has. */
+  overview: {
+    followUps: string;
+    /** `{title}` */
+    youRead: string;
+  };
+  /** ui/StoryCard.ts — one story. */
+  story: {
+    time: {
+      /** `{time}` */
+      today: string;
+      yesterday: string;
+    };
+    read: string;
+    save: string;
+    saved: string;
+    /** `{title}` */
+    saveLabel: string;
+    /** `{title}` */
+    savedLabel: string;
+    options: string;
+    /** `{title}` */
+    optionsLabel: string;
+    menu: {
+      more: string;
+      less: string;
+      /** `{outlet}` */
+      block: string;
+      why: string;
+    };
+    /** `{outlets}` — a list from `Intl.ListFormat` */
+    alsoAt: string;
+    /** `{outlets}` */
+    alsoAtMore: string;
+    /** `{title}` `{duration}` */
+    playLabel: string;
+    /** `{title}` — when its length isn't known */
+    playLabelPlain: string;
+    flag: {
+      satire: string;
+      opinion: string;
+      paywalled: string;
+    };
+    hidden: string;
+    undo: string;
+    /** `{title}` */
+    undoLabel: string;
+  };
+  /** ui/Toast.ts — the answer to an action. */
+  toast: {
+    more: string;
+    less: string;
+    /** `{outlet}` */
+    blocked: string;
+    firstSaved: string;
+    removed: string;
+    undone: string;
+  };
+  /** ui/WhyDialog.ts — "Why am I seeing this?" */
+  why: {
+    title: string;
+    /** `{account}` */
+    postedBy: string;
+    /** `{outlets}` — two or more */
+    alsoAt: string;
+    /** `{outlet}` */
+    alsoAtOne: string;
+    interest: string;
+    /** `{title}` */
+    follows: string;
+    overview: string;
+    showPost: string;
+  };
+  /** ui/SavedDialog.ts — stories kept, and stories read. */
+  saved: {
+    title: string;
+    tabSaved: string;
+    tabRead: string;
+    remove: string;
+    /** `{title}` */
+    removeLabel: string;
+    emptySaved: string;
+    emptyRead: string;
+  };
+  /** ui/Notice.ts */
+  notice: {
+    forHelper: string;
+  };
+  /** ui/FrontPage.ts — nothing to show. */
+  empty: {
+    title: string;
+    text: string;
+    findSources: string;
+    lookBack: string;
+    allHidden: string;
+    showHidden: string;
   };
   /** ui/FediLogin.ts + App.beginLogin status */
   login: {
@@ -58,28 +304,68 @@ export interface Strings {
   /** ui/SettingsDialog.ts */
   settings: {
     title: string;
-    feedSourceLabel: string;
+    close: string;
+    textSize: string;
+    textSizeNormal: string;
+    textSizeLarge: string;
+    textSizeXLarge: string;
+    theme: string;
+    themeAuto: string;
+    themeLight: string;
+    themeDark: string;
+    help: string;
+    /** `{helper}` */
+    helpAsk: string;
+    helpAskSomeone: string;
+    forHelper: string;
+    forHelperText: string;
+    saved: string;
+    groups: {
+      news: string;
+      sources: string;
+      extras: string;
+      simple: string;
+      language: string;
+      account: string;
+    };
+    feedSource: string;
     feedSourceHint: string;
-    homeOption: string;
+    feedHome: string;
     /** `{title}` */
-    listOption: string;
-    minCoverageLabel: string;
-    minCoverageHint: string;
-    advanced: string;
-    firstPaintLabel: string;
-    firstPaintTitle: string;
-    firstPaintHint: string;
-    reconcileLabel: string;
-    reconcileTitle: string;
-    reconcileHint: string;
-    refreshLabel: string;
-    refreshTitle: string;
+    feedList: string;
+    span: string;
+    spanHint: string;
+    /** `{count}` */
+    spanHours: Plural;
+    refresh: string;
     refreshHint: string;
-    /** Extension (Firefox) only: the background-refresh switch. */
-    backgroundLabel: string;
+    /** `{count}` */
+    refreshMinutes: Plural;
+    refreshNever: string;
+    background: string;
     backgroundHint: string;
+    primary: string;
+    primaryHint: string;
+    regional: string;
+    regionalHint: string;
+    choose: string;
+    chosenNone: string;
+    pickEmpty: string;
+    /** `{count}` */
+    pickLimit: Plural;
+    findSources: string;
+    openInterests: string;
+    hidden: string;
+    hiddenHint: string;
+    hiddenNone: string;
+    showAgain: string;
+    /** `{name}` */
+    showAgainLabel: string;
+    simple: string;
+    simpleHint: string;
     logout: string;
-    done: string;
+    /** `{instance}` */
+    logoutHint: string;
   };
   /** ui/InterestsDialog.ts */
   interests: {
@@ -108,157 +394,19 @@ export interface Strings {
     /** Title of a topic's affinity bar. `{value}` — a percentage. */
     heatTitle: string;
   };
-  /** ui/Tile.ts */
-  tile: {
-    viewPost: string;
-    /** `{value}` — normalized popularity, already formatted as a percentage. */
-    popularityTitle: string;
-    /** Interest badge — item boosted by a loved topic. */
-    interestLovedTitle: string;
-    /** Interest badge — item suppressed by a disliked topic. `{topic}` */
-    interestSuppressedTitle: string;
-    /** Reset button label on the suppressed-interest badge. */
-    interestReset: string;
-    /** Reset button title. `{topic}` */
-    interestResetTitle: string;
-    /** "Not interested" split-button (devalues all of the tile's topics). */
-    notInterested: string;
-    /** aria-label / title for the caret that opens the granular menu. */
-    moreOptions: string;
-    /** Header above the per-topic devalue list in the dropdown. */
-    notInterestedMenuTitle: string;
-    /** Dropdown action to block the whole outlet. `{domain}` */
-    blockOutlet: string;
-    /** The big ▶ on a video's thumbnail (accessible name). */
-    playVideo: string;
-    /** Its tooltip. `{title}` */
-    playVideoTitle: string;
-    /** Label of the small "▶ Video" button on an article that embeds a video. */
-    playVideoShort: string;
-  };
-  /** ui/TileWall.ts */
-  tileWall: {
-    loading: string;
-    /** `{done}` `{total}` */
-    loadingProgress: string;
-    /** Empty state — the timeline had no news in the window. */
-    emptyTitle: string;
-    /** `{count}` — the time window in hours, home timeline. */
-    emptyNoNews: Plural;
-    /** `{count}` — the time window in hours, a list feed. */
-    emptyNoNewsList: Plural;
-    /** Action: page further back ("Load older"). */
-    emptyLoadOlder: string;
-    /** Action: open Settings (time window / feed source). */
-    emptySettings: string;
-    /** Action: open Discover to find news sources to follow. */
-    emptyFollow: string;
-    /** Empty state — every story is hidden by the user's own choices. */
-    emptyHiddenTitle: string;
-    /** `{count}` — hidden stories. */
-    emptyHidden: Plural;
-    /** Action: open the Interests dialog. */
-    emptyInterests: string;
-    /** Action: unblock every blocked website (shown when blocks emptied the wall). */
-    emptyUnblock: string;
-    /** Empty state — the "Videos" filter is on and no story has a video. */
-    emptyVideosTitle: string;
-    emptyVideos: string;
-    /** Empty state — the "Articles" filter is on and every story is a video. */
-    emptyArticlesTitle: string;
-    emptyArticles: string;
-    /** Action: switch the wall filter back to "All". */
-    emptyShowAll: string;
-  };
-  /** The front page as editions (ui/editionLogic.ts, app/EditionStore.ts). */
-  edition: {
-    /** An edition's name on its own ("Morning edition"), by part of the day. */
-    names: {
-      morning: string;
-      midday: string;
-      evening: string;
-    };
-    /** The same inside a sentence ("morning edition") — the `{edition}` below. */
-    namesInline: {
-      morning: string;
-      midday: string;
-      evening: string;
-    };
-    /** `{edition}` (from `names`) `{time}` — the header line. */
-    editionAt: string;
-    /** The button that brings the new edition. `{count}` */
-    showNew: Plural;
-    /** `{title}` — the story a new edition would lead with. */
-    newLead: string;
-    upToDate: string;
-    checkNow: string;
-    /** After "check now" found nothing. `{time}` */
-    noneNew: string;
-    /** `{edition}` — while the first edition after a longer break is prepared. */
-    composing: string;
-    /** `{count}` — after a new edition was composed. */
-    newEditionNote: Plural;
-    /** An edition that couldn't be renewed: where it is from, by part of the day. */
-    staleToday: {
-      morning: string;
-      midday: string;
-      evening: string;
-    };
-    staleYesterday: {
-      morning: string;
-      midday: string;
-      evening: string;
-    };
-    /** `{date}` */
-    staleOlder: string;
-    /** On a top story the previous edition already had. */
-    earlierToday: string;
-    /** On a story the user opened. */
-    read: string;
-    /** Block headings. */
-    blocks: {
-      briefing: string;
-      videos: string;
-      continuity: string;
-      more: string;
-    };
-    /** Section headings, by `SectionId`. */
-    sections: {
-      germany: string;
-      world: string;
-      region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
-    };
-    /** Shows a block's further stories. `{section}` `{count}` */
-    showMore: string;
-    /** End of the page. `{edition}` */
-    end: string;
-    /** …and what comes next, by the edition's part of the day. Never a time. */
-    next: {
-      morning: string;
-      midday: string;
-      evening: string;
-    };
-    /** Heading over the list of past editions. */
-    past: string;
-  };
-  /** ui/WallFilterControl.ts — the All / Articles / Videos switch in the header. */
-  wallFilter: {
-    /** Accessible name of the group. */
-    label: string;
-    all: string;
-    articles: string;
-    videos: string;
-  };
   /** ui/VideoPlayerDialog.ts — the inline video player. */
   video: {
     /** Accessible name of the dialog. */
     dialogLabel: string;
     close: string;
-    closeTitle: string;
+    fullscreen: string;
+    /** On the main video of "Worth watching". */
+    watch: string;
+    /** `{title}` */
+    upNext: string;
+    last: string;
+    /** `{duration}` — "3:26 min" */
+    minutes: string;
     loading: string;
     /** Label in front of the "watch on the site" button, always shown under the player. */
     notPlaying: string;
@@ -282,19 +430,6 @@ export interface Strings {
     queueUpNext: string;
     queueStop: string;
   };
-  /** ui/StatusBar.ts + ui/statusText.ts — header status area. */
-  status: {
-    /** Manual refresh button label + its tooltip. */
-    refresh: string;
-    refreshTitle: string;
-    updating: string;
-    /** `{done}` `{total}` */
-    updatingProgress: string;
-    updatedNever: string;
-    updatedJustNow: string;
-    /** `{ago}` — a relative time from `Intl.RelativeTimeFormat` ("5 minutes ago"). */
-    updatedAgo: string;
-  };
   /** ui/statusText.ts — failures, by error kind (platform/net/NetErrors.ts). */
   errors: {
     /** `{instance}` */
@@ -316,22 +451,6 @@ export interface Strings {
     offline: string;
     signInAgain: string;
     tryAgain: string;
-  };
-  /** ui/UpdatePill.ts — "N new stories ↑". */
-  updates: {
-    /** `{count}` */
-    newStories: Plural;
-    /** The wall's order drifted (or holds aged-out stories) but nothing is new. */
-    reordered: string;
-    dismiss: string;
-  };
-  /** ui/WallFooter.ts — end of the wall. */
-  wallFooter: {
-    showMore: string;
-    loadOlder: string;
-    loadingOlder: string;
-    end: string;
-    noneFound: string;
   };
   /** ui/LogoutDialog.ts */
   logout: {
@@ -360,6 +479,7 @@ export interface Strings {
     partBlockedSites: Plural;
     /** The same part without a count (in the list of left-out parts). */
     partBlockedSitesPlain: string;
+    partSaved: string;
     partSettings: string;
     partLanguage: string;
     confirmKept: string;
@@ -461,7 +581,7 @@ export interface Strings {
     confirmNo: string;
     /** `{done}` `{total}` */
     followingProgress: string;
-    /** `{count}` — after following; the wall is being filled. */
+    /** `{count}` — after following; the pool is being filled. */
     followedSummary: Plural;
     /** `{count}` — of a "Follow all", the ones that failed (each row says why). */
     followAllFailed: Plural;
@@ -473,7 +593,7 @@ export interface Strings {
     unfollowFailed: string;
     /** `{instance}` `{name}` — the user's server doesn't allow this one. */
     followRefused: string;
-    /** `{name}` — followed, but not in the list the wall reads / asked for. */
+    /** `{name}` — followed, but not in the list the pool reads / asked for. */
     listFailed: string;
     /** `{acct}` */
     notFound: string;
@@ -483,7 +603,7 @@ export interface Strings {
     permissionButton: string;
     /** The sign-in for it was refused, closed or failed. */
     permissionFailed: string;
-    /** `{title}` — the list the wall reads (list mode). */
+    /** `{title}` — the list the pool reads (list mode). */
     listNote: string;
     /** `{title}` */
     listCreate: string;
@@ -500,8 +620,6 @@ export interface Strings {
   };
   /** The start page's own jobs: startpage/*, ui/StartPageStrip.ts, ui/StartPageSettings.ts, ui/plainStatus.ts. */
   startPage: {
-    /** Heading of the block in Settings. */
-    heading: string;
     /** Settings block: shown for a moment after a change. */
     saved: string;
     /** …when the weather service hasn't answered yet. */
@@ -523,26 +641,8 @@ export interface Strings {
       /** `{place}` */
       current: string;
       turnOff: string;
-      today: string;
-      tomorrow: string;
-      /** `{min}` `{max}` — temperatures */
-      range: string;
-      /** `{value}` — a percentage */
-      precipitation: string;
       /** The provider's licence asks for this text, as a link, next to the weather. */
       attribution: string;
-      condition: {
-        clear: string;
-        partlyCloudy: string;
-        cloudy: string;
-        fog: string;
-        drizzle: string;
-        rain: string;
-        sleet: string;
-        snow: string;
-        showers: string;
-        thunderstorm: string;
-      };
     };
     reader: {
       label: string;
@@ -709,6 +809,30 @@ export function formatDuration(seconds: number): string {
   return h > 0 ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
 }
 
+/** The time of day as people write it: "8:05", "8:05 AM" — the hour without a leading zero. */
+export function formatTime(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { hour: "numeric", minute: "2-digit" })
+    .formatToParts(at)
+    .map((p) => (p.type === "hour" ? p.value.replace(/^0(?=\d)/, "") : p.value))
+    .join("");
+}
+
+/** The day with its weekday ("Freitag, 25. Dezember", "Friday, December 25"). */
+export function formatDay(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { weekday: "long", day: "numeric", month: "long" }).format(at);
+}
+
+/** Names in a row ("taz, FAZ und WDR"). */
+export function formatList(names: readonly string[]): string {
+  return new Intl.ListFormat(currentLocale, { type: "conjunction" }).format(names);
+}
+
+/** Whole degrees without the unit's letter ("9°"), for a glance. */
+export function formatDegrees(celsius: number): string {
+  // Celsius is the only scale here; "9 °C" twice in one line says it twice.
+  return `${new Intl.NumberFormat(currentLocale, { maximumFractionDigits: 0 }).format(celsius)}°`;
+}
+
 /** A clock time (hours and minutes) in the active locale. */
 export function formatClock(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { hour: "2-digit", minute: "2-digit" }).format(at);
@@ -731,11 +855,6 @@ export function formatWeekday(at: number): string {
 /** A day without its year ("3. Dezember", "December 3"). */
 export function formatDate(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { day: "numeric", month: "long" }).format(at);
-}
-
-/** Whole degrees Celsius ("-3 °C"), the locale's way. */
-export function formatTemperature(celsius: number): string {
-  return new Intl.NumberFormat(currentLocale, { style: "unit", unit: "celsius", maximumFractionDigits: 0 }).format(celsius);
 }
 
 /** A calendar date with clock time in the active locale ("25 Dec 2026, 10:00"). */

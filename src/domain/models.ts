@@ -98,7 +98,7 @@ export interface MediaAttachment {
 }
 
 /**
- * A video the wall can play in its own player (`ui/VideoPlayerDialog`).
+ * A video the page can play in its own player (`ui/VideoPlayerDialog`).
  * Produced by `pipeline/VideoResolver` from the post's card, its attachments
  * and the page's metadata; every URL in it has passed the resolver's checks
  * (https, allowlisted embed host or a progressive video file).
@@ -169,9 +169,9 @@ export interface SharerStats extends Engagement {
 }
 
 /**
- * A processed item ready to render. Fields fill in progressively: card fields
- * first, enrichment (topic/tags) and score later, so a tile can paint
- * immediately and upgrade in place.
+ * A story of the news pool. Card fields come first, enrichment (topics, tags,
+ * section) and the score follow in the pipeline. What the page shows of it is
+ * copied into the edition (`ui/editionPage`).
  */
 export interface NewsItem {
   canonicalUrl: string;
@@ -181,13 +181,15 @@ export interface NewsItem {
    *  last observed counts. `engagement` is their sum; the StatsUpdater re-fetches
    *  the stalest entries to keep it live. */
   sharers: Record<string, SharerStats>;
-  /** ISO 8601 timestamp of the source post; used for the wall cache TTL. */
+  /** ISO 8601 timestamp of the source post; how long the pool keeps it goes by this. */
   sourcePostCreatedAt: string;
   kind: ContentKind;
   title: string;
   description: string;
   imageUrl: string | null;
   outletDomain: string;
+  /** What the outlet calls itself, from the post's preview card (`pipeline/outletName`); absent when unknown. */
+  outletName?: string;
   /** Raw tags as harvested from metadata, before normalization. */
   tags: string[];
   /** Normalized topic ids for this item; the leaves it sits under in the tree. */
@@ -200,22 +202,22 @@ export interface NewsItem {
   score: number;
   /** Combined interest display value ∈ [−1,1]: positive = loved (boost/β),
    *  negative = being suppressed (−(1−gate)); ~0 = neutral. Emitted by the
-   *  ranker so the tile can render it without touching the topic tree. */
+   *  ranker. */
   interestSignal: number;
   /** The topic id driving a negative `interestSignal` (the effective-affinity
-   *  argmin), so the tile can name and offer to reset it. Null when not gated. */
+   *  argmin). Null when not gated. */
   gatingTopic: TopicId | null;
   read: boolean;
   /**
-   * A video this item can play in the wall's own player. Video tiles carry one
+   * A video this item can play in the page's own player. Video stories carry one
    * whenever the source is playable; an article whose page embeds a video may
    * carry one too (it stays an article, with a "play video" button). Absent
-   * when there is nothing playable — the tile then opens the site as before.
+   * when there is nothing playable — the story then opens the site.
    */
   video?: VideoInfo;
   /**
-   * Set (epoch ms) on items fetched by "Load older": they extend the wall
-   * downward — ordered after the live items — and are exempt from the age TTL
+   * Set (epoch ms) on items fetched by "Load older": they extend the pool
+   * downward and are exempt from the age TTL
    * for `cache.backfillKeepMs` after loading. Absent on regular items.
    */
   backfilledAt?: number;

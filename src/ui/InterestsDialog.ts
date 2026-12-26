@@ -61,7 +61,7 @@ export class InterestsDialog {
         <div class="interests__tree" id="interests-tree" role="tree"></div>
         <div class="interests__editor" id="interests-editor"></div>
         <div class="interests__actions">
-          <button type="submit" class="btn">${escapeHtml(s.done)}</button>
+          <button type="submit" class="btn btn--soft">${escapeHtml(s.done)}</button>
         </div>
       </form>`;
   }

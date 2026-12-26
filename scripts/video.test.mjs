@@ -28,7 +28,6 @@ delete globalThis.__APP_CONFIG__;
 
 const V = await import(`${B}/pipeline/VideoResolver.js`);
 const { ContentFilter } = await import(`${B}/pipeline/stages/ContentFilter.js`);
-const W = await import(`${B}/ui/wallLogic.js`);
 const { hostMatches } = await import(`${B}/util/url.js`);
 
 let passed = 0;
@@ -361,37 +360,6 @@ check("hostMatches: no trailing look-alike", !hostMatches("https://youtube.com.e
 check("hostMatches: garbage is false", !hostMatches("not a url", ["youtube.com"]));
 
 // ---- wall filter --------------------------------------------------------------------
-
-const art = { kind: "article" };
-const artWithVideo = { kind: "article", video: { kind: "file" } };
-const vid = { kind: "video" };
-const playable = { kind: "video", video: { kind: "iframe" } };
-const passes = (i, filter, canPlay = (x) => Boolean(x.video)) => W.passesFilter(i, filter, canPlay);
-check("filter all shows everything", [art, artWithVideo, vid, playable].every((i) => passes(i, "all")));
-check("filter articles: articles (with or without a clip)", passes(art, "articles") && passes(artWithVideo, "articles"));
-check("filter articles hides video tiles", !passes(vid, "articles") && !passes(playable, "articles"));
-check("filter videos: video tiles and articles with a playable clip", passes(playable, "videos") && passes(artWithVideo, "videos"));
-check("filter videos hides plain articles, and videos that only open their site", !passes(art, "videos") && !passes(vid, "videos"));
-const filesOnly = (x) => x.video?.kind === "file"; // Android
-check("filter videos: a player this target can't show isn't listed, but stays under all", !passes(playable, "videos", filesOnly) && passes(playable, "all", filesOnly));
-check("filter videos: …what it can play is", passes(artWithVideo, "videos", filesOnly));
-check("asWallFilter accepts the three values", W.WALL_FILTERS.every((f) => W.asWallFilter(f) === f));
-check("asWallFilter falls back on garbage", W.asWallFilter("everything") === "all" && W.asWallFilter(null, "videos") === "videos");
-check("config default filter is valid", W.asWallFilter(getConfig().ui.wallFilter.defaultFilter, null) !== null);
-
-// Show more under a filter: only items the filter shows are revealed, best first.
-const items = [];
-for (let i = 0; i < 30; i++) {
-  items.push({ canonicalUrl: `u${i}`, kind: i % 3 === 0 ? "video" : "article", score: 1 - i / 100, popularity: 0.5, ...(i % 3 === 0 ? { video: {} } : {}) });
-}
-const shown = new Set(["u0", "u3"]);
-const offWall = (i) => !passes(i, "videos");
-const reserve = W.reserveOf(items, (u) => shown.has(u), offWall);
-check("videos filter: the reserve holds only videos", reserve.every((i) => i.kind === "video"));
-check("videos filter: the reserve skips what's shown", !reserve.some((i) => shown.has(i.canonicalUrl)));
-const plan = W.planShowMore(2, 2, reserve, 3);
-check("videos filter: show more appends the next 3 videos in rank order", plan.append.map((i) => i.canonicalUrl).join() === "u6,u9,u12");
-check("videos filter: no new-story count for filtered-out items", W.newTopUrls(items, (u) => shown.has(u), new Set(["u1", "u2"]), 10, offWall).length === 0);
 
 // ---- Mastodon mapping ------------------------------------------------------------------
 

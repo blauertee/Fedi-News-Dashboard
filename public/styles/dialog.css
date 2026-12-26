@@ -1,0 +1,71 @@
+/* The window the page's dialogs are made of (ui/dialog.ts), and what is in the small ones:
+   "Why am I seeing this?", "Saved and read", confirmations. */
+.dlg { container: dlg / inline-size; width: min(38rem, 100vw - 2rem); max-width: none; height: fit-content; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--ink); box-shadow: var(--whisper); overflow: hidden; }
+.dlg[open] { display: flex; flex-direction: column; }
+.dlg::backdrop { background: var(--scrim); }
+.dlg--s { width: min(32rem, 100vw - 2rem); }
+.dlg--l { width: min(50rem, 100vw - 2rem); }
+.dlg--xl { width: min(62rem, 100vw - 2rem); }
+.dlg--tall { height: min(100vh - 2rem, 46rem); height: min(100dvh - 2rem, 46rem); }
+
+.dlg__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 1rem 1.25rem .75rem var(--s6); }
+.dlg__title { font-size: var(--t-title); line-height: 1.25; letter-spacing: -.01em; }
+.dlg__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: .25rem var(--s6) var(--s6); }
+.dlg__body > * + * { margin-top: var(--s5); }
+.dlg__foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s3); padding: var(--s4) var(--s6) var(--s5); }
+.dlg__close { flex: none; color: var(--ink); font-size: var(--t-m); }
+
+/* The user's part of the settings */
+.group__label { display: block; margin-bottom: var(--s2); font-size: var(--t-m); font-weight: 600; }
+.sample { display: grid; justify-items: center; line-height: 1.15; }
+.for-helper { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: 3.5rem; margin-top: var(--s7) !important; padding: .5rem 1rem .5rem 1.25rem; border-radius: var(--r-pic); background: var(--fill); text-align: left; }
+.for-helper:hover { background: var(--fill-2); }
+.for-helper span span { display: block; color: var(--muted); font-size: var(--t-s); line-height: 1.35; }
+
+/* Why am I seeing this */
+.why__story { color: var(--muted); }
+.why { display: grid; gap: var(--s3); }
+.why li { padding-left: 1.25rem; position: relative; }
+.why li::before { content: ""; position: absolute; left: 0; top: .6em; width: .375rem; height: .375rem; border-radius: 50%; background: var(--edge); }
+.dlg__actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s4); }
+.dlg__actions .btn--text:first-child { margin-left: -.75rem; }
+
+/* Saved, recently read */
+.pills { display: flex; flex-wrap: wrap; gap: .125rem; margin-left: -.8125rem; }
+.pills .tab { font-size: var(--t-m); }
+.rows > li { display: flex; align-items: center; gap: var(--s4); padding-block: .375rem; }
+.rows__main { flex: 1 1 auto; min-width: 0; }
+a.rows__main { display: block; padding: .375rem .75rem; margin-left: -.75rem; border-radius: var(--r-ctl); line-height: 1.35; }
+a.rows__main:hover { background: var(--fill); }
+.rows__main small { display: block; color: var(--muted); font-size: var(--t-s); }
+.rows .act { flex: none; }
+.day { margin-top: var(--s5); color: var(--muted); font-size: var(--t-s); font-weight: 400; }
+.day + .rows { margin-top: var(--s1); }
+
+/* Confirmations */
+.list { display: grid; gap: .25rem; padding-left: 1.25rem; list-style: disc; }
+.list li::marker { color: var(--edge); }
+.pickone { display: grid; gap: var(--s2); }
+.pickone legend { padding: 0; }
+.pickone label { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0 .875rem; align-items: center; min-height: 4rem; padding: .625rem 1.125rem; border-radius: var(--r-pic); background: var(--fill); cursor: pointer; }
+.pickone label:hover { background: var(--fill-2); }
+.pickone label:has(:checked) { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
+.pickone label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pickone input:focus-visible { outline: none; }
+.pickone small { grid-column: 2; color: var(--muted); font-size: var(--t-s); line-height: 1.35; }
+input[type="radio"].dot { grid-row: 1 / span 2; appearance: none; width: 1.375rem; height: 1.375rem; margin: 0; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--bg); }
+input[type="radio"].dot:checked { border: .4375rem solid var(--accent); }
+
+@media (max-width: 699px) {
+  .dlg, .dlg--s, .dlg--l, .dlg--xl, .dlg--tall { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .dlg--s { height: fit-content; margin-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+  .dlg__head { gap: .25rem; padding: .75rem .375rem .5rem 1rem; }
+  .dlg__title { font-size: var(--t-h); }
+  .dlg__body { padding: .25rem 1rem var(--s6); }
+  .dlg__foot { padding: var(--s3) 1rem var(--s4); }
+  .dlg__foot .btn { flex: 1 1 auto; }
+}
+
+@media (max-width: 699px) {
+  .dlg--s { max-height: 100dvh; }
+}

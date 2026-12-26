@@ -63,6 +63,15 @@ export function hasPlainLink(status: MastodonStatus): boolean {
   );
 }
 
+/** Whether a post links to one of the outlet's own appeals: donations, subscriptions, shop. */
+export function isAppeal(status: MastodonStatus): boolean {
+  const ignoredPath = new RegExp(getConfig().pipeline.statusLinks.ignoredPathPattern, "i");
+  return anchors(status.content).some(({ href }) => {
+    const safe = httpUrl(href);
+    return safe !== null && ignoredPath.test(new URL(safe).pathname);
+  });
+}
+
 /** The provisional headline and teaser a post's text gives. */
 export interface StatusText {
   /** `""` when no line of the post reads like a headline. */

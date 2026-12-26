@@ -187,21 +187,22 @@ const en = readJson("public/lang/en-US.json");
 const de = readJson("public/lang/de-DE.json");
 const S = await import("../public/dist/lang/Strings.js");
 
-globalThis.__APP_STRINGS__ = { "en-US": en, "de-DE": { ...de, app: { ...de.app, headerTitle: undefined } } };
-delete globalThis.__APP_STRINGS__["de-DE"].app.headerTitle;
+globalThis.__APP_STRINGS__ = { "en-US": en, "de-DE": { ...de, app: { ...de.app, skip: undefined } } };
+delete globalThis.__APP_STRINGS__["de-DE"].app.skip;
 await S.loadStrings("de-DE");
 check("loader: inline map, German loaded", S.getLocale() === "de-DE" && S.getStrings().settings.title === de.settings.title);
-check("loader: a key missing in de-DE falls back to en-US", S.getStrings().app.headerTitle === en.app.headerTitle);
-check("plural (de): one / other", S.plural(S.getStrings().updates.newStories, 1) === "1 neue Nachricht" && S.plural(S.getStrings().updates.newStories, 3) === "3 neue Nachrichten");
+check("loader: a key missing in de-DE falls back to en-US", S.getStrings().app.skip === en.app.skip);
+check("plural (de): one / other", S.plural(S.getStrings().update.showNewShort, 1) === "1 neue Meldung" && S.plural(S.getStrings().update.showNewShort, 3) === "3 neue Meldungen");
 check("format (de): numbers in German notation", S.format("{n}", { n: 1234 }) === "1.234");
 check("formatRelative (de)", S.formatRelative(-5, "minute") === "vor 5 Minuten" && S.formatRelative(-1, "day") === "gestern");
 check("formatPercent (de)", S.formatPercent(0.42).replace(/\s/g, " ") === "42 %");
+check("formatTime / formatDay / formatList / formatDegrees (de)", S.formatTime(new Date(2026, 11, 25, 8, 5).getTime()) === "8:05" && S.formatDay(new Date(2026, 11, 25, 8, 5).getTime()) === "Freitag, 25. Dezember" && S.formatList(["taz", "FAZ", "WDR"]) === "taz, FAZ und WDR" && S.formatDegrees(-3) === "-3°");
 check("formatClock (de): 24-hour", S.formatClock(new Date(2026, 11, 25, 14, 5).getTime()) === "14:05");
 
 await S.loadStrings("fr-FR");
 check("loader: an unknown locale falls back to en-US", S.getLocale() === "en-US" && S.getStrings().settings.title === en.settings.title);
-check("plural (en): one / other", S.plural(S.getStrings().updates.newStories, 1) === "1 new story" && S.plural(S.getStrings().updates.newStories, 2) === "2 new stories");
-check("plural (en): a form without {count}", S.plural(S.getStrings().tileWall.emptyNoNews, 1).includes("last hour"));
+check("plural (en): one / other", S.plural(S.getStrings().update.showNewShort, 1) === "1 new story" && S.plural(S.getStrings().update.showNewShort, 2) === "2 new stories");
+check("plural (en): a form without {count}", S.plural(S.getStrings().settings.refreshMinutes, 1) === "Every minute");
 check("format (en): numbers in English notation", S.format("{n}", { n: 1234 }) === "1,234");
 check("format: unknown tokens are left alone", S.format("{a} {b}", { a: "x" }) === "x {b}");
 

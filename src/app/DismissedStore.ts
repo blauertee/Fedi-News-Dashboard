@@ -13,7 +13,7 @@ interface Dismissed {
 }
 
 /**
- * Stories the user dismissed ("Not interested"), so they stay away: in the other
+ * Stories the user dismissed ("Less like this"), so they stay away: in the other
  * open tabs, in the next tab (the start page is opened constantly), and when
  * somebody else shares the same article later. What the dismissal *taught* lives
  * in the topic tree; this list is only about the stories themselves, so it sits
@@ -29,12 +29,21 @@ export class DismissedStore {
     return (await this.entries(now)).map((e) => e.url);
   }
 
-  async add(url: string, now = Date.now()): Promise<void> {
+  add(url: string, now = Date.now()): Promise<void> {
+    return this.change(now, (others) => {
+      const kept = [...others.filter((e) => e.url !== url), { url, at: now }];
+      return kept.slice(-getConfig().cache.dismissedMax);
+    });
+  }
+
+  /** The dismissal was undone. */
+  remove(url: string, now = Date.now()): Promise<void> {
+    return this.change(now, (all) => all.filter((e) => e.url !== url));
+  }
+
+  private async change(now: number, next: (entries: Dismissed[]) => Dismissed[]): Promise<void> {
     const run = this.chain.then(async () => {
-      const kept = (await this.entries(now)).filter((e) => e.url !== url);
-      kept.push({ url, at: now });
-      kept.splice(0, Math.max(0, kept.length - getConfig().cache.dismissedMax));
-      await this.storage.set("CACHE", KEY, kept, REVISION);
+      await this.storage.set("CACHE", KEY, next(await this.entries(now)), REVISION);
     });
     this.chain = run.catch(() => undefined);
     await run;

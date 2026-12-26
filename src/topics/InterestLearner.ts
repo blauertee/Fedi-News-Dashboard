@@ -1,10 +1,13 @@
-import type { TopicStore } from "./TopicStore.js";
+import type { InterestChange, TopicStore } from "./TopicStore.js";
 import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("interest");
+
+/** What one interaction changed, to take it back with `undo`. */
+export type LearnedStep = readonly InterestChange[];
 
 /**
  * Turns user actions into per-topic affinity nudges (docs/SCORING.md §5) — the
@@ -32,23 +35,28 @@ export class InterestLearner {
   ) {}
 
   /** Positive reinforcement on open: nudge each of the item's topics toward +1. */
-  async reinforce(topics: TopicId[]): Promise<void> {
-    await this.learn(topics, +1);
+  async reinforce(topics: TopicId[]): Promise<LearnedStep> {
+    return this.learn(topics, +1);
   }
 
-  /** "Not interested" on the whole tile: nudge every involved topic toward −1. */
-  async devalue(topics: TopicId[]): Promise<void> {
-    await this.learn(topics, -1);
+  /** "More like this": the user said so, which counts for `EXPLICIT_FACTOR` opens. */
+  async wantMore(topics: TopicId[]): Promise<LearnedStep> {
+    return this.learn(topics, +1, getConfig().learning.EXPLICIT_FACTOR);
   }
 
-  /** "Not interested" in one specific topic from the dropdown. */
-  async devalueOne(topic: TopicId): Promise<void> {
-    await this.learn([topic], -1);
+  /** "Less like this": nudge every involved topic toward −1. */
+  async devalue(topics: TopicId[]): Promise<LearnedStep> {
+    return this.learn(topics, -1);
   }
 
-  private async learn(topics: TopicId[], dir: 1 | -1): Promise<void> {
+  /** Take a step back: the affinities are what they were before it. */
+  async undo(step: LearnedStep): Promise<void> {
+    await this.topics.revertInterests(step);
+  }
+
+  private async learn(topics: TopicId[], dir: 1 | -1, strength = 1): Promise<LearnedStep> {
     const ids = [...new Set(topics.filter(Boolean))];
-    if (ids.length === 0) return;
+    if (ids.length === 0) return [];
     const { CLICK_STEP: alpha, DISMISS_DECAY: rho, R0, CREDIT_SPLIT } = getConfig().learning;
     const { n, df } = await this.cooccurrence.snapshot();
     const total = Math.max(n, 1);
@@ -56,10 +64,10 @@ export class InterestLearner {
     // page that emits a dozen keywords must not mint a dozen full-strength
     // affinities (that is what let incidental keywords dominate the boost).
     const split = Math.pow(ids.length, -CREDIT_SPLIT);
-    await this.topics.updateInterests(ids, (a, id) => {
+    return this.topics.updateInterests(ids, (a, id) => {
       const g = R0 / (R0 + (df[id] ?? 0) / total); // breadth-confidence
-      const step = g * split;
-      const next = dir > 0 ? a + alpha * step * (1 - a) : a - rho * step * (a + 1);
+      const step = g * split * strength;
+      const next = dir > 0 ? a + Math.min(1, alpha * step) * (1 - a) : a - rho * step * (a + 1);
       log.debug("affinity nudged", { topic: id, from: a, to: next, g, split });
       return next;
     });

@@ -1,17 +1,15 @@
 /**
- * Wall-completion tests (work package 3). Like the other suites these run
+ * Older stories, errors, the scheduler. Like the other suites these run
  * against the compiled output in `public/dist` (`npm test` builds first) and
  * need no dependencies: the network is a fake `NetBackend` serving a scripted
  * Mastodon instance, storage an in-memory `StorageBackend` behind the real
  * `StorageFacade`, and the strings are the real `public/lang/en-US.json`.
  *
- * Covered: the visible-window growth invariants ("Show more" only appends the
- * best of the reserve, never moves what's shown, never shows excluded items);
- * "Load older" paging (max_id cursor, bounded pages per click, partial pages,
- * the end state, the fallback cursor, the backfilled-item TTL and ordering);
+ * Covered: "Look further back" paging (max_id cursor, bounded pages per click,
+ * partial pages, the end state, the fallback cursor, the backfilled-item TTL);
  * the error taxonomy (status → kind, network/timeout normalisation, the API
  * timeout freeing its pool slot, typed OAuth/API throws, kind → message +
- * action); the update-pill decision; and the scheduler's hang backstop,
+ * action); and the scheduler's hang backstop,
  * rate-limit backoff and manual refresh.
  *
  * Run: `npm test` (built first).
@@ -41,7 +39,6 @@ const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
 const { RefreshScheduler } = await import(`${B}/app/RefreshScheduler.js`);
 const { MastodonApi } = await import(`${B}/mastodon/MastodonApi.js`);
 const { OAuthClient } = await import(`${B}/auth/OAuthClient.js`);
-const W = await import(`${B}/ui/wallLogic.js`);
 const T = await import(`${B}/ui/statusText.js`);
 const { isItemExpired } = await import(`${B}/util/age.js`);
 
@@ -57,12 +54,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cfg = getConfig();
 const INSTANCE = "inst.example";
 const HOUR = 3600_000;
-
-/** Deterministic PRNG so property tests are reproducible. */
-function rng(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-}
 
 function memBackend() {
   const m = new Map();
@@ -195,66 +186,7 @@ async function coldLoad(w) {
   return items;
 }
 
-// ---- 1. visible-window growth ("Show more") --------------------------------
-
-{
-  const rand = rng(42);
-  let ok = { prefix: true, best: true, excluded: true, grows: true, dupes: true, bounded: true, all: true };
-  for (let trial = 0; trial < 200; trial++) {
-    const n = 5 + Math.floor(rand() * 120);
-    const items = Array.from({ length: n }, (_, i) =>
-      item(i, {
-        score: Math.round(rand() * 1000) / 1000,
-        interestSignal: rand() < 0.1 ? -0.99 : 0, // ~10% hidden
-        ...(rand() < 0.15 ? { backfilledAt: Date.now() } : {}),
-      }),
-    );
-    const excluded = (it) => it.interestSignal < -0.9;
-    const batch = 1 + Math.floor(rand() * 15);
-    // Start: the top `maxVisible` by wall rank are shown.
-    const initial = items.filter((i) => !excluded(i)).sort(W.byWallRank).slice(0, 20);
-    let shown = initial.map((i) => i.canonicalUrl);
-    let windowSize = 20;
-    for (let step = 0; step < 300; step++) {
-      const visible = new Set(shown);
-      const reserve = W.reserveOf(items, (u) => visible.has(u), excluded);
-      const plan = W.planShowMore(windowSize, shown.length, reserve, batch);
-      const next = [...shown, ...plan.append.map((i) => i.canonicalUrl)];
-      if (next.slice(0, shown.length).join() !== shown.join()) ok.prefix = false;
-      if (plan.append.map((i) => i.canonicalUrl).join() !== reserve.slice(0, plan.append.length).map((i) => i.canonicalUrl).join()) ok.best = false;
-      if (plan.append.some(excluded)) ok.excluded = false;
-      if (plan.windowSize < windowSize) ok.grows = false;
-      if (new Set(next).size !== next.length) ok.dupes = false;
-      if (plan.append.length > batch + Math.max(0, windowSize - shown.length)) ok.bounded = false;
-      if (reserve.length === 0 && plan.append.length !== 0) ok.bounded = false;
-      shown = next;
-      windowSize = plan.windowSize;
-    }
-    const reachable = items.filter((i) => !excluded(i)).length;
-    if (shown.length !== reachable) ok.all = false;
-  }
-  check("show more never moves what is already shown", ok.prefix);
-  check("show more appends the best of the reserve, in wall order", ok.best);
-  check("show more never reveals an excluded (blocked/hidden) item", ok.excluded);
-  check("the window never shrinks", ok.grows);
-  check("no item is shown twice", ok.dupes);
-  check("each step adds at most batch (+ free room); nothing from an empty reserve", ok.bounded);
-  check("repeated show more reaches every non-excluded item", ok.all);
-
-  const live = item(1, { score: 0.1 });
-  const old = item(2, { score: 0.9, backfilledAt: Date.now() });
-  check("byWallRank: a 'Load older' item sorts after live ones, whatever its score", W.byWallRank(live, old) < 0);
-
-  const fs = (o) => W.footerState({ wallHasState: false, reserveCount: 0, loadingOlder: false, olderExhausted: false, ...o });
-  check("footer: show more while the reserve holds anything", fs({ reserveCount: 3 }) === "showMore");
-  check("footer: load older once the reserve is empty", fs({}) === "loadOlder");
-  check("footer: loading line while it runs", fs({ loadingOlder: true }) === "loadingOlder");
-  check("footer: end state once the timeline is exhausted", fs({ olderExhausted: true }) === "end");
-  check("footer: hidden behind a loading/empty state", fs({ wallHasState: true, reserveCount: 5 }) === "hidden");
-  check("auto reveal only from the reserve, below the limit", W.shouldAutoReveal("showMore", 20, 68) && !W.shouldAutoReveal("showMore", 68, 68) && !W.shouldAutoReveal("loadOlder", 20, 68));
-}
-
-// ---- 2. "Load older" paging --------------------------------------------------
+// ---- 1. "Look further back": paging --------------------------------------------------
 
 {
   const tl = new FakeTimeline(200); // ids 1000..1199, 5 min apart (~16.6 h)
@@ -354,7 +286,7 @@ async function coldLoad(w) {
   check("…and ages out after it", isItemExpired({ sourcePostCreatedAt: oldIso, backfilledAt: now - cfg.cache.backfillKeepMs - 1 }, now));
 }
 
-// ---- 3. error taxonomy ---------------------------------------------------------
+// ---- 2. error taxonomy ---------------------------------------------------------
 
 {
   const table = [[401, "auth"], [403, "auth"], [404, "notFound"], [410, "notFound"], [429, "rateLimited"], [500, "server"], [503, "server"], [400, "rejected"], [422, "rejected"]];
@@ -461,42 +393,9 @@ async function coldLoad(w) {
   check("no raw placeholders left in any message", kinds.every((k) => !T.errorText(k, { instance: "m.example", retryAt: at }).text.includes("{")));
   check("action labels", T.actionLabel("signIn") === s.signInAgain && T.actionLabel("retry") === s.tryAgain);
 
-  const now = Date.now();
-  const ago = (ms) => T.updatedAgo(now - ms, now);
-  check("updatedAgo: never / just now", T.updatedAgo(null, now).unit === "never" && ago(30_000).unit === "justNow");
-  check("updatedAgo: 1 minute / 5 minutes", ago(61_000).unit === "minute" && ago(61_000).count === 1 && ago(5 * 60_000 + 1).count === 5);
-  check("updatedAgo: 1 hour / 3 hours / days", ago(HOUR + 1).unit === "hour" && ago(3 * HOUR + 1).count === 3 && ago(25 * HOUR).unit === "day" && ago(49 * HOUR).count === 2);
-  check("updatedText fills the count", T.updatedText(now - 5 * 60_000 - 1, now) === "Updated 5 minutes ago");
-  check("updatedText: one minute / one hour / yesterday", T.updatedText(now - 61_000, now) === "Updated 1 minute ago" && T.updatedText(now - HOUR - 1, now) === "Updated 1 hour ago" && T.updatedText(now - 25 * HOUR, now) === "Updated yesterday");
 }
 
-// ---- 4. the update pill decision ---------------------------------------------
-
-{
-  const d = (o) => W.decideUpdate({ newCount: 0, outOfOrder: false, atTop: true, hidden: false, idle: true, autoApply: true, ...o });
-  check("nothing new, order fine → nothing", d({}) === "none");
-  check("new stories, at top and idle → applied in place", d({ newCount: 2 }) === "apply");
-  check("new stories while scrolled down → pill", d({ newCount: 2, atTop: false }) === "pill");
-  check("new stories while reading (not idle) → pill", d({ newCount: 2, idle: false }) === "pill");
-  check("new stories, tab hidden at the top → applied", d({ newCount: 2, idle: false, hidden: true }) === "apply");
-  check("new stories, tab hidden but scrolled → pill", d({ newCount: 2, hidden: true, atTop: false }) === "pill");
-  check("a drifted order alone is never rebuilt on its own → pill", d({ outOfOrder: true }) === "pill");
-  check("auto-apply disabled → pill", d({ newCount: 1, autoApply: false }) === "pill");
-
-  const items = [
-    item(1, { score: 0.9 }), item(2, { score: 0.8 }), item(3, { score: 0.7 }),
-    item(4, { score: 0.95 }), // fresh, ranks first, not shown
-    item(5, { score: 0.1 }), // fresh but ranks below the limit
-    item(6, { score: 0.99, interestSignal: -0.99 }), // fresh but hidden
-    item(7, { score: 0.85 }), // in the top, not shown, but not fresh (old reserve)
-  ];
-  const visible = new Set(["https://n.example/1", "https://n.example/2", "https://n.example/3"]);
-  const fresh = new Set(["https://n.example/4", "https://n.example/5", "https://n.example/6"]);
-  const urls = W.newTopUrls(items, (u) => visible.has(u), fresh, 4, (i) => i.interestSignal < -0.9);
-  check("new top stories: fresh, within the wall's places, not shown, not excluded", urls.join() === "https://n.example/4");
-}
-
-// ---- 5. scheduler: hang backstop, rate-limit backoff, manual refresh ---------
+// ---- 3. scheduler: hang backstop, rate-limit backoff, manual refresh ---------
 
 {
   const saved = { ...cfg.refresh.scheduler };

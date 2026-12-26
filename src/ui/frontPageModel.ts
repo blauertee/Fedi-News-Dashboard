@@ -1,0 +1,151 @@
+import type { SectionId } from "../domain/models.js";
+import { editionDay, type Daypart } from "./editionLogic.js";
+import type { EditionPage, StorySnapshot } from "./editionPage.js";
+import { getConfig } from "../config/Config.js";
+import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
+
+/**
+ * What the front page shows, worked out from an edition's page: its views, what
+ * stands in each, the way from one to the next, and the words for times and
+ * editions. Pure (it reads strings and config, no DOM), so `FrontPage` only draws.
+ */
+
+export type ViewId = "overview" | SectionId | "videos" | "more";
+/** Every view but the first: the ones a contents line and a "Next" button lead to. */
+export type InnerViewId = Exclude<ViewId, "overview">;
+
+export interface FrontView {
+  id: ViewId;
+  /** The larger story at the top; null where none stands out. */
+  lead: StorySnapshot | null;
+  stories: StorySnapshot[];
+  /** "What happened next" (overview only). */
+  followUps: StorySnapshot[];
+  /** Top stories that belong to this section, already on the overview. */
+  already: StorySnapshot[];
+}
+
+/** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best. */
+const LEAD_CANDIDATES = 3;
+
+/** The edition's views in page order: overview, sections, videos, the rest. Empty when it has no story. */
+export function frontViews(page: EditionPage): FrontView[] {
+  const of = (kind: string): StorySnapshot[] => page.blocks.find((b) => b.kind === kind)?.stories ?? [];
+  const top = of("briefing");
+  const sections = page.blocks.filter((b) => b.kind === "section");
+  const inner: FrontView[] = [
+    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, LEAD_CANDIDATES)) ?? pictured(b.stories) ?? b.stories[0]!)),
+    ...split("videos", of("videos"), of("videos")[0] ?? null),
+    // They belong together only because they fit nowhere else: none leads.
+    ...split("more", of("more"), null),
+  ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
+  const overview = view("overview", top, top.find((s) => s.url === page.lead) ?? pictured(top));
+  const followUps = of("continuity");
+  return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps }, ...inner];
+}
+
+function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView[] {
+  return stories.length === 0 ? [] : [view(id, stories, lead)];
+}
+
+function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView {
+  return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], already: [] };
+}
+
+/** The first story with a picture; satire, opinion and closed ones don't lead a page. */
+function pictured(stories: StorySnapshot[]): StorySnapshot | null {
+  const plain = ({ flags }: StorySnapshot): boolean => !flags?.satire && !flags?.opinion && !flags?.paywalled;
+  return stories.find((s) => s.imageUrl !== null && plain(s)) ?? null;
+}
+
+/** Every story of a view that is drawn in it, in order. */
+export function storiesIn(v: FrontView): StorySnapshot[] {
+  return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps];
+}
+
+/** The headline that stands for a view: in the contents list, and as "Next: …". Not a joke, if there is another. */
+export function firstTitle(v: FrontView): string {
+  const stories = storiesIn(v);
+  return (stories.find((s) => !s.flags?.satire) ?? stories[0])?.title ?? "";
+}
+
+/** The view after `id`, or null after the last. */
+export function nextView(views: readonly FrontView[], id: ViewId): FrontView | null {
+  const at = views.findIndex((v) => v.id === id);
+  return at < 0 ? null : (views[at + 1] ?? null);
+}
+
+/** Whether the user is through with a view: every story in it read or sent away. */
+export function isFinished(v: FrontView, settled: { has(url: string): boolean }): boolean {
+  return storiesIn(v).every((s) => settled.has(s.url));
+}
+
+/** The first inner view the user isn't through with, or null. */
+export function firstOpen(views: readonly FrontView[], finished: { has(id: ViewId): boolean }): FrontView | null {
+  return views.find((v) => v.id !== "overview" && !finished.has(v.id)) ?? null;
+}
+
+/** The videos "Watch all" plays: the short ones, in page order. */
+export function queueOf(v: FrontView): StorySnapshot[] {
+  const { queueMaxSeconds } = getConfig().ui.frontPage;
+  return storiesIn(v).filter((s) => s.video && s.video.durationSec <= queueMaxSeconds);
+}
+
+// ---- words ------------------------------------------------------------------------
+
+/** Calendar days from `then` to `now` on this device's clock; never negative. */
+function daysBetween(then: number, now: number): number {
+  const midnight = (t: number): number => new Date(t).setHours(0, 0, 0, 0);
+  // Rounded: a day is 23 or 25 hours long when the clocks change.
+  return Math.max(0, Math.round((midnight(now) - midnight(then)) / (24 * 60 * 60 * 1000)));
+}
+
+/**
+ * When a story was posted, as its edition says it: "14:05 Uhr", "gestern",
+ * "Mittwoch", "18. Dezember". Seen from the edition's own time, so the words
+ * never change while it is shown. "" for an unreadable date.
+ */
+export function storyTime(publishedAt: string, editionAt: number): string {
+  const at = Date.parse(publishedAt);
+  if (Number.isNaN(at)) return "";
+  const s = getStrings().story.time;
+  const days = daysBetween(at, editionAt);
+  if (days === 0) return format(s.today, { time: formatTime(at) });
+  if (days === 1) return s.yesterday;
+  return days < 7 ? formatWeekday(at) : formatDate(at);
+}
+
+/** An edition in the list of editions: "Heute Mittag", "Gestern Abend", "Mittwochabend", "18. Dezember". */
+export function editionDayLabel(e: { composedAt: number; daypart: Daypart }, now: number): string {
+  const s = getStrings().edition.day;
+  const day = editionDay(e.composedAt, now);
+  if (day !== "older") return s[day][e.daypart];
+  if (daysBetween(e.composedAt, now) >= 7) return formatDate(e.composedAt);
+  return format(s.weekday[e.daypart], { weekday: formatWeekday(e.composedAt) });
+}
+
+/** The same inside a sentence: "von heute Mittag", "vom 18. Dezember". */
+export function editionFrom(e: { composedAt: number; daypart: Daypart }, now: number): string {
+  const s = getStrings().edition.from;
+  const day = editionDay(e.composedAt, now);
+  return day === "older" ? format(s.older, { date: formatDate(e.composedAt) }) : s[day][e.daypart];
+}
+
+/** "Abendausgabe"; an edition of another day is named by it: "Gestern Abend". */
+export function editionName(e: { composedAt: number; daypart: Daypart }, now: number): string {
+  const today = editionDay(e.composedAt, now) === "today";
+  return today ? getStrings().edition.names[e.daypart] : editionDayLabel(e, now);
+}
+
+/** "Abendausgabe · Stand 17:05". */
+export function editionLine(e: { composedAt: number; daypart: Daypart }, now: number): string {
+  return format(getStrings().top.editionLine, { edition: editionName(e, now), time: formatTime(e.composedAt) });
+}
+
+/** "Auch bei taz, Der Spiegel und FAZ"; past a few names "und weiteren". */
+export function alsoAt(outlets: readonly string[]): string {
+  const s = getStrings().story;
+  const { alsoMaxNames } = getConfig().ui.story;
+  if (outlets.length <= alsoMaxNames) return format(s.alsoAt, { outlets: formatList(outlets) });
+  return format(s.alsoAtMore, { outlets: outlets.slice(0, alsoMaxNames).join(", ") });
+}

@@ -1,4 +1,5 @@
 import { App } from "./app/App.js";
+import { AppearanceStore, applyAppearance } from "./app/AppearanceStore.js";
 import { bootstrapPlatform } from "./app/Bootstrap.js";
 import { LocaleStore } from "./app/LocaleStore.js";
 import { getConfig, loadConfig } from "./config/Config.js";
@@ -16,8 +17,11 @@ import { browserLanguages, resolveLocale } from "./lang/locale.js";
 async function main(): Promise<void> {
   await loadConfig();
   const platform = bootstrapPlatform();
+  // Text size and colours first, so nothing is painted in the wrong ones.
+  const look = new AppearanceStore(platform.storage).load().then(applyAppearance);
   const choice = await new LocaleStore(platform.storage).load();
   await loadStrings(resolveLocale(choice, browserLanguages(), getConfig().i18n));
+  await look.catch(() => undefined); // the defaults do
   const root = document.getElementById("app");
   if (root) await new App(root, platform, choice).start();
 }

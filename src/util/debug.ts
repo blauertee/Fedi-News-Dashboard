@@ -10,6 +10,7 @@ import type { OAuthClient } from "../auth/OAuthClient.js";
 import type { SettingsStore } from "../app/SettingsStore.js";
 import type { TopicStore } from "../topics/TopicStore.js";
 import type { NewsItem } from "../domain/models.js";
+import type { EditionPage } from "../ui/editionPage.js";
 
 /**
  * Dev-only introspection facade — a sibling of `log` that lets the CLI debug
@@ -80,8 +81,10 @@ export interface DebugRefs {
   auth: OAuthClient;
   settings: SettingsStore;
   topicStore: TopicStore;
-  /** Current Dashboard items, if a run has produced any. */
+  /** The news pool, once there is one. */
   items: () => NewsItem[] | undefined;
+  /** The edition on screen. */
+  page: () => EditionPage | null;
 }
 
 let transportAttached = false;
@@ -168,8 +171,10 @@ export const debug = {
       auth: refs.auth,
       settings: refs.settings,
       topicStore: refs.topicStore,
-      /** Final NewsItems currently on the wall. */
+      /** The news pool: every item an edition can be composed from. */
       items: () => refs.items() ?? [],
+      /** The edition on screen, with its stories. */
+      page: () => refs.page(),
       /** The learned topic tree (PROFILE). */
       tree: () => refs.topicStore.getTree(),
       /** Raw per-channel sample buffers (status, card, meta, pruned, item). */

@@ -32,7 +32,8 @@ const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`)
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { LocaleStore } = await import(`${B}/app/LocaleStore.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
-const { WallFilterStore } = await import(`${B}/app/WallFilterStore.js`);
+const { SavedStore } = await import(`${B}/app/SavedStore.js`);
+const { AppearanceStore } = await import(`${B}/app/AppearanceStore.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { TopicHierarchy } = await import(`${B}/topics/TopicHierarchy.js`);
@@ -107,11 +108,11 @@ async function seededDevice() {
   await settings.load();
   await settings.setMinTimeWindowMs(12 * 3600_000);
   await settings.setRefreshIntervalMs(0);
-  await settings.setFirstPaintFraction(0.9);
   await settings.setBackgroundRefresh(false);
   await settings.setFeedSource({ kind: "list", listId: "4242" });
   await new LocaleStore(storage).save("de-DE");
-  await new WallFilterStore(storage).save("videos");
+  await new SavedStore(storage).add({ url: "https://news.example/a", title: "Kept", outlet: "News", publishedAt: "2026-12-24T10:00:00.000Z" }, 1000);
+  await new AppearanceStore(storage).save({ textSize: "xlarge", theme: "dark" });
   // Things that must never leave the device.
   await storage.set("SECRET", keys.ACCESS_TOKEN.key, "tok-SECRET-123", keys.ACCESS_TOKEN.rev);
   await storage.set("SECRET", "instance", "inst.example", 1);
@@ -132,7 +133,8 @@ async function readProfile(storage) {
     source: settings.feedSource,
     background: settings.backgroundRefresh,
     locale: await new LocaleStore(storage).load(),
-    filter: await new WallFilterStore(storage).load(),
+    saved: await new SavedStore(storage).list(),
+    appearance: await new AppearanceStore(storage).load(),
   };
 }
 
@@ -151,7 +153,7 @@ async function readProfile(storage) {
   check("envelope: app version", file.appVersion === APP_VERSION);
   check(
     "entries: exactly the portable keys",
-    isDeepStrictEqual(Object.keys(file.entries).sort(), ["backgroundRefresh", "blockedOutlets", "feedKnobs", "progressiveKnobs", "topics:tree", "uiLocale", "wallFilter"]),
+    isDeepStrictEqual(Object.keys(file.entries).sort(), ["appearance", "backgroundRefresh", "blockedOutlets", "feedKnobs", "progressiveKnobs", "savedStories", "topics:tree", "uiLocale"]),
     Object.keys(file.entries),
   );
   check("entries carry their revision", file.entries["topics:tree"].rev === keys.TOPIC_TREE.rev);
@@ -164,7 +166,7 @@ async function readProfile(storage) {
   check("wipe emptied the profile", (await backend.list("PROFILE")).length === 0);
   const r = new ProfileTransfer(storage).parse(text);
   check("own export parses", r.ok, r.problem);
-  check("plan lists the parts", isDeepStrictEqual(r.plan?.parts, ["interests", "blockedSites", "settings", "language"]), r.plan?.parts);
+  check("plan lists the parts", isDeepStrictEqual(r.plan?.parts, ["interests", "blockedSites", "saved", "settings", "language"]), r.plan?.parts);
   check("plan counts the blocked outlets", r.plan?.blockedCount === 2);
   check("plan skips nothing", r.plan?.skipped.length === 0);
   await new ProfileTransfer(storage).apply(r.plan);
@@ -176,7 +178,7 @@ async function readProfile(storage) {
   check("round trip restores progressive knobs", isDeepStrictEqual(after.progressive, before.progressive));
   check("round trip restores the language", after.locale === "de-DE");
   check("round trip restores the background switch", after.background === false);
-  check("round trip restores the wall filter", after.filter === "videos");
+  check("round trip restores the saved stories and the look", isDeepStrictEqual(after.saved, before.saved) && after.saved.length === 1 && isDeepStrictEqual(after.appearance, { textSize: "xlarge", theme: "dark" }));
   check("secrets untouched by the import", (await storage.peek("SECRET", keys.ACCESS_TOKEN.key)) === "tok-SECRET-123");
 
   // A new PC signed in to another account: its feed source (a list of *that*
@@ -186,7 +188,7 @@ async function readProfile(storage) {
   const otherSettings = new SettingsStore(otherStorage);
   await otherSettings.load();
   await otherSettings.setFeedSource({ kind: "list", listId: "other-account-7" });
-  await otherSettings.setReconcileIntervalMs(60_000);
+  await otherSettings.setRefreshIntervalMs(60_000);
   await new BlockedOutletStore(otherStorage).block("only-here.example");
   const r2 = new ProfileTransfer(otherStorage).parse(text);
   await new ProfileTransfer(otherStorage).apply(r2.plan);
@@ -265,13 +267,16 @@ async function readProfile(storage) {
     ["tree as array", withEntries({ ...good.entries, "topics:tree": { ...tree, value: [] } }), "damaged"],
     ["blocked list with a number", withEntries({ ...good.entries, blockedOutlets: { rev: 1, value: ["a.example", 7] } }), "damaged"],
     ["unknown feed knob", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { EVIL: 1 } } }), "damaged"],
-    ["reconcile interval below the clamp", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { RECONCILE_INTERVAL_MS: 0 } } }), "damaged"],
+    ["refresh interval below the clamp", withEntries({ ...good.entries, progressiveKnobs: { rev: 2, value: { REFRESH_INTERVAL_MS: 5 } } }), "damaged"],
     ["topic id that is an object built-in", withEntries({ ...good.entries, "topics:tree": { ...tree, value: { constructor: { ...tree.value.tech, id: "constructor" } } } }), "damaged"],
     ["background switch as a string", withEntries({ ...good.entries, backgroundRefresh: { rev: 1, value: "yes" } }), "damaged"],
-    ["unknown wall filter", withEntries({ ...good.entries, wallFilter: { rev: 1, value: "podcasts" } }), "damaged"],
+    ["unknown text size", withEntries({ ...good.entries, appearance: { rev: 1, value: { textSize: "9000px", theme: "auto" } } }), "damaged"],
+    ...[
+      { url: "javascript:alert(1)" }, { url: "https://news.example/" + "x".repeat(5000) }, { title: "" }, { title: 5 }, { publishedAt: "soon" }, { savedAt: "x" }, { onclick: "x" },
+    ].map((over) => [`saved story with ${JSON.stringify(over).slice(0, 40)}`, withEntries({ ...good.entries, savedStories: { rev: 1, value: [{ url: "https://news.example/a", title: "T", outlet: "O", publishedAt: "2026-12-24T10:00:00.000Z", savedAt: 1, ...over }] } }), "damaged"]),
+    ["too many saved stories", withEntries({ ...good.entries, savedStories: { rev: 1, value: Array.from({ length: 5000 }, (_, i) => ({ url: `https://news.example/${i}`, title: "T", outlet: "O", publishedAt: "2026-12-24T10:00:00.000Z", savedAt: 1 })) } }), "damaged"],
     ["unsupported language", withEntries({ ...good.entries, uiLocale: { rev: 1, value: "xx-XX" } }), "damaged"],
-    ["reconcile interval no timer can take (would fire nonstop)", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { RECONCILE_INTERVAL_MS: 2 ** 31 } } }), "damaged"],
-    ["refresh interval no timer can take", withEntries({ ...good.entries, progressiveKnobs: { rev: 1, value: { REFRESH_INTERVAL_MS: 1e300 } } }), "damaged"],
+    ["refresh interval no timer can take", withEntries({ ...good.entries, progressiveKnobs: { rev: 2, value: { REFRESH_INTERVAL_MS: 1e300 } } }), "damaged"],
     ["number overflowing to Infinity", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { MIN_TIME_WINDOW_MS: 0 } } }).replace('"MIN_TIME_WINDOW_MS":0', '"MIN_TIME_WINDOW_MS":1e999'), "damaged"],
     ["negative time span", withEntries({ ...good.entries, feedKnobs: { rev: 1, value: { MIN_TIME_WINDOW_MS: -1 } } }), "damaged"],
     ["negative topic frequency", withEntries({ ...good.entries, "topics:tree": { ...tree, value: { tech: { ...tree.value.tech, df: -3 } } } }), "damaged"],
@@ -299,7 +304,7 @@ async function readProfile(storage) {
   check("wrong revision on one entry: file still accepted", mixed.ok);
   check("wrong revision: entry skipped", mixed.ok && !mixed.plan.entries.has("topics:tree"));
   check("wrong revision: reported as skipped", mixed.ok && isDeepStrictEqual(mixed.plan.skipped, ["interests"]), mixed.plan?.skipped);
-  check("wrong revision: the rest is planned", mixed.ok && isDeepStrictEqual(mixed.plan.parts, ["blockedSites", "settings", "language"]));
+  check("wrong revision: the rest is planned", mixed.ok && isDeepStrictEqual(mixed.plan.parts, ["blockedSites", "saved", "settings", "language"]));
   check("parsing alone wrote nothing", isDeepStrictEqual(await rawTier(backend, "PROFILE"), snapshot));
 
   // …and loading it must not cost the interests this device has.
@@ -405,7 +410,7 @@ async function readProfile(storage) {
   // Every module that touches the PROFILE tier must be one whose keys are
   // registered in keys.ts + ProfileTransfer's table — a new one fails here.
   const exempt = new Set(["src/platform/storage/StorageFacade.ts", "src/platform/storage/StorageBackend.ts", "src/platform/storage/ExtensionBackend.ts", "src/platform/storage/AndroidBackend.ts", "src/platform/storage/DevIndexedDBBackend.ts", "src/util/debug.ts"]);
-  const expected = ["src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SettingsStore.ts", "src/app/WallFilterStore.ts", "src/startpage/SetupStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicStore.ts"];
+  const expected = ["src/app/AppearanceStore.ts", "src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SavedStore.ts", "src/app/SettingsStore.ts", "src/startpage/SetupStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicStore.ts"];
   const users = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

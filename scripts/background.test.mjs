@@ -29,7 +29,7 @@ log.settings.minLevel = 6;
 const { getConfig } = await import(`${B}/config/Config.js`);
 const P = await import(`${B}/app/BackgroundPolicy.js`);
 const { BackgroundRefresher } = await import(`${B}/app/BackgroundRefresher.js`);
-const { HeadlessWall } = await import(`${B}/app/HeadlessWall.js`);
+const { NewsPool } = await import(`${B}/app/NewsPool.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
@@ -462,7 +462,7 @@ async function world({ signedIn = true } = {}) {
   await new DismissedStore(w.storage).add(urlOf(1005));
   let asked = 0;
   w.fake.onTimeline = async () => {
-    if (!asked++) w.bus.emit({ type: "dismissed", url: urlOf(1006) });
+    if (!asked++) w.bus.emit({ type: "dismissed", url: urlOf(1006), dismissed: true });
   };
   await w.bg.tick("test");
   const urls = (await w.wall.load()).map((i) => i.canonicalUrl);
@@ -519,7 +519,7 @@ async function world({ signedIn = true } = {}) {
       },
     },
   };
-  await runRefreshCycle(deps, new HeadlessWall([], () => false), {
+  await runRefreshCycle(deps, new NewsPool([], () => false), {
     signal: abort.signal,
     onProgress: (done) => seen.push(done),
   }).catch(() => (threw = true));
@@ -528,7 +528,7 @@ async function world({ signedIn = true } = {}) {
 }
 
 {
-  // HeadlessWall applies the dashboard's model rules.
+  // The pool's rules, the same in a tab and here.
   const item = (url, extra = {}) => ({
     canonicalUrl: url,
     outletDomain: new URL(url).hostname,
@@ -537,20 +537,23 @@ async function world({ signedIn = true } = {}) {
     sharers: {},
     ...extra,
   });
-  const wall = new HeadlessWall(
+  const wall = new NewsPool(
     [item("https://a.example/1"), item("https://blocked.example/1"), item("https://a.example/hidden", { interestSignal: -1 })],
     (d) => d === "blocked.example",
   );
-  check("headless seed drops blocked + hidden items", wall.currentItems.length === 1);
+  check("pool: blocked outlets don't join; what the interests hide stays for the composer to leave out", wall.currentItems.length === 2 && !wall.knownUrls().has("https://blocked.example/1"));
   wall.appendItems([item("https://a.example/1"), item("https://a.example/2"), item("https://blocked.example/2")]);
-  check("headless append skips known + blocked", wall.knownUrls().size === 2);
+  check("pool: append skips known + blocked", wall.knownUrls().size === 3);
   wall.currentItems[0].read = true;
   wall.applyUpdates([item("https://a.example/1", { score: 9 }), item("https://a.example/2", { interestSignal: -1 })]);
-  check("headless update keeps `read`", wall.currentItems[0].read === true && wall.currentItems[0].score === 9);
-  check("headless update drops items pushed past the hide gate", wall.currentItems.length === 1);
+  check("pool: an update keeps `read`", wall.currentItems[0].read === true && wall.currentItems[0].score === 9);
+  check("pool: marking read reports whether anything changed", wall.markRead(["https://a.example/2", "https://gone.example/"]) === true && wall.markRead(["https://a.example/2"]) === false);
+  wall.dismiss("https://a.example/hidden");
+  wall.appendItems([item("https://a.example/hidden")]);
+  check("pool: a dismissed story leaves and never comes back", wall.currentItems.length === 2 && wall.knownUrls().has("https://a.example/hidden"));
   wall.appendItems([item("https://a.example/old", { sourcePostCreatedAt: new Date(Date.now() - cfg.cache.maxItemAgeMs - MIN).toISOString() })]);
   wall.pruneExpired();
-  check("headless prune drops aged-off items", wall.currentItems.length === 1);
+  check("pool: aged-off items are pruned", wall.currentItems.length === 2);
 }
 
 {

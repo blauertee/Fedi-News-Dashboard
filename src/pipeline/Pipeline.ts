@@ -12,7 +12,8 @@ import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { isAppeal, looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -134,7 +135,7 @@ export class Pipeline {
     const candidates: Candidate[] = [];
     const sharersByUrl = new Map<string, Record<string, SharerStats>>();
     const now = Date.now();
-    const { descriptionMaxChars: maxDesc, titleMaxChars } = getConfig().ui.tile;
+    const { descriptionMaxChars: maxDesc, titleMaxChars } = getConfig().ui.story;
     const { shortenerHosts } = getConfig().url;
     // Outlets the user blocked never enter the pipeline — not surfaced, not
     // enriched, and never folded into the per-outlet baseline.
@@ -179,6 +180,9 @@ export class Pipeline {
         continue;
       }
 
+      // A clip that asks for donations is an appeal, not a story.
+      if (!status.card && !link && isAppeal(status)) continue;
+
       const card = status.card;
       const attachments = status.mediaAttachments;
       // One tile per article; later sharers still aggregate engagement in the
@@ -193,6 +197,8 @@ export class Pipeline {
           existing.item.title = card.title.trim() || existing.item.title;
           existing.item.description = card.description.trim() || existing.item.description;
           existing.item.imageUrl = card.image ?? existing.item.imageUrl;
+          const named = outletNameFrom(card.providerName);
+          if (named) existing.item.outletName = named;
         }
         continue;
       }
@@ -201,15 +207,18 @@ export class Pipeline {
       const video = resolveVideo({ pageUrl: url, card, attachments, outlet: domainOf(url) });
       if (video) debug.sample("video", { url, stage: "card", video });
       const text = textFromHtml(status.content);
-      // A post without a card is named by its own text: a native video as a
-      // whole, a link post by the line that reads like a headline.
-      const own = link ? statusText(status.content) : null;
-      const ownTitle = own ? own.title : !card?.title?.trim() && text ? truncate(text, titleMaxChars) : "";
-      const ownDescription = own
-        ? truncate(own.teaser, maxDesc)
+      // A post without a card is named by its own text: by the line that reads
+      // like a headline, a native video without one by all of it.
+      const own = !card ? statusText(status.content) : null;
+      const whole = !card?.title?.trim() && !link && text ? truncate(text, titleMaxChars) : "";
+      const ownTitle = own?.title || whole;
+      const ownDescription = own?.title || link
+        ? truncate(own?.teaser ?? "", maxDesc)
         : ownTitle && ownTitle.length >= text.length
           ? ""
           : truncate(text, maxDesc);
+      // A post without any link (a native video) is its account's own story.
+      const outletName = outletNameFrom(card?.providerName ?? (link ? "" : status.account.displayName));
       const picture = link ? attachments.find((m) => m.type === "image") : undefined;
       const candidate: Candidate = {
         item: {
@@ -224,6 +233,7 @@ export class Pipeline {
           description: card?.description?.trim() || ownDescription,
           imageUrl: card?.image ?? video?.poster ?? picture?.previewUrl ?? picture?.url ?? null,
           outletDomain: domainOf(url),
+          ...(outletName ? { outletName } : {}),
           // Hashtags give instant topics; page tags merge in after enrichment.
           tags: [...hashtags],
           topics: this.stages.tagger.normalize(hashtags),

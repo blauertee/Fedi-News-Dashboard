@@ -265,7 +265,7 @@ function item(popularity, topics, createdAt = "2026-07-01T00:00:00Z") {
   // Niche tag: 3 dismisses should push the gate under GATE_HIDE_EPS.
   {
     const { learner, aff } = fakeLearner({ niche: 4 }, 1000);
-    for (let i = 0; i < 3; i++) await learner.devalueOne("niche");
+    for (let i = 0; i < 3; i++) await learner.devalue(["niche"]);
     const gate = 1 + Math.min(0, aff.niche);
     check("niche tag hides in ~3 dismisses", gate < EPS && aff.niche >= -1);
   }
@@ -273,7 +273,7 @@ function item(popularity, topics, createdAt = "2026-07-01T00:00:00Z") {
   // Broad root: after 3 dismisses it must NOT yet be hidden (slow to hide).
   {
     const { learner, aff } = fakeLearner({ world: 400 }, 1000);
-    for (let i = 0; i < 3; i++) await learner.devalueOne("world");
+    for (let i = 0; i < 3; i++) await learner.devalue(["world"]);
     const gate = 1 + Math.min(0, aff.world);
     check("broad root resists a few dismisses", gate > EPS && aff.world > -1);
   }

@@ -8,7 +8,7 @@ import { httpUrl } from "../../util/url.js";
  *
  * It has to be. In a Capacitor WebView `window.open` / `target="_blank"` either
  * does nothing or navigates the WebView itself, which tears down the running
- * app and loses the wall. Android needs a Custom Tab instead, which is exactly
+ * app and loses the page. Android needs a Custom Tab instead, which is exactly
  * what the README anticipates for the mobile reader.
  */
 export interface Opener {

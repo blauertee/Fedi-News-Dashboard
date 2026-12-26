@@ -2,7 +2,7 @@
  * Fire-and-forget messaging between same-origin contexts (dashboard tabs, and
  * the Firefox extension background). Backed by `BroadcastChannel`; where that is
  * missing the channel is a no-op and receivers fall back to re-reading the
- * shared wall cache (see `App.syncFromCache`). A sender never receives its own
+ * saved pool (see `App.syncFromCache`). A sender never receives its own
  * messages.
  */
 export interface TabChannel<M> {

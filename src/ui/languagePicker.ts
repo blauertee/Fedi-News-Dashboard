@@ -30,6 +30,13 @@ export function languageName(tag: string, supported: readonly string[]): string 
   return tag;
 }
 
+/** The same select as an element, for views built with the DOM. */
+export function languageSelect(id: string, className: string, state: LanguagePickerState): HTMLSelectElement {
+  const holder = document.createElement("template");
+  holder.innerHTML = languageSelectHtml(id, className, state);
+  return holder.content.firstElementChild as HTMLSelectElement;
+}
+
 /**
  * The `<select>` used on the login screen and in Settings: "Automatic
  * (<language>)" first, then every supported locale under its own name, sorted

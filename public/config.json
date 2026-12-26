@@ -451,6 +451,16 @@
         "finanztip.de": "economy",
         "propublica.org": "world"
       },
+      "names": {
+        "3sat.de": "3sat", "arte.tv": "ARTE", "bbc.co.uk": "BBC", "bbc.com": "BBC", "br.de": "BR24", "derstandard.at": "Der Standard",
+        "deutschlandfunk.de": "Deutschlandfunk", "deutschlandfunkkultur.de": "Deutschlandfunk Kultur", "dw.com": "Deutsche Welle", "faz.net": "FAZ",
+        "fr.de": "Frankfurter Rundschau", "heise.de": "heise online", "hessenschau.de": "hessenschau", "ksta.de": "Kölner Stadt-Anzeiger",
+        "l-iz.de": "Leipziger Zeitung", "mdr.de": "MDR", "n-tv.de": "n-tv", "ndr.de": "NDR", "netzpolitik.org": "netzpolitik.org", "nzz.ch": "NZZ",
+        "orf.at": "ORF", "radiobremen.de": "Radio Bremen", "rbb24.de": "rbb24", "rnz.de": "Rhein-Neckar-Zeitung", "sr.de": "SR", "srf.ch": "SRF",
+        "spektrum.de": "Spektrum", "spiegel.de": "Der Spiegel", "sportschau.de": "Sportschau", "sueddeutsche.de": "Süddeutsche Zeitung",
+        "swr.de": "SWR", "swr3.de": "SWR3", "tagesschau.de": "tagesschau", "tagesspiegel.de": "Tagesspiegel", "taz.de": "taz", "t-online.de": "t-online",
+        "vimeo.com": "Vimeo", "wdr.de": "WDR", "welt.de": "WELT", "youtu.be": "YouTube", "youtube.com": "YouTube", "zdf.de": "ZDF", "zdfheute.de": "ZDFheute", "zeit.de": "DIE ZEIT"
+      },
       "satire": [
         "derpostillon@mastodon.social", "postillon24@loma.ml", "der-postillon.com",
         "titanic@die-partei.social", "titanic-magazin.de", "theonion.com", "theonion@flipboard.com",
@@ -660,6 +670,11 @@
         "\\blesen sie (?:jetzt|mehr|hier)\\b",
         "\\bmehr \\.\\.\\.|\\bmehr\\.\\.\\."
       ]
+    },
+    "followUps": {
+      "windowMs": 604800000,
+      "minGapMs": 21600000,
+      "threshold": 0.25
     }
   },
   "ranking": {
@@ -684,16 +699,7 @@
     "MIN_TIME_WINDOW_MS": 86400000
   },
   "progressive": {
-    "FIRST_PAINT_FRACTION": 0.6,
-    "RECONCILE_INTERVAL_MS": 30000,
     "REFRESH_INTERVAL_MS": 600000,
-    "FIRST_PAINT_TIMEOUT_MS": 12000,
-    "RECONCILE_CAP": 2,
-    "REORDER_DIVERGENCE_PER_TILE": 4,
-    "REORDER_MIN_ITEMS": 12,
-    "REORDER_COOLDOWN_MS": 600000,
-    "FIRST_PAINT_FRACTION_MIN": 0.05,
-    "RECONCILE_INTERVAL_MIN_MS": 1000,
     "REFRESH_INTERVAL_MIN_MS": 60000
   },
   "discovery": {
@@ -812,16 +818,31 @@
     }
   },
   "ui": {
-    "tile": {
-      "hotThreshold": 0.75,
-      "warmThreshold": 0.6,
+    "story": {
+      "outletNameMaxChars": 40,
+      "likedThreshold": 0.05,
+      "alsoMaxNames": 3,
+      "savedMax": 300,
+      "menuMarginPx": 8,
+      "toastMs": 10000,
       "descriptionMaxChars": 280,
-      "flipDurationMs": 180,
-      "maxVisible": 20,
-      "interestBadgeThreshold": 0.05,
-      "menuViewportMarginPx": 8,
-      "menuOffsetPx": 4,
       "titleMaxChars": 120
+    },
+    "appearance": {
+      "textSize": "large",
+      "theme": "auto"
+    },
+    "settings": {
+      "maxPrimarySources": 3,
+      "spanHours": [12, 24, 36],
+      "refreshMinutes": [5, 10, 15, 30, 60, 0]
+    },
+    "frontPage": {
+      "placeSaveMs": 300,
+      "previewDelayMs": 400,
+      "settleMs": 500,
+      "queueMaxSeconds": 900,
+      "noneNewMs": 60000
     },
     "videoPlayer": {
       "loadTimeoutMs": 20000,
@@ -839,18 +860,6 @@
       "neutral": 0,
       "levels": [-1, -0.5, 0, 0.5, 1],
       "heatToneThreshold": 0.2
-    },
-    "settingsDialog": {
-      "firstPaintStepPercent": 5
-    },
-    "wall": {
-      "showMoreBatch": 12,
-      "autoReveal": true,
-      "autoRevealMarginPx": 400,
-      "autoRevealLimit": 68,
-      "atTopPx": 120,
-      "idleMs": 20000,
-      "autoApplyWhenIdle": true
     },
     "edition": {
       "awayMs": 1800000,
@@ -897,6 +906,9 @@
           "\\bquiz\\b"
         ]
       },
+      "continuity": {
+        "max": 2
+      },
       "section": {
         "order": ["germany", "world", "region", "economy", "science", "culture", "sport"],
         "max": 7,
@@ -910,7 +922,7 @@
       "videos": {
         "size": 3,
         "expandSize": 3,
-        "maxExpansions": 1,
+        "maxExpansions": 3,
         "minStories": 2,
         "perOutletMax": 2,
         "afterSection": 2
@@ -922,16 +934,11 @@
       },
       "history": {
         "max": 6,
-        "maxStories": 40,
+        "maxStories": 120,
         "titleMaxChars": 200,
-        "urlMaxChars": 1024
+        "urlMaxChars": 1024,
+        "teaserMaxChars": 300
       }
-    },
-    "wallFilter": {
-      "defaultFilter": "all"
-    },
-    "statusBar": {
-      "tickMs": 30000
     },
     "discover": {
       "descriptionMaxChars": 160,
@@ -961,7 +968,9 @@
     "maxItemAgeMs": 129600000,
     "backfillKeepMs": 86400000,
     "dismissedKeepMs": 1209600000,
-    "dismissedMax": 1000
+    "dismissedMax": 1000,
+    "readKeepMs": 2592000000,
+    "readMax": 500
   },
   "profileTransfer": {
     "maxFileBytes": 8388608,
@@ -975,7 +984,8 @@
     "CLICK_STEP": 0.1,
     "DISMISS_DECAY": 0.6,
     "CREDIT_SPLIT": 0.5,
-    "R0": 0.1
+    "R0": 0.1,
+    "EXPLICIT_FACTOR": 5
   },
   "net": {
     "apiConcurrency": 6,
@@ -1012,7 +1022,8 @@
     "plainStatus": {
       "quietMs": 10800000,
       "askHelperAfterMs": 86400000,
-      "maxHelperNameChars": 40
+      "maxHelperNameChars": 40,
+      "dayPartHours": [5, 11, 14, 18]
     }
   },
   "refresh": {
@@ -1023,7 +1034,8 @@
     "statsUpdater": {
       "requestBudget": 40,
       "visibleShare": 0.75,
-      "minPostAgeMs": 300000
+      "minPostAgeMs": 300000,
+      "topItems": 20
     },
     "poolBackfill": {
       "pagesPerStep": 2,

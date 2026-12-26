@@ -26,7 +26,7 @@ export class FediLogin {
   /** Render the instance-input form into the shell's content area. */
   render(): void {
     const s = getStrings().login;
-    const container = this.root.querySelector<HTMLElement>("#tile-wall") ?? this.root;
+    const container = this.root.querySelector<HTMLElement>("#front-page") ?? this.root;
     container.innerHTML = `
       <section class="login">
         <h2 class="login__title">${escapeHtml(s.title)}</h2>

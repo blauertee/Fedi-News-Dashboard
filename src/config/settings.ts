@@ -52,7 +52,7 @@ export interface RankingKnobs {
    *  maximally informative. Together with the specificity term this makes the
    *  boost weight an inverted-U peaking at genuinely attested niche topics. */
   SUPPORT_K: number;
-  /** Gate below which an item is filtered off the wall entirely (a learned or
+  /** Gate below which an item is filtered out of the pool entirely (a learned or
    *  manual hide that has reached, in effect, "gone"). */
   GATE_HIDE_EPS: number;
 }
@@ -73,6 +73,8 @@ export interface LearningKnobs {
    *  fraction `df/N = R0` of items learns at half speed. Scale-free (uses the
    *  breadth fraction, not the raw count) so old profiles stay trainable. */
   R0: number;
+  /** "More like this" in a story's menu counts as this many opens: it was said, not guessed. */
+  EXPLICIT_FACTOR: number;
 }
 
 export interface TopicKnobs {
@@ -86,7 +88,7 @@ export interface TopicKnobs {
 
 export interface FeedKnobs {
   /**
-   * How far back the wall reaches: after the most recent stories are up, the
+   * How far back the pool reaches: after the most recent stories are up, the
    * feed is paged backwards until it covers this much time. User-editable
    * (Settings, "How far back to look"); part of the portable PROFILE tier.
    */
@@ -94,10 +96,6 @@ export interface FeedKnobs {
 }
 
 export interface ProgressiveKnobs {
-  /** Paint the wall once this fraction (0–1) of candidates have settled. */
-  FIRST_PAINT_FRACTION: number;
-  /** How often the wall nudges tiles toward ranked order, in ms. */
-  RECONCILE_INTERVAL_MS: number;
   /** How often the feed refreshes in the background, in ms (0 disables). */
   REFRESH_INTERVAL_MS: number;
 }

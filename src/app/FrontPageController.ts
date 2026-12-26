@@ -1,0 +1,617 @@
+import type { Platform } from "./Bootstrap.js";
+import type { NewsPool } from "./NewsPool.js";
+import type { WallMessage } from "./RefreshProtocol.js";
+import type { TabChannel } from "../platform/sync/TabChannel.js";
+import type { StartPageServices } from "../startpage/services.js";
+import type { InterestLearner } from "../topics/InterestLearner.js";
+import type { BlockedOutletStore } from "./BlockedOutletStore.js";
+import type { NewsItem } from "../domain/models.js";
+import { DismissedStore } from "./DismissedStore.js";
+import { EditionDesk } from "./EditionDesk.js";
+import { EditionStore, type CurrentEdition, type Place } from "./EditionStore.js";
+import { ReadHistoryStore } from "./ReadHistoryStore.js";
+import { SavedStore } from "./SavedStore.js";
+import { StorySteering, type Undo } from "./StorySteering.js";
+import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
+import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
+import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
+import { FrontPage, type EmptyState, type PageState } from "../ui/FrontPage.js";
+import type { UpdateState } from "../ui/Masthead.js";
+import type { SteerAction, StoryCard } from "../ui/StoryCard.js";
+import { SavedDialog } from "../ui/SavedDialog.js";
+import { Toast } from "../ui/Toast.js";
+import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
+import { WhyDialog } from "../ui/WhyDialog.js";
+import { plainStatus } from "../ui/plainStatus.js";
+import { actionLabel } from "../ui/statusText.js";
+import { retryAtOf, type AppError } from "../platform/net/NetErrors.js";
+import { getConfig } from "../config/Config.js";
+import { format, formatTime, getStrings, plural } from "../lang/Strings.js";
+import { attempt } from "../util/attempt.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("front-page");
+
+export interface FrontPageDeps {
+  platform: Platform;
+  pool: NewsPool;
+  /** Read the saved pool into `pool`, once; later calls wait for the same reading. */
+  loadPool(): Promise<void>;
+  channel: TabChannel<WallMessage>;
+  services: StartPageServices;
+  learner: InterestLearner;
+  blockedOutlets: BlockedOutletStore;
+  instance: string;
+  /** Last successful refresh by any tab or the background. */
+  lastRefreshAt(): Promise<number | null>;
+  /**
+   * Fetch news now, through the shared lock; true unless it failed. The first time
+   * ever it loads the whole feed. `onFetched`: the new stories are in the pool,
+   * though the refresh isn't done yet.
+   */
+  refresh(onFetched?: () => void): Promise<boolean>;
+  /** Put what a refresh still running has found so far into the pool. */
+  takeArrived(): void;
+  /** Whether the pool reaches back over the whole time span (a first load fills it step by step). */
+  isPoolFull(): Promise<boolean>;
+  /** What to say, and offer, when there is no story at all. */
+  emptyState(): EmptyState;
+  onSignIn(): void;
+  onOpenSources(): void;
+  onOpenInterests(): void;
+  onOpenSettings(): void;
+}
+
+/**
+ * The life of the front page in one tab: which edition is on screen, when a new
+ * one takes its place, and what the user does with the stories.
+ *
+ * The rule behind all of it (docs/ARCHITECTURE.md, "Editions"): **a page being
+ * looked at never changes by itself.** Refreshes only fill the pool and update the
+ * control in the bar. Another edition appears when the page is opened or shown
+ * again (`decideEdition`), when a newer one was made in another tab and this one
+ * was hidden, or when the user asks.
+ */
+export class FrontPageController {
+  readonly editions: EditionStore;
+  readonly steering: StorySteering;
+  readonly saved: SavedStore;
+  readonly history: ReadHistoryStore;
+  readonly player: VideoPlayerDialog;
+  readonly page: FrontPage;
+  private readonly desk: EditionDesk;
+  private readonly toast = new Toast();
+  private readonly why: WhyDialog;
+  private readonly savedDialog: SavedDialog;
+  /** The current edition as this tab knows it — also while a past one is on screen. */
+  private current: CurrentEdition | null = null;
+  private read = new Set<string>();
+  private savedUrls = new Set<string>();
+  /** Read in another tab while this one was being looked at. */
+  private readLater = new Set<string>();
+  private error: AppError | null = null;
+  /** The user pressed "Check for news", and what came of it is still on show. */
+  private asked = false;
+  private askedTimer: ReturnType<typeof setTimeout> | null = null;
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  private previewDirty = false;
+  private awayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** An edition is being decided on or prepared. */
+  private busy = false;
+  private stopped = false;
+
+  constructor(
+    root: HTMLElement,
+    private readonly deps: FrontPageDeps,
+  ) {
+    const { platform } = deps;
+    const { storage } = platform;
+    this.editions = new EditionStore(storage, platform.locks);
+    this.saved = new SavedStore(storage);
+    this.history = new ReadHistoryStore(storage);
+    this.steering = new StorySteering({
+      learner: deps.learner,
+      blockedOutlets: deps.blockedOutlets,
+      dismissedStories: new DismissedStore(storage),
+      onDismissed: (url, dismissed) => deps.channel.post({ type: "dismissed", url, dismissed }),
+    });
+    const { pool } = deps;
+    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering });
+    this.player = new VideoPlayerDialog(root, {
+      embeds: platform.embeds,
+      onOpenExternal: (url) => platform.opener.open(url),
+      onOpen: (item) => void attempt("learn from a click", deps.learner.reinforce(item.topics)),
+      onStart: (item) => this.markRead(item.canonicalUrl),
+      nextAfter: (item) => this.videoAfter(item),
+      save: {
+        has: (item) => this.savedUrls.has(item.canonicalUrl),
+        set: (item, saved) => {
+          const story = this.storyOf(item.canonicalUrl);
+          if (!story) return;
+          void attempt("save a story", this.save(story, saved));
+          this.page.setSaved(story.url, saved);
+        },
+      },
+    });
+    this.page = new FrontPage(root, {
+      onOpen: (story, url) => this.open(story, url),
+      onPlay: (story) => {
+        this.page.keepPlace(); // the player adds its own entry to the history
+        this.player.open(asNewsItem(story));
+      },
+      onPlayAll: () => {
+        const videos = this.page.viewById("videos");
+        this.page.keepPlace();
+        if (videos) this.player.openQueue(queueOf(videos).map(asNewsItem));
+      },
+      canPlay: (story) => this.player.canPlay(asNewsItem(story)),
+      onSave: (story, saved) => void attempt("save a story", this.save(story, saved)),
+      onSteer: (action, story, card) => void attempt("keep a preference", this.steer(action, story, card)),
+      onMenu: () => this.toast.hide(),
+      onPlace: (place) => void attempt("note the place", this.editions.savePlace(place)),
+      onCheck: () => void this.check(),
+      onShowNew: () => void this.showNew(),
+      loadPastEditions: () => this.editions.listPastEditions(),
+      onEdition: (id) => void this.showEdition(id),
+      onReturnTo: (place) => void this.returnTo(place),
+      onOpenExternal: (url) => platform.opener.open(url),
+      onOpenSources: () => deps.onOpenSources(),
+      onOpenInterests: () => deps.onOpenInterests(),
+      onOpenSaved: () => void this.savedDialog.open(),
+      onOpenSettings: () => deps.onOpenSettings(),
+    });
+    // After the page has built its frame, which empties `root`.
+    root.append(this.player.element);
+    this.why = new WhyDialog(root, (url) => platform.opener.open(url));
+    this.savedDialog = new SavedDialog(root, {
+      loadSaved: () => this.saved.list(),
+      loadRead: () => this.history.list(),
+      onOpen: (url) => platform.opener.openArticle(url),
+      onRemove: async (url) => {
+        await attempt("remove a saved story", this.saved.remove(url));
+        this.savedUrls.delete(url);
+        this.page.setSaved(url, false);
+        this.toast.show(getStrings().toast.removed);
+      },
+    });
+  }
+
+  // ---- opening, leaving, coming back ------------------------------------------------------
+
+  /** The page was opened: show the stored edition at once, or prepare a new one if it is time for that. */
+  async start(): Promise<void> {
+    const [stored, read, saved] = await Promise.all([
+      this.editions.load(),
+      this.history.list(),
+      this.saved.list(),
+      this.steering.load(),
+      this.applySimpleMode(),
+      this.renderWeather(),
+    ]);
+    this.current = stored;
+    this.read = new Set(read.map((r) => r.url));
+    this.savedUrls = new Set(saved.map((s) => s.url));
+    await this.decide(true);
+    await this.editions.touchLastSeen(Date.now(), true);
+    this.watchPresence();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    for (const timer of [this.previewTimer, this.awayTimer, this.askedTimer]) if (timer) clearTimeout(timer);
+    this.player.close();
+  }
+
+  private watchPresence(): void {
+    const here = (): void => void attempt("note the time", this.editions.touchLastSeen(Date.now()));
+    for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+      window.addEventListener(type, here, { passive: true });
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.takeOverReads();
+        void this.editions.touchLastSeen(Date.now(), true);
+        // Away long enough: prepare the new edition now, not in front of the user.
+        this.awayTimer = setTimeout(() => void this.reconsider(), getConfig().ui.edition.awayMs);
+        return;
+      }
+      if (this.awayTimer) clearTimeout(this.awayTimer);
+      this.awayTimer = null;
+      void this.reconsider().then(() => this.editions.touchLastSeen(Date.now(), true));
+    });
+  }
+
+  /** The tab is hidden, or shown again: take over a newer edition, or make one if it is time. */
+  private async reconsider(): Promise<void> {
+    if (this.stopped || this.busy || this.page.showsPast || this.player.isOpen || document.querySelector("dialog[open]")) return;
+    this.takeOverReads();
+    const stored = await this.editions.load();
+    if (stored && stored.edition.id !== this.current?.edition.id) {
+      this.current = stored;
+      return this.showCurrent("replace");
+    }
+    await this.decide(false);
+    if (!document.hidden && this.previewDirty) this.poolChanged();
+  }
+
+  /** Ask `decideEdition`, and do what it says. `opening`: nothing is on screen yet. */
+  private async decide(opening: boolean): Promise<void> {
+    this.busy = true;
+    try {
+      const { current } = this;
+      const edition = current?.edition ?? null;
+      const [lastSeenAt, lastRefreshAt] = await Promise.all([this.editions.loadLastSeen(), this.deps.lastRefreshAt()]);
+      const state = { now: Date.now(), edition, lastSeenAt, lastRefreshAt, online: navigator.onLine !== false };
+      // Counting takes the whole pool; most of the time the answer is "keep" without it.
+      let decision = decideEdition({ ...state, qualifying: () => Infinity });
+      if (decision.action === "compose") {
+        await this.deps.loadPool();
+        const count = current ? await this.desk.count(current) : 0;
+        decision = decideEdition({ ...state, qualifying: () => count });
+      }
+      if (decision.action === "refresh-then-compose") {
+        if (document.hidden && !opening) return; // when somebody comes back
+        decision = await this.refreshFirst(decision);
+      }
+      // The first edition had to do without the older stories of the day: now they are there.
+      const complete = current?.provisional === true && (await this.deps.isPoolFull());
+      if (decision.action === "compose") await this.compose(opening ? "replace" : "push");
+      else if (complete) await this.compose("replace");
+      else if (opening || this.page.shown === null) await this.showCurrent("replace");
+      this.showStale(decision.stale);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** The pool is old: wait a moment for a refresh, with a page that says so. */
+  private async refreshFirst(decision: EditionDecision): Promise<EditionDecision> {
+    const { current } = this;
+    const edition = current?.edition ?? null;
+    this.page.showWaiting(daypartOf(Date.now()), edition === null);
+    let isFetched = (): void => {};
+    const fetched = new Promise<"done">((resolve) => (isFetched = () => resolve("done")));
+    const refreshed = this.deps.refresh(isFetched);
+    let outcome: "done" | "failed" | "timeout" = await Promise.race([
+      fetched,
+      refreshed.then((ok) => (ok ? ("done" as const) : ("failed" as const))),
+      after(getConfig().ui.edition.composeWaitMs).then(() => "timeout" as const),
+    ]);
+    await this.deps.loadPool();
+    if (outcome === "timeout") this.deps.takeArrived(); // better than yesterday's edition
+    // The very first edition is worth waiting for: made of the first few stories it would be out of date at once.
+    if (edition === null && outcome === "timeout") outcome = (await refreshed) ? "done" : "failed";
+    const count = current ? await this.desk.count(current) : 0;
+    return decideAfterRefresh(outcome, { edition, qualifying: () => count, reason: decision.reason });
+  }
+
+  private async compose(entry: "push" | "replace", note?: number): Promise<void> {
+    await this.deps.loadPool();
+    const made = await this.desk.compose(this.current, !(await this.deps.isPoolFull()));
+    if (!made) {
+      if (this.current) return this.showCurrent(entry); // everything read: the edition stays
+      return this.showEmpty();
+    }
+    this.current = made;
+    this.deps.channel.post({ type: "edition", id: made.edition.id });
+    this.showStale(null);
+    await this.showCurrent(entry, note);
+  }
+
+  /**
+   * Put the current edition on screen. `note`: it is new, with this many new
+   * stories — start at its top and say so. Else go back to where the user was.
+   */
+  private async showCurrent(entry: "push" | "replace" | "none", note?: number, at?: Place): Promise<void> {
+    const { current } = this;
+    if (!current) return this.showEmpty();
+    const { page } = current;
+    const left = note === undefined ? await this.editions.loadPlace(page.id) : null;
+    const place = at ? { ...at, done: left?.done ?? [] } : left;
+    this.page.show(page, this.pageState(place), entry);
+    this.page.setNotice("past", null);
+    void this.showTrouble(); // it names the edition on screen
+    if (this.page.isBlank) return this.showEmpty();
+    const isNews = note !== undefined && note > 0;
+    const text = isNews ? plural(getStrings().update.newEditionNote, note, { time: formatTime(page.composedAt) }) : "";
+    this.page.setNotice("note", isNews ? { text, line: true } : null);
+    this.say({ kind: "current" });
+    this.poolChanged();
+  }
+
+  private showEmpty(): void {
+    this.page.showEmpty(this.deps.emptyState());
+  }
+
+  private pageState(place: PageState["place"]): PageState {
+    return { read: this.read, saved: this.savedUrls, dismissed: this.steering.dismissed, place };
+  }
+
+  private showStale(stale: EditionDecision["stale"]): void {
+    const page = this.current?.page;
+    const text = stale && page ? format(getStrings().edition.stale, { from: editionFrom(page, Date.now()) }) : null;
+    this.page.setNotice("stale", text ? { text } : null);
+  }
+
+  // ---- anything new? -------------------------------------------------------------------------
+
+  /** A first load has filled the pool: replace a provisional edition if nobody is looking. */
+  poolFilled(): void {
+    if (document.hidden) void this.reconsider();
+    this.poolChanged();
+  }
+
+  /** The pool has other stories than before: say so in the bar — nowhere else. */
+  poolChanged(): void {
+    if (this.stopped) return;
+    if (document.hidden || this.page.showsPast) {
+      this.previewDirty = true;
+      return;
+    }
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => void this.preview(), getConfig().ui.frontPage.previewDelayMs);
+  }
+
+  private async preview(): Promise<void> {
+    this.previewTimer = null;
+    this.previewDirty = false;
+    if (this.busy) {
+      this.previewDirty = true;
+      return;
+    }
+    await this.deps.loadPool();
+    const { current } = this;
+    if (!current || this.page.shown === null) {
+      // Nothing on the page, so nothing can be moved: the first stories appear by themselves.
+      if (this.page.shown === null && this.deps.pool.currentItems.length > 0) await this.compose("replace");
+      return;
+    }
+    const { newUrls, newLead } = await this.desk.preview(current);
+    if (current !== this.current) return;
+    const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
+    if (newUrls.length >= least) {
+      this.say({ kind: "new", count: newUrls.length, lead: newLead?.isNew ? newLead.title : null });
+    } else if (this.asked) this.say({ kind: "none" });
+    else this.say({ kind: "current" });
+  }
+
+  private say(state: UpdateState): void {
+    this.page.setUpdate(state.kind === "current" && this.error ? { kind: "idle" } : state);
+  }
+
+  /** "Check for news". */
+  private async check(): Promise<void> {
+    if (this.busy) return;
+    this.page.setUpdate({ kind: "checking" });
+    this.asked = true;
+    if (this.askedTimer) clearTimeout(this.askedTimer);
+    const ok = await this.deps.refresh();
+    if (ok) await this.preview();
+    else this.say({ kind: "idle" });
+    await this.showTrouble();
+    this.askedTimer = setTimeout(() => {
+      this.asked = false;
+      this.poolChanged();
+    }, getConfig().ui.frontPage.noneNewMs);
+  }
+
+  /** "Show n new stories": a new edition — or the one another tab has made meanwhile, if that is as new. */
+  private async showNew(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const before = this.current;
+      const news = await this.desk.count(before);
+      const stored = await this.editions.load();
+      if (stored && stored.edition.id !== before?.edition.id) {
+        this.current = stored;
+        if ((await this.desk.count(stored)) < getConfig().ui.edition.minNewForLine) {
+          return await this.showCurrent("push", news);
+        }
+      }
+      this.asked = false;
+      await this.compose("push", news);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Show a past edition, or (null, or the current one's id) go back to the current one. */
+  private async showEdition(id: string | null, entry: "push" | "none" = "push", at: Place | null = null): Promise<void> {
+    if (id === null) return this.showCurrent(entry);
+    const page = await this.editions.loadPastEdition(id);
+    if (!page) return this.showCurrent("replace");
+    const s = getStrings().edition;
+    this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null }, entry);
+    this.page.setNotice("note", null);
+    this.page.setNotice("past", {
+      text: format(s.viewingPast, { from: editionFrom(page, Date.now()) }),
+      action: { label: s.toCurrent, onClick: () => void this.showEdition(null) },
+    });
+  }
+
+  /** Back or Forward led to another edition. */
+  private returnTo(place: Place): Promise<void> {
+    if (place.edition === this.current?.edition.id) return this.showCurrent("none", undefined, place);
+    return this.showEdition(place.edition, "none", place);
+  }
+
+  // ---- trouble ---------------------------------------------------------------------------------
+
+  /** How the last refresh in this tab ended; null: well. */
+  setError(error: AppError | null): void {
+    this.error = error;
+    void this.showTrouble();
+  }
+
+  /** What is wrong, in words for the user, if it is worth saying; the fix is behind "For the helper". */
+  async showTrouble(): Promise<void> {
+    const { services, instance } = this.deps;
+    const [lastRefreshAt, helperName] = await Promise.all([this.deps.lastRefreshAt(), services.prefs.helperName()]);
+    const status = plainStatus({
+      error: this.error?.kind ?? null,
+      retryAt: this.error ? retryAtOf(this.error) : null,
+      offline: navigator.onLine === false,
+      signedIn: true,
+      lastRefreshAt,
+      editionAt: this.page.shown?.composedAt ?? null,
+      now: Date.now(),
+      helperName,
+      instance,
+      asked: this.asked,
+    });
+    if (!status) return this.page.setNotice("trouble", null);
+    const { text, action } = status.technical;
+    const fix = action === "signIn" ? (): void => this.deps.onSignIn() : (): void => void this.check();
+    this.page.setNotice("trouble", {
+      text: status.text,
+      ...(status.situation === "offline" ? {} : { helper: { text, action: action ? { label: actionLabel(action), onClick: fix } : null } }),
+    });
+  }
+
+  // ---- what the user does ------------------------------------------------------------------------
+
+  private open(story: StorySnapshot, url: string): void {
+    const { opener } = this.deps.platform;
+    if (story.kind === "article" || url !== story.url) opener.openArticle(url);
+    else opener.open(url);
+    this.markRead(story.url);
+    void attempt("learn from a click", this.deps.learner.reinforce(story.topics));
+  }
+
+  private markRead(url: string): void {
+    const story = this.storyOf(url);
+    if (!story) return;
+    this.read.add(url);
+    this.page.markRead([url]);
+    this.deps.pool.markRead([url, ...story.members.map((m) => m.url)]);
+    void attempt("note a read story", this.history.add(story));
+    this.deps.channel.post({ type: "read", url });
+  }
+
+  /** Reads from other tabs: only while nobody is looking — the page must not change by itself. */
+  private takeOverReads(): void {
+    if (this.readLater.size === 0) return;
+    for (const url of this.readLater) this.read.add(url);
+    this.page.markRead(this.readLater);
+    this.readLater.clear();
+  }
+
+  private storyOf(url: string): StorySnapshot | null {
+    const pages: (EditionPage | null | undefined)[] = [this.page.shown, this.current?.page];
+    for (const page of pages) {
+      const story = page && storiesOf(page).find((s) => s.url === url);
+      if (story) return story;
+    }
+    return null;
+  }
+
+  private async save(story: StorySnapshot, saved: boolean): Promise<void> {
+    if (!saved) {
+      this.savedUrls.delete(story.url);
+      await this.saved.remove(story.url);
+      this.toast.show(getStrings().toast.removed);
+      return;
+    }
+    const first = this.savedUrls.size === 0;
+    this.savedUrls.add(story.url);
+    await this.saved.add(story);
+    if (first) this.toast.show(getStrings().toast.firstSaved);
+  }
+
+  private async steer(action: SteerAction, story: StorySnapshot, card: StoryCard): Promise<void> {
+    const s = getStrings().toast;
+    if (action === "why") {
+      const top = this.page.shown?.blocks.find((b) => b.kind === "briefing")?.stories ?? [];
+      this.why.open(story, top.includes(story));
+      return;
+    }
+    if (action === "more") {
+      const undo = await this.steering.more(story);
+      this.toast.show(s.more, () => void attempt("undo", undo().then(() => this.toast.show(s.undone))));
+      return;
+    }
+    // The stub first: the click is answered at once, whatever storage takes.
+    let undo: Promise<Undo> | null = null;
+    const back = (): void => {
+      if (!card.isHidden) return;
+      this.page.unhideStory(card);
+      this.toast.hide();
+      if (undo) void attempt("undo", undo.then((take) => take()));
+    };
+    this.page.hideStory(card, back);
+    undo = action === "less" ? this.steering.less(story) : this.steering.block(story);
+    this.toast.show(action === "less" ? s.less : format(s.blocked, { outlet: story.outlet }), back);
+    await undo;
+  }
+
+  /** The video after this one in "Worth watching", for the player's "Next video". */
+  private videoAfter(item: NewsItem): NewsItem | null {
+    const view = this.page.viewById("videos");
+    const videos = view ? storiesIn(view).map(asNewsItem).filter((v) => this.player.canPlay(v)) : [];
+    return videos[videos.findIndex((v) => v.canonicalUrl === item.canonicalUrl) + 1] ?? null;
+  }
+
+  // ---- other tabs, settings -----------------------------------------------------------------------
+
+  /** A message this controller cares about. */
+  onMessage(msg: WallMessage): void {
+    switch (msg.type) {
+      case "edition":
+        if (document.hidden) void this.reconsider();
+        return;
+      case "read":
+        this.readLater.add(msg.url);
+        if (document.hidden) this.takeOverReads();
+        return;
+      case "dismissed":
+        if (msg.dismissed) this.steering.dismissed.add(msg.url);
+        else this.steering.dismissed.delete(msg.url);
+        return;
+      case "startPage":
+        void this.applySimpleMode();
+        void this.renderWeather();
+        return;
+    }
+  }
+
+  /** The feed changed: no edition fits it any more. */
+  async forget(): Promise<void> {
+    this.player.close();
+    await this.editions.clear();
+    this.current = null;
+    this.page.showWaiting(daypartOf(Date.now()), true);
+  }
+
+  /** After the pool was rebuilt: the first edition of the new feed. */
+  async composeAnew(): Promise<void> {
+    this.current = await this.editions.load();
+    if (this.current) await this.showCurrent("replace");
+    else await this.compose("replace");
+  }
+
+  async applySimpleMode(): Promise<void> {
+    this.page.setSimple(await this.deps.services.prefs.simpleMode());
+  }
+
+  /** Simple mode was switched: the story menus differ, so the page is drawn again where it stands. */
+  async redraw(): Promise<void> {
+    await this.applySimpleMode();
+    if (this.page.showsPast || !this.current) return;
+    this.page.show(this.current.page, this.pageState(await this.editions.loadPlace(this.current.page.id)));
+    this.poolChanged();
+  }
+
+  async renderWeather(): Promise<void> {
+    const { weather } = this.deps.services;
+    try {
+      this.page.setWeather(await weather.glance(), weather.attributionUrl);
+    } catch (err) {
+      log.warn("couldn't show the weather", err); // the news matter more
+    }
+  }
+}
+
+function after(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

@@ -116,7 +116,7 @@ function baseFeed() {
 // ===========================================================================
 {
   const w = await buildWorld(baseFeed());
-  for (let i = 0; i < 5; i++) await w.learner.devalueOne("formula1");
+  for (let i = 0; i < 5; i++) await w.learner.devalue(["formula1"]);
   const viral = await w.scoreOf(0.99, ["formula1"]);
   check("UC2 five dismissals hide a rare niche topic", isHidden(viral));
   check("UC2 a hidden niche's later viral post stays effectively gone", viral.score < 0.1);
@@ -128,7 +128,7 @@ function baseFeed() {
 // ===========================================================================
 {
   const w = await buildWorld(baseFeed());
-  for (let i = 0; i < 5; i++) await w.learner.devalueOne("politics");
+  for (let i = 0; i < 5; i++) await w.learner.devalue(["politics"]);
   const stillThere = await w.scoreOf(0.6, ["politics"]);
   check("UC3 five dismissals do NOT hide a broad root", !isHidden(stillThere));
   check("UC3 a broad root still contributes real score after five dismissals", stillThere.score > 0.2);
@@ -140,7 +140,7 @@ function baseFeed() {
 // ===========================================================================
 {
   const w = await buildWorld(baseFeed());
-  await w.learner.devalueOne("formula1"); // a single, possibly accidental, dismiss
+  await w.learner.devalue(["formula1"]); // a single, possibly accidental, dismiss
   const afterOne = await w.scoreOf(0.9, ["formula1"]);
   check("UC4 one dismiss never hides a topic", !isHidden(afterOne));
 
@@ -182,8 +182,8 @@ function baseFeed() {
 {
   const w = await buildWorld(baseFeed());
   const wl = await buildWorld(baseFeed());
-  await w.learner.devalueOne("politics"); // broad
-  await wl.learner.devalueOne("formula1"); // niche
+  await w.learner.devalue(["politics"]); // broad
+  await wl.learner.devalue(["formula1"]); // niche
   const rootGate = 1 + Math.min(0, await w.affinity("politics"));
   const nicheGate = 1 + Math.min(0, await wl.affinity("formula1"));
   check("UC7 one dismiss damps a broad root far less than a niche topic", rootGate > nicheGate + 0.15);

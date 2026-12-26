@@ -354,7 +354,7 @@ async function tick(w, items, label) {
   check(`rotation reaches every sharer (all 60 by tick ${coveredAt} of ${ticks})`, coveredAt >= 0);
 
   // Visible (top-ranked) tiles go first.
-  const topUrls = new Set([...items].sort((a, b) => b.score - a.score).slice(0, cfg.ui.tile.maxVisible).map((i) => i.canonicalUrl));
+  const topUrls = new Set([...items].sort((a, b) => b.score - a.score).slice(0, cfg.refresh.statsUpdater.topItems).map((i) => i.canonicalUrl));
   const idToUrl = new Map(items.flatMap((i) => Object.keys(i.sharers).map((id) => [id, i.canonicalUrl])));
   const firstVisible = firstTickIds.filter((id) => topUrls.has(idToUrl.get(id))).length;
   check(

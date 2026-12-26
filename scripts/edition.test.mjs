@@ -518,7 +518,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     delete: async (tier, key) => void m.delete(`${tier}/${key}`),
     list: async (tier) => [...m.keys()].filter((k) => k.startsWith(`${tier}/`)).map((k) => k.slice(tier.length + 1)),
   };
-  const store = new EditionStore(new StorageFacade(backend), (i) => i.outletDomain.toUpperCase());
+  const store = new EditionStore(new StorageFacade(backend));
   check("store: empty at first", (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadLastSeen()) === null);
 
   const editions = [];
@@ -528,18 +528,20 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     await store.save(editions[i], pool);
   }
   const current = editions.at(-1);
-  check("store: the last saved edition is the current one, unchanged", JSON.stringify(await store.load()) === JSON.stringify(current));
+  check("store: the last saved edition is the current one, unchanged", JSON.stringify((await store.load()).edition) === JSON.stringify(current));
   const past = await store.listPastEditions();
   check("store: the last `max` before it, newest first",
     past.map((p) => p.id).join() === editions.slice(-1 - K.history.max, -1).reverse().map((e) => e.id).join());
   check("store: the list has what a menu needs", past.every((p) => p.title && p.count > 0 && p.daypart === "evening") && past[0].composedAt === editions.at(-2).composedAt);
   const loaded = await store.loadPastEdition(past[0].id);
-  check("store: a past edition keeps its blocks and visible stories",
+  check("store: a past edition keeps its blocks and all their stories",
     loaded.blocks.map((b) => b.kind).join() === editions.at(-2).blocks.map((b) => b.kind).join() &&
-    loaded.blocks.flatMap((b) => b.stories.map((s) => s.url)).join() === E.visibleStories(editions.at(-2)).map((s) => s.leadUrl).slice(0, K.history.maxStories).join());
+    loaded.blocks.flatMap((b) => b.stories.map((s) => s.url)).join() === editions.at(-2).blocks.flatMap((b) => [...b.stories, ...b.overflow]).map((s) => s.leadUrl).slice(0, K.history.maxStories).join());
   const snap = loaded.blocks[0].stories[0];
-  check("store: a snapshot can be drawn on its own", snap.title && snap.outlet.endsWith(".EXAMPLE") && "imageUrl" in snap);
-  check("store: the current edition has snapshots too; unknown ids are null", (await store.loadPastEdition(current.id)) !== null && (await store.loadPastEdition("nope")) === null);
+  check("store: a snapshot can be drawn on its own", snap.title && /^O\d$/.test(snap.outlet) && "imageUrl" in snap && Date.parse(snap.publishedAt) > 0, JSON.stringify(snap));
+  const now = await store.load();
+  check("store: the current edition comes with its page, and is no past one", now.page.id === current.id && now.page.lead === current.lead && now.page.blocks.length === current.blocks.length && (await store.loadPastEdition(current.id)) === null && (await store.loadPastEdition("nope")) === null);
+  check("store: the page needs nothing from the pool", now.page.blocks.every((b) => b.stories.every((s) => s.url && s.title && s.outlet && s.publishedAt && Array.isArray(s.members))));
   await store.save(current, realPool(60, 8, K.history.max + 3));
   check("store: saving the same edition again adds nothing", (await store.listPastEditions()).length === K.history.max);
 
@@ -547,10 +549,13 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const long = item("long", { canonicalUrl: `https://o.example/${"y".repeat(5000)}`, section: "world" });
   const e = compose([huge, long]);
   await store.save(e, [huge, long]);
-  const small = (await store.loadPastEdition(e.id)).blocks.flatMap((b) => b.stories);
-  check("store: snapshots are bounded", small.length === 1 && small[0].title.length === K.history.titleMaxChars && small[0].imageUrl === null && small[0].video === true);
+  const small = (await store.load()).page.blocks.flatMap((b) => b.stories);
+  check("store: snapshots are bounded", small.length === 1 && small[0].title.length === K.history.titleMaxChars && small[0].imageUrl === null && small[0].video.src === VIDEO.src);
   const size = JSON.stringify(m.get("CACHE/pastEditions")).length;
-  check("store: the history stays small", size < 150_000, `${size} bytes`);
+  check("store: the history stays small", size < 500_000, `${size} bytes`);
+  const place = { edition: e.id, view: "world", y: 420, done: ["germany"] };
+  await store.savePlace(place);
+  check("store: a place belongs to its edition", JSON.stringify(await store.loadPlace(e.id)) === JSON.stringify(place) && (await store.loadPlace("other")) === null);
 
   writes.length = 0;
   await store.touchLastSeen(NOW);
@@ -568,7 +573,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   await store.save(current, []);
   await store.clear();
   check("store: clear forgets the editions, not when the user was here",
-    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadLastSeen()) !== null);
+    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadPlace(e.id)) === null && (await store.loadLastSeen()) !== null);
 }
 
 // ---- cost ------------------------------------------------------------------------------------------------------

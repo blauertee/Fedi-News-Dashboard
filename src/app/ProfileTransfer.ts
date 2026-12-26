@@ -1,5 +1,6 @@
 import type { StorageFacade, Versioned } from "../platform/storage/StorageFacade.js";
 import {
+  APPEARANCE,
   BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
   FEED_KNOBS,
@@ -11,17 +12,18 @@ import {
   REGIONAL_OUTLETS,
   RETIRED_PROFILE_KEYS,
   SATIRE_SOURCES,
+  SAVED_STORIES,
   SETUP_STATE,
   SIMPLE_MODE,
   TOPIC_TREE,
   UI_LOCALE,
-  WALL_FILTER,
   WEATHER_PLACE,
 } from "../platform/storage/keys.js";
 import { getConfig } from "../config/Config.js";
 import { AUTO_LOCALE } from "../lang/locale.js";
-import { WALL_FILTERS } from "../ui/wallLogic.js";
 import { isOutletIdList } from "./OutletListStore.js";
+import { isAppearance } from "./AppearanceStore.js";
+import { isSavedList } from "./SavedStore.js";
 import { isHelperName } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { APP_VERSION } from "./version.js";
@@ -66,7 +68,7 @@ export interface ProfileFile {
 }
 
 /** The parts of a profile, as the confirmation and messages name them. */
-export type ProfilePart = "interests" | "blockedSites" | "settings" | "language";
+export type ProfilePart = "interests" | "blockedSites" | "saved" | "settings" | "language";
 
 /**
  * Why a file was refused. Nothing in storage has been touched when one of
@@ -108,7 +110,7 @@ interface TransferRule {
 }
 
 /** Display order of the parts. */
-const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "settings", "language"];
+const PART_ORDER: ProfilePart[] = ["interests", "blockedSites", "saved", "settings", "language"];
 
 /**
  * The portable PROFILE keys, with the revision this build expects and a value
@@ -121,7 +123,6 @@ function transferRules(): Map<string, TransferRule> {
     [FEED_KNOBS.key, { rev: FEED_KNOBS.rev, part: "settings", valid: validFeedKnobs }],
     [PROGRESSIVE_KNOBS.key, { rev: PROGRESSIVE_KNOBS.rev, part: "settings", valid: validProgressiveKnobs }],
     [BACKGROUND_REFRESH.key, { rev: BACKGROUND_REFRESH.rev, part: "settings", valid: isBoolean }],
-    [WALL_FILTER.key, { rev: WALL_FILTER.rev, part: "settings", valid: validWallFilter }],
     [PRIMARY_SOURCES.key, { rev: PRIMARY_SOURCES.rev, part: "settings", valid: isOutletIdList }],
     [REGIONAL_OUTLETS.key, { rev: REGIONAL_OUTLETS.rev, part: "settings", valid: isOutletIdList }],
     [SATIRE_SOURCES.key, { rev: SATIRE_SOURCES.rev, part: "settings", valid: isOutletIdList }],
@@ -129,6 +130,8 @@ function transferRules(): Map<string, TransferRule> {
     [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
     [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
+    [SAVED_STORIES.key, { rev: SAVED_STORIES.rev, part: "saved", valid: isSavedList }],
+    [APPEARANCE.key, { rev: APPEARANCE.rev, part: "settings", valid: isAppearance }],
     [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
   ]);
 }
@@ -362,25 +365,16 @@ function validFeedKnobs(v: unknown): boolean {
 /** Only the persisted knobs, within the same bounds `SettingsStore` clamps to. */
 function validProgressiveKnobs(v: unknown): boolean {
   if (!isPlainObject(v)) return false;
-  const { FIRST_PAINT_FRACTION_MIN, RECONCILE_INTERVAL_MIN_MS, REFRESH_INTERVAL_MIN_MS } =
-    getConfig().progressive;
+  const { REFRESH_INTERVAL_MIN_MS } = getConfig().progressive;
   for (const [k, n] of Object.entries(v)) {
     if (!isFiniteNumber(n)) return false;
-    if (k === "FIRST_PAINT_FRACTION") {
-      if (n < FIRST_PAINT_FRACTION_MIN || n > 1) return false;
-    } else if (k === "RECONCILE_INTERVAL_MS") {
-      if (n < RECONCILE_INTERVAL_MIN_MS || n > MAX_TIMER_MS) return false;
-    } else if (k === "REFRESH_INTERVAL_MS") {
+    if (k === "REFRESH_INTERVAL_MS") {
       if (n !== 0 && (n < REFRESH_INTERVAL_MIN_MS || n > MAX_TIMER_MS)) return false;
     } else {
       return false;
     }
   }
   return true;
-}
-
-function validWallFilter(v: unknown): boolean {
-  return (WALL_FILTERS as readonly unknown[]).includes(v);
 }
 
 function validLocale(v: unknown): boolean {

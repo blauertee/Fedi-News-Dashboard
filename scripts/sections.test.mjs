@@ -65,7 +65,7 @@ function check(name, cond, detail) {
   }
   check("outlets.sections: valid ids and sections", Object.entries(outlets.sections).every(([id, s]) => normalizeOutletId(id) === id && SECTION_IDS.includes(s)));
   // The in-code fallback may be shorter, never of another shape.
-  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, k === "sections" ? 0 : shape(v[k])]) : 0);
+  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, k === "sections" || k === "names" ? 0 : shape(v[k])]) : 0);
   for (const slice of ["statusLinks", "sectionClassifier", "storyFlagger", "outlets"]) {
     check(`DEFAULT_CONFIG.${slice} has the same keys`, JSON.stringify(shape(cfg.pipeline[slice])) === JSON.stringify(shape(DEFAULT_CONFIG.pipeline[slice])));
   }

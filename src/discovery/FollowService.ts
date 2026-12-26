@@ -42,7 +42,7 @@ export interface FollowingSnapshot {
 /**
  * Following, on the user's own server: resolve an address to the server's
  * account id (`/api/v2/search?resolve=true`, cached), follow / unfollow, and —
- * when the wall reads a list — add the account to that list **after** the
+ * when the pool reads a list — add the account to that list **after** the
  * follow (Mastodon only lists accounts you follow; README "Source discovery").
  * Also reads whom the user already follows, so the panel can say so without a
  * request per row.

@@ -1,291 +1,542 @@
 import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
-import { escapeHtml } from "../util/url.js";
+import type { WeatherPlace } from "../startpage/weather/weather.js";
+import type { WeatherState } from "../startpage/weather/WeatherService.js";
+import { TEXT_SIZES, THEMES, type Appearance } from "../app/AppearanceStore.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format } from "../lang/Strings.js";
-import { createLogger } from "../util/log.js";
+import { getStrings, format, plural } from "../lang/Strings.js";
 import type { LocaleChoice } from "../lang/locale.js";
-import { languageSelectHtml, type LanguagePickerState } from "./languagePicker.js";
+import { languageSelect, type LanguagePickerState } from "./languagePicker.js";
+import { button, el } from "./dom.js";
+import { createDialog, type DialogParts } from "./dialog.js";
+import { icon } from "./icons.js";
+import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
 
-/** The values the dialog shows; re-read on every `open` so they're never stale. */
+/** An outlet as the lists offer it: its id there (a domain) and its name. */
+export interface OutletChoice {
+  id: string;
+  name: string;
+}
+
+/** Everything the dialog shows; read anew on every `open`, so it is never stale. */
 export interface SettingsValues {
-  /** Current minimum timeline coverage, in hours. */
-  minHours: number;
-  /** First-paint threshold, as a percentage (0–100). */
-  firstPaintPercent: number;
-  /** Reconcile-tick interval, in seconds. */
-  reconcileSeconds: number;
-  /** Background refresh interval, in minutes (0 disables). */
-  refreshMinutes: number;
-  /** The currently selected feed source. */
+  appearance: Appearance;
+  simpleMode: boolean;
+  helperName: string;
   feedSource: FeedSource;
-  /** "Keep news up to date in the background"; undefined where the build has no background refresh. */
+  /** How far back the pool reaches, in hours. */
+  hours: number;
+  /** Minutes between two checks for news; 0 = only when asked. */
+  refreshMinutes: number;
+  /** Undefined where the build has no background refresh. */
   backgroundRefresh?: boolean;
+  /** Undefined where articles can't open in a reader view. */
+  readerView?: boolean;
+  weather: { state: WeatherState; place: WeatherPlace | null };
+  /** Outlets seen in the news, the most frequent first. */
+  outlets: OutletChoice[];
+  /** Outlet ids, most preferred first. */
+  primary: string[];
+  regional: string[];
+  /** Domains the user hides. */
+  hidden: OutletChoice[];
 }
 
 export interface SettingsDialogOptions {
-  /** Current minimum timeline coverage, in hours. */
-  minHours: number;
-  /** First-paint threshold, as a percentage (0–100). */
-  firstPaintPercent: number;
-  /** Reconcile-tick interval, in seconds. */
-  reconcileSeconds: number;
-  /** Background refresh interval, in minutes (0 disables). */
-  refreshMinutes: number;
-  /** The currently selected feed source. */
-  feedSource: FeedSource;
-  /** Offered only when defined (the build has a background refresh). */
-  backgroundRefresh?: boolean;
-  onChangeBackgroundRefresh?: (enabled: boolean) => void;
+  load(): Promise<SettingsValues>;
+  instance: string;
   /**
-   * Fetch the user's lists, offered as alternative feed sources. Called the
-   * first time the dialog opens (not at startup — opening the page should cost
-   * no requests), again on a later open if it failed.
+   * The user's lists, offered as feed sources. Asked when the helper's part is
+   * first shown (opening the page must cost no request), again if that failed.
    */
-  loadLists: () => Promise<MastodonList[]>;
-  /** The language select's state (the choice is fixed for the page's lifetime). */
+  loadLists(): Promise<MastodonList[]>;
   language: LanguagePickerState;
-  /** A new language was picked — the App persists it and reloads. */
-  onChangeLanguage: (choice: LocaleChoice) => void;
-  onChangeMinHours: (hours: number) => void;
-  onChangeFirstPaintPercent: (percent: number) => void;
-  onChangeReconcileSeconds: (seconds: number) => void;
-  onChangeRefreshMinutes: (minutes: number) => void;
-  onChangeFeedSource: (source: FeedSource) => void;
-  onLogout: () => void;
-  /** The dialog closed — the App applies changes that need a wall rebuild once, here. */
-  onClose?: () => void;
-  /** "Back up or move your settings" (ui/ProfileTransferSection), above Advanced; absent where unsupported. */
+  onChangeLanguage(choice: LocaleChoice): void;
+  onAppearance(appearance: Appearance): void;
+  onSimpleMode(on: boolean): void;
+  /** Saves the tidied name and returns it. */
+  onHelperName(name: string): Promise<string>;
+  onFeedSource(source: FeedSource): void;
+  onHours(hours: number): void;
+  onRefreshMinutes(minutes: number): void;
+  onBackgroundRefresh(on: boolean): void;
+  onReaderView(on: boolean): void;
+  /** Null: the user refused the browser's consent. Called straight from the click. */
+  searchPlaces(query: string): Promise<WeatherPlace[] | null>;
+  /** False: saved, but there is no forecast yet. */
+  choosePlace(place: WeatherPlace): Promise<boolean>;
+  allowWeather(): Promise<boolean>;
+  turnWeatherOff(): Promise<void>;
+  onPrimary(ids: string[]): Promise<void>;
+  onRegional(ids: string[]): Promise<void>;
+  onShowAgain(id: string): Promise<void>;
+  onOpenSources(): void;
+  onOpenInterests(): void;
+  onLogout(): void;
+  /** The dialog closed: changes that need the pool rebuilt are applied once, here. */
+  onClose(): void;
+  /** "Back up the settings" (ui/ProfileTransferSection); absent where unsupported. */
   transferSection?: HTMLElement;
-  /** The start page's own settings (ui/StartPageSettings), above the backup block. */
-  startPageSection?: HTMLElement;
 }
 
+export type SettingsFocus = "hours" | "hidden";
+
 /**
- * Settings modal (`<dialog>`). Owns its own DOM (no separate HTML file); opened
- * from the header Settings button. Holds the feed coverage setting, the language, an Advanced
- * section for progressive-loading tuning, and the logout action.
+ * Settings in two parts. The first is for whoever reads the page: text size,
+ * light or dark, whom to ask. The second, "For the helper", has everything else;
+ * in simple mode it waits behind one button. Every change takes effect at once;
+ * a changed source or time span when the dialog closes.
  */
 export class SettingsDialog {
-  private readonly dialog: HTMLDialogElement;
-  /** The lists are in the feed-source select (or being fetched right now). */
-  private lists: "none" | "loading" | "loaded" = "none";
-  /** The feed source the select should show, kept for when the lists arrive. */
-  private feedSource: FeedSource;
+  private readonly parts: DialogParts;
+  private readonly choices: { size: HTMLElement; theme: HTMLElement };
+  private readonly helpText = el("p", "");
+  private readonly toHelper: HTMLButtonElement;
+  private readonly helperPart = el("div", "sets");
+  private readonly note = el("p", "hint sets__note");
+  private lists: MastodonList[] | null = null;
+  private values: SettingsValues | null = null;
 
-  constructor(root: HTMLElement, private readonly opts: SettingsDialogOptions) {
+  constructor(
+    root: HTMLElement,
+    private readonly opts: SettingsDialogOptions,
+  ) {
     const s = getStrings().settings;
-    const { FIRST_PAINT_FRACTION_MIN, RECONCILE_INTERVAL_MIN_MS } = getConfig().progressive;
-    const { firstPaintStepPercent } = getConfig().ui.settingsDialog;
-    // The inputs' lower bounds mirror SettingsStore's clamps (unit-converted).
-    this.feedSource = opts.feedSource;
-    const firstPaintMin = Math.round(FIRST_PAINT_FRACTION_MIN * 100);
-    const reconcileMin = Math.ceil(RECONCILE_INTERVAL_MIN_MS / 1000);
-    this.dialog = document.createElement("dialog");
-    this.dialog.className = "settings-dialog";
-    this.dialog.innerHTML = `
-      <form method="dialog" class="settings">
-        <h2 class="settings__title">${escapeHtml(s.title)}</h2>
-        <label class="settings__field">
-          <span class="settings__label">${escapeHtml(s.feedSourceLabel)}</span>
-          <select id="settings-feed-source" class="settings__input"></select>
-        </label>
-        <p class="settings__hint">${escapeHtml(s.feedSourceHint)}</p>
-
-        <label class="settings__field">
-          <span class="settings__label">${escapeHtml(s.minCoverageLabel)}</span>
-          <input
-            id="settings-min-hours"
-            class="settings__input"
-            type="number"
-            min="0"
-            step="1"
-            value="${opts.minHours}"
-          />
-        </label>
-        <p class="settings__hint">${escapeHtml(s.minCoverageHint)}</p>
-
-        <label class="settings__field">
-          <span class="settings__label">${escapeHtml(getStrings().language.label)}</span>
-          ${languageSelectHtml("settings-language", "settings__input", opts.language)}
-        </label>
-        <p class="settings__hint">${escapeHtml(getStrings().language.hint)}</p>
-${opts.backgroundRefresh === undefined ? "" : backgroundFieldHtml(opts.backgroundRefresh)}
-
-        <details class="settings__advanced">
-          <summary>${escapeHtml(s.advanced)}</summary>
-
-          <label class="settings__field" title="${escapeHtml(s.firstPaintTitle)}">
-            <span class="settings__label">${escapeHtml(s.firstPaintLabel)}</span>
-            <input
-              id="settings-first-paint"
-              class="settings__input"
-              type="number"
-              min="${firstPaintMin}"
-              max="100"
-              step="${firstPaintStepPercent}"
-              value="${opts.firstPaintPercent}"
-            />
-          </label>
-          <p class="settings__hint">${escapeHtml(s.firstPaintHint)}</p>
-
-          <label class="settings__field" title="${escapeHtml(s.reconcileTitle)}">
-            <span class="settings__label">${escapeHtml(s.reconcileLabel)}</span>
-            <input
-              id="settings-reconcile"
-              class="settings__input"
-              type="number"
-              min="${reconcileMin}"
-              step="1"
-              value="${opts.reconcileSeconds}"
-            />
-          </label>
-          <p class="settings__hint">${escapeHtml(s.reconcileHint)}</p>
-
-          <label class="settings__field" title="${escapeHtml(s.refreshTitle)}">
-            <span class="settings__label">${escapeHtml(s.refreshLabel)}</span>
-            <input
-              id="settings-refresh"
-              class="settings__input"
-              type="number"
-              min="0"
-              step="1"
-              value="${opts.refreshMinutes}"
-            />
-          </label>
-          <p class="settings__hint">${escapeHtml(s.refreshHint)}</p>
-        </details>
-
-        <div class="settings__actions">
-          <button type="button" class="btn settings__logout" id="settings-logout">${escapeHtml(s.logout)}</button>
-          <button type="submit" class="btn">${escapeHtml(s.done)}</button>
-        </div>
-      </form>`;
-    root.appendChild(this.dialog);
-    if (opts.startPageSection) this.dialog.querySelector(".settings__advanced")?.before(opts.startPageSection);
-    if (opts.transferSection) this.dialog.querySelector(".settings__advanced")?.before(opts.transferSection);
-
-    const sourceSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
-    if (sourceSelect) fillFeedSources(sourceSelect, this.feedSource, []);
-    sourceSelect?.addEventListener("change", () => {
-      const value = sourceSelect.value;
-      const source: FeedSource =
-        value === "home" ? { kind: "home" } : { kind: "list", listId: value.slice("list:".length) };
-      log.info("feed source changed", { source });
-      this.feedSource = source;
-      this.opts.onChangeFeedSource(source);
-    });
-
-    const languageSelect = this.dialog.querySelector<HTMLSelectElement>("#settings-language");
-    languageSelect?.addEventListener("change", () => {
-      log.info("language changed", { choice: languageSelect.value });
-      this.opts.onChangeLanguage(languageSelect.value);
-    });
-
-    const background = this.dialog.querySelector<HTMLInputElement>("#settings-background");
-    background?.addEventListener("change", () => {
-      log.info("background refresh changed", { enabled: background.checked });
-      this.opts.onChangeBackgroundRefresh?.(background.checked);
-    });
-
-    this.onChange("#settings-min-hours", (n) => {
-      log.info("min coverage changed", { hours: n });
-      this.opts.onChangeMinHours(Math.max(0, n));
-    });
-    this.onChange("#settings-first-paint", (n) => {
-      log.info("first-paint % changed", { percent: n });
-      this.opts.onChangeFirstPaintPercent(n);
-    });
-    this.onChange("#settings-reconcile", (n) => {
-      log.info("reconcile interval changed", { seconds: n });
-      this.opts.onChangeReconcileSeconds(n);
-    });
-    this.onChange("#settings-refresh", (n) => {
-      log.info("refresh interval changed", { minutes: n });
-      this.opts.onChangeRefreshMinutes(Math.max(0, n));
-    });
-    this.dialog.querySelector<HTMLButtonElement>("#settings-logout")?.addEventListener("click", () => {
-      this.dialog.close();
-      this.opts.onLogout();
-    });
-    this.dialog.addEventListener("close", () => this.opts.onClose?.());
+    this.parts = createDialog(root, "settings-dialog", s.title);
+    this.parts.dialog.classList.add("settings-dialog");
+    const sizes = { normal: s.textSizeNormal, large: s.textSizeLarge, xlarge: s.textSizeXLarge };
+    const themes = { auto: s.themeAuto, light: s.themeLight, dark: s.themeDark };
+    this.choices = {
+      size: choice("settings-size", s.textSize, TEXT_SIZES.map((v) => [v, sizes[v]]), (v) => this.look({ textSize: v })),
+      theme: choice("settings-theme", s.theme, THEMES.map((v) => [v, themes[v]]), (v) => this.look({ theme: v })),
+    };
+    const help = el("div", "group");
+    help.append(el("span", "group__label", s.help), this.helpText);
+    this.toHelper = button("for-helper", "", () => this.showHelper());
+    this.toHelper.id = "settings-for-helper";
+    const label = el("span", "", s.forHelper);
+    label.append(el("span", "", s.forHelperText));
+    this.toHelper.append(label, icon("right"));
+    this.note.setAttribute("role", "status");
+    this.parts.body.append(this.choices.size, this.choices.theme, help, this.toHelper, this.helperPart);
+    this.parts.dialog.addEventListener("close", () => this.opts.onClose());
   }
 
-  /** Open with the current values; `focus: "coverage"` puts the cursor in the time-span field. */
-  open(values?: SettingsValues, focus?: "coverage" | "source"): void {
-    if (values) this.sync(values);
-    this.dialog.showModal();
-    void this.ensureLists();
-    if (focus === "coverage") this.dialog.querySelector<HTMLInputElement>("#settings-min-hours")?.focus();
-    if (focus === "source") this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source")?.focus();
+  /** `focus`: go straight to one of the helper's settings. */
+  async open(focus?: SettingsFocus): Promise<void> {
+    const values = await this.refresh();
+    if (this.parts.dialog.open) return;
+    this.parts.dialog.showModal();
+    this.parts.body.scrollTop = 0;
+    if (!values.simpleMode || focus) this.showHelper();
+    if (!focus) return;
+    const target = this.helperPart.querySelector<HTMLElement>(focus === "hours" ? "#settings-hours" : "#settings-hidden");
+    target?.scrollIntoView({ block: "center" });
+    target?.focus();
   }
 
-  /** Fetch the lists into the feed-source select once; the select waits, disabled. */
-  private async ensureLists(): Promise<void> {
-    const select = this.dialog.querySelector<HTMLSelectElement>("#settings-feed-source");
-    if (!select || this.lists !== "none") return;
-    this.lists = "loading";
+  close(): void {
+    this.parts.dialog.close();
+  }
+
+  private async refresh(): Promise<SettingsValues> {
+    const s = getStrings().settings;
+    const v = (this.values = await this.opts.load());
+    check(this.choices.size, v.appearance.textSize);
+    check(this.choices.theme, v.appearance.theme);
+    this.helpText.textContent = v.helperName ? format(s.helpAsk, { helper: v.helperName }) : s.helpAskSomeone;
+    this.helperPart.hidden = true;
+    this.toHelper.hidden = false;
+    this.note.textContent = "";
+    return v;
+  }
+
+  private look(change: Partial<Appearance>): void {
+    const values = this.values!;
+    values.appearance = { ...values.appearance, ...change };
+    this.opts.onAppearance(values.appearance);
+  }
+
+  private showHelper(): void {
+    this.draw(this.values!);
+    this.toHelper.hidden = true;
+    this.helperPart.hidden = false;
+    if (this.lists === null) void this.fetchLists();
+  }
+
+  // ---- the helper's part ---------------------------------------------------------------
+
+  private draw(v: SettingsValues): void {
+    const s = getStrings().settings;
+    this.helperPart.replaceChildren(
+      group(s.groups.news, ...this.news(v)),
+      group(s.groups.sources, ...this.sources(v)),
+      group(s.groups.extras, ...this.extras(v)),
+      group(s.groups.simple, ...this.simple(v)),
+      group(s.groups.language, this.language()),
+      group(s.groups.account, ...(this.opts.transferSection ? [this.opts.transferSection] : []), this.logout()),
+      this.note,
+    );
+  }
+
+  private news(v: SettingsValues): HTMLElement[] {
+    const s = getStrings().settings;
+    const source = select("settings-feed-source", s.feedSource, [], "", (value) => {
+      const next: FeedSource = value === "home" ? { kind: "home" } : { kind: "list", listId: value.slice("list:".length) };
+      v.feedSource = next;
+      this.opts.onFeedSource(next);
+    });
+    this.fillSources(source, v.feedSource);
+    const { spanHours, refreshMinutes } = getConfig().ui.settings;
+    const hours = select("settings-hours", s.span, withCurrent(spanHours, v.hours).map((n) => [String(n), plural(s.spanHours, n)]), String(v.hours), (value) => this.opts.onHours(Number(value)));
+    const minutes = select(
+      "settings-refresh",
+      s.refresh,
+      withCurrent(refreshMinutes, v.refreshMinutes).map((n) => [String(n), n > 0 ? plural(s.refreshMinutes, n) : s.refreshNever]),
+      String(v.refreshMinutes),
+      (value) => this.opts.onRefreshMinutes(Number(value)),
+    );
+    return [
+      set(s.feedSource, s.feedSourceHint, source),
+      set(s.span, s.spanHint, hours),
+      set(s.refresh, s.refreshHint, minutes),
+      ...(v.backgroundRefresh === undefined
+        ? []
+        : [toggle("settings-background", s.background, s.backgroundHint, v.backgroundRefresh, (on) => this.opts.onBackgroundRefresh(on))]),
+    ];
+  }
+
+  private async fetchLists(): Promise<void> {
+    const select = this.helperPart.querySelector<HTMLSelectElement>("#settings-feed-source");
+    if (!select) return;
+    this.lists = [];
     select.disabled = true;
     try {
-      fillFeedSources(select, this.feedSource, await this.opts.loadLists());
-      this.lists = "loaded";
+      this.lists = await this.opts.loadLists();
+      this.fillSources(select, this.values!.feedSource);
     } catch (err) {
-      log.warn("lists fetch failed (the picker offers Home only)", err);
-      this.lists = "none"; // try again on the next open
+      log.warn("lists fetch failed (only the home timeline is offered)", err);
+      this.lists = null; // once more next time
     } finally {
       select.disabled = false;
     }
   }
 
-  private sync(v: SettingsValues): void {
-    this.feedSource = v.feedSource;
-    const set = (selector: string, value: string): void => {
-      const el = this.dialog.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
-      if (el) el.value = value;
+  private fillSources(select: HTMLSelectElement, current: FeedSource): void {
+    const s = getStrings().settings;
+    select.replaceChildren(
+      option("home", s.feedHome),
+      ...(this.lists ?? []).map((l) => option(`list:${l.id}`, format(s.feedList, { title: l.title }))),
+    );
+    select.value = current.kind === "list" ? `list:${current.listId}` : "home";
+  }
+
+  private sources(v: SettingsValues): HTMLElement[] {
+    const s = getStrings().settings;
+    const leave = (id: string, label: string, go: () => void): HTMLButtonElement => {
+      const b = button("btn btn--soft", label, () => {
+        this.close();
+        go();
+      });
+      b.id = id;
+      return b;
     };
-    set("#settings-feed-source", v.feedSource.kind === "list" ? `list:${v.feedSource.listId}` : "home");
-    set("#settings-min-hours", String(v.minHours));
-    set("#settings-first-paint", String(v.firstPaintPercent));
-    set("#settings-reconcile", String(v.reconcileSeconds));
-    set("#settings-refresh", String(v.refreshMinutes));
-    const background = this.dialog.querySelector<HTMLInputElement>("#settings-background");
-    if (background && v.backgroundRefresh !== undefined) background.checked = v.backgroundRefresh;
+    const row = el("div", "btns");
+    row.append(leave("settings-sources", s.findSources, () => this.opts.onOpenSources()), leave("settings-interests", s.openInterests, () => this.opts.onOpenInterests()));
+    const max = getConfig().ui.settings.maxPrimarySources;
+    return [
+      row,
+      this.picker("primary", s.primary, `${s.primaryHint} ${plural(s.pickLimit, max)}`, v, max, (ids) => this.opts.onPrimary(ids)),
+      this.picker("regional", s.regional, s.regionalHint, v, Infinity, (ids) => this.opts.onRegional(ids)),
+      this.hiddenSites(v),
+    ];
   }
 
-  private onChange(selector: string, handler: (value: number) => void): void {
-    const input = this.dialog.querySelector<HTMLInputElement>(selector);
-    input?.addEventListener("change", () => {
-      // An emptied field isn't "0" (that would turn refreshing off): the setting
-      // stays, and the dialog shows it again next time.
-      if (input.value.trim() !== "") handler(Number(input.value) || 0);
+  /** Outlets to tick, folded under what is chosen now. The order of choosing is the order of preference. */
+  private picker(
+    kind: "primary" | "regional",
+    name: string,
+    hint: string,
+    v: SettingsValues,
+    max: number,
+    save: (ids: string[]) => Promise<void>,
+  ): HTMLElement {
+    const s = getStrings().settings;
+    const known = new Map(v.outlets.map((o) => [o.id, o.name]));
+    const offered = [...v[kind].filter((id) => !known.has(id)).map((id) => ({ id, name: id })), ...v.outlets];
+    const chosen = el("p", "set__value");
+    const boxes: HTMLInputElement[] = [];
+    const sync = (): void => {
+      const ids = v[kind];
+      chosen.textContent = ids.length > 0 ? ids.map((id) => known.get(id) ?? id).join(", ") : s.chosenNone;
+      for (const b of boxes) b.disabled = !b.checked && ids.length >= max;
+    };
+    const list = el("div", "checks");
+    for (const o of offered) {
+      const box = el("input", "");
+      box.type = "checkbox";
+      box.value = o.id;
+      box.checked = v[kind].includes(o.id);
+      box.addEventListener("change", () => {
+        v[kind] = box.checked ? [...v[kind], o.id] : v[kind].filter((id) => id !== o.id);
+        sync();
+        void save(v[kind]).then(() => this.say(s.saved));
+      });
+      boxes.push(box);
+      const label = el("label", "check");
+      label.append(box, el("span", "", o.name));
+      list.append(label);
+    }
+    sync();
+    const fold = el("details", "fold");
+    fold.id = `settings-${kind}`;
+    const summary = el("summary", "", s.choose);
+    fold.append(summary, offered.length > 0 ? list : el("p", "hint", s.pickEmpty));
+    const box = set(name, hint, fold, true);
+    box.firstElementChild!.append(chosen);
+    return box;
+  }
+
+  private hiddenSites(v: SettingsValues): HTMLElement {
+    const s = getStrings().settings;
+    const list = el("ul", "names");
+    list.id = "settings-hidden";
+    list.tabIndex = -1;
+    const draw = (): void => {
+      list.replaceChildren(
+        ...v.hidden.map((site) => {
+          const li = el("li", "");
+          const again = button("btn btn--text", s.showAgain, () => {
+            void this.opts.onShowAgain(site.id).then(() => {
+              v.hidden = v.hidden.filter((h) => h !== site);
+              draw();
+              this.say(s.saved);
+            });
+          });
+          again.setAttribute("aria-label", format(s.showAgainLabel, { name: site.name }));
+          const name = el("span", "", site.name);
+          if (site.name !== site.id) name.append(el("small", "", site.id));
+          li.append(name, again);
+          return li;
+        }),
+        ...(v.hidden.length === 0 ? [el("li", "names__none", s.hiddenNone)] : []),
+      );
+    };
+    draw();
+    return set(s.hidden, s.hiddenHint, list, true);
+  }
+
+  private extras(v: SettingsValues): HTMLElement[] {
+    const { reader } = getStrings().startPage;
+    return [
+      ...(v.readerView === undefined
+        ? []
+        : [toggle("settings-reader", reader.label, reader.hint, v.readerView, (on) => this.opts.onReaderView(on))]),
+      this.weather(v),
+    ];
+  }
+
+  private weather(v: SettingsValues): HTMLElement {
+    const s = getStrings().startPage.weather;
+    const now = el("div", "weather-now");
+    const note = el("p", "hint");
+    note.id = "settings-weather-note";
+    note.setAttribute("role", "status");
+    const places = el("div", "places");
+    const reload = async (): Promise<void> => {
+      v.weather = (await this.opts.load()).weather;
+      draw();
+    };
+    const draw = (): void => {
+      now.replaceChildren();
+      const { state, place } = v.weather;
+      if (state === "off" || !place) return;
+      const list = el("ul", "names");
+      const li = el("li", "");
+      li.append(el("span", "", format(s.current, { place: placeText(place) })), button("btn btn--text", s.turnOff, () => void this.opts.turnWeatherOff().then(reload)));
+      list.append(li);
+      now.append(list);
+      if (state !== "needsConsent") return;
+      now.append(
+        el("p", "hint", s.needsConsent),
+        button("btn btn--soft", s.allow, () => {
+          // Straight into the request (user-gesture rule).
+          void this.opts.allowWeather().then((ok) => {
+            note.textContent = ok ? "" : s.declined;
+            return reload();
+          });
+        }),
+      );
+    };
+    const town = el("input", "input");
+    town.id = "start-town";
+    town.type = "text";
+    town.autocomplete = "off";
+    town.maxLength = getConfig().startPage.weather.maxNameChars;
+    town.placeholder = s.townLabel;
+    town.setAttribute("aria-label", s.townLabel);
+    const search = (): void => {
+      // Straight into the search: the browser may have to ask for consent, which needs this click.
+      const found = this.opts.searchPlaces(town.value);
+      places.replaceChildren();
+      note.textContent = s.searching;
+      found.then(
+        (list) => {
+          note.textContent = list === null ? s.declined : list.length === 0 ? s.noMatch : s.choose;
+          places.append(...(list ?? []).map((p) => button("btn btn--soft", placeText(p), () => void choose(p))));
+        },
+        (err) => {
+          log.warn("town search failed", err);
+          note.textContent = s.failed;
+        },
+      );
+    };
+    const choose = async (place: WeatherPlace): Promise<void> => {
+      places.replaceChildren();
+      const { saved, savedLater } = getStrings().startPage;
+      note.textContent = (await this.opts.choosePlace(place)) ? saved : savedLater;
+      await reload();
+    };
+    town.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      search();
     });
+    const find = button("btn btn--soft", s.search, search);
+    find.id = "start-town-search";
+    const row = el("div", "town");
+    row.append(town, find);
+    draw();
+    const control = el("div", "");
+    control.append(now, row, note, places);
+    return set(s.title, s.hint, control, true);
+  }
+
+  private simple(v: SettingsValues): HTMLElement[] {
+    const s = getStrings().settings;
+    const { helper } = getStrings().startPage;
+    const name = el("input", "input");
+    name.id = "start-helper";
+    name.type = "text";
+    name.autocomplete = "off";
+    name.maxLength = getConfig().startPage.plainStatus.maxHelperNameChars;
+    name.value = v.helperName;
+    name.setAttribute("aria-label", helper.label);
+    name.addEventListener("change", () => {
+      void this.opts.onHelperName(name.value).then((saved) => {
+        name.value = v.helperName = saved;
+        this.helpText.textContent = saved ? format(s.helpAsk, { helper: saved }) : s.helpAskSomeone;
+        this.say(s.saved);
+      });
+    });
+    return [toggle("settings-simple", s.simple, s.simpleHint, v.simpleMode, (on) => this.opts.onSimpleMode(on)), set(helper.label, helper.hint, name)];
+  }
+
+  private language(): HTMLElement {
+    const s = getStrings().language;
+    const pick = languageSelect("settings-language", "input", this.opts.language);
+    pick.setAttribute("aria-label", s.label);
+    pick.addEventListener("change", () => this.opts.onChangeLanguage(pick.value));
+    return set(s.label, s.hint, pick);
+  }
+
+  private logout(): HTMLElement {
+    const s = getStrings().settings;
+    const out = button("btn btn--alert", s.logout, () => {
+      this.close();
+      this.opts.onLogout();
+    });
+    out.id = "settings-logout";
+    return set(s.logout, format(s.logoutHint, { instance: this.opts.instance }), out);
+  }
+
+  private say(text: string): void {
+    this.note.textContent = text;
   }
 }
 
-/** The "Keep news up to date in the background" switch and its hint. */
-function backgroundFieldHtml(checked: boolean): string {
-  const s = getStrings().settings;
-  return `
-        <label class="settings__check">
-          <input id="settings-background" type="checkbox"${checked ? " checked" : ""} />
-          <span class="settings__label">${escapeHtml(s.backgroundLabel)}</span>
-        </label>
-        <p class="settings__hint">${escapeHtml(s.backgroundHint)}</p>`;
+// ---- building blocks ------------------------------------------------------------------------
+
+function group(title: string, ...content: HTMLElement[]): HTMLElement {
+  const box = el("section", "sets__group");
+  box.append(el("h3", "sets__title", title), ...content);
+  return box;
 }
 
-/** Fill the feed-source select: Home plus each of the user's lists, `current` selected. */
-function fillFeedSources(select: HTMLSelectElement, current: FeedSource, lists: MastodonList[]): void {
-  const s = getStrings().settings;
-  const option = (value: string, label: string): HTMLOptionElement => {
-    const el = document.createElement("option");
-    el.value = value;
-    el.textContent = label;
-    return el;
-  };
-  select.replaceChildren(
-    option("home", s.homeOption),
-    ...lists.map((list) => option(`list:${list.id}`, format(s.listOption, { title: list.title }))),
-  );
-  select.value = current.kind === "list" ? `list:${current.listId}` : "home";
+/** One setting: what it is on the left, its control on the right (or below, when wide). */
+function set(name: string, hint: string, control: HTMLElement, wide = false): HTMLElement {
+  const box = el("div", `set${wide ? " set--wide" : ""}`);
+  const text = el("div", "");
+  text.append(el("p", "set__name", name), el("p", "hint", hint));
+  const side = el("div", "set__control");
+  side.append(control);
+  box.append(text, side);
+  return box;
+}
+
+function toggle(id: string, name: string, hint: string, on: boolean, change: (on: boolean) => void): HTMLElement {
+  const input = el("input", "");
+  input.id = id;
+  input.type = "checkbox";
+  input.setAttribute("role", "switch");
+  input.setAttribute("aria-label", name);
+  input.checked = on;
+  input.addEventListener("change", () => change(input.checked));
+  const label = el("label", "switch");
+  label.append(input);
+  const box = set(name, hint, label);
+  box.classList.add("set--switch");
+  return box;
+}
+
+/** One of a few, as real radio buttons. */
+function choice<V extends string>(name: string, label: string, options: [V, string][], change: (value: V) => void): HTMLElement {
+  const box = el("div", "group");
+  const title = el("span", "group__label", label);
+  title.id = `${name}-label`;
+  const row = el("div", "choice");
+  row.setAttribute("role", "radiogroup");
+  row.setAttribute("aria-labelledby", title.id);
+  for (const [value, text] of options) {
+    const input = el("input", "");
+    input.type = "radio";
+    input.name = name;
+    input.value = value;
+    input.addEventListener("change", () => change(value));
+    const option = el("label", "");
+    option.append(input, el("span", "", text));
+    row.append(option);
+  }
+  box.append(title, row);
+  return box;
+}
+
+function check(choice: HTMLElement, value: string): void {
+  for (const input of choice.querySelectorAll("input")) input.checked = input.value === value;
+}
+
+function select(id: string, label: string, options: [string, string][], value: string, change: (value: string) => void): HTMLSelectElement {
+  const s = el("select", "input");
+  s.id = id;
+  s.setAttribute("aria-label", label);
+  s.append(...options.map(([v, text]) => option(v, text)));
+  s.value = value;
+  s.addEventListener("change", () => change(s.value));
+  return s;
+}
+
+function option(value: string, label: string): HTMLOptionElement {
+  const o = el("option", "", label);
+  o.value = value;
+  return o;
+}
+
+/** The offered numbers, and the one set now if it isn't among them. */
+function withCurrent(offered: readonly number[], current: number): number[] {
+  return offered.includes(current) ? [...offered] : [current, ...offered];
+}
+
+function placeText(place: WeatherPlace): string {
+  return place.region ? `${place.name} (${place.region})` : place.name;
 }

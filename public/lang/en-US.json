@@ -1,12 +1,220 @@
 {
   "app": {
-    "documentTitle": "Fedi News Dashboard",
-    "headerTitle": "Fedi News",
-    "discover": "Discover",
+    "documentTitle": "News",
+    "skip": "Skip to the stories",
+    "loadFailed": "Couldn't load your news"
+  },
+  "top": {
+    "editionLine": "{edition} · as of {time}",
+    "editionButton": "{date}, {edition}, as of {time}. Show other editions",
+    "weatherNow": "{place} {temperature}",
+    "weatherTomorrow": "{temperature} tomorrow",
+    "actionsLabel": "Lists and settings",
+    "sources": "Sources",
     "interests": "Interests",
-    "settings": "Settings",
-    "wallAriaLabel": "News stories",
-    "timelineErrorTitle": "Couldn't load your news"
+    "saved": "Saved",
+    "settings": "Settings"
+  },
+  "update": {
+    "check": "Check for news",
+    "checking": "One moment…",
+    "upToDate": "Up to date",
+    "noneNew": "Nothing new since {time}",
+    "showNew": {
+      "one": "Show {count} new story",
+      "other": "Show {count} new stories"
+    },
+    "showNewShort": {
+      "one": "{count} new story",
+      "other": "{count} new stories"
+    },
+    "newLead": "New: {title}",
+    "newEditionNote": {
+      "one": "New edition, {time} · {count} new story",
+      "other": "New edition, {time} · {count} new stories"
+    }
+  },
+  "edition": {
+    "names": {
+      "morning": "Morning edition",
+      "midday": "Midday edition",
+      "evening": "Evening edition"
+    },
+    "namesInline": {
+      "morning": "morning edition",
+      "midday": "midday edition",
+      "evening": "evening edition"
+    },
+    "composing": "Putting together your {edition}…",
+    "composingHint": "The first time, this can take a moment. There is nothing you need to do.",
+    "end": "That was the {edition}.",
+    "next": "You will find new stories here as soon as there are any.",
+    "short": "There are only a few stories so far today.",
+    "listTitle": "Editions",
+    "stand": "as of {time}",
+    "shown": "Showing now",
+    "day": {
+      "today": {
+        "morning": "This morning",
+        "midday": "Midday today",
+        "evening": "This evening"
+      },
+      "yesterday": {
+        "morning": "Yesterday morning",
+        "midday": "Midday yesterday",
+        "evening": "Yesterday evening"
+      },
+      "weekday": {
+        "morning": "{weekday} morning",
+        "midday": "{weekday} midday",
+        "evening": "{weekday} evening"
+      }
+    },
+    "from": {
+      "today": {
+        "morning": "from this morning",
+        "midday": "from midday today",
+        "evening": "from this evening"
+      },
+      "yesterday": {
+        "morning": "from yesterday morning",
+        "midday": "from midday yesterday",
+        "evening": "from yesterday evening"
+      },
+      "older": "from {date}"
+    },
+    "viewingPast": "You are seeing the edition {from}.",
+    "stale": "This edition is {from}. No new stories are arriving at the moment.",
+    "toCurrent": "Go to the current edition"
+  },
+  "view": {
+    "tabsLabel": "Sections of this edition",
+    "names": {
+      "overview": "Overview",
+      "germany": "Germany",
+      "world": "World",
+      "region": "Your region",
+      "economy": "Business & money",
+      "science": "Science & technology",
+      "culture": "Culture & life",
+      "sport": "Sport",
+      "videos": "Worth watching",
+      "more": "More news"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "germany": "Germany",
+      "world": "World",
+      "region": "Region",
+      "economy": "Business",
+      "science": "Science",
+      "culture": "Culture",
+      "sport": "Sport",
+      "videos": "Watch",
+      "more": "More"
+    },
+    "finished": "finished",
+    "finishedName": "{name}, finished",
+    "contents": "In this edition",
+    "alreadyInOverview": "Already in the overview",
+    "goTo": {
+      "germany": "On to Germany",
+      "world": "On to World",
+      "region": "On to your region",
+      "economy": "On to Business & money",
+      "science": "On to Science & technology",
+      "culture": "On to Culture & life",
+      "sport": "On to Sport",
+      "videos": "On to Worth watching",
+      "more": "On to the rest of the news"
+    },
+    "endOf": {
+      "germany": "That was Germany.",
+      "world": "That was World.",
+      "region": "That was your region.",
+      "economy": "That was Business & money.",
+      "science": "That was Science & technology.",
+      "culture": "That was Culture & life.",
+      "sport": "That was Sport.",
+      "videos": "Those were the videos.",
+      "more": "That was the rest of the news."
+    },
+    "upNext": "Next: “{title}”",
+    "backToOverview": "Back to the overview",
+    "allFinished": "You have been through this whole edition."
+  },
+  "overview": {
+    "followUps": "What happened next",
+    "youRead": "You read: “{title}”"
+  },
+  "story": {
+    "time": {
+      "today": "{time}",
+      "yesterday": "yesterday"
+    },
+    "read": "Read",
+    "save": "Save",
+    "saved": "Saved",
+    "saveLabel": "Save: {title}",
+    "savedLabel": "Saved: {title}. Click to remove it again",
+    "options": "Options",
+    "optionsLabel": "Options: {title}",
+    "menu": {
+      "more": "More like this",
+      "less": "Less like this",
+      "block": "Nothing more from {outlet}",
+      "why": "Why am I seeing this?"
+    },
+    "alsoAt": "Also in {outlets}",
+    "alsoAtMore": "Also in {outlets} and others",
+    "playLabel": "Watch the video: {title}, {duration}",
+    "playLabelPlain": "Watch the video: {title}",
+    "flag": {
+      "satire": "Satire",
+      "opinion": "Opinion",
+      "paywalled": "Subscribers only"
+    },
+    "hidden": "Hidden",
+    "undo": "Undo",
+    "undoLabel": "Undo: show “{title}” again"
+  },
+  "toast": {
+    "more": "From the next edition on you'll see more like this.",
+    "less": "From the next edition on you'll see less like this.",
+    "blocked": "From the next edition on you'll see nothing more from {outlet}.",
+    "firstSaved": "Saved. You'll find the story at the top under “Saved”.",
+    "removed": "Removed from “Saved”.",
+    "undone": "Undone."
+  },
+  "why": {
+    "title": "Why am I seeing this?",
+    "postedBy": "A post by {account} on Mastodon brought this story.",
+    "alsoAt": "{outlets} report on it too.",
+    "alsoAtOne": "{outlet} reports on it too.",
+    "interest": "It matches what you often read.",
+    "follows": "You read “{title}”. This is what happened next.",
+    "overview": "The overview holds what matters most. Your interests play no part there.",
+    "showPost": "Show the Mastodon post"
+  },
+  "saved": {
+    "title": "Saved and read",
+    "tabSaved": "Saved",
+    "tabRead": "Recently read",
+    "remove": "Remove",
+    "removeLabel": "Remove “{title}”",
+    "emptySaved": "Nothing here yet. Click “Save” on a story and you'll find it here.",
+    "emptyRead": "The stories you read last will be listed here."
+  },
+  "notice": {
+    "forHelper": "For the helper"
+  },
+  "empty": {
+    "title": "No news to show yet",
+    "text": "Your sources haven't posted anything lately. New stories will appear here by themselves.",
+    "findSources": "Find news sources",
+    "lookBack": "Look further back",
+    "allHidden": "All stories are about topics or from websites you chose to hide.",
+    "showHidden": "See hidden websites"
   },
   "login": {
     "title": "Sign in with your Mastodon account",
@@ -24,26 +232,70 @@
   },
   "settings": {
     "title": "Settings",
-    "feedSourceLabel": "Show news from",
-    "feedSourceHint": "Everyone you follow, or just the people in one of your Mastodon lists. The page is rebuilt when you close this window.",
-    "homeOption": "Everyone I follow",
-    "listOption": "List: {title}",
-    "minCoverageLabel": "How far back to look (hours)",
-    "minCoverageHint": "The page shows at least everything shared in this time. It is rebuilt when you close this window.",
-    "advanced": "Advanced",
-    "firstPaintLabel": "Show the page once this much has loaded (%)",
-    "firstPaintTitle": "Show the stories once this share of them has loaded, instead of waiting for the slowest.",
-    "firstPaintHint": "Show the stories once this share of them has loaded, instead of waiting for the slowest website.",
-    "reconcileLabel": "Re-sort stories every (seconds)",
-    "reconcileTitle": "How often a few stories move toward their place in the ranking.",
-    "reconcileHint": "How often a few stories move toward their place in the ranking.",
-    "refreshLabel": "Check for new stories every (minutes)",
-    "refreshTitle": "How often the app looks for new stories while it is open.",
-    "refreshHint": "Shorter times show new stories sooner but use more data. 0 turns automatic checks off.",
-    "backgroundLabel": "Keep news up to date in the background",
-    "backgroundHint": "While the browser is open, looks for new stories now and then even when this page isn't, so a new tab shows fresh news right away. Pauses while you're away from the computer.",
+    "close": "Close",
+    "textSize": "Text size",
+    "textSizeNormal": "Normal",
+    "textSizeLarge": "Large",
+    "textSizeXLarge": "Very large",
+    "theme": "Appearance",
+    "themeAuto": "Automatic",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "help": "Help",
+    "helpAsk": "Please ask {helper}.",
+    "helpAskSomeone": "Please ask the person who set up this page.",
+    "forHelper": "For the helper",
+    "forHelperText": "All other settings",
+    "saved": "Saved.",
+    "groups": {
+      "news": "News",
+      "sources": "Sources",
+      "extras": "Reading and weather",
+      "simple": "Simple mode",
+      "language": "Language",
+      "account": "Back up and sign out"
+    },
+    "feedSource": "Show news from",
+    "feedSourceHint": "Everyone you follow, or just one of your Mastodon lists. The page is rebuilt when you close this window.",
+    "feedHome": "Everyone I follow",
+    "feedList": "List: {title}",
+    "span": "How far back",
+    "spanHint": "A new edition considers stories from this period. The page is rebuilt when you close this window.",
+    "spanHours": {
+      "one": "{count} hour",
+      "other": "{count} hours"
+    },
+    "refresh": "Check for news",
+    "refreshHint": "Only while the page is open. More often uses more data.",
+    "refreshMinutes": {
+      "one": "Every minute",
+      "other": "Every {count} minutes"
+    },
+    "refreshNever": "Only when asked",
+    "background": "Keep up to date in the background",
+    "backgroundHint": "Fetches new stories now and then while the browser is running, so a new tab is up to date right away.",
+    "primary": "Main sources",
+    "primaryHint": "One to three outlets whose stories come first in the overview.",
+    "regional": "Regional sources",
+    "regionalHint": "Their stories appear under “Your region”.",
+    "choose": "Choose",
+    "chosenNone": "None yet",
+    "pickEmpty": "Once there are stories, you can choose sources here.",
+    "pickLimit": {
+      "one": "At most {count} source.",
+      "other": "At most {count} sources."
+    },
+    "findSources": "Find news sources",
+    "openInterests": "Adjust interests",
+    "hidden": "Hidden websites",
+    "hiddenHint": "Nothing from these websites is shown.",
+    "hiddenNone": "None",
+    "showAgain": "Show again",
+    "showAgainLabel": "Show {name} again",
+    "simple": "Simple mode",
+    "simpleHint": "Shows only the news, “Saved” and a short settings window.",
     "logout": "Sign out",
-    "done": "Done"
+    "logoutHint": "Signed in to {instance}."
   },
   "interests": {
     "title": "Topic interests",
@@ -68,121 +320,9 @@
     },
     "heatTitle": "Interest: {value}"
   },
-  "tile": {
-    "viewPost": "Open the post",
-    "popularityTitle": "Popularity {value} compared with this website's usual stories",
-    "interestLovedTitle": "Shown more often: you like this topic",
-    "interestSuppressedTitle": "Shown less often: you dismissed {topic}",
-    "interestReset": "Reset",
-    "interestResetTitle": "Show {topic} normally again",
-    "notInterested": "Not interested",
-    "moreOptions": "More options",
-    "notInterestedMenuTitle": "Not interested in:",
-    "blockOutlet": "Hide everything from {domain}",
-    "playVideo": "Play video",
-    "playVideoTitle": "Play video: {title}",
-    "playVideoShort": "Video"
-  },
-  "tileWall": {
-    "loading": "Loading your news…",
-    "loadingProgress": "Loading your news… {done} of {total}",
-    "emptyTitle": "No news to show yet",
-    "emptyNoNews": {
-      "one": "Nobody you follow has shared a news article or video in the last hour.",
-      "other": "Nobody you follow has shared a news article or video in the last {count} hours."
-    },
-    "emptyNoNewsList": {
-      "one": "Nobody in this list has shared a news article or video in the last hour.",
-      "other": "Nobody in this list has shared a news article or video in the last {count} hours."
-    },
-    "emptyLoadOlder": "Look further back",
-    "emptySettings": "Change time span or list",
-    "emptyFollow": "Find news accounts to follow",
-    "emptyHiddenTitle": "Everything here is hidden",
-    "emptyHidden": {
-      "one": "The only story is about a topic or from a website you chose to hide.",
-      "other": "All {count} stories are about topics or from websites you chose to hide."
-    },
-    "emptyInterests": "Adjust my interests",
-    "emptyUnblock": "Show hidden websites again",
-    "emptyVideosTitle": "No videos right now",
-    "emptyVideos": "None of the stories on your wall has a video at the moment. Show everything, or look further back.",
-    "emptyArticlesTitle": "No articles right now",
-    "emptyArticles": "Your wall holds only videos at the moment. Show everything, or look further back.",
-    "emptyShowAll": "Show everything"
-  },
-  "edition": {
-    "names": {
-      "morning": "Morning edition",
-      "midday": "Midday edition",
-      "evening": "Evening edition"
-    },
-    "namesInline": {
-      "morning": "morning edition",
-      "midday": "midday edition",
-      "evening": "evening edition"
-    },
-    "editionAt": "{edition}, {time}",
-    "showNew": {
-      "one": "Show {count} new story",
-      "other": "Show {count} new stories"
-    },
-    "newLead": "New top story: {title}",
-    "upToDate": "You're up to date",
-    "checkNow": "Check for news",
-    "noneNew": "No new stories since {time}",
-    "composing": "Putting together your {edition}…",
-    "newEditionNote": {
-      "one": "New edition with {count} new story",
-      "other": "New edition with {count} new stories"
-    },
-    "staleToday": {
-      "morning": "From this morning",
-      "midday": "From midday today",
-      "evening": "From this evening"
-    },
-    "staleYesterday": {
-      "morning": "From yesterday morning",
-      "midday": "From midday yesterday",
-      "evening": "From yesterday evening"
-    },
-    "staleOlder": "From {date}",
-    "earlierToday": "Earlier today",
-    "read": "✓ Read",
-    "blocks": {
-      "briefing": "Top stories",
-      "videos": "Videos",
-      "continuity": "More on stories you read",
-      "more": "More news"
-    },
-    "sections": {
-      "germany": "Germany",
-      "world": "World",
-      "region": "Regional",
-      "economy": "Business & money",
-      "science": "Science & technology",
-      "culture": "Culture & life",
-      "sport": "Sport"
-    },
-    "showMore": "Show more: {section} ({count})",
-    "end": "That was the {edition}.",
-    "next": {
-      "morning": "There will be another edition when there is enough news.",
-      "midday": "There will be another edition when there is enough news.",
-      "evening": "There will be a new edition tomorrow morning."
-    },
-    "past": "Earlier editions"
-  },
-  "wallFilter": {
-    "label": "Show",
-    "all": "All",
-    "articles": "Articles",
-    "videos": "Videos"
-  },
   "video": {
     "dialogLabel": "Video player",
     "close": "Close",
-    "closeTitle": "Close the video (Esc)",
     "loading": "Loading the video…",
     "notPlaying": "Video not playing?",
     "openOnSite": "Watch on {site}",
@@ -195,16 +335,12 @@
     "playAll": "Watch all, one after another",
     "queuePosition": "Video {number} of {total}",
     "queueUpNext": "Coming up: {title}",
-    "queueStop": "Stop"
-  },
-  "status": {
-    "refresh": "Refresh",
-    "refreshTitle": "Check for new stories now",
-    "updating": "Updating…",
-    "updatingProgress": "Updating… {done} of {total}",
-    "updatedNever": "Not updated yet",
-    "updatedJustNow": "Updated just now",
-    "updatedAgo": "Updated {ago}"
+    "queueStop": "Stop",
+    "fullscreen": "Full screen",
+    "watch": "Watch the video",
+    "upNext": "Next: {title}",
+    "last": "This is the last video.",
+    "minutes": "{duration} min"
   },
   "errors": {
     "auth": "Your sign-in to {instance} has expired.",
@@ -219,21 +355,6 @@
     "offline": "You're offline. Showing the stories saved on this device.",
     "signInAgain": "Sign in again",
     "tryAgain": "Try again"
-  },
-  "updates": {
-    "newStories": {
-      "one": "{count} new story",
-      "other": "{count} new stories"
-    },
-    "reordered": "Stories updated: show the latest",
-    "dismiss": "Dismiss"
-  },
-  "wallFooter": {
-    "showMore": "Show more stories",
-    "loadOlder": "Load older stories",
-    "loadingOlder": "Loading older stories…",
-    "end": "You're all caught up. There are no older stories.",
-    "noneFound": "No news in that period. You can look further back."
   },
   "logout": {
     "title": "Sign out?",
@@ -258,6 +379,7 @@
       "other": "Your hidden websites ({count} in the file)"
     },
     "partBlockedSitesPlain": "Your hidden websites",
+    "partSaved": "Your saved stories",
     "partSettings": "Your other settings, such as how far back to look",
     "partLanguage": "Your language",
     "confirmKept": "Settings that are missing from the file go back to their defaults. You stay signed in, and your choice of whose news to show stays as it is.",
@@ -379,7 +501,6 @@
     "sourceLink": "More about this data"
   },
   "startPage": {
-    "heading": "Start page",
     "saved": "Saved.",
     "savedLater": "Saved. It will appear as soon as the service answers.",
     "weather": {
@@ -396,23 +517,7 @@
       "allow": "Allow",
       "current": "Weather for {place}",
       "turnOff": "Turn weather off",
-      "today": "Today",
-      "tomorrow": "Tomorrow",
-      "range": "{min} to {max}",
-      "precipitation": "Chance of rain {value}",
-      "attribution": "Weather data by Open-Meteo.com",
-      "condition": {
-        "clear": "Clear",
-        "partlyCloudy": "Partly cloudy",
-        "cloudy": "Cloudy",
-        "fog": "Fog",
-        "drizzle": "Drizzle",
-        "rain": "Rain",
-        "sleet": "Freezing rain",
-        "snow": "Snow",
-        "showers": "Showers",
-        "thunderstorm": "Thunderstorm"
-      }
+      "attribution": "Weather data: Open-Meteo"
     },
     "reader": {
       "label": "Open articles in reader view",

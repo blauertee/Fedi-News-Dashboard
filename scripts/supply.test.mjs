@@ -38,7 +38,7 @@ const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
 const { StatsUpdater, staleness } = await import(`${B}/app/StatsUpdater.js`);
 const { WallCacheStore } = await import(`${B}/app/WallCacheStore.js`);
 const { PendingCardStore } = await import(`${B}/app/PendingCardStore.js`);
-const { HeadlessWall } = await import(`${B}/app/HeadlessWall.js`);
+const { NewsPool } = await import(`${B}/app/NewsPool.js`);
 const { runRefreshCycle, fillPool } = await import(`${B}/app/RefreshCycle.js`);
 const { OutletBaselineStore, BaselineSnapshot } = await import(`${B}/pipeline/OutletBaselineStore.js`);
 const { Ranker, byRank } = await import(`${B}/pipeline/stages/Ranker.js`);
@@ -223,7 +223,7 @@ async function world(timeline = []) {
     wallCache: new WallCacheStore(w.storage),
     channel: { post: (m) => w.posted.push(m), subscribe: () => () => {} },
   };
-  w.wall = new HeadlessWall([], () => false);
+  w.wall = new NewsPool([], () => false);
   /** The first load as a tab does it: recent stories, saved, committed. */
   w.cold = async () => {
     for await (const e of w.deps.refresher.stream({ delta: false })) if (e.type === "settled" && e.item) w.wall.appendItems([e.item]);
@@ -378,7 +378,7 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   const closed = await world([raw(70, { card: "https://news.de/x/andere-meldung-1", image: false }), raw(71, { content: link(url, "Eine Meldung ohne Vorschaukarte"), image: false, minutesAgo: 600 })]);
   await closed.cold();
   await closed.deps.wallCache.save(closed.items().filter((i) => i.canonicalUrl !== url));
-  closed.wall = new HeadlessWall(await closed.deps.wallCache.load(), () => false);
+  closed.wall = new NewsPool(await closed.deps.wallCache.load(), () => false);
   await closed.storage.set("CACHE", "pendingCards", [{ id: "71", postedAt: Date.now() - 600 * MIN, attempts: 0 }], 1);
   await closed.refresh();
   check("a post that waited while the browser was closed is taken", closed.items().some((i) => i.canonicalUrl === url));

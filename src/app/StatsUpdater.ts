@@ -21,8 +21,8 @@ export interface StatsUpdateOptions {
   /** The tick's shared request allowance (default: a fresh full budget). */
   budget?: RequestBudget;
   /**
-   * URLs currently rendered as tiles — refreshed first. Defaults to the top
-   * `ui.tile.maxVisible` items by rank (what a wall would show), so a headless
+   * URLs on the page — refreshed first. Defaults to the top
+   * `refresh.statsUpdater.topItems` items by rank, so a headless
    * caller (the extension background, `BackgroundRefresher`) gets the same priority.
    */
   visibleUrls?: Set<string>;
@@ -38,8 +38,8 @@ interface Stale {
 }
 
 /**
- * The **sole** updater of tiles already on the wall — independent of the pipeline
- * that fetches new items. For each tile it keeps per-sharer interaction counts
+ * The **sole** updater of stories already in the pool — independent of the pipeline
+ * that fetches new items. For each story it keeps per-sharer interaction counts
  * (`sharers`), sums them into `engagement`, and re-scores it.
  *
  * Counts come from two sources:
@@ -49,7 +49,7 @@ interface Stale {
  *     fresh counts at no extra cost.
  *  2. **Budgeted** — individual re-fetches (`GET /api/v1/statuses/:id`) of the
  *     *stalest* stored sharers, at most `budget.remaining` per tick. Visible
- *     tiles get first call on up to `visibleShare` of it; the rest rotates
+ *     stories get first call on up to `visibleShare` of it; the rest rotates
  *     through the reserve, stalest first, so over consecutive ticks every sharer
  *     gets refreshed while no tick exceeds its request allowance. "Stale" is
  *     relative to the post's age (`staleness`): the pool holds a day and a half
@@ -71,7 +71,7 @@ export class StatsUpdater {
   ) {}
 
   /**
-   * Re-score existing tiles. `knownStatuses` maps canonical URL → the statuses
+   * Re-score existing stories. `knownStatuses` maps canonical URL → the statuses
    * the timeline fetch just returned for it (fresh counts, may include new sharers).
    */
   async update(
@@ -104,7 +104,7 @@ export class StatsUpdater {
       sharers.set(item.canonicalUrl, table);
     }
 
-    // Budgeted re-fetch of the stalest sharers, visible tiles first.
+    // Budgeted re-fetch of the stalest sharers, visible stories first.
     const queue = this.staleQueue(existing, sharers, freshIds, now, opts.visibleUrls);
     const batch = pick(queue, budget.take(queue.length));
     let limited = false;
@@ -130,7 +130,7 @@ export class StatsUpdater {
               changed.add(item.canonicalUrl);
               dropped++;
             } else {
-              // Keep the last sharer even if deleted (the tile stays as it was),
+              // Keep the last sharer even if deleted (the story stays as it was),
               // but send it to the back of the rotation.
               table[id] = { ...table[id]!, at: now };
               changed.add(item.canonicalUrl);
@@ -185,7 +185,7 @@ export class StatsUpdater {
 
   /**
    * Every stored sharer not refreshed for free this tick, in refresh priority:
-   * visible tiles (tier 0) before the reserve (tier 1); within a tier the
+   * visible stories (tier 0) before the reserve (tier 1); within a tier the
    * stalest first, ties broken by item rank.
    */
   private staleQueue(
@@ -199,7 +199,7 @@ export class StatsUpdater {
     const rankOf = new Map(ranked.map((it, i) => [it.canonicalUrl, i]));
     const visible =
       visibleUrls ??
-      new Set(ranked.slice(0, getConfig().ui.tile.maxVisible).map((it) => it.canonicalUrl));
+      new Set(ranked.slice(0, getConfig().refresh.statsUpdater.topItems).map((it) => it.canonicalUrl));
     const queue: Stale[] = [];
     for (const item of items) {
       const tier = visible.has(item.canonicalUrl) ? 0 : 1;
@@ -230,10 +230,10 @@ export function staleness(postedAt: number, readAt: number, now: number): number
 }
 
 /**
- * Choose `n` entries from the priority-sorted queue: visible tiles (tier 0) get
+ * Choose `n` entries from the priority-sorted queue: visible stories (tier 0) get
  * up to `refresh.statsUpdater.visibleShare` of the slots, the reserve the rest,
  * and either side's unused slots go to the other. The reserve therefore always
- * advances (no starvation when the visible tiles alone exceed the budget),
+ * advances (no starvation when the visible stories alone exceed the budget),
  * while a budget that covers every visible sharer still refreshes all of them
  * each tick.
  */

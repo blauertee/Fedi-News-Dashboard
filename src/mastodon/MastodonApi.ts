@@ -237,7 +237,7 @@ export class MastodonApi {
 
   /**
    * An account's recent posts (`GET /api/v1/accounts/:id/statuses`, no
-   * replies) — fills the wall from a newly followed source, whose older posts
+   * replies) — fills the pool from a newly followed source, whose older posts
    * never reach the home timeline.
    */
   async accountStatuses(accountId: string, limit: number): Promise<MastodonStatus[]> {

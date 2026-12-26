@@ -5,7 +5,7 @@
  * README "Topics" section and `src/topics/`).
  *
  * The hierarchy is *seeded* with the stable top-level categories below so the
- * wall is legible from the first post, but it is not closed: new roots and
+ * pool is legible from the first post, but it is not closed: new roots and
  * children emerge from the data as tags are observed.
  */
 export const SEED_TOPIC_ROOTS = [

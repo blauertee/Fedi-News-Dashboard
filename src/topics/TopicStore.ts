@@ -8,6 +8,13 @@ import { TOPIC_TREE } from "../platform/storage/keys.js";
  *  bump the revision there when the TopicTree/TopicNode shape changes. */
 const { key: TREE_KEY, rev: TREE_REVISION } = TOPIC_TREE;
 
+/** One topic's affinity before (null: the topic was new) and after a step. */
+export interface InterestChange {
+  id: TopicId;
+  before: number | null;
+  after: number;
+}
+
 /**
  * The persistent backend for the topic tree and each topic's affinity + lock
  * state. Lives in the portable PROFILE tier (export/import, syncs across
@@ -95,27 +102,49 @@ export class TopicStore {
    * by the learner, whose one interaction touches every topic on an item).
    * `step(current, id)` returns the new affinity; locked topics are skipped and
    * the result is clamped to −1..1. Missing nodes are created so a just-observed
-   * topic can still learn.
+   * topic can still learn. Returns what changed, so it can be taken back.
    */
   async updateInterests(
     ids: TopicId[],
     step: (current: number, id: TopicId) => number,
-  ): Promise<void> {
+  ): Promise<InterestChange[]> {
     const uniq = [...new Set(ids)].filter(Boolean);
-    if (uniq.length === 0) return;
-    await this.serialize(async () => {
+    if (uniq.length === 0) return [];
+    return this.serialize(async () => {
       const tree = await this.getTree();
-      let changed = false;
+      const changes: InterestChange[] = [];
       for (const id of uniq) {
         const node = tree[id] ?? newNode(id);
         if (node.locked) continue; // user pinned this topic
         const next = clampAffinity(step(node.interest, id));
         if (next === node.interest && tree[id]) continue;
+        changes.push({ id, before: tree[id] ? node.interest : null, after: next });
         node.interest = next;
         tree[id] = node;
-        changed = true;
       }
-      if (changed) await this.setTree(tree);
+      if (changes.length > 0) await this.setTree(tree);
+      return changes;
+    });
+  }
+
+  /**
+   * Take changes of `updateInterests` back exactly: a topic gets the affinity it
+   * had, one that didn't exist goes again. If something else moved an affinity
+   * since, only the step itself is subtracted; one locked since stays as it is.
+   */
+  async revertInterests(changes: readonly InterestChange[]): Promise<void> {
+    if (changes.length === 0) return;
+    await this.serialize(async () => {
+      const tree = await this.getTree();
+      for (const { id, before, after } of changes) {
+        const node = tree[id];
+        if (!node || node.locked) continue;
+        const untouched = node.interest === after;
+        const isNew = before === null && node.df === 0 && node.parents.length === 0 && node.children.length === 0;
+        if (untouched && isNew) delete tree[id];
+        else node.interest = untouched ? (before ?? neutral()) : clampAffinity(node.interest - (after - (before ?? neutral())));
+      }
+      await this.setTree(tree);
     });
   }
 

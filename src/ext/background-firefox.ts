@@ -8,7 +8,7 @@ import { createLogger } from "../util/log.js";
 
 /**
  * The Firefox background (MV3 event page): the shared toolbar/install
- * listeners, plus the **background refresh** that keeps the wall fresh for the
+ * listeners, plus the **background refresh** that keeps the pool fresh for the
  * next new tab while no dashboard tab is open (`app/BackgroundRefresher`).
  *
  * An event page is loaded when one of its listeners fires and suspended after

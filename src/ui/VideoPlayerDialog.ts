@@ -4,7 +4,8 @@ import { revalidate } from "../pipeline/VideoResolver.js";
 import { getConfig, type EmbedRule } from "../config/Config.js";
 import { getStrings, format, formatDuration } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
-import { el } from "./dom.js";
+import { button, el } from "./dom.js";
+import { icon } from "./icons.js";
 import { IDLE, currentOf, queueStep, upNextOf, type QueueEvent, type QueueState } from "./watchQueue.js";
 import { createLogger } from "../util/log.js";
 
@@ -25,15 +26,18 @@ export interface VideoPlayerOptions {
   onOpenExternal(url: string): void;
   /** A video started in the player (also via "Next video") — counts as opening it. */
   onOpen(item: NewsItem): void;
-  /** The next playable video on the wall after this one, if any (outside a queue). */
+  /** A video started, also as the next one of a queue: the story has been seen. */
+  onStart?(item: NewsItem): void;
+  /** "Save" in the player; without it there is no such button. */
+  save?: { has(item: NewsItem): boolean; set(item: NewsItem, saved: boolean): void };
+  /** The next playable video after this one, if any (outside a queue). */
   nextAfter?(item: NewsItem): NewsItem | null;
 }
 
 /**
- * The wall's video player: a modal overlay (`<dialog>` + `showModal`, so the
- * page behind is inert and focus stays inside), opened from a tile's ▶. It
- * lives outside the tile wall on purpose — tiles re-render on every score
- * update and reorder flip, and playback must survive that.
+ * The page's video player: a modal overlay (`<dialog>` + `showModal`, so the
+ * page behind is inert and focus stays inside), opened from a story. It lives
+ * outside the edition on purpose: another one may be drawn while it plays.
  *
  * - **What loads, and when.** Nothing from the video host before the user
  *   presses play. Then either a `<video>` for a plain file, or an iframe built
@@ -56,10 +60,10 @@ export interface VideoPlayerOptions {
  *   happens and shows its state: the next title with a Stop button before each
  *   step, or a prominent "Next video" where a video's end can't be known, it
  *   failed, or it is taking long to load.
- * - **Closing** — ✕, Esc, a click on the backdrop, the browser's Back — stops
+ * - **Closing** — "Close", Esc, the browser's Back — stops
  *   playback and removes the iframe/video completely (and the Referer rule),
- *   then returns focus to the tile's ▶. `close()` is also called on logout
- *   and when the wall is rebuilt.
+ *   then returns focus to the story. `close()` is also called on logout
+ *   and when the pool is rebuilt.
  */
 export class VideoPlayerDialog {
   private readonly dialog: HTMLDialogElement;
@@ -68,14 +72,13 @@ export class VideoPlayerDialog {
   private readonly statusTitle: HTMLElement;
   private readonly statusText: HTMLElement;
   private readonly statusAction: HTMLButtonElement;
-  private readonly source: HTMLElement;
   private readonly title: HTMLElement;
   private readonly meta: HTMLElement;
-  private readonly desc: HTMLElement;
   private readonly siteButton: HTMLButtonElement;
-  private readonly postButton: HTMLButtonElement;
+  private readonly nextTitle: HTMLElement;
   private readonly nextButton: HTMLButtonElement;
-  /** The queue's line between player and info: what comes next, and Stop. */
+  private readonly saveButton: HTMLButtonElement;
+  /** The queue's line under the picture: what comes next, and Stop. */
   private readonly upNext: HTMLElement;
   private readonly upNextText: HTMLElement;
   private readonly stopButton: HTMLButtonElement;
@@ -99,65 +102,50 @@ export class VideoPlayerDialog {
     this.dialog = el("dialog", "video-dialog");
     this.dialog.setAttribute("aria-label", s.dialogLabel);
 
-    const inner = el("div", "video-dialog__inner");
-    const top = el("div", "video-dialog__top");
-    this.source = el("p", "video-dialog__source");
-    const close = el("button", "video-dialog__close");
-    close.type = "button";
-    close.setAttribute("aria-label", s.close);
-    close.title = s.closeTitle;
-    const cross = el("span", "", "✕");
-    cross.setAttribute("aria-hidden", "true");
-    close.append(cross);
-    close.addEventListener("click", () => this.close());
-    top.append(this.source, close);
-
     this.stage = el("div", "video-dialog__stage");
     this.status = el("div", "video-dialog__status");
     this.status.setAttribute("role", "status");
-    const spinner = el("div", "video-dialog__spinner");
-    spinner.setAttribute("aria-hidden", "true");
     this.statusTitle = el("p", "video-dialog__status-title");
     this.statusText = el("p", "video-dialog__status-text");
-    this.statusAction = el("button", "btn btn--primary video-dialog__status-action");
-    this.statusAction.type = "button";
-    this.statusAction.addEventListener("click", () => this.leaveTo(this.item?.canonicalUrl));
-    this.status.append(spinner, this.statusTitle, this.statusText, this.statusAction);
+    this.statusAction = button("btn btn--main video-dialog__status-action", "", () => this.leaveTo(this.item?.canonicalUrl));
+    this.status.append(this.statusTitle, this.statusText, this.statusAction);
     this.stage.append(this.status);
 
-    const info = el("div", "video-dialog__info");
-    this.title = el("h2", "video-dialog__title");
-    this.meta = el("p", "video-dialog__meta");
-    this.desc = el("p", "video-dialog__desc");
-    const actions = el("div", "video-dialog__actions");
-    const help = el("p", "video-dialog__help");
-    const helpLabel = el("span", "video-dialog__help-label", s.notPlaying);
-    this.siteButton = el("button", "btn video-dialog__site");
-    this.siteButton.type = "button";
-    this.siteButton.addEventListener("click", () => this.leaveTo(this.item?.canonicalUrl));
-    help.append(helpLabel, this.siteButton);
-    this.postButton = el("button", "btn video-dialog__post");
-    this.postButton.type = "button";
-    this.postButton.addEventListener("click", () => this.leaveTo(this.item?.postUrl ?? undefined));
-    this.nextButton = el("button", "btn video-dialog__next");
-    this.nextButton.type = "button";
-    this.nextButton.addEventListener("click", () => this.playNext());
-    const right = el("div", "video-dialog__more");
-    right.append(this.postButton, this.nextButton);
-    actions.append(help, right);
-    info.append(this.title, this.meta, this.desc, actions);
-
+    // The line under the picture is always there, so the picture never moves:
+    // the queue's announcements, and the way to the site.
+    const below = el("div", "video-dialog__below");
     this.upNext = el("div", "video-dialog__queue");
     this.upNext.hidden = true;
     this.upNextText = el("p", "video-dialog__queue-text");
     this.upNextText.setAttribute("role", "status");
-    this.stopButton = el("button", "btn btn--primary video-dialog__queue-stop", s.queueStop);
-    this.stopButton.type = "button";
-    this.stopButton.addEventListener("click", () => this.advance({ type: "stop" }));
+    this.stopButton = button("btn btn--main video-dialog__queue-stop", s.queueStop, () => this.advance({ type: "stop" }));
     this.upNext.append(this.upNextText, this.stopButton);
+    const help = el("p", "video-dialog__help");
+    this.siteButton = button("btn video-dialog__site", "", () => this.leaveTo(this.item?.canonicalUrl));
+    help.append(el("span", "video-dialog__help-label", s.notPlaying), this.siteButton);
+    below.append(this.upNext, help);
 
-    inner.append(top, this.stage, this.upNext, info);
-    this.dialog.append(inner);
+    const side = el("div", "video-dialog__side");
+    const close = button("btn btn--main btn--big video-dialog__close", "", () => this.close());
+    close.append(icon("close"), s.close);
+    this.title = el("h2", "video-dialog__title");
+    this.meta = el("p", "video-dialog__meta");
+    const actions = el("div", "video-dialog__actions");
+    this.nextTitle = el("p", "video-dialog__next-title");
+    this.nextButton = button("btn video-dialog__next", "", () => this.playNext());
+    this.nextButton.append(icon("next"), s.next);
+    const full = button("btn video-dialog__full", "", () => void this.stage.requestFullscreen().catch(() => undefined));
+    full.append(icon("full"), s.fullscreen);
+    full.hidden = !document.fullscreenEnabled;
+    this.saveButton = button("btn video-dialog__save", "", () => {
+      const { item } = this;
+      if (!item) return;
+      opts.save?.set(item, !opts.save.has(item));
+      this.renderSave(item);
+    });
+    actions.append(this.nextTitle, this.nextButton, full, this.saveButton);
+    side.append(close, this.title, this.meta, actions);
+    this.dialog.append(this.stage, side, below);
     root.appendChild(this.dialog);
 
     // Esc: close ourselves (and tear down), rather than the bare dialog close.
@@ -210,6 +198,11 @@ export class VideoPlayerDialog {
     const ok = revalidate(video);
     if (!ok) return false;
     return ok.rule === null || this.opts.embeds.canEmbed(ok.rule);
+  }
+
+  /** The dialog itself, for whoever arranges the page. */
+  get element(): HTMLElement {
+    return this.dialog;
   }
 
   get isOpen(): boolean {
@@ -280,10 +273,10 @@ export class VideoPlayerDialog {
         q.phase === "announcing" && next ? format(s.queueUpNext, { title: next.title }) : position;
     }
     const target = next ?? (q.phase === "idle" && this.item ? (this.opts.nextAfter?.(this.item) ?? null) : null);
-    this.nextButton.textContent = `${s.next} ›`;
     this.nextButton.hidden = target === null;
+    this.nextTitle.textContent = target ? format(s.upNext, { title: target.title }) : s.last;
     // The only way on when the end of this video can't be known.
-    this.nextButton.classList.toggle("btn--primary", next !== null && q.phase === "playing" && q.manual);
+    this.nextButton.classList.toggle("btn--main", next !== null && q.phase === "playing" && q.manual);
   }
 
   /** Whether a mouse event hit the backdrop: the dialog element, outside its box. */
@@ -361,6 +354,7 @@ export class VideoPlayerDialog {
     const video = item.video!;
     this.renderInfo(item, video);
     if (chosen) this.opts.onOpen(item);
+    this.opts.onStart?.(item);
 
     const checked = revalidate(video);
     if (!checked) {
@@ -516,24 +510,30 @@ export class VideoPlayerDialog {
   private renderInfo(item: NewsItem, video: VideoInfo): void {
     const s = getStrings().video;
     const site = this.siteName(item);
-    this.source.textContent = video.provider && video.provider !== item.outletDomain
-      ? `${item.outletDomain} · ${video.provider}`
-      : item.outletDomain;
     this.title.textContent = item.title;
-    this.meta.textContent = video.durationSec > 0 ? formatDuration(video.durationSec) : "";
-    this.meta.hidden = !this.meta.textContent;
-    this.desc.textContent = item.description;
-    this.desc.hidden = !item.description.trim();
+    const length = video.durationSec > 0 ? format(s.minutes, { duration: formatDuration(video.durationSec) }) : "";
+    const outlet = item.outletName ?? item.outletDomain;
+    this.meta.textContent = length ? `${outlet} · ${length}` : outlet;
     // A native video's page *is* the post: one button, labelled as the post.
     const ownPage = item.postUrl !== null && item.postUrl === item.canonicalUrl;
-    this.siteButton.textContent = `${ownPage ? s.viewPost : format(s.openOnSite, { site })} ↗`;
-    this.postButton.textContent = `${s.viewPost} ↗`;
-    this.postButton.hidden = ownPage || !item.postUrl || !httpUrl(item.postUrl);
+    this.siteButton.replaceChildren(ownPage ? s.viewPost : format(s.openOnSite, { site }), icon("out", true));
+    this.renderSave(item);
     this.renderQueue();
   }
 
+  private renderSave(item: NewsItem): void {
+    const s = getStrings().story;
+    const { save } = this.opts;
+    this.saveButton.hidden = !save;
+    if (!save) return;
+    const saved = save.has(item);
+    this.saveButton.classList.toggle("is-saved", saved);
+    this.saveButton.setAttribute("aria-pressed", String(saved));
+    this.saveButton.replaceChildren(icon("save"), saved ? s.saved : s.save);
+  }
+
   private siteName(item: NewsItem | null = this.item): string {
-    return item?.video?.provider || item?.outletDomain || "";
+    return item?.video?.provider || item?.outletName || item?.outletDomain || "";
   }
 
   /** Aspect ratio from the video's size (clamped), or the default. */
@@ -557,7 +557,7 @@ export class VideoPlayerDialog {
     this.play(next);
   }
 
-  /** "Watch on …" / "View post": stop here first, then leave through the Opener. */
+  /** "Watch on …": stop here first, then leave through the Opener. */
   private leaveTo(url: string | undefined): void {
     const href = url ? httpUrl(url) : null;
     if (!href) return;
@@ -565,13 +565,13 @@ export class VideoPlayerDialog {
     this.opts.onOpenExternal(href);
   }
 
-  /** Back to where the user was: the ▶ they pressed (found again if its tile re-rendered). */
+  /** Back to where the user was: the link or button they pressed (or the story's headline, if that is gone). */
   private restoreFocus(): void {
     let target: HTMLElement | null = this.returnFocus?.isConnected ? this.returnFocus : null;
     if (!target && this.returnFocusUrl) {
-      for (const tile of document.querySelectorAll<HTMLElement>(".tile[data-url]")) {
-        if (tile.dataset["url"] !== this.returnFocusUrl) continue;
-        target = tile.querySelector<HTMLElement>(".tile__play") ?? tile;
+      for (const story of document.querySelectorAll<HTMLElement>(".story[data-url]")) {
+        if (story.dataset["url"] !== this.returnFocusUrl || story.offsetParent === null) continue;
+        target = story.querySelector<HTMLElement>(".title a");
         break;
       }
     }

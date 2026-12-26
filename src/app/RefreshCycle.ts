@@ -13,22 +13,21 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("refresh-cycle");
 
 /**
- * The wall a refresh cycle works on. The dashboard view (`ui/Dashboard`)
- * implements it for a tab; `HeadlessWall` implements it over a plain array for
- * the extension background, which has no view.
+ * What a refresh cycle works on: the news pool (`app/NewsPool`), the same in a
+ * tab and in the extension background.
  */
 export interface RefreshWall {
-  /** Every item the wall holds (what gets saved to the wall cache). */
+  /** Every item it holds (what gets saved). */
   readonly currentItems: NewsItem[];
-  /** Canonical URLs on the wall — what the refresh treats as already known. */
+  /** Canonical URLs the refresh treats as already known. */
   knownUrls(): Set<string>;
-  /** URLs rendered as tiles (re-fetched first); absent: the top by rank. */
-  visibleUrls?(): Set<string>;
+  /** URLs on the page (re-fetched first); undefined: the top by rank. */
+  visibleUrls?(): Set<string> | undefined;
   /** Take re-scored existing items in place. */
   applyUpdates(items: NewsItem[]): void;
   /** Take new items (known URLs and excluded items are skipped). */
   appendItems(items: NewsItem[]): void;
-  /** Drop items that aged off the wall. */
+  /** Drop items that aged out of the pool. */
   pruneExpired(): void;
 }
 
@@ -39,7 +38,7 @@ export interface RefreshCycleDeps {
   channel: TabChannel<WallMessage>;
   /**
    * Whether the account the run started with is still signed in — asked right
-   * before the wall is saved. A tab needs no such check: a logout reloads it.
+   * before the pool is saved. A tab needs no such check: a logout reloads it.
    */
   stillSignedIn?: () => Promise<boolean>;
   /**
@@ -54,6 +53,10 @@ export interface RefreshCycleDeps {
 export interface RefreshCycleOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  /** Each new story as soon as it is complete — long before the run is, on a slow server. */
+  onItem?: (item: NewsItem) => void;
+  /** Every new story is there; what follows (like counts, older stories) isn't worth waiting for. */
+  onFetched?: () => void;
   /** API requests the two steps may spend; default: a tab's `refresh.statsUpdater.requestBudget`. */
   requestBudget?: number;
   /**
@@ -84,12 +87,12 @@ export interface RefreshCycleResult {
  * Two steps share one request budget: (1) the pipeline fetches the timeline
  * delta (plus due pending-card re-checks), (2) the stats updater re-scores the
  * existing items, re-fetching the stalest sharers within what's left. Then the
- * wall is saved, then the cursor and timestamp, then the delta is posted on
+ * pool is saved, then the cursor and timestamp, then the delta is posted on
  * `WALL_CHANNEL` — unless the run was abandoned (`signal`), when another
  * context may hold the lock, or the account signed out. Throws on failure;
  * nothing is committed then.
  *
- * With that committed, whatever is still missing of the wall's time span is
+ * With that committed, whatever is still missing of the pool's time span is
  * filled in (`fillPool`).
  */
 export async function runRefreshCycle(
@@ -126,8 +129,10 @@ async function refreshNews(
     // An abandoned run goes on for a while; whoever watched it has moved on.
     (done, total) => signal?.aborted || opts.onProgress?.(done, total),
     wall.currentItems,
+    (item) => signal?.aborted || opts.onItem?.(item),
   );
   throwIfAborted(signal);
+  opts.onFetched?.();
   const maxPages =
     opts.backfillPages === undefined
       ? undefined
@@ -144,7 +149,7 @@ async function refreshNews(
   if (newItems.length > 0) wall.pruneExpired();
   await assertSignedIn(deps);
   throwIfAborted(signal);
-  // Wall first, then cursor + timestamp (RefreshProtocol), then tell the others.
+  // Pool first, then cursor + timestamp (RefreshProtocol), then tell the others.
   await deps.wallCache.save(wall.currentItems);
   throwIfAborted(signal);
   await deps.refresher.commitCursor();
@@ -161,16 +166,16 @@ async function refreshNews(
 }
 
 /**
- * Complete the wall's time span: page backwards from where its coverage ends
+ * Complete the pool's time span: page backwards from where its coverage ends
  * until it reaches back over `feed.MIN_TIME_WINDOW_MS`, in steps of
- * `refresh.poolBackfill.pagesPerStep` pages. Each step's stories join the wall,
+ * `refresh.poolBackfill.pagesPerStep` pages. Each step's stories join the pool,
  * are saved with the moved cursor and posted to the other tabs before the next
  * begins, so nothing is lost when the run ends early — after
  * `maxPagesPerRun` pages or `maxRunMs`, on a failure (the refresh before it
  * stands; the next one continues here), or because it was abandoned.
  * `opts.maxPages` lowers that page limit (the background's smaller allowance).
  *
- * Usually there is nothing to do: refreshes keep a covered wall covered. The
+ * Usually there is nothing to do: refreshes keep a covered pool covered. The
  * caller holds `REFRESH_LOCK`. Returns how many stories were added. Throws only
  * if the run was abandoned or the account signed out.
  */

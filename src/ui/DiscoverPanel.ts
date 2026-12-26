@@ -132,7 +132,7 @@ export class DiscoverPanel {
     const head = el("div", "discover__head");
     const title = el("h2", "discover__title", s.title);
     title.id = "discover-title";
-    const close = el("button", "btn discover__close", "×");
+    const close = el("button", "btn btn--soft discover__close", "×");
     close.type = "button";
     close.setAttribute("aria-label", s.close);
     close.title = s.close;
@@ -176,7 +176,7 @@ export class DiscoverPanel {
     this.addInput.autocomplete = "off";
     this.addInput.spellcheck = false;
     addLabel.append(this.addInput);
-    this.addButton = el("button", "btn", s.addButton);
+    this.addButton = el("button", "btn btn--soft", s.addButton);
     this.addButton.type = "submit";
     this.addError = el("p", "discover__add-error");
     this.addError.setAttribute("role", "alert");
@@ -192,7 +192,7 @@ export class DiscoverPanel {
     const bar = el("div", "discover__bar");
     this.status = el("p", "discover__status");
     this.status.setAttribute("role", "status");
-    this.retry = el("button", "btn btn--small discover__retry", s.retry);
+    this.retry = el("button", "btn btn--soft btn--small discover__retry", s.retry);
     this.retry.type = "button";
     this.retry.hidden = true;
     this.retry.addEventListener("click", () => opts.onRetry());
@@ -670,8 +670,8 @@ export class DiscoverPanel {
   private unfollowQuestion(row: DiscoverRow): HTMLElement {
     const s = getStrings().discover;
     const box = el("div", "discover-row__confirm");
-    const no = el("button", "btn discover-row__follow", s.confirmNo);
-    const yes = el("button", "btn discover-row__unfollow", s.unfollowYes);
+    const no = el("button", "btn btn--soft discover-row__follow", s.confirmNo);
+    const yes = el("button", "btn btn--soft discover-row__unfollow", s.unfollowYes);
     yes.setAttribute("aria-label", `${row.name}: ${s.unfollowYes}`);
     no.type = yes.type = "button";
     no.addEventListener("click", (e) => {
@@ -697,7 +697,7 @@ export class DiscoverPanel {
 
   private followButton(row: DiscoverRow): HTMLButtonElement {
     const s = getStrings().discover;
-    const button = el("button", "btn discover-row__follow");
+    const button = el("button", "btn btn--soft discover-row__follow");
     button.type = "button";
     switch (row.follow) {
       case "busy":

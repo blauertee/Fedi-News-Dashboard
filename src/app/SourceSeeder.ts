@@ -12,9 +12,9 @@ import { debug } from "../util/debug.js";
 const log = createLogger("seed");
 
 /**
- * Fills the wall from **newly followed** sources at once. Following an
+ * Fills the pool from **newly followed** sources at once. Following an
  * account merges at most its earlier posts into the home timeline *behind* the
- * refresh's cursor (which only asks for newer ones), so a wall bootstrapped
+ * refresh's cursor (which only asks for newer ones), so a pool bootstrapped
  * from an empty account would stay empty until the outlets post again. This
  * fetches each new account's recent posts (`/api/v1/accounts/:id/statuses`)
  * and runs them through the normal pipeline — same filter, enrichment, topics
@@ -26,7 +26,7 @@ const log = createLogger("seed");
  * `left`, to be asked for again later. A server that never had a follower of an
  * account may hold none of its posts yet: then its first story is its next one.
  * Posts older than `cache.maxItemAgeMs`
- * are skipped — the wall would prune them on its next refresh anyway. DOM-free.
+ * are skipped — the pool would prune them on its next refresh anyway. DOM-free.
  */
 export class SourceSeeder {
   constructor(

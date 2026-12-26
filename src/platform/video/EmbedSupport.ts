@@ -6,7 +6,7 @@ import { createLogger } from "../../util/log.js";
 const log = createLogger("embed");
 
 /**
- * What a target can do for the wall's video player beyond a plain `<video>`
+ * What a target can do for the page's video player beyond a plain `<video>`
  * (which plays everywhere): whether a provider's player iframe can work here,
  * and what has to happen before one loads. A capability like `HostAccess`,
  * chosen once in `Bootstrap`.
@@ -25,7 +25,7 @@ export interface EmbedSupport {
    * the player then offers the site instead of showing a dead frame.
    */
   prepare(rule: EmbedRule): Promise<boolean>;
-  /** Undo `prepare` once the player is gone (closed, logout, wall rebuilt). */
+  /** Undo `prepare` once the player is gone (closed, logout, pool rebuilt). */
   release(): Promise<void>;
 }
 

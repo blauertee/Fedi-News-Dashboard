@@ -1,0 +1,515 @@
+import type { Place } from "../app/EditionStore.js";
+import type { Daypart } from "./editionLogic.js";
+import { titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
+import type { WeatherGlance } from "../startpage/weather/weather.js";
+import { Masthead, type MastheadActions, type UpdateState } from "./Masthead.js";
+import { NoticeSlot, type Notice, type NoticeKind } from "./Notice.js";
+import { StoryCard, closeMenu, type StoryActions, type StoryForm } from "./StoryCard.js";
+import {
+  firstOpen,
+  firstTitle,
+  frontViews,
+  isFinished,
+  nextView,
+  type FrontView,
+  type InnerViewId,
+  type ViewId,
+} from "./frontPageModel.js";
+import { getConfig } from "../config/Config.js";
+import { format, getStrings, plural } from "../lang/Strings.js";
+import { httpUrl } from "../util/url.js";
+import { button, el, link } from "./dom.js";
+import { icon } from "./icons.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("front-page");
+
+export interface FrontPageActions
+  extends Omit<MastheadActions, "onView">,
+    Omit<StoryActions, "simple"> {
+  /** The user moved: remember where they are. */
+  onPlace(place: Place): void;
+  /** Back or Forward led to a place in another edition than the one on screen. */
+  onReturnTo(place: Place): void;
+  onOpenExternal(url: string): void;
+}
+
+/** What the page needs to know besides the edition itself. */
+export interface PageState {
+  read: ReadonlySet<string>;
+  saved: ReadonlySet<string>;
+  /** Stories sent away earlier: left out. (Sent away while shown, they leave a stub.) */
+  dismissed: ReadonlySet<string>;
+  /** Where to start; null: at the top of the overview. */
+  place: Place | null;
+  /** The current edition, when `page` is a past one. */
+  current?: EditionPage | null;
+}
+
+export interface EmptyState {
+  title: string;
+  text: string;
+  actions: { label: string; onClick(): void }[];
+}
+
+/** Our part of a history entry: which edition and view, and how far down. */
+interface Entry {
+  edition: string;
+  view: ViewId;
+  y: number;
+}
+const HISTORY_KEY = "fediFrontPage";
+
+/**
+ * The front page: an edition as a few short views — the overview, one per
+ * section, the videos, the rest — with the top line and the tabs above them.
+ *
+ * An edition is drawn once and then stands still. The only things that change are
+ * those the user causes (read, saved, dismissed, "Also in …"), none of which moves
+ * another story, and the update control in the bar. A view is built when it is first
+ * shown.
+ *
+ * Every view is an entry in the browser's history, so Back and Forward go from
+ * view to view, each at the place it was left.
+ */
+export class FrontPage {
+  private readonly masthead: Masthead;
+  private readonly notices = new NoticeSlot();
+  private readonly main: HTMLElement;
+  private readonly foot = el("footer", "foot wrap");
+  private page: EditionPage | null = null;
+  private views: FrontView[] = [];
+  private cards = new Map<string, StoryCard[]>();
+  private built = new Map<ViewId, HTMLElement>();
+  private read = new Set<string>();
+  private saved = new Set<string>();
+  /** Stories sent away on this page: settled, like read ones. */
+  private away = new Set<string>();
+  /** Views left by "Next": the user is through with them, read or not. */
+  private passed = new Set<ViewId>();
+  private finished = new Set<ViewId>();
+  private view: ViewId = "overview";
+  private isPast = false;
+  /** When the page was last drawn or turned to another view (`performance.now()`). */
+  private turnedAt = 0;
+  private simple = false;
+  private update: UpdateState = { kind: "silent" };
+  private placeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    root: HTMLElement,
+    private readonly actions: FrontPageActions,
+  ) {
+    this.masthead = new Masthead({ ...actions, onView: (id) => this.go(id) });
+    const skip = el("a", "skip", getStrings().app.skip);
+    skip.href = "#front-page";
+    skip.addEventListener("click", (e) => {
+      e.preventDefault(); // not an entry in the history
+      this.main.focus();
+    });
+    this.main = el("main", "wrap");
+    this.main.id = "front-page";
+    this.main.tabIndex = -1;
+    root.replaceChildren(skip, this.masthead.top, this.masthead.bar, this.notices.element, this.main, this.foot);
+    this.masthead.watchBar();
+
+    history.scrollRestoration = "manual";
+    window.addEventListener("scroll", () => this.placeSoon(), { passive: true });
+    window.addEventListener("popstate", (e) => this.onPopState(e.state as unknown));
+  }
+
+  /** The edition on screen, or null while there is none. */
+  get shown(): EditionPage | null {
+    return this.page;
+  }
+
+  /** The edition on screen has nothing left to show: every story was sent away. */
+  get isBlank(): boolean {
+    return this.views.length === 0;
+  }
+
+  get showsPast(): boolean {
+    return this.isPast;
+  }
+
+  /** Addresses of every story of the edition on screen. */
+  storyUrls(): Set<string> {
+    return new Set(this.page?.blocks.flatMap((b) => b.stories.map((s) => s.url)) ?? []);
+  }
+
+  viewById(id: ViewId): FrontView | null {
+    return this.views.find((v) => v.id === id) ?? null;
+  }
+
+  setSimple(simple: boolean): void {
+    this.simple = simple;
+    this.masthead.setSimple(simple);
+    document.documentElement.dataset["mode"] = simple ? "simple" : "helper";
+  }
+
+  setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
+    this.masthead.setWeather(glance);
+    const href = glance ? httpUrl(sourceUrl) : null;
+    if (!href) return this.foot.replaceChildren();
+    const source = link("", href, () => this.actions.onOpenExternal(href));
+    source.textContent = getStrings().startPage.weather.attribution;
+    this.foot.replaceChildren(source);
+  }
+
+  setNotice(kind: NoticeKind, notice: Notice | null): void {
+    const still = !document.hidden && this.built.size > 0 && performance.now() - this.turnedAt > getConfig().ui.frontPage.settleMs;
+    this.notices.set(kind, notice, still);
+    if (this.notices.isOver) this.foot.after(this.notices.element);
+  }
+
+  setUpdate(state: UpdateState): void {
+    this.update = this.isPast || !this.page ? { kind: "silent" } : state;
+    this.masthead.setUpdate(this.update);
+    this.syncEndButton();
+  }
+
+  // ---- drawing an edition -----------------------------------------------------------
+
+  /** Draw an edition. `entry` says what the browser's history gets: a new step, or this one replaced. */
+  show(page: EditionPage, state: PageState, entry: "push" | "replace" | "none" = "replace"): void {
+    closeMenu();
+    const { current = null } = state;
+    this.isPast = current !== null && current.id !== page.id;
+    this.page = page;
+    this.read = new Set(state.read);
+    this.saved = new Set(state.saved);
+    this.away.clear();
+    const kept = { ...page, blocks: page.blocks.map((b) => ({ ...b, stories: b.stories.filter((s) => !state.dismissed.has(s.url)) })).filter((b) => b.stories.length > 0) };
+    this.views = frontViews(kept);
+    const place = state.place?.edition === page.id ? state.place : null;
+    this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
+    this.cards.clear();
+    this.built.clear();
+    this.main.removeAttribute("aria-busy");
+    this.main.replaceChildren();
+    this.masthead.setViews(this.views);
+    const titled = (p: EditionPage): EditionPage & { title: string } => ({ ...p, title: titleOf(p) });
+    this.masthead.setEdition(titled(page), this.isPast ? titled(current!) : null);
+    this.refreshFinished();
+    const start = this.views.find((v) => v.id === place?.view)?.id ?? this.views[0]?.id ?? "overview";
+    const y = start === place?.view ? place.y : 0;
+    this.select(start, y);
+    if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y }, entry);
+    this.setUpdate(this.update);
+    log.info("edition shown", { id: page.id, views: this.views.map((v) => v.id), past: this.isPast });
+  }
+
+  /** The shape of the page, standing still, while an edition is being prepared. */
+  showWaiting(daypart: Daypart, first: boolean): void {
+    const s = getStrings().edition;
+    this.clear();
+    this.masthead.setPending(s.names[daypart]);
+    const wait = el("div", "wait view");
+    const text = el("div", "wait__text");
+    text.append(el("h1", "wait__title", format(s.composing, { edition: s.namesInline[daypart] })));
+    if (first) text.append(el("p", "", s.composingHint));
+    const rows = el("div", "grid wait__rows");
+    rows.append(el("div", "wait__pic"), el("div", "wait__pic"));
+    wait.append(el("div", "wait__pic"), text, rows);
+    this.main.setAttribute("aria-busy", "true");
+    this.main.replaceChildren(wait);
+  }
+
+  /** Nothing to show: say why, with what helps. */
+  showEmpty(state: EmptyState): void {
+    this.clear();
+    const box = el("div", "empty view");
+    box.append(el("h1", "empty__title", state.title), el("p", "empty__text", state.text));
+    if (state.actions.length > 0) {
+      const row = el("div", "btns");
+      row.append(...state.actions.map((a, i) => button(`btn${i ? " btn--soft" : ""}`, a.label, () => a.onClick())));
+      box.append(row);
+    }
+    this.main.replaceChildren(box);
+  }
+
+  private clear(): void {
+    this.page = null;
+    this.isPast = false;
+    this.views = [];
+    this.cards.clear();
+    this.built.clear();
+    this.main.removeAttribute("aria-busy");
+    this.masthead.setEdition(null, null);
+    this.masthead.setViews([]);
+    this.setUpdate({ kind: "silent" });
+  }
+
+  // ---- stories ------------------------------------------------------------------------
+
+  /** The user has read these (here, or in another tab). Colour and a tick; nothing moves. */
+  markRead(urls: Iterable<string>): void {
+    for (const url of urls) {
+      this.read.add(url);
+      this.cards.get(url)?.forEach((c) => c.setRead());
+      for (const a of this.main.querySelectorAll<HTMLElement>("[data-same]")) {
+        if (a.dataset["same"] === url) a.classList.add("is-read");
+      }
+    }
+    this.refreshFinished();
+  }
+
+  setSaved(url: string, saved: boolean): void {
+    if (saved) this.saved.add(url);
+    else this.saved.delete(url);
+    this.cards.get(url)?.forEach((c) => c.setSaved(saved));
+  }
+
+  /** A story was sent away; `onUndo` is its stub's way back. */
+  hideStory(card: StoryCard, onUndo: () => void): void {
+    card.hide(onUndo);
+    this.away.add(card.story.url);
+    this.refreshFinished();
+  }
+
+  unhideStory(card: StoryCard): void {
+    card.unhide();
+    this.away.delete(card.story.url);
+    this.refreshFinished();
+  }
+
+  // ---- views ----------------------------------------------------------------------------
+
+  /** Go to a view: a step in the browser's history, starting at its top. */
+  go(id: ViewId, focus = false): void {
+    if (!this.page || !this.views.some((v) => v.id === id)) return;
+    this.notices.set("note", null);
+    if (id === this.view) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    this.keepPlace();
+    this.select(id, 0);
+    this.writeEntry({ edition: this.page.id, view: id, y: 0 }, "push");
+    this.savePlace();
+    if (focus) this.built.get(id)?.focus({ preventScroll: true });
+  }
+
+  /** "Next": done with this view, on to that one. */
+  private next(to: ViewId): void {
+    if (this.view !== "overview") {
+      this.passed.add(this.view);
+      this.refreshFinished();
+    }
+    this.go(to, true);
+  }
+
+  private select(id: ViewId, y: number): void {
+    closeMenu();
+    this.notices.settle();
+    if (this.main.previousElementSibling !== this.notices.element) this.main.before(this.notices.element);
+    this.turnedAt = performance.now();
+    this.view = id;
+    const v = this.views.find((x) => x.id === id);
+    if (v && !this.built.has(id)) {
+      const section = this.draw(v);
+      this.built.set(id, section);
+      this.main.append(section);
+    }
+    for (const [view, section] of this.built) section.hidden = view !== id;
+    this.masthead.select(id);
+    window.scrollTo(0, y);
+  }
+
+  private draw(v: FrontView): HTMLElement {
+    const s = getStrings();
+    const section = el("section", "view");
+    section.id = `view-${v.id}`;
+    section.setAttribute("role", "tabpanel");
+    section.setAttribute("aria-labelledby", `tab-${v.id}`);
+    section.tabIndex = -1;
+    section.append(el("h1", "vh", s.view.names[v.id]));
+    const watching = v.id === "videos";
+    if (v.lead) section.append(this.card(v.lead, "lead", watching));
+    if (v.stories.length > 0) section.append(this.grid(v.stories, "item", watching));
+    if (v.followUps.length > 0) section.append(this.block("follow", s.overview.followUps, this.grid(v.followUps, "text", false)));
+    if (v.already.length > 0) section.append(this.block(`already-${v.id}`, s.view.alreadyInOverview, this.lines(v.already)));
+    if (v.id === "overview" && this.views.length > 1) section.append(this.contents());
+    else section.append(this.end(v));
+    return section;
+  }
+
+  private grid(stories: StorySnapshot[], form: StoryForm, watching: boolean): HTMLElement {
+    const grid = el("div", "grid");
+    grid.append(...stories.map((s) => this.card(s, form, watching)));
+    return grid;
+  }
+
+  private card(story: StorySnapshot, form: StoryForm, watching: boolean): HTMLElement {
+    const card = new StoryCard(story, form, this.page!.composedAt, { ...this.actions, simple: this.simple }, watching);
+    if (this.read.has(story.url)) card.setRead();
+    if (this.saved.has(story.url)) card.setSaved(true);
+    this.cards.set(story.url, [...(this.cards.get(story.url) ?? []), card]);
+    return card.element;
+  }
+
+  private block(id: string, title: string, body: HTMLElement): HTMLElement {
+    const box = el("section", "block");
+    const h = el("h2", "block__title", title);
+    h.id = `title-${id}`;
+    box.setAttribute("aria-labelledby", h.id);
+    box.append(h, body);
+    return box;
+  }
+
+  /** Top stories of a section, one plain line each: they stand on the overview. */
+  private lines(stories: StorySnapshot[]): HTMLElement {
+    const list = el("ul", "lines");
+    for (const story of stories) {
+      const href = httpUrl(story.url);
+      if (!href) continue;
+      const a = link(this.read.has(story.url) ? "is-read" : "", href, () => this.actions.onOpen(story, story.url));
+      a.textContent = story.title;
+      a.dataset["same"] = story.url;
+      const li = el("li", "");
+      li.append(a);
+      list.append(li);
+    }
+    return list;
+  }
+
+  /** The way in: one line per view, and a button to the first one still open. */
+  private contents(): HTMLElement {
+    const s = getStrings().view;
+    const nav = el("nav", "contents on-fill");
+    const title = el("h2", "block__title", s.contents);
+    title.id = "title-contents";
+    nav.setAttribute("aria-labelledby", title.id);
+    const list = el("ol", "");
+    for (const v of this.views.slice(1)) {
+      const line = button("contents__line", "", () => this.go(v.id, true));
+      const state = el("span", "contents__state", s.finished);
+      line.append(el("b", "", s.names[v.id]), el("span", "contents__first", firstTitle(v)), state);
+      const li = el("li", "");
+      li.dataset["view"] = v.id;
+      li.append(line);
+      list.append(li);
+    }
+    const go = button("btn btn--l contents__go", "", () => this.next((go.dataset["to"] ?? "overview") as ViewId));
+    const all = el("p", "contents__all", s.allFinished);
+    nav.append(title, list, go, all);
+    this.syncContents(nav);
+    return nav;
+  }
+
+  private syncContents(nav: HTMLElement | null = this.main.querySelector<HTMLElement>(".contents")): void {
+    if (!nav) return;
+    const s = getStrings().view;
+    for (const li of nav.querySelectorAll<HTMLElement>("li")) {
+      const done = this.finished.has(li.dataset["view"] as ViewId);
+      li.classList.toggle("is-finished", done);
+      // Kept in place, only made visible: the line must not re-wrap.
+      li.querySelector<HTMLElement>(".contents__state")!.setAttribute("aria-hidden", String(!done));
+    }
+    const open = firstOpen(this.views, this.finished);
+    const go = nav.querySelector<HTMLButtonElement>(".contents__go")!;
+    go.hidden = open === null;
+    if (open) {
+      go.dataset["to"] = open.id;
+      go.replaceChildren(s.goTo[open.id as InnerViewId], icon("right"));
+    }
+    nav.querySelector<HTMLElement>(".contents__all")!.hidden = open !== null;
+  }
+
+  /** The end of a view: what just ended, what comes next, one button. */
+  private end(v: FrontView): HTMLElement {
+    const s = getStrings();
+    const page = this.page!;
+    const end = el("footer", "end");
+    const next = nextView(this.views, v.id);
+    if (next && v.id !== "overview") {
+      const go = button("btn btn--l", s.view.goTo[next.id as InnerViewId], () => this.next(next.id));
+      go.append(icon("right"));
+      end.append(
+        el("h2", "end__title", s.view.endOf[v.id]),
+        el("p", "", format(s.view.upNext, { title: firstTitle(next) })),
+        go,
+        button("btn btn--text", s.view.backToOverview, () => this.go("overview", true)),
+      );
+      return end;
+    }
+    // The last view, or the only one: the edition is over.
+    const short = this.views.length === 1 ? `${s.edition.short} ` : "";
+    end.append(el("h2", "end__title", format(s.edition.end, { edition: s.edition.namesInline[page.daypart] })));
+    if (this.isPast) {
+      end.append(button("btn btn--l", s.edition.toCurrent, () => this.actions.onEdition(null)));
+      return end;
+    }
+    const showNew = button("btn btn--l end__new", "", () => this.actions.onShowNew());
+    end.append(el("p", "", `${short}${s.edition.next}`), showNew);
+    if (v.id !== "overview") end.append(button("btn btn--l btn--soft end__back", s.view.backToOverview, () => this.next("overview")));
+    this.syncEndButton(end);
+    return end;
+  }
+
+  private syncEndButton(root: ParentNode = this.main): void {
+    const b = root.querySelector<HTMLButtonElement>(".end__new");
+    if (!b) return;
+    b.hidden = this.update.kind !== "new";
+    if (this.update.kind === "new") b.textContent = plural(getStrings().update.showNew, this.update.count);
+  }
+
+  private refreshFinished(): void {
+    const settled = { has: (url: string): boolean => this.read.has(url) || this.away.has(url) };
+    this.finished = new Set(this.views.filter((v) => this.passed.has(v.id) || isFinished(v, settled)).map((v) => v.id));
+    this.masthead.setFinished(this.finished);
+    this.syncContents();
+  }
+
+  // ---- where the user is --------------------------------------------------------------------
+
+  private onPopState(state: unknown): void {
+    const entry = (state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
+    if (!entry || !this.page) return; // the video player's entry, or none of ours
+    this.cancelPlace();
+    if (entry.edition !== this.page.id) {
+      this.actions.onReturnTo({ ...entry, done: [] });
+      return;
+    }
+    if (entry.view === this.view) return; // the player closed: nothing to do, the page stands where it stood
+    this.select(entry.view, entry.y);
+    this.savePlace();
+  }
+
+  /** Note the place in the current history entry, before something else becomes current. */
+  keepPlace(): void {
+    this.cancelPlace();
+    const own = (history.state as Record<string, unknown> | null)?.[HISTORY_KEY];
+    if (this.page && own) this.writeEntry({ edition: this.page.id, view: this.view, y: Math.round(window.scrollY) }, "replace");
+  }
+
+  private placeSoon(): void {
+    if (!this.page) return;
+    this.cancelPlace();
+    this.placeTimer = setTimeout(() => {
+      this.keepPlace();
+      this.savePlace();
+    }, getConfig().ui.frontPage.placeSaveMs);
+  }
+
+  private cancelPlace(): void {
+    if (this.placeTimer) clearTimeout(this.placeTimer);
+    this.placeTimer = null;
+  }
+
+  private savePlace(): void {
+    if (!this.page || this.isPast) return;
+    const { id } = this.page;
+    this.actions.onPlace({ edition: id, view: this.view, y: Math.round(window.scrollY), done: [...this.passed] });
+  }
+
+  private writeEntry(entry: Entry, how: "push" | "replace"): void {
+    try {
+      const state = { ...(how === "replace" ? (history.state as object | null) : {}), [HISTORY_KEY]: entry };
+      if (how === "push") history.pushState(state, "");
+      else history.replaceState(state, "");
+    } catch (err) {
+      log.debug("no history here", String(err)); // a sandboxed page: Back just doesn't know the views
+    }
+  }
+}

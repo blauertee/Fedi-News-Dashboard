@@ -5,9 +5,9 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("host-access");
 
 /**
- * A friendly notice under the app bar while the extension may not read
+ * A friendly notice above the stories while the extension may not read
  * websites (the user withdrew the permission it was installed with): without
- * it the wall still works, but stories lose their titles, pictures and
+ * it the page still works, but stories lose their titles, pictures and
  * summaries. One button asks the browser again — `HostAccess.request` runs
  * synchronously inside that click, as browsers require. Re-checked whenever
  * permissions change anywhere (another tab, the add-ons page), so it hides by
@@ -23,7 +23,7 @@ export class HostAccessBanner {
   ) {
     const s = getStrings().hostAccess;
     this.element = document.createElement("section");
-    this.element.className = "host-access";
+    this.element.className = "host-access wrap";
     this.element.hidden = true;
     this.element.setAttribute("role", "status");
 
@@ -57,9 +57,8 @@ export class HostAccessBanner {
     });
 
     this.element.append(text, grant);
-    const bar = root.querySelector(".app__bar");
-    if (bar) bar.after(this.element);
-    else root.prepend(this.element);
+    root.querySelector("#front-page")?.before(this.element);
+    if (!this.element.isConnected) root.prepend(this.element);
 
     this.access.onChange(() => void this.check());
   }

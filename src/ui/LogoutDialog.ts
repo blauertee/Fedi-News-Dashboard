@@ -19,7 +19,7 @@ export class LogoutDialog {
   constructor(root: HTMLElement, opts: LogoutDialogOptions) {
     const s = getStrings().logout;
     this.dialog = document.createElement("dialog");
-    this.dialog.className = "settings-dialog logout-dialog";
+    this.dialog.className = "confirm logout-dialog";
     this.dialog.innerHTML = `
       <form method="dialog" class="settings">
         <h2 class="settings__title">${escapeHtml(s.title)}</h2>
@@ -30,8 +30,8 @@ export class LogoutDialog {
         </label>
         <p class="settings__hint">${escapeHtml(s.keepHint)}</p>
         <div class="settings__actions">
-          <button type="submit" class="btn" value="cancel">${escapeHtml(s.cancel)}</button>
-          <button type="submit" class="btn settings__logout" value="logout" id="logout-confirm">${escapeHtml(s.confirm)}</button>
+          <button type="submit" class="btn btn--soft" value="cancel">${escapeHtml(s.cancel)}</button>
+          <button type="submit" class="btn btn--soft settings__logout" value="logout" id="logout-confirm">${escapeHtml(s.confirm)}</button>
         </div>
       </form>`;
     root.appendChild(this.dialog);

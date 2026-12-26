@@ -1,0 +1,207 @@
+import type { Platform } from "./Bootstrap.js";
+import type { SettingsStore } from "./SettingsStore.js";
+import type { BlockedOutletStore } from "./BlockedOutletStore.js";
+import type { StorySteering } from "./StorySteering.js";
+import type { NewsItem } from "../domain/models.js";
+import type { MastodonList } from "../mastodon/MastodonApi.js";
+import type { StartPageServices } from "../startpage/services.js";
+import type { SetupStep } from "../startpage/SetupStore.js";
+import type { LanguagePickerState } from "../ui/languagePicker.js";
+import type { LocaleChoice } from "../lang/locale.js";
+import { AppearanceStore, applyAppearance } from "./AppearanceStore.js";
+import { primarySources, regionalOutlets } from "./OutletListStore.js";
+import { outletNames } from "../pipeline/outletName.js";
+import { SettingsDialog, type OutletChoice, type SettingsFocus, type SettingsValues } from "../ui/SettingsDialog.js";
+import { getLocale } from "../lang/Strings.js";
+import { attempt } from "../util/attempt.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("settings");
+const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+export interface SettingsDeps {
+  platform: Platform;
+  settings: SettingsStore;
+  services: StartPageServices;
+  blockedOutlets: BlockedOutletStore;
+  steering: StorySteering;
+  instance: string;
+  /** The news as they are now: where the outlets to choose from are taken from. */
+  items(): readonly NewsItem[];
+  loadLists(): Promise<MastodonList[]>;
+  language: LanguagePickerState;
+  transferSection?: HTMLElement;
+  onChangeLanguage(choice: LocaleChoice): void;
+  /** The refresh interval changed. */
+  onInterval(): void;
+  /** The feed source or the time span changed: the pool must be rebuilt. */
+  onRebuild(): void;
+  /** Weather or simple mode changed (stored). `simple`: the page's menus change too. */
+  onStartPage(what: "weather" | "simple"): void;
+  onBackgroundOff(): void;
+  onOpenSources(): void;
+  onOpenInterests(): void;
+  onLogout(): void;
+}
+
+/**
+ * Settings: reads what the dialog shows, stores what it changes, and tells the App
+ * what follows from it. A changed source or time span is announced once, when the
+ * dialog closes and its writes are done.
+ */
+export class SettingsController {
+  private readonly dialog: SettingsDialog;
+  private readonly appearance: AppearanceStore;
+  /** Writes in flight — awaited before a rebuild reads the settings. */
+  private writes: Promise<unknown> = Promise.resolve();
+  private rebuild = false;
+
+  constructor(
+    root: HTMLElement,
+    private readonly deps: SettingsDeps,
+  ) {
+    const { platform, settings, services } = deps;
+    const { weather, prefs, setup } = services;
+    const { storage } = platform;
+    this.appearance = new AppearanceStore(storage);
+    const mark = async (step: SetupStep, done = true): Promise<void> => {
+      await attempt("note a setup step", setup.mark(step, done ? "done" : "open"));
+    };
+    const outletList = (kind: "primary" | "regional") => async (ids: string[]): Promise<void> => {
+      await this.write((kind === "primary" ? primarySources : regionalOutlets)(storage).replace(ids).then(() => undefined));
+      await mark(kind === "primary" ? "primarySources" : "regionalOutlets", ids.length > 0);
+    };
+    this.dialog = new SettingsDialog(root, {
+      load: () => this.load(),
+      instance: deps.instance,
+      loadLists: () => deps.loadLists(),
+      language: deps.language,
+      onChangeLanguage: (choice) => deps.onChangeLanguage(choice),
+      onAppearance: (look) => {
+        applyAppearance(look);
+        void this.write(this.appearance.save(look));
+        void mark("textSize");
+      },
+      onSimpleMode: (on) => {
+        void this.write(prefs.setSimpleMode(on)).then(() => deps.onStartPage("simple"));
+        void mark("simpleMode", on);
+      },
+      onHelperName: async (name) => {
+        const saved = (await this.write(prefs.setHelperName(name))) ?? "";
+        await mark("helperName", saved !== "");
+        return saved;
+      },
+      onFeedSource: (source) => {
+        this.rebuild = true;
+        void this.write(settings.setFeedSource(source));
+      },
+      onHours: (hours) => {
+        if (hours * HOUR_MS === settings.feedKnobs.MIN_TIME_WINDOW_MS) return;
+        this.rebuild = true;
+        void this.write(settings.setMinTimeWindowMs(hours * HOUR_MS));
+      },
+      onRefreshMinutes: (minutes) => void this.write(settings.setRefreshIntervalMs(minutes * MINUTE_MS)).then(() => deps.onInterval()),
+      onBackgroundRefresh: (on) => {
+        void this.write(settings.setBackgroundRefresh(on));
+        if (!on) deps.onBackgroundOff();
+      },
+      onReaderView: (on) => void this.write(prefs.setReaderView(on)),
+      searchPlaces: (query) => weather.searchPlaces(query, getLocale().split("-")[0]!),
+      choosePlace: async (place) => {
+        const shown = await weather.choosePlace(place);
+        deps.onStartPage("weather");
+        await mark("town");
+        return shown;
+      },
+      allowWeather: async () => {
+        const allowed = await weather.requestConsent();
+        if (allowed) await weather.refreshIfDue();
+        deps.onStartPage("weather");
+        return allowed;
+      },
+      turnWeatherOff: async () => {
+        await weather.turnOff();
+        deps.onStartPage("weather");
+      },
+      onPrimary: outletList("primary"),
+      onRegional: outletList("regional"),
+      onShowAgain: async (id) => {
+        await this.write(deps.blockedOutlets.unblock(id));
+        deps.steering.blocked.delete(id);
+      },
+      onOpenSources: () => deps.onOpenSources(),
+      onOpenInterests: () => deps.onOpenInterests(),
+      onLogout: () => deps.onLogout(),
+      onClose: () => {
+        if (!this.rebuild) return;
+        this.rebuild = false;
+        void this.settled().then(() => deps.onRebuild());
+      },
+      ...(deps.transferSection ? { transferSection: deps.transferSection } : {}),
+    });
+  }
+
+  open(focus?: SettingsFocus): void {
+    this.dialog.open(focus).catch((err) => log.error("couldn't open the settings", err));
+  }
+
+  /** Every change made so far is stored. */
+  async settled(): Promise<void> {
+    await this.writes;
+  }
+
+  /** Whether a rebuild is still waiting for the dialog to close; takes it over from the dialog. */
+  takeRebuild(): boolean {
+    const pending = this.rebuild;
+    this.rebuild = false;
+    return pending;
+  }
+
+  private async load(): Promise<SettingsValues> {
+    const { platform, settings, services, blockedOutlets } = this.deps;
+    const { prefs, weather } = services;
+    const { storage } = platform;
+    const items = this.deps.items();
+    const nameOf = outletNames(items);
+    const [appearance, simpleMode, helperName, readerView, state, place, primary, regional, blocked] = await Promise.all([
+      this.appearance.load(),
+      prefs.simpleMode(),
+      prefs.helperName(),
+      prefs.readerView(),
+      weather.state(),
+      prefs.weatherPlace(),
+      primarySources(storage).list(),
+      regionalOutlets(storage).list(),
+      blockedOutlets.getBlocked(),
+    ]);
+    return {
+      appearance,
+      simpleMode,
+      helperName,
+      feedSource: settings.feedSource,
+      hours: settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
+      refreshMinutes: Math.round(settings.progressiveKnobs.REFRESH_INTERVAL_MS / MINUTE_MS),
+      ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
+      ...(platform.readerView ? { readerView } : {}),
+      weather: { state, place },
+      outlets: outletsIn(items),
+      primary,
+      regional,
+      hidden: [...blocked].sort().map((id) => ({ id, name: nameOf({ outletDomain: id }) })),
+    };
+  }
+
+  private write<T>(change: Promise<T>): Promise<T | undefined> {
+    const done = attempt("store a setting", change);
+    this.writes = Promise.all([this.writes, done]);
+    return done;
+  }
+}
+
+/** The outlets among `items` by name, each with the domain the lists know it by. */
+export function outletsIn(items: readonly NewsItem[]): OutletChoice[] {
+  const nameOf = outletNames(items);
+  const byDomain = new Map(items.map((i) => [i.outletDomain, nameOf(i)]));
+  return [...byDomain].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}

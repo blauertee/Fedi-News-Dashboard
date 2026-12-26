@@ -31,11 +31,13 @@ export interface Story {
   memberUrls: readonly string[];
   /** Kept from an earlier top block: when the edition that first had it was composed (epoch ms). */
   carriedFrom?: number;
+  /** In the `continuity` block: the title of the story the user read earlier. */
+  follows?: string;
 }
 
 /**
- * `briefing` is the top block, `more` the last one ("More news"). `continuity`
- * ("More on stories you read") is reserved; `compose` doesn't produce it yet.
+ * `briefing` is the top block, `continuity` the next steps of stories the user has
+ * read (`EditionContext.followUpOf`), `more` the last block ("More news").
  */
 export type BlockKind = "briefing" | "section" | "videos" | "continuity" | "more";
 
@@ -97,6 +99,8 @@ export interface EditionContext {
   /** Orders sections that `section.order` leaves open — nothing else. */
   affinityOf?: (section: SectionId) => number;
   cluster?: Clusterer;
+  /** The title of a story read earlier that this item continues, or null (`pipeline/followUps`). */
+  followUpOf?: (item: NewsItem) => string | null;
 }
 
 /** The stories visible before anything is expanded, in page order. */
@@ -352,7 +356,7 @@ interface Candidate {
   flagged: boolean;
   age: number;
   importance: number;
-  /** Personalised rank below the top block: the wall score (with the interest boost), decayed. */
+  /** Personalised rank below the top block: the score (with the interest boost), decayed. */
   interest: number;
 }
 
@@ -407,7 +411,8 @@ export function composeWithReport(
 ): { edition: Edition; report: CompositionReport } {
   const { candidates, known, counts } = prepare(pool, ctx);
   const top = pickBriefing(candidates, previous, ctx);
-  const page = layoutBelow(candidates, top.picks, ctx);
+  const next = pickFollowUps(candidates, top.picks, ctx);
+  const page = layoutBelow(candidates, [...top.picks, ...next], ctx);
 
   const blocks: EditionBlock[] = [];
   const add = (kind: BlockKind, row: Row, section?: SectionId): void => {
@@ -422,6 +427,7 @@ export function composeWithReport(
   };
   const { afterSection } = getConfig().ui.edition.videos;
   add("briefing", { visible: top.picks, overflow: [] });
+  add("continuity", { visible: next, overflow: [] });
   for (const { id, row } of page.sections.slice(0, afterSection)) add("section", row, id);
   add("videos", page.videos);
   for (const { id, row } of page.sections.slice(afterSection)) add("section", row, id);
@@ -529,7 +535,6 @@ function isFlagged(f: StoryFlags | undefined): boolean {
 /** The best story that may lead the page (see `ui.edition.lead`), and how many could. */
 function pickLead(candidates: readonly Candidate[], ctx: EditionContext): { lead: Candidate | null; eligible: number } {
   const { lead: knobs } = getConfig().ui.edition;
-  const formats = knobs.formatPatterns.map((p) => new RegExp(p, "iu"));
   const eligible = candidates
     .filter(
       (c) =>
@@ -537,8 +542,7 @@ function pickLead(candidates: readonly Candidate[], ctx: EditionContext): { lead
         c.section !== null &&
         knobs.eligibleSections.includes(c.section) &&
         Boolean(c.lead.imageUrl || c.lead.video?.poster) &&
-        ageOf([c.lead], ctx.now) <= knobs.maxAgeMs &&
-        !formats.some((f) => f.test(c.lead.title)),
+        ageOf([c.lead], ctx.now) <= knobs.maxAgeMs,
     )
     .sort(byImportance);
   const best = eligible[0] ?? null;
@@ -562,8 +566,10 @@ function pickBriefing(
   previous: Edition | null,
   ctx: EditionContext,
 ): { lead: Candidate | null; leadEligible: number; picks: Candidate[]; relaxed: Relaxation[] } {
-  const { briefing: knobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
-  const candidates = all.filter((c) => !c.flagged).sort(byImportance);
+  const { briefing: knobs, lead: leadKnobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
+  const formats = leadKnobs.formatPatterns.map((p) => new RegExp(p, "iu"));
+  const isFormat = (c: Candidate): boolean => formats.some((f) => f.test(c.lead.title));
+  const candidates = all.filter((c) => !c.flagged && !isFormat(c)).sort(byImportance);
   const { lead, eligible } = pickLead(candidates, ctx);
 
   const before = new Map(
@@ -648,6 +654,23 @@ function pickBriefing(
     return from === undefined ? c : { ...c, story: { ...c.story, carriedFrom: from } };
   });
   return { lead, leadEligible: eligible, picks: marked, relaxed };
+}
+
+/** The most important stories that continue one the user has read, unless they are in the top block. */
+function pickFollowUps(all: readonly Candidate[], top: readonly Candidate[], ctx: EditionContext): Candidate[] {
+  if (!ctx.followUpOf) return [];
+  const taken = new Set(top.map((c) => c.story.leadUrl));
+  const found: Candidate[] = [];
+  const seen = new Set<string>();
+  for (const c of [...all].filter((c) => !c.flagged && !taken.has(c.story.leadUrl)).sort(byImportance)) {
+    if (found.length >= getConfig().ui.edition.continuity.max) break;
+    const follows = ctx.followUpOf(c.lead);
+    // One line per story read: its newest turn is enough.
+    if (follows === null || seen.has(follows)) continue;
+    seen.add(follows);
+    found.push({ ...c, story: { ...c.story, follows } });
+  }
+  return found;
 }
 
 interface Row {
@@ -752,7 +775,16 @@ function layout(
     perOutlet: number,
   ): Row => {
     const row = pickRow(ranked, k.size, perOutlet);
-    const behind = ranked.filter((c) => !row.includes(c)).slice(0, k.expandSize * k.maxExpansions);
+    const rest = ranked.filter((c) => !row.includes(c));
+    // The views show these too. So no outlet takes them all: `perOutlet` more of
+    // each, and only a short list is filled up with whatever is left.
+    const behind: Candidate[] = [];
+    for (const [limit, size] of [[perOutlet, k.expandSize * k.maxExpansions], [Infinity, k.expandSize]] as const) {
+      for (const c of rest) {
+        if (behind.length >= size) break;
+        if (!behind.includes(c) && behind.filter((b) => b.outlet === c.outlet).length < limit) behind.push(c);
+      }
+    }
     return { visible: row, overflow: behind };
   };
 
@@ -831,7 +863,7 @@ function ascending(hours: readonly number[]): number[] {
 }
 
 /** FNV-1a, 32 bits, in base 36 — short enough to remember a whole pool's addresses. */
-function hash(text: string): string {
+export function hash(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);

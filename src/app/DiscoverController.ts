@@ -35,7 +35,7 @@ export interface DiscoverControllerOptions {
    */
   onAllowFollowing: () => Promise<void>;
   /**
-   * Newly followed accounts (ids on the user's server) — fill the wall from
+   * Newly followed accounts (ids on the user's server) — fill the pool from
    * them. Resolves with the ones that couldn't be done yet.
    */
   onFollowed: (accountIds: string[]) => Promise<string[]>;
@@ -58,7 +58,7 @@ export interface DiscoverControllerOptions {
  * "Allow following" prompt instead of failing; a rate limit pauses "Follow
  * all" with the time it may continue. Accounts followed in this session are
  * handed to `onFollowed` when the panel closes (or a "Follow all" finishes),
- * so the wall fills from their recent posts. Outlets labelled as satire are
+ * so the pool fills from their recent posts. Outlets labelled as satire are
  * remembered as such when they are followed (`SatireSources`), so their stories
  * carry the flag.
  */
@@ -356,7 +356,7 @@ export class DiscoverController {
     });
   }
 
-  /** Show what the server said about a follow, and remember it for the wall. */
+  /** Show what the server said about a follow, and remember it for the pool. */
   private followed(key: string, row: DiscoverRow, target: FollowTarget, result: FollowResult): FollowOutcome {
     const s = getStrings().discover;
     const { following, requested } = result.relationship;
@@ -371,7 +371,7 @@ export class DiscoverController {
     });
     if (following) this.followedHere.add(acctKey(target.acct));
     else this.requestedHere.set(key, "requested");
-    // Only what the wall will go on showing: a wall that reads a list gets nothing from accounts outside it.
+    // Only what the pool will go on showing: a pool that reads a list gets nothing from accounts outside it.
     const onWall = this.opts.settings.feedSource.kind !== "list" || result.list === "added";
     if (following && onWall) this.newlyFollowed.set(key, result.id);
     return following ? "yes" : "requested";
@@ -488,7 +488,7 @@ export class DiscoverController {
     return refused || error.kind === "notFound" ? "refused" : "failed";
   }
 
-  /** The list a new follow is also added to: the wall's list, or Discover's own if asked for. */
+  /** The list a new follow is also added to: the pool's list, or Discover's own if asked for. */
   private async listTarget(): Promise<string | undefined> {
     const source = this.opts.settings.feedSource;
     if (source.kind === "list") return source.listId;
@@ -497,7 +497,7 @@ export class DiscoverController {
   }
 
   /**
-   * Hand the new follows to the wall and forget the ones it filled in. A run
+   * Hand the new follows to the pool and forget the ones it filled in. A run
    * takes a bounded number, so it goes on as long as it gets anywhere; what is
    * left (a rate limit, no connection) is tried again the next time.
    */

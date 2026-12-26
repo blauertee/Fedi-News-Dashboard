@@ -68,7 +68,7 @@ export class Ranker {
   /**
    * Compute the final `score` and the display channels for an item and write
    * them in place. `score = (p + BETA·boost01)·gate`; `interestSignal` and
-   * `gatingTopic` are the ranker's combined interest read-out for the tile (§7).
+   * `gatingTopic` are the ranker's combined interest read-out for the story (§7).
    */
   applyScore(item: NewsItem, interest: TopicScoreFn): void {
     const r = interest(item.topics);
@@ -103,8 +103,8 @@ export function isHidden(item: Pick<NewsItem, "interestSignal">): boolean {
 }
 
 /**
- * The wall's ordering comparator: by `score` descending, ties broken by recency
- * (newer first). A deterministic tie-break keeps a cold-start wall (every `p` at
+ * The pool's ordering comparator: by `score` descending, ties broken by recency
+ * (newer first). A deterministic tie-break keeps a cold-start pool (every `p` at
  * 0.5, no interest yet) from reshuffling between refreshes (docs/SCORING.md §0).
  */
 export function byRank(a: NewsItem, b: NewsItem): number {

@@ -24,8 +24,8 @@ export const TOPIC_TREE = { key: "topics:tree", rev: 3 } as const;
 export const BLOCKED_OUTLETS = { key: "blockedOutlets", rev: 1 } as const;
 /** User-edited `FeedKnobs` (`app/SettingsStore`). */
 export const FEED_KNOBS = { key: "feedKnobs", rev: 1 } as const;
-/** User-edited `ProgressiveKnobs` (`app/SettingsStore`). */
-export const PROGRESSIVE_KNOBS = { key: "progressiveKnobs", rev: 1 } as const;
+/** User-edited `ProgressiveKnobs` (`app/SettingsStore`). Rev 2: only the refresh interval is left. */
+export const PROGRESSIVE_KNOBS = { key: "progressiveKnobs", rev: 2 } as const;
 /** "Keep news up to date in the background", a boolean (`app/SettingsStore`). Only
  *  the Firefox extension acts on it, but it is the person's choice: exported. */
 export const BACKGROUND_REFRESH = { key: "backgroundRefresh", rev: 1 } as const;
@@ -34,8 +34,6 @@ export const BACKGROUND_REFRESH = { key: "backgroundRefresh", rev: 1 } as const;
 export const FEED_SOURCE = { key: "feedSource", rev: 1 } as const;
 /** The UI language choice, a `LocaleChoice` string (`app/LocaleStore`). */
 export const UI_LOCALE = { key: "uiLocale", rev: 1 } as const;
-/** The header's All / Articles / Videos choice, a `WallFilter` string (`app/WallFilterStore`). */
-export const WALL_FILTER = { key: "wallFilter", rev: 1 } as const;
 /** The user's main news sources, most preferred first: outlet ids (`app/OutletListStore`). */
 export const PRIMARY_SOURCES = { key: "primarySources", rev: 1 } as const;
 /** Outlets marked as regional: outlet ids (`app/OutletListStore`). */
@@ -52,6 +50,10 @@ export const READER_VIEW = { key: "readerView", rev: 1 } as const;
 export const HELPER_NAME = { key: "helperName", rev: 1 } as const;
 /** Simple mode, a boolean (`startpage/StartPagePrefs`). */
 export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
+/** Stories kept for later, a `SavedStory[]` (`app/SavedStore`). */
+export const SAVED_STORIES = { key: "savedStories", rev: 1 } as const;
+/** Text size and light/dark, an `Appearance` (`app/AppearanceStore`). */
+export const APPEARANCE = { key: "appearance", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 2: the "shortcuts" step is gone. */
@@ -62,4 +64,4 @@ export const SETUP_STATE = { key: "setupState", rev: 2 } as const;
  * settings file saved back then may still hold them, and loading it skips them
  * silently instead of calling the file damaged.
  */
-export const RETIRED_PROFILE_KEYS: readonly string[] = ["shortcuts", "dailyClip"];
+export const RETIRED_PROFILE_KEYS: readonly string[] = ["shortcuts", "dailyClip", "wallFilter"];

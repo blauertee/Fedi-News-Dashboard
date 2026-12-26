@@ -10,7 +10,7 @@ const RESUME = "discover:resume";
 /**
  * Two small session flags around Discover, in the CACHE tier so signing out
  * (which wipes it) resets them: whether Discover already opened by itself for
- * an empty first wall, and whether it should reopen after the "Allow
+ * an empty first pool, and whether it should reopen after the "Allow
  * following" sign-in round trip (a full page reload on the web).
  */
 export class DiscoverFlags {

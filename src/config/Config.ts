@@ -21,23 +21,9 @@ import { deepMerge } from "../util/merge.js";
  * `getConfig()` in the owning class. See the project `AGENTS.md`.
  */
 
-/** Progressive-loading knobs: the user-editable subset plus fixed paint bounds. */
+/** app/SettingsStore.ts: the user's own refresh interval and its lower bound. */
 export interface ProgressiveConfig extends ProgressiveKnobs {
-  /** First paint falls back to this even if the fraction isn't reached yet. */
-  FIRST_PAINT_TIMEOUT_MS: number;
-  /** Tiles repositioned per reconcile tick (keeps motion calm). */
-  RECONCILE_CAP: number;
-  /** Mean per-tile UI-vs-ranked drift that triggers the "reorder?" prompt. */
-  REORDER_DIVERGENCE_PER_TILE: number;
-  /** Don't prompt to reorder below this many tiles (avoids noise). */
-  REORDER_MIN_ITEMS: number;
-  /** Minimum gap between reorder prompts, in ms. */
-  REORDER_COOLDOWN_MS: number;
-  /** Lower clamp for a user-set FIRST_PAINT_FRACTION (app/SettingsStore.ts). */
-  FIRST_PAINT_FRACTION_MIN: number;
-  /** Lower clamp for a user-set RECONCILE_INTERVAL_MS (app/SettingsStore.ts). */
-  RECONCILE_INTERVAL_MIN_MS: number;
-  /** Lower clamp for a non-zero REFRESH_INTERVAL_MS (app/SettingsStore.ts). */
+  /** Lower clamp for a non-zero REFRESH_INTERVAL_MS. */
   REFRESH_INTERVAL_MIN_MS: number;
 }
 
@@ -51,7 +37,7 @@ export interface ProgressiveConfig extends ProgressiveKnobs {
 export interface EmbedRule {
   /** Stable id, stored on items (`VideoInfo.rule`) and looked up again at play time. */
   id: string;
-  /** Display name shown on the tile and in the player ("YouTube"). */
+  /** Display name shown in the player ("YouTube"). */
   provider: string;
   /**
    * Exact host names (lower-case; no suffix matching, so look-alikes such as
@@ -281,7 +267,7 @@ export interface DiscoveryConfig {
     negativeCacheTtlMs: number;
     /** Cap on remembered profiles; the oldest are dropped first. */
     maxEntries: number;
-    /** Accounts looked up at once — below `net.scrapeConcurrency`, so the wall's own page fetches still get through. */
+    /** Accounts looked up at once — below `net.scrapeConcurrency`, so the pool's own page fetches still get through. */
     concurrency: number;
     /** Most bytes read of one answer (any server can be behind an address). */
     maxBytes: number;
@@ -314,7 +300,7 @@ export interface DiscoveryConfig {
     /** "Follow all" gives up after this many failures in a row (connection gone, server trouble). */
     maxFailuresInARow: number;
   };
-  /** app/SourceSeeder.ts — filling the wall from newly followed accounts' recent posts. */
+  /** app/SourceSeeder.ts — filling the pool from newly followed accounts' recent posts. */
   seed: {
     /** Accounts seeded per run (the first ones followed). */
     maxAccounts: number;
@@ -400,10 +386,15 @@ export interface EditionConfig {
     clusterPreferMargin: number;
     /** "Several outlets": at least this many. */
     clusterMinOutlets: number;
-    /** Titles of recurring formats (live blogs, "in 100 Sekunden"); RegExp sources, case-insensitive. */
+    /** Titles of recurring formats (live blogs, podcasts): never in the top block. RegExp sources, case-insensitive. */
     formatPatterns: string[];
   };
-  /** The named sections, one row each until the reader asks for more. */
+  /** "What happened next": new developments of stories the user has read. */
+  continuity: {
+    /** Stories in the block. */
+    max: number;
+  };
+  /** The named sections. */
   section: {
     /** The page's order, the same every day. Sections left out come last, the reader's favourite first. */
     order: SectionId[];
@@ -417,7 +408,7 @@ export interface EditionConfig {
     maxExpansions: number;
     /** With fewer stories a section isn't shown; they go to the last block. */
     minStories: number;
-    /** Stories of one outlet per row (exceeded only when the row would stay short). */
+    /** Stories of one outlet among the first `rowSize`, and again behind them (exceeded only where the list would stay short). */
     perOutletMax: number;
     /** Below the top block stories rank by score · e^(−age/τ); τ in ms. */
     recencyTauMs: number;
@@ -443,11 +434,12 @@ export interface EditionConfig {
   history: {
     /** Past editions kept (besides the current one). */
     max: number;
-    /** Stories kept per edition. */
+    /** Stories kept per edition, the ones on its section pages included. */
     maxStories: number;
     titleMaxChars: number;
     /** A longer picture address is left out; a story with a longer address isn't kept. */
     urlMaxChars: number;
+    teaserMaxChars: number;
   };
 }
 
@@ -481,6 +473,8 @@ export interface StartPageConfig {
     /** …and the helper is suggested only after this long (ms). */
     askHelperAfterMs: number;
     maxHelperNameChars: number;
+    /** Hours at which morning, midday, afternoon and evening begin in what people say, ascending. */
+    dayPartHours: number[];
   };
 }
 
@@ -568,7 +562,7 @@ export interface AppConfig {
       maxPages: number;
       /**
        * Timeline pages one "Load older" click may fetch (`max_id` paging below
-       * the oldest status the wall has covered) — bounds each click's cost.
+       * the oldest status the pool has covered) — bounds each click's cost.
        */
       olderPagesPerClick: number;
     };
@@ -581,7 +575,7 @@ export interface AppConfig {
        */
       videoHosts: string[];
     };
-    /** pipeline/VideoResolver.ts — what the wall's own player may load. */
+    /** pipeline/VideoResolver.ts — what the page's own player may load. */
     videoResolver: {
       /** The embed allowlist; anything not matching a rule opens on the site instead. */
       embedRules: EmbedRule[];
@@ -716,6 +710,8 @@ export interface AppConfig {
       regional: string[];
       /** The section of an outlet's stories that name none. */
       sections: Record<string, SectionId>;
+      /** How outlets are called, by domain, where their own pages say it badly (pipeline/outletName.ts). */
+      names: Record<string, string>;
       /** Satire outlets. */
       satire: string[];
       /** Entries one of the user's lists can hold. */
@@ -723,6 +719,19 @@ export interface AppConfig {
     };
     /** pipeline/StoryClusterer.ts */
     storyClusterer: StoryClustererKnobs;
+    /**
+     * pipeline/followUps.ts — new stories that continue one the user has read:
+     * the same matcher, asked over days instead of hours and without its veto on
+     * a turn of events, which is what a follow-up reports.
+     */
+    followUps: {
+      /** How far back stories read count, and how far apart the two may be published. */
+      windowMs: number;
+      /** Published at least this long after the story read; closer is the same news, not the next step. */
+      minGapMs: number;
+      /** `storyClusterer.threshold` for this question. */
+      threshold: number;
+    };
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
@@ -730,35 +739,57 @@ export interface AppConfig {
   topics: TopicKnobs;
   /** app/SettingsStore.ts (PROFILE) */
   feed: FeedKnobs;
-  /** ui/Dashboard.ts + app/SettingsStore.ts */
+  /** app/SettingsStore.ts + app/RefreshScheduler.ts */
   progressive: ProgressiveConfig;
   /** discovery/* */
   discovery: DiscoveryConfig;
   ui: {
-    /** ui/Tile.ts */
-    tile: {
-      /** normalized popularity p∈[0,1] at/above which a tile reads as "hot". */
-      hotThreshold: number;
-      /** normalized popularity p∈[0,1] at/above which a tile reads as "warm". */
-      warmThreshold: number;
-      /** Max length of the hover description (longer text is truncated). */
+    /** ui/StoryCard.ts, ui/editionPage.ts, app/SavedStore.ts */
+    story: {
+      /** A card's provider name longer than this isn't an outlet's name (pipeline/outletName.ts). */
+      outletNameMaxChars: number;
+      /** `interestSignal` from which "Why am I seeing this?" names the user's interests. */
+      likedThreshold: number;
+      /** Outlets named in "Also in …"; more become "and others". */
+      alsoMaxNames: number;
+      /** Stories "Saved" holds. */
+      savedMax: number;
+      /** Smallest distance (px) of a story's menu from the edge of the window. */
+      menuMarginPx: number;
+      /** How long the answer to an action stays, with its Undo (ms). */
+      toastMs: number;
+      /** Max length of a teaser made from the post or its card (pipeline/Pipeline.ts). */
       descriptionMaxChars: number;
-      /** Half-duration (ms) of the card-flip swap; one full flip is twice this. */
-      flipDurationMs: number;
-      /** Max tiles rendered on the wall at once (top-N by score); the rest are
-       *  held in reserve and flipped in when a visible tile is dismissed. */
-      maxVisible: number;
-      /** |interestSignal| at/above which the loved/suppressed badge shows. */
-      interestBadgeThreshold: number;
-      /** Min gap (px) between the "Not interested" menu and the viewport edge. */
-      menuViewportMarginPx: number;
-      /** Gap (px) between the caret and the "Not interested" menu. */
-      menuOffsetPx: number;
-      /**
-       * Max length of a title made from the post text (pipeline/Pipeline.ts) —
-       * a native video carries no link card, so its post text names it.
-       */
+      /** Max length of a title made from the post text — a native video carries no link card. */
       titleMaxChars: number;
+    };
+    /** app/AppearanceStore.ts — until the user chooses. */
+    appearance: {
+      /** "normal", "large" or "xlarge" (styles/tokens.css). */
+      textSize: string;
+      /** "auto", "light" or "dark". */
+      theme: string;
+    };
+    /** ui/SettingsDialog.ts */
+    settings: {
+      /** Main sources that can be chosen. */
+      maxPrimarySources: number;
+      /** Choices of "How far back" (hours) and "Check for news" (minutes; 0 = only when asked). */
+      spanHours: number[];
+      refreshMinutes: number[];
+    };
+    /** ui/FrontPage.ts */
+    frontPage: {
+      /** Where the user is on the page is stored this long after the last scroll (ms). */
+      placeSaveMs: number;
+      /** What a new edition would bring is worked out this long after the pool changed (ms). */
+      previewDelayMs: number;
+      /** This long after the page was drawn a message may still take its place above the stories (ms); later it must not move them. */
+      settleMs: number;
+      /** A longer story than this isn't part of "Watch all" (seconds). */
+      queueMaxSeconds: number;
+      /** "Nothing new" stays this long (ms). */
+      noneNewMs: number;
     };
     /** ui/VideoPlayerDialog.ts */
     videoPlayer: {
@@ -803,46 +834,8 @@ export interface AppConfig {
       /** |affinity| at/above which the heat-bar tints up/down instead of neutral. */
       heatToneThreshold: number;
     };
-    /** ui/SettingsDialog.ts */
-    settingsDialog: {
-      /** Step (in percent) of the first-paint threshold input. */
-      firstPaintStepPercent: number;
-    };
-    /** ui/Dashboard.ts + ui/WallFooter.ts — growing the wall, and applying updates. */
-    wall: {
-      /** Tiles one "Show more" (or one automatic reveal) adds from the reserve. */
-      showMoreBatch: number;
-      /** Reveal the next batch automatically when the end of the wall nears the viewport. */
-      autoReveal: boolean;
-      /** How close (px) the end of the wall must come to the viewport to auto-reveal. */
-      autoRevealMarginPx: number;
-      /**
-       * Automatic reveals stop once this many tiles are shown; past it the
-       * "Show more" button needs a click (no endless doom-scroll).
-       */
-      autoRevealLimit: number;
-      /** Scrolled less than this (px) from the top counts as "at the top". */
-      atTopPx: number;
-      /** No pointer/keyboard/scroll input for this long (ms) counts as idle. */
-      idleMs: number;
-      /**
-       * Apply new top stories in place (card flips) when the user is at the top
-       * and idle, or the tab is hidden and at the top — instead of the pill.
-       */
-      autoApplyWhenIdle: boolean;
-    };
     /** ui/editionLogic.ts + app/EditionStore.ts — the front page, composed as editions. */
     edition: EditionConfig;
-    /** ui/WallFilterControl.ts + app/WallFilterStore.ts — All / Articles / Videos. */
-    wallFilter: {
-      /** The filter a device starts with ("all", "articles" or "videos"). */
-      defaultFilter: string;
-    };
-    /** ui/StatusBar.ts */
-    statusBar: {
-      /** How often (ms) "Updated X min ago" re-renders. */
-      tickMs: number;
-    };
     /** ui/DiscoverPanel.ts + app/DiscoverController.ts */
     discover: {
       /** Longest outlet description shown in a result row (longer is cut). */
@@ -892,13 +885,13 @@ export interface AppConfig {
   /** app/WallCacheStore.ts */
   cache: {
     /**
-     * Tiles whose source post is older than this are dropped from the wall. With
+     * Stories whose source post is older than this are dropped from the pool. With
      * `feed.MIN_TIME_WINDOW_MS` (what is fetched back to) it bounds the pool:
      * 24 hours after a cold load, growing to 36 as refreshes add to it.
      */
     maxItemAgeMs: number;
     /**
-     * Tiles fetched by "Load older" are exempt from `maxItemAgeMs` for this long
+     * Stories fetched by "Load older" are exempt from `maxItemAgeMs` for this long
      * after they were loaded (they're old by definition), then age out as usual.
      */
     backfillKeepMs: number;
@@ -906,6 +899,10 @@ export interface AppConfig {
     dismissedKeepMs: number;
     /** Upper bound on remembered dismissals (oldest dropped first). */
     dismissedMax: number;
+    /** app/ReadHistoryStore.ts: how long a story the user opened is remembered. */
+    readKeepMs: number;
+    /** Upper bound on remembered stories read (oldest dropped first). */
+    readMax: number;
   };
   /**
    * Saving the profile to a file and loading it back (app/ProfileTransfer.ts,
@@ -976,7 +973,7 @@ export interface AppConfig {
       retryMs: number;
       /**
        * Backstop for one refresh / "Load older" run while holding the refresh
-       * lock: past it the run is abandoned (it can no longer write the wall,
+       * lock: past it the run is abandoned (it can no longer write the pool,
        * cursor or timestamp) and the lock is released for other tabs.
        */
       taskTimeoutMs: number;
@@ -990,7 +987,7 @@ export interface AppConfig {
        */
       requestBudget: number;
       /**
-       * Fraction of that budget visible tiles may claim first; the reserve gets
+       * Fraction of that budget the edition's stories may claim first; the reserve gets
        * the rest (unused slots flow either way), so it always rotates forward.
        */
       visibleShare: number;
@@ -999,9 +996,11 @@ export interface AppConfig {
        * seconds after it appeared doesn't claim every tick.
        */
       minPostAgeMs: number;
+      /** Without a page to say what is on it (the background), the first this many by rank count as visible. */
+      topItems: number;
     };
     /**
-     * app/RefreshCycle.ts `fillPool` — completing the wall's time span
+     * app/RefreshCycle.ts `fillPool` — completing the pool's time span
      * (`feed.MIN_TIME_WINDOW_MS`) after the most recent stories are up: on a
      * cold load, and when a refresh couldn't cover everything posted since the
      * last one.
@@ -1027,7 +1026,7 @@ export interface AppConfig {
     };
     /**
      * app/BackgroundRefresher.ts (+ app/BackgroundPolicy.ts) — the extension
-     * background's alarm-driven refresh, so a new tab finds a fresh wall
+     * background's alarm-driven refresh, so a new tab finds a fresh pool
      * without a dashboard tab having been open (Firefox build only; see
      * ext/background-firefox.ts).
      */
@@ -1045,7 +1044,7 @@ export interface AppConfig {
       requestBudget: number;
       /**
        * Of that budget, at most this many requests go to timeline pages that
-       * complete the wall's time span (`poolBackfill`) — only when some of it is
+       * complete the pool's time span (`poolBackfill`) — only when some of it is
        * missing. The next run, or the next tab, continues.
        */
       backfillPages: number;
@@ -1265,6 +1264,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     outlets: {
       regional: [],
       sections: {},
+      names: {},
       satire: ["der-postillon.com", "titanic-magazin.de", "theonion.com"],
       maxListEntries: 500,
     },
@@ -1468,6 +1468,11 @@ export const DEFAULT_CONFIG: AppConfig = {
         "\\bmehr \\.\\.\\.|\\bmehr\\.\\.\\.",
       ],
     },
+    followUps: {
+      windowMs: 7 * 24 * 60 * 60 * 1000,
+      minGapMs: 6 * 60 * 60 * 1000,
+      threshold: 0.25,
+    },
   },
   ranking: {
     K_BOOST: 2,
@@ -1491,16 +1496,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     MIN_TIME_WINDOW_MS: 24 * 60 * 60 * 1000, // 24 hours
   },
   progressive: {
-    FIRST_PAINT_FRACTION: 0.6,
-    RECONCILE_INTERVAL_MS: 30_000,
     REFRESH_INTERVAL_MS: 10 * 60 * 1000, // 10 minutes
-    FIRST_PAINT_TIMEOUT_MS: 12_000,
-    RECONCILE_CAP: 2,
-    REORDER_DIVERGENCE_PER_TILE: 4,
-    REORDER_MIN_ITEMS: 12,
-    REORDER_COOLDOWN_MS: 10 * 60 * 1000,
-    FIRST_PAINT_FRACTION_MIN: 0.05,
-    RECONCILE_INTERVAL_MIN_MS: 1000,
     REFRESH_INTERVAL_MIN_MS: 60_000,
   },
   discovery: {
@@ -1571,16 +1567,31 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
   },
   ui: {
-    tile: {
-      hotThreshold: 0.75,
-      warmThreshold: 0.6,
+    story: {
+      outletNameMaxChars: 40,
+      likedThreshold: 0.05,
+      alsoMaxNames: 3,
+      savedMax: 300,
+      menuMarginPx: 8,
+      toastMs: 10_000,
       descriptionMaxChars: 280,
-      flipDurationMs: 180,
-      maxVisible: 20,
-      interestBadgeThreshold: 0.05,
-      menuViewportMarginPx: 8,
-      menuOffsetPx: 4,
       titleMaxChars: 120,
+    },
+    appearance: {
+      textSize: "large",
+      theme: "auto",
+    },
+    settings: {
+      maxPrimarySources: 3,
+      spanHours: [12, 24, 36],
+      refreshMinutes: [5, 10, 15, 30, 60, 0],
+    },
+    frontPage: {
+      placeSaveMs: 300,
+      previewDelayMs: 400,
+      settleMs: 500,
+      queueMaxSeconds: 15 * 60,
+      noneNewMs: 60_000,
     },
     videoPlayer: {
       loadTimeoutMs: 20_000,
@@ -1598,18 +1609,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       neutral: 0,
       levels: [-1, -0.5, 0, 0.5, 1],
       heatToneThreshold: 0.2,
-    },
-    settingsDialog: {
-      firstPaintStepPercent: 5,
-    },
-    wall: {
-      showMoreBatch: 12,
-      autoReveal: true,
-      autoRevealMarginPx: 400,
-      autoRevealLimit: 68,
-      atTopPx: 120,
-      idleMs: 20_000,
-      autoApplyWhenIdle: true,
     },
     edition: {
       awayMs: 30 * 60 * 1000,
@@ -1656,6 +1655,9 @@ export const DEFAULT_CONFIG: AppConfig = {
           "\\bquiz\\b",
         ],
       },
+      continuity: {
+        max: 2,
+      },
       section: {
         order: ["germany", "world", "region", "economy", "science", "culture", "sport"],
         max: 7,
@@ -1669,7 +1671,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       videos: {
         size: 3,
         expandSize: 3,
-        maxExpansions: 1,
+        maxExpansions: 3,
         minStories: 2,
         perOutletMax: 2,
         afterSection: 2,
@@ -1681,16 +1683,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       },
       history: {
         max: 6,
-        maxStories: 40,
+        maxStories: 120,
         titleMaxChars: 200,
         urlMaxChars: 1024,
+        teaserMaxChars: 300,
       },
-    },
-    wallFilter: {
-      defaultFilter: "all",
-    },
-    statusBar: {
-      tickMs: 30_000,
     },
     discover: {
       descriptionMaxChars: 160,
@@ -1724,6 +1721,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     backfillKeepMs: 24 * 60 * 60 * 1000, // 24 hours
     dismissedKeepMs: 14 * 24 * 60 * 60 * 1000, // 14 days
     dismissedMax: 1000,
+    readKeepMs: 30 * 24 * 60 * 60 * 1000, // 30 days
+    readMax: 500,
   },
   profileTransfer: {
     maxFileBytes: 8 * 1024 * 1024,
@@ -1738,6 +1737,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     DISMISS_DECAY: 0.6,
     CREDIT_SPLIT: 0.5,
     R0: 0.1,
+    EXPLICIT_FACTOR: 5,
   },
   net: {
     apiConcurrency: 6,
@@ -1775,6 +1775,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       quietMs: 3 * 60 * 60 * 1000,
       askHelperAfterMs: 24 * 60 * 60 * 1000,
       maxHelperNameChars: 40,
+      dayPartHours: [5, 11, 14, 18],
     },
   },
   refresh: {
@@ -1786,6 +1787,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       requestBudget: 40,
       visibleShare: 0.75,
       minPostAgeMs: 5 * 60 * 1000,
+      topItems: 20,
     },
     poolBackfill: {
       pagesPerStep: 2,

@@ -1,0 +1,108 @@
+/* The top line (scrolls away), the bar with the tabs (stays), the list of editions, notices.
+   Drawn by ui/Masthead.ts and ui/Notice.ts. */
+.top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); min-height: 4rem; padding-top: .375rem; }
+.when { display: block; flex: none; min-height: 3.25rem; margin-left: -.625rem; padding: .0625rem .625rem; border-radius: var(--r-ctl); text-align: left; }
+.when:disabled { cursor: default; }
+.when:disabled .i { display: none; }
+.when:not(:disabled):hover, .when[aria-expanded="true"] { background: var(--fill); }
+.when__date { display: block; font-size: var(--t-h); font-weight: 600; line-height: 1.25; letter-spacing: -.005em; }
+.when__edition { display: flex; align-items: center; gap: .25rem; color: var(--muted); font-size: var(--t-s); line-height: 1.4; }
+.when__edition .i { width: 1rem; height: 1rem; }
+.beside { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: var(--t-s); }
+/* Weather and "Up to date" are shown whole or not at all: without room they wrap out of their one line. */
+.beside > * { display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; }
+.beside > *::before { content: ""; width: 0; height: 100%; }
+.beside__weather { height: 1.71875rem; line-height: 1.71875rem; }
+.beside__state { height: 1.4rem; line-height: 1.4; }
+.beside__state--new { display: block; color: var(--ink); text-overflow: ellipsis; }
+.beside__state--new::before { content: none; }
+.top__do { flex: none; display: flex; align-items: center; margin: 0 -.625rem 0 auto; }
+.top__do .act { font-size: var(--t-m); color: var(--ink); white-space: nowrap; }
+.top__check, .top--new .top__check { display: none; }
+
+/* The bar: tabs left, update control right, 53 px in all. */
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid transparent; }
+.bar.is-stuck { border-color: var(--line); }
+.bar__in { display: flex; align-items: center; gap: var(--s4); min-height: 3.25rem; }
+.tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: .125rem; padding: .25rem; margin: -.25rem -.25rem -.25rem calc(-.75rem - .25rem); overflow-x: auto; scrollbar-width: none; }
+.tabs.is-cut { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); padding-right: 2.5rem; }  /* more tabs than room */
+.tab { flex: none; display: grid; align-content: center; min-height: 2.75rem; padding: 0 .75rem; border-radius: var(--r-pill); font-size: var(--t-tab); text-align: center; white-space: nowrap; }
+.tab::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }  /* bold never changes the width */
+.tab:hover { background: var(--fill); }
+.tab.is-finished { color: var(--read); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.update { flex: none; display: grid; justify-items: end; margin-right: -.75rem; }
+.update .btn { min-height: 2.75rem; padding-inline: 1.125rem; font-size: var(--t-tab); white-space: nowrap; }
+.update .btn--text { padding-inline: .75rem; font-size: var(--t-s); }
+.update .btn:not(.btn--text) { margin-right: .75rem; }
+.update__none { padding-inline: .75rem; color: var(--muted); font-size: var(--t-s); white-space: nowrap; }
+.update__short { display: none; }
+
+/* List of editions */
+.pop { position: absolute; z-index: 20; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--whisper); }
+.editions { top: calc(100% - .125rem); left: -.625rem; width: min(30rem, 100%); padding: .5rem; }
+.editions h2 { padding: .5rem .875rem .25rem; font-size: var(--t-s); font-weight: 400; color: var(--muted); }
+.editions button { display: block; width: 100%; text-align: left; padding: .5rem .875rem .5625rem; border-radius: var(--r-ctl); line-height: 1.35; }
+.editions button:hover, .editions button:focus-visible { background: var(--fill); }
+.editions b { font-weight: 600; }
+.editions span { color: var(--muted); font-size: var(--t-s); }
+.editions em { display: block; overflow: hidden; color: var(--muted); font-size: var(--t-s); font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
+.editions button[aria-current] b { color: var(--accent); }
+
+/* One notice at a time, between bar and view */
+.notice { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; margin-top: var(--s3); padding: .625rem 1.25rem; border-radius: var(--r-pic); background: var(--fill); }
+.notice__text { flex: 1 1 22rem; text-wrap: pretty; }
+.notice__text p + p { color: var(--muted); font-size: var(--t-s); }
+.notice .btn, .notice .act { margin-block: 0; }
+.notice .btn--text { margin-right: -.75rem; }
+.notice > .act { margin-right: -.625rem; }
+.notice--line { margin-top: 0; padding: 0; background: none; color: var(--muted); font-size: var(--t-s); min-height: 2.75rem; }
+.notice--line .notice__text { flex: 0 1 auto; }
+.notice.notice--line { padding: 0; }
+.notice--line .btn--text { font-size: var(--t-s); }
+.notice__helper { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; padding: .5rem 0 .375rem; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-s); }
+.notice__helper p { flex: 1 1 18rem; }
+
+.notices:empty { display: none; }
+.notices--gone { visibility: hidden; }
+/* Came while the page stood still: over it, not in it. Then it is the last thing in .app, so nothing above it moves. */
+.notices--over { position: sticky; bottom: 0; z-index: 4; padding-block: 0 var(--s4); }
+.notices--over .notice { border: 1px solid var(--line); background: var(--raised); box-shadow: var(--whisper); }
+
+@container page (max-width: 79.99rem) {
+  .update__long { display: none; }
+  .update__short { display: inline; }
+  .tab { padding-inline: .5625rem; font-size: var(--t-s); }
+  .tabs { gap: 0; margin-left: calc(-.5625rem - .25rem); }
+  .bar__in { gap: var(--s2); }
+  .update .btn:not(.btn--text) { padding-inline: 1rem; font-size: var(--t-s); }
+  .top__do .act .i { display: none; }
+}
+/* Under 1000 px the bar keeps the tabs to itself; the quiet check moves up, the solid button stays. */
+@container page (max-width: 62.49rem) {
+  .top:not(.top--new) .top__check { display: inline-flex; }
+  .update--quiet { display: none; }
+  .tabs { margin-right: calc(-1 * var(--gutter)); }
+  .bar--new .tabs { margin-right: 0; }
+}
+@container page (max-width: 54.99rem) {
+  .top__do .act { font-size: var(--t-s); }
+}
+@container page (max-width: 43.74rem) {
+  .top { padding-top: .5rem; }
+  .beside > * { justify-content: flex-end; }
+  .beside__state--new { display: none; }
+  .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
+  .top__do .act { padding-inline: .3125rem; }
+  .beside__tomorrow { display: none; }
+  .bar__in { flex-wrap: wrap; gap: 0; }
+  .tabs { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-left: calc(var(--gutter) - .625rem); }
+  .bar--new .tabs { margin-right: calc(-1 * var(--gutter)); }
+  .update { flex: 1 0 100%; margin: .25rem 0 .5rem; justify-items: stretch; }
+  .update .btn:not(.btn--text) { margin: 0; }
+  .update__long { display: inline; }
+  .update__short { display: none; }
+  .notice { padding-inline: 1rem; }
+  .notice--line { padding-inline: 0; }
+}
+@media (max-height: 600px) { .top { min-height: 3.5rem; padding-top: .125rem; } }

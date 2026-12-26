@@ -1,12 +1,220 @@
 {
   "app": {
-    "documentTitle": "Fedi News Dashboard",
-    "headerTitle": "Fedi News",
-    "discover": "Entdecken",
+    "documentTitle": "Nachrichten",
+    "skip": "Zu den Meldungen springen",
+    "loadFailed": "Ihre Nachrichten konnten nicht geladen werden"
+  },
+  "top": {
+    "editionLine": "{edition} · Stand {time}",
+    "editionButton": "{date}, {edition}, Stand {time} Uhr. Andere Ausgaben zeigen",
+    "weatherNow": "{place} {temperature}",
+    "weatherTomorrow": "morgen {temperature}",
+    "actionsLabel": "Listen und Einstellungen",
+    "sources": "Quellen",
     "interests": "Interessen",
-    "settings": "Einstellungen",
-    "wallAriaLabel": "Nachrichten",
-    "timelineErrorTitle": "Ihre Nachrichten konnten nicht geladen werden"
+    "saved": "Gemerkt",
+    "settings": "Einstellungen"
+  },
+  "update": {
+    "check": "Nach Neuem schauen",
+    "checking": "Einen Moment …",
+    "upToDate": "Auf dem neuesten Stand",
+    "noneNew": "Nichts Neues seit {time} Uhr",
+    "showNew": {
+      "one": "{count} neue Meldung anzeigen",
+      "other": "{count} neue Meldungen anzeigen"
+    },
+    "showNewShort": {
+      "one": "{count} neue Meldung",
+      "other": "{count} neue Meldungen"
+    },
+    "newLead": "Neu: {title}",
+    "newEditionNote": {
+      "one": "Neue Ausgabe von {time} Uhr · {count} neue Meldung",
+      "other": "Neue Ausgabe von {time} Uhr · {count} neue Meldungen"
+    }
+  },
+  "edition": {
+    "names": {
+      "morning": "Morgenausgabe",
+      "midday": "Mittagsausgabe",
+      "evening": "Abendausgabe"
+    },
+    "namesInline": {
+      "morning": "Morgenausgabe",
+      "midday": "Mittagsausgabe",
+      "evening": "Abendausgabe"
+    },
+    "composing": "Ihre {edition} wird zusammengestellt …",
+    "composingHint": "Beim ersten Mal kann das einen Moment dauern. Sie müssen nichts tun.",
+    "end": "Das war die {edition}.",
+    "next": "Neue Meldungen finden Sie hier, sobald es welche gibt.",
+    "short": "Heute gibt es bisher nur wenige Meldungen.",
+    "listTitle": "Ausgaben",
+    "stand": "Stand {time}",
+    "shown": "Wird gerade gezeigt",
+    "day": {
+      "today": {
+        "morning": "Heute Morgen",
+        "midday": "Heute Mittag",
+        "evening": "Heute Abend"
+      },
+      "yesterday": {
+        "morning": "Gestern Morgen",
+        "midday": "Gestern Mittag",
+        "evening": "Gestern Abend"
+      },
+      "weekday": {
+        "morning": "{weekday}morgen",
+        "midday": "{weekday}mittag",
+        "evening": "{weekday}abend"
+      }
+    },
+    "from": {
+      "today": {
+        "morning": "von heute Morgen",
+        "midday": "von heute Mittag",
+        "evening": "von heute Abend"
+      },
+      "yesterday": {
+        "morning": "von gestern Morgen",
+        "midday": "von gestern Mittag",
+        "evening": "von gestern Abend"
+      },
+      "older": "vom {date}"
+    },
+    "viewingPast": "Sie sehen die Ausgabe {from}.",
+    "stale": "Diese Ausgabe ist {from}. Gerade kommen keine neuen Meldungen an.",
+    "toCurrent": "Zur aktuellen Ausgabe"
+  },
+  "view": {
+    "tabsLabel": "Bereiche dieser Ausgabe",
+    "names": {
+      "overview": "Überblick",
+      "germany": "Deutschland",
+      "world": "Welt",
+      "region": "Aus der Region",
+      "economy": "Wirtschaft & Geld",
+      "science": "Wissen & Technik",
+      "culture": "Kultur & Leben",
+      "sport": "Sport",
+      "videos": "Zum Anschauen",
+      "more": "Weitere Meldungen"
+    },
+    "tabs": {
+      "overview": "Überblick",
+      "germany": "Deutschland",
+      "world": "Welt",
+      "region": "Region",
+      "economy": "Wirtschaft",
+      "science": "Wissen",
+      "culture": "Kultur",
+      "sport": "Sport",
+      "videos": "Anschauen",
+      "more": "Weitere"
+    },
+    "finished": "durchgesehen",
+    "finishedName": "{name}, durchgesehen",
+    "contents": "In dieser Ausgabe",
+    "alreadyInOverview": "Schon im Überblick",
+    "goTo": {
+      "germany": "Weiter zu Deutschland",
+      "world": "Weiter in die Welt",
+      "region": "Weiter in die Region",
+      "economy": "Weiter zu Wirtschaft & Geld",
+      "science": "Weiter zu Wissen & Technik",
+      "culture": "Weiter zu Kultur & Leben",
+      "sport": "Weiter zum Sport",
+      "videos": "Weiter zum Anschauen",
+      "more": "Weiter zu den übrigen Meldungen"
+    },
+    "endOf": {
+      "germany": "Das war Deutschland.",
+      "world": "Das war die Welt.",
+      "region": "Das war Ihre Region.",
+      "economy": "Das war Wirtschaft & Geld.",
+      "science": "Das war Wissen & Technik.",
+      "culture": "Das war Kultur & Leben.",
+      "sport": "Das war der Sport.",
+      "videos": "Das waren die Videos.",
+      "more": "Das waren die weiteren Meldungen."
+    },
+    "upNext": "Als Nächstes: „{title}“",
+    "backToOverview": "Zurück zum Überblick",
+    "allFinished": "Sie haben diese Ausgabe ganz durchgesehen."
+  },
+  "overview": {
+    "followUps": "Wie es weiterging",
+    "youRead": "Sie lasen: „{title}“"
+  },
+  "story": {
+    "time": {
+      "today": "{time} Uhr",
+      "yesterday": "gestern"
+    },
+    "read": "Gelesen",
+    "save": "Merken",
+    "saved": "Gemerkt",
+    "saveLabel": "Merken: {title}",
+    "savedLabel": "Gemerkt: {title}. Klicken, um es wieder zu entfernen",
+    "options": "Optionen",
+    "optionsLabel": "Optionen: {title}",
+    "menu": {
+      "more": "Mehr davon",
+      "less": "Weniger davon",
+      "block": "Nichts mehr von {outlet}",
+      "why": "Warum sehe ich das?"
+    },
+    "alsoAt": "Auch bei {outlets}",
+    "alsoAtMore": "Auch bei {outlets} und weiteren",
+    "playLabel": "Video ansehen: {title}, {duration}",
+    "playLabelPlain": "Video ansehen: {title}",
+    "flag": {
+      "satire": "Satire",
+      "opinion": "Kommentar",
+      "paywalled": "Nur mit Abo"
+    },
+    "hidden": "Ausgeblendet",
+    "undo": "Rückgängig",
+    "undoLabel": "Rückgängig: „{title}“ wieder zeigen"
+  },
+  "toast": {
+    "more": "Sie sehen ab der nächsten Ausgabe mehr davon.",
+    "less": "Sie sehen ab der nächsten Ausgabe weniger davon.",
+    "blocked": "Ab der nächsten Ausgabe sehen Sie nichts mehr von {outlet}.",
+    "firstSaved": "Gemerkt. Sie finden die Meldung oben unter „Gemerkt“.",
+    "removed": "Aus „Gemerkt“ entfernt.",
+    "undone": "Rückgängig gemacht."
+  },
+  "why": {
+    "title": "Warum sehe ich das?",
+    "postedBy": "Ein Beitrag von {account} auf Mastodon hat diese Meldung gebracht.",
+    "alsoAt": "Auch {outlets} berichten darüber.",
+    "alsoAtOne": "Auch {outlet} berichtet darüber.",
+    "interest": "Es passt zu dem, was Sie oft lesen.",
+    "follows": "Sie haben „{title}“ gelesen. Hier geht es weiter.",
+    "overview": "Im Überblick steht das Wichtigste. Ihre Interessen spielen dort keine Rolle.",
+    "showPost": "Mastodon-Beitrag zeigen"
+  },
+  "saved": {
+    "title": "Gemerkt und gelesen",
+    "tabSaved": "Gemerkt",
+    "tabRead": "Zuletzt gelesen",
+    "remove": "Entfernen",
+    "removeLabel": "„{title}“ entfernen",
+    "emptySaved": "Hier ist noch nichts. Klicken Sie bei einer Meldung auf „Merken“, dann finden Sie sie hier wieder.",
+    "emptyRead": "Hier stehen die Meldungen, die Sie zuletzt gelesen haben."
+  },
+  "notice": {
+    "forHelper": "Für Helfer"
+  },
+  "empty": {
+    "title": "Noch keine Nachrichten",
+    "text": "Ihre Quellen haben in letzter Zeit nichts veröffentlicht. Neue Meldungen erscheinen hier von selbst.",
+    "findSources": "Nachrichtenquellen finden",
+    "lookBack": "Weiter zurückschauen",
+    "allHidden": "Alle Meldungen betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben.",
+    "showHidden": "Ausgeblendete Webseiten ansehen"
   },
   "login": {
     "title": "Mit Ihrem Mastodon-Konto anmelden",
@@ -24,26 +232,70 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "feedSourceLabel": "Nachrichten von",
-    "feedSourceHint": "Von allen, denen Sie folgen, oder nur von den Personen in einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
-    "homeOption": "Allen, denen ich folge",
-    "listOption": "Liste: {title}",
-    "minCoverageLabel": "Wie weit zurück (Stunden)",
-    "minCoverageHint": "Die Seite zeigt mindestens alles, was in diesem Zeitraum geteilt wurde. Sie wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
-    "advanced": "Erweitert",
-    "firstPaintLabel": "Seite zeigen, sobald so viel geladen ist (%)",
-    "firstPaintTitle": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist. So müssen Sie nicht auf die langsamste Webseite warten.",
-    "firstPaintHint": "Die Nachrichten erscheinen, sobald dieser Anteil geladen ist. So müssen Sie nicht auf die langsamste Webseite warten.",
-    "reconcileLabel": "Zeit zwischen zwei Sortierungen (Sekunden)",
-    "reconcileTitle": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
-    "reconcileHint": "Wie oft einige Nachrichten an ihren Platz in der Rangfolge rücken.",
-    "refreshLabel": "Zeit zwischen zwei Aktualisierungen (Minuten)",
-    "refreshTitle": "Wie oft die App nach neuen Nachrichten sucht, solange sie geöffnet ist.",
-    "refreshHint": "Kürzere Abstände zeigen neue Nachrichten früher, verbrauchen aber mehr Daten. Mit 0 schalten Sie das automatische Aktualisieren aus.",
-    "backgroundLabel": "Nachrichten im Hintergrund aktuell halten",
-    "backgroundHint": "Sucht ab und zu nach neuen Nachrichten, solange der Browser geöffnet ist, auch wenn diese Seite gerade nicht offen ist. So sehen Sie in einem neuen Tab sofort aktuelle Nachrichten. Wenn Sie nicht am Computer sind, macht die App eine Pause.",
+    "close": "Schließen",
+    "textSize": "Schriftgröße",
+    "textSizeNormal": "Normal",
+    "textSizeLarge": "Groß",
+    "textSizeXLarge": "Sehr groß",
+    "theme": "Darstellung",
+    "themeAuto": "Automatisch",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "help": "Hilfe",
+    "helpAsk": "Bitte wenden Sie sich an {helper}.",
+    "helpAskSomeone": "Bitte wenden Sie sich an die Person, die diese Seite eingerichtet hat.",
+    "forHelper": "Für Helfer",
+    "forHelperText": "Alle weiteren Einstellungen",
+    "saved": "Gespeichert.",
+    "groups": {
+      "news": "Nachrichten",
+      "sources": "Quellen",
+      "extras": "Lesen und Wetter",
+      "simple": "Einfacher Modus",
+      "language": "Sprache",
+      "account": "Sichern und Abmelden"
+    },
+    "feedSource": "Nachrichten von",
+    "feedSourceHint": "Von allen, denen Sie folgen, oder nur aus einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "feedHome": "Allen, denen ich folge",
+    "feedList": "Liste: {title}",
+    "span": "Wie weit zurück",
+    "spanHint": "Eine neue Ausgabe berücksichtigt Meldungen aus diesem Zeitraum. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "spanHours": {
+      "one": "{count} Stunde",
+      "other": "{count} Stunden"
+    },
+    "refresh": "Nach Neuem schauen",
+    "refreshHint": "Nur solange die Seite offen ist. Häufiger braucht mehr Daten.",
+    "refreshMinutes": {
+      "one": "Jede Minute",
+      "other": "Alle {count} Minuten"
+    },
+    "refreshNever": "Nur auf Knopfdruck",
+    "background": "Im Hintergrund aktuell halten",
+    "backgroundHint": "Holt ab und zu neue Meldungen, solange der Browser läuft. Ein neuer Tab zeigt dann sofort Aktuelles.",
+    "primary": "Leitquellen",
+    "primaryHint": "Ein bis drei Medien, deren Meldungen im Überblick Vorrang haben.",
+    "regional": "Regionale Quellen",
+    "regionalHint": "Ihre Meldungen stehen unter „Aus der Region“.",
+    "choose": "Auswählen",
+    "chosenNone": "Noch keine",
+    "pickEmpty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
+    "pickLimit": {
+      "one": "Höchstens {count} Quelle.",
+      "other": "Höchstens {count} Quellen."
+    },
+    "findSources": "Nachrichtenquellen finden",
+    "openInterests": "Interessen anpassen",
+    "hidden": "Ausgeblendete Webseiten",
+    "hiddenHint": "Von diesen Webseiten erscheint nichts mehr.",
+    "hiddenNone": "Keine",
+    "showAgain": "Wieder zeigen",
+    "showAgainLabel": "{name} wieder zeigen",
+    "simple": "Einfacher Modus",
+    "simpleHint": "Zeigt nur Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster.",
     "logout": "Abmelden",
-    "done": "Fertig"
+    "logoutHint": "Angemeldet bei {instance}."
   },
   "interests": {
     "title": "Ihre Interessen",
@@ -68,121 +320,9 @@
     },
     "heatTitle": "Interesse: {value}"
   },
-  "tile": {
-    "viewPost": "Beitrag öffnen",
-    "popularityTitle": "Beliebtheit {value} im Vergleich zu den üblichen Beiträgen dieser Webseite",
-    "interestLovedTitle": "Wird öfter gezeigt: Sie mögen dieses Thema",
-    "interestSuppressedTitle": "Wird seltener gezeigt: Sie haben {topic} weggeklickt",
-    "interestReset": "Zurücksetzen",
-    "interestResetTitle": "{topic} wieder normal zeigen",
-    "notInterested": "Kein Interesse",
-    "moreOptions": "Weitere Optionen",
-    "notInterestedMenuTitle": "Kein Interesse an:",
-    "blockOutlet": "Alles von {domain} ausblenden",
-    "playVideo": "Video abspielen",
-    "playVideoTitle": "Video abspielen: {title}",
-    "playVideoShort": "Video"
-  },
-  "tileWall": {
-    "loading": "Ihre Nachrichten werden geladen …",
-    "loadingProgress": "Ihre Nachrichten werden geladen … {done} von {total}",
-    "emptyTitle": "Noch keine Nachrichten",
-    "emptyNoNews": {
-      "one": "Niemand, dem Sie folgen, hat in der letzten Stunde einen Nachrichtenartikel oder ein Video geteilt.",
-      "other": "Niemand, dem Sie folgen, hat in den letzten {count} Stunden einen Nachrichtenartikel oder ein Video geteilt."
-    },
-    "emptyNoNewsList": {
-      "one": "Niemand in dieser Liste hat in der letzten Stunde einen Nachrichtenartikel oder ein Video geteilt.",
-      "other": "Niemand in dieser Liste hat in den letzten {count} Stunden einen Nachrichtenartikel oder ein Video geteilt."
-    },
-    "emptyLoadOlder": "Weiter zurückschauen",
-    "emptySettings": "Zeitraum oder Liste ändern",
-    "emptyFollow": "Passende Nachrichtenkonten finden",
-    "emptyHiddenTitle": "Alles hier ist ausgeblendet",
-    "emptyHidden": {
-      "one": "Die einzige Nachricht betrifft ein Thema oder stammt von einer Webseite, die Sie ausgeblendet haben.",
-      "other": "Alle {count} Nachrichten betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben."
-    },
-    "emptyInterests": "Interessen anpassen",
-    "emptyUnblock": "Ausgeblendete Webseiten wieder zeigen",
-    "emptyVideosTitle": "Gerade keine Videos",
-    "emptyVideos": "Unter Ihren Nachrichten ist im Moment kein Video. Lassen Sie sich alles zeigen oder schauen Sie weiter zurück.",
-    "emptyArticlesTitle": "Gerade keine Artikel",
-    "emptyArticles": "Im Moment gibt es hier nur Videos. Lassen Sie sich alles zeigen oder schauen Sie weiter zurück.",
-    "emptyShowAll": "Alles zeigen"
-  },
-  "edition": {
-    "names": {
-      "morning": "Morgenausgabe",
-      "midday": "Mittagsausgabe",
-      "evening": "Abendausgabe"
-    },
-    "namesInline": {
-      "morning": "Morgenausgabe",
-      "midday": "Mittagsausgabe",
-      "evening": "Abendausgabe"
-    },
-    "editionAt": "{edition}, {time} Uhr",
-    "showNew": {
-      "one": "{count} neue Meldung anzeigen",
-      "other": "{count} neue Meldungen anzeigen"
-    },
-    "newLead": "Neue Hauptmeldung: {title}",
-    "upToDate": "Sie sind auf dem neuesten Stand",
-    "checkNow": "Nach neuen Meldungen suchen",
-    "noneNew": "Seit {time} Uhr gibt es keine neuen Meldungen",
-    "composing": "Ihre {edition} wird zusammengestellt …",
-    "newEditionNote": {
-      "one": "Neue Ausgabe mit {count} neuer Meldung",
-      "other": "Neue Ausgabe mit {count} neuen Meldungen"
-    },
-    "staleToday": {
-      "morning": "Von heute Morgen",
-      "midday": "Von heute Mittag",
-      "evening": "Von heute Abend"
-    },
-    "staleYesterday": {
-      "morning": "Von gestern Morgen",
-      "midday": "Von gestern Mittag",
-      "evening": "Von gestern Abend"
-    },
-    "staleOlder": "Vom {date}",
-    "earlierToday": "Heute schon gemeldet",
-    "read": "✓ Gelesen",
-    "blocks": {
-      "briefing": "Das Wichtigste",
-      "videos": "Videos",
-      "continuity": "Neues zu Meldungen, die Sie gelesen haben",
-      "more": "Weitere Meldungen"
-    },
-    "sections": {
-      "germany": "Deutschland",
-      "world": "Welt",
-      "region": "Aus der Region",
-      "economy": "Wirtschaft & Geld",
-      "science": "Wissen & Technik",
-      "culture": "Kultur & Leben",
-      "sport": "Sport"
-    },
-    "showMore": "Mehr anzeigen: {section} ({count})",
-    "end": "Das war die {edition}.",
-    "next": {
-      "morning": "Die nächste Ausgabe erscheint, wenn es genug Neues gibt.",
-      "midday": "Die nächste Ausgabe erscheint, wenn es genug Neues gibt.",
-      "evening": "Morgen früh gibt es eine neue Ausgabe."
-    },
-    "past": "Frühere Ausgaben"
-  },
-  "wallFilter": {
-    "label": "Zeigen",
-    "all": "Alle",
-    "articles": "Artikel",
-    "videos": "Videos"
-  },
   "video": {
     "dialogLabel": "Videoplayer",
     "close": "Schließen",
-    "closeTitle": "Video schließen (Esc)",
     "loading": "Das Video wird geladen …",
     "notPlaying": "Video startet nicht?",
     "openOnSite": "Auf {site} ansehen",
@@ -195,16 +335,12 @@
     "playAll": "Alle nacheinander ansehen",
     "queuePosition": "Video {number} von {total}",
     "queueUpNext": "Gleich kommt: {title}",
-    "queueStop": "Stopp"
-  },
-  "status": {
-    "refresh": "Aktualisieren",
-    "refreshTitle": "Jetzt nach neuen Nachrichten suchen",
-    "updating": "Wird aktualisiert …",
-    "updatingProgress": "Wird aktualisiert … {done} von {total}",
-    "updatedNever": "Noch nicht aktualisiert",
-    "updatedJustNow": "Gerade aktualisiert",
-    "updatedAgo": "Aktualisiert {ago}"
+    "queueStop": "Stopp",
+    "fullscreen": "Vollbild",
+    "watch": "Video ansehen",
+    "upNext": "Als Nächstes: {title}",
+    "last": "Das ist das letzte Video.",
+    "minutes": "{duration} Min."
   },
   "errors": {
     "auth": "Ihre Anmeldung bei {instance} ist abgelaufen.",
@@ -219,21 +355,6 @@
     "offline": "Keine Internetverbindung. Sie sehen die auf diesem Gerät gespeicherten Nachrichten.",
     "signInAgain": "Erneut anmelden",
     "tryAgain": "Noch einmal versuchen"
-  },
-  "updates": {
-    "newStories": {
-      "one": "{count} neue Nachricht",
-      "other": "{count} neue Nachrichten"
-    },
-    "reordered": "Nachrichten aktualisiert: neueste zeigen",
-    "dismiss": "Schließen"
-  },
-  "wallFooter": {
-    "showMore": "Mehr Nachrichten zeigen",
-    "loadOlder": "Ältere Nachrichten laden",
-    "loadingOlder": "Ältere Nachrichten werden geladen …",
-    "end": "Sie sind auf dem neuesten Stand. Es gibt keine älteren Nachrichten.",
-    "noneFound": "In diesem Zeitraum gab es keine Nachrichten. Sie können weiter zurückschauen."
   },
   "logout": {
     "title": "Abmelden?",
@@ -258,6 +379,7 @@
       "other": "Ihre ausgeblendeten Webseiten ({count} in der Datei)"
     },
     "partBlockedSitesPlain": "Ihre ausgeblendeten Webseiten",
+    "partSaved": "Ihre gemerkten Meldungen",
     "partSettings": "Ihre übrigen Einstellungen, zum Beispiel der Zeitraum",
     "partLanguage": "Ihre Sprache",
     "confirmKept": "Was nicht in der Datei steht, wird auf die Grundeinstellung zurückgesetzt. Sie bleiben angemeldet, und Ihre Auswahl, von wem Nachrichten kommen, bleibt, wie sie ist.",
@@ -379,7 +501,6 @@
     "sourceLink": "Mehr über diese Daten"
   },
   "startPage": {
-    "heading": "Startseite",
     "saved": "Gespeichert.",
     "savedLater": "Gespeichert. Es erscheint, sobald der Dienst antwortet.",
     "weather": {
@@ -396,23 +517,7 @@
       "allow": "Erlauben",
       "current": "Wetter für {place}",
       "turnOff": "Wetter ausschalten",
-      "today": "Heute",
-      "tomorrow": "Morgen",
-      "range": "{min} bis {max}",
-      "precipitation": "Regenwahrscheinlichkeit {value}",
-      "attribution": "Wetterdaten von Open-Meteo.com",
-      "condition": {
-        "clear": "Klar",
-        "partlyCloudy": "Leicht bewölkt",
-        "cloudy": "Bewölkt",
-        "fog": "Nebel",
-        "drizzle": "Nieselregen",
-        "rain": "Regen",
-        "sleet": "Gefrierender Regen",
-        "snow": "Schnee",
-        "showers": "Schauer",
-        "thunderstorm": "Gewitter"
-      }
+      "attribution": "Wetterdaten: Open-Meteo"
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",

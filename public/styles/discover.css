@@ -24,7 +24,7 @@
 
 @keyframes discover-in {
   from {
-    transform: translateX(24px);
+    transform: none;
     opacity: 0;
   }
 }
@@ -36,7 +36,7 @@
 }
 
 .discover::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--scrim);
 }
 
 .discover__head {
@@ -155,9 +155,10 @@
   min-width: 0;
   background: var(--surface-2);
   color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-ctl);
+  min-height: 2.75rem;
+  padding: 6px 10px;
   font: inherit;
 }
 
@@ -187,7 +188,7 @@
 .discover__add-error {
   grid-column: 1 / -1;
   margin: 0;
-  color: #f0a39c;
+  color: var(--alert);
   font-size: 0.9rem;
 }
 
@@ -268,12 +269,12 @@
 .discover__message {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--surface-2);
 }
 
 .discover__message--warn {
-  border-left: 3px solid #e5a54b;
+  border-left: 3px solid var(--alert);
 }
 
 .discover__own-list {
@@ -311,13 +312,11 @@
   gap: 12px;
   padding: 12px 4px;
   border-bottom: 1px solid var(--surface-2);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
 }
 
 .discover-row--manual {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   padding-inline: 8px;
 }
 
@@ -371,8 +370,8 @@
 .discover-row__tag {
   padding: 1px 8px;
   border-radius: 999px;
-  border: 1px solid #e5a54b;
-  color: #e5a54b;
+  border: 1px solid var(--alert);
+  color: var(--alert);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -400,19 +399,19 @@
 }
 
 .discover-row__flag {
-  color: #e5a54b;
+  color: var(--alert);
 }
 
 .discover-row__verified {
   margin: 0;
   font-size: 0.85rem;
-  color: #7fcf8f;
+  color: var(--muted);
 }
 
 .discover-row__error {
   margin: 0;
   font-size: 0.88rem;
-  color: #f0a39c;
+  color: var(--alert);
 }
 
 .discover-row__follow {
@@ -504,4 +503,10 @@
   .discover-row__question {
     grid-column: 1 / -1;
   }
+}
+
+.discover .btn {
+  min-height: 2.75rem;
+  padding: .25rem 1rem;
+  font-size: var(--t-s);
 }

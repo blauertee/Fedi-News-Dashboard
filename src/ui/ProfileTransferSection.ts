@@ -40,10 +40,10 @@ export class ProfileTransferSection {
     this.element = el("section", "settings__transfer");
     this.element.id = "settings-transfer";
     const buttons = el("div", "settings__transfer-buttons");
-    const exportButton = el("button", "btn", s.exportButton);
+    const exportButton = el("button", "btn btn--soft", s.exportButton);
     exportButton.type = "button";
     exportButton.id = "settings-export";
-    this.importButton = el("button", "btn", s.importButton);
+    this.importButton = el("button", "btn btn--soft", s.importButton);
     this.importButton.type = "button";
     this.importButton.id = "settings-import";
     buttons.append(exportButton, this.importButton);
@@ -52,7 +52,7 @@ export class ProfileTransferSection {
     this.message.setAttribute("role", "status");
     this.message.hidden = true;
     this.element.append(
-      el("h3", "settings__label settings__transfer-heading", s.heading),
+      el("h4", "set__name", s.heading),
       el("p", "settings__hint", s.hint),
       buttons,
       this.message,
@@ -61,7 +61,7 @@ export class ProfileTransferSection {
     this.importButton.addEventListener("click", () => void this.load());
 
     this.confirm = document.createElement("dialog");
-    this.confirm.className = "settings-dialog transfer-confirm";
+    this.confirm.className = "confirm transfer-confirm";
     this.confirm.id = "transfer-confirm";
     root.appendChild(this.confirm);
     this.confirm.addEventListener("close", () => {
@@ -123,9 +123,9 @@ export class ProfileTransferSection {
     }
     form.append(el("p", "settings__hint transfer-confirm__warning", s.confirmWarning));
     const actions = el("div", "settings__actions");
-    const cancel = el("button", "btn", s.confirmCancel);
+    const cancel = el("button", "btn btn--soft", s.confirmCancel);
     cancel.value = "cancel";
-    const replace = el("button", "btn settings__logout", s.confirmReplace);
+    const replace = el("button", "btn btn--soft settings__logout", s.confirmReplace);
     replace.value = "replace";
     replace.id = "transfer-confirm-replace";
     actions.append(cancel, replace);
@@ -179,6 +179,8 @@ function partLabel(s: Strings["profileTransfer"], part: ProfilePart, blockedCoun
       return s.partInterests;
     case "blockedSites":
       return blockedCount === null ? s.partBlockedSitesPlain : plural(s.partBlockedSites, blockedCount);
+    case "saved":
+      return s.partSaved;
     case "settings":
       return s.partSettings;
     case "language":

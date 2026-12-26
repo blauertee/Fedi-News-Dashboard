@@ -1,37 +1,45 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import type { NewsItem, SectionId } from "../domain/models.js";
-import type { BlockKind, Daypart, Edition } from "../ui/editionLogic.js";
+import type { NewsItem } from "../domain/models.js";
+import type { Daypart, Edition } from "../ui/editionLogic.js";
+import { pageOf, storiesOf, titleOf, type EditionPage } from "../ui/editionPage.js";
+import { outletNames } from "../pipeline/outletName.js";
+import { EDITION_LOCK } from "./RefreshProtocol.js";
+import { LocalLockRunner, type LockRunner } from "../platform/sync/LockRunner.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("edition");
 
 const EDITION_KEY = "edition";
-/** Bump when the Edition shape changes (see AGENTS.md). */
-const EDITION_REVISION = 1;
+/** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 2: the page is stored with it. */
+const EDITION_REVISION = 2;
 const PAST_KEY = "pastEditions";
-/** Bump when the PastEdition shape changes. */
-const PAST_REVISION = 1;
+/** Bump when the shape of `EditionPage` changes. Rev 2: full story snapshots, without the current edition. */
+const PAST_REVISION = 2;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
+const PLACE_KEY = "frontPagePlace";
+const PLACE_REVISION = 1;
 
-/** What it takes to draw a story after the pool has dropped it. */
-export interface StorySnapshot {
-  url: string;
-  title: string;
-  outlet: string;
-  imageUrl: string | null;
-  section?: SectionId;
-  /** The story is (or carries) a video. */
-  video?: true;
+/** The current edition: what the composer decided, and the page drawn from it. */
+export interface CurrentEdition {
+  edition: Edition;
+  page: EditionPage;
+  /**
+   * The very first edition, made before the pool reached back over the whole time
+   * span: it is replaced as soon as that is done and nobody is looking.
+   */
+  provisional?: boolean;
 }
 
-/** An edition as it is remembered: its visible stories, block by block. */
-export interface PastEdition {
-  id: string;
-  composedAt: number;
-  daypart: Daypart;
-  blocks: { kind: BlockKind; section?: SectionId; stories: StorySnapshot[] }[];
+/** Where in an edition the user is: the view and how far down it. */
+export interface Place {
+  /** Edition id; a place in another edition means nothing. */
+  edition: string;
+  view: string;
+  y: number;
+  /** Views the user is through with, by their own word ("Next"). */
+  done: string[];
 }
 
 /** One line of the list of past editions. */
@@ -41,69 +49,86 @@ export interface PastEditionInfo {
   daypart: Daypart;
   /** Remembered stories. */
   count: number;
-  /** Its first story's title. */
+  /** Its lead's title. */
   title: string;
 }
 
 /**
- * The current edition, the ones before it, and when the user was last here —
- * CACHE tier, shared by every tab (a logout drops it all). The current edition
- * holds addresses only; its stories are drawn from the item pool. Past ones
- * carry a small snapshot of each story instead, taken while the pool still had
- * them, and are bounded by `ui.edition.history`.
+ * The current edition, the ones before it, and when and where the user was last
+ * here — CACHE tier, shared by every tab (a logout drops it all). An edition is
+ * stored with a copy of its stories (`ui/editionPage`), so opening the page
+ * needs this one record and nothing from the pool. Past editions sit in a record
+ * of their own that is only read when somebody asks for them. Changes take
+ * `EDITION_LOCK`: only one tab makes the next edition.
  */
 export class EditionStore {
-  private chain: Promise<void> = Promise.resolve();
   private lastSeenWrite = 0;
 
   constructor(
     private readonly storage: StorageFacade,
-    /** The name an outlet is shown under. */
-    private readonly outletName: (item: NewsItem) => string = (item) => item.outletDomain,
+    private readonly locks: LockRunner = new LocalLockRunner(),
   ) {}
 
   /** The current edition, or null when none was composed yet. */
-  async load(): Promise<Edition | null> {
-    return this.storage.get<Edition>("CACHE", EDITION_KEY, EDITION_REVISION);
+  async load(): Promise<CurrentEdition | null> {
+    return this.storage.get<CurrentEdition>("CACHE", EDITION_KEY, EDITION_REVISION);
   }
 
   /**
    * Make `edition` the current one; the one before joins the past editions.
-   * `pool` is what it was composed from — the snapshots are taken from it now.
+   * `pool` is what it was composed from — the page is copied from it now.
    */
-  async save(edition: Edition, pool: readonly NewsItem[]): Promise<void> {
-    await this.serialize(async () => {
-      const records = (await this.records()).filter((e) => e.id !== edition.id);
-      const kept = [this.snapshot(edition, pool), ...records].slice(0, getConfig().ui.edition.history.max + 1);
-      await this.storage.set("CACHE", PAST_KEY, kept, PAST_REVISION);
-      await this.storage.set("CACHE", EDITION_KEY, edition, EDITION_REVISION);
-      log.debug("edition saved", { id: edition.id, past: kept.length - 1 });
+  save(edition: Edition, pool: readonly NewsItem[]): Promise<CurrentEdition> {
+    return this.exclusively(() => this.put(edition, pool, false));
+  }
+
+  /**
+   * Let `make` compose what follows the edition `after` (its id; null: none) and
+   * store it. If another tab was quicker, its edition is returned instead and
+   * nothing is made. Null when `make` has none.
+   */
+  next(
+    after: string | null,
+    make: () => Promise<{ edition: Edition; pool: readonly NewsItem[]; provisional: boolean } | null>,
+  ): Promise<CurrentEdition | null> {
+    return this.exclusively(async () => {
+      const stored = await this.load();
+      if (stored && stored.edition.id !== after) return stored;
+      const made = await make();
+      return made && this.put(made.edition, made.pool, made.provisional);
     });
+  }
+
+  private async put(edition: Edition, pool: readonly NewsItem[], provisional: boolean): Promise<CurrentEdition> {
+    const current: CurrentEdition = {
+      edition,
+      page: pageOf(edition, pool, outletNames(pool)),
+      ...(provisional ? { provisional } : {}),
+    };
+    const before = await this.load();
+    if (before && !before.provisional && before.edition.id !== edition.id) {
+      const kept = [before.page, ...(await this.past()).filter((e) => e.id !== edition.id && e.id !== before.page.id)];
+      await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
+    }
+    await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
+    log.debug("edition saved", { id: edition.id, provisional });
+    return current;
   }
 
   /** The editions before the current one, newest first. */
   async listPastEditions(): Promise<PastEditionInfo[]> {
-    const current = (await this.load())?.id;
-    return (await this.records())
-      .filter((e) => e.id !== current)
-      .map((e) => {
-        const stories = e.blocks.flatMap((b) => b.stories);
-        return {
-          id: e.id,
-          composedAt: e.composedAt,
-          daypart: e.daypart,
-          count: stories.length,
-          title: stories[0]?.title ?? "",
-        };
-      });
+    return (await this.past()).map((e) => ({
+      id: e.id,
+      composedAt: e.composedAt,
+      daypart: e.daypart,
+      count: storiesOf(e).length,
+      title: titleOf(e),
+    }));
   }
 
-  /**
-   * A remembered edition with its story snapshots, or null. Also answers for the
-   * current edition: a stand-in for stories the pool dropped while it was shown.
-   */
-  async loadPastEdition(id: string): Promise<PastEdition | null> {
-    return (await this.records()).find((e) => e.id === id) ?? null;
+  /** A past edition's page, or null when it is no longer kept. */
+  async loadPastEdition(id: string): Promise<EditionPage | null> {
+    return (await this.past()).find((e) => e.id === id) ?? null;
   }
 
   /** Last user input in any tab (epoch ms), or null if unknown. */
@@ -123,56 +148,32 @@ export class EditionStore {
     await this.storage.set("CACHE", LAST_SEEN_KEY, now, LAST_SEEN_REVISION);
   }
 
+  /** Where the user left edition `id`, for the next tab that opens it. */
+  async loadPlace(id: string): Promise<Place | null> {
+    const place = await this.storage.get<Place>("CACHE", PLACE_KEY, PLACE_REVISION);
+    return place?.edition === id ? place : null;
+  }
+
+  async savePlace(place: Place): Promise<void> {
+    await this.storage.set("CACHE", PLACE_KEY, place, PLACE_REVISION);
+  }
+
   /** Forget the current and past editions (the pool is being rebuilt from another feed). */
   async clear(): Promise<void> {
-    await this.serialize(async () => {
+    await this.exclusively(async () => {
       await this.storage.delete("CACHE", EDITION_KEY);
       await this.storage.delete("CACHE", PAST_KEY);
+      await this.storage.delete("CACHE", PLACE_KEY);
     });
   }
 
-  /** Newest first, the current edition's own record included. */
-  private async records(): Promise<PastEdition[]> {
-    return (await this.storage.get<PastEdition[]>("CACHE", PAST_KEY, PAST_REVISION)) ?? [];
+  private async past(): Promise<EditionPage[]> {
+    return (await this.storage.get<EditionPage[]>("CACHE", PAST_KEY, PAST_REVISION)) ?? [];
   }
 
-  private snapshot(edition: Edition, pool: readonly NewsItem[]): PastEdition {
-    const { maxStories, titleMaxChars, urlMaxChars } = getConfig().ui.edition.history;
-    const items = new Map(pool.map((i) => [i.canonicalUrl, i]));
-    let room = maxStories;
-    const blocks = edition.blocks.map((block) => {
-      const stories = block.stories
-        .flatMap((s) => items.get(s.leadUrl) ?? [])
-        .filter((i) => i.canonicalUrl.length <= urlMaxChars)
-        .slice(0, room)
-        .map((i): StorySnapshot => {
-          const section = i.section ?? block.section;
-          return {
-            url: i.canonicalUrl,
-            title: i.title.slice(0, titleMaxChars),
-            outlet: this.outletName(i),
-            imageUrl: i.imageUrl && i.imageUrl.length <= urlMaxChars ? i.imageUrl : null,
-            ...(section ? { section } : {}),
-            ...(i.kind === "video" || i.video ? { video: true as const } : {}),
-          };
-        });
-      room -= stories.length;
-      return { kind: block.kind, ...(block.section ? { section: block.section } : {}), stories };
-    });
-    return {
-      id: edition.id,
-      composedAt: edition.composedAt,
-      daypart: edition.daypart,
-      blocks: blocks.filter((b) => b.stories.length > 0),
-    };
-  }
-
-  private serialize<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.chain.then(fn, fn);
-    this.chain = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
+  private async exclusively<T>(fn: () => Promise<T>): Promise<T> {
+    const result = await this.locks.run(EDITION_LOCK, fn);
+    if (!result.acquired) throw new Error("edition lock not granted"); // it waits, so it always is
+    return result.value;
   }
 }

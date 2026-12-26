@@ -8,7 +8,7 @@ import { NetworkError } from "../net/NetErrors.js";
  * Past `ms` the returned promise rejects with a `timeout` `NetworkError` and
  * `signal` is aborted. JavaScript can't kill the abandoned work, so `fn` must
  * check `signal.aborted` (or call `throwIfAborted`) before any write that only
- * the lock holder may make — the wall cache, the delta cursor, the shared
+ * the lock holder may make — the saved pool, the delta cursor, the shared
  * timestamp — since by then another context may hold the lock.
  */
 export async function withDeadline<T>(

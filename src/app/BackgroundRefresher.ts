@@ -5,7 +5,7 @@ import { DismissedStore } from "./DismissedStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
-import { HeadlessWall } from "./HeadlessWall.js";
+import { NewsPool } from "./NewsPool.js";
 import { runRefreshCycle } from "./RefreshCycle.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import {
@@ -62,7 +62,7 @@ export interface TickResult {
  * The extension background's refresh: on each wake-up (alarm, browser start,
  * back at the machine) decide from persisted state whether a refresh is due
  * (`BackgroundPolicy`), and if so run **the same cycle a tab runs**
- * (`runRefreshCycle`) on a `HeadlessWall` built from the wall cache — under
+ * (`runRefreshCycle`) on a `NewsPool` built from the wall cache — under
  * `REFRESH_LOCK` taken with `ifAvailable` (a tab refreshing, loading older or
  * rebuilding wins; the background just looks again later) and the same
  * `refresh.scheduler.taskTimeoutMs` deadline. On success the wall, cursor and
@@ -157,11 +157,11 @@ export class BackgroundRefresher {
       return now?.instance === instance && now.token === session.token;
     };
     const loggedOut = new AbortController();
-    let wall: HeadlessWall | null = null;
+    let wall: NewsPool | null = null;
     const unsubscribe = channel.subscribe((msg) => {
       if (msg.type === "stopBackground") loggedOut.abort();
       if (msg.type === "loggedOut") loggedOut.abort();
-      else if (msg.type === "dismissed") wall?.dismiss(msg.url);
+      else if (msg.type === "dismissed" && msg.dismissed) wall?.dismiss(msg.url);
     });
     try {
       const result = await platform.locks.run(
@@ -175,7 +175,7 @@ export class BackgroundRefresher {
             const blocked = await new BlockedOutletStore(platform.storage).getBlocked();
             const dismissed = await new DismissedStore(platform.storage).load();
             const cached = await this.wallCache.load();
-            const target = (wall = new HeadlessWall(cached, (d) => blocked.has(d), dismissed));
+            const target = (wall = new NewsPool(cached, (d) => blocked.has(d), dismissed));
             const topicStore = new TopicStore(platform.storage);
             const cycle = await runRefreshCycle(
               {

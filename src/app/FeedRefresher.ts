@@ -32,20 +32,20 @@ const log = createLogger("refresh");
  * Builds and runs the pipeline. Deliberately **DOM-free**: it produces and ranks
  * `NewsItem`s and nothing more, so the same unit can drive both the dev-page
  * refresh loop and the Firefox extension's background refresh (an `alarms` tick
- * running `runRefreshCycle` on a `HeadlessWall`, writing the wall cache for the
+ * running `runRefreshCycle` on a `NewsPool`, saving the pool for the
  * next new tab to paint). The view layer (Dashboard) consumes what this returns.
  *
  * Around each run it keeps two small pieces of CACHE state:
  *
  *  - the **delta cursor** — the newest timeline id of the last *complete* fetch
  *    of the current feed source; a delta run asks only for statuses newer than
- *    it (`since_id`). No cursor (first run, source changed, cold wall) means a
+ *    it (`since_id`). No cursor (first run, source changed, cold pool) means a
  *    full time-window fetch; a partial fetch never advances it, and a new one
- *    is only persisted by `commitCursor()`, after the wall is saved.
+ *    is only persisted by `commitCursor()`, after the pool is saved.
  *  - **pending cards** — link posts that arrived before their preview card. A
  *    budgeted run re-fetches the due ones first and feeds those that now have a
  *    card — or won't get one — into the pipeline (`RunOptions.recheck`).
- *  - the **older cursor** — how far back the wall reaches: the oldest raw
+ *  - the **older cursor** — how far back the pool reaches: the oldest raw
  *    timeline id covered so far, when it was posted, and whether the timeline
  *    has nothing older. A delta that stopped above its `since_id` (a night's
  *    worth of posts) adds the skipped stretch as the cursor's `gap`, which is
@@ -53,7 +53,7 @@ const log = createLogger("refresh");
  *
  * **Recent first, then the pool.** A cold load and a delta fetch only the last
  * `pipeline.timelineSource.recentWindowMs`, so there is something to read at
- * once. `backfill` then pages backwards from the older cursor until the wall
+ * once. `backfill` then pages backwards from the older cursor until the pool
  * covers the whole time span (`feed.MIN_TIME_WINDOW_MS`); `fillPool`
  * (`RefreshCycle.ts`) drives it in small, separately saved steps. "Load older"
  * (`loadOlder`) continues from the same cursor beyond that span.
@@ -104,7 +104,7 @@ export class FeedRefresher {
    * Run the pipeline and stream its events, keeping the delta cursor and the
    * pending-card list up to date around it. `delta: false` ignores the delta
    * cursor (the cold load); a `budget` enables pending-card re-checks, charged
-   * to it (capped by `refresh.pendingCards.maxPerTick`). `wall` lets posts with
+   * to it (capped by `refresh.pendingCards.maxPerTick`). `wall` (the pool) lets posts with
    * shortened links be recognised (`RunOptions.knownStatuses`).
    */
   async *stream(
@@ -137,7 +137,7 @@ export class FeedRefresher {
     await this.pending.update({ added, retried: recheck.retried, resolved: recheck.resolved });
     // Advance the cursor only past a complete fetch: after a partial one the
     // missing pages would otherwise never be fetched. It is staged, not saved:
-    // the caller commits it once the resulting wall is persisted, so a crash in
+    // the caller commits it once the resulting pool is persisted, so a crash in
     // between re-fetches the delta instead of losing its items.
     const older = await this.olderCursorAfter(source, sourceKey, sinceId);
     if (run === this.runs) {
@@ -177,7 +177,7 @@ export class FeedRefresher {
     if (!source.oldestId) return null;
     const oldestAt = source.oldestAt ?? 0;
     if (!sinceId) {
-      // Normally the start of coverage. But a wall without news (nobody followed
+      // Normally the start of coverage. But a pool without news (nobody followed
       // posts any) has no delta cursor to go by either, and what was already
       // searched further back needn't be searched again on every refresh.
       const before = await this.cursors.loadOlderCursor(sourceKey);
@@ -202,8 +202,8 @@ export class FeedRefresher {
 
   /**
    * Run a delta refresh. Returns the **new** ranked items (URLs not yet on the
-   * wall) plus the statuses fetched for **known** URLs, grouped by URL — handed
-   * to the `StatsUpdater` so it can refresh existing tiles from this same fetch
+   * pool) plus the statuses fetched for **known** URLs, grouped by URL — handed
+   * to the `StatsUpdater` so it can refresh existing stories from this same fetch
    * without a second timeline request. New URLs are folded into the baseline
    * once; known URLs are never re-folded.
    */
@@ -212,6 +212,7 @@ export class FeedRefresher {
     budget?: RequestBudget,
     onProgress?: (done: number, total: number) => void,
     wall: NewsItem[] = [],
+    onItem?: (item: NewsItem) => void,
   ): Promise<{ newItems: NewsItem[]; knownStatuses: Map<string, MastodonStatus[]> }> {
     const newItems: NewsItem[] = [];
     const knownStatuses = new Map<string, MastodonStatus[]>();
@@ -223,7 +224,10 @@ export class FeedRefresher {
         onProgress?.(done, total);
       } else if (event.type === "settled") {
         onProgress?.(++done, total);
-        if (event.item) newItems.push(event.item);
+        if (event.item) {
+          newItems.push(event.item);
+          onItem?.(event.item);
+        }
       } else if (event.type === "known") {
         (knownStatuses.get(event.url) ?? knownStatuses.set(event.url, []).get(event.url)!).push(
           event.status,
@@ -240,7 +244,7 @@ export class FeedRefresher {
 
   /**
    * Persist the delta cursor earned by the last `stream`/`refresh` — call after
-   * the wall built from it has been saved. No-op if that run earned none.
+   * the pool built from it has been saved. No-op if that run earned none.
    */
   async commitCursor(): Promise<void> {
     const cursor = this.staged;
@@ -265,15 +269,15 @@ export class FeedRefresher {
   }
 
   /**
-   * "Load older": page backwards (`max_id`) below the oldest status the wall has
+   * "Load older": page backwards (`max_id`) below the oldest status the pool has
    * covered — at most `pipeline.timelineSource.olderPagesPerClick` pages — and
    * run what comes back through the same pipeline. Returns the items new to the
-   * wall (marked `backfilledAt`) and whether the timeline has nothing older.
-   * The cursor is staged; `commitOlderCursor()` persists it once the wall is saved.
+   * pool (marked `backfilledAt`) and whether the timeline has nothing older.
+   * The cursor is staged; `commitOlderCursor()` persists it once the pool is saved.
    *
-   * Without a stored cursor (e.g. the wall predates it) paging starts below the
-   * oldest sharer status id on the wall. A gap a refresh left is filled first,
-   * down to where the wall was covered before. An exhausted cursor makes no request.
+   * Without a stored cursor (e.g. the pool predates it) paging starts below the
+   * oldest sharer status id in the pool. A gap a refresh left is filled first,
+   * down to where the pool was covered before. An exhausted cursor makes no request.
    */
   async loadOlder(wall: NewsItem[]): Promise<{ newItems: NewsItem[]; exhausted: boolean }> {
     const { newItems, exhausted } = await this.pageBackwards(wall, new Set(wall.map((i) => i.canonicalUrl)), {
@@ -284,7 +288,7 @@ export class FeedRefresher {
   }
 
   /**
-   * Whether the wall doesn't reach back over the whole time span yet — after a
+   * Whether the pool doesn't reach back over the whole time span yet — after a
    * cold load, or when more was posted since the last refresh than a refresh
    * fetches at once. An unknown end (a cursor from elsewhere) counts as covered.
    * Asked between a fetch and `commitCursor`, it answers for that fetch.
@@ -299,8 +303,8 @@ export class FeedRefresher {
 
   /**
    * One step of filling the pool: up to `maxPages` timeline pages backwards from
-   * where the wall's coverage ends, not beyond the time span. Unlike "Load
-   * older" results these are ordinary items — they belong to the span the wall
+   * where the pool's coverage ends, not beyond the time span. Unlike "Load
+   * older" results these are ordinary items — they belong to the span the pool
    * is meant to show. The cursor is staged (`commitOlderCursor`).
    */
   async backfill(
@@ -438,12 +442,12 @@ export class FeedRefresher {
   }
 }
 
-/** Which wall item each counted post belongs to: status id -> canonical URL. */
+/** Which pool item each counted post belongs to: status id -> canonical URL. */
 function statusIndex(items: NewsItem[]): Map<string, string> {
   return new Map(items.flatMap((i) => Object.keys(i.sharers).map((id) => [id, i.canonicalUrl] as const)));
 }
 
-/** The smallest (oldest) sharer status id on the wall — Mastodon ids are numeric strings. */
+/** The smallest (oldest) sharer status id in the pool — Mastodon ids are numeric strings. */
 function oldestSharerId(items: NewsItem[]): string | null {
   let oldest: string | null = null;
   for (const item of items) {

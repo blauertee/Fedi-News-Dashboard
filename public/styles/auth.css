@@ -1,18 +1,13 @@
 /* Login (FediLogin) and the interim logged-in panel. */
-.login,
-.session {
+.login {
   grid-column: 1 / -1;
   max-width: 480px;
-  margin: 48px auto;
-  padding: 28px 32px;
-  background: var(--surface);
-  border-radius: var(--radius);
-  text-align: center;
+  margin: var(--s8) auto;
 }
 
-.login__title,
-.session__title {
-  font-size: 1.25rem;
+.login__title {
+  font-size: var(--t-end);
+  line-height: 1.25;
   margin-bottom: 12px;
 }
 
@@ -23,11 +18,13 @@
 
 .login__form {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--s3);
 }
 
 .login__input {
-  flex: 1;
+  flex: 1 1 14rem;
+  min-height: 2.875rem;
   /* No intrinsic width: an input's default size (~20 characters) plus a longer
      button label ("Anmelden") would otherwise push the card past a phone's
      width. It still grows to fill the row. */
@@ -35,9 +32,9 @@
   min-width: 0;
   background: var(--surface-2);
   color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-ctl);
+  padding: .375rem .875rem;
   font: inherit;
 }
 
@@ -59,18 +56,17 @@
 }
 
 .login__status[data-status="error"] {
-  color: #e5534b;
+  color: var(--alert);
 }
 
 /* The small language switch under the form (first run, before signing in). */
 .login__language {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 18px;
-  font-size: 0.9rem;
+  font-size: var(--t-s);
   color: var(--text-dim);
 }
 
@@ -79,7 +75,8 @@
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
+  min-height: 2.75rem;
   padding: 6px 10px;
   font: inherit;
 }
@@ -89,23 +86,9 @@
   border-color: var(--accent);
 }
 
-.session__who {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin: 4px 0;
-}
 
-.session__instance,
-.session__note {
-  color: var(--text-dim);
-  margin: 4px 0;
-}
-
-.session__note {
-  margin-top: 16px;
-  font-size: 0.85rem;
-}
-
-.session__logout {
-  margin-top: 18px;
-}
+/* Extension only: "allow access to websites again", above the stories (ui/HostAccessBanner.ts). */
+.host-access { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.25rem; margin-top: var(--s3); padding: var(--s3) var(--s5); border-radius: var(--r-pic); background: var(--fill); }
+.host-access__text { flex: 1 1 20rem; min-width: 0; }
+.host-access__title { font-weight: 600; }
+.host-access__body, .host-access__note { color: var(--muted); font-size: var(--t-s); }

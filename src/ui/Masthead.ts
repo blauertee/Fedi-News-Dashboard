@@ -1,0 +1,307 @@
+import type { PastEditionInfo } from "../app/EditionStore.js";
+import type { WeatherGlance } from "../startpage/weather/weather.js";
+import type { Daypart } from "./editionLogic.js";
+import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId } from "./frontPageModel.js";
+import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
+import { arrowTarget, button, el } from "./dom.js";
+import { icon, type IconName } from "./icons.js";
+
+/** Whether there is anything new — the one thing on the page that may change by itself. */
+export type UpdateState =
+  | { kind: "current" }
+  /** Nobody knows: the last look failed, or is too long ago. */
+  | { kind: "idle" }
+  /** Looking for news because the user asked. */
+  | { kind: "checking" }
+  /** The user asked, and there is nothing. */
+  | { kind: "none" }
+  /** `lead`: the headline a new edition would lead with, if another than now. */
+  | { kind: "new"; count: number; lead: string | null }
+  /** No statement: a past edition is shown, or a message says what is wrong. */
+  | { kind: "silent" };
+
+export interface MastheadActions {
+  onView(id: ViewId): void;
+  onCheck(): void;
+  onShowNew(): void;
+  loadPastEditions(): Promise<PastEditionInfo[]>;
+  /** `null`: the current edition. */
+  onEdition(id: string | null): void;
+  onOpenSources(): void;
+  onOpenInterests(): void;
+  onOpenSaved(): void;
+  onOpenSettings(): void;
+}
+
+interface ShownEdition {
+  id: string;
+  composedAt: number;
+  daypart: Daypart;
+  title: string;
+}
+
+/**
+ * The top of the page: date, edition (a button with the list of earlier ones),
+ * weather and the way to lists and settings scroll away; the bar with the tabs
+ * and the update control stays.
+ */
+export class Masthead {
+  readonly top = el("header", "top wrap");
+  readonly bar = el("div", "bar");
+  private readonly when: HTMLButtonElement;
+  private readonly date = el("span", "when__date");
+  private readonly line = el("span", "");
+  private readonly weather = el("p", "beside__weather");
+  private readonly state = el("p", "beside__state");
+  private readonly editions = el("div", "pop editions");
+  private readonly tabs = el("div", "tabs");
+  private readonly update = el("div", "update");
+  private readonly topCheck: HTMLButtonElement;
+  private readonly helperOnly: HTMLElement[];
+  private tabOf = new Map<ViewId, HTMLButtonElement>();
+  /** The edition on screen, and the current one if that is another. */
+  private shown: ShownEdition | null = null;
+  private current: ShownEdition | null = null;
+
+  constructor(private readonly actions: MastheadActions) {
+    const s = getStrings();
+    this.when = button("when", "", () => void this.toggleEditions());
+    this.when.setAttribute("aria-haspopup", "true");
+    this.when.setAttribute("aria-expanded", "false");
+    const edition = el("span", "when__edition");
+    edition.append(this.line, icon("down"));
+    this.when.append(this.date, edition);
+
+    const beside = el("div", "beside");
+    this.weather.hidden = true;
+    this.state.setAttribute("role", "status");
+    beside.append(this.weather, this.state);
+
+    const nav = el("nav", "top__do");
+    nav.setAttribute("aria-label", s.top.actionsLabel);
+    const act = (id: string, label: string, name: IconName, open: () => void): HTMLButtonElement => {
+      const b = button("act", "", open);
+      b.id = id;
+      b.append(icon(name), el("span", "", label));
+      return b;
+    };
+    this.topCheck = button("act top__check", s.update.check, () => this.actions.onCheck());
+    this.helperOnly = [
+      act("discover-btn", s.top.sources, "sources", () => actions.onOpenSources()),
+      act("interests-btn", s.top.interests, "interests", () => actions.onOpenInterests()),
+    ];
+    nav.append(
+      this.topCheck,
+      ...this.helperOnly,
+      act("saved-btn", s.top.saved, "save", () => actions.onOpenSaved()),
+      act("settings-btn", s.top.settings, "sliders", () => actions.onOpenSettings()),
+    );
+    this.editions.hidden = true;
+    this.top.append(this.when, beside, nav, this.editions);
+
+    this.tabs.setAttribute("role", "tablist");
+    this.tabs.setAttribute("aria-label", s.view.tabsLabel);
+    this.tabs.addEventListener("keydown", (e) => {
+      const all = [...this.tabOf.values()];
+      const to = arrowTarget(e.key, all, document.activeElement as HTMLButtonElement);
+      if (!to) return;
+      e.preventDefault();
+      to.click();
+      to.focus();
+    });
+    const inner = el("div", "wrap bar__in");
+    inner.append(this.tabs, this.update);
+    this.bar.append(inner);
+    this.bar.hidden = true;
+    this.setUpdate({ kind: "silent" });
+    this.setEdition(null, null);
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!this.editions.hidden && !this.top.contains(e.target as Node)) this.closeEditions(false);
+    });
+    this.top.addEventListener("keydown", (e) => {
+      if (this.editions.hidden) return;
+      if (e.key === "Escape") return this.closeEditions(true);
+      const items = [...this.editions.querySelectorAll<HTMLButtonElement>("button")];
+      const to = arrowTarget(e.key, items, document.activeElement as HTMLButtonElement);
+      if (!to) return;
+      e.preventDefault();
+      to.focus();
+    });
+  }
+
+  /** Watch when the bar starts to stick: only then does it get its line. Call once it is in the page. */
+  watchBar(): void {
+    const mark = el("div", "");
+    this.bar.before(mark);
+    if (typeof IntersectionObserver !== "function") return;
+    window.addEventListener("resize", () => this.fitTabs());
+    new IntersectionObserver(([entry]) => {
+      this.bar.classList.toggle("is-stuck", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }).observe(mark);
+  }
+
+  setSimple(simple: boolean): void {
+    for (const b of this.helperOnly) b.hidden = simple;
+  }
+
+  /** Name the edition on screen; `current` when that is a past one. */
+  setEdition(shown: ShownEdition | null, current: ShownEdition | null, now = Date.now()): void {
+    this.shown = shown;
+    this.current = current;
+    const s = getStrings().top;
+    const date = formatDay(now);
+    this.date.textContent = date;
+    this.line.textContent = shown ? editionLine(shown, now) : "";
+    this.when.disabled = shown === null;
+    if (shown) {
+      this.when.setAttribute("aria-label", format(s.editionButton, { date, edition: editionName(shown, now), time: formatTime(shown.composedAt) }));
+    } else this.when.setAttribute("aria-label", date);
+    this.closeEditions(false);
+  }
+
+  /** The name of an edition being prepared, in place of the line. */
+  setPending(name: string): void {
+    this.line.textContent = name;
+  }
+
+  setWeather(glance: WeatherGlance | null): void {
+    const s = getStrings().top;
+    this.weather.replaceChildren();
+    this.weather.hidden = glance === null;
+    if (!glance) return;
+    const temperature = formatDegrees(glance.now?.temperature ?? glance.today.max);
+    this.weather.append(format(s.weatherNow, { place: glance.placeName, temperature }));
+    if (glance.tomorrow) {
+      const next = format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) });
+      this.weather.append(el("span", "beside__tomorrow", `\u00a0· ${next}`));
+    }
+  }
+
+  // ---- tabs ---------------------------------------------------------------------
+
+  setViews(views: readonly FrontView[]): void {
+    const s = getStrings().view;
+    this.tabOf = new Map(
+      views.map(({ id }) => {
+        const tab = button("tab", s.tabs[id], () => this.actions.onView(id));
+        tab.id = `tab-${id}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", `view-${id}`);
+        tab.setAttribute("aria-label", s.names[id]);
+        tab.dataset["label"] = s.tabs[id];
+        return [id, tab];
+      }),
+    );
+    this.tabs.replaceChildren(...this.tabOf.values());
+    this.bar.hidden = views.length === 0;
+    this.tabs.hidden = views.length < 2; // one view needs no choice
+  }
+
+  select(id: ViewId): void {
+    for (const [view, tab] of this.tabOf) {
+      const on = view === id;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      const row = this.tabs;
+      this.fitTabs();
+      if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.clientWidth / 2 + tab.offsetWidth / 2;
+    }
+  }
+
+  /** More tabs than room: their row runs out at the edge, and the current one is in view. */
+  private fitTabs(): void {
+    const row = this.tabs;
+    row.classList.toggle("is-cut", row.scrollWidth > row.clientWidth + 1);
+  }
+
+  setFinished(finished: ReadonlySet<ViewId>): void {
+    const s = getStrings().view;
+    for (const [id, tab] of this.tabOf) {
+      const done = finished.has(id);
+      tab.classList.toggle("is-finished", done);
+      tab.setAttribute("aria-label", done ? format(s.finishedName, { name: s.names[id] }) : s.names[id]);
+    }
+  }
+
+  // ---- anything new? ---------------------------------------------------------------
+
+  setUpdate(state: UpdateState): void {
+    const s = getStrings().update;
+    const hadFocus = this.update.contains(document.activeElement);
+    this.bar.classList.toggle("bar--new", state.kind === "new");
+    this.top.classList.toggle("top--new", state.kind === "new");
+    this.update.className = `update${state.kind === "new" ? "" : " update--quiet"}`;
+    this.update.dataset["state"] = state.kind;
+    this.topCheck.hidden = state.kind === "silent" || state.kind === "new";
+    this.topCheck.disabled = state.kind === "checking";
+    this.topCheck.textContent = state.kind === "checking" ? s.checking : s.check;
+    this.fitTabs();
+    this.state.classList.toggle("beside__state--new", state.kind === "new");
+    const nothing = format(s.noneNew, { time: formatTime(this.shown?.composedAt ?? Date.now()) });
+    const said =
+      state.kind === "new" ? (state.lead ? format(s.newLead, { title: state.lead }) : "")
+      : state.kind === "none" ? nothing
+      : state.kind === "current" ? s.upToDate
+      : "";
+    if (this.state.textContent !== said) this.state.textContent = said;
+
+    if (state.kind === "silent") return this.update.replaceChildren();
+    if (state.kind === "new") {
+      const show = button("btn", "", () => this.actions.onShowNew());
+      show.setAttribute("aria-label", plural(s.showNew, state.count));
+      show.append(el("span", "update__long", plural(s.showNew, state.count)), el("span", "update__short", plural(s.showNewShort, state.count)));
+      this.update.replaceChildren(show);
+      if (hadFocus) show.focus({ preventScroll: true });
+      return;
+    }
+    if (state.kind === "none") {
+      const p = el("p", "update__none", nothing);
+      this.update.replaceChildren(p);
+      return;
+    }
+    const checking = state.kind === "checking";
+    const check = button("btn btn--text", checking ? s.checking : s.check, () => this.actions.onCheck());
+    if (checking) check.setAttribute("aria-disabled", "true");
+    this.update.replaceChildren(check);
+    if (hadFocus) check.focus({ preventScroll: true });
+  }
+
+  // ---- list of editions --------------------------------------------------------------
+
+  private async toggleEditions(): Promise<void> {
+    if (!this.editions.hidden) return this.closeEditions(false);
+    const s = getStrings().edition;
+    const now = Date.now();
+    const past = await this.actions.loadPastEditions();
+    const current = this.current ?? this.shown;
+    if (!current) return;
+    const line = (e: ShownEdition, id: string | null): HTMLElement => {
+      const li = el("li", "");
+      const isShown = e.id === this.shown?.id;
+      const b = button("", "", () => {
+        this.closeEditions(true);
+        if (!isShown) this.actions.onEdition(id);
+      });
+      b.dataset["edition"] = e.id;
+      if (isShown) b.setAttribute("aria-current", "true");
+      const time = format(s.stand, { time: formatTime(e.composedAt) });
+      b.append(el("b", "", editionDayLabel(e, now)), " ", el("span", "", `· ${time}${isShown ? ` · ${s.shown}` : ""}`), el("em", "", e.title));
+      li.append(b);
+      return li;
+    };
+    const list = el("ul", "");
+    list.append(line(current, null), ...past.map((e) => line(e, e.id)));
+    this.editions.replaceChildren(el("h2", "", s.listTitle), list);
+    this.editions.hidden = false;
+    this.when.setAttribute("aria-expanded", "true");
+    this.editions.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  private closeEditions(refocus: boolean): void {
+    if (this.editions.hidden) return;
+    this.editions.hidden = true;
+    this.when.setAttribute("aria-expanded", "false");
+    if (refocus) this.when.focus({ preventScroll: true });
+  }
+}

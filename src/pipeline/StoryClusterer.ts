@@ -66,6 +66,8 @@ export interface StoryMatcher {
   cluster: (items: readonly NewsItem[]) => Story[];
   /** Whether two items of the pool are alike enough to be one story, or ended up in one. */
   sameStory: (a: NewsItem, b: NewsItem) => boolean;
+  /** Whether the two by themselves are alike enough, whatever groups they ended up in. */
+  alike: (a: NewsItem, b: NewsItem) => boolean;
   why: (a: NewsItem, b: NewsItem) => Comparison;
 }
 
@@ -184,6 +186,11 @@ export function storyMatcher(
       return [...known, ...[...wanted].sort(byText).map((leadUrl) => ({ leadUrl, memberUrls: [] }))];
     },
     sameStory: same,
+    alike: (a, b) => {
+      const i = byUrl.get(a.canonicalUrl);
+      const j = byUrl.get(b.canonicalUrl);
+      return i !== undefined && j !== undefined && alike.has(pairKey(i, j));
+    },
     why: (a, b) => {
       const i = byUrl.get(a.canonicalUrl);
       const j = byUrl.get(b.canonicalUrl);
