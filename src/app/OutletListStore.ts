@@ -1,8 +1,9 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { PRIMARY_SOURCES, REGIONAL_OUTLETS, SATIRE_SOURCES } from "../platform/storage/keys.js";
+import { NOT_SATIRE, PRIMARY_SOURCES, REGIONAL_OUTLETS, SATIRE_SOURCES } from "../platform/storage/keys.js";
 import { cachedOutlets } from "../discovery/WikidataClient.js";
 import { normalizeOutletId } from "../pipeline/outletIdentity.js";
 import { fitsAddress } from "../pipeline/outletName.js";
+import { shippedSatire } from "../sources/satireData.js";
 import { domainOf } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -86,18 +87,29 @@ export const primarySources = (storage: StorageFacade): OutletListStore => new O
 export const regionalOutlets = (storage: StorageFacade): OutletListStore => new OutletListStore(storage, REGIONAL_OUTLETS);
 
 /**
- * Outlets known to publish satire. The app names none: they are those marked in the settings, those
- * Discover recognised when they were followed, and whatever the catalogue it stored calls satire
- * (Wikidata's classes), however the user came to follow it. The first two are in PROFILE, as they
- * can't be derived again without asking somebody, and a satire headline taken for news is the worst
- * mistake the front page can make. (A page that says so itself: `StoryFlagger`.)
+ * Outlets known to publish satire: by the data the app is shipped with (`sources/satireData`, from
+ * Wikidata), by the catalogue Discover has stored (the same, more recent), or because they were marked in the
+ * settings or recognised when they were followed. A satire headline taken for news is the worst mistake
+ * the front page can make. Whatever says so, somebody who says "no satire" is right. (A page that
+ * says it itself: `StoryFlagger`.)
  */
 export class SatireSources {
   /** What was marked, and what Discover added. */
   readonly marked: OutletListStore;
+  /** What was said to be none. */
+  readonly exempt: OutletListStore;
 
   constructor(private readonly storage: StorageFacade) {
     this.marked = new OutletListStore(storage, SATIRE_SOURCES);
+    this.exempt = new OutletListStore(storage, NOT_SATIRE);
+  }
+
+  /** The user's word on some outlets. */
+  async say(satire: readonly string[], none: readonly string[]): Promise<void> {
+    await this.exempt.remove(...satire);
+    await this.marked.add(...satire);
+    await this.marked.remove(...none);
+    await this.exempt.add(...none);
   }
 
   /** Remember outlets as satire (Discover's label). Returns the ids that were refused. */
@@ -106,7 +118,7 @@ export class SatireSources {
   }
 
   /** What the stored catalogue says: the account, and its website if that bears its name — a satire show's is its broadcaster's. */
-  async catalogued(): Promise<Set<string>> {
+  private async catalogued(): Promise<Set<string>> {
     const satire = (await cachedOutlets(this.storage)).filter((o) => o.satire);
     return new Set(satire.flatMap((o) => {
       const site = o.website ? domainOf(o.website) : "";
@@ -114,20 +126,25 @@ export class SatireSources {
     }));
   }
 
-  /** Every known satire outlet, for `matchesOutlet`. */
+  /** Every known satire outlet, for `matchesOutlet` — but for what is exempt, which has to be asked first. */
   async ids(): Promise<Set<string>> {
-    return new Set([...(await this.catalogued()), ...(await this.marked.list())]);
+    const [data, catalogue, marked, exempt] = await Promise.all([shippedSatire(), this.catalogued(), this.marked.list(), this.exempt.ids()]);
+    return new Set([...data, ...catalogue, ...marked].filter((id) => !exempt.has(id)));
   }
 }
 
 /** The outlet lists a pipeline run needs, read once per run. */
 export interface OutletLists {
   satire: ReadonlySet<string>;
+  /** Goes before that, and before what a page says of itself. */
+  notSatire: ReadonlySet<string>;
 }
 
 /** Read them from storage. */
 export async function loadOutletLists(storage: StorageFacade): Promise<OutletLists> {
-  return { satire: await new SatireSources(storage).ids() };
+  const sources = new SatireSources(storage);
+  const [satire, notSatire] = await Promise.all([sources.ids(), sources.exempt.ids()]);
+  return { satire, notSatire };
 }
 
 function split(raw: string[]): { valid: string[]; refused: string[] } {

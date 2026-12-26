@@ -145,6 +145,7 @@ src/                        TypeScript only — compiled to native ES modules
     pageClaim.ts            What a page, or its preview card, declares itself to be (pure)
     standing.ts             From evidence to a standing: trusted, probable, unknown, none (pure)
     SourceBook.ts           The evidence: who brought what, which accounts speak for a site (CACHE, fading)
+    satireData.ts           Which outlets are satire: reads public/topics/satire.txt (TOPICS.md §12)
     gate.ts                 Which story of the pool the page leaves out, and why (pure)
     leftOut.ts              Whose stories those are, for the settings (pure)
   topics/                   Open topic vocabulary — see TOPICS.md
@@ -290,6 +291,7 @@ scripts/
   fixtures/startpage/       Real Open-Meteo answers
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
+  satire.test.mjs           Satire: the data and its rules, who overrides whom, from an unmarked account to the page (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories; the same day read in three countries), flags,
                             outlet lists (npm test)
   language.test.mjs         The language of stories on 520 hand-labelled ones, which sign counts, pages not opened, no
@@ -309,7 +311,7 @@ scripts/
   fixtures/topics/          Tags of real stories, labelled headlines, hand labels, one real Wikipedia answer
   fixtures/hashtags/        40 real hashtags as mastodon.social answered; hashtags and tags of 2024 real stories
   dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs → places.mjs (which
-                            country what belongs to); curated.mjs by hand
+                            country what belongs to); curated.mjs by hand; satire.mjs: satire.txt
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
                             verify-profile browser checks (all through cdp.mjs's muted launcher);
                             front-page.fixtures.mjs: the made-up pool, fake server and clock they share;
@@ -441,17 +443,29 @@ same items (`NewsPool` just carries them).
   `SatireSources` (next point).
   The lists are read at the start of every pipeline run, and `StatsUpdater` applies
   later changes to stories already in the pool (`applyOutletLists`).
-- **Satire** must never lead and is always labelled, and the app names no satire outlet. A story is
-  satire if its page says so (JSON-LD `SatiricalArticle`, a rubric "Satire"), if its outlet was marked
-  (*Settings → Sources → Main sources and satire*) or was recognised when it was followed in
-  Discover, or if the catalogue Discover has stored puts it there by Wikidata's classes, however the user
-  came to follow it. (Of the catalogue's entry the account counts, and the website if it bears the outlet's
-  name: a satire show's is its broadcaster's.) **The gap:** satire outlets play newspapers, profile and pages included. Of the
-  outlets the app used to list (23 accounts and sites) two are in the cached data, and neither says a word about it; the German
-  catalogue has one of them. So for somebody who follows such an outlet, never opened "Find news sources" and
-  marked nothing, its stories are news: with two such accounts among six, four of five editions had one or two of
-  them on the overview, and one led *Science*. What would close it: the class read from Wikidata when the
-  topic dictionary is built, as countries are (TOPICS.md §11).
+- **Satire** is invented, and to a reader who doesn't doubt it nothing on the page could do more harm. Satire
+  outlets play newspapers, profile and pages included ("Ehrliche Nachrichten – unabhängig, schnell"; JSON-LD
+  `NewsArticle`), so nothing they say gives them away. The app is therefore shipped with **data from an open database**:
+  the outlets Wikidata has as satire, 140 with 147 domains and 4 accounts (`public/topics/satire.txt`,
+  `sources/satireData`), read from there when the topic dictionary is built, by rules and without a name chosen by
+  hand ([TOPICS.md](TOPICS.md) §12). Nobody is asked while the page is in use. `isSatire` (`StoryClassifier`) goes by, in this order:
+  1. *Somebody says it is none*: unticked under *Settings → Sources → Main sources and satire*. That goes before everything else.
+  2. *The site* is known: by that data, by the catalogue Discover has stored (the same, more recent), or ticked there.
+  3. *The account* that posted it is, by the same, or speaks for such a site (`SourceBook.voiceOf`) — unless the
+     site's own account posted the story as well: a joker passing on a newspaper's article doesn't make that a joke.
+  4. *The page* says so after all (JSON-LD `SatiricalArticle`, a rubric "Satire").
+
+  **What becomes of it** (`editionLogic`): it says "Satire" beside the outlet's name; it stands under *More news*
+  and nowhere else — not on the overview, in no section, not among the videos —, never large; it counts as no newsroom, and a
+  joke about an event is none of its reports ("Also in …"). Its section's list with the label would have been
+  possible, too; but under "Germany", between two real stories, a label is quickly overlooked. For a pool with two satire accounts among six, five
+  editions: before, up to two inventions on the overview of four of them, others under the country's name, one the big picture of *Science*;
+  now all 31 under *More news*. `satire.test.mjs` holds that, from the raw timeline to the edition.
+
+  **What it doesn't cover**: outlets Wikidata doesn't have (of the 17 websites the app used to list, one); satire
+  shows that are a page of their broadcaster's website (heute-show, extra 3), unless Discover or somebody marks their account; what was founded
+  after the last build. And Wikidata calls some satirical that also report, Le Canard enchaîné and Private Eye among
+  them: for these there is the way to say no.
 - **`outletName`** — what the outlet calls itself (`pipeline/outletName`): of `og:site_name`, the
   publisher in the JSON-LD and the card's name the first that fits its address ("Kölner Stadt-Anzeiger",
   ksta.de); else an account called exactly like the site ("taz", "NDR"); else the address, tidied. A
@@ -557,7 +571,10 @@ The reason stands in the explanation of the ranking ("the headline names “…�
 
 The rule is that no list written by hand says which brands, outlets or places matter. Until
 0.9.3 there were six that did (regional papers, German Länder and towns, places abroad, names of outlets, their
-sections, satire); they are gone. This is what remains, in `public/config.json` unless
+sections, satire); they are gone. Two files are **generated data from open databases**, not such lists: the topic dictionary
+(`public/topics/topics.txt`: Wikidata, Wikipedia, IPTC; 3371 concepts and 5600 places) and the satire outlets
+(`public/topics/satire.txt`: Wikidata; 140 entries). Rules decide who is in them, written down with their results in
+[TOPICS.md](TOPICS.md) §9, §11 and §12; whoever finds a mistake corrects it there, for everybody. This is what remains, in `public/config.json` unless
 said otherwise. "Named" means that single outlets or brands stand in it.
 
 | List | Size | What it holds | Why it is acceptable, or what would replace it |
@@ -1021,7 +1038,7 @@ enter. Each story is claimed once, in this order:
    from an eligible section or be reported by `lead.anySectionMinOutlets` newsrooms. If none qualifies,
    `Edition.lead` is null and the strongest of the block that may stands there.
    Stories of unknown sources are in this block only if there are too few others.
-   Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
+   Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block, satire out of all but the last. A
    greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
    unread stories of the previous top block may stay (`Story.carriedFrom`).
 2. `videos`: what plays in the app. A video may also be in the top block; it is

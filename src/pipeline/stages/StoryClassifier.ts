@@ -6,6 +6,7 @@ import type { EntityIndex } from "../../topics/EntityIndex.js";
 import { classifySection, placedSection, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
 import { matchesOutlet, outletIdentity } from "../outletIdentity.js";
+import { siteOf } from "../../sources/sourceKind.js";
 import { debug } from "../../util/debug.js";
 
 /** What is known about an item's story besides the item itself. */
@@ -26,7 +27,7 @@ export interface StoryContext {
  * others of its outlet are in, if `book` knows one.
  */
 export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLists, places: EntityIndex, book?: SourceBook): void {
-  const outlet = outletIdentity(item);
+  const satire = isSatire(item, lists, book);
   const result = sectionOf(item, ctx, places);
   const usual = result ? undefined : book?.usualSection(item.outletDomain);
   fileStory(item, result ?? (usual ? { section: usual } : {}));
@@ -38,7 +39,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
     title: item.title,
     teaser: item.description,
     postText: ctx.postText,
-    satireOutlet: matchesOutlet(outlet, lists.satire),
+    ...(satire === undefined ? {} : { satireOutlet: satire }),
     ...(ctx.page ? { page: ctx.page } : {}),
   });
   if (flags) item.flags = flags;
@@ -81,11 +82,31 @@ function fileStory(item: NewsItem, { section, country }: { section?: SectionId |
 /**
  * Apply the current outlet lists to an item classified earlier — an outlet can
  * be recognised as satire, or turn out to write about one thing only, after its stories arrived.
- * Only adds: a story that has a section keeps it.
+ * A story that has a section keeps it.
  */
 export function applyOutletLists(item: NewsItem, lists: OutletLists, book?: SourceBook): void {
-  const outlet = outletIdentity(item);
+  const satire = isSatire(item, lists, book);
   const usual = item.filed || item.viaTag ? undefined : book?.usualSection(item.outletDomain);
   if (usual) fileStory(item, { section: usual });
-  if (!item.flags?.satire && matchesOutlet(outlet, lists.satire)) item.flags = { ...item.flags, satire: true };
+  if (satire === true && !item.flags?.satire) item.flags = { ...item.flags, satire: true };
+  if (satire === false && item.flags?.satire) {
+    const { satire: _, ...flags } = item.flags;
+    if (Object.keys(flags).length > 0) item.flags = flags;
+    else delete item.flags;
+  }
+}
+
+/**
+ * Whether a story's outlet is satire: by its site, or by who posted it. False: the user said it
+ * isn't. Undefined: nobody says so. A satire account that passes on a newspaper's article doesn't
+ * make that satire: if the site's own account (`SourceBook.voiceOf`) posted it as well, it is the site's.
+ */
+export function isSatire(item: Pick<NewsItem, "outletDomain" | "sharers">, { satire, notSatire }: OutletLists, book?: SourceBook): boolean | undefined {
+  const outlet = outletIdentity(item);
+  if (matchesOutlet(outlet, notSatire)) return false;
+  if (matchesOutlet({ ...outlet, accounts: [] }, satire)) return true;
+  const site = siteOf(outlet.domain);
+  const voices = outlet.accounts.map((acct) => ({ of: book?.voiceOf(acct) ?? null, joking: satire.has(acct) }));
+  if (voices.some((v) => !v.joking && v.of === site)) return undefined;
+  return voices.some((v) => v.joking || (v.of !== null && satire.has(v.of))) || undefined;
 }

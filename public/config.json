@@ -395,6 +395,7 @@
     "outlets": {
       "genericNames": ["news", "nachrichten", "startseite", "homepage", "home"],
       "abbreviationMaxChars": 5,
+      "satireUrl": "./topics/satire.txt",
       "maxListEntries": 500
     },
     "sources": {

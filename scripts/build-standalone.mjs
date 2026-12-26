@@ -48,10 +48,12 @@ for (const f of (await readdir(join(root, "public/lang"))).sort()) {
 }
 // The topic dictionary too (topics/EntityIndex.ts), as text: it is parsed only when a refresh needs it.
 const topics = await readFile(join(root, "public/topics/topics.txt"), "utf8");
+const satire = await readFile(join(root, "public/topics/satire.txt"), "utf8"); // sources/satireData.ts
 const prelude =
   `globalThis.__APP_CONFIG__ = ${config};\n` +
   `globalThis.__APP_STRINGS__ = ${JSON.stringify(locales)};\n` +
-  `globalThis.__APP_TOPICS__ = ${JSON.stringify(topics)};\n`;
+  `globalThis.__APP_TOPICS__ = ${JSON.stringify(topics)};\n` +
+  `globalThis.__APP_SATIRE__ = ${JSON.stringify(satire)};\n`;
 
 // `</script>` appearing inside the bundled JS would close the inline tag early;
 // the escaped form is equivalent to the parser but never terminates the block.

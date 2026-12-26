@@ -58,7 +58,7 @@ for (const f of await readdir(join(root, "public/lang"))) {
 }
 
 await mkdir(join(outDir, "topics"), { recursive: true });
-await copyFile(join(root, "public/topics/topics.txt"), join(outDir, "topics/topics.txt"));
+for (const f of ["topics.txt", "satire.txt"]) await copyFile(join(root, "public/topics", f), join(outDir, "topics", f));
 
 // Version for Gradle, from the single source of truth. versionCode must be a
 // monotonically increasing integer: major*10000 + minor*100 + patch.

@@ -1699,8 +1699,46 @@ const scenarios = {
     } finally { s.close(); }
   },
 
-  /** An outlet marked as satire: said on its stories at once, and none of them on the overview or large; the mark taken off again. */
+  /** Satire: an outlet nobody marked, by the shipped data; then one marked in the settings, and the mark taken off again. */
   async satire() {
+    {
+      // First start of an account that follows a satire outlet among others. Its posts are the best loved, its card says "Blogger", its pages can't be read.
+      const jokes = ["Regierung schafft Montage ab", "Bahn meldet pünktlichen Zug", "Forscher finden Ende des Regenbogens"];
+      const funny = (id, title) => {
+        const s = rawStatus(id, 2 + (9100 - id), EVENING);
+        return { ...s, favourites_count: 900, reblogs_count: 400, account: { ...s.account, id: "7", acct: "derpostillon@mastodon.social", display_name: "Der Postillon 📯" }, card: { ...s.card, url: `https://www.der-postillon.com/2026/12/meldung-${id}.html`, title, provider_name: "Blogger" } };
+      };
+      const fake = server({ timeline: [...jokes.map((t, i) => funny(9100 - i, t)), ...Array.from({ length: 36 }, (_, k) => rawStatus(9000 - k, 8 + 9 * k, EVENING))] });
+      const s = await session("satire-unmarked", { height: 650, seed: seedScript({ region: false }), route: fake.route });
+      try {
+        await s.until(Q.order, (o) => o.length > 0, 30_000);
+        const views = await s.ev(Q.tabs);
+        const seen = {};
+        for (const v of views) {
+          await s.click(`#tab-${v}`);
+          seen[v] = await s.ev("[...document.querySelectorAll('.view:not([hidden]) .story')].map((x) => ({ title: x.querySelector('.title').textContent, flag: x.querySelector('.meta__flag')?.textContent ?? null, from: x.querySelector('.meta__src')?.textContent ?? null, large: x.matches('.lead') || !!x.closest('.lead') }))");
+          if (v === "more" || v === "overview") await s.shot(v);
+        }
+        const found = Object.entries(seen).flatMap(([v, l]) => l.filter((x) => jokes.includes(x.title)).map((x) => ({ v, ...x })));
+        check("a satire outlet nobody marked: its stories are there, and each says \"Satire\"", found.length > 0 && found.every((x) => x.flag === DE.story.flag.satire), found);
+        check("…under \"More news\" only, none large", found.every((x) => x.v === "more" && !x.large), found);
+        check("…the overview has other stories, and a big one", seen.overview.length > 3 && seen.overview.some((x) => x.large) && !seen.overview.some((x) => jokes.includes(x.title)), seen.overview.map((x) => x.title));
+        check("…and it goes by its name, not its software's", found.every((x) => x.from === "Der Postillon"), found.map((x) => x.from));
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await s.click("#settings-tab-sources");
+        check("the settings have it ticked already", (await s.until("document.querySelector('#settings-primary').closest('.set').textContent", Boolean)).includes("Der Postillon"));
+        await s.click("#settings-primary");
+        const was = await s.ev("window.__fedi.page().id");
+        await s.ev("[...document.querySelectorAll('.satire-outlets .check')].find((l) => l.textContent === 'Der Postillon').querySelector('input').click()");
+        await s.key("Escape");
+        await s.key("Escape");
+        await s.until("window.__fedi.page()?.id ?? null", (id) => id !== null && id !== was, 30_000);
+        const after = (await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((x) => ({ block: b.kind, title: x.title, satire: x.flags?.satire === true })))")).filter((x) => jokes.includes(x.title));
+        check("unticked, \"this is no satire\": stories like any other, whatever the data says", after.length > 0 && after.every((x) => !x.satire), after);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
     const s = await session("satire", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING }) });
     try {
       const source = await s.until("document.querySelector('.view:not([hidden]) .lead .meta__src')?.textContent ?? null", Boolean);

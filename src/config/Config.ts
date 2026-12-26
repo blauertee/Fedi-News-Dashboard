@@ -823,14 +823,16 @@ export interface AppConfig {
     };
     /**
      * What to do with outlets' names, and with the user's own lists of them (app/OutletListStore.ts).
-     * No outlet is named here: what one is called, writes about, or whether it is satire comes from
-     * itself, from the catalogue, or from the user.
+     * No outlet is named here: what one is called and writes about comes from itself, whether it is
+     * satire from Wikidata (`public/topics/satire.txt`), the catalogue, or the user.
      */
     outlets: {
       /** Words that name no outlet by themselves, and are left out behind its name (pipeline/outletName.ts; written as keys, `foldKey`). */
       genericNames: string[];
       /** An address this short may be made of the first letters of a name: "Kölner Stadt-Anzeiger", ksta.de. */
       abbreviationMaxChars: number;
+      /** The shipped data about satire outlets, relative to the page (sources/satireData.ts). */
+      satireUrl: string;
       /** Entries one of the user's lists can hold. */
       maxListEntries: number;
     };
@@ -1490,6 +1492,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     outlets: {
       genericNames: ["news", "nachrichten", "startseite", "homepage", "home"],
       abbreviationMaxChars: 5,
+      satireUrl: "./topics/satire.txt",
       maxListEntries: 500,
     },
     storyClusterer: {

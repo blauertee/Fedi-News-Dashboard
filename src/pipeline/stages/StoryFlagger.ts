@@ -13,7 +13,7 @@ export interface FlagSignals {
   page?: Pick<PageMetadata, "ldTypes" | "ldSections" | "breadcrumb" | "metaSections" | "freeToRead" | "paywalled">;
   /** The text of the post that shared it (outlets mark subscriber stories there). */
   postText?: string;
-  /** Whether the outlet is known as satire (`app/OutletListStore`). */
+  /** Whether the outlet is known as satire (`app/OutletListStore`); false: somebody said it is none, whatever the page says. */
   satireOutlet?: boolean;
 }
 
@@ -95,7 +95,7 @@ export function flagStory(s: FlagSignals): StoryFlags | undefined {
   const flags: StoryFlags = {};
   const teaser = s.teaser ?? "";
   if (typed(T.opinionTypes) || labelled(T.opinionLabels) || T.opinionTitle.test(s.title)) flags.opinion = true;
-  if (s.satireOutlet || typed(T.satireTypes) || labelled(T.satireLabels)) flags.satire = true;
+  if (s.satireOutlet ?? (typed(T.satireTypes) || labelled(T.satireLabels))) flags.satire = true;
   if (typed(T.liveTypes) || labelled(T.liveLabels) || T.liveTitle.test(s.title)) flags.live = true;
   if (isPaywalled(s, T)) flags.paywalled = true;
   const form = T.forms.find((f) => labelled(f.labels) || f.title.test(s.title) || f.teaser.test(teaser) || f.url.test(s.url));

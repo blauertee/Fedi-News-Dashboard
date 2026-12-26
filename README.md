@@ -507,7 +507,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 - **Export** copies the portable PROFILE keys (`topics:tree`, `topics:splits`, `blockedOutlets`,
   `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `uiLocale`, `appearance`,
-  `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, `homeRegion`, and
+  `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, `notSatire`, `homeRegion`, and
   the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
   (`feedSource`, `setupState`, `hashtagFollow`), `explainRanking` (a tool for this device), SECRET and CACHE are never read. The download is a Blob behind

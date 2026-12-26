@@ -351,7 +351,7 @@ for (const c of classifyCases) {
       hierarchy: { recompute: async () => {} },
       topicScorer: { snapshot: async () => ({}) },
       blockedOutlets: { getBlocked: async () => new Set() },
-      outletLists: async () => ({ satire: new Set(["funny@social.example"]) }),
+      outletLists: async () => ({ satire: new Set(["funny@social.example"]), notSatire: new Set() }),
     });
     let item = null;
     for await (const e of pipeline.run()) if (e.type === "settled") item = e.item;

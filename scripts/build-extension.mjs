@@ -96,7 +96,7 @@ for (const f of await readdir(join(root, "public/lang"))) {
 }
 
 await mkdir(join(outDir, "topics"), { recursive: true });
-await copyFile(join(root, "public/topics/topics.txt"), join(outDir, "topics/topics.txt"));
+for (const f of ["topics.txt", "satire.txt"]) await copyFile(join(root, "public/topics", f), join(outDir, "topics", f));
 
 // The browser's own localisation of the manifest (name, description, toolbar
 // title: the `__MSG_*__` placeholders), one _locales/<lang>/messages.json each.

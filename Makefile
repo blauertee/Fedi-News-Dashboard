@@ -36,6 +36,7 @@ SOURCES := $(shell find src -name '*.ts') \
            public/icons/icon.svg \
            $(wildcard public/lang/*.json) \
            public/topics/topics.txt \
+           public/topics/satire.txt \
            scripts/build-standalone.mjs
 
 MINIFY_FLAG := $(if $(MINIFY),--minify,)

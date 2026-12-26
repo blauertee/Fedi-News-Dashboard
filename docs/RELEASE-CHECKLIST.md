@@ -36,6 +36,11 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] *Unfollow* one of them → gone on the server's page too.
 - [ ] Open a dozen stories, main sources chosen → the overview and the sections
       look sensible; no story twice; no satire or comment at the top.
+- [ ] **Satire.** Follow a satire outlet on Mastodon itself, not through "Find news sources", and mark nothing (Der
+      Postillon posts several times a day) → its stories stand under *More news* only, each with "Satire" beside its name; never on
+      the overview, under *Germany* or as a large picture, also after a day. Settings → *Sources* → *Main sources and
+      satire* has it ticked. Untick it, close → the word is gone; tick it again. The same for a satire show
+      you follow (the page can't know most of them): tick it.
 - [ ] Settings → *News* → *Languages of stories* → only German (the setup has asked, too), close
       the settings → a new edition, and no headline in another language on any tab, also after
       a day with boosts from others.

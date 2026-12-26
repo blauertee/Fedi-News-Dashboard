@@ -1,7 +1,7 @@
 import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
 import { TEXT_SIZES, THEMES, type Appearance } from "../app/AppearanceStore.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format, formatList, plural } from "../lang/Strings.js";
+import { getStrings, format, plural } from "../lang/Strings.js";
 import type { LocaleChoice } from "../lang/locale.js";
 import { languageSelect, type LanguagePickerState } from "./languagePicker.js";
 import { arrowTarget, button, el } from "./dom.js";
@@ -55,9 +55,8 @@ export interface SettingsValues {
   primary: string[];
   /** Outlets that count as from the region whatever their stories say. */
   regional: string[];
-  /** Outlets marked as satire (by id), and the names of those the catalogue knows as such. */
+  /** Outlets taken for satire, whoever says so. */
   satire: string[];
-  satireKnown: string[];
   region: HomeRegion | null;
   /** Domains the user hides. */
   hidden: OutletChoice[];
@@ -422,7 +421,7 @@ export class SettingsDialog {
     const nameOf = (id: string): string => known.get(id) ?? id;
     const chosen = el("p", "set__value");
     const sync = (): void => {
-      const satire = [...new Set([...v.satire.map(nameOf), ...v.satireKnown])];
+      const satire = v.satire.map(nameOf);
       chosen.textContent = [v.primary.map(nameOf).join(", ") || s.settings.chosenNone, ...(satire.length > 0 ? [format(s.settings.satireNames, { names: satire.join(", ") })] : [])].join(" · ");
     };
     sync();
@@ -437,7 +436,6 @@ export class SettingsDialog {
       satire.append(
         el("h3", "", s.settings.satire),
         el("p", "hint", s.settings.satireHint),
-        ...(v.satireKnown.length > 0 ? [el("p", "hint", format(s.settings.satireKnown, { names: formatList(v.satireKnown) }))] : []),
         tick("satire", (ids) => this.opts.onSatire(ids)),
       );
       this.openPicker(s.settings.primaryAndSatire, [el("h3", "", s.settings.primary), el("p", "hint", s.settings.primaryHint), tick("primary", (ids) => this.opts.onPrimary(ids)), satire]);

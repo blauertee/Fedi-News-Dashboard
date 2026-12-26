@@ -58,6 +58,7 @@ async function weekOfTopics() {
   globalThis.__APP_CONFIG__ = JSON.parse(read("public/config.json"));
   globalThis.__APP_STRINGS__ = { "en-US": JSON.parse(read("public/lang/en-US.json")) };
   globalThis.__APP_TOPICS__ = read("public/topics/topics.txt");
+  globalThis.__APP_SATIRE__ = read("public/topics/satire.txt");
   const from = (path) => import(`../../public/dist/${path}.js`);
   (await from("util/log")).log.settings.minLevel = 6;
   await (await from("config/Config")).loadConfig();

@@ -247,7 +247,7 @@ function memBackend() {
     const b = SourceBook.empty();
     for (const [section, n] of Object.entries(counts)) for (let i = 0; i < n; i++) b.classified("https://blatt.example/x", section);
     const story = { canonicalUrl: "https://blatt.example/neu", outletDomain: "blatt.example", sharers: {} };
-    applyOutletLists(story, { satire: new Set() }, b);
+    applyOutletLists(story, { satire: new Set(), notSatire: new Set() }, b);
     return story.section;
   };
   check("an outlet's usual section needs many stories and near unanimity", usual({ science: 9 }) === "science" && usual({ science: 5 }) === undefined && usual({ national: 6, science: 6 }) === undefined);

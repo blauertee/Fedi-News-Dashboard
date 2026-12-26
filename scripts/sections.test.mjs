@@ -73,7 +73,7 @@ function check(name, cond, detail) {
   check("no word list names a place", named.length === 0, named);
   const outlets = cfg.pipeline.outlets;
   // What an outlet is called, writes about, whether it is satire or from the region: from itself, the catalogue or the user.
-  check("the app names no outlet", JSON.stringify(Object.keys(outlets).sort()) === JSON.stringify(["abbreviationMaxChars", "genericNames", "maxListEntries"]) && outlets.genericNames.every((n) => !n.includes(".")), outlets);
+  check("the app names no outlet", JSON.stringify(Object.keys(outlets).sort()) === JSON.stringify(["abbreviationMaxChars", "genericNames", "maxListEntries", "satireUrl"]) && outlets.genericNames.every((n) => !n.includes(".")), outlets);
   // The in-code fallback may be shorter, never of another shape.
   const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, k === "tagHints" ? 0 : shape(v[k])]) : 0);
   for (const slice of ["statusLinks", "sectionClassifier", "storyFlagger", "outlets"]) {
@@ -438,7 +438,7 @@ function memBackend() {
   await satire.add("witz@social.example", "satireblatt.de");
   const lists = await loadOutletLists(storage);
   check("regional: the user's own marks, no others", (await regionalOutlets(storage).list()).join() === "lokalblatt@mastodon.social");
-  check("satire: what was marked, and nothing the app came with", [...lists.satire].sort().join() === "satireblatt.de,witz@social.example", [...lists.satire]);
+  check("satire: what was marked (without the shipped data, which has a test of its own)", [...lists.satire].sort().join() === "satireblatt.de,witz@social.example", [...lists.satire]);
 
   // The catalogue Discover has stored knows satire by Wikidata's classes, however the user came to follow it.
   const entry = (acct, name, website, satire = true) => ({ acct, name, website, satire, kind: "outlet" });

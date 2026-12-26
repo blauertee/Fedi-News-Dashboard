@@ -54,6 +54,7 @@ Date.now = () => NOW;
 globalThis.DOMParser = MiniDOMParser;
 globalThis.__APP_CONFIG__ = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
 globalThis.__APP_TOPICS__ = readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8");
+globalThis.__APP_SATIRE__ = readFileSync(new URL("../../public/topics/satire.txt", import.meta.url), "utf8");
 const B = "../../public/dist";
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;

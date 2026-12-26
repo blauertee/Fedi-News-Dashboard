@@ -100,6 +100,7 @@ const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({
 // Only German stories wanted and the weather on: every sixth story is said to be French, and one has no tag at all.
 const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid", followed: true } } };
 globalThis.__APP_TOPICS__ = readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8");
+globalThis.__APP_SATIRE__ = readFileSync(new URL("../../public/topics/satire.txt", import.meta.url), "utf8");
 const { originsOf } = await import(`${D_}/explain/origins.js`);
 spotted.topics = [...(await originsOf({ get: async () => null }, spotted)).topics.keys()];
 const mixed = [spotted, ...pool.map((i, n) => (n % 6 === 2 ? { ...i, lang: "fr" } : i))];

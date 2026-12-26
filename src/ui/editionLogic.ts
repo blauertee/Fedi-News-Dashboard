@@ -386,7 +386,9 @@ function newsroomsOf(members: readonly NewsItem[], ctx: Pick<EditionContext, "st
   return new Set(members.filter((m) => isNewsroom(m, ctx)).map((m) => siteOf(m.outletDomain))).size;
 }
 
+/** Invented stories come from no newsroom, however the outlet's pages look. */
 function isNewsroom(item: NewsItem, { standingOf }: Pick<EditionContext, "standingOf">): boolean {
+  if (item.flags?.satire) return false;
   return standingOf === undefined || atLeast(standingOf(item), "probable");
 }
 
@@ -435,6 +437,8 @@ interface Candidate {
   section: SectionId | null;
   /** Opinion, satire or behind a paywall: never in the top block. */
   flagged: boolean;
+  /** Made up: only among "More news", with its label, and never one of several reports of an event. */
+  satire: boolean;
   /** A live blog or a recurring format: in the top block, but never its lead. */
   live: boolean;
   /** A podcast, a quiz, the daily round-up (`lead.formatPatterns`): never in the top block nor a big story. */
@@ -702,6 +706,7 @@ function prepare(
       outlet: lead.outletDomain,
       section: sectionOfStory(members, ctx),
       flagged: isFlagged(flags),
+      satire: flags?.satire === true,
       live: flags?.live === true,
       format: isFormat(lead),
       form: flags?.form ?? null,
@@ -802,8 +807,9 @@ function groupStories(
     left.delete(url);
     return item ? [item] : [];
   };
+  // "Also in …" under a real event must not lead to an invented one: a joke about it stands for itself.
   const groups = cluster(items)
-    .map((s) => [s.leadUrl, ...s.memberUrls].flatMap(take))
+    .map((s) => [s.leadUrl, ...s.memberUrls].filter((url) => !left.get(url)?.flags?.satire).flatMap(take))
     .filter((members) => members.length > 0);
   for (const url of [...left.keys()]) groups.push(take(url));
   return groups.map((members) => ({
@@ -1138,6 +1144,8 @@ function layoutBelow(
  * claimed once, in this order: top block, videos, sections, more. So a video
  * may be in the top block, and is then not repeated among the videos; and one
  * that doesn't fit the videos block is an ordinary story of its section.
+ * Satire is in none of them but the last ("More news"), with its label: under a heading that names
+ * a country or a subject somebody could take it for news in passing.
  */
 function layout(
   rest: readonly Candidate[],
@@ -1199,7 +1207,7 @@ function layout(
   };
 
   // Videos to watch come before articles that happen to embed a clip.
-  const playable = rest.filter((c) => c.lead.video && !c.lead.video.loop && !c.sensitive);
+  const playable = rest.filter((c) => c.lead.video && !c.lead.video.loop && !c.sensitive && !c.satire);
   const ranked = [
     ...playable.filter((c) => c.lead.kind === "video"),
     ...playable.filter((c) => c.lead.kind !== "video"),
@@ -1213,7 +1221,7 @@ function layout(
 
   const groups = new Map<SectionId, Candidate[]>();
   for (const c of rest) {
-    if (c.section === null || taken.has(c)) continue;
+    if (c.section === null || c.satire || taken.has(c)) continue;
     const group = groups.get(c.section);
     if (group) group.push(c);
     else groups.set(c.section, [c]);
@@ -1246,7 +1254,7 @@ function layout(
   // Homeless stories first; what a shown section had no room for only fills up.
   const shownIds = new Set(sections.map((s) => s.id));
   const left = rest.filter((c) => !taken.has(c));
-  const homed = (c: Candidate): boolean => c.section !== null && shownIds.has(c.section);
+  const homed = (c: Candidate): boolean => c.section !== null && shownIds.has(c.section) && !c.satire;
   const tail = [...left.filter((c) => !homed(c)), ...left.filter(homed)];
   let more = rowOf(tail, M, Infinity);
   if (more.visible.length === 0) {
@@ -1256,7 +1264,7 @@ function layout(
   claim(more);
   for (const c of trace ? tail : []) {
     if (taken.has(c)) continue;
-    trace!.omitted.set(c.story.leadUrl, { why: capped!.has(c) ? "outletCap" : c.section === null || homed(c) ? "noRoom" : "noBlock" });
+    trace!.omitted.set(c.story.leadUrl, { why: capped!.has(c) ? "outletCap" : c.section === null || c.satire || homed(c) ? "noRoom" : "noBlock" });
   }
   return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()), bigStoriesOver };
 }

@@ -1021,8 +1021,6 @@ export interface Strings {
     satire: string;
     satireHint: string;
     /** `{names}` */
-    satireKnown: string;
-    /** `{names}` */
     satireNames: string;
     choose: string;
     /** `{name}` — "Leitquellen" */

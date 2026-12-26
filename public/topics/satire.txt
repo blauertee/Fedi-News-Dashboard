@@ -1,0 +1,143 @@
+# Satire outlets, built by scripts/dev/topics/satire.mjs (docs/TOPICS.md §12) - do not edit: correct Wikidata, and build again.
+# Source: Wikidata (CC0). In here is what publishes and is satire by Wikidata's class, genre or description.
+# Wikidata number, domains, fediverse accounts, name
+13709	lecanardenchaine.fr		Le Canard enchaîné
+47879	titanic-magazin.de		Titanic
+50778	stupidedia.org		Stupidedia
+265120	pardon-magazin.de		Pardon
+318534	fliegendeblaetter.uni-hd.de		Fliegende Blätter
+353289	gronkoping.nu		Grönköpings Veckoblad
+618236	theonion.com		The Onion
+667449	nebelspalter.ch		Nebelspalter
+680408	nationallampoon.com		National Lampoon
+824192	thedailyshow.com		The Daily Show
+849759	punch.uni-hd.de		Punch
+998298	feierkrop.lu		Den Neie Feierkrop
+1043104	charliehebdo.fr		Charlie Hebdo
+1051171	vernacoliere.com		Il Vernacoliere
+1057679	hocipo.hu		Hócipő
+1130799	colbertnation.com		The Colbert Report
+1196249	der-postillon.com	derpostillon@mastodon.social	Der Postillon
+1197879	wahre-jacob.uni-hd.de		Der Wahre Jacob
+1265804	journaldujeudi.com		Journal du Jeudi
+1373423	kamelopedia.net		Kamelopedia
+1373802	satiremagazin.de		Eulenspiegel
+1586030	xn--24-jlcqiajubr.xn--p1ai		Krokodil
+1629009	latma.co.il		Latma
+1660623	indegloria.be		In de gloria
+1798913	la-lune.uni-hd.de		La Lune
+1810202	sifflet.uni-hd.de		Le Sifflet
+1880701	eclipse.uni-hd.de		L'Éclipse
+2131623	rappelkopf.at		Rappelkopf
+2133799	rambam.nu		
+2195701	private-eye.co.uk		Private Eye
+2273068	spinoza.it		Spinoza
+2361454	draadstaal.nl		Draadstaal
+2453541	propriacures.nl		Propria Cures
+2490065	jiskefet.nl		Jiskefet
+2664606	mnjurnal.az		Molla Nasreddin
+2770096	speld.nl		De Speld
+2807209	26minutes.ch		26 minutes
+3212075	koefnoen.nl		Koefnoen
+3224120	lelynx.net		Le Lynx
+3229293	leman.com.tr		Leman
+3570496	xyzshow.com		The XYZ Show
+4339933	kanniewaarzijn.vara.nl		Kanniewaarzijn
+4485081	fitill.ru		Fuse (cinema journal)
+4671055	academiacatavencu.info,catavencu.ro		Academia Caţavencu
+4682338	adequacy.org		adequacy.org
+4835107	bbspot.com		BBspot
+4854947	bangcartoon.com		Bang Cartoon
+5113615	christwire.org		Christwire
+5312329	duffelblog.com		Duffel Blog
+5431573	fakingnews.com		Faking News
+5500164	freewoodpost.com		Free Wood Post
+5651926	revistamongolia.com		Mongolia
+5692917	heartless-bitches.com		Heartless Bitches International
+6090284	penguen.com		Penguen
+6489559	larknews.com		Lark News
+6888639	moderndrunkardmagazine.com		Modern Drunkard Magazine
+6983000	lotikxane.com		Lotikxane
+7019205	newsbiscuit.com		NewsBiscuit
+7061780	noseweek.co.za		Noseweek
+7231390	portadownnews.com		Portadown News
+7438790	scrappleface.com		ScrappleFace
+7547751	sniffpetrol.com		Sniff Petrol
+7628526	stuffwhitepeoplelike.com		Stuff White People Like
+7720523	thebuglepodcast.com		The Bugle
+7722242	chaser.com.au	chaser@mastodon.au	The Chaser
+7728643	dailycurrant.com		The Daily Currant
+7728675	thedailymash.co.uk		The Daily Mash
+7728717	dailysquib.co.uk		The Daily Squib
+7739287	theheckler.com		The Heckler
+7744900	thekoala.org		The Koala
+7757622	thepoke.co.uk		The Poke
+7768135	thetartpaper.com		The Tart
+7771264	theunrealtimes.com		The UnReal Times
+10922539	elmundotoday.com		El Mundo Today
+12004425	herregud.com		Svevende ord bibelsenter
+12008803	vagbladet.no		
+12669575	pipedija.com		Pipedija
+12746338	njuz.net		Njuz.net
+15805690	anstalt.zdf.de		Die Anstalt
+16653801	legorafi.fr		Le Gorafi
+16989016	thedailyer.com		The Dailyer Nebraskan
+17111779	zanews.co.za		ZANEWS
+17112757	panarabiaenquirer.com		The Pan-Arabia Enquirer
+17122396	bananenblatt.org		Bananenblatt
+18016328	cojones.vara.nl		
+18148791	hollywoodandswine.com		Hollywood and Swine
+18148919	clickhole.com		ClickHole
+18162767	thebeaverton.com		The Beaverton
+18418849	lercio.it		Lercio
+20925042	dietagespresse.com		Die Tagespresse
+21087277	orgulloysatisfaccion.com		Orgullo y Satisfacción
+21512530	el-manchar.com		El Manchar
+22906727	betootaadvocate.com		The Betoota Advocate
+22909718	waterfordwhispersnews.com		Waterford Whispers News
+24590118	babylonbee.com		The Babylon Bee
+26822461	reductress.com		Reductress
+26963078	chapotraphouse.com		Chapo Trap House
+28127436	dailybonnet.com		The Daily Bonnet
+28499219	nordpresse.be		
+29052021	timesnewroman.ro		timesnewroman.ro
+30016493	elchiguirebipolar.net		El Chigüire Bipolar
+30748294	journaldemourreal.com		
+31836354	festundflauschig.de	festundflauschig@norden.social	Fest & Flauschig
+53330288	chinauncensored.tv		China Uncensored
+56320196	secretnews.fr		SecretNews
+57303651	tazkytyzden.sk		Ťažký týždeň
+60567737	alhudood.net		Al-Hudood
+60744916	thehardtimes.net		The Hard Times
+60753963	newsthump.com	newsthump@mastodon.online	NewsThump
+60755486	huzlers.com		Huzlers
+85740842	alldeadmormonsarenowgay.com		All Dead Mormons Are Now Gay
+86680550	panorama.pub		Panorama Information Agency
+100721563	spittingimagetv.com		Spitting Image
+100733431	walkingeaglenews.com		Walking Eagle News
+105274558	coolnfreshmagazine.com		CoolnFresh Magazine
+109317726	thedailyshow.com		The Daily Show With Trevor Noah: Ears Edition
+110486850	rentahitman.com		Rent-A-Hitman
+110629375	baboubi.com		Baboubi
+111987664	nieuwspaal.nl		Nieuwspaal
+113588262	actualidadpanamericana.com		
+115697940	golagha.ir		Golagha
+117359304	thedeshbhakt.in		The DeshBhakt
+122754122	veryersatznews.com		Very Ersatz News
+122872587	cn.mediamass.net,de.mediamass.net,en.mediamass.net,es.mediamass.net,fr.mediamass.net,it.mediamass.net,pt.mediamass.net		Mediamass
+124625537	isthisbandemo.com		Is This Band Emo?
+125371525	lafuria.fr		La Furia
+125589624	xn--90az.xn--d1atam.xn--p1ai		Oosd.rf
+127418910	nationalpost.8m.com		National Post
+132129933	tscheldt.be		'tScheldt
+135900025	stop.tvklan.al		Stop
+136447619	piranjat.al		Piranjat
+140257067	hambry.com		Hambry
+140367841	dooodwhatthe.com		DOOOD, What The?!
+140842507	nenovinite.com		
+141314631	theedgeheads.com		The Edgeheads
+141800952	cheezmeeza.com		Cheezmeeza
+141988300	es.hambry.com		Hambry en Español
+142353003	quackerygazette.com		The Quackery Gazette
+142429376	fucksnewsnoticreo.com		Fucks News
+142575124	eldeforma.com		El Deforma

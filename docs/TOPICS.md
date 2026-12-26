@@ -516,3 +516,39 @@ alone ([ARCHITECTURE.md](ARCHITECTURE.md), "Where the user is at home").
 **Known limits.** Presidents and parties age with the dictionary. A company's nationality is ignored outside
 politics. Of a story that names home *and* a country abroad nobody says which it is about: it stays open. What isn't
 known in German or English is known in neither.
+
+---
+
+## 12. Which outlets are satire
+
+A step of the same build, with a file of its own: `scripts/dev/topics/satire.mjs` writes `public/topics/satire.txt` from
+Wikidata (CC0). What the app does with it: [ARCHITECTURE.md](ARCHITECTURE.md), "What the front page reads from an item".
+
+```
+npx tsc && node scripts/dev/topics/satire.mjs --cache=/some/folder --list
+```
+
+It asks the same mirror as the other steps, about a hundred queries, each once (they are kept in the folder); the same answers give
+the same file, byte for byte. **To correct it, correct Wikidata and build again.** Nothing is added or taken out by hand.
+
+**Who is in.** Of 121 035 entries that publish (periodicals, news media, websites, programmes, podcasts; no learned
+journals) and have a website or an account, those that *are* satire, rather than having some:
+
+| By | Entries | Why not that alone |
+|---|---|---|
+| class: news satire, satirical newspaper, magazine, website, and what is below | 32 | Wikidata's editors rarely use them |
+| genre: satire and what is below, if that is most of its genres | 81 | a podcast on politics has "political satire" as one of five |
+| description in English or German, the word belonging to what it is: "Irish satire news website" | 169 | 119 of them by nothing else, The Daily Mash, Waterford Whispers News and Reductress among them. "Reportage and satirical commentary" doesn't count |
+
+227 in all. A date of ending is ignored: The Onion has one, meaning its first printed edition.
+
+**What is kept of them.** Accounts (P4033) that are no other entry's; and the website's domain (P856) if it is the
+outlet's own. 129 addresses aren't, for they are a page on somebody's website: the volumes a library has scanned (gallica.bnf.fr, retro.seals.ch),
+a show at its broadcaster's (zdf.de). Nor is a platform or archive, by the host rules the app has anyway, nor a domain three
+or more other entries publish on. A name *below* a domain (`anstalt.zdf.de`) stands for itself and
+is never widened. So no whole host becomes satire. Left are 140 entries with 147 domains and 4 accounts, 6 KB.
+
+**Checked** against the 17 websites the app used to list by hand: 16 are in; der-enthueller.de has no entry in Wikidata. Of
+its six accounts one is (Wikidata doesn't know the others; their links lead to the sites that are).
+Against the 667 websites of all cached posts and pages: it marks two, der-postillon.com and theonion.com, and no other.
+`satire.test.mjs` holds the file, the rules, and that no host and no outlet of the labelled stories is in it.

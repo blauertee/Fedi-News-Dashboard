@@ -268,6 +268,9 @@ year, or if they are missing — after a settings file was loaded, or when the s
 and then together with a news refresh, never by opening a tab. *Remove* deletes region and names.
 Your region is part of the settings file, as the town for the weather is.
 
+Which outlets are satire, and which country a place belongs to, the extension knows from files it brings along
+(built from Wikidata before it was published). It asks nobody about an outlet or a story.
+
 ### 7. Firefox and Mozilla
 
 Like every Firefox add-on, Firefox itself checks with Mozilla
