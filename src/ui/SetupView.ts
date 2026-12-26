@@ -6,6 +6,7 @@ import { setChoice, switchInput, textField } from "./formParts.js";
 import { icon } from "./icons.js";
 import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
+import { sharedPostsForm, sharedPostsText } from "./SharedPostsSettings.js";
 import { placeText, weatherPicker } from "./weatherPicker.js";
 
 export interface SetupViewOptions {
@@ -54,6 +55,7 @@ export class SetupView {
     this.parts = {
       sources: { body: () => this.sources(), value: () => (this.following === null ? "" : plural(settings.followedCount, this.following)) },
       languages: { body: () => this.storyLanguages(), value: () => languagesText(v().languages.allowed) },
+      sharedPosts: { body: () => this.sharedPosts(), value: () => sharedPostsText(v().sharedPosts) },
       primarySources: { body: () => this.outlets("primary", s.primaryText), value: () => formatNames(v().primary.map(nameOf)) },
       regionalOutlets: { body: () => this.outlets("regional", s.regionalText), value: () => formatNames(v().regional.map(nameOf)) },
       town: { body: () => this.town(), value: () => (v().weather.state !== "off" && v().weather.place ? placeText(v().weather.place!) : "") },
@@ -219,6 +221,19 @@ export class SetupView {
       void this.opts.actions.onLanguages(this.languages);
     };
     return [el("p", "hint", getStrings().setup.languagesText), form, this.next("languages", null, confirm)];
+  }
+
+  /** Ticked is what holds; "Next" confirms it, changed or not. */
+  private sharedPosts(): HTMLElement[] {
+    const v = this.values!;
+    let chosen = v.sharedPosts;
+    const form = sharedPostsForm("setup", chosen, (choice) => (chosen = choice));
+    const confirm = (): void => {
+      if (chosen === v.sharedPosts) return;
+      v.sharedPosts = chosen;
+      void this.opts.actions.onSharedPosts(chosen);
+    };
+    return [el("p", "hint", getStrings().setup.sharedText), form, this.next("sharedPosts", null, confirm)];
   }
 
   private outlets(kind: "primary" | "regional", text: string): HTMLElement[] {

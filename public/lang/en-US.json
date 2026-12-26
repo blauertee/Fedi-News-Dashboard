@@ -340,7 +340,9 @@
     "allHidden": "All stories are about topics or from websites you chose to hide.",
     "showHidden": "See hidden websites",
     "otherLanguages": "All new stories are in languages that weren't chosen for this page.",
-    "showLanguages": "Choose languages"
+    "showLanguages": "Choose languages",
+    "noNewsSources": "What is here right now doesn't come from news sources, or was only passed on.",
+    "showShared": "Setting for shared posts"
   },
   "login": {
     "title": "Sign in with Mastodon",
@@ -386,7 +388,7 @@
     },
     "saved": "Saved.",
     "feedSource": "Show news from",
-    "feedSourceHint": "Everyone you follow, or just one of your Mastodon lists. The page is rebuilt when you close this window.",
+    "feedSourceHint": "Or just one of your Mastodon lists. Applies when you close this window.",
     "feedHome": "Everyone I follow",
     "feedList": "List: {title}",
     "languages": "Languages of stories",
@@ -404,8 +406,17 @@
     },
     "languagesLook": "See them",
     "languagesLookLabel": "See the hidden stories in other languages",
+    "shared": "Shared posts (boosts)",
+    "sharedShort": "Stories somebody merely passed on.",
+    "sharedHint": "Stories none of your sources posted themselves: somebody you follow merely passed them on. The page is rebuilt when you close the settings.",
+    "sharedNews": "Only from news sources",
+    "sharedNewsHint": "Shows articles by newsrooms, but no private websites and videos. The right choice for most people.",
+    "sharedNone": "None of it",
+    "sharedNoneHint": "Shows only what your sources post themselves. Fits if you mostly follow news outlets.",
+    "sharedAll": "Everything",
+    "sharedAllHint": "Also shows private websites, blogs and videos. Much of that isn't news.",
     "span": "How far back",
-    "spanHint": "A new edition considers stories from this period. The page is rebuilt when you close this window.",
+    "spanHint": "Stories from this period. Applies when you close this window.",
     "spanHours": {
       "one": "{count} hour",
       "other": "{count} hours"
@@ -471,6 +482,7 @@
     "steps": {
       "sources": "News sources",
       "languages": "Languages of stories",
+      "sharedPosts": "Shared posts",
       "primarySources": "Main sources",
       "regionalOutlets": "Regional sources",
       "town": "Weather",
@@ -481,6 +493,7 @@
     },
     "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty sources make for a full edition.",
     "languagesText": "Which languages may stories be in? The page then never shows any others, even if somebody recommends them.",
+    "sharedText": "What should the page do with stories that none of your sources posted, but somebody merely passed on?",
     "primaryText": "Which one to three outlets should come first in the overview?",
     "regionalText": "Which sources report from the area? Their stories get a section of their own.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",

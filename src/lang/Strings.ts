@@ -440,6 +440,9 @@ export interface Strings {
     showHidden: string;
     otherLanguages: string;
     showLanguages: string;
+    /** Every story was left out by `settings.shared`. */
+    noNewsSources: string;
+    showShared: string;
   };
   /** ui/FediLogin.ts + App.beginLogin status */
   login: {
@@ -510,6 +513,16 @@ export interface Strings {
     languagesHidden: Plural;
     languagesLook: string;
     languagesLookLabel: string;
+    /** What becomes of stories nobody the user follows posted, but somebody boosted. Three choices, each with a sentence. */
+    shared: string;
+    sharedShort: string;
+    sharedHint: string;
+    sharedNews: string;
+    sharedNewsHint: string;
+    sharedNone: string;
+    sharedNoneHint: string;
+    sharedAll: string;
+    sharedAllHint: string;
     span: string;
     spanHint: string;
     /** `{count}` */
@@ -580,6 +593,7 @@ export interface Strings {
     steps: {
       sources: string;
       languages: string;
+      sharedPosts: string;
       primarySources: string;
       regionalOutlets: string;
       town: string;
@@ -590,6 +604,7 @@ export interface Strings {
     };
     sourcesText: string;
     languagesText: string;
+    sharedText: string;
     primaryText: string;
     regionalText: string;
     textSizeText: string;

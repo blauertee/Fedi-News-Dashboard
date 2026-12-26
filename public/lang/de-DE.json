@@ -340,7 +340,9 @@
     "allHidden": "Alle Meldungen betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben.",
     "showHidden": "Ausgeblendete Webseiten ansehen",
     "otherLanguages": "Alle neuen Meldungen sind in Sprachen, die für diese Seite nicht ausgewählt sind.",
-    "showLanguages": "Sprachen auswählen"
+    "showLanguages": "Sprachen auswählen",
+    "noNewsSources": "Was gerade da ist, stammt nicht von Nachrichtenquellen oder wurde nur weitergegeben.",
+    "showShared": "Einstellung für geteilte Beiträge"
   },
   "login": {
     "title": "Mit Mastodon anmelden",
@@ -386,7 +388,7 @@
     },
     "saved": "Gespeichert.",
     "feedSource": "Nachrichten von",
-    "feedSourceHint": "Von allen, denen Sie folgen, oder nur aus einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "feedSourceHint": "Oder nur aus einer Ihrer Mastodon-Listen. Gilt, sobald Sie dieses Fenster schließen.",
     "feedHome": "Allen, denen ich folge",
     "feedList": "Liste: {title}",
     "languages": "Sprachen der Meldungen",
@@ -404,8 +406,17 @@
     },
     "languagesLook": "Ansehen",
     "languagesLookLabel": "Ausgeblendete Meldungen in anderen Sprachen ansehen",
+    "shared": "Geteilte Beiträge (Boosts)",
+    "sharedShort": "Meldungen, die jemand nur weitergegeben hat.",
+    "sharedHint": "Meldungen, die keine Ihrer Quellen selbst veröffentlicht hat: Jemand, dem Sie folgen, hat sie nur weitergegeben. Die Seite wird neu aufgebaut, wenn Sie die Einstellungen schließen.",
+    "sharedNews": "Nur von Nachrichtenquellen",
+    "sharedNewsHint": "Zeigt Artikel von Redaktionen, aber keine privaten Webseiten und Videos. Für die meisten das Richtige.",
+    "sharedNone": "Nichts davon",
+    "sharedNoneHint": "Zeigt nur, was Ihre Quellen selbst veröffentlichen. Passt, wenn Sie vor allem Medien folgen.",
+    "sharedAll": "Alles",
+    "sharedAllHint": "Zeigt auch private Webseiten, Blogs und Videos. Darunter ist vieles, was keine Nachricht ist.",
     "span": "Wie weit zurück",
-    "spanHint": "Eine neue Ausgabe berücksichtigt Meldungen aus diesem Zeitraum. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "spanHint": "Meldungen aus diesem Zeitraum. Gilt, sobald Sie dieses Fenster schließen.",
     "spanHours": {
       "one": "{count} Stunde",
       "other": "{count} Stunden"
@@ -471,6 +482,7 @@
     "steps": {
       "sources": "Nachrichtenquellen",
       "languages": "Sprachen der Meldungen",
+      "sharedPosts": "Geteilte Beiträge",
       "primarySources": "Leitquellen",
       "regionalOutlets": "Regionale Quellen",
       "town": "Wetter",
@@ -481,6 +493,7 @@
     },
     "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
     "languagesText": "In welchen Sprachen dürfen Meldungen sein? Andere zeigt die Seite dann nie, auch wenn sie jemand weiterempfiehlt.",
+    "sharedText": "Was soll die Seite mit Meldungen machen, die keine Ihrer Quellen veröffentlicht, sondern nur jemand weitergegeben hat?",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
     "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",

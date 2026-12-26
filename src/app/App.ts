@@ -327,6 +327,7 @@ export class App {
       blockedOutlets: this.blockedOutlets,
       steering: front.steering,
       languages: front.languages,
+      sources: front.sources,
       instance,
       items: () => pool.currentItems,
       loadLists: () => api.lists(),
@@ -494,6 +495,10 @@ export class App {
     if (session.pool.currentItems.length > 0 && session.pool.currentItems.every((i) => session.front.languages.hides(i))) {
       const showLanguages = { label: s.empty.showLanguages, helper: true, onClick: () => session.settings.open("languages") };
       return { title: s.empty.title, text: s.empty.otherLanguages, actions: [showLanguages] };
+    }
+    if (session.pool.currentItems.length > 0 && session.pool.currentItems.every((i) => session.front.languages.hides(i) || session.front.sources.hides(i))) {
+      const showShared = { label: s.empty.showShared, helper: true, onClick: () => session.settings.open("shared") };
+      return { title: s.empty.title, text: s.empty.noNewsSources, actions: [findSources, showShared] };
     }
     const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
     const lookBack = { label: s.empty.lookBack, helper: true, onClick: () => void this.lookBack() };

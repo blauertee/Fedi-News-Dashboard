@@ -60,6 +60,27 @@ export function choice<V extends string>(name: string, label: string, options: [
   return box;
 }
 
+/** One of a few that take a sentence to explain: large rows, one under the other. */
+export function radioList<V extends string>(name: string, label: string, options: readonly { id: V; name: string; note: string }[], chosen: V, change: (value: V) => void): HTMLElement {
+  const list = el("div", "checks checks--one");
+  list.setAttribute("role", "radiogroup");
+  list.setAttribute("aria-label", label);
+  for (const o of options) {
+    const input = el("input", "");
+    input.type = "radio";
+    input.name = name;
+    input.value = o.id;
+    input.checked = o.id === chosen;
+    input.addEventListener("change", () => change(o.id));
+    const row = el("label", "check");
+    const text = el("span", "", o.name);
+    text.append(el("small", "", o.note));
+    row.append(input, text);
+    list.append(row);
+  }
+  return list;
+}
+
 /** Tick the one of a `choice` that has `value`. */
 export function setChoice(choice: HTMLElement, value: string): void {
   for (const input of choice.querySelectorAll("input")) input.checked = input.value === value;
