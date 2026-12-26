@@ -35,7 +35,7 @@ function check(name, cond, detail = "") {
 }
 
 const TREE = {
-  tech: { id: "tech", label: "Tech", parents: [], children: [], df: 9, interest: 0.7, locked: true },
+  technology: { id: "technology", label: "Technology", parents: [], children: [], df: 9, interest: 0.7, locked: true },
   sports: { id: "sports", label: "Sports", parents: [], children: [], df: 4, interest: -0.5, locked: false },
 };
 const BLOCKED = ["tabloid.example", "spam.example"];
@@ -150,7 +150,7 @@ function answerFileChooser(s, path) {
 
 /** The nodes a user can see and set, compared by affinity + lock (the hierarchy recompute adds seed roots). */
 const prefs = (tree) =>
-  JSON.stringify(Object.fromEntries(["tech", "sports"].map((id) => [id, [tree?.[id]?.interest ?? 0, tree?.[id]?.locked ?? false]])));
+  JSON.stringify(Object.fromEntries(["technology", "sports"].map((id) => [id, [tree?.[id]?.interest ?? 0, tree?.[id]?.locked ?? false]])));
 
 for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
   const t = STRINGS[locale].profileTransfer;
@@ -210,8 +210,8 @@ for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
         const st = window.__fedi.storage;
         await st.set("PROFILE", "blockedOutlets", ["other.example"], 1);
         const other = ${JSON.stringify(TREE)};
-        other.tech.interest = -1;
-        other.tech.locked = false;
+        other.technology.interest = -1;
+        other.technology.locked = false;
         delete other.sports;
         await st.set("PROFILE", "topics:tree", other, 3);
         await st.delete("PROFILE", "feedKnobs");

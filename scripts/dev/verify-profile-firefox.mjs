@@ -103,7 +103,7 @@ const read = (key) =>
   );
 
 const node = (id, interest, locked) => ({ id, label: id, parents: [], children: [], df: 5, interest, locked });
-const TREE = { tech: node("tech", 0.7, true), cooking: node("cooking", -0.5, false) };
+const TREE = { technology: node("technology", 0.7, true), cooking: node("cooking", -0.5, false) };
 
 try {
   await m.send("Addon:Install", { path: extDir, temporary: true });
@@ -141,13 +141,13 @@ try {
   check("the add-on page downloads a file", files?.length === 1, files?.join(", "));
   const text = files ? readFileSync(join(downloads, files[0]), "utf8") : "{}";
   const file = JSON.parse(text);
-  check("…with the profile in it", file.entries?.["topics:tree"]?.value?.tech?.interest === 0.7);
+  check("…with the profile in it", file.entries?.["topics:tree"]?.value?.technology?.interest === 0.7);
   check("…and no sign-in", !text.includes("tok-SECRET-123") && !text.includes("social.invalid"));
   check("the page says where it is", (await message()) === L.exportDone.replace("{fileName}", files?.[0]), await message());
   check("the page is still the dashboard", (await page("return location.href")) === DASH);
 
   console.log("\nload");
-  await put("fedi-news-profile", [["topics:tree", { tech: node("tech", -1, false) }, 3], ["blockedOutlets", [], 1]]);
+  await put("fedi-news-profile", [["topics:tree", { technology: node("technology", -1, false) }, 3], ["blockedOutlets", [], 1]]);
   // Answer the system file dialog: a stand-in picker that has already chosen.
   await chrome(
     `const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
@@ -177,7 +177,7 @@ try {
   await until(() => page("return window.__mark === undefined"), 15_000).catch(() => {});
   await until(() => page("return document.querySelectorAll('.story').length > 0"), 15_000);
   await sleep(1000);
-  check("the interests are back", JSON.stringify((await read("topics:tree"))?.tech) === JSON.stringify(TREE.tech), JSON.stringify((await read("topics:tree"))?.tech));
+  check("the interests are back", JSON.stringify((await read("topics:tree"))?.technology) === JSON.stringify(TREE.technology), JSON.stringify((await read("topics:tree"))?.technology));
   check("the hidden websites are back", JSON.stringify(await read("blockedOutlets")) === '["tabloid.example"]');
   check("this tab was reloaded", (await page("return window.__mark === undefined")) === true);
   await m.send("WebDriver:SwitchToWindow", { handle: other });

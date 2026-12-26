@@ -326,8 +326,9 @@ try {
     await openDashboard();
     await click("#tab-videos");
     const state = () => page(`const d = document.querySelector('dialog.video-dialog'); const n = document.querySelector('.video-dialog__next');
+      const gap = document.querySelector('.video-dialog__gap'); // hidden, Firefox's innerText would give all of it
       return { open: d.open, title: document.querySelector('.video-dialog__title').textContent, phase: document.querySelector('.video-dialog__queue').dataset.phase,
-        line: document.querySelector('.video-dialog__queue').textContent, gap: document.querySelector('.video-dialog__gap').innerText.replace(/\\s+/g, ' '), focus: document.activeElement.className, next: !n.hidden, primary: n.classList.contains('btn--main') }`);
+        line: document.querySelector('.video-dialog__queue').textContent, gap: gap.hidden ? '' : gap.innerText.replace(/\\s+/g, ' '), focus: document.activeElement.className, next: !n.hidden, primary: n.classList.contains('btn--main') }`);
     const toEnd = async () => {
       await waitFor(async () => (await video())?.t > 0.2, 15000);
       await page("const v = document.querySelector('video.video-dialog__media'); v.currentTime = v.duration - 0.4;");

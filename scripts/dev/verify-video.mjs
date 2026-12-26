@@ -350,7 +350,7 @@ const scenarios = {
           check(`${tag} no request to a video host before play`, early.length === 0, early.map((r) => r.url).join(", "));
 
           // ---- the player ------------------------------------------------------------
-          const affinity0 = await s.ev("window.__fedi.topicStore.getInterest('news')");
+          const affinity0 = await s.ev("window.__fedi.topicStore.getInterest('politics')");
           await s.realClick(playSel(VIDEOS.youtube.canonicalUrl));
           await until(() => s.ev(Q.dialogOpen), Boolean, 3000);
           check(`${tag} the headline opens the player`, await s.ev(Q.dialogOpen));
@@ -410,7 +410,7 @@ const scenarios = {
           check(`${tag} …exactly one player at a time`, (await s.ev(Q.anyMedia)) === 1);
           await s.key("Escape");
           await sleep(400);
-          const affinity1 = await s.ev("window.__fedi.topicStore.getInterest('news')");
+          const affinity1 = await s.ev("window.__fedi.topicStore.getInterest('politics')");
           check(`${tag} playing counts as opening: the item's topic is nudged`, affinity1 !== affinity0, `${affinity0} → ${affinity1}`);
 
           // A portrait native video: the dialog at its real aspect.

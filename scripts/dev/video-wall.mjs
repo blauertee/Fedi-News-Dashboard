@@ -190,7 +190,7 @@ export function seedItems(instance, articles = 14) {
     sourcePostCreatedAt: new Date(now - i * 60_000).toISOString(),
     description: "A short description of the story that appears beneath the headline.",
     tags: ["news"],
-    topics: ["news"],
+    topics: ["politics"], // "news" is none: a rubric
     engagement: { favourites: 5, reblogs: 1 },
     popularity: 0,
     score: 1 - i / 100,
