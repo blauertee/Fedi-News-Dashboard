@@ -357,7 +357,8 @@ const scenarios = {
         await s.until("window.__fedi.storage.get('CACHE', 'dismissed', 2)", (d) => d?.length === 1);
         await reload(s.send);
         await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-        check(`[${width}] after a reload: the stub in its place, of the same size`, (await s.ev(Q.boxes)).stub === boxes[urls[1]], [(await s.ev(Q.boxes)).stub, boxes[urls[1]]]);
+        check(`[${width}] after a reload: the stub in its place, of the same size`, (await s.ev(Q.boxes)).stub === boxes[urls[1]],
+          [(await s.ev(Q.boxes)).stub, boxes[urls[1]], await s.ev("window.__fedi?.storage.get('CACHE', 'dismissed', 2)"), await s.ev("location.hash + ' ' + document.body.innerText.slice(0, 400)")]);
         await s.click(".stub button");
         check(`[${width}] …its Undo brings back story and interests`, (await s.until(affinity, (a) => a === before)) === before && (await s.ev("document.querySelectorAll('.stub').length")) === 0);
 
