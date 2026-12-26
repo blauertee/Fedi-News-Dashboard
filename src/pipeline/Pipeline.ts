@@ -18,6 +18,7 @@ import { resolveVideo } from "./VideoResolver.js";
 import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
+import { languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -39,6 +40,8 @@ export interface PipelineStages {
   blockedOutlets: BlockedOutletStore;
   /** The regional and satire outlets, read once per run (`loadOutletLists`). */
   outletLists: () => Promise<OutletLists>;
+  /** The languages stories may be in (`app/StoryLanguageStore`), read once per run; null: all. */
+  storyLanguages?: () => Promise<ReadonlySet<string> | null>;
 }
 
 /**
@@ -100,6 +103,8 @@ interface Candidate {
   statuses: MastodonStatus[];
   /** Behind a link shortener — the outlet isn't known before the page is opened. */
   shortened: boolean;
+  /** The language set on the post it came from. */
+  postLanguage: string | null;
 }
 
 /** What one enrichment came to. */
@@ -114,6 +119,7 @@ interface RunState {
   knownUrls: ReadonlySet<string>;
   blocked: ReadonlySet<string>;
   lists: OutletLists;
+  languages: ReadonlySet<string> | null;
   dedup: Deduplicator;
   /** Who represents a URL in this run: the candidate, later its finished item. */
   owners: Map<string, NewsItem>;
@@ -266,6 +272,7 @@ export class Pipeline {
         linkOnly: link !== null,
         statuses: [status],
         shortened: hostMatches(url, shortenerHosts),
+        postLanguage: status.language ?? null,
       };
       byUrl.set(url, candidate);
       candidates.push(candidate);
@@ -310,6 +317,7 @@ export class Pipeline {
       knownUrls: opts.knownUrls ?? new Set(),
       blocked,
       lists,
+      languages: (await this.stages.storyLanguages?.()) ?? null,
       dedup,
       owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
     };
@@ -358,6 +366,9 @@ export class Pipeline {
    * the platform must not learn of it before the user presses play
    * (docs/PRIVACY.md) — its page would add nothing either (YouTube's are over
    * 1 MB, with the same generic keywords on every video).
+   *
+   * Nor is the page of a story that is certainly in a language the user doesn't
+   * want (`isForeign`): it won't be shown.
    */
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
@@ -367,11 +378,20 @@ export class Pipeline {
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
       const topics = await this.topicsOf(c, hashtags, { outlet: item.outletDomain });
-      const own: NewsItem = { ...item, topics };
+      const own: NewsItem = { ...item, topics, ...spoken(languageOf(c, item)) };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);
       return { item: own };
+    }
+    const expected = languageOf(c, item);
+    if (isForeign(c, expected, run.languages)) {
+      if (item.viaTag) return this.prune(item, "other-language");
+      const known: NewsItem = { ...item, ...spoken(expected) };
+      classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists);
+      run.owners.set(known.canonicalUrl, known);
+      debug.sample("language", { url: item.canonicalUrl, title: item.title, lang: expected.lang, page: "not read" });
+      return { item: known };
     }
     let meta: PageMetadata | null = null;
     let finalUrl = item.canonicalUrl;
@@ -442,6 +462,7 @@ export class Pipeline {
       topics,
     };
     if (video) enriched.video = video;
+    Object.assign(enriched, spoken(languageOf(c, enriched, finalUrl, meta)));
     classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists);
     run.owners.set(enriched.canonicalUrl, enriched);
     debug.sample("item", enriched);
@@ -508,6 +529,34 @@ export class Pipeline {
     debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason });
     return { item: null };
   }
+}
+
+/** The language of a story by all that is known: of its post, its card and, once it was read, its page. */
+function languageOf(c: Candidate, { title, description, canonicalUrl }: NewsItem, url = canonicalUrl, meta: PageMetadata | null = null): StoryLanguage {
+  return languageOfStory({
+    title,
+    description,
+    url,
+    page: meta?.languages ?? [],
+    card: c.card?.language ?? null,
+    status: c.postLanguage,
+    post: c.postText,
+  });
+}
+
+function spoken({ lang }: StoryLanguage): { lang?: string } {
+  return lang === null ? {} : { lang };
+}
+
+/**
+ * Whether the page needn't be read, because the story is in another language than the
+ * user wants and there is no doubt about it: the card gives headline and teaser, their
+ * words settle it, and neither the card nor the address names a wanted language.
+ */
+function isForeign(c: Candidate, { lang, sure }: StoryLanguage, allowed: ReadonlySet<string> | null): boolean {
+  if (allowed === null || !sure || lang === null || allowed.has(lang)) return false;
+  if (!c.card?.title.trim() || c.linkOnly || c.shortened) return false;
+  return ![languageCode(c.card.language), languageOfUrl(c.item.canonicalUrl)].some((l) => l !== null && allowed.has(l));
 }
 
 /** An address without its query. */

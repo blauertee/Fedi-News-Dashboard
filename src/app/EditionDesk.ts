@@ -1,6 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NewsPool } from "./NewsPool.js";
 import type { StorySteering } from "./StorySteering.js";
+import type { StoryLanguageStore } from "./StoryLanguageStore.js";
 import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
 import type { NewsItem } from "../domain/models.js";
@@ -17,8 +18,8 @@ import { breath } from "../util/breath.js";
 
 /**
  * Where editions are made: hands the composer everything it asks for — which
- * items are one story, the user's main sources, what was read, sent away or
- * blocked — and stores the result. DOM-free.
+ * items are one story, the user's main sources, what was read, sent away, blocked or
+ * is in a language they don't want — and stores the result. DOM-free.
  */
 export class EditionDesk {
   /** Which stories the pool holds, as last worked out: "3 new stories" and the edition that shows them ask the same. */
@@ -31,6 +32,8 @@ export class EditionDesk {
       editions: EditionStore;
       history: ReadHistoryStore;
       steering: StorySteering;
+      /** As last loaded; read anew for every edition. */
+      languages: StoryLanguageStore;
       /** Score the pool by the interests as they are now (`StatsUpdater.rescore`). */
       rescore?: () => Promise<void>;
       now?: () => number;
@@ -40,8 +43,9 @@ export class EditionDesk {
   /** Whether `least` stories or more have reached the pool since `current` was made — an upper bound for `preview`, at next to no cost. */
   hasArrivals(current: CurrentEdition, least: number): boolean {
     const known = new Set(current.edition.known);
+    const { pool, languages } = this.deps;
     let left = least;
-    return this.deps.pool.currentItems.some((i) => !known.has(hash(i.canonicalUrl)) && --left <= 0);
+    return pool.currentItems.some((i) => !languages.hides(i) && !known.has(hash(i.canonicalUrl)) && --left <= 0);
   }
 
   /** What a new edition would bring compared with `current`. */
@@ -82,9 +86,9 @@ export class EditionDesk {
 
   /** The pool as it is now, and what the composer asks about it. `followUps` takes a second look at the whole pool; the preview, which only counts, does without. */
   private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext }> {
-    const { storage, pool, history, steering } = this.deps;
+    const { storage, pool, history, steering, languages } = this.deps;
     const now = (this.deps.now ?? Date.now)();
-    const [main, read, hashtags] = await Promise.all([primarySources(storage).list(), history.list(now), readHashtagState(storage), steering.load()]);
+    const [main, read, hashtags] = await Promise.all([primarySources(storage).list(), history.list(now), readHashtagState(storage), steering.load(), languages.load()]);
     pool.markRead(read.map((r) => r.url));
     const items = [...pool.currentItems]; // more may arrive meanwhile
     const stories = await this.storiesIn(pool.currentItems, main);
@@ -95,7 +99,7 @@ export class EditionDesk {
         now,
         primarySources: new Set(main),
         // A hashtag given up: what it brought goes with the next edition.
-        excluded: (item) => steering.excludes(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
+        excluded: (item) => steering.excludes(item) || languages.hides(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
         cluster: stories.cluster,
         sameStory: stories.sameStory,
         ...(followUpOf ? { followUpOf } : {}),

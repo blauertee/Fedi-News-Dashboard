@@ -5,6 +5,7 @@ import type { LockRunner } from "../platform/sync/LockRunner.js";
 import { throwIfAborted } from "../platform/sync/Deadline.js";
 import { AppError, HttpError, isGone, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
 import { RequestBudget } from "../app/RequestBudget.js";
+import { StoryLanguageStore } from "../app/StoryLanguageStore.js";
 import { EvidenceModel } from "./evidence.js";
 import { EvidenceLog } from "./EvidenceLog.js";
 import { HashtagStore } from "./HashtagStore.js";
@@ -203,7 +204,10 @@ export class HashtagController {
       if (!state.enabled && !unfinished && state.orphans.length === 0) return;
       const allowedNow = state.problem === "permission" && (await this.deps.canFollow());
       if (this.now() < state.nextEvalAt && !allowedNow) return;
-      await this.evaluateNow(items, signal);
+      // What the page keeps from the user because of its language says nothing about their sources.
+      const languages = new StoryLanguageStore(this.deps.storage);
+      await languages.load();
+      await this.evaluateNow(items.filter((i) => !languages.hides(i)), signal);
     } catch (err) {
       const error = toAppError(err);
       const { retryMs, unsupportedRetryMs } = getConfig().hashtagFollow.evaluation;

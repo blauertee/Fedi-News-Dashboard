@@ -24,6 +24,9 @@ const PLACE_KEY = "frontPagePlace";
 const PLACE_REVISION = 2;
 const BROKEN_KEY = "brokenPictures";
 const BROKEN_REVISION = 1;
+/** true: the current edition no longer fits the settings (`outdate`). */
+const OUTDATED_KEY = "editionOutdated";
+const OUTDATED_REVISION = 1;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {
@@ -91,18 +94,40 @@ export class EditionStore {
   /**
    * Let `make` compose what follows the edition `after` (its id; null: none) and
    * store it. If another tab was quicker, its edition is returned instead and
-   * nothing is made. Null when `make` has none.
+   * nothing is made. Null when `make` has none — then an outdated edition is gone, too.
    */
   next(
     after: string | null,
     make: () => Promise<{ edition: Edition; pool: readonly NewsItem[]; provisional: boolean } | null>,
   ): Promise<CurrentEdition | null> {
     return this.exclusively(async () => {
-      const stored = await this.load();
-      if (stored && stored.edition.id !== after) return stored;
+      const [stored, outdated] = await Promise.all([this.load(), this.isOutdated()]);
+      if (stored && stored.edition.id !== after && !outdated) return stored;
       const made = await make();
-      return made && this.put(made.edition, made.pool, made.provisional);
+      if (made) return this.put(made.edition, made.pool, made.provisional);
+      if (outdated) await this.retire(stored);
+      return null;
     });
+  }
+
+  /**
+   * The settings changed so that the current edition shows what it no longer may: a new one
+   * has to take its place the next time a page is opened or asks (`next`), whether or
+   * not there is any news. Past editions stay as they are.
+   */
+  async outdate(): Promise<void> {
+    await this.storage.set("CACHE", OUTDATED_KEY, true, OUTDATED_REVISION);
+  }
+
+  async isOutdated(): Promise<boolean> {
+    return (await this.storage.get<boolean>("CACHE", OUTDATED_KEY, OUTDATED_REVISION)) === true;
+  }
+
+  /** No edition takes its place: it is a past one now. */
+  private async retire(current: CurrentEdition | null): Promise<void> {
+    await this.shelve(current);
+    await this.storage.delete("CACHE", EDITION_KEY);
+    await this.storage.delete("CACHE", OUTDATED_KEY);
   }
 
   private async put(edition: Edition, pool: readonly NewsItem[], provisional: boolean): Promise<CurrentEdition> {
@@ -120,12 +145,16 @@ export class EditionStore {
     const { id } = current.edition;
     const before = await this.load();
     await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
-    // One that was to be replaced, or never had a story, is nothing to go back to.
-    if (before && !before.provisional && before.page.blocks.length > 0 && before.edition.id !== id) {
-      const kept = [before.page, ...(await this.past()).filter((e) => e.id !== id && e.id !== before.page.id)];
-      await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
-    }
+    await this.storage.delete("CACHE", OUTDATED_KEY);
+    if (before?.edition.id !== id) await this.shelve(before);
     log.debug("edition saved", { id, provisional: current.provisional === true });
+  }
+
+  /** Put `before` with the past editions — unless it was to be replaced, or never had a story: that is nothing to go back to. */
+  private async shelve(before: CurrentEdition | null): Promise<void> {
+    if (!before || before.provisional || before.page.blocks.length === 0) return;
+    const kept = [before.page, ...(await this.past()).filter((e) => e.id !== before.page.id)];
+    await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
   }
 
   /** The editions before the current one, newest first. */
@@ -188,6 +217,7 @@ export class EditionStore {
       await this.storage.delete("CACHE", PAST_KEY);
       await this.storage.delete("CACHE", PLACE_KEY);
       await this.storage.delete("CACHE", BROKEN_KEY);
+      await this.storage.delete("CACHE", OUTDATED_KEY);
     });
   }
 

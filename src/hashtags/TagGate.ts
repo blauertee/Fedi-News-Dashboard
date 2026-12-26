@@ -7,6 +7,7 @@ import { TtlMap } from "../discovery/TtlCache.js";
 import { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import { WallCacheStore } from "../app/WallCacheStore.js";
 import { LocaleStore } from "../app/LocaleStore.js";
+import { StoryLanguageStore } from "../app/StoryLanguageStore.js";
 import { browserLanguages, primarySubtag, resolveLocale } from "../lang/locale.js";
 import { PoolMemory, recognisedOutlets } from "./PoolMemory.js";
 import { strangerProblem, type StrangerRules } from "./supply.js";
@@ -201,8 +202,10 @@ export async function deliveryOf(storage: StorageFacade, tag: string, since: num
   return { days: days.length, rawPerDay: days.length === 0 ? 0 : raw / days.length, silentDays: dayOf(now) - lastKept };
 }
 
-/** Primary subtags of the languages the user uses the app in. */
+/** The languages stories may be in — while that is any, the one the user uses the app in. */
 export async function userLanguages(storage: StorageFacade): Promise<ReadonlySet<string>> {
+  const chosen = await new StoryLanguageStore(storage).load();
+  if (chosen) return chosen;
   const choice = await new LocaleStore(storage).load();
   return new Set([primarySubtag(resolveLocale(choice, browserLanguages(), getConfig().i18n))]);
 }
