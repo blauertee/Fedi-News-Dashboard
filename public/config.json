@@ -873,7 +873,8 @@
       "minStem": 4,
       "neverAfterHyphen": ["person", "product", "work"],
       "teamRoots": ["sports"],
-      "teaserKinds": ["person"]
+      "teaserKinds": ["person"],
+      "needSupport": ["Haushund", "Hauskatze"]
     },
     "statistics": {
       "halfLifeDays": 21,

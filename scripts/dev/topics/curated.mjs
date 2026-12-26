@@ -137,6 +137,7 @@ export const OPEN = [
   "de:Alert", "en:Alert", "en:TC", "en:WC", "fr:Main", "es:Main", "en:Column", "es:Fronteras", "de:Fronteras", "en:Fronteras", "de:Muse", "en:Muse", "en:Social", "de:Bürgermeister", "de:Rüstung", "de:Bezahldienst", "de:Eltern",
   "de:Traum", "de:Träume", "de:Rat", "de:Rechte", "de:Berliner", "en:brand", "en:Phones", "de:Hauptbahnhof", "de:Main", "de:Speicher",
   "de:Verdrängung", "de:Prozess", "de:Unwetter", "en:interceptors", "de:Kongress", "en:Long", "en:Short", "en:Time", "en:Day", "de:Zukunft", "de:Kandidatur", "de:Ostdeutschland", "de:Wahlkreis",
+  "de:Widerstand", // against somebody, hardly ever in ohms
 ];
 
 /** Broader topic → the topics (by id, i.e. their article's title in the German Wikipedia) that belong there. "": none. */
@@ -208,7 +209,7 @@ Bar (Lokal) | Bauernhof | Baumgarten (Familienname) | Baustelle | Bauwerk | Befr
 Berufsleben | Berufung (Recht) | Beschluss (deutsches Recht) | Beschäftigung | Block (Familienname) | Blockbuster | Board of Directors | Breakdance | Bruderschaft | Brücke | Büro
 Category:Intergovernmental elections | Chronologie | College | Community (Fernsehserie) | Computer | Computing | Cult | Customer-Relationship-Management | Daten | Datensicherung
 Debatte | Dekodierer | Denken | Denkmal | Depot (Militär) | Design | Deutsche Sprache | Dialog | Diplomatie | Diskussion | Dividenden (Walzer) | Doppelspitze | Download | Drama
-Dumping | E-Mail | Earnings | Eating | Ehe | Einkauf | Einkauf (Konsum) | Einkommen | Einschränkung | Eisenbahn | Eklat | Elektrischer Widerstand | Englische Sprache
+Dumping | E-Mail | Earnings | Eating | Ehe | Einkauf | Einkauf (Konsum) | Einkommen | Einschränkung | Eisenbahn | Eklat | Englische Sprache
 Entschuldigung | Erde | Erhaltung | Erholung | Ermittlung | Erwachsener Mensch | Erwerbstätigkeit | Essay | Euro | Exekutive | Exercise | Exploit | Export | Fahrzeug | Faktencheck
 Familie | Fansite | Feiertag | Felsenkeller | Ferien | Fest | Festival | Festplatte | Feuer | Finale (Wettkampf) | Finanzdienstleistung | Finanzierung | Flucht | Fluss | Forschung
 Forschung und Entwicklung | Forschungseinrichtung | Frau | Freispruch | Freizeit | Frequently Asked Questions | Freundschaft | Frieden | Frisur | Förderverein | Füllstand | Gadget

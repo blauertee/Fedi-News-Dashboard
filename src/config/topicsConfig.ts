@@ -60,6 +60,8 @@ export interface TopicsConfig {
     teamRoots: string[];
     /** Kinds of topics that count when only the first sentence of the teaser names them. */
     teaserKinds: string[];
+    /** Topics whose names are figures of speech too often to count when they are named only once. */
+    needSupport: string[];
   };
   /** topics/tagStatistics.ts */
   statistics: {
@@ -183,6 +185,7 @@ export const DEFAULT_TOPICS: TopicsConfig = {
     neverAfterHyphen: ["person", "product", "work"],
     teamRoots: ["sports"],
     teaserKinds: ["person"],
+    needSupport: ["Haushund", "Hauskatze"],
   },
   statistics: {
     halfLifeDays: 21,

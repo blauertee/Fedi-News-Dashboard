@@ -70,7 +70,7 @@ Endings (plural, case) are only cut when the shorter word is a **known** spellin
 
 ### 3.2 The dictionary (`EntityIndex.ts`, `public/topics/topics.txt`)
 
-3372 concepts with their German and English spellings (489 KB, **183 KB
+3371 concepts with their German and English spellings (489 KB, **183 KB
 compressed**), each linked to its Wikidata item and filed under a broader topic. It
 answers without a request. `scripts/dev/topics/` builds it:
 
@@ -295,7 +295,8 @@ node scripts/dev/topics/build.mjs   --cache=/some/folder --audit
 Read the audit: tags found under another name, unknown tags, words that mean one
 thing in German and another in English, topics that stand in many headlines and are
 hardly ever a tag there (candidates for `GENERAL` and `NOT_IN_TEXT`), 200 random
-broader topics no hand chose. Correct `curated.mjs`, build again, run `npm test`
+broader topics no hand chose. A tag that means something else than the concept Wikipedia
+files it under goes to `OPEN` ("Widerstand": against somebody, hardly ever in ohms). Correct `curated.mjs`, build again, run `npm test`
 (`scripts/topics.test.mjs`, `topics-text.test.mjs`). The build stops if its bulk
 redirects disagree with what the live API said. `--why=ki,eu` explains single spellings.
 
@@ -389,12 +390,16 @@ in front. The headline is cut into words, and the longest run of up to six that 
 spelling in the dictionary counts, with the endings a name takes on in a sentence
 ("Israels", "in der Europäischen Union", "Trump's"). Every doubt means no:
 
-- **What is too general** (423 of the 3372 concepts, `GENERAL` in `curated.mjs`): "Mensch",
+- **What is too general** (422 of the 3371 concepts, `GENERAL` in `curated.mjs`): "Mensch",
   "Regierung", "Streit", "Kosten" stood in 13 to 70 headlines and teasers of well-tagged
   stories each and were a tag there once or never. As a tag they still count.
 - **What means something else in a sentence**: a subject's one-word alias that is neither its
   name nor ever used as a tag ("warmer" → heating), found when the dictionary is built, and
   some 70 by hand (`NOT_IN_TEXT`): Bund, Essen, "strikes", "plant".
+- **What is mostly a figure of speech** (`topics.inText.needSupport`: dogs and cats) has to be
+  named twice, or beside something akin. "Schlafende Hunde wecken" is about no dog.
+- **The end of a longer English term**: a subject right behind another one is part of its name.
+  "IP address space" is about addresses, not about space.
 - **How it is written:** a capital for names, and for everything in German; a short word only
   in capitals ("KI", never "who"), unless that is the topic's name ("Rom") or an organisation
   written like a word ("Nato"); "Jean-Claude" is no chatbot, "Further" not Fürth.

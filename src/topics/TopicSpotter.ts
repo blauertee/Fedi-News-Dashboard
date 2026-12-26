@@ -19,6 +19,10 @@ import { foldKey } from "./tagText.js";
  *  - Names must be written like names; in German every topic is a noun with a capital.
  *  - A word of up to four letters must be an abbreviation in capitals (`minWordChars`),
  *    unless the topic is really called that ("Rom", not "who").
+ *  - A subject right behind another one is the end of a longer English term: "IP Address
+ *    Space" is about no space.
+ *  - What is mostly a figure of speech in a headline (`needSupport`: "If your dog bites …")
+ *    must be named twice, or beside something akin.
  *  - In a story about sport a town is mostly a team.
  *  - Whatever else the teaser mentions is too often a source, a venue or an example.
  *
@@ -70,12 +74,19 @@ export function spotTopics(index: EntityIndex, text: StoryText, cfg: Knobs = get
   const below = hitsIn(index, first, language, "teaser", cfg);
   const sport = [...title, ...below].some((h) => isUnder(index, h.id, cfg.teamRoots));
   const found = new Map<TopicId, SpottedTopic>();
+  const all = [...title, ...hitsIn(index, text.teaser, language, "teaser", cfg)];
   for (const { entity, id, spelling, where } of [...title, ...below]) {
     if (where === "teaser" && !cfg.teaserKinds.includes(entity.kind)) continue;
+    if (cfg.needSupport.includes(id) && !isSupported(entity, all)) continue;
     if (sport && entity.kind === "place") continue;
     if (!found.has(id)) found.set(id, { id, spelling, where });
   }
   return [...found.values()].slice(0, cfg.maxTopics);
+}
+
+/** Whether a story names a topic more than once, or another one beside it that belongs to the same broader topic. */
+function isSupported(entity: TopicEntity, hits: readonly Hit[]): boolean {
+  return hits.filter((h) => h.id === entity.id).length > 1 || hits.some((h) => h.id !== entity.id && h.entity.parent !== null && h.entity.parent === entity.parent);
 }
 
 /** Whether a topic is one of `roots` or belongs under one. */
@@ -102,6 +113,7 @@ function hitsIn(index: EntityIndex, text: string, language: Language, where: Spo
   const tokens = tokensOf(text);
   const stops = stopwords()[language];
   const hits: Hit[] = [];
+  let lastSubjectEnd = -1;
   for (let i = 0; i < tokens.length; ) {
     let words = 1;
     for (let n = Math.min(cfg.maxNameWords, tokens.length - i); n >= 1; n--) {
@@ -123,7 +135,10 @@ function hitsIn(index: EntityIndex, text: string, language: Language, where: Spo
       const { entity } = match;
       if (!isVague(entity) && !isWritten(match, spelling, language, cfg, first.before === "hyphen")) continue;
       words = n; // also what is too general: "Deutsche Sprache" doesn't name Germany
-      if (!isVague(entity)) hits.push({ entity, id: entity.id, spelling, where, at: first.at });
+      // "IP Address Space": the end of a term, not a second topic.
+      const isTail = language === "en" && entity.kind === "subject" && first.before === "space" && lastSubjectEnd === first.at - 1;
+      if (entity.kind === "subject") lastSubjectEnd = last.at + last.text.length;
+      if (!isVague(entity) && !isTail) hits.push({ entity, id: entity.id, spelling, where, at: first.at });
       break;
     }
     const own = tokens[i]!;

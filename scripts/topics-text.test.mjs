@@ -149,6 +149,11 @@ function memStorage() {
   none("what the teaser mentions is only a mention", ["Berlin", "Norddeutscher Rundfunk", "Krankenhaus"], "Zu schnell gefahren", "de", "Wie der NDR berichtet, kam der Fahrer in Berlin ins Krankenhaus.");
   none("part of a name is no topic", ["Islam", "Deutschland"], "Die Islamische Republik und die Deutsche Sprache");
   none("words don't grow together", ["Indien"], "Er kam in Dien Bien Phu an");
+  none("an address space is about no space", ["Raumfahrt"], "The IP address space is running out", "en");
+  none("resistance against somebody isn't measured in ohms", ["Elektrischer Widerstand"], "Widerstand gegen das neue Gesetz wächst");
+  none("a dog as a figure of speech is no pet", ["Haushund"], "Schlafende Hunde wecken: Warum die Partei schweigt");
+  const dogs = read("Hunde an die Leine", "Für Hunde gelten im Wald neue Regeln.");
+  check("…a story about dogs is about dogs", dogs.includes("Haushund"), dogs);
 
   const some = (name, wanted, title, language = "de", teaser = "") => {
     const got = read(title, teaser, language);
@@ -256,7 +261,7 @@ function memStorage() {
 // ---- through the pipeline ----------------------------------------------------------------------
 
 {
-  const page = (title, extra = "") => `<html lang="de"><head><meta property="og:type" content="article"><meta property="og:title" content="${title}">${extra}</head><body></body></html>`;
+  const page = (title, extra = "") => `<html lang="de"><head><meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-25T09:00:00Z"><meta property="og:title" content="${title}">${extra}</head><body></body></html>`;
   const pages = {
     "https://a.example/lokales/polen-drohnen-100.html": page("Polen testet neue Drohnen an der Grenze"),
     "https://a.example/wissen/polen-drohnen-200.html": page("Polen testet neue Drohnen an der Grenze", '<meta name="keywords" content="Rüstungsindustrie">'),
@@ -305,7 +310,7 @@ function memStorage() {
     // Letters that mean something in German or English: "Rat", "Gift", "Essen", "Die".
     fr: ["Le Rat et la Nation : Essen, Nvidia et la Bourse selon Donald Trump", "Après de longues négociations, les partis se sont mis d’accord sur un texte qui doit être adopté."],
   };
-  const told = (lang, declared = lang) => `<html lang="${declared}"><head><meta property="og:type" content="article"><meta property="og:title" content="${T[lang][0]}"><meta property="og:description" content="${T[lang][1]}"></head><body></body></html>`;
+  const told = (lang, declared = lang) => `<html lang="${declared}"><head><meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-24T09:00:00Z"><meta property="og:title" content="${T[lang][0]}"><meta property="og:description" content="${T[lang][1]}"></head><body></body></html>`;
   const address = (what) => `https://a.example/lokales/${what}-100.html`;
   const shared = (id, what, lang, cardLang = lang) => {
     const p = post(id, address(what), T[lang][0], "de"); // whoever shares it writes German
