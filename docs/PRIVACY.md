@@ -28,7 +28,8 @@ storage on Android), never sent anywhere:
 
 Signing out deletes the token, the editions and the list of what you read; you
 choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
-deletes everything.
+deletes everything. (If you have them deleted, a random number stays behind: it keeps
+another open tab from writing the old settings back, and says nothing about you.)
 
 If you use **Settings → Back up and sign out → Save to a file**, your interests, hidden
 websites, saved stories, language and settings — the weather town and the helper's

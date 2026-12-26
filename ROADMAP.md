@@ -77,8 +77,9 @@ _Storage seam_
 - [x] Implement `TopicHierarchy.recompute` (subsumption DAG → transitive reduction →
       tree; seeded roots + emergent roots)
 - [x] Implement `TopicScorer` (specificity-weighted max boost + multiplicative, tree-aware hide gate) and `InterestLearner` (df-scaled affinity learning from opens/dismissals)
-- [ ] _(optional, later)_ LLM/embedding merge of semantic near-synonyms in
-      `TagNormalizer` if too many duplicates survive trivial normalization
+- [x] One topic however it is written: a shipped dictionary instead of folding, broader
+      topics from knowledge instead of co-occurrence, no LLM ([docs/TOPICS.md](docs/TOPICS.md);
+      replaces the canonicalization and the subsumption tree above)
 - [x] **Done when:** tiles carry topic chips and a popularity indicator, and the wall orders by `score`.
 
 **1D · Progressive loading & ordering** — _needs 1B (richer once 1C lands)_

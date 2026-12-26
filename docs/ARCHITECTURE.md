@@ -497,8 +497,9 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   `CooccurrenceStore` writes them once per pipeline run (plus a debounce safety
   net) instead of once per item, and they are capped (`cooccurrence.*`) and fade
   (`topics.statistics.halfLifeDays`).
-- **The topic dictionary is read when a refresh needs it**, never to paint a page:
-  a new tab reads only the stored names of the topics in use.
+- **The topic dictionary is read when a refresh needs it** (or the Interests window,
+  or a click on a story tagged before a word was known), never to paint a page: a new
+  tab reads only the stored names of the topics in use.
 
 ## Editions
 
@@ -582,7 +583,8 @@ older stories moving up behind read ones aren't announced as news.
 
 `pipeline/StoryClusterer.ts` finds items that are *obviously* the same story, so an
 event is on the page once, with the other outlets as `memberUrls` ("Also in …").
-`EditionDesk` passes both of its answers to `compose` and `previewUpdate`:
+`EditionDesk` passes both of its answers to `compose` and `previewUpdate` (from
+`storyMatcherInSlices`, the same with pauses):
 
 ```ts
 const main = await primarySources(storage).list();

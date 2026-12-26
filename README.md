@@ -703,8 +703,8 @@ by how *broad* a tag is (its share of items), so a niche tag learns fast and a
 broad root only after sustained disinterest — the breadth correction lives in the
 **learning rate**, not the ranking. The split `s = k^(−CREDIT_SPLIT)` shares one
 interaction's credit across the item's `k` topics, so a click on a
-keyword-stuffed page can't mint a dozen full-strength interests. A topic the user **locks** in the
-[Interests dialog](#ui) is skipped by learning. Affinity + lock persist in the
+keyword-stuffed page can't mint a dozen full-strength interests. A topic the user has **chosen** a
+level for in the [Interests dialog](#ui) is skipped by learning. Affinity + lock persist in the
 portable PROFILE tree and take effect with the next edition.
 
 ### Ranking
