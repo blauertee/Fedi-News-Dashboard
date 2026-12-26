@@ -449,7 +449,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the languages of stories, the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | the news pool (items + metadata + scores), the current and the last editions, what was read lately, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -833,7 +833,8 @@ The news pool keeps itself fresh — and the page still.
 - **Settings apply at once.** Changing the feed source or the time span rebuilds
   the pool when the Settings dialog closes and makes a first edition of it (old items,
   editions and both cursors belong to the old feed; other tabs follow the rebuild);
-  the refresh interval restarts the scheduler.
+  the refresh interval restarts the scheduler. Other languages of stories need no new
+  pool, only a new edition, made when the dialog closes — or by the next page that opens.
 - **Fresh without an open tab (Firefox extension).** The extension's background
   (an MV3 event page) keeps the pool warm so the *next* new tab is already
   current: [`BackgroundRefresher`](src/app/BackgroundRefresher.ts) wakes on one
@@ -895,14 +896,22 @@ The news pool keeps itself fresh — and the page still.
   ([`SavedStore`](src/app/SavedStore.ts), part of the settings file;
   [`ReadHistoryStore`](src/app/ReadHistoryStore.ts), on this device only).
 - **Settings in short pages.** *Display* (text size, light or dark, language) · *News*
-  (where they come from, how far back, how often) · *Sources* (find some; **main
+  (where they come from, in which languages, how far back, how often) · *Sources* (find some; **main
   sources**, which stand for a story several outlets report and matter more on the
   overview; regional ones; hidden websites) · *Topics* · *Reading and weather* · *Simple
   mode* · *Back up and sign out*. Every change takes effect at once. In **simple mode**
   the settings are a short window with text size, appearance and whom to ask for help;
   the rest waits behind *For the helper*, and Sources and Interests leave the top line.
+- **Only the languages one reads.** Followed accounts boost what they like, in any
+  language. *Settings → News → Languages of stories* limits the page to a chosen set,
+  strictly: no story in another language in any block, among *Also in …*, in the number
+  of new stories or on *On your topics*. The language is what the article declares
+  (JSON-LD, Open Graph, `<html lang>`), else what its words say; a story whose language
+  can't be told is left out as well. The settings say how many stories that hides, and
+  which. All languages until somebody chooses; the setup suggests the page's own and has
+  it confirmed. Past editions, saved and recently read stories stay as they are.
 - **A setup checklist** after the first sign-in on a device
-  ([`SetupView`](src/ui/SetupView.ts)): sources, main and regional sources, weather, text
+  ([`SetupView`](src/ui/SetupView.ts)): sources, languages, main and regional sources, weather, text
   size, who helps, optional features, simple mode. One step at a time, most of them can
   be skipped, all of them changed later; it can be left, and opened again from the
   settings. The news are fetched meanwhile.
@@ -1281,7 +1290,7 @@ Chrome with a made-up news pool and a **stubbed network** (a fake instance and n
 pages answered over CDP) and checks the front page end to end — the same edition on
 every opening, no change while it is looked at, the update button, views and Back,
 that nothing a click does moves another story, the keyboard, the morning after,
-offline and signed out, missing pictures, the setup checklist, and every view and window
+offline and signed out, missing pictures, a timeline in several languages, the setup checklist, and every view and window
 at three widths in two languages (see
 [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
 `scripts/dev/verify-i18n.mjs` does the same for languages: German and English

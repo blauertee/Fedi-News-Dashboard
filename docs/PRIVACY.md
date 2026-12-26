@@ -22,7 +22,8 @@ storage on Android), never sent anywhere:
 - if "Follow topics automatically" is switched on: which hashtags were followed for you,
   and which stories were on your screen and which of them you opened (without their
   addresses, for at most 180 days; deleted when it is switched off or you sign out);
-- the stories you saved, your main and regional sources, text size and look;
+- the stories you saved, your main and regional sources, the languages stories may be in,
+  text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
   the name of the person who helps with the page, and which setup steps are done;
 - the news themselves: the pool of stories, the current edition and the last few, the
@@ -107,7 +108,8 @@ site allows it).
   Mastodon account. Pictures are ordinary image loads, handled under your
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
-  extension never looks at the websites you visit.
+  extension never looks at the websites you visit. If you limit the page to certain
+  languages, most pages in other languages aren't fetched at all.
 - In Firefox the background refresh (above) reads these pages too, so a site can
   see such a request while no news tab is open. Pictures and videos are never
   loaded in the background.

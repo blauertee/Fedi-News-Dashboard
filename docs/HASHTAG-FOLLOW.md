@@ -215,7 +215,7 @@ stories/day = posts/day · (qualifying, new stories + 0.5) / (posts looked at + 
 - used on 5 of 6 days, no day with over half of the week's posts (**an event of the day
   is not a topic**), by at least 2 accounts a day;
 - no single account behind over 60 % of the qualifying posts (then follow *it*);
-- at least 40 % of the sample in the user's language;
+- at least 40 % of the sample in the user's language (or those chosen under *Languages of stories*);
 - all followed tags together ≤ 15 % of what the user's own sources bring.
 
 ### Checked on real tags

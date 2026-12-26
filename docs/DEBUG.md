@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters`, `topicLookup`, `hashtags` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters`, `topicLookup`, `hashtags`, `language` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -89,6 +89,10 @@ The `section` channel shows how each story got its front-page section and flags:
 decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `mixed`, `outlet`,
 `regional`, `tags`). A `null` section with labels in `ld`/`breadcrumb` usually
 means a word missing from `pipeline.sectionClassifier`.
+
+The `language` channel carries one record per page that wasn't opened because its story is
+certainly in a language that wasn't chosen: `{url, title, lang, page}`. The language of every
+other story is `lang` on the `item` channel; what its page declared, `languages` on `meta`.
 
 The `topicLookup` channel shows each question to Wikipedia: `{language, asked,
 found}`, `found` mapping a tag to its topic or null. Empty unless

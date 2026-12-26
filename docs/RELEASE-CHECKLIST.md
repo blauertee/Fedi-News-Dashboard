@@ -36,6 +36,12 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] *Unfollow* one of them → gone on the server's page too.
 - [ ] Open a dozen stories, main and regional sources chosen → the overview and the sections
       look sensible; no story twice; no satire or comment at the top.
+- [ ] Settings → *News* → *Languages of stories* → only German (the setup has asked, too), close
+      the settings → a new edition, and no headline in another language on any tab, also after
+      a day with boosts from others.
+- [ ] There, *See them* → the stories left out, with their language. Look for German ones among
+      them: each is a mistake worth noting, with its address. Choose *All languages* once →
+      they are back in the next edition.
 - [ ] Leave it for a day with normal use → no "signed out", no error; new editions in the
       morning and the evening.
 
