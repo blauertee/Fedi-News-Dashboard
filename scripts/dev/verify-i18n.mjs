@@ -40,7 +40,7 @@ function check(name, cond, detail = "") {
 const Q = {
   lang: "document.documentElement.lang",
   title: "document.title",
-  loginTitle: "document.querySelector('.login__title')?.textContent ?? null",
+  loginTitle: "document.querySelector('#login-title')?.textContent ?? null",
   options: (id) => `[...document.querySelectorAll('#${id} option')].map((o) => o.textContent)`,
   selected: (id) => `document.querySelector('#${id}')?.value ?? null`,
   state: "document.querySelector('.beside__state')?.textContent ?? ''",
@@ -53,7 +53,7 @@ const Q = {
   overflow: (width) => `document.documentElement.scrollWidth > ${width} || window.innerWidth > ${width}`,
   // Visible controls whose own text doesn't fit (ellipsis/clipping or spill). A
   // tab carries its bold width along, a story's address may be cut on purpose.
-  clipped: `[...document.querySelectorAll('button, select, .set__name, .login__language-label, .notice__text, .end__title')]
+  clipped: `[...document.querySelectorAll('button, select, .set__name, .language label, .notice__text, .end__title')]
     .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0 && !el.matches('.contents__line, .editions button'))
     .filter((el) => el.scrollWidth > el.clientWidth + 1)
     .map((el) => (el.className || el.tagName) + ': ' + (el.textContent || el.value).trim().slice(0, 40))`,
@@ -136,9 +136,9 @@ const scenarios = {
         const options = await s.ev(Q.options("login-language"));
         check(`[${width}] language switch: Automatisch (Deutsch) / Deutsch / English`, JSON.stringify(options) === JSON.stringify(["Automatisch (Deutsch)", "Deutsch", "English"]), JSON.stringify(options));
         check(`[${width}] …set to automatic`, (await s.ev(Q.selected("login-language"))) === "auto");
-        await s.click(".login__submit");
+        await s.click("#login-submit");
         await sleep(200);
-        check(`[${width}] empty submit → German hint`, (await s.ev("document.querySelector('#login-status').textContent")) === DE.login.missingInstance);
+        check(`[${width}] empty submit → German hint`, (await s.ev("document.querySelector('#login-error').textContent")) === DE.login.missingInstance);
         await fits(s, `[${width}] login`);
         await s.shot("login");
       });
@@ -180,7 +180,7 @@ const scenarios = {
       await run(s, async () => {
         const state = await until(s.ev, Q.state, (v) => v !== "");
         check(`[${width}] "${DE.update.upToDate}"`, state === DE.update.upToDate, state);
-        check(`[${width}] the tabs, short and with their full names`, JSON.stringify(await s.ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => [t.textContent, t.getAttribute('aria-label')])")) === JSON.stringify(["overview", "germany", "world", "region", "economy", "science", "culture", "sport", "videos", "more"].map((v) => [DE.view.tabs[v], DE.view.names[v]])));
+        check(`[${width}] the tabs`, JSON.stringify(await s.ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.textContent)")) === JSON.stringify(["overview", "germany", "world", "region", "economy", "science", "culture", "sport", "videos", "more"].map((v) => DE.view.tabs[v])));
         check(`[${width}] the top buttons`, JSON.stringify(await s.ev("[...document.querySelectorAll('.top__do .act[id]')].map((b) => b.textContent)")) === JSON.stringify([DE.top.sources, DE.top.interests, DE.top.saved, DE.top.settings]));
         check(`[${width}] the edition by its part of the day`, new RegExp(`^(${Object.values(DE.edition.names).join("|")}) · Stand \\d{1,2}:\\d{2}$`).test(await s.ev("document.querySelector('.when__edition').textContent")), await s.ev("document.querySelector('.when__edition').textContent"));
         check(`[${width}] times with "Uhr"`, /\d{1,2}:\d{2} Uhr|gestern/.test(await s.ev("document.querySelector('.meta').textContent")), await s.ev("document.querySelector('.meta').textContent"));

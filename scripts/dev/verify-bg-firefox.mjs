@@ -458,7 +458,7 @@ try {
   await waitFor(() => page("return !!document.querySelector('#settings-logout')"), 5000);
   await page(`document.querySelector("#settings-logout").click();
     document.querySelector("#logout-delete").checked = true; document.querySelector("#logout-confirm").click(); return 1;`);
-  check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('.login__title')"), 4000));
+  check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('#login-title')"), 4000));
   await waitFor(() => stub.inFlight === 0, 20_000);
   await sleep(4000);
   const after = anyReqs(tF).map((l) => l.path).filter((p) => p !== "/oauth/revoke" && p !== "/api/v1/lists"); // the tab's own

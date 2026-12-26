@@ -548,6 +548,31 @@ const scenarios = {
     }
   },
 
+  /** The sign-in page: at every width, and what it says when something is missing. */
+  async signIn() {
+    for (const lang of ["de-DE", "en-US"]) {
+      for (const [width, height] of [[1366, 650], [1093, 520], [390, 844]]) {
+        const tag = `${lang} ${width}`;
+        const s = await session(`sign-in-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", route: (req) => (new URL(req.url).hostname === "localhost" ? null : new Promise(() => {})) });
+        try {
+          await s.until("!!document.querySelector('#login-title')", Boolean);
+          check(`[${tag}] fits`, (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.overflow)) <= 0, await s.ev(Q.cut));
+          check(`[${tag}] every control at least 44 px`, (await s.ev(Q.small)).length === 0, await s.ev(Q.small));
+          await s.shot("page");
+          await s.click("#login-submit");
+          const error = (await s.ev("document.querySelector('#login-error').offsetParent !== null && document.querySelector('#login-instance').getAttribute('aria-invalid')")) === "true";
+          check(`[${tag}] no address: said at the field, which has the cursor`, error && (await s.ev("document.activeElement.id")) === "login-instance");
+          await s.shot("error");
+          await s.ev("(() => { document.querySelector('#login-instance').value = 'social.invalid'; return 0; })()");
+          await s.click("#login-submit");
+          check(`[${tag}] connecting: said, and no second try meanwhile`, (await s.until("document.querySelector('#login-status').textContent", Boolean)).includes("social.invalid") && (await s.ev("document.querySelector('#login-submit').getAttribute('aria-disabled')")) === "true" && (await s.ev("document.querySelector('#login-error').offsetParent")) === null);
+          await s.shot("connecting");
+          reportErrors(s);
+        } finally { s.close(); }
+      }
+    }
+  },
+
   /** Every window, in both languages and at the three widths: nothing cut off, nothing too small to hit. */
   async windows() {
     for (const lang of ["de-DE", "en-US"]) {
@@ -795,7 +820,7 @@ const scenarios = {
       await leaving(s.send);
       await s.click("#logout-confirm");
       await started(s.send);
-      check("signed out: the sign-in page, editions and reading history gone, settings kept", (await s.until("!!document.querySelector('.login')", Boolean)) && (await s.ev("window.__fedi.storage.list('CACHE')")).length === 0 && (await s.ev("window.__fedi.storage.list('PROFILE')")).includes("primarySources"), [await s.ev("document.querySelector('#app').innerText.slice(0, 80)"), await s.ev("window.__fedi.storage.list('CACHE')"), await s.ev("window.__fedi.storage.list('PROFILE')")]);
+      check("signed out: the sign-in page, editions and reading history gone, settings kept", (await s.until("!!document.querySelector('#login-title')", Boolean)) && (await s.ev("window.__fedi.storage.list('CACHE')")).length === 0 && (await s.ev("window.__fedi.storage.list('PROFILE')")).includes("primarySources"), [await s.ev("document.querySelector('#app').innerText.slice(0, 80)"), await s.ev("window.__fedi.storage.list('CACHE')"), await s.ev("window.__fedi.storage.list('PROFILE')")]);
       await s.shot("login");
       reportErrors(s);
     } finally { s.close(); }

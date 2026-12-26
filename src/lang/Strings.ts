@@ -292,10 +292,12 @@ export interface Strings {
   /** ui/FediLogin.ts + App.beginLogin status */
   login: {
     title: string;
-    hint: string;
+    intro: string;
+    instanceLabel: string;
     instancePlaceholder: string;
-    instanceAriaLabel: string;
+    instanceHint: string;
     submit: string;
+    next: string;
     missingInstance: string;
     /** `{instance}` */
     connecting: string;
@@ -722,6 +724,8 @@ export interface Strings {
   /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
   hostAccess: {
     title: string;
+    /** The same in simple mode; whom to ask follows. */
+    picturesMissing: string;
     body: string;
     /** The button that asks the browser for the permission again. */
     grant: string;

@@ -22,7 +22,7 @@ import { SavedDialog } from "../ui/SavedDialog.js";
 import { Toast } from "../ui/Toast.js";
 import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
 import { WhyDialog } from "../ui/WhyDialog.js";
-import { plainStatus } from "../ui/plainStatus.js";
+import { plainStatus, whomToAsk } from "../ui/plainStatus.js";
 import { actionLabel } from "../ui/statusText.js";
 import { retryAtOf, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
@@ -208,6 +208,7 @@ export class FrontPageController {
     this.current = stored;
     this.read = new Set(read.map((r) => r.url));
     this.savedUrls = new Set(saved.map((s) => s.url));
+    this.deps.platform.hostAccess?.onChange(() => void this.showHostAccess());
     await this.decide(true);
     await this.editions.touchLastSeen(Date.now(), true);
     this.watchPresence();
@@ -528,6 +529,34 @@ export class FrontPageController {
     }, why);
   }
 
+  /**
+   * The extension may no longer read websites (its permission was withdrawn): the
+   * page works, but stories lose their pictures and summaries. Checked at the start
+   * and whenever permissions change anywhere, so the message goes by itself.
+   * `answered`: what came of asking the browser from here.
+   */
+  private async showHostAccess(answered?: boolean): Promise<void> {
+    const access = this.deps.platform.hostAccess;
+    if (!access) return;
+    const { prefs } = this.deps.services;
+    const [granted, simple, helperName] = await Promise.all([
+      attempt("check the website permission", access.granted()),
+      prefs.simpleMode(),
+      prefs.helperName(),
+    ]);
+    const s = getStrings().hostAccess;
+    const why = { urgent: true, asked: answered !== undefined };
+    if (granted !== false) return this.page.setNotice("pictures", null, why);
+    this.page.setNotice("pictures", {
+      text: simple ? `${s.picturesMissing} ${whomToAsk(helperName)}` : s.title,
+      helper: {
+        text: answered === false ? `${s.body} ${s.declined}` : s.body,
+        // Straight into the request — no await before it (user-gesture rule).
+        action: { label: s.grant, onClick: () => void attempt("ask for the website permission", access.request().then((ok) => this.showHostAccess(ok))) },
+      },
+    }, why);
+  }
+
   // ---- what the user does ------------------------------------------------------------------------
 
   private open(story: StorySnapshot, url: string): void {
@@ -653,6 +682,7 @@ export class FrontPageController {
 
   async applySimpleMode(): Promise<void> {
     this.page.setSimple(await this.deps.services.prefs.simpleMode());
+    void this.showHostAccess(); // said differently
   }
 
   /** Simple mode was switched: the story menus differ, so the page is drawn again where it stands. */

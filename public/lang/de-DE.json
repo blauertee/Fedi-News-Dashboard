@@ -221,11 +221,13 @@
     "showHidden": "Ausgeblendete Webseiten ansehen"
   },
   "login": {
-    "title": "Mit Ihrem Mastodon-Konto anmelden",
-    "hint": "Geben Sie die Adresse Ihres Mastodon- oder Fediverse-Servers ein, zum Beispiel mastodon.social. Sie melden sich dort an und kommen danach direkt hierher zurück.",
+    "title": "Mit Mastodon anmelden",
+    "intro": "Diese Seite zeigt Nachrichten und Videos der Medien, denen Sie auf Mastodon folgen. Ohne Werbung und ohne bezahlte Beiträge.",
+    "instanceLabel": "Adresse Ihres Servers",
     "instancePlaceholder": "mastodon.social",
-    "instanceAriaLabel": "Adresse des Servers",
-    "submit": "Anmelden",
+    "instanceHint": "Das ist der hintere Teil Ihrer Mastodon-Adresse, zum Beispiel mastodon.social.",
+    "submit": "Weiter zur Anmeldung",
+    "next": "Sie melden sich direkt bei Ihrem Server an und kommen danach hierher zurück. Ihr Passwort erfährt diese Seite nicht.",
     "missingInstance": "Bitte geben Sie die Adresse Ihres Servers ein.",
     "connecting": "Verbindung zu {instance} wird aufgebaut …"
   },
@@ -576,8 +578,9 @@
   },
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
-    "body": "Fedi News darf die Nachrichtenseiten, auf die Ihre Beiträge verweisen, nicht mehr lesen. Erlauben Sie es wieder, damit Sie zu jeder Nachricht Titel, Bild und Zusammenfassung sehen.",
-    "grant": "Zugriff auf Webseiten erlauben",
+    "picturesMissing": "Bei den Nachrichten fehlen gerade Bilder.",
+    "body": "Diese Seite darf die Webseiten der Medien nicht mehr lesen. Erlauben Sie es wieder, dann sind Titel, Bild und Zusammenfassung zurück.",
+    "grant": "Zugriff erlauben",
     "declined": "Der Zugriff wurde nicht erlaubt. Sie können es jederzeit erneut versuchen."
   }
 }

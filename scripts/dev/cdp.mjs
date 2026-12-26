@@ -149,7 +149,7 @@ export async function stubNetwork({ send, on }, route) {
  * `leaving()` a page counts only once it has been replaced (a reload in flight).
  */
 export async function started(send, ms = 20000) {
-  const shows = "!window.__leaving && (!!document.querySelector('.login__title') || document.querySelector('#front-page')?.childElementCount > 0 && !document.querySelector('#front-page[aria-busy]'))";
+  const shows = "!window.__leaving && (!!document.querySelector('#login-title') || document.querySelector('#front-page')?.childElementCount > 0 && !document.querySelector('#front-page[aria-busy]'))";
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
     if ((await evaluate(send, shows)) === true) return true;
   }

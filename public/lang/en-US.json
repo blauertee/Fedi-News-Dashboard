@@ -221,11 +221,13 @@
     "showHidden": "See hidden websites"
   },
   "login": {
-    "title": "Sign in with your Mastodon account",
-    "hint": "Enter the address of your Mastodon or Fediverse server, for example mastodon.social. You'll sign in there and then come straight back here.",
+    "title": "Sign in with Mastodon",
+    "intro": "This page shows news and videos from the outlets you follow on Mastodon. No ads and no paid posts.",
+    "instanceLabel": "Your server's address",
     "instancePlaceholder": "mastodon.social",
-    "instanceAriaLabel": "Server address",
-    "submit": "Sign in",
+    "instanceHint": "It is the last part of your Mastodon address, for example mastodon.social.",
+    "submit": "Continue to sign-in",
+    "next": "You sign in directly at your server and then come back here. This page never sees your password.",
     "missingInstance": "Please enter the address of your server.",
     "connecting": "Connecting to {instance}…"
   },
@@ -576,8 +578,9 @@
   },
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",
-    "body": "Fedi News is no longer allowed to read the news websites your stories link to. Allow it again to see each story's title, picture and summary.",
-    "grant": "Allow access to websites",
+    "picturesMissing": "The stories are missing their pictures at the moment.",
+    "body": "This page is no longer allowed to read the outlets' websites. Allow it again to get titles, pictures and summaries back.",
+    "grant": "Allow access",
     "declined": "Access was not allowed. You can try again at any time."
   }
 }

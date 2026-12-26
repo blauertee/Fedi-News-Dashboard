@@ -76,7 +76,7 @@ const show = (name, values) => {
 let failed = false;
 try {
   await send("Page.navigate", { url: dash });
-  await until("!!document.querySelector('.login')");
+  await until("!!document.querySelector('#login-title')");
   await ev(`(async () => {
     await chrome.storage.local.set({ instance: { rev: 1, value: "${INSTANCE}" }, accessToken: { rev: 1, value: "x" } });
     await new Promise((resolve, reject) => {

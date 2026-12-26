@@ -82,7 +82,13 @@ function plainText(situation: Exclude<PlainSituation, "fine">, input: PlainStatu
   }
   const what = last === null ? s.nothingNew : format(s.nothingNewSince, { since: sincePhrase(last, now) });
   if (situation === "waiting") return `${what} ${s.waiting}`;
-  return `${what} ${helperName ? format(s.askHelper, { helper: helperName }) : s.askSomeone}`;
+  return `${what} ${whomToAsk(helperName)}`;
+}
+
+/** "Bitte sagen Sie Anna Bescheid." */
+export function whomToAsk(helperName: string): string {
+  const s = getStrings().startPage.status;
+  return helperName ? format(s.askHelper, { helper: helperName }) : s.askSomeone;
 }
 
 /** Calendar days between two moments, on this device's clock. */

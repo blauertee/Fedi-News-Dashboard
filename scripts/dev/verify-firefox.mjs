@@ -25,9 +25,9 @@
  *               those are the browser's to cache)
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmPage
- *   hostAccess  withdrawing "access your data for all websites" shows the banner
+ *   hostAccess  withdrawing "access your data for all websites" shows a message
  *               (via permissions.onRemoved); its button opens Firefox's prompt;
- *               accepting it hides the banner again
+ *               accepting it takes it away again
  *   video       (only with --video) inline playback in the moz-extension page,
  *               on the seeded wall of scripts/dev/video-wall.mjs: no request to
  *               any video host before play; no Referer rule before play; per
@@ -390,17 +390,17 @@ try {
   check("Firefox shows its 'new tab has changed' notice", notice.shown, `${notice.label} [${notice.button}]`);
   if (notice.shown) await chrome(`document.getElementById("extension-new-tab-notification").button.click();`);
   await useNewestDashboardTab();
-  await waitFor(() => page("return !!document.querySelector('.login__title')"));
+  await waitFor(() => page("return !!document.querySelector('#login-title')"));
   const login = await page(`return {
     lang: document.documentElement.lang, title: document.title,
-    heading: document.querySelector('.login__title')?.textContent,
+    heading: document.querySelector('#login-title')?.textContent,
     focused: document.activeElement?.localName,
-    banner: !!document.querySelector('.host-access:not([hidden])'),
+    banner: !!document.querySelector('.notice'),
     debugHook: typeof window.__fedi }`);
   check(`login renders in ${locale}`, login.lang === locale && login.heading === L.login.title, `${login.lang}: ${login.heading}`);
   check("tab title from the locale", login.title === L.app.documentTitle, login.title);
   check("nothing on the page takes the focus", login.focused === "body", login.focused);
-  check("no host-access banner while access is granted", !login.banner);
+  check("no message while access is granted", !login.banner);
   check("debug hook absent", login.debugHook === "undefined", login.debugHook);
   await shot("login");
   const url2 = await openNewTab();
@@ -443,22 +443,22 @@ try {
   );
   check("…the edition stays up meanwhile", (await titles()) === composed);
 
-  // ---- host access banner ------------------------------------------------------------
+  // ---- host access ------------------------------------------------------------
   console.log("\nhostAccess");
   await chrome(`
     const { ExtensionPermissions } = ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
     const ext = WebExtensionPolicy.getByID(${JSON.stringify(ID)}).extension;
     return ExtensionPermissions.remove(${JSON.stringify(ID)}, { permissions: [], origins: ["<all_urls>"] }, ext);`);
-  const shown = await waitFor(() => page("return !!document.querySelector('.host-access:not([hidden])')"), 4000);
-  const bannerText = await page("return document.querySelector('.host-access__title')?.textContent ?? ''");
-  check("withdrawing website access shows the banner at once", shown, bannerText);
+  const shown = await waitFor(() => page("return !!document.querySelector('.notice__fix')"), 4000);
+  const bannerText = await page("return document.querySelector('.notice__text')?.textContent ?? ''");
+  check("withdrawing website access: a message at once", shown, bannerText);
   check("…in the page's language", bannerText === L.hostAccess.title);
   await shot("host-access");
   // Fresh tab: the startup check (not just the event) finds it missing too.
   await openNewTab();
   await useNewestDashboardTab();
-  check("a new tab shows it on startup too", await waitFor(() => page("return !!document.querySelector('.host-access:not([hidden])')"), 4000));
-  const grantEl = await page("return document.querySelector('.host-access__grant')");
+  check("a new tab shows it on startup too", await waitFor(() => page("return !!document.querySelector('.notice__fix')"), 4000));
+  const grantEl = await page("return document.querySelector('.notice__fix')");
   await m.send("WebDriver:ElementClick", { id: grantEl["element-6066-11e4-a52e-4f735466cecf"] });
   const prompt = await waitFor(
     () => chrome(`const n = PopupNotifications.getNotification("addon-webext-permissions"); return n ? n.id : null;`),
@@ -468,8 +468,8 @@ try {
   if (prompt) {
     await chrome(`PopupNotifications.getNotification("addon-webext-permissions").mainAction.callback({});`);
   }
-  const hidden = await waitFor(() => page("return !!document.querySelector('.host-access[hidden]')"), 4000);
-  check("accepting it hides the banner again", hidden);
+  const hidden = await waitFor(() => page("return !document.querySelector('.notice')"), 4000);
+  check("accepting it takes the message away again", hidden);
   const granted = await page(`return browser.permissions.contains({ origins: ["<all_urls>"] })`);
   check("…and the permission is back", granted === true);
 

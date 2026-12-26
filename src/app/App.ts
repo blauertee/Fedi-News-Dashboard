@@ -12,7 +12,6 @@ import { interestRows } from "../topics/interestRows.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
 import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
-import { HostAccessBanner } from "../ui/HostAccessBanner.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
 import type { EmptyState } from "../ui/FrontPage.js";
@@ -325,7 +324,6 @@ export class App {
       statsUpdater: new StatsUpdater(this.platform, this.topicStore, instance),
       discover: this.createDiscover(api, services),
     };
-    if (this.platform.hostAccess) void new HostAccessBanner(this.root, this.platform.hostAccess).check();
     void attempt("note a setup step", services.setup.mark("signedIn"));
     this.installOnlineState();
     this.wallChannel.subscribe((msg) => this.onWallMessage(msg));
