@@ -49,7 +49,7 @@ export interface Platform {
   /** Saving a file for the user / picking one to load (profile backup). */
   files: FileTransfer;
   /**
-   * The extension background refreshes the wall while no tab is open (the
+   * The extension background refreshes the news while no tab is open (the
    * Firefox build, whose manifest asks for `alarms`) — the Settings switch for
    * it is offered only then.
    */

@@ -372,8 +372,8 @@ export class DiscoverController {
     if (following) this.followedHere.add(acctKey(target.acct));
     else this.requestedHere.set(key, "requested");
     // Only what the pool will go on showing: a pool that reads a list gets nothing from accounts outside it.
-    const onWall = this.opts.settings.feedSource.kind !== "list" || result.list === "added";
-    if (following && onWall) this.newlyFollowed.set(key, result.id);
+    const inFeed = this.opts.settings.feedSource.kind !== "list" || result.list === "added";
+    if (following && inFeed) this.newlyFollowed.set(key, result.id);
     return following ? "yes" : "requested";
   }
 

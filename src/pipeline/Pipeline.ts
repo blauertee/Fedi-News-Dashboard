@@ -44,7 +44,7 @@ export interface PipelineStages {
  * UI can gate its first paint on a fraction of them); each `settled` carries one
  * candidate's enrichment result — the finished item, or `null` if the page
  * turned out not to be an article and it was pruned. `known` hands a status of
- * a URL already on the wall to the StatsUpdater; `pendingCard` reports a link
+ * a URL already in the pool to the StatsUpdater; `pendingCard` reports a link
  * post whose preview card doesn't exist yet (see `ContentFilter.awaitingCard`),
  * so the refresher can re-check it later instead of losing it.
  */
@@ -56,17 +56,17 @@ export type PipelineEvent =
 
 /**
  * Options for a run. `sinceId` asks the instance for only newer statuses (a
- * background refresh); `knownUrls` are canonical URLs already on the wall. The
+ * background refresh); `knownUrls` are canonical URLs already in the pool. The
  * pipeline does not rebuild or re-fold those (it stays additive for the
  * baseline), but it DOES surface each of their fetched statuses as a `known`
- * event so the `StatsUpdater` — the sole updater of existing tiles — can refresh
+ * event so the `StatsUpdater` — the sole updater of known stories — can refresh
  * their engagement without a second timeline fetch.
  */
 export interface RunOptions {
   sinceId?: string;
   knownUrls?: Set<string>;
   /**
-   * Statuses already counted on a wall item: status id -> that item's canonical
+   * Statuses already counted on an item of the pool: status id -> that item's canonical
    * URL. A post with a shortened link is recognised by this when it comes back
    * (boosted, or after a restart), without opening the link again.
    */
@@ -92,7 +92,7 @@ interface Candidate {
   /**
    * The post had no preview card: the item rests on the post's link and text
    * until the page confirms it. The posts are kept in case the link turns out
-   * to lead to a story already on the wall.
+   * to lead to a story already in the pool.
    */
   linkOnly: boolean;
   statuses: MastodonStatus[];
@@ -103,7 +103,7 @@ interface Candidate {
 /** What one enrichment came to. */
 interface Enriched {
   item: NewsItem | null;
-  /** Posts that belong to a story already on the wall (its canonical URL). */
+  /** Posts that belong to a story already in the pool (its canonical URL). */
   known?: { url: string; statuses: MastodonStatus[] };
 }
 
@@ -122,10 +122,10 @@ interface RunState {
  * flow. Orchestration only — each stage owns its own logic.
  *
  * Two phases, deliberately NOT card-first: first gather every candidate (no
- * tiles painted yet), then reverse-fetch each page concurrently (bounded by the
+ * stories shown yet), then reverse-fetch each page concurrently (bounded by the
  * net pool) and emit each result as it settles. Because nothing is painted
  * before enrichment, a candidate the page doesn't confirm as an article is
- * pruned *before* it is ever shown — no tile is painted and then yanked. The UI
+ * pruned *before* it is ever shown — none appears and is then taken away. The UI
  * decides when to first paint and how to order. Topic tagging happens here;
  * ranking still comes later.
  */
@@ -151,7 +151,7 @@ export class Pipeline {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
-      // A post already counted on a tile — whatever its link looks like.
+      // A post already counted on a story — whatever its link looks like.
       const knownAs = opts.knownStatuses?.get(status.id);
       if (knownAs !== undefined) {
         yield { type: "known", url: knownAs, status };
@@ -171,8 +171,8 @@ export class Pipeline {
         acct: status.account.acct,
       };
 
-      // Already on the wall: hand the status to the StatsUpdater (the sole
-      // updater of existing tiles) instead of folding/enriching it here.
+      // Already in the pool: hand the status to the StatsUpdater (the sole
+      // updater of known stories) instead of folding/enriching it here.
       if (opts.knownUrls?.has(url)) {
         yield { type: "known", url, status };
         continue;
@@ -189,7 +189,7 @@ export class Pipeline {
 
       const card = status.card;
       const attachments = status.mediaAttachments;
-      // One tile per article; later sharers still aggregate engagement in the
+      // One story per article; later sharers still aggregate engagement in the
       // deduplicator, but we only consider the URL once. A later post *with* a
       // card knows more than the bare link we started from, though.
       const existing = byUrl.get(url);
@@ -451,7 +451,7 @@ export class Pipeline {
     if (sameSite && !(confirmed && looksLikeArticleUrl(url) && pageOf(url) !== pageOf(item.canonicalUrl))) return null;
     if (run.blocked.has(domainOf(url))) return this.prune(item, "blocked-outlet");
     if (run.knownUrls.has(url)) {
-      log.debug("shortened link leads to a story on the wall", { link: item.canonicalUrl, url });
+      log.debug("shortened link leads to a story in the pool", { link: item.canonicalUrl, url });
       return { item: null, known: { url, statuses: c.statuses } };
     }
     const owner = run.owners.get(url);

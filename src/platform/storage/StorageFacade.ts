@@ -162,7 +162,7 @@ export class StorageFacade {
     await this.wipeCache();
   }
 
-  /** Drop everything recomputable (the wall, cursors, counts). */
+  /** Drop everything recomputable (the news, cursors, counts). */
   async wipeCache(): Promise<void> {
     for (const key of await this.list("CACHE")) await this.delete("CACHE", key);
   }

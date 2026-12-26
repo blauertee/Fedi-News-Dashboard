@@ -79,7 +79,7 @@ npm run debug -- samples refresh 10
 
 The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
 delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
-`FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
+`FeedRefresher` and `{stage:"stats", stories, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
 pages, newItems, exhausted, partial}` per "Look further back" and one
 `{stage:"backfill", …}` of the same shape per step of filling the time span.

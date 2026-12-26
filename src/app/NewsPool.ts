@@ -1,5 +1,5 @@
 import type { NewsItem } from "../domain/models.js";
-import type { RefreshWall } from "./RefreshCycle.js";
+import type { RefreshPool } from "./RefreshCycle.js";
 import { isItemExpired } from "../util/age.js";
 
 /**
@@ -14,7 +14,7 @@ import { isItemExpired } from "../util/age.js";
  *    undone "Less like this" brings it back;
  *  - expired items are dropped once fresher ones have come.
  */
-export class NewsPool implements RefreshWall {
+export class NewsPool implements RefreshPool {
   private items: NewsItem[];
   private readonly dismissed: Set<string>;
 

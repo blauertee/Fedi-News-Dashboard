@@ -23,7 +23,7 @@ score = (p + boost) · gate
 Everything is bounded (`score ∈ [0, 1+β]`), so nothing runs away, and the two interest
 channels are deliberately asymmetric because *love* and *hide* have opposite requirements
 (explained in §3–§4). Ties (common on a cold start, where every `p` is neutral) are broken
-deterministically by recency (`created_at` descending), so equal-score walls don't
+deterministically by recency (`created_at` descending), so equal scores don't
 reshuffle between refreshes.
 
 ---

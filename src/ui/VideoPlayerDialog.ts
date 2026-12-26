@@ -204,7 +204,7 @@ export class VideoPlayerDialog {
     });
   }
 
-  /** Whether `item`'s video can play here (see `TileActions.canPlay`). */
+  /** Whether `item`'s video can play here. */
   canPlay(item: NewsItem): boolean {
     return this.sourcesOf(item).length > 0;
   }
