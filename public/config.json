@@ -944,7 +944,7 @@
       "alternativeSd": 1.5,
       "credibleLevel": 0.95,
       "minLift": 2,
-      "falseFollowBudget": 0.25,
+      "falseFollowBudget": 0.05,
       "zonePrior": { "lead": 2, "top": 1.2, "sectionLead": 1.4, "row": 0.8, "lowRow": 0.6, "followUp": 1, "topics": 0.8 },
       "zoneStrength": 10,
       "lowRowFrom": 4,

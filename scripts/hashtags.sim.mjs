@@ -173,9 +173,10 @@ function readPage(world, r, { pool, via, followUp, likes, isLoved, size, lowRowF
  * `personal: false`: neither the user nor the ranking prefers a section or story — as it was simulated
  * for the page's first layout. `visits`, `seen`: only this share of the reading days, and of the
  * stories shown on each — while the user opens as often as ever what they do see.
+ * `observe(input, day)` is told what each evaluation decides on.
  */
 export function simulate(user, seed, opts = {}) {
-  const { days = 180, every = 1, world: worldOpts = {}, places = "usual", personal = true, visits = 1, seen = 1, config = getConfig().hashtagFollow } = opts;
+  const { days = 180, every = 1, world: worldOpts = {}, places = "usual", personal = true, visits = 1, seen = 1, observe, config = getConfig().hashtagFollow } = opts;
   const place = PLACES[places];
   const r = rng(seed);
   const world = makeWorld(r, worldOpts);
@@ -258,6 +259,7 @@ export function simulate(user, seed, opts = {}) {
       model: new EvidenceModel(byTag(log.slice(-config.evidence.maxEntries), topics.keyOf), at, config.evidence),
       pool: poolView(topics.counts, world.rubrics, world.outlets.map((o) => o.id), topics.roots),
     };
+    observe?.(input, day);
     const reviews = state.tags.map((t) => {
       const kept = t.delivered.filter((d) => d.kept > 0).at(-1)?.day ?? Math.floor((t.since - START) / DAY);
       return review(t, { days: t.delivered.length, rawPerDay: t.delivered.reduce((a, d) => a + d.raw, 0) / Math.max(1, t.delivered.length), silentDays: day - kept }, input);
@@ -287,7 +289,7 @@ export function simulate(user, seed, opts = {}) {
       state.tags.push({ tag, name: tag, since: at, reason: reasonOf(candidate), status: "following", storiesPerDay: supply.storiesPerDay, weak: 0 });
       state.topics[tag] = topicOf(tag).id;
       state.lastFollowAt = at;
-      events.push({ day, type: "follow", tag, topic: topicOf(tag).id, wanted: wanted(tag), broad: Boolean(topicOf(tag).broad) });
+      events.push({ day, type: "follow", tag, topic: topicOf(tag).id, wanted: wanted(tag), broad: Boolean(topicOf(tag).broad), evidence: candidate.evidence, tested: input.model.tested });
     } else if (change?.type === "unfollow") {
       state.tags = state.tags.filter((t) => t !== change.tag);
       state.cooldown[change.tag.tag] = at + config.control.cooldownMs;
