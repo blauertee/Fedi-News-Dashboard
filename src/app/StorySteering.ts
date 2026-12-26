@@ -9,9 +9,9 @@ export type Undo = (() => Promise<void>) & { topic?: string };
 /**
  * What a story's menu does beyond the page: "More like this", "Less like this",
  * "Nothing more from …". Each takes effect with the next edition and can be
- * undone exactly — the affinities the click changed go back to what they were,
- * the story is no longer dismissed, the outlet no longer blocked (unless it
- * already was). DOM-free.
+ * undone exactly — the affinities the click changed go back to what they were
+ * (also under a topic's new name, see `InterestLearner.undo`), the story is no
+ * longer dismissed, the outlet no longer blocked (unless it already was). DOM-free.
  */
 export class StorySteering {
   /** Dismissed stories and blocked outlets as they are now; the composer leaves them out. */

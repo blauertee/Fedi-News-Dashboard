@@ -45,6 +45,7 @@ const { TopicScorer } = await import(`${B}/topics/TopicScorer.js`);
 const { TopicCatalog } = await import(`${B}/topics/TopicCatalog.js`);
 const { WikipediaLookup, readAnswer, describe, questions } = await import(`${B}/topics/WikipediaLookup.js`);
 const stats = await import(`${B}/topics/tagStatistics.js`);
+const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { TopicTagger } = await import(`${B}/pipeline/stages/TopicTagger.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 const { SEED_TOPIC_ROOTS } = await import(`${B}/domain/taxonomy.js`);
@@ -270,6 +271,56 @@ const week = await read(stories);
     await t.setTree(Object.fromEntries(order.map((id) => [id, old(id, id === "kunstlicheintelligenz" ? 0.5 : -0.5)])));
     await new TopicHierarchy(t, new CooccurrenceStore(s), K).recompute();
     check(`opposite feelings, stored ${order[0]} first: the dislike counts`, (await t.getInterest("Künstliche Intelligenz")) === -0.5);
+  }
+}
+
+// ---- learning, and taking it back, across a topic's new name ------------------------------
+
+{
+  const old = (id, interest, locked = false) => ({ id, label: id, parents: [], children: [], df: 5, interest, locked });
+  const felt = async (t) => JSON.stringify(Object.fromEntries(Object.values(await t.getTree()).filter((n) => n.interest !== 0).map((n) => [n.id, n.interest]).sort()));
+  const world = async (...nodes) => {
+    const storage = memStorage();
+    const topics = new TopicStore(storage);
+    await topics.setTree(Object.fromEntries(nodes.map((n) => [n.id, n])));
+    const counts = new CooccurrenceStore(storage);
+    return { topics, counts, learner: new InterestLearner(topics, counts), rebuild: () => new TopicHierarchy(topics, counts, K).recompute() };
+  };
+
+  // A story from before the dictionary, and two old spellings of its topic in the tree.
+  {
+    const w = await world(old("künstlicheIntelligenz", 0.3), old("kunstlicheintelligenz", 0.6), old("doppelhaushalt", -0.4));
+    const step = await w.learner.devalue(["künstlicheIntelligenz", "doppelhaushalt", "eilmeldung", "neuesWort"]);
+    check("a story from before teaches its topics of today", step.map((c) => c.id).join() === "Künstliche Intelligenz,doppelhaushalt,neueswort" && step[0].before === 0.6, step);
+    await w.rebuild();
+    await w.learner.undo(step);
+    await w.rebuild();
+    check("… undone after a rebuild: exactly what was felt before", (await felt(w.topics)) === JSON.stringify({ "Künstliche Intelligenz": 0.6, doppelhaushalt: -0.4 }), await felt(w.topics));
+  }
+  // Topics of today need no dictionary: the click doesn't wait for it.
+  {
+    const w = await world();
+    await w.counts.observe(["Künstliche Intelligenz", "neu"]);
+    let opened = 0;
+    w.learner.hierarchy = () => (opened++, new TopicHierarchy(w.topics, w.counts, K));
+    await w.learner.undo(await w.learner.reinforce(["Künstliche Intelligenz", "neu"]));
+    check("a story of today is learned without the dictionary", opened === 0, opened);
+  }
+  // The dictionary itself learns a word between the click and its undo (an update of the app).
+  {
+    const w = await world(old("wmFinale", 0.2));
+    const later = (name) => new TopicLinker(EntityIndex.parse(`${name}\t99\te\t\t${name}\t\twmfinale`));
+    const step = [{ id: "wmFinale", before: 0.2, after: 0.35 }];
+    await w.topics.setInterest("wmFinale", 0.35);
+    const rename = () => new TopicHierarchy(w.topics, w.counts, K, async () => later("Weltmeisterschaftsfinale"));
+    w.learner.hierarchy = rename;
+    await rename().recompute();
+    check("renamed since", (await felt(w.topics)) === JSON.stringify({ Weltmeisterschaftsfinale: 0.35 }));
+    await w.learner.undo(step);
+    check("… the step is taken back under the new name", (await felt(w.topics)) === JSON.stringify({ Weltmeisterschaftsfinale: 0.2 }), await felt(w.topics));
+    await w.topics.setInterest("Weltmeisterschaftsfinale", 0.9);
+    await w.learner.undo(step);
+    check("… but an affinity that isn't the step's own stays", (await felt(w.topics)) === JSON.stringify({ Weltmeisterschaftsfinale: 0.9 }));
   }
 }
 

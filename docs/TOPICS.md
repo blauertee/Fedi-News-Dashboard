@@ -139,6 +139,13 @@ since every id is also a spelling of its topic — can be *re-linked*:
   the dictionary comes to know. If several become one, a pinned setting beats a
   learned one, then the stronger, then the dislike. An id that is ambiguous without
   its language ("ki") stays where it is rather than being guessed.
+- **A click on an old story counts for today's topic.** An edition may still hold
+  stories tagged before a word was known. `InterestLearner` re-links their topics
+  before it learns — needing the dictionary only when a topic isn't counted under
+  its name, so not for a story of today — and "Undo" follows a topic that was renamed
+  in between. The one thing it can't take back exactly: a new dictionary has made one
+  topic of two the user had feelings about since the click. Then the topic keeps what
+  it has, unless that is just what the click left.
 - **Counts don't.** They changed shape (revision 2, CACHE) and start again.
 
 Names are shown in the interface language (`topicNames.ts`, "AI" / "Künstliche
@@ -148,11 +155,16 @@ Intelligenz"), for unknown words the best spelling seen.
 
 `TopicCatalog.list()` returns everything an interests list needs: id, name, kind,
 Wikidata number, broader topic, the other spellings it was seen in, related topics,
-use, affinity, lock. Changes go through `TopicStore` as before.
+use, affinity, lock. Changes go through `TopicStore` as before. The Interests window
+(`topics/interestRows` → `ui/InterestsDialog`) shows the name and the level, nothing
+else; its search also finds a topic by its other spellings ("AI" → Künstliche
+Intelligenz).
 
 A wrong merge can be undone: `separate(id, spelling)` takes a spelling out of a
 topic from the next story on, `rejoin` puts it back. The corrections are PROFILE
-data (`topics:splits`) and travel in the settings file. There is no button yet.
+data (`topics:splits`) and travel in the settings file. There is no button for it:
+a list of spellings under every topic would crowd a window that asks one simple
+question, for a mistake that is made once in a hundred merges.
 
 **Stability.** The same tag in the same language is always the same topic, whatever
 came before; the tree is a function of the counts. The test suite shuffles a week

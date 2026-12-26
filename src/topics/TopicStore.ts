@@ -13,6 +13,8 @@ export interface InterestChange {
   id: TopicId;
   before: number | null;
   after: number;
+  /** Only for `revertInterests`: the change was made under another id, which has become this one since. */
+  renamed?: boolean;
 }
 
 /**
@@ -107,16 +109,19 @@ export class TopicStore {
   /**
    * Take changes of `updateInterests` back exactly: a topic gets the affinity it
    * had, one that didn't exist goes again. If something else moved an affinity
-   * since, only the step itself is subtracted; one locked since stays as it is.
+   * since, only the step itself is subtracted; one locked since stays as it is, and
+   * so does one that was `renamed` and doesn't show the change (it may be another
+   * topic's).
    */
   async revertInterests(changes: readonly InterestChange[]): Promise<void> {
     if (changes.length === 0) return;
     await this.serialize(async () => {
       const tree = await this.getTree();
-      for (const { id, before, after } of changes) {
+      for (const { id, before, after, renamed } of changes) {
         const node = tree[id];
         if (!node || node.locked) continue;
         const untouched = node.interest === after;
+        if (renamed && !untouched) continue;
         const isNew = before === null && node.df === 0 && node.parents.length === 0 && node.children.length === 0;
         if (untouched && isNew) delete tree[id];
         else node.interest = untouched ? (before ?? neutral()) : clampAffinity(node.interest - (after - (before ?? neutral())));
