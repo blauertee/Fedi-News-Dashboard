@@ -117,7 +117,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("glance: before the report → nothing", W.glanceOf(place, report, noon, noon - 48 * HOUR) === null);
 
   check("conditions: every WMO code maps to a known condition", Array.from({ length: 100 }, (_, i) => O.conditionOf(i)).every((x) => W.WEATHER_CONDITIONS.includes(x)));
-  const codes = { 0: "clear", 2: "partlyCloudy", 3: "cloudy", 45: "fog", 53: "drizzle", 63: "rain", 67: "sleet", 73: "snow", 77: "snow", 81: "showers", 86: "snow", 95: "thunderstorm" };
+  const codes = { 0: "clear", 2: "partlyCloudy", 3: "cloudy", 45: "fog", 53: "drizzle", 63: "rain", 67: "freezingRain", 73: "snow", 77: "snow", 81: "showers", 86: "snow", 95: "thunderstorm" };
   for (const [code, want] of Object.entries(codes)) check(`WMO ${code} = ${want}`, O.conditionOf(Number(code)) === want);
   for (const bad of [null, "x", {}, { daily: { time: [1] } }, { daily: "x", hourly: [] }]) {
     let threw = false;

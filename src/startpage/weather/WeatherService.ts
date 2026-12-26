@@ -3,6 +3,7 @@ import type { DataConsent } from "../../platform/ext/DataConsent.js";
 import type { StartPagePrefs } from "../StartPagePrefs.js";
 import type { WeatherProvider } from "./WeatherProvider.js";
 import { DueCache } from "../DueCache.js";
+import { forecastView, type ForecastView } from "./forecastView.js";
 import { coarsePlace, glanceOf, type WeatherGlance, type WeatherPlace, type WeatherReport } from "./weather.js";
 import { getConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
@@ -11,7 +12,7 @@ const log = createLogger("weather");
 
 const CACHE_KEY = "weather";
 /** Bump when `WeatherReport` or the cache entry changes shape. */
-const CACHE_REV = 1;
+const CACHE_REV = 2;
 
 /** Off (no town), on, or on but not allowed to send the town's position (Firefox's consent). */
 export type WeatherState = "off" | "on" | "needsConsent";
@@ -20,7 +21,7 @@ export type WeatherState = "off" | "on" | "needsConsent";
  * The weather glance: off until someone enters a town. The town is looked up
  * once, on their click; after that a forecast for the *rounded* position is
  * fetched inside the refresh cycle when due (`refreshIfDue`), and the page only
- * ever reads the cached one (`glance`).
+ * ever reads the cached one (`glance`, and `forecast` for the view behind it).
  */
 export class WeatherService {
   private readonly cache: DueCache<WeatherReport>;
@@ -85,10 +86,19 @@ export class WeatherService {
   }
 
   /** What to show now — from storage, never the network. Null: off, or nothing usable cached. */
-  async glance(): Promise<WeatherGlance | null> {
+  glance(): Promise<WeatherGlance | null> {
+    return this.fromCache(glanceOf);
+  }
+
+  /** The same at length, for the view behind the glance; also from storage only. */
+  forecast(): Promise<ForecastView | null> {
+    return this.fromCache(forecastView);
+  }
+
+  private async fromCache<T>(show: (place: WeatherPlace, report: WeatherReport, fetchedAt: number, now: number) => T | null): Promise<T | null> {
     const place = await this.deps.prefs.weatherPlace();
     const cached = place && (await this.cache.read(subjectOf(place)));
-    return cached ? glanceOf(place, cached.value, cached.fetchedAt, this.now()) : null;
+    return cached ? show(place, cached.value, cached.fetchedAt, this.now()) : null;
   }
 
   /** Fetch a forecast if weather is on and one is due. Never throws; true if a new one was stored. */

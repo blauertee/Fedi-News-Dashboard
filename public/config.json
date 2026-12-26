@@ -1254,7 +1254,27 @@
       "gridDegrees": 0.1,
       "cacheTtlMs": 7200000,
       "negativeCacheTtlMs": 1800000,
-      "forecastDays": 3,
+      "forecastDays": 8,
+      "hourlyDays": 3,
+      "wetShare": 0.25,
+      "likelyFrom": 0.6,
+      "feelsLikeFrom": 3,
+      "view": {
+        "days": 7,
+        "partStarts": [6, 12, 18, 23],
+        "minPartHours": 2,
+        "chanceStep": 0.1,
+        "chanceFrom": 0.2,
+        "oldAfterMs": 21600000
+      },
+      "outlook": {
+        "gustsFrom": 65,
+        "gustsStep": 5,
+        "endsBelow": 0.3,
+        "frostUpTo": 0,
+        "turnDegrees": 5,
+        "turnDays": 4
+      },
       "maxPlaces": 5,
       "minQueryChars": 2,
       "maxNameChars": 80

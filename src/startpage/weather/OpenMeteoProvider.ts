@@ -4,8 +4,11 @@ import { AppError, HttpError } from "../../platform/net/NetErrors.js";
 import { getConfig } from "../../config/Config.js";
 import { tidyText } from "../text.js";
 import type { WeatherProvider } from "./WeatherProvider.js";
+import { isTimeZone, localTime } from "./localTime.js";
 import {
   coarsePlace,
+  dateOf,
+  summedUp,
   type WeatherCondition,
   type WeatherDay,
   type WeatherHour,
@@ -15,13 +18,14 @@ import {
 
 /**
  * Open-Meteo (open-meteo.com): no key, no account, any origin (CORS `*`), one
- * ~2 KB answer with the hours and days the glance needs, and a place search
+ * ~6 KB answer with the hours and days the page shows, and a place search
  * from the same operator — so only one third party is ever involved, and it
  * covers Austria, Switzerland and everywhere else too. Free for
- * **non-commercial** use (under 10,000 calls a day), data under CC BY 4.0: the
+ * **non-commercial** use (under 10,000 calls a day; a request for at most ten
+ * variables and two weeks counts as one), data under CC BY 4.0: the
  * attribution link must stand next to the weather. The runner-up, Bright Sky
  * (DWD data, any use), has no place search and no daily values and answers
- * with ten times the data.
+ * with ten times the data. It has no official severe-weather warnings.
  */
 export class OpenMeteoProvider implements WeatherProvider {
   constructor(private readonly net: NetFacade) {}
@@ -42,7 +46,8 @@ export class OpenMeteoProvider implements WeatherProvider {
     const params = new URLSearchParams({
       latitude: String(lat),
       longitude: String(lon),
-      hourly: "temperature_2m,weather_code,is_day",
+      // With `daily` ten in all: one more, and the request counts as several.
+      hourly: "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_gusts_10m,is_day",
       daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
       timezone: "auto", // days begin at the place's own midnight
       timeformat: "unixtime",
@@ -103,32 +108,69 @@ function joined(parts: string[], name: string): string {
   return [...new Set(parts)].filter((p) => p && p !== name).join(", ");
 }
 
-/** The forecast's parallel arrays as hours and days; entries with gaps are left out. */
+/**
+ * The forecast's parallel arrays as hours and days; entries with gaps are left
+ * out. Rain, its chance and gusts are given for the hour *before* a time, so an
+ * hour's own stand in the next entry; the temperature is that of the moment.
+ */
 export function parseForecast(body: unknown): WeatherReport {
   if (!isObject(body)) throw malformed();
+  const { hourlyDays, view } = getConfig().startPage.weather;
   const column = (group: string, name: string): unknown[] => {
     const g = body[group];
     const v = isObject(g) ? g[name] : undefined;
     return Array.isArray(v) ? v : [];
   };
+  const timeZone = isTimeZone(body["timezone"]) ? body["timezone"] : null;
   const hours: WeatherHour[] = [];
-  const [temps, codes, day] = [column("hourly", "temperature_2m"), column("hourly", "weather_code"), column("hourly", "is_day")];
-  column("hourly", "time").forEach((t, i) => {
-    const [temp, code] = [temps[i], codes[i]];
+  const [times, temps, codes] = [column("hourly", "time"), column("hourly", "temperature_2m"), column("hourly", "weather_code")];
+  const [day, feels] = [column("hourly", "is_day"), column("hourly", "apparent_temperature")];
+  const [rain, gusts] = [column("hourly", "precipitation_probability"), column("hourly", "wind_gusts_10m")];
+  times.forEach((t, i) => {
+    const [temp, code, felt] = [temps[i], codes[i], feels[i]];
     if (!isNumber(t) || !isNumber(temp) || !isNumber(code)) return;
-    hours.push({ at: t * 1000, temperature: degrees(temp), condition: conditionOf(code), isDay: day[i] !== 0 });
+    const next = times[i + 1] === t + HOUR_S ? i + 1 : -1;
+    const [ownCode, p, gust] = [codes[next], rain[next], gusts[next]];
+    hours.push({
+      at: t * 1000,
+      temperature: degrees(temp),
+      condition: conditionOf(isNumber(ownCode) ? ownCode : code),
+      isDay: day[i] !== 0,
+      feelsLike: isNumber(felt) ? degrees(felt) : null,
+      precipitation: isNumber(p) ? share(p) : null,
+      gusts: isNumber(gust) ? Math.round(gust) : null,
+    });
   });
+  // The provider's own words for a day are the worst of its 24 hours: one shower at night, and the week looks like
+  // rain. They are only for a day whose hours are missing or don't say how likely rain is.
+  const [morning, night] = [view.partStarts[0]!, view.partStarts[view.partStarts.length - 1]!];
+  const byDay = new Map<string, WeatherHour[]>();
+  for (const h of hours) {
+    const { date, hour } = localTime(h.at, timeZone);
+    if (hour < morning || hour >= night) continue;
+    const list = byDay.get(date);
+    if (list) list.push(h);
+    else byDay.set(date, [h]);
+  }
   const days: WeatherDay[] = [];
   const [max, min] = [column("daily", "temperature_2m_max"), column("daily", "temperature_2m_min")];
-  const [dayCodes, rain] = [column("daily", "weather_code"), column("daily", "precipitation_probability_max")];
+  const [dayCodes, dayRain] = [column("daily", "weather_code"), column("daily", "precipitation_probability_max")];
   column("daily", "time").forEach((t, i) => {
-    const [hi, lo, code, p] = [max[i], min[i], dayCodes[i], rain[i]];
+    const [hi, lo, code, p] = [max[i], min[i], dayCodes[i], dayRain[i]];
     if (!isNumber(t) || !isNumber(hi) || !isNumber(lo) || !isNumber(code)) return;
-    const precipitation = isNumber(p) ? Math.min(1, Math.max(0, p / 100)) : null;
-    days.push({ start: t * 1000, min: degrees(lo), max: degrees(hi), condition: conditionOf(code), precipitation });
+    const d: WeatherDay = { start: t * 1000, min: degrees(lo), max: degrees(hi), condition: conditionOf(code), precipitation: isNumber(p) ? share(p) : null };
+    const byHours = summedUp(byDay.get(dateOf(d, timeZone)) ?? []);
+    days.push(byHours && byHours.precipitation !== null ? { ...d, ...byHours } : d); // one or the other: mixed, sun could stand beside "100 %"
   });
   if (days.length === 0) throw malformed();
-  return { hours, days };
+  return { timeZone, hours: hours.slice(0, hourlyDays * 24), days };
+}
+
+const HOUR_S = 60 * 60;
+
+/** Per cent as 0..1. */
+function share(percent: number): number {
+  return Math.min(1, Math.max(0, percent / 100));
 }
 
 /** Whole degrees, never "-0". */
@@ -142,7 +184,7 @@ export function conditionOf(code: number): WeatherCondition {
   if (code === 2) return "partlyCloudy";
   if (code === 45 || code === 48) return "fog";
   if (code === 51 || code === 53 || code === 55) return "drizzle";
-  if (code === 56 || code === 57 || code === 66 || code === 67) return "sleet"; // freezing drizzle / rain
+  if (code === 56 || code === 57 || code === 66 || code === 67) return "freezingRain"; // or drizzle
   if (code === 61 || code === 63 || code === 65) return "rain";
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
   if (code >= 80 && code <= 82) return "showers";
