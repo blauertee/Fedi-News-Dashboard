@@ -197,8 +197,11 @@ const scenarios = {
         check(`[${width}] Settings language select`, JSON.stringify(opts) === JSON.stringify(["Automatisch (Deutsch)", "Deutsch", "English"]), JSON.stringify(opts));
         const sources = await until(s.ev, Q.options("settings-feed-source"), (v) => v.some((o) => o.includes("Zeitungen")));
         check(`[${width}] list option in German`, sources.includes("Liste: Zeitungen"), sources.join(" | "));
-        await fits(s, `[${width}] settings`);
-        await s.shot("settings");
+        for (const page of Object.keys(DE.settings.groups)) {
+          await s.click(`#settings-tab-${page}`);
+          await fits(s, `[${width}] settings, ${page}`);
+          await s.shot(`settings-${page}`);
+        }
         await s.click("#settings-logout");
         await until(s.ev, "!!document.querySelector('dialog[open] #logout-confirm')", Boolean);
         check(`[${width}] logout dialog in German`, (await s.ev("document.querySelector('dialog[open] h2').textContent")) === DE.logout.title);

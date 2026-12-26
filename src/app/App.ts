@@ -296,6 +296,10 @@ export class App {
       instance,
       items: () => pool.currentItems,
       loadLists: () => api.lists(),
+      loadAccount: async () => {
+        const { acct, followingCount } = await api.verifyCredentials();
+        return { acct, following: followingCount };
+      },
       language: this.languageState(),
       ...this.transferSection(),
       onChangeLanguage: (choice) => void this.changeLanguage(choice),

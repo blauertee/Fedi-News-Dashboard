@@ -50,6 +50,15 @@ const Q = {
   inner: (url) => `[...document.querySelectorAll('.view:not([hidden]) .story[data-url="${url}"] :is(.title, .acts, .also__btn)')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }).join(' ')`,
   overflow: "document.documentElement.scrollWidth - document.documentElement.clientWidth",
   boxes: "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story:not([hidden]), .view:not([hidden]) .stub')].map((s) => { const r = s.getBoundingClientRect(); return [s.dataset.url ?? 'stub', [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join()]; }))",
+  /** What sticks out of the window it is in, or is wider than its own box. */
+  cut: `(() => {
+    const box = [...document.querySelectorAll("dialog[open]")].pop() ?? document.querySelector("#app");
+    const edge = box.getBoundingClientRect();
+    return [...box.querySelectorAll("*")]
+      .filter((e) => e.offsetParent !== null && !e.closest(".vh, .sets__nav, svg, .tabs"))
+      .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > edge.right + 1 || r.left < edge.left - 1 || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.matches("input, select"))); })
+      .map((e) => (e.id || e.className || e.tagName) + ": " + e.textContent.slice(0, 40));
+  })()`,
   // Every control one can see, too small to hit comfortably (44 px, half a pixel of rounding).
   small: `[...document.querySelectorAll("button, select, input:not([type=radio]):not([type=checkbox]), [role=tab], .choice label, .check, summary, .foot a")]
     .filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden" && (!document.querySelector("dialog[open]") || e.closest("dialog[open]")))
@@ -532,19 +541,58 @@ const scenarios = {
               if (view === "overview" || view === "videos") await s.shot(view);
             }
             check(`[${tag}] the chosen tab is in view`, (await s.ev("(() => { const t = document.querySelector('.tab[aria-selected=true]').getBoundingClientRect(); return t.left >= -1 && t.right <= innerWidth + 1; })()")) === true);
-            if (textSize !== "xlarge") for (const [open, focus] of [["#settings-btn", ""], ["#saved-btn", ""]]) {
-              await s.click(open);
-              await s.until(Q.dialog, Boolean);
-              const small = await s.ev(Q.small);
-              check(`[${tag}] ${open}: every control at least 44 px${focus}`, small.length === 0, small.slice(0, 4));
-              check(`[${tag}] ${open}: fits`, (await s.ev("(() => { const d = document.querySelector('dialog[open]'); const b = d.querySelector('.dlg__body'); return b.scrollWidth <= b.clientWidth && d.getBoundingClientRect().right <= innerWidth + 1; })()")) === true);
-              await s.shot(open.slice(1));
-              await s.key("Escape");
-              await s.until(Q.dialog, (d) => d === null);
-            }
             reportErrors(s);
           } finally { s.close(); }
         }
+      }
+    }
+  },
+
+  /** Every window, in both languages and at the three widths: nothing cut off, nothing too small to hit. */
+  async windows() {
+    for (const lang of ["de-DE", "en-US"]) {
+      for (const [width, height, textSize] of [[1366, 650, "normal"], [1093, 520, "large"], [390, 844, "large"]]) {
+        const tag = `${lang} ${width}`;
+        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], blockedOutlets: [["blocked.example"], 1] } });
+        const s = await session(`windows-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", seed });
+        const look = async (name) => {
+          await sleep(200);
+          const small = await s.ev(Q.small);
+          check(`[${tag}] ${name}: every control at least 44 px`, small.length === 0, small.slice(0, 4));
+          const cut = await s.ev(Q.cut);
+          check(`[${tag}] ${name}: fits`, cut.length === 0, cut.slice(0, 4));
+          await s.shot(name);
+        };
+        const window_ = async (name, opening, more = async () => {}) => {
+          for (const selector of opening) {
+            await s.click(selector);
+            await s.until(Q.dialog, Boolean);
+          }
+          await look(name);
+          await more();
+          await s.ev("[...document.querySelectorAll('dialog[open]')].reverse().forEach((d) => d.close())");
+          await s.until(Q.dialog, (d) => d === null);
+          await sleep(200);
+        };
+        try {
+          await s.click(".item .save");
+          await s.click(".lead .title a");
+          await window_("why", [".item [aria-haspopup=menu]", ".menu [data-action=why]"]);
+          await window_("saved", ["#saved-btn"], async () => {
+            await s.click("#saved-tab-read");
+            await look("read");
+          });
+          await window_("settings", ["#settings-btn"], async () => {
+            for (const page of ["news", "sources", "topics", "extras", "simple", "account"]) {
+              await s.click(`#settings-tab-${page}`);
+              await look(`settings-${page}`);
+              if (width === 1366) check(`[${tag}] settings-${page}: on one screen`, (await s.ev(`(() => { const p = document.querySelector("#settings-page-${page}"); return p.scrollHeight - p.clientHeight; })()`)) <= 0);
+            }
+          });
+          await window_("pick", ["#settings-btn", "#settings-tab-sources", "#settings-primary"]);
+          await window_("logout", ["#settings-btn", "#settings-tab-account", "#settings-logout"]);
+          reportErrors(s);
+        } finally { s.close(); }
       }
     }
   },
@@ -649,27 +697,35 @@ const scenarios = {
       await s.key("Escape");
       await s.click("#settings-btn");
       await s.until(Q.dialog, Boolean);
-      check("settings: text size, look and whom to ask — the rest behind one button", (await s.ev(visible("#settings-for-helper"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-dialog').textContent")).includes("Bitte wenden Sie sich an Anna."));
+      check("settings: text size, look and whom to ask — the rest behind one button", (await s.ev(visible("#settings-for-helper"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-short').textContent")).includes("Bitte wenden Sie sich an Anna."));
       await s.shot("simple");
       const size = () => s.ev("parseFloat(getComputedStyle(document.documentElement).fontSize)");
       check("normal text is the default", (await size()) === 16, await size());
-      await s.click("input[name=settings-size][value=xlarge]");
+      await s.click("input[name=settings-short-size][value=xlarge]");
       check("very large, at once", (await size()) === 20);
-      await s.click("input[name=settings-theme][value=dark]");
+      await s.click("input[name=settings-short-theme][value=dark]");
       check("dark, at once", (await s.ev("getComputedStyle(document.body).backgroundColor")) === "rgb(17, 19, 22)");
-      await s.click("input[name=settings-size][value=normal]");
-      await s.click("input[name=settings-theme][value=light]");
+      await s.click("input[name=settings-short-size][value=normal]");
+      await s.click("input[name=settings-short-theme][value=light]");
       await s.click("#settings-for-helper");
-      check("\"For the helper\" shows the rest", await s.ev(visible("#settings-hours")));
+      const pages = await s.ev("[...document.querySelectorAll('.sets__nav button')].map((b) => b.textContent)");
+      check("\"For the helper\": seven short pages", JSON.stringify(pages) === JSON.stringify(Object.values(DE.settings.groups)), pages);
+      await s.key("ArrowDown");
+      check("…the arrow keys move between them", (await s.ev("document.activeElement.id")) === "settings-tab-news" && (await s.ev(visible("#settings-hours"))) && !(await s.ev(visible("#settings-language"))));
+      await s.click("#settings-tab-sources");
       await s.shot("helper");
       check("the hidden website is listed", (await s.ev("document.querySelector('#settings-hidden').textContent")).includes("Landbote") || (await s.ev("document.querySelector('#settings-hidden').textContent")).includes("Outlet9"));
       await s.click("#settings-hidden button");
       check("…and can be shown again", (await s.until("window.__fedi.storage.get('PROFILE', 'blockedOutlets', 1)", (b) => b.length === 0)).length === 0);
-      await s.click("#settings-primary summary");
-      check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#settings-primary .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
-      for (const n of [1, 2, 3]) await s.click(`#settings-primary .check:nth-child(${n}) input`);
-      check("…three at most", (await s.ev("document.querySelectorAll('#settings-primary input:disabled').length")) > 0);
+      await s.click("#settings-primary");
+      await s.until(Q.dialog, (d) => /pick/.test(d ?? ""));
+      check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#pick-dialog .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
+      for (const n of [1, 2, 3]) await s.click(`#pick-dialog .check:nth-child(${n}) input`);
+      check("…three at most", (await s.ev("document.querySelectorAll('#pick-dialog input:disabled').length")) > 0);
       check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 2)", (v) => v?.primarySources === "done"))?.primarySources === "done");
+      await s.click("#pick-done");
+      check("…and named in the settings, which are still open", (await s.until("document.querySelector('#settings-page-sources .set__value').textContent", (t) => t.split(",").length === 3)).split(",").length === 3 && /settings/.test(await s.ev(Q.dialog)));
+      await s.click("#settings-tab-simple");
       await s.click("#settings-simple");
       await s.until("window.__fedi.storage.get('PROFILE', 'simpleMode', 1)", (v) => v === false);
       await s.key("Escape");
@@ -686,16 +742,21 @@ const scenarios = {
       check("\"Saved\" lists it", (await s.ev("document.querySelectorAll('#saved-panel-saved .rows li').length")) === 1);
       await s.shot("saved");
       await s.click("#saved-tab-read");
-      check("\"Recently read\" lists what was opened", (await s.ev("document.querySelectorAll('#saved-panel-read .rows li').length")) === 1 && (await s.ev(visible("#saved-panel-read .rows"))));
+      check("\"Recently read\" lists what was opened, by day", (await s.ev("document.querySelectorAll('#saved-panel-read .rows li').length")) === 1 && (await s.ev(visible("#saved-panel-read .rows"))) && (await s.ev("document.querySelector('#saved-panel-read .day').textContent")) === DE.saved.today);
       await s.shot("read");
       await s.click("#saved-tab-saved");
+      const removed = await s.ev("document.querySelector('#saved-panel-saved .rows__main').textContent");
+      await s.click("#saved-panel-saved .act");
+      await s.until("document.querySelectorAll('#saved-panel-saved .rows li').length", (n) => n === 0);
+      await s.click(".toast button");
+      check("…removed, and brought back with Undo, on the page too", (await s.until("document.querySelector('#saved-panel-saved .rows__main')?.textContent", Boolean)) === removed && (await s.ev("document.querySelectorAll('.is-saved').length")) === 1);
       await s.click("#saved-panel-saved .act");
       check("…removed again, on the page too", (await s.until("document.querySelectorAll('#saved-panel-saved .rows li').length", (n) => n === 0)) === 0 && (await s.ev("document.querySelectorAll('.is-saved').length")) === 0);
       await s.key("Escape");
 
       const old = await s.ev(Q.order);
       await s.click("#settings-btn");
-      await s.until(visible("#settings-hours"), Boolean);
+      await s.until(visible("#settings-tab-news"), Boolean);
       await s.ev("(() => { const i = document.querySelector('#settings-hours'); i.value = '12'; i.dispatchEvent(new Event('change')); return 0; })()");
       await s.key("Escape");
       const rebuilt = await s.until(Q.order, (o) => o.length > 0 && o.every((t) => t.startsWith("Fresh")), 40_000);
@@ -703,7 +764,8 @@ const scenarios = {
       check("…no edition of the old feed is left", (await s.ev("window.__fedi.storage.get('CACHE', 'pastEditions', 2)")) === null);
 
       await s.click("#settings-btn");
-      await s.until(visible("#settings-logout"), Boolean);
+      await s.until(visible("#settings-tab-account"), Boolean);
+      await s.click("#settings-tab-account");
       await s.click("#settings-logout");
       await s.until(Q.dialog, (d) => /logout/.test(d ?? ""));
       await s.shot("logout");

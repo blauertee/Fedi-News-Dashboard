@@ -45,6 +45,11 @@ export class SavedStore {
     await this.change((list) => [saved, ...list.filter((s) => s.url !== url)]);
   }
 
+  /** Undo a `remove`: back in its old place. */
+  async restore(story: SavedStory): Promise<void> {
+    await this.change((list) => [story, ...list.filter((s) => s.url !== story.url)].sort((a, b) => b.savedAt - a.savedAt));
+  }
+
   async remove(url: string): Promise<void> {
     await this.change((list) => list.filter((s) => s.url !== url));
   }

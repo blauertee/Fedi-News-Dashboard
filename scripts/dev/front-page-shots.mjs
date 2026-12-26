@@ -9,7 +9,7 @@
  *
  *   --pictures <dir>    local pictures to show (default: none, every story is text only)
  *   --views a,b         views to open (default overview,germany,videos), and what lies over them:
- *                       menu, why, editions, saved, read, settings, settings-helper, player
+ *                       menu, why, editions, saved, read, settings, settings-<page>, pick, logout, player
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
  *   --read url,…        addresses in the read history   --weather
@@ -51,6 +51,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
 await stubNetwork(browser, (req) => {
   const u = new URL(req.url);
   if (u.hostname === "localhost") return null;
+  if (u.pathname.endsWith("/verify_credentials")) return { status: 200, body: { id: "1", acct: "anna", display_name: "", url: "", followers_count: 0, following_count: 24 } };
   if (u.hostname === "social.invalid") return { status: 200, body: [] };
   if (/\.mp4|\/embed/.test(u.pathname)) return new Promise(() => {}); // a video that goes on loading
   if (files.length === 0) return { status: 404, body: "" };
@@ -73,7 +74,7 @@ await evaluate(send, `(async () => {
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);
-  await s.set("PROFILE", "appearance", { textSize: ${JSON.stringify(opt("text", "large"))}, theme: ${JSON.stringify(opt("theme", "auto"))} }, 1);
+  await s.set("PROFILE", "appearance", { textSize: ${JSON.stringify(opt("text", "normal"))}, theme: ${JSON.stringify(opt("theme", "auto"))} }, 1);
   const items = ${JSON.stringify(pool)};
   const read = ${JSON.stringify(read)};
   await s.set("CACHE", "readHistory", items.filter((i) => read.includes(i.canonicalUrl)).map((i) => ({ url: i.canonicalUrl, title: i.title, description: i.description, tags: i.tags, outlet: i.outletName ?? i.outletDomain, outletDomain: i.outletDomain, publishedAt: i.sourcePostCreatedAt, readAt: ${NOW} })), 1);
@@ -95,13 +96,15 @@ const OVER = {
   saved: `[...document.querySelectorAll(".view:not([hidden]) .save[aria-pressed=false]")].slice(0, 4).forEach((b) => b.click()); ${wait(500)} ${click("#saved-btn")}`,
   read: `window.open = () => null; [...document.querySelectorAll(".view:not([hidden]) .item .title a")].slice(0, 4).forEach((a) => a.click()); ${wait(500)} ${click("#saved-btn")} ${wait(500)} ${click("#saved-tab-read")}`,
   settings: click("#settings-btn"),
-  "settings-helper": `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} document.querySelector("#settings-hours").scrollIntoView({ block: "center" });`,
+  ...Object.fromEntries(["display", "news", "sources", "topics", "extras", "simple", "account"].map((p) => [`settings-${p}`, `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click(`#settings-tab-${p}`)}`])),
+  pick: `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click("#settings-tab-sources")} ${click("#settings-primary")}`,
+  logout: `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click("#settings-logout")}`,
   player: `${click("#tab-videos")} ${wait(300)} ${click(".view:not([hidden]) .title a")}`,
 };
 for (const view of views) {
-  await evaluate(send, `(async () => { document.querySelector("dialog[open]")?.close(); document.querySelector("#front-page").dispatchEvent(new Event("pointerdown", { bubbles: true })); document.querySelector(".toast").hidden = true; ${OVER[view] ? `${click("#tab-overview")} ${wait(300)} ${OVER[view]}` : click(`#tab-${view}`)} })()`);
+  await evaluate(send, `(async () => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); document.querySelector("#front-page").dispatchEvent(new Event("pointerdown", { bubbles: true })); document.querySelector(".toast")?.setAttribute("hidden", ""); ${OVER[view] ? `${click("#tab-overview")} ${wait(300)} ${OVER[view]}` : click(`#tab-${view}`)} })()`);
   await sleep(500);
-  if (OVER[view]) await evaluate(send, "document.querySelector('.toast').hidden = true; Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => 1)");
+  if (OVER[view]) await evaluate(send, "document.querySelector('.toast')?.setAttribute('hidden', ''); Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => 1)");
   await evaluate(send, `Promise.all([...document.querySelectorAll(".view:not([hidden]) img")].map((i) => { i.loading = "eager"; return i.complete || new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 5000); }); })).then((all) => Promise.allSettled([...document.querySelectorAll(".view:not([hidden]) img")].map((i) => i.decode()))).then(() => 1)`);
   await sleep(300);
   const size = has("full") ? await evaluate(send, "({ w: innerWidth, h: document.documentElement.scrollHeight })") : null;

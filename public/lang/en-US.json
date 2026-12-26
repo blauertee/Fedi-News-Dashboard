@@ -205,7 +205,9 @@
     "remove": "Remove",
     "removeLabel": "Remove “{title}”",
     "emptySaved": "Nothing here yet. Click “Save” on a story and you'll find it here.",
-    "emptyRead": "The stories you read last will be listed here."
+    "emptyRead": "The stories you read last will be listed here.",
+    "today": "Today",
+    "yesterday": "Yesterday"
   },
   "notice": {
     "forHelper": "For the helper"
@@ -248,15 +250,17 @@
     "helpAskSomeone": "Please ask the person who set up this page.",
     "forHelper": "For the helper",
     "forHelperText": "All other settings",
-    "saved": "Saved.",
+    "nav": "Settings sections",
     "groups": {
+      "display": "Display",
       "news": "News",
       "sources": "Sources",
+      "topics": "Topics",
       "extras": "Reading and weather",
       "simple": "Simple mode",
-      "language": "Language",
       "account": "Back up and sign out"
     },
+    "saved": "Saved.",
     "feedSource": "Show news from",
     "feedSourceHint": "Everyone you follow, or just one of your Mastodon lists. The page is rebuilt when you close this window.",
     "feedHome": "Everyone I follow",
@@ -276,28 +280,37 @@
     "refreshNever": "Only when asked",
     "background": "Keep up to date in the background",
     "backgroundHint": "Fetches new stories now and then while the browser is running, so a new tab is up to date right away.",
+    "followed": "News sources",
+    "followedCount": {
+      "one": "You follow {count} account on Mastodon.",
+      "other": "You follow {count} accounts on Mastodon."
+    },
+    "findSources": "Find news sources",
     "primary": "Main sources",
     "primaryHint": "One to three outlets whose stories come first in the overview.",
     "regional": "Regional sources",
     "regionalHint": "Their stories appear under “Your region”.",
     "choose": "Choose",
+    "chooseLabel": "Choose {name}",
     "chosenNone": "None yet",
-    "pickEmpty": "Once there are stories, you can choose sources here.",
-    "pickLimit": {
-      "one": "At most {count} source.",
-      "other": "At most {count} sources."
-    },
-    "findSources": "Find news sources",
-    "openInterests": "Adjust interests",
     "hidden": "Hidden websites",
     "hiddenHint": "Nothing from these websites is shown.",
     "hiddenNone": "None",
     "showAgain": "Show again",
     "showAgainLabel": "Show {name} again",
+    "openInterests": "Adjust interests",
+    "interestsHint": "What there should be more of, and what less of.",
     "simple": "Simple mode",
     "simpleHint": "Shows only the news, “Saved” and a short settings window.",
     "logout": "Sign out",
-    "logoutHint": "Signed in to {instance}."
+    "logoutHint": "Signed in to {instance}.",
+    "logoutHintAs": "Signed in to {instance} as {account}."
+  },
+  "pick": {
+    "primaryTitle": "Choose main sources",
+    "regionalTitle": "Choose regional sources",
+    "empty": "Once there are stories, you can choose sources here.",
+    "done": "Done"
   },
   "interests": {
     "title": "Topic interests",
@@ -361,16 +374,19 @@
   "logout": {
     "title": "Sign out?",
     "body": "You'll need to sign in to {instance} again to see your news.",
-    "keep": "Keep my interests, hidden websites and settings on this device",
-    "keepHint": "Untick this if someone else will use this device next.",
+    "question": "What should happen to your interests, hidden websites and settings?",
+    "keep": "Keep them on this device",
+    "keepHint": "Right if you'll sign in again later.",
+    "delete": "Delete them",
+    "deleteHint": "Right if someone else will use this device next.",
     "cancel": "Cancel",
     "confirm": "Sign out"
   },
   "profileTransfer": {
-    "heading": "Back up or move your settings",
-    "hint": "Save your interests, hidden websites and settings to a file, to keep as a backup or to load on another computer. Your sign-in is not included.",
-    "exportButton": "Save my settings to a file",
-    "importButton": "Load settings from a file",
+    "heading": "Back up the settings",
+    "hint": "Interests, saved stories, hidden websites and settings in one file. As a backup or for another computer. The sign-in is not included.",
+    "exportButton": "Save to a file",
+    "importButton": "Load from a file",
     "exportDone": "Saved. You'll find {fileName} in your downloads.",
     "exportFailed": "Your settings couldn't be saved to a file. Please try again.",
     "confirmTitle": "Replace your settings?",
@@ -518,16 +534,16 @@
       "needsConsent": "To show the weather, the browser needs your permission to send the town's rough position.",
       "allow": "Allow",
       "current": "Weather for {place}",
-      "turnOff": "Turn weather off",
+      "turnOff": "Turn off",
       "attribution": "Weather data: Open-Meteo"
     },
     "reader": {
       "label": "Open articles in reader view",
-      "hint": "Articles appear in large, plain text. To come back here, close the tab. Pages without readable text open normally."
+      "hint": "Large, plain text and nothing else. To come back, close the tab. Pages without readable text open as usual."
     },
     "helper": {
       "label": "Who helps with this page?",
-      "hint": "A first name is enough. If something stops working, the page says whom to tell."
+      "hint": "A first name is enough. It is shown when something stops working."
     },
     "status": {
       "nothingNewSince": "There have been no new stories since {since}.",

@@ -160,10 +160,11 @@ for (const locale of (process.env.LOCALES ?? "en-US,de-DE").split(",")) {
     try {
       await s.click("#settings-btn");
       await sleep(400);
+      await s.click("#settings-tab-account");
       check(`${tag} section heading`, (await s.text("#settings-transfer .set__name")) === t.heading, await s.text("#settings-transfer .set__name"));
       check(`${tag} save button`, (await s.text("#settings-export")) === t.exportButton);
       check(`${tag} load button`, (await s.text("#settings-import")) === t.importButton);
-      check(`${tag} explanation`, (await s.text("#settings-transfer .settings__hint")) === t.hint);
+      check(`${tag} explanation`, (await s.text("#settings-transfer .hint")) === t.hint);
       await s.ev(`document.querySelector('#settings-transfer').scrollIntoView({ block: 'center' })`);
       await sleep(200);
       check(`${tag} no horizontal overflow`, (await s.ev(overflow(width))) === false);

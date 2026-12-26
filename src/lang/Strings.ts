@@ -273,6 +273,8 @@ export interface Strings {
     removeLabel: string;
     emptySaved: string;
     emptyRead: string;
+    today: string;
+    yesterday: string;
   };
   /** ui/Notice.ts */
   notice: {
@@ -324,15 +326,18 @@ export interface Strings {
     helpAskSomeone: string;
     forHelper: string;
     forHelperText: string;
-    saved: string;
+    /** The list of pages, for screen readers. */
+    nav: string;
     groups: {
+      display: string;
       news: string;
       sources: string;
+      topics: string;
       extras: string;
       simple: string;
-      language: string;
       account: string;
     };
+    saved: string;
     feedSource: string;
     feedSourceHint: string;
     feedHome: string;
@@ -349,28 +354,41 @@ export interface Strings {
     refreshNever: string;
     background: string;
     backgroundHint: string;
+    /** Until the server has said how many. */
+    followed: string;
+    /** `{count}` */
+    followedCount: Plural;
+    findSources: string;
     primary: string;
     primaryHint: string;
     regional: string;
     regionalHint: string;
     choose: string;
+    /** `{name}` — "Leitquellen" */
+    chooseLabel: string;
     chosenNone: string;
-    pickEmpty: string;
-    /** `{count}` */
-    pickLimit: Plural;
-    findSources: string;
-    openInterests: string;
     hidden: string;
     hiddenHint: string;
     hiddenNone: string;
     showAgain: string;
     /** `{name}` */
     showAgainLabel: string;
+    openInterests: string;
+    interestsHint: string;
     simple: string;
     simpleHint: string;
     logout: string;
     /** `{instance}` */
     logoutHint: string;
+    /** `{instance}` `{account}` */
+    logoutHintAs: string;
+  };
+  /** The window in which main and regional sources are ticked. */
+  pick: {
+    primaryTitle: string;
+    regionalTitle: string;
+    empty: string;
+    done: string;
   };
   /** ui/InterestsDialog.ts */
   interests: {
@@ -462,8 +480,11 @@ export interface Strings {
     title: string;
     /** `{instance}` */
     body: string;
+    question: string;
     keep: string;
     keepHint: string;
+    delete: string;
+    deleteHint: string;
     cancel: string;
     confirm: string;
   };

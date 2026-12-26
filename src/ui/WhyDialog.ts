@@ -14,7 +14,7 @@ export class WhyDialog {
     root: HTMLElement,
     private readonly onOpenExternal: (url: string) => void,
   ) {
-    this.parts = createDialog(root, "why-dialog", getStrings().why.title, "s");
+    this.parts = createDialog(root, "why-dialog", getStrings().why.title, { size: "s" });
   }
 
   open(story: StorySnapshot, onOverview: boolean): void {

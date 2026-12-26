@@ -455,9 +455,9 @@ try {
   await openNewTab();
   await waitFor(() => page("return !!document.querySelector('#logout-confirm')"), 4000);
   await page("document.querySelector('#settings-btn').click(); return 1;");
-  await waitFor(() => page("return !!document.querySelector('#settings-logout')?.offsetParent"), 5000);
+  await waitFor(() => page("return !!document.querySelector('#settings-logout')"), 5000);
   await page(`document.querySelector("#settings-logout").click();
-    document.querySelector("#logout-keep").checked = false; document.querySelector("#logout-confirm").click(); return 1;`);
+    document.querySelector("#logout-delete").checked = true; document.querySelector("#logout-confirm").click(); return 1;`);
   check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('.login__title')"), 4000));
   await waitFor(() => stub.inFlight === 0, 20_000);
   await sleep(4000);

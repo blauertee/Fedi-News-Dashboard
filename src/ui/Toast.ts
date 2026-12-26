@@ -1,11 +1,13 @@
 import { getConfig } from "../config/Config.js";
 import { getStrings } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
+import { topOverlay } from "./overlays.js";
 
 /**
  * The answer to an action: one line at the bottom, for a few seconds, with Undo
  * where there is something to undo. It lives outside the page's container, so it
- * is placed by the window.
+ * is placed by the window — or in the dialog that is open, as nothing outside it
+ * could be seen or pressed.
  */
 export class Toast {
   private readonly element = el("div", "toast");
@@ -24,10 +26,11 @@ export class Toast {
     });
     this.element.append(this.text, this.undo);
     this.element.addEventListener("pointerleave", () => this.element.hidden || this.wait());
-    document.body.append(this.element);
   }
 
   show(text: string, undo: (() => void) | null = null): void {
+    const host = topOverlay() ?? document.body;
+    if (this.element.parentElement !== host) host.append(this.element);
     this.text.textContent = text;
     this.back = undo;
     this.undo.hidden = undo === null;

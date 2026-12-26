@@ -130,6 +130,8 @@ try {
 
   console.log(`\nFirefox ${ff.version}: save`);
   await click("#settings-btn");
+  await until(() => page("return !!document.querySelector('#settings-tab-account')?.offsetParent"));
+  await click("#settings-tab-account");
   await until(() => page("return !!document.querySelector('#settings-export')?.offsetParent"));
   await click("#settings-export");
   const files = await until(() => {

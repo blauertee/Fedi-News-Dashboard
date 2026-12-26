@@ -62,13 +62,14 @@ export class MastodonApi {
   ) {}
 
   /** `GET /api/v1/accounts/verify_credentials` — the logged-in account. */
-  async verifyCredentials(): Promise<Account> {
+  async verifyCredentials(): Promise<Account & { followingCount: number | null }> {
     const res = await this.net.api({
       url: this.url("/api/v1/accounts/verify_credentials"),
       responseType: "json",
     });
     if (!res.ok) this.fail(res, "verify_credentials");
-    return mapAccount(await res.json<RawAccount>(), this.instance);
+    const own = await res.json<RawAccount & { following_count?: number }>();
+    return { ...mapAccount(own, this.instance), followingCount: own.following_count ?? null };
   }
 
   /** `GET /api/v1/lists` — the user's Mastodon lists (for list-mode feed). */

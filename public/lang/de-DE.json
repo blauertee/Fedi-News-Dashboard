@@ -205,7 +205,9 @@
     "remove": "Entfernen",
     "removeLabel": "„{title}“ entfernen",
     "emptySaved": "Hier ist noch nichts. Klicken Sie bei einer Meldung auf „Merken“, dann finden Sie sie hier wieder.",
-    "emptyRead": "Hier stehen die Meldungen, die Sie zuletzt gelesen haben."
+    "emptyRead": "Hier stehen die Meldungen, die Sie zuletzt gelesen haben.",
+    "today": "Heute",
+    "yesterday": "Gestern"
   },
   "notice": {
     "forHelper": "Für Helfer"
@@ -248,15 +250,17 @@
     "helpAskSomeone": "Bitte wenden Sie sich an die Person, die diese Seite eingerichtet hat.",
     "forHelper": "Für Helfer",
     "forHelperText": "Alle weiteren Einstellungen",
-    "saved": "Gespeichert.",
+    "nav": "Bereiche der Einstellungen",
     "groups": {
+      "display": "Anzeige",
       "news": "Nachrichten",
       "sources": "Quellen",
+      "topics": "Themen",
       "extras": "Lesen und Wetter",
       "simple": "Einfacher Modus",
-      "language": "Sprache",
       "account": "Sichern und Abmelden"
     },
+    "saved": "Gespeichert.",
     "feedSource": "Nachrichten von",
     "feedSourceHint": "Von allen, denen Sie folgen, oder nur aus einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
     "feedHome": "Allen, denen ich folge",
@@ -276,28 +280,37 @@
     "refreshNever": "Nur auf Knopfdruck",
     "background": "Im Hintergrund aktuell halten",
     "backgroundHint": "Holt ab und zu neue Meldungen, solange der Browser läuft. Ein neuer Tab zeigt dann sofort Aktuelles.",
+    "followed": "Nachrichtenquellen",
+    "followedCount": {
+      "one": "Sie folgen {count} Konto auf Mastodon.",
+      "other": "Sie folgen {count} Konten auf Mastodon."
+    },
+    "findSources": "Nachrichtenquellen finden",
     "primary": "Leitquellen",
     "primaryHint": "Ein bis drei Medien, deren Meldungen im Überblick Vorrang haben.",
     "regional": "Regionale Quellen",
     "regionalHint": "Ihre Meldungen stehen unter „Aus der Region“.",
     "choose": "Auswählen",
+    "chooseLabel": "{name} auswählen",
     "chosenNone": "Noch keine",
-    "pickEmpty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
-    "pickLimit": {
-      "one": "Höchstens {count} Quelle.",
-      "other": "Höchstens {count} Quellen."
-    },
-    "findSources": "Nachrichtenquellen finden",
-    "openInterests": "Interessen anpassen",
     "hidden": "Ausgeblendete Webseiten",
     "hiddenHint": "Von diesen Webseiten erscheint nichts mehr.",
     "hiddenNone": "Keine",
     "showAgain": "Wieder zeigen",
     "showAgainLabel": "{name} wieder zeigen",
+    "openInterests": "Interessen anpassen",
+    "interestsHint": "Wovon es mehr und wovon es weniger geben soll.",
     "simple": "Einfacher Modus",
     "simpleHint": "Zeigt nur Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster.",
     "logout": "Abmelden",
-    "logoutHint": "Angemeldet bei {instance}."
+    "logoutHint": "Angemeldet bei {instance}.",
+    "logoutHintAs": "Angemeldet bei {instance} als {account}."
+  },
+  "pick": {
+    "primaryTitle": "Leitquellen auswählen",
+    "regionalTitle": "Regionale Quellen auswählen",
+    "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
+    "done": "Fertig"
   },
   "interests": {
     "title": "Ihre Interessen",
@@ -361,16 +374,19 @@
   "logout": {
     "title": "Abmelden?",
     "body": "Um Ihre Nachrichten wieder zu sehen, müssen Sie sich erneut bei {instance} anmelden.",
-    "keep": "Meine Interessen, ausgeblendeten Webseiten und Einstellungen auf diesem Gerät behalten",
-    "keepHint": "Entfernen Sie das Häkchen, wenn als Nächstes jemand anderes dieses Gerät benutzt.",
+    "question": "Was soll mit Ihren Interessen, ausgeblendeten Webseiten und Einstellungen geschehen?",
+    "keep": "Auf diesem Gerät behalten",
+    "keepHint": "Richtig, wenn Sie sich später wieder anmelden.",
+    "delete": "Löschen",
+    "deleteHint": "Richtig, wenn als Nächstes jemand anderes dieses Gerät benutzt.",
     "cancel": "Abbrechen",
     "confirm": "Abmelden"
   },
   "profileTransfer": {
-    "heading": "Einstellungen sichern oder übertragen",
-    "hint": "Speichern Sie Ihre Interessen, ausgeblendeten Webseiten und Einstellungen in einer Datei – als Sicherung oder um sie auf einem anderen Computer zu laden. Ihre Anmeldung ist nicht enthalten.",
-    "exportButton": "Meine Einstellungen in einer Datei speichern",
-    "importButton": "Einstellungen aus einer Datei laden",
+    "heading": "Einstellungen sichern",
+    "hint": "Interessen, gemerkte Meldungen, ausgeblendete Webseiten und Einstellungen in einer Datei. Als Sicherung oder für einen anderen Computer. Die Anmeldung ist nicht enthalten.",
+    "exportButton": "In einer Datei speichern",
+    "importButton": "Aus einer Datei laden",
     "exportDone": "Gespeichert. Sie finden {fileName} bei Ihren Downloads.",
     "exportFailed": "Ihre Einstellungen konnten nicht in einer Datei gespeichert werden. Bitte versuchen Sie es noch einmal.",
     "confirmTitle": "Einstellungen ersetzen?",
@@ -518,16 +534,16 @@
       "needsConsent": "Für das Wetter braucht der Browser Ihre Erlaubnis, die ungefähre Lage des Ortes zu senden.",
       "allow": "Erlauben",
       "current": "Wetter für {place}",
-      "turnOff": "Wetter ausschalten",
+      "turnOff": "Ausschalten",
       "attribution": "Wetterdaten: Open-Meteo"
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",
-      "hint": "Artikel erscheinen in großer, schlichter Schrift. Zurück hierher kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal."
+      "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommt man, indem man den Tab schließt. Seiten ohne lesbaren Text öffnen sich ganz normal."
     },
     "helper": {
       "label": "Wer hilft bei dieser Seite?",
-      "hint": "Ein Vorname genügt. Wenn etwas nicht mehr geht, steht auf der Seite, wem Sie Bescheid sagen können."
+      "hint": "Ein Vorname genügt. Er erscheint, wenn etwas nicht mehr geht."
     },
     "status": {
       "nothingNewSince": "Seit {since} kommen keine neuen Nachrichten.",

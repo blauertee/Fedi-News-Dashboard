@@ -177,11 +177,18 @@ export class FrontPageController {
       loadSaved: () => this.saved.list(),
       loadRead: () => this.history.list(),
       onOpen: (url) => platform.opener.openArticle(url),
-      onRemove: async (url) => {
-        await attempt("remove a saved story", this.saved.remove(url));
-        this.savedUrls.delete(url);
-        this.page.setSaved(url, false);
-        this.toast.show(getStrings().toast.removed);
+      onRemove: async (story) => {
+        const mark = (saved: boolean): void => {
+          if (saved) this.savedUrls.add(story.url);
+          else this.savedUrls.delete(story.url);
+          this.page.setSaved(story.url, saved);
+        };
+        await attempt("remove a saved story", this.saved.remove(story.url));
+        mark(false);
+        this.toast.show(getStrings().toast.removed, () => {
+          mark(true);
+          void attempt("undo", this.saved.restore(story).then(() => this.savedDialog.refresh()));
+        });
       },
     });
   }

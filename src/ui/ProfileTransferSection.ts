@@ -3,7 +3,9 @@ import type { ImportPlan, ParseResult, ProfilePart, ProfileProblem } from "../ap
 import { getConfig } from "../config/Config.js";
 import { getStrings, format, formatDateTime, plural, type Strings } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
-import { el } from "./dom.js";
+import { button, el } from "./dom.js";
+import { createDialog, type DialogParts } from "./dialog.js";
+import { settingRow } from "./formParts.js";
 import { showOverlay } from "./overlays.js";
 
 const log = createLogger("profile-transfer-ui");
@@ -25,51 +27,44 @@ export interface ProfileTransferSectionOptions {
 /**
  * The "Back up or move your settings" block of the Settings dialog: save the
  * profile to a file, or load one after a confirmation that says what will be
- * replaced. Owns its DOM (a section for the Settings form plus its own
- * confirmation `<dialog>`); the App decides whether it is shown at all
+ * replaced. Owns its DOM (a setting for the Settings dialog plus its own
+ * confirmation); the App decides whether it is shown at all
  * (`FileTransfer.supported`).
  */
 export class ProfileTransferSection {
   readonly element: HTMLElement;
   private readonly message: HTMLElement;
-  private readonly confirm: HTMLDialogElement;
+  private readonly confirm: DialogParts;
+  private readonly cancel: HTMLButtonElement;
   private readonly importButton: HTMLButtonElement;
   private pending: ImportPlan | null = null;
 
   constructor(root: HTMLElement, private readonly opts: ProfileTransferSectionOptions) {
     const s = getStrings().profileTransfer;
-    this.element = el("section", "settings__transfer");
-    this.element.id = "settings-transfer";
-    const buttons = el("div", "settings__transfer-buttons");
-    const exportButton = el("button", "btn btn--soft", s.exportButton);
-    exportButton.type = "button";
+    const buttons = el("div", "btns");
+    const exportButton = button("btn btn--soft", s.exportButton, () => void this.save());
     exportButton.id = "settings-export";
-    this.importButton = el("button", "btn btn--soft", s.importButton);
-    this.importButton.type = "button";
+    this.importButton = button("btn btn--soft", s.importButton, () => void this.load());
     this.importButton.id = "settings-import";
     buttons.append(exportButton, this.importButton);
-    this.message = el("p", "settings__hint settings__transfer-message");
+    this.message = el("p", "hint set__message");
     this.message.id = "settings-transfer-message";
     this.message.setAttribute("role", "status");
     this.message.hidden = true;
-    this.element.append(
-      el("h4", "set__name", s.heading),
-      el("p", "settings__hint", s.hint),
-      buttons,
-      this.message,
-    );
-    exportButton.addEventListener("click", () => void this.save());
-    this.importButton.addEventListener("click", () => void this.load());
+    this.element = settingRow(s.heading, s.hint, buttons, true);
+    this.element.id = "settings-transfer";
+    this.element.append(this.message);
 
-    this.confirm = document.createElement("dialog");
-    this.confirm.className = "confirm transfer-confirm";
-    this.confirm.id = "transfer-confirm";
-    root.appendChild(this.confirm);
-    this.confirm.addEventListener("close", () => {
+    this.cancel = button("btn btn--soft", s.confirmCancel, () => this.confirm.dialog.close());
+    this.cancel.id = "transfer-confirm-cancel";
+    const replace = button("btn btn--alert", s.confirmReplace, () => {
       const plan = this.pending;
-      this.pending = null;
-      if (plan && this.confirm.returnValue === "replace") void this.replace(plan);
+      this.confirm.dialog.close();
+      if (plan) void this.replace(plan);
     });
+    replace.id = "transfer-confirm-replace";
+    this.confirm = createDialog(root, "transfer-confirm", s.confirmTitle, { question: true, foot: [this.cancel, replace] });
+    this.confirm.dialog.addEventListener("close", () => (this.pending = null));
   }
 
   private async save(): Promise<void> {
@@ -107,35 +102,18 @@ export class ProfileTransferSection {
   /** Show the confirmation for a validated plan. */
   private ask(plan: ImportPlan): void {
     const s = getStrings().profileTransfer;
-    const form = el("form", "settings");
-    form.method = "dialog";
-    const parts = el("ul", "transfer-confirm__list");
+    const parts = el("ul", "list");
     parts.append(...plan.parts.map((p) => el("li", "", partLabel(s, p, plan.blockedCount))));
-    form.append(
-      el("h2", "settings__title", s.confirmTitle),
-      el("p", "", format(s.confirmIntro, { date: formatDateTime(Date.parse(plan.exportedAt)) })),
-      parts,
-      el("p", "settings__hint", s.confirmKept),
-    );
+    const content = [el("p", "", format(s.confirmIntro, { date: formatDateTime(Date.parse(plan.exportedAt)) })), parts, el("p", "hint", s.confirmKept)];
     if (plan.skipped.length > 0) {
-      const skipped = el("ul", "transfer-confirm__list transfer-confirm__skipped");
+      const skipped = el("ul", "list transfer-confirm__skipped");
       skipped.append(...plan.skipped.map((p) => el("li", "", partLabel(s, p, null))));
-      form.append(el("p", "settings__hint", s.confirmSkipped), skipped);
+      content.push(el("p", "hint", s.confirmSkipped), skipped);
     }
-    form.append(el("p", "settings__hint transfer-confirm__warning", s.confirmWarning));
-    const actions = el("div", "settings__actions");
-    const cancel = el("button", "btn btn--soft", s.confirmCancel);
-    cancel.value = "cancel";
-    const replace = el("button", "btn btn--soft settings__logout", s.confirmReplace);
-    replace.value = "replace";
-    replace.id = "transfer-confirm-replace";
-    actions.append(cancel, replace);
-    form.append(actions);
-    this.confirm.replaceChildren(form);
-    this.confirm.returnValue = "";
+    this.confirm.body.replaceChildren(...content, el("p", "hint", s.confirmWarning));
     this.pending = plan;
-    showOverlay(this.confirm);
-    cancel.focus(); // the safe choice is the default
+    showOverlay(this.confirm.dialog);
+    this.cancel.focus(); // the safe choice is the default
   }
 
   private async replace(plan: ImportPlan): Promise<void> {
@@ -169,7 +147,7 @@ export class ProfileTransferSection {
   private say(text: string, isError: boolean): void {
     this.message.textContent = text;
     this.message.hidden = text === "";
-    this.message.classList.toggle("settings__transfer-message--error", isError);
+    this.message.classList.toggle("set__message--error", isError);
   }
 }
 

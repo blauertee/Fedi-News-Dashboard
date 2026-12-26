@@ -1,10 +1,12 @@
-/* Settings (ui/SettingsDialog.ts): the user's part is in dialog.css, this is the helper's.
-   Then the two confirmations, which are plain forms (ui/LogoutDialog.ts, ui/ProfileTransferSection.ts). */
-.settings-dialog.dlg { width: min(46rem, 100vw - 2rem); }
-.sets { display: grid; gap: var(--s7); }
-.sets__group { display: grid; gap: var(--s5); }
-.sets__title { padding-bottom: var(--s2); border-bottom: 1px solid var(--line); font-size: var(--t-h); }
-.sets__note:empty { display: none; }
+/* The helper's settings (ui/SettingsDialog.ts): names left, one short page right. The rows
+   (ui/formParts.ts) and the town search are the setup checklist's too. */
+.sets { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); }
+.sets__nav { display: grid; align-content: start; gap: .125rem; padding: .25rem .75rem 1.25rem 1.1875rem; overflow-y: auto; }
+.sets__nav button { min-height: 2.75rem; padding: .25rem .8125rem; border-radius: var(--r-ctl); font-size: var(--t-tab); line-height: 1.25; text-align: left; }
+.sets__nav button:hover { background: var(--fill); }
+.sets__nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sets__page { overflow-y: auto; padding: .5rem var(--s6) var(--s6) 1.25rem; }
+.sets__page > * + * { margin-top: 1.75rem; }
 
 /* One setting: what it is on the left, its control on the right */
 .set { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; column-gap: var(--s6); align-items: start; }
@@ -12,8 +14,10 @@
 .set .hint { margin-top: .125rem; }
 .set__control { justify-self: end; width: 100%; display: flex; justify-content: flex-end; }
 .set__control .btn { min-width: 8rem; font-size: var(--t-s); font-weight: 400; min-height: 2.75rem; }
+.set--switch { grid-template-columns: minmax(0, 1fr) auto; }
 .set--wide { grid-template-columns: minmax(0, 1fr); row-gap: .625rem; }
 .set--wide .set__control { justify-content: flex-start; }
+.set__control:has(> .names) { display: block; }
 .set__value { margin-top: .25rem; font-size: var(--t-s); line-height: 1.45; }
 
 .town { display: flex; gap: var(--s2); width: 100%; }
@@ -21,11 +25,21 @@
 .places { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .places .btn { min-height: 2.75rem; padding-inline: 1rem; font-size: var(--t-s); font-weight: 400; }
 
-.names { margin-top: .25rem; width: 100%; }
-.names__none { color: var(--muted); }
+.names { margin-top: .25rem; }
 .names li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 3rem; padding-block: .25rem; line-height: 1.35; }
+.names li > span { flex: 1 1 7rem; min-width: 0; overflow-wrap: anywhere; }
 .names small { display: block; color: var(--muted); font-size: var(--t-s); }
 .names .btn--text { flex: none; margin-right: -.75rem; font-size: var(--t-s); }
+
+.names__none { color: var(--muted); }
+.sets__note:empty { display: none; }
+.set__message { grid-column: 1 / -1; }
+.set__message--error { color: var(--alert); }
+.weather-picker { width: 100%; }
+.weather-picker > .hint { margin-top: var(--s2); }
+.weather-picker > .hint:empty { display: none; }
+.weather-now .names { margin-block: 0 var(--s2); }
+.btns { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 /* Choosing outlets: large check rows */
 .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem var(--s4); }
@@ -34,39 +48,19 @@
 .check input { appearance: none; flex: none; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; margin: 0; border: 1.5px solid var(--edge); border-radius: .4375rem; background: var(--bg); cursor: pointer; }
 .check input:checked { border-color: var(--accent); background: var(--accent); }
 .check input:checked::after { content: ""; width: .4375rem; height: .8125rem; margin-top: -.1875rem; border: solid var(--on-accent); border-width: 0 .1875rem .1875rem 0; transform: rotate(45deg); }
-
 .check:has(:disabled) { color: var(--muted); cursor: default; }
-.btns { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.fold { width: 100%; }
-.fold > summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .25rem 1rem; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); cursor: pointer; list-style: none; }
-.fold > summary::-webkit-details-marker { display: none; }
-.fold > summary:hover { background: var(--fill-2); }
-.fold[open] > :not(summary) { margin-top: var(--s3); }
+.check:has(:disabled):hover { background: none; }
 
-@container dlg (max-width: 39.99rem) {
-  .set { grid-template-columns: minmax(0, 1fr); row-gap: .625rem; }
+@container dlg (max-width: 47.99rem) {
+  .set:not(.set--switch) { grid-template-columns: minmax(0, 1fr); row-gap: .625rem; }
   .set__control { justify-content: flex-start; }
-  .set--switch { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container dlg (max-width: 39.99rem) {
+  .sets { display: block; overflow-y: auto; }
+  .sets__nav { grid-auto-flow: column; justify-content: start; padding: .25rem .5rem; margin-bottom: var(--s3); overflow-x: auto; scrollbar-width: none; }
+  .sets__nav button { white-space: nowrap; }
+  .sets__page { overflow: visible; padding: 0 1rem var(--s6); }
 }
 @container dlg (max-width: 35.99rem) {
   .checks { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Confirmations and the backup block */
-.confirm { width: min(34rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--ink); box-shadow: var(--whisper); overflow-y: auto; }
-.confirm::backdrop { background: var(--scrim); }
-.settings { display: grid; gap: var(--s4); padding: var(--s5) var(--s6); }
-.settings__title { font-size: var(--t-title); }
-.settings__hint { color: var(--muted); font-size: var(--t-s); line-height: 1.45; }
-.settings__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s3); margin-top: var(--s2); }
-.settings__logout { color: var(--alert); }
-.logout__keep { display: flex; align-items: flex-start; gap: .75rem; min-height: 2.75rem; cursor: pointer; }
-.logout__keep input { flex: none; width: 1.375rem; height: 1.375rem; margin: .1875rem 0 0; accent-color: var(--accent); }
-.settings__transfer { display: grid; gap: var(--s3); }
-.settings__transfer-buttons { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.settings__transfer .btn { font-size: var(--t-s); font-weight: 400; min-height: 2.75rem; }
-.settings__transfer-message { color: var(--ink); }
-.settings__transfer-message--error { color: var(--alert); }
-.transfer-confirm__list { display: grid; gap: .25rem; padding-left: 1.25rem; list-style: disc; }
-.transfer-confirm__skipped { color: var(--muted); font-size: var(--t-s); }
-.transfer-confirm__warning { color: var(--ink); }

@@ -115,6 +115,15 @@ export function storyTime(publishedAt: string, editionAt: number): string {
   return days < 7 ? formatWeekday(at) : formatDate(at);
 }
 
+/** The day something was read: "Heute", "Gestern", "Mittwoch", "18. Dezember". */
+export function dayLabel(at: number, now: number): string {
+  const s = getStrings().saved;
+  const days = daysBetween(at, now);
+  if (days === 0) return s.today;
+  if (days === 1) return s.yesterday;
+  return days < 7 ? formatWeekday(at) : formatDate(at);
+}
+
 /** An edition in the list of editions: "Heute Mittag", "Gestern Abend", "Mittwochabend", "18. Dezember". */
 export function editionDayLabel(e: { composedAt: number; daypart: Daypart }, now: number): string {
   const s = getStrings().edition.day;

@@ -24,6 +24,11 @@ export function showOverlay(dialog: HTMLDialogElement): void {
   enter();
 }
 
+/** The dialog on top, if one is open: everything outside it is out of reach. */
+export function topOverlay(): HTMLDialogElement | null {
+  return open[open.length - 1] ?? null;
+}
+
 function enter(): void {
   if (entered || leaving) return;
   const state = history.state as Record<string, unknown> | null;

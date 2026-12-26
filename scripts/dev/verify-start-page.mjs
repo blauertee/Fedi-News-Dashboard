@@ -253,6 +253,7 @@ try {
   await closeTab();
   await click("#settings-btn");
   await waitFor(() => page("return document.querySelector('#settings-reader')?.checked === true"));
+  await click("#settings-tab-extras");
   await click("#settings-reader");
   await page("document.querySelector('dialog[open]').close()");
   await sleep(300);
@@ -267,10 +268,11 @@ try {
     await openDashboard();
     check("no town: no weather on the page", (await weatherText()) === "");
     await click("#settings-btn");
-    await waitFor(() => page("return Boolean(document.querySelector('#start-town')?.offsetParent)"));
+    await waitFor(() => page("return Boolean(document.querySelector('#settings-tab-extras')?.offsetParent)"));
+    await click("#settings-tab-extras");
     let t = Date.now();
-    await type("#start-town", "Münster");
-    await click("#start-town-search");
+    await type("#settings-town", "Münster");
+    await click("#settings-town-search");
     const prompt = await waitFor(() => chrome("const n = PopupNotifications.getNotification('addon-webext-permissions'); return n ? document.getElementById('addon-webext-permissions-notification')?.textContent.replace(/\\s+/g, ' ').trim() : null"), 5000);
     check("the town search first asks for Firefox's consent", Boolean(prompt), String(prompt).slice(0, 200));
     check("…and nothing was sent before the answer", web(t).length === 0, web(t).join(", "));
@@ -290,7 +292,7 @@ try {
     for (let i = 0; i < 4 && !forecastShown; i++) {
       // The service can be slow to reach; the page must say so, and a second try must ask at once.
       check("the forecast didn't arrive: the page says it will follow", (await weatherNote()) === L.startPage.savedLater, await weatherNote());
-      await click("#start-town-search");
+      await click("#settings-town-search");
       await waitFor(() => page("return document.querySelectorAll('.places button').length"), 20_000);
       await click(".places button").catch(() => {});
       await sleep(500);

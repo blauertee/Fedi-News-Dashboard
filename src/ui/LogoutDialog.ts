@@ -1,5 +1,6 @@
 import { getStrings, format } from "../lang/Strings.js";
-import { escapeHtml } from "../util/url.js";
+import { button, el } from "./dom.js";
+import { createDialog, type DialogParts } from "./dialog.js";
 import { showOverlay } from "./overlays.js";
 
 export interface LogoutDialogOptions {
@@ -9,44 +10,45 @@ export interface LogoutDialogOptions {
 }
 
 /**
- * Confirms logging out and asks what happens to the learned profile. Kept by
- * default ("keep my interests … on this device", the common case: the same
- * person signs back in); unticked, everything is wiped — the right call when
- * the device is handed to someone else.
+ * Confirms logging out and asks one question: what happens to the learned
+ * profile. Kept by default (the common case: the same person signs back in);
+ * deleted, everything goes — right when somebody else will use the device.
  */
 export class LogoutDialog {
-  private readonly dialog: HTMLDialogElement;
+  private readonly parts: DialogParts;
+  private readonly cancel: HTMLButtonElement;
+  private readonly keep: HTMLInputElement;
 
   constructor(root: HTMLElement, opts: LogoutDialogOptions) {
     const s = getStrings().logout;
-    this.dialog = document.createElement("dialog");
-    this.dialog.className = "confirm logout-dialog";
-    this.dialog.innerHTML = `
-      <form method="dialog" class="settings">
-        <h2 class="settings__title">${escapeHtml(s.title)}</h2>
-        <p class="settings__hint">${escapeHtml(format(s.body, { instance: opts.instance }))}</p>
-        <label class="logout__keep">
-          <input type="checkbox" id="logout-keep" checked />
-          <span>${escapeHtml(s.keep)}</span>
-        </label>
-        <p class="settings__hint">${escapeHtml(s.keepHint)}</p>
-        <div class="settings__actions">
-          <button type="submit" class="btn btn--soft" value="cancel">${escapeHtml(s.cancel)}</button>
-          <button type="submit" class="btn btn--soft settings__logout" value="logout" id="logout-confirm">${escapeHtml(s.confirm)}</button>
-        </div>
-      </form>`;
-    root.appendChild(this.dialog);
-    this.dialog.addEventListener("close", () => {
-      if (this.dialog.returnValue !== "logout") return;
-      const keep = this.dialog.querySelector<HTMLInputElement>("#logout-keep")?.checked ?? true;
-      opts.onConfirm(keep);
+    this.cancel = button("btn btn--soft", s.cancel, () => this.parts.dialog.close());
+    const confirm = button("btn btn--alert", s.confirm, () => {
+      this.parts.dialog.close();
+      opts.onConfirm(this.keep.checked);
     });
+    confirm.id = "logout-confirm";
+    this.parts = createDialog(root, "logout-dialog", s.title, { question: true, foot: [this.cancel, confirm] });
+    const answers = el("fieldset", "pickone");
+    answers.append(el("legend", "group__label", s.question));
+    this.keep = answer("logout-keep", s.keep, s.keepHint, answers);
+    answer("logout-delete", s.delete, s.deleteHint, answers);
+    this.parts.body.append(el("p", "", format(s.body, { instance: opts.instance })), answers);
   }
 
   open(): void {
-    this.dialog.returnValue = "";
-    const keep = this.dialog.querySelector<HTMLInputElement>("#logout-keep");
-    if (keep) keep.checked = true;
-    showOverlay(this.dialog);
+    this.keep.checked = true;
+    showOverlay(this.parts.dialog);
+    this.cancel.focus(); // the safe choice is the default
   }
+}
+
+function answer(id: string, label: string, hint: string, list: HTMLElement): HTMLInputElement {
+  const input = el("input", "dot");
+  input.type = "radio";
+  input.name = "logout-profile";
+  input.id = id;
+  const row = el("label", "");
+  row.append(input, el("span", "", label), el("small", "", hint));
+  list.append(row);
+  return input;
 }

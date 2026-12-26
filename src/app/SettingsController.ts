@@ -11,7 +11,7 @@ import type { LocaleChoice } from "../lang/locale.js";
 import { AppearanceStore, applyAppearance } from "./AppearanceStore.js";
 import { primarySources, regionalOutlets } from "./OutletListStore.js";
 import { outletNames } from "../pipeline/outletName.js";
-import { SettingsDialog, type OutletChoice, type SettingsFocus, type SettingsValues } from "../ui/SettingsDialog.js";
+import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
 import { getLocale } from "../lang/Strings.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
@@ -30,6 +30,7 @@ export interface SettingsDeps {
   /** The news as they are now: where the outlets to choose from are taken from. */
   items(): readonly NewsItem[];
   loadLists(): Promise<MastodonList[]>;
+  loadAccount(): Promise<SignedInAccount>;
   language: LanguagePickerState;
   transferSection?: HTMLElement;
   onChangeLanguage(choice: LocaleChoice): void;
@@ -51,6 +52,8 @@ export interface SettingsDeps {
  * dialog closes and its writes are done.
  */
 export class SettingsController {
+  /** The part the setup checklist uses too. */
+  readonly actions: SettingsActions;
   private readonly dialog: SettingsDialog;
   private readonly appearance: AppearanceStore;
   /** Writes in flight — awaited before a rebuild reads the settings. */
@@ -72,12 +75,9 @@ export class SettingsController {
       await this.write((kind === "primary" ? primarySources : regionalOutlets)(storage).replace(ids).then(() => undefined));
       await mark(kind === "primary" ? "primarySources" : "regionalOutlets", ids.length > 0);
     };
-    this.dialog = new SettingsDialog(root, {
+    this.actions = {
       load: () => this.load(),
-      instance: deps.instance,
-      loadLists: () => deps.loadLists(),
-      language: deps.language,
-      onChangeLanguage: (choice) => deps.onChangeLanguage(choice),
+      loadAccount: () => deps.loadAccount(),
       onAppearance: (look) => {
         applyAppearance(look);
         void this.write(this.appearance.save(look));
@@ -92,21 +92,12 @@ export class SettingsController {
         await mark("helperName", saved !== "");
         return saved;
       },
-      onFeedSource: (source) => {
-        this.rebuild = true;
-        void this.write(settings.setFeedSource(source));
-      },
-      onHours: (hours) => {
-        if (hours * HOUR_MS === settings.feedKnobs.MIN_TIME_WINDOW_MS) return;
-        this.rebuild = true;
-        void this.write(settings.setMinTimeWindowMs(hours * HOUR_MS));
-      },
-      onRefreshMinutes: (minutes) => void this.write(settings.setRefreshIntervalMs(minutes * MINUTE_MS)).then(() => deps.onInterval()),
       onBackgroundRefresh: (on) => {
         void this.write(settings.setBackgroundRefresh(on));
         if (!on) deps.onBackgroundOff();
       },
       onReaderView: (on) => void this.write(prefs.setReaderView(on)),
+      weatherChoice: () => this.weather(),
       searchPlaces: (query) => weather.searchPlaces(query, getLocale().split("-")[0]!),
       choosePlace: async (place) => {
         const shown = await weather.choosePlace(place);
@@ -126,11 +117,28 @@ export class SettingsController {
       },
       onPrimary: outletList("primary"),
       onRegional: outletList("regional"),
+      onOpenSources: () => deps.onOpenSources(),
+    };
+    this.dialog = new SettingsDialog(root, {
+      ...this.actions,
+      instance: deps.instance,
+      loadLists: () => deps.loadLists(),
+      language: deps.language,
+      onChangeLanguage: (choice) => deps.onChangeLanguage(choice),
+      onFeedSource: (source) => {
+        this.rebuild = true;
+        void this.write(settings.setFeedSource(source));
+      },
+      onHours: (hours) => {
+        if (hours * HOUR_MS === settings.feedKnobs.MIN_TIME_WINDOW_MS) return;
+        this.rebuild = true;
+        void this.write(settings.setMinTimeWindowMs(hours * HOUR_MS));
+      },
+      onRefreshMinutes: (minutes) => void this.write(settings.setRefreshIntervalMs(minutes * MINUTE_MS)).then(() => deps.onInterval()),
       onShowAgain: async (id) => {
         await this.write(deps.blockedOutlets.unblock(id));
         deps.steering.blocked.delete(id);
       },
-      onOpenSources: () => deps.onOpenSources(),
       onOpenInterests: () => deps.onOpenInterests(),
       onLogout: () => deps.onLogout(),
       onClose: () => {
@@ -160,17 +168,16 @@ export class SettingsController {
 
   private async load(): Promise<SettingsValues> {
     const { platform, settings, services, blockedOutlets } = this.deps;
-    const { prefs, weather } = services;
+    const { prefs } = services;
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, state, place, primary, regional, blocked] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
       prefs.readerView(),
-      weather.state(),
-      prefs.weatherPlace(),
+      this.weather(),
       primarySources(storage).list(),
       regionalOutlets(storage).list(),
       blockedOutlets.getBlocked(),
@@ -184,12 +191,18 @@ export class SettingsController {
       refreshMinutes: Math.round(settings.progressiveKnobs.REFRESH_INTERVAL_MS / MINUTE_MS),
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
       ...(platform.readerView ? { readerView } : {}),
-      weather: { state, place },
+      weather,
       outlets: outletsIn(items),
       primary,
       regional,
       hidden: [...blocked].sort().map((id) => ({ id, name: nameOf({ outletDomain: id }) })),
     };
+  }
+
+  private async weather(): Promise<SettingsValues["weather"]> {
+    const { prefs, weather } = this.deps.services;
+    const [state, place] = await Promise.all([weather.state(), prefs.weatherPlace()]);
+    return { state, place };
   }
 
   private write<T>(change: Promise<T>): Promise<T | undefined> {
