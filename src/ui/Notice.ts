@@ -34,6 +34,8 @@ export type NoticeTiming = "now" | "later";
 export class NoticeSlot {
   readonly element = el("div", "notices wrap");
   private readonly notices = new Map<NoticeKind, Notice>();
+  /** Those that wait for the next view: another one's being due doesn't bring them along. */
+  private readonly waiting = new Set<NoticeKind>();
   private shown = "";
   private shownKind: NoticeKind | null = null;
   private simple = false;
@@ -55,7 +57,9 @@ export class NoticeSlot {
   set(kind: NoticeKind, notice: Notice | null, timing: NoticeTiming = "now"): void {
     if (notice) this.notices.set(kind, notice);
     else this.notices.delete(kind);
-    if (timing === "now") return this.settle();
+    if (timing === "now" || !notice) this.waiting.delete(kind);
+    else if (kind !== this.shownKind) this.waiting.add(kind);
+    if (timing === "now") return this.draw();
     // If what stands there is over: keep the room, not the words — whatever else there is to say.
     this.element.classList.toggle("notices--gone", this.shownKind !== null && !this.notices.has(this.shownKind));
   }
@@ -65,13 +69,18 @@ export class NoticeSlot {
     this.notices.delete("note");
     this.notices.delete("readOn");
     if (this.shownKind === "tag") this.notices.delete("tag");
-    this.settle();
+    this.draw();
   }
 
   /** The page changes anyway: show what there is to say. */
   settle(): void {
+    this.waiting.clear();
+    this.draw();
+  }
+
+  private draw(): void {
     this.element.classList.remove("notices--gone");
-    this.shownKind = KINDS.find((k) => this.notices.has(k)) ?? null;
+    this.shownKind = KINDS.find((k) => this.notices.has(k) && !this.waiting.has(k)) ?? null;
     const first = this.shownKind ? this.notices.get(this.shownKind) : undefined;
     // The same message again must not be read out again, nor close what is open.
     const key = first ? JSON.stringify([first.text, first.action?.label, first.helper?.text, first.helper?.action?.label, this.simple]) : "";
