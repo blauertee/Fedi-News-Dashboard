@@ -51,6 +51,12 @@ function enricherConfig(): EnricherConfig {
 export interface PageMetadata {
   /** Two-letter language the page says it is in (`<html lang>`). */
   language?: string;
+  /**
+   * Everything the page declares about its language, as written, most reliable
+   * first: the article's JSON-LD `inLanguage`, `og:locale`, `<html lang>`,
+   * `content-language`. Read by `pipeline/storyLanguage`.
+   */
+  languages?: string[];
   title?: string;
   description?: string;
   imageUrl?: string;
@@ -269,6 +275,9 @@ export function parsePage(doc: Document): PageMetadata {
     }
   }
 
+  const spoken = [...ldLanguages(primary), ogContent(doc, "og:locale"), doc.documentElement?.lang, contentLanguage(doc)];
+  out.languages = spoken.filter((l): l is string => !!l);
+
   out.breadcrumb = breadcrumbTrail(nodes, index, primary, out.title);
   addAll(out.breadcrumb);
 
@@ -313,6 +322,18 @@ export function parsePage(doc: Document): PageMetadata {
   const video = harvestVideo(doc, nodes);
   if (video) out.video = video;
   return out;
+}
+
+/** JSON-LD `inLanguage`: a tag, or a `Language` with the tag as its other name. */
+function ldLanguages(primary: LdNode | undefined): string[] {
+  const claims = [primary?.["inLanguage"]].flat();
+  return claims.flatMap((l) => asString(l) ?? asString((l as LdNode | undefined)?.["alternateName"]) ?? []);
+}
+
+/** `<meta http-equiv="content-language">`, unless it lists several. */
+function contentLanguage(doc: Document): string | undefined {
+  const value = doc.querySelector<HTMLMetaElement>('meta[http-equiv="content-language"], meta[name="content-language"]')?.content;
+  return value?.includes(",") ? undefined : value?.trim();
 }
 
 /**

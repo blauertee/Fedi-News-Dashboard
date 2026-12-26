@@ -59,6 +59,8 @@ export interface PreviewCard {
   /** oEmbed width/height of the embed (0 when unknown) — the video's aspect. */
   width: number;
   height: number;
+  /** What the linked page declares its language to be, as the user's server read it. */
+  language?: string | null;
 }
 
 /** Minimal slice of a Mastodon status used by the pipeline. */
@@ -80,7 +82,7 @@ export interface MastodonStatus {
   reblog: MastodonStatus | null;
   mediaAttachments: MediaAttachment[];
   account: Account;
-  /** BCP-47 language the author set, if any. */
+  /** BCP-47 language the author set, if any — often wrong; for a boost it is the original post's. */
   language?: string | null;
   isReply?: boolean;
   sensitive?: boolean;
@@ -249,6 +251,11 @@ export interface NewsItem {
   section?: SectionId;
   /** What kind of story it is; absent when no flag applies. */
   flags?: StoryFlags;
+  /**
+   * The language headline and teaser are in (`pipeline/storyLanguage`), a lower-case
+   * primary subtag. Absent when it couldn't be determined.
+   */
+  lang?: string;
   /**
    * The story is here only because the app follows this hashtag for the user
    * (`KünstlicheIntelligenz`, without `#`): nobody they follow shared it. It stands

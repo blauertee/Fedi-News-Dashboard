@@ -6,6 +6,7 @@ import type {
 } from "./settings.js";
 import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
 import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
+import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
 import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -764,6 +765,8 @@ export interface AppConfig {
       /** `storyClusterer.threshold` for this question. */
       threshold: number;
     };
+    /** pipeline/languageDetector.ts + pipeline/storyLanguage.ts (typed in languageConfig.ts). */
+    language: LanguageConfig;
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
@@ -817,6 +820,10 @@ export interface AppConfig {
       /** Choices of "How far back" (hours) and "Check for news" (minutes; 0 = only when asked). */
       spanHours: number[];
       refreshMinutes: number[];
+      /** Languages of stories always offered, after the page's own and those in the news (primary subtags). */
+      languages: string[];
+      /** Stories listed as hidden because of their language. */
+      hiddenStoriesMax: number;
     };
     /** ui/FrontPage.ts */
     frontPage: {
@@ -1541,6 +1548,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       minGapMs: 6 * 60 * 60 * 1000,
       threshold: 0.25,
     },
+    language: DEFAULT_LANGUAGE,
   },
   ranking: {
     K_BOOST: 2,
@@ -1653,6 +1661,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxPrimarySources: 3,
       spanHours: [12, 24, 36],
       refreshMinutes: [15, 30, 60, 0],
+      languages: ["de", "en", "fr", "es", "it", "nl", "pl", "pt", "tr"],
+      hiddenStoriesMax: 200,
     },
     frontPage: {
       placeSaveMs: 300,

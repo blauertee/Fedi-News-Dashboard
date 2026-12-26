@@ -2,7 +2,7 @@
  * A tiny stand-in for the browser's `DOMParser`, so node tests can run the
  * *real* page harvester (`MetadataEnricher.parsePage`) and pipeline over real
  * page heads without a DOM dependency. It understands just what the pipeline
- * asks of a document: `meta` / `link` / `script` / `iframe` elements by tag and
+ * asks of a document: `<html lang>`, `meta` / `link` / `script` / `iframe` elements by tag and
  * attribute selectors (`=`, `^=`, comma lists), `script` text, and
  * `body.textContent`. It is not an HTML parser — the browser checks
  * (`scripts/dev/`) cover the real one.
@@ -63,6 +63,7 @@ export class MiniDOMParser {
     }
     const text = decodeEntities(html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<[^>]*>/g, ""));
     const querySelectorAll = (sel) => elements.filter(matcher(sel));
-    return { body: { textContent: text }, querySelectorAll, querySelector: (sel) => querySelectorAll(sel)[0] ?? null };
+    const { lang = "" } = attributes(/<html\b([^>]*)>/i.exec(html)?.[1] ?? "");
+    return { documentElement: { lang }, body: { textContent: text }, querySelectorAll, querySelector: (sel) => querySelectorAll(sel)[0] ?? null };
   }
 }
