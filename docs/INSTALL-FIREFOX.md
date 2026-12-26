@@ -234,15 +234,18 @@ On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`;
 their full handle, `@name@mastodon.social`, works too), click **Sign in**, log
 in on the server's page that pops up and approve the access (reading, plus
 following accounts and managing lists — for Discover). The window closes and
-the first edition is put together. That's it — from then on every new tab shows the
-page straight away as it was, and fetches new posts only when the refresh
+a short **setup** ("Einrichten") comes up, step by step; *Continue later* ("Später
+weitermachen") leaves it for now. Meanwhile the first edition is put together. From
+then on every new tab shows the page straight away as it was, and fetches new posts
+only when the refresh
 interval (10 minutes by default) has passed. While Firefox is open the add-on
 also refreshes in the background, every 30 minutes (not while nobody is
 at the computer), so the first edition after a while is ready at once;
 Settings → "Keep up to date in the background" turns that off.
 
-If the account doesn't follow any news outlets yet, the page is empty and
-**Discover** ("Nachrichtenquellen finden") opens by itself: pick the language,
+If the account doesn't follow any news outlets yet, the first step of the setup leads to
+**Find news sources** ("Nachrichtenquellen finden"); once the setup is left with the page
+still empty, that opens by itself: pick the language,
 click **Follow** ("Folgen") next to the outlets the user reads — or
 **Follow … sources at once** ("… Quellen auf einmal folgen") after narrowing by
 country or type; it lists the names first — and close the panel. Their latest
@@ -254,44 +257,47 @@ edit: look at the address under the name before following. It's always there und
 If a notice at the top ever says **"Stories are missing their pictures
 and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
 Zusammenfassungen"), the website permission from C.1 was switched off (e.g. in
-the add-on's settings). Click **Allow access to websites** ("Zugriff auf Webseiten erlauben") and confirm in
-Firefox's prompt; the notice disappears.
+the add-on's settings). Click **Allow access** ("Zugriff erlauben") and confirm in
+Firefox's prompt; the notice disappears. In simple mode it says that pictures are missing
+and whom to tell; the button is behind **For the helper** ("Für Helfer").
 
 ### C.4 Setting it up for someone — the helper's list
 
-Everything here is optional, takes ten minutes, and is done once. Most of it is in
-**Settings** ("Einstellungen").
+Everything here is optional, takes ten minutes, and is done once. The **setup** after
+signing in goes through it in this order; every step can be skipped or changed later in
+**Settings** ("Einstellungen"), and Settings → *Simple mode* → **Open the setup again**
+brings the list back.
 
 1. **Sign in** (C.3) and **follow the news sources** the person actually reads
    (**Sources** / "Quellen").
-2. **Text size and look** ("Schriftgröße", "Darstellung"). Large text is the default;
-   *Very large* scales the whole page. Look at it together on that screen.
+2. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
+   event, theirs is the article shown, and what they report counts for more on the
+   overview. **Regional sources** ("Regionale Quellen") fill *From your region*. Both are
+   chosen among the outlets in the news of the last day.
 3. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the
    matches. Only a rounded position is stored and sent
    ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)).
-4. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
-   event, theirs is the article shown, and what they report counts for more on the
-   overview. **Regional sources** fill *From your region*.
-5. **Reader view** ("Artikel in der Leseansicht öffnen") is already on: articles open
+4. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
+   it together on that screen. Light or dark is under Settings → *Display*.
+5. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
+   messages that tell the person whom to ask when something stops working.
+6. **Reader view** ("Artikel in der Leseansicht öffnen") is already on: articles open
    as large, plain text in Firefox's reader. Show the person **once** that closing the
    tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout** button sets
    the text size; Firefox remembers it. Pages without readable text — and stories
    for subscribers only — open normally by themselves.
-6. **Who helps with this page?** ("Wer hilft bei dieser Seite?"). Enter your first
-   name. It is stored for messages that tell the person whom to ask when something
-   stops working.
 7. **Simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
-   top line and puts everything but text size, look and your name behind *For the
-   helper* ("Für Helfer"). It is a tidier page, not a lock.
+   top line and leaves text size, appearance and your name in the settings; the rest is
+   behind *For the helper* ("Für Helfer"). It is a tidier page, not a lock.
 8. Open a new tab and check: the page and the weather are there straight away. Show the
    person **"Show n new stories"** ("… neue Meldungen anzeigen") — nothing on the page
    changes until it is pressed or the page is opened after a break — and **Save**
    ("Merken").
-9. **Save a backup:** Settings → **Save my settings to a file**. It contains all of
+9. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
    the above (but not the sign-in), so a new computer is set up by loading it. On the
    new computer Firefox asks for the location permission again: Settings →
-   Weather → **Allow**.
+   *Reading and weather* → **Allow**.
 
 ### C.5 Updating later
 

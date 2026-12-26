@@ -95,8 +95,8 @@ the keys of `en-US.json`** — `npm test` (`scripts/lang.test.mjs`) fails on a
 missing or extra key, a placeholder mismatch, wrong plural categories or an
 empty string; at runtime a missing key would still fall back to `en-US`.
 
-**Which language:** the user's stored choice (Settings ▸ Language, or the small
-switch on the login screen; "Automatic" by default), else the browser's
+**Which language:** the user's stored choice (Settings ▸ Display, or the
+switch on the sign-in screen; "Automatic" by default), else the browser's
 preferred languages matched against `i18n.supportedLocales` in config (exact
 tag, then language: `de-AT` → `de-DE`), else `i18n.defaultLocale` (`en-US`).
 `main.ts` resolves it before anything renders and sets `<html lang>`; changing
@@ -143,12 +143,12 @@ rejects (401/403) turns into a **"Sign in again"** action that re-runs OAuth for
 same instance. Saying no on the server's page, or closing it, ends the attempt with a
 message. A feed list that was deleted on the server falls back to the home timeline.
 
-**Logout asks what to keep.** The logout dialog offers *"Keep my interests, hidden
-websites and settings on this device"*, ticked by default (the same person signs
-back in): the session and cache are wiped, the learned profile stays — except the
-feed-source list choice, which belongs to the account. Unticked (someone else will
-use the device), the profile is wiped too. Every other open tab reloads to the
-login screen.
+**Logout asks what to keep.** The dialog asks what should happen to interests, hidden
+websites and settings. *"Keep them on this device"* is the default (the same person
+signs back in): the session and cache are wiped, the learned profile stays — except the
+feed-source list choice, which belongs to the account. *"Delete them"* (someone else will
+use the device) wipes the profile too. Every other open tab reloads to the
+sign-in screen.
 
 **Feed source — home timeline or a list.** By default the app reads the user's
 home timeline (`/api/v1/timelines/home`); alternatively it can revolve around a
@@ -463,7 +463,7 @@ lasting say in the ranking is the per-topic affinity, which is.
 
 **Profile (tier P) is the portable bit** — the user's interests, hidden websites
 and settings. Its canonical form is a versioned `profile.json` that Settings
-saves and loads ("Back up or move your settings", see below). The plugin keeps
+saves and loads ("Back up the settings", see below). The plugin keeps
 the profile in local IndexedDB rather than `storage.sync`: the learned topic tree
 quickly outgrows sync's hard 8 KB-per-item / 100 KB-total caps (which
 `unlimitedStorage` can't lift), so automatic cross-device sync is dropped in
@@ -473,12 +473,12 @@ are never exported or synced.
 
 ### Moving to a new computer, or keeping a backup
 
-**Settings → Back up or move your settings → Save my settings to a file**
+**Settings → Back up and sign out → Save to a file**
 downloads `fedi-news-settings-<date>.json`: your interests (every topic's
 affinity and lock), hidden websites, saved stories, the settings you changed and your
 language.
 On the other computer (or after a reinstall), sign in, open Settings and choose
-**Load settings from a file**. The app checks the file, says what it will
+**Load from a file** in the same place. The app checks the file, says what it will
 replace, and only then swaps your settings and reloads (every open tab reloads
 with it). Your sign-in is never in the file — you sign in on each device — and
 neither is the choice between "everyone I follow" and a list, because a list
@@ -901,22 +901,32 @@ The news pool keeps itself fresh — and the page still.
 - **Saved and recently read** in one dialog with two tabs
   ([`SavedStore`](src/app/SavedStore.ts), part of the settings file;
   [`ReadHistoryStore`](src/app/ReadHistoryStore.ts), on this device only).
-- **Settings in two parts.** Text size (normal, **large** by default, very large), light
-  or dark, and whom to ask for help — for everybody. *For the helper*: where the news
-  come from and how far back, **main sources** (they stand for a story several outlets
-  report, and matter more on the overview), regional outlets, hidden websites, simple
-  mode, weather, backup. In **simple mode** that part waits behind one button, and
-  Sources and Interests leave the top line.
+- **Settings in short pages.** *Display* (text size, light or dark, language) · *News*
+  (where they come from, how far back, how often) · *Sources* (find some; **main
+  sources**, which stand for a story several outlets report and matter more on the
+  overview; regional ones; hidden websites) · *Topics* · *Reading and weather* · *Simple
+  mode* · *Back up and sign out*. Every change takes effect at once. In **simple mode**
+  the settings are a short window with text size, appearance and whom to ask for help;
+  the rest waits behind *For the helper*, and Sources and Interests leave the top line.
+- **A setup checklist** after the first sign-in on a device
+  ([`SetupView`](src/ui/SetupView.ts)): sources, main and regional sources, weather, text
+  size, who helps, optional features, simple mode. One step at a time, most of them can
+  be skipped, all of them changed later; it can be left, and opened again from the
+  settings. The news are fetched meanwhile.
+- **Sign-in** says what the page is, asks for the server's address, and says what happens
+  next.
 - **Empty and first pages explain themselves**: what is being prepared, why there is
   nothing (nobody followed posts news; everything is hidden), and what helps.
 - **Built to be read.** System fonts, every size in `rem` so the text size scales the
   whole page, container queries instead of device widths, controls of at least 44 px,
   full keyboard use, light and dark from one set of tokens
   ([`tokens.css`](public/styles/tokens.css)), no animation but a short fade, no blur.
-- **Interests dialog.** The learned topic tree, where each topic has an affinity
-  set on a 5-level scale — **Hide · Less · Neutral · More · Love** — plus a 🔒
-  **lock** toggle that freezes automatic learning for that topic. Rows show an
-  affinity heat-bar; everything (affinity + locks) persists in the PROFILE tree.
+- **Interests dialog.** Topics as a plain list: those the user chose, the strongest the
+  page has learned, the rest on request, and a search. Each goes a step down or up over
+  five levels — **Hidden · Less · Normal · More · Much more**. Choosing a level **locks**
+  the topic against automatic learning; *Reset* hands it back. Affinity and lock persist
+  in the PROFILE tree; the dialog gets plain rows
+  ([`interestRows`](src/topics/interestRows.ts)) and knows nothing of the tree.
 - **Reader (v1): open in new tab.** Clicking a story opens the source URL in a new
   browser tab; the dashboard stays put. This is the entire reader story for the
   static dev site — it always works and needs nothing special. In Firefox on a
@@ -943,7 +953,7 @@ The extension *is* the browser's new-tab page, so it does a start page's jobs to
   view (on by default), falling back to the normal page where the reader has
   nothing to show; closing the tab returns to the page.
 - **For the person who helps** — their name for plain messages ("Bitte sagen Sie
-  Anna Bescheid"), a record of the setup steps, and simple mode.
+  Anna Bescheid"), the setup checklist, and simple mode.
 
 None of it costs a request when the page opens. How it works:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#start-page-services); what is sent
@@ -981,12 +991,12 @@ watch, close. They have a view of their own (*Watch*).
   (portrait phone videos included), a large **Close**, title and outlet, "Next video"
   (the next one in page order — by itself only in a queue the user started with
   **"Watch all, one after another"**: the videos under `ui.frontPage.queueMaxSeconds`,
-  each announced with a Stop button, and waiting for a click where a provider's player
-  can't say it has ended), full screen, "Save", and an always-visible **"Video not
-  playing? Watch on …"** — a cross-origin frame can't report a refused embed or
-  a player-side error. A spinner until the player loads; if that takes longer than
-  `ui.videoPlayer.loadTimeoutMs`, a bar above it offers the site while the player
-  goes on loading (it stays visible and usable, and the bar goes when it is ready);
+  between two of them the next title with "Stop" and "Watch now", and waiting for a click
+  where a provider's player can't say it has ended), full screen and "Save". If loading
+  takes longer than `ui.videoPlayer.loadTimeoutMs`, a line below offers the site —
+  **"Video not playing? Watch on …"** — while the player goes on loading, visible and
+  usable. Under a provider's player that line stays: a cross-origin frame can't report a
+  refused embed or a player-side error;
   an error removes the player and turns into "can't be played here" with the way
   to the site. Close, Esc and the browser's Back close it;
   focus returns to the story; the player is torn down completely (also on
@@ -1266,7 +1276,8 @@ Chrome with a made-up news pool and a **stubbed network** (a fake instance and n
 pages answered over CDP) and checks the front page end to end — the same edition on
 every opening, no change while it is looked at, the update button, views and Back,
 that nothing a click does moves another story, the keyboard, the morning after,
-offline and signed out, missing pictures, and three widths in two languages (see
+offline and signed out, missing pictures, the setup checklist, and every view and window
+at three widths in two languages (see
 [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
 `scripts/dev/verify-i18n.mjs` does the same for languages: German and English
 browsers, the language switch and the stored choice, the German page, dialogs,
@@ -1279,7 +1290,7 @@ and narrow.
 `scripts/dev/verify-firefox.mjs --firefox <path>` checks the Firefox build in a real,
 headless Firefox (release tarball, throwaway profile): install, new tab and home page,
 the login, a stored edition painting without network, the refresh only when due, the
-host-permission banner, and no CSP violations or errors; with `--video` also inline
+message about withdrawn website access, and no CSP violations or errors; with `--video` also inline
 playback in the extension page with real videos (no video-host request
 before play, YouTube's Referer rule and header as sent, every provider reaching
 playback, teardown — `--offline` skips the parts that need the network).

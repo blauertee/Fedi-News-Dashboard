@@ -178,7 +178,7 @@ _Storage seam_
 - [x] Start page: new-tab override (Chrome + Firefox) and home page (Firefox); first install opens
       it once; startup paints the stored page with no requests of its own (lists load when Settings
       opens), no autofocus so the address bar keeps the focus
-- [x] Revocable host permissions: checked at startup and on `permissions.onAdded/onRemoved`; a banner
+- [x] Revocable host permissions: checked at startup and on `permissions.onAdded/onRemoved`; a message
       asks again with `permissions.request` from the click
 - [x] App icon (`public/icons/icon.svg` + PNGs) for the extension and as the favicon on the dev page,
       extension and standalone builds
@@ -228,7 +228,12 @@ _Storage seam_
 - [x] **Done when:** opening the page five times in one edition shows the identical page while
       refreshes go on behind it (`scripts/dev/verify-front-page.mjs`), and a warm open on a slow
       computer blocks for no more than 200 ms (`scripts/dev/front-page-perf.mjs`)
-- [ ] A setup checklist for the helper (the steps are recorded in `startpage/SetupStore`)
+- [x] A setup checklist for the helper (`ui/SetupView.ts`, `startpage/SetupStore.ts`): after the
+      first sign-in, and again from the settings
+- [x] Settings in short pages; sign-in, Discover, Interests and the confirmations in the same
+      design (`ui/dialog.ts`, `ui/formParts.ts`)
+- [ ] Following hashtags on Mastodon by what is read often — marked places in `ui/SettingsDialog.ts`
+      (Topics) and `ui/SetupView.ts` (Extras)
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 

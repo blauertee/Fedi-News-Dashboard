@@ -17,9 +17,11 @@ public/                     Static assets served as-is (the dev surface)
     masthead.css            Top line, bar with the tabs, list of editions, messages
     story.css               A story in all its forms, its menu, "Also in …"
     front-page.css          Views, contents list, end of a view, waiting and empty page, toast
-    dialog.css              What the dialogs share; settings.css: the settings
+    dialog.css              The common window and the small dialogs; settings.css: the settings
+    interests.css           Interests: a topic, less, more
+    setup.css               Sign-in and the setup checklist: one calm column
     video.css               The video player
-    discover.css            Discover side sheet (full screen on phones)
+    discover.css            Find news sources
   dist/                     tsc output (git-ignored)
 
 src/                        TypeScript only — compiled to native ES modules
@@ -147,12 +149,14 @@ src/                        TypeScript only — compiled to native ES modules
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
     text.ts                 Tidying typed / remote short texts
     StartPagePrefs.ts       PROFILE: weather town, reader view, helper's name, simple mode
-    SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device
+    SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device,
+                            and whether the checklist is to be shown
     DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
     weather/                weather.ts (model, glance, grid; pure), WeatherProvider (interface),
                             OpenMeteoProvider, WeatherService
   ui/                       View layer (DOM only; no network/storage)
-    FediLogin.ts            First-run login form: instance input -> OAuth handoff
+    FediLogin.ts            Sign-in screen: instance input -> OAuth handoff
+    SetupView.ts            The setup checklist, in place of the news
     FrontPage.ts            Draws an edition as views; browser history, places, what is finished
     frontPageModel.ts       What the views show, the way from one to the next, times and names (pure)
     editionLogic.ts         Edition rules: compose the front page, when a new one is due (pure; see "Editions")
@@ -161,18 +165,21 @@ src/                        TypeScript only — compiled to native ES modules
     StoryCard.ts            One story: lead, row, text only; menu, stub with Undo
     Notice.ts               The one place for messages; never moves a story
     Toast.ts                The answer to an action, with Undo
-    dialog.ts               Frame of the dialogs: SavedDialog.ts (saved, recently read), WhyDialog.ts
-    SettingsDialog.ts       Settings: for everybody, and "For the helper"
+    dialog.ts               The common window; in it: SavedDialog.ts (saved, recently read), WhyDialog.ts, …
+    overlays.ts             The browser's Back closes the dialog on top
+    SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
+    formParts.ts            Rows, switches, choices and tick lists of settings and setup
+    weatherPicker.ts        The town for the weather: search, matches, off
+    InterestsDialog.ts      Topics as a list, a step less or more
     icons.ts                The few line icons
     ProfileTransferSection.ts  Settings block: save / load the profile file, confirmation dialog
     LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
     VideoPlayerDialog.ts    Video player (modal, outside the edition): build, play, tear down
     watchQueue.ts           "Watch all": the finite, user-started queue as a pure state machine
     plainStatus.ts          Errors / offline / signed out in words for the reader; technical text behind it
-    HostAccessBanner.ts     Extension: "allow access to websites again" notice + button
     dom.ts                  el(): build small DOM pieces without innerHTML
     statusText.ts           Error kind → technical message + action
-    DiscoverPanel.ts        Discover side sheet: filters, search, streamed rows, Follow / Follow all
+    DiscoverPanel.ts        Find news sources: filters, search, streamed rows, Follow / Follow all
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
@@ -482,8 +489,8 @@ a new one or comes back after a real break. The parts are deliberately apart:
 **On the page nothing moves by itself.** The rule, and what keeps it: refreshes reach
 the update control only; read marks and editions from other tabs are taken over while
 the tab is hidden; a message that comes later than `ui.frontPage.settleMs` after
-drawing lies over the lower edge and takes its place above the stories with the next
-view; every state of a card has its room reserved. `verify-front-page.mjs` compares
+drawing waits for the next view (offline and signed out show at once if the page is at
+its very top, and so does the answer to something the user asked for); every state of a card has its room reserved. `verify-front-page.mjs` compares
 the boxes of all stories before and after each of these.
 
 **The first edition** is composed when the first load is done and `fillPool` had at
@@ -578,12 +585,13 @@ it knows — two events reported in the same words on one day are one to it.
 
 The extension replaces the browser's new-tab page, so it also does a start
 page's jobs. They live in `startpage/` without a view; `ui/Masthead` shows the
-weather, `ui/SettingsDialog` sets them up.
+weather, `ui/SettingsDialog` and
+`ui/SetupView` set them up.
 
 - **Never a request at page open.** The page reads storage only. The network is
   used in two places: `services.refresh()` inside the refresh cycle
   (`runRefreshCycle({ startPage })`, so tab and Firefox background alike, once per
-  due time for all tabs), and explicit clicks in Settings. After a first load —
+  due time for all tabs), and explicit clicks in the settings or the setup. After a first load —
   which used the network anyway — it runs once outside the cycle. It never
   throws, runs even when the news failed, and does nothing while nothing is
   switched on. Other tabs re-read storage on `refreshed` or `startPage` messages.
@@ -597,8 +605,8 @@ weather, `ui/SettingsDialog` sets them up.
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind
   `WeatherProvider`.
 - **Watch all.** `VideoPlayerDialog.openQueue(items)` drives `watchQueue.ts`: a list
-  fixed at the start, each step announced for `ui.videoPlayer.queueGapMs` with
-  Stop. Iframes can't report their end, so there the queue waits for "Next video" —
+  fixed at the start, each step announced for `ui.videoPlayer.queueGapMs` in place of
+  the picture, with "Stop" and "Watch now". Iframes can't report their end, so there the queue waits for "Next video" —
   as it does after a failure and while a file is slow to load (until it plays).
   Queue steps don't count as opening a story (nothing is learned from them).
 - **Openers.** `Opener.openArticle` is `ReaderOpener` in Firefox
@@ -612,9 +620,13 @@ weather, `ui/SettingsDialog` sets them up.
   the last refresh time into a sentence for the reader and keeps
   `technical: { text, action }` for the helper. `FrontPageController.showTrouble`
   places it, with the edition on screen as `editionAt`.
-- **Setup state.** `SetupStore.progress()` for a checklist; `signedIn`, `sources`,
-  `town`, `helperName`, `textSize`, `simpleMode` and the outlet lists are marked where
-  they are set; there is no checklist on the page yet. `StartPagePrefs.simpleMode`
+- **Setup.** `SetupStore` records per device which steps are done or skipped —
+  wherever they are set, in the settings too — and whether the checklist is running:
+  `App` offers it after the first sign-in, and a page that opens meanwhile shows it
+  again at the first open step. `SetupView` stands in place of the page (`.is-setup`),
+  works with the same `SettingsActions` as the settings, and stores every change at
+  once. The page behind it goes on as always; if main or regional sources were chosen
+  before anybody saw the first edition, that is made again. `StartPagePrefs.simpleMode`
   leaves Sources, Interests and the helper's settings out of sight.
 
 ## Debugging with real data
@@ -664,7 +676,7 @@ override, its version taken from `package.json`; the Firefox build is never
 minified (Mozilla's reviewers rebuild and diff it). The page doubles as the
 new-tab page (and Firefox home page), so its startup must stay free of network
 work beyond the refresh protocol. `platform/ext/HostAccess.ts` is the one
-extension-only capability the UI uses (the website-access banner); `Bootstrap`
+extension-only capability the UI uses (the message about missing pictures); `Bootstrap`
 hands the other targets `null`. `platform/video/EmbedSupport.ts` is chosen per
 target the same way: the extension's variant installs the declarativeNetRequest
 session rule that gives YouTube's player its Referer — lazily, on the first

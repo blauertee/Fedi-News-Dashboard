@@ -193,7 +193,10 @@ editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a 
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
 down; offline), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
 sizes, German and English: no sideways scrolling, every control at least 44 px),
-`first` (first load, failing load, no news, a deleted list), `tabs`, `settings`. Each
+`first` (first load, failing load, no news, a deleted list), `tabs`, `settings`, `queue`, `signIn`,
+`setup` (from the first sign-in to simple mode, and again from the settings), `windows`
+(every dialog and every page of the settings: nothing cut off, every control at least
+44 px, at three widths in German and English). Each
 prints one line per check, saves screenshots and exits non-zero on a failure. It runs
 in German unless a scenario says otherwise: the longest labels.
 
@@ -227,7 +230,7 @@ node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--thr
 node --experimental-websocket scripts/dev/verify-i18n.mjs /tmp/i18n-shots
 ```
 
-- `verify-profile.mjs` — "Back up or move your settings": the Settings controls in
+- `verify-profile.mjs` — "Back up the settings": the Settings controls in
   German and English at 1280 and 390 px, a real download of the profile file, and
   loading it back (confirmation → replace → reload), with the file picker
   answered over CDP.
@@ -283,7 +286,7 @@ Every browser these checks launch is headless and muted.
   tab, new-tab + home-page overrides, toolbar placement, the "new tab has
   changed" notice and address-bar focus, the login in the chosen locale, a stored
   edition painting with **zero** requests when no refresh is due (and contacting only
-  the instance when one is), the host-permission banner end to end, and no CSP
+  the instance when one is), the message about withdrawn website access end to end, and no CSP
   violations or errors (with a deliberate violation as a control).
 
   With `--video` it then plays every provider in the video view

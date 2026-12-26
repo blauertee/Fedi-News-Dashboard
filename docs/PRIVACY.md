@@ -30,7 +30,7 @@ Signing out deletes the token, the editions and the list of what you read; you
 choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
 deletes everything.
 
-If you use **Settings → Save my settings to a file**, your interests, hidden
+If you use **Settings → Back up and sign out → Save to a file**, your interests, hidden
 websites, saved stories, language and settings — the weather town and the helper's
 name included — are written to a file in your downloads — on
 your device, where you put it; nothing is uploaded. The file never contains
@@ -51,7 +51,8 @@ shows what you like to read about.
   or change your profile. (Sign-ins from before Discover were read-only; the
   extension asks again only when you want to follow from Discover.)
 - **Using it.** With that token it reads your home timeline (or the list you
-  picked), your lists (only when Settings or Discover is opened), and the
+  picked), your lists (only when Settings or Discover is opened), your account's
+  name and how many accounts it follows (only when Settings or the setup is opened), and the
   current favourite/boost counts of posts in your news. In Discover it reads
   whom you follow, looks up the accounts you choose, follows or unfollows them
   **only when you click**, adds them to a list if you asked for that, and reads
@@ -175,7 +176,7 @@ opened (by you, or once right after signing in when your page is still empty).
 
 ### 5. The weather service — only if you choose a town
 
-The weather is **off** until someone enters a town in Settings. Then
+The weather is **off** until someone enters a town in the setup or in Settings. Then
 **Open-Meteo** (`open-meteo.com`, run by OpenMeteo GmbH) is involved:
 
 - **Once, when you search for the town**, its name is sent to Open-Meteo's place
