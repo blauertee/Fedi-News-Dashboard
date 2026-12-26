@@ -12,7 +12,8 @@ Publishers tag their stories; the app turns those tags into **topics**. They hav
 four jobs: learn what the user is interested in, let the user see and steer it,
 hide or boost stories in the score ([SCORING.md](SCORING.md)), and say which
 hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9). They no longer provide the front page's sections — those
-come from the pages themselves (`pipeline/stages/SectionClassifier`).
+come from the pages themselves (`pipeline/stages/SectionClassifier`). Where a story has no
+tags that say anything, its headline does (§10).
 
 The first version folded tags algorithmically and derived a tree from which tags
 occur together. On real data that went wrong in three ways:
@@ -69,7 +70,7 @@ Endings (plural, case) are only cut when the shorter word is a **known** spellin
 
 ### 3.2 The dictionary (`EntityIndex.ts`, `public/topics/topics.txt`)
 
-3372 concepts with their German and English spellings (482 KB, **179 KB
+3372 concepts with their German and English spellings (489 KB, **183 KB
 compressed**), each linked to its Wikidata item and filed under a broader topic. It
 answers without a request. `scripts/dev/topics/` builds it:
 
@@ -85,8 +86,9 @@ answers without a request. `scripts/dev/topics/` builds it:
   aliases. A spelling that another article claims is not used, and one that is
   ambiguous in its own language is not explained by another ("Rat" is never a rat).
 - **By hand** (`curated.mjs`): the root topics, 26 pairs of items that mean one
-  thing in the news, names for 69 concepts, some 50 words that stay open, and the
-  broader topic of the 290 most used concepts.
+  thing in the news, names for 70 concepts, some 50 words that stay open, the
+  broader topic of the 290 most used concepts, and what of all this can be read out
+  of a headline (§10.3).
 
 ### 3.3 Counts (`tagStatistics.ts`, `CooccurrenceStore.ts`)
 
@@ -291,7 +293,167 @@ node scripts/dev/topics/build.mjs   --cache=/some/folder --audit
 ```
 
 Read the audit: tags found under another name, unknown tags, words that mean one
-thing in German and another in English, 200 random broader topics no hand chose.
-Correct `curated.mjs`, build again, run `npm test`
-(`scripts/topics.test.mjs`). The build stops if its bulk redirects disagree with
-what the live API said. `--why=ki,eu` explains single spellings.
+thing in German and another in English, topics that stand in many headlines and are
+hardly ever a tag there (candidates for `GENERAL` and `NOT_IN_TEXT`), 200 random
+broader topics no hand chose. Correct `curated.mjs`, build again, run `npm test`
+(`scripts/topics.test.mjs`, `topics-text.test.mjs`). The build stops if its bulk
+redirects disagree with what the live API said. `--why=ki,eu` explains single spellings.
+
+## 10. Stories nobody tagged
+
+### 10.1 The problem, measured
+
+Topics came only from tags somebody else assigned. A story with none had `topics: []`,
+and that was that: its score was its popularity, no interest could raise it and no
+hidden topic could hide it, not even a root like Politics; "More like this" and "Less
+like this" moved nothing; it wasn't counted (`n`), and the diary for followed hashtags
+noted it under no topic. Title and teaser were used for the section, for "same story" and
+for "What happened next" (both compare *words*, never topics, so untagged stories always
+took part in those), but not for topics.
+
+5012 stories, 16–25 December 2026 — the posts and pages of §2 and of the work on supply —
+through the real pipeline. German and English, 4020 stories:
+
+| | no topic at all | nothing telling¹ |
+| --- | --- | --- |
+| all | **40 %** → 14 % | **52 %** → 18 % |
+| … whose page could be read (3127) | 23 % → 8 % | 38 % → 13 % |
+| German | 40 → 15 | 48 → 18 |
+| English | 42 → 12 | 63 → 19 |
+| one day (Dec 24, noon to noon, 512) | 51 → 15 | 61 → 20 |
+| section region / world / sport / none | 51 → 33 / 32 → 0 / 22 → 10 / 80 → 35 | 53 → 34 / 42 → 1 / 59 → 33 / 87 → 38 |
+
+(before → now.) ¹ Only a root, the folder the page stands in, a word nobody knows, or one of
+the general words of §10.3: "Politik; Deutschland" on `/politik/deutschland/…`. For
+interests that is as good as untagged.
+
+It is a matter of the outlet, not of the story. Without any tag: derstandard.at (answers
+with its consent page), hz.de, ilpost.it 100 %, deutschlandfunk.de 92 %, rnz.de (a list of
+25 towns, the same on every page) 87 %, netzpolitik.org 81 %. Tagged, but tellingly never:
+arstechnica.com, zdfheute.de, lapresse.ca; dw.com in 18 %, bbc.co.uk in 47 %. taz, t-online,
+BR, KStA, heise, tagesschau, spiegel.de: always or nearly. zeit.de and npr.org couldn't be
+measured (their robots.txt kept the pages out of the research cache): they count as unread
+here, in the app their pages are read. Every untagged story has a headline and a teaser.
+
+**Does it matter?** Not for everything: such a story still has a section, an outlet, its
+age and the reports of others beside it, and with no interests set the page looks the same.
+It matters for whoever has set some — "hide sport" let every untagged match report through —
+and most for somebody whose sources hardly tag: five outlets (derstandard, hz, rnz,
+Deutschlandfunk, ZDFheute), 977 stories, gave an Interests list of **9** topics. It is 106 now.
+
+### 10.2 What was tried
+
+505 stories labelled by hand (340 without a telling tag, 165 well tagged); "right" means an
+editor might well tag the story with it, a passing mention is wrong. The rules were made
+with these, so they flatter them. The honest figures are the **fresh** ones: 520 further
+stories, 220 of them from outlets never used, judged only after the rules were made — 340,
+which led to a few corrections, then another 180. (What runs now gets 97 % on them.)
+
+| Remedy | gets a right topic | precision | verdict |
+| --- | --- | --- | --- |
+| Publishers' own tags, by this yardstick | 92 % | about 80 %² | the bar to beat |
+| **a. Names and terms of the dictionary in the headline** | 61 % | 99 % (fresh **96 %**, 93.8–97.0) | **used** |
+| … countries by their adjectives ("russische") | +3 points | 27 of 27 | **used** |
+| … people in the teaser's first sentence | +½ | fresh 22 of 22 | **used** |
+| … everything else in the teaser's first sentence | +5 | fresh 85 % | no: sources, venues, examples |
+| … the whole teaser | +11 | 87 % | no |
+| … parts of compounds ("Zentralbankchef") | +1 | 83 % | no: Bundesländer → BUND, Nachbarschaft → cash |
+| … headline and teaser before the finer rules of §10.3 | 73 % | 92 % | no |
+| b. Same story, two other outlets agree on the topic | 3 % | 22 of 22 | no: all but one had it from the headline |
+| … one other outlet is enough | 7 % | about two thirds | no |
+| … hashtags of others who shared the link | 28 stories of 5012 | – | too rare |
+| **c. Tag lists only readers see** | BBC 11 of 14 pages, netzpolitik.org 7 of 9 | the publisher's | **used**, for these two |
+| … folders of the address | 6 % | two thirds of them "Deutschland" | no |
+| … other meta tags (Sailthru, cXense, …) | 0 of 31 outlets | – | no; a feed would be one more request |
+| d. Unknown words that return in ≥ 3 outlets on ≥ 2 days | 366 words | a dozen are topics | no: "Jahren", "Millionen", "Angriff" |
+| e. What an outlet is always about | – | – | no: Cologne for KStA is "follow this outlet" |
+| f. A small word model (logistic regression, 8192 hashed words) | | 80 % at 5 % recall, 60 % at 20 % | no: 110–320 KB for that |
+| g. A language model | not measured | not measured | no, see §10.6 |
+
+² Of 130 of their tags on the control stories, 40 were beside the point as far as headline
+and teaser tell (Miami, Dublin, "Trauer" on Clint Eastwood's death).
+
+Of the 31 outlets whose whole pages were at hand, a dozen more show topic links — and name
+the same tags in their metadata. BBC and netzpolitik.org don't. Their pages were read to
+the end anyway (there is no early stop without keywords), so the lists cost no extra byte:
+`pipeline.metadataEnricher.tagLists`.
+
+The model of (f) was trained on 1629 well-tagged stories and tested on outlets it hadn't
+seen. The app couldn't ship that corpus or retrain it, and Wikipedia's prose is further from
+headlines than one outlet's are from another's.
+
+### 10.3 How it works (`TopicSpotter.ts`)
+
+`TopicTagger` asks it only when the tags name nothing telling; whatever tags there are stay
+in front. The headline is cut into words, and the longest run of up to six that is a
+spelling in the dictionary counts, with the endings a name takes on in a sentence
+("Israels", "in der Europäischen Union", "Trump's"). Every doubt means no:
+
+- **What is too general** (423 of the 3372 concepts, `GENERAL` in `curated.mjs`): "Mensch",
+  "Regierung", "Streit", "Kosten" stood in 13 to 70 headlines and teasers of well-tagged
+  stories each and were a tag there once or never. As a tag they still count.
+- **What means something else in a sentence**: a subject's one-word alias that is neither its
+  name nor ever used as a tag ("warmer" → heating), found when the dictionary is built, and
+  some 70 by hand (`NOT_IN_TEXT`): Bund, Essen, "strikes", "plant".
+- **How it is written:** a capital for names, and for everything in German; a short word only
+  in capitals ("KI", never "who"), unless that is the topic's name ("Rom") or an organisation
+  written like a word ("Nato"); "Jean-Claude" is no chatbot, "Further" not Fürth.
+- **Towns in a story about sport** are teams.
+- At most `maxTopics` (5); on average it finds 1.8.
+
+The page says its language. If it doesn't, the function words of headline and teaser do —
+not the post: all of derstandard.at's claim to be English.
+
+### 10.4 What a topic read from a headline counts for
+
+**It is a topic like any other** in `NewsItem.topics`: it raises, hides and learns with full
+weight. There is no mark and no second class, because only what is good enough to hide a story
+gets in — at 96 % it is more reliable than the tags it stands in for. Keeping the teaser's
+other mentions (85 %) would have needed one: a field on every story, a rule that they never
+hide, a bumped revision of the pool. Five points of coverage aren't worth that.
+
+**In the counts** it is one of the story's topics (`df`, pairs, `n`), so it shows in the
+Interests list and an interest in it can work (`MIN_TAG_DF`). But nobody *tagged* with it: it
+is noted under no outlet, no spelling and no hashtag. Hence nothing changes in what is house
+style, in related topics, or in the names a topic is found by; and a followed hashtag still
+needs two newsrooms that tag with it. Its evidence — which stories on the subject were shown
+and opened — gets more complete. On the 4020 stories 24 more hashtags pass the tests of the
+user's own pool, all because the subject turns out to be less rare than its tags, and two no
+longer do: #trump (on 4.9 % of the stories, the limit is 4) and #kirche.
+
+The Interests list for all 33 outlets together goes from 624 to 784 topics.
+
+**Stability.** A function of the words, the dictionary and the user's own corrections
+(`separate`, §4): the same on every device and run, whatever else is in the pool.
+
+**Stored data** keeps its shape. Stories already in the pool stay as they were tagged and are
+gone after a day and a half.
+
+### 10.5 Cost
+
+0.1–0.2 ms a story on the development machine, within the refresh, with the dictionary that is
+open there anyway; nothing at a new tab, no request. The dictionary grows by 7 KB (4 KB
+compressed), the page's and the background's script by 11 KB each, uncompressed.
+
+### 10.6 What is left
+
+18 % of the stories, 13 % of those whose page can be read; for somebody who followed all 33
+outlets about 100 a day, for a selection of ten perhaps two dozen. Of 123 such stories in the
+sample, 13 are about nothing the dictionary could know, in 94 some of the subject isn't in it
+(Heidelberg, BMW, chatbots, bird flu, Dune, a club, a local politician), and the rest
+don't say it in the headline ("Beim 1:2 nach Verlängerung die Belohnung vergessen"). Hardly
+any are about the world (1 %) or German politics (2 %); of regional news and sport it is a
+third.
+
+**A model, then?** From the headline and teaser a large one would probably name a fitting
+topic for most of the 110 that have one. The price: every untagged headline of the user's sources, that
+is a good picture of what they follow, sent to a company, day after day, with an account and a
+key somebody has to set up and pay — for a couple of dozen stories a day that already have
+their section, outlet and age. **Not worth it**, as in §5. A wider dictionary closes more of
+the gap, for everybody, without telling anyone: `collect.mjs` now keeps headlines, so the next
+build could also take concepts that many *headlines* name and no tag does.
+
+**Known mistakes** (all kept in the fixture): a name inside a name — "Wohnen wie Paris Hilton",
+"Miami Heat", "Armin Wolf", the frigate "Baden-Württemberg"; the river and the shop ("tribe
+from the Amazon"); pictures of speech ("Koexistenz ist in unserer DNA"); a date ("born just
+days before Christmas"); the place a report was sent from ("Potsdam – …").

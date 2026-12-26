@@ -126,7 +126,7 @@ src/                        TypeScript only — compiled to native ES modules
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video (card, native video, or a link where no card will come)
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
-      TopicTagger.ts        5. Tags → topics (spellings merged, rubrics dropped); count them
+      TopicTagger.ts        5. Tags → topics (spellings merged, rubrics dropped), else the headline's; count them
       StoryClassifier.ts    5b. NewsItem.section + flags: the two below, with the outlet looked up in the lists
       SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
       StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
@@ -135,6 +135,7 @@ src/                        TypeScript only — compiled to native ES modules
     tagText.ts              What a raw tag says: folding, publishers' wrapping, codes and rubrics (pure)
     EntityIndex.ts          The shipped dictionary (public/topics/topics.txt): spelling → concept, no request
     TopicLinker.ts          Tag → topic: dictionary, learned links, the user's corrections; re-links old ids
+    TopicSpotter.ts         Topics a headline names, for stories nobody tagged (pure; TOPICS.md §10)
     TagNormalizer.ts        The linker as the tagger uses it; re-exports topicLabel
     topicNames.ts           topicLabel(id): a topic's name in the interface language (CACHE)
     tagStatistics.ts        What the counts say: vocabulary, house style, related topics, fading (pure)
@@ -250,13 +251,14 @@ scripts/
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
   topics.test.mjs           Topics on 1480 real stories: merges, look-alikes, noise, the tree, lookup, splits (npm test)
+  topics-text.test.mjs      Topics read out of 1025 real headlines: precision, coverage, traps, counting, the pipeline (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
   fakeidb.mjs               Just enough IndexedDB (transactions, abort) for the storage backends in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
                             made-up look-alikes: two events in the same words
-  fixtures/topics/          Tags of real stories, hand labels, one real Wikipedia answer
+  fixtures/topics/          Tags of real stories, labelled headlines, hand labels, one real Wikipedia answer
   fixtures/hashtags/        40 real hashtags as mastodon.social answered; hashtags and tags of 2024 real stories
   dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
@@ -518,6 +520,9 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   `CooccurrenceStore` writes them once per pipeline run (plus a debounce safety
   net) instead of once per item, and they are capped (`cooccurrence.*`) and fade
   (`topics.statistics.halfLifeDays`).
+- **A story nobody tagged gets its topics from its headline** (`topics/TopicSpotter`,
+  [TOPICS.md](TOPICS.md) §10), in the same step and from the same dictionary:
+  0.1–0.2 ms a story, no request.
 - **The topic dictionary is read when a refresh needs it** (or the Interests window,
   or a click on a story tagged before a word was known), never to paint a page: a new
   tab reads only the stored names of the topics in use.

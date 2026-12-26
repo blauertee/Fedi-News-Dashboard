@@ -191,6 +191,11 @@
       "headlineMaxChars": 140,
       "sectionMetaNames": ["article:section", "og:article:section", "parsely-section", "section", "sections"],
       "consentUrlPatterns": ["^https://[^/]+/consent/", "^https://consent\\.", "^https://[^/]+/zustimmung"],
+      "tagLists": [
+        { "host": "bbc.co.uk", "pattern": "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { "host": "bbc.com", "pattern": "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { "host": "netzpolitik.org", "pattern": "class=\"taxonomy-(?:category|post_tag)\\b[\\s\\S]*?</div>" }
+      ],
       "maxBytes": 1048576
     },
     "statusLinks": {
@@ -741,6 +746,7 @@
         "wednesday", "zeitung", "zusammenfassung"
       ],
       "minOutletName": 4,
+      "secondLevelDomains": ["ac", "co", "com", "gov", "net", "or", "org"],
       "endings": {
         "de": ["innen", "en", "er", "es", "e", "n", "s"],
         "en": ["es", "s"],
@@ -751,6 +757,30 @@
     },
     "dictionary": {
       "url": "./topics/topics.txt"
+    },
+    "inText": {
+      "enabled": true,
+      "maxTopics": 5,
+      "maxNameWords": 6,
+      "minWordChars": 5,
+      "minAcronymChars": 4,
+      "articles": ["die", "der", "the"],
+      "endings": {
+        "de": [
+          { "ending": "s" },
+          { "ending": "er", "kinds": ["place"] },
+          { "ending": "en", "kinds": ["subject"] },
+          { "ending": "n", "kinds": ["subject"] },
+          { "ending": "e", "kinds": ["subject"] },
+          { "ending": "es", "kinds": ["subject"] },
+          { "ending": "innen", "kinds": ["subject"] }
+        ],
+        "en": [{ "ending": "s" }, { "ending": "es", "kinds": ["subject"] }]
+      },
+      "minStem": 4,
+      "neverAfterHyphen": ["person", "product", "work"],
+      "teamRoots": ["sports"],
+      "teaserKinds": ["person"]
     },
     "statistics": {
       "halfLifeDays": 21,

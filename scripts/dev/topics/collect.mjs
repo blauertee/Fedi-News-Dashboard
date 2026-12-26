@@ -2,7 +2,8 @@
  * Step 1 of the topic dictionary (see build.mjs): what do news sites tag their
  * stories with right now? Public posts of the outlets in OUTLETS over the last
  * days, and the metadata of the pages they link, read the way the app reads
- * them. Only tags, dates and addresses end up in `corpus.json`.
+ * them. Tags, dates, addresses, and the headline and teaser (for the audit of what is
+ * read out of them; they stay in the cache folder) end up in `corpus.json`.
  *
  * Polite: one request at a time per host and at least a second apart, robots.txt
  * obeyed for article pages, a page read no further than the app would, nothing
@@ -150,7 +151,7 @@ for (const { acct, lang, at, post, url } of posts) {
   if (meta.contentKind === null || stories.has(address)) continue;
   const pageLang = /<html\b[^>]*\blang=["']?([a-z]{2})/i.exec(page.html)?.[1].toLowerCase() ?? lang;
   const hashtags = (post.tags ?? []).map((t) => t.name);
-  stories.set(address, { url: address, outlet: domainOf(page.finalUrl), acct: acct.toLowerCase(), lang, pageLang, at, tags: [...new Set([...hashtags, ...meta.tags])] });
+  stories.set(address, { url: address, outlet: domainOf(page.finalUrl), acct: acct.toLowerCase(), lang, pageLang, at, title: meta.title ?? post.card?.title ?? "", teaser: (meta.description ?? post.card?.description ?? "").slice(0, 400), tags: [...new Set([...hashtags, ...meta.tags])] });
 }
 const corpus = [...stories.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.url < b.url ? -1 : 1));
 writeJson("corpus.json", corpus);

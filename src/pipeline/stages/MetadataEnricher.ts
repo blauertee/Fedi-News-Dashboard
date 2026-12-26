@@ -82,7 +82,8 @@ export interface PageMetadata {
    * Every topical signal harvested for this item, before normalization:
    * JSON-LD `articleSection`/`keywords`/`about`/`mentions`, the breadcrumb
    * trail, plus OG/`<meta>` `article:section`/`article:tag`/`parsely-*`/
-   * `news_keywords`/`keywords`. Turned into normalized topic ids downstream.
+   * `news_keywords`/`keywords`, and the tag lists of `metadataEnricher.tagLists`.
+   * Turned into normalized topic ids downstream.
    */
   tags: string[];
   /**
@@ -159,6 +160,7 @@ export class MetadataEnricher {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const meta = parsePage(doc);
     if (hasPaywallMark(html, finalUrl)) meta.paywalled = true;
+    meta.tags = [...new Set([...meta.tags, ...listedTags(html, finalUrl)])];
     log.debug("enriched", { url, section: meta.section, tags: meta.tags.length });
     return { meta, finalUrl };
   }
@@ -169,6 +171,19 @@ export function hasPaywallMark(html: string, url: string): boolean {
   return getConfig().pipeline.storyFlagger.paywallPageMarkers.some(
     ({ host, pattern }) => hostMatches(url, [host]) && new RegExp(pattern).test(html),
   );
+}
+
+/**
+ * The tags a site shows its readers but not machines: the links of the "Related
+ * topics" under its articles (`metadataEnricher.tagLists`). Such a page has no
+ * keywords in its JSON-LD either, so it was read to the end anyway.
+ */
+export function listedTags(html: string, url: string): string[] {
+  const lists = getConfig()
+    .pipeline.metadataEnricher.tagLists.filter(({ host }) => hostMatches(url, [host]))
+    .flatMap(({ pattern }) => html.match(new RegExp(pattern, "g")) ?? []);
+  const links = lists.flatMap((list) => [...list.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a\s*>/gi)]);
+  return [...new Set(links.map((m) => plainText(m[1])).filter((t): t is string => t !== undefined))];
 }
 
 /**

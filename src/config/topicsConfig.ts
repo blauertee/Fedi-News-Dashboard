@@ -25,6 +25,8 @@ export interface TopicsConfig {
     notTopics: string[];
     /** An outlet's name counts inside a longer tag ("Heise Serien") from this many letters on. */
     minOutletName: number;
+    /** What stands before a country's ending without being the outlet's name (`bbc.co.uk`). */
+    secondLevelDomains: string[];
     /** Endings a plural or case adds, per language; tried only against words that are known or seen. */
     endings: Record<string, string[]>;
     /** What must be left of a word after cutting an ending. */
@@ -34,6 +36,30 @@ export interface TopicsConfig {
   dictionary: {
     /** The shipped dictionary, relative to the page. */
     url: string;
+  };
+  /** topics/TopicSpotter.ts: topics read out of a story's own words, when its tags name none. */
+  inText: {
+    enabled: boolean;
+    /** At most this many topics per story, those of the headline first. */
+    maxTopics: number;
+    /** Words a name can have ("Senat der Vereinigten Staaten"). */
+    maxNameWords: number;
+    /** Shorter words must be written in capitals ("KI"), unless the topic is really called that ("Rom"). */
+    minWordChars: number;
+    /** An organisation's abbreviation of at least this many letters may be written like a word ("Nato"). */
+    minAcronymChars: number;
+    /** Articles a name may begin with ("The Verge"). */
+    articles: string[];
+    /** Endings a name or noun takes on in a sentence, per language; `kinds`: only for topics of these kinds. */
+    endings: Record<"de" | "en", { ending: string; kinds?: string[] }[]>;
+    /** What must be left of a word after cutting an ending. */
+    minStem: number;
+    /** Kinds that never are the second half of a hyphenated word ("Jean-Claude"). */
+    neverAfterHyphen: string[];
+    /** A story about something under these topics means the team when it names a town. */
+    teamRoots: string[];
+    /** Kinds of topics that count when only the first sentence of the teaser names them. */
+    teaserKinds: string[];
   };
   /** topics/tagStatistics.ts */
   statistics: {
@@ -129,10 +155,35 @@ export const DEFAULT_TOPICS: TopicsConfig = {
       "zusammenfassung",
     ],
     minOutletName: 4,
+    secondLevelDomains: ["ac", "co", "com", "gov", "net", "or", "org"],
     endings: { de: ["innen", "en", "er", "es", "e", "n", "s"], en: ["es", "s"], fr: ["s", "x"], es: ["es", "s"] },
     minStem: 5,
   },
   dictionary: { url: "./topics/topics.txt" },
+  inText: {
+    enabled: true,
+    maxTopics: 5,
+    maxNameWords: 6,
+    minWordChars: 5,
+    minAcronymChars: 4,
+    articles: ["die", "der", "the"],
+    endings: {
+      de: [
+        { ending: "s" },
+        { ending: "er", kinds: ["place"] },
+        { ending: "en", kinds: ["subject"] },
+        { ending: "n", kinds: ["subject"] },
+        { ending: "e", kinds: ["subject"] },
+        { ending: "es", kinds: ["subject"] },
+        { ending: "innen", kinds: ["subject"] },
+      ],
+      en: [{ ending: "s" }, { ending: "es", kinds: ["subject"] }],
+    },
+    minStem: 4,
+    neverAfterHyphen: ["person", "product", "work"],
+    teamRoots: ["sports"],
+    teaserKinds: ["person"],
+  },
   statistics: {
     halfLifeDays: 21,
     minCount: 0.25,

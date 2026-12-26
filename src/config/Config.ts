@@ -648,6 +648,11 @@ export interface AppConfig {
        */
       consentUrlPatterns: string[];
       /**
+       * Sites whose pages name their topics only in the visible text: the RegExp
+       * source of the element(s) around those links.
+       */
+      tagLists: { host: string; pattern: string }[];
+      /**
        * Hard cap (bytes) on how much of an article page is downloaded and
        * DOM-parsed. The read also stops early once `</head>` plus a usable
        * JSON-LD article node is in hand (see `MetadataEnricher`).
@@ -1226,6 +1231,11 @@ export const DEFAULT_CONFIG: AppConfig = {
       headlineMaxChars: 140,
       sectionMetaNames: ["article:section", "og:article:section", "parsely-section", "section", "sections"],
       consentUrlPatterns: ["^https://[^/]+/consent/", "^https://consent\\.", "^https://[^/]+/zustimmung"],
+      tagLists: [
+        { host: "bbc.co.uk", pattern: "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { host: "bbc.com", pattern: "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { host: "netzpolitik.org", pattern: "class=\"taxonomy-(?:category|post_tag)\\b[\\s\\S]*?</div>" },
+      ],
       // 1 MiB of decoded HTML holds the whole document of almost every news
       // article page (body JSON-LD included) while bounding pathological pages.
       maxBytes: 1024 * 1024,

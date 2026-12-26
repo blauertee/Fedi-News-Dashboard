@@ -662,7 +662,9 @@ Wikipedia and the IPTC Media Topics): `KI`, `AI`, `#kunstlicheintelligenz` and
 `Schwerpunkt Künstliche Intelligenz` are one topic, shown as "Künstliche
 Intelligenz" or "AI" depending on the interface language. A word nobody knows stands
 for itself. Codes, dates, rubric names ("News", "Panorama") and an outlet's own name
-are dropped.
+are dropped. A story whose tags name nothing — a quarter of them have none at all — gets
+the topics its headline names, by the same dictionary
+([`TopicSpotter`](src/topics/TopicSpotter.ts)).
 
 **2 — What is a topic, and what it belongs to.** The counts decide the first:
 [`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) keeps how often each topic is
