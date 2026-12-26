@@ -23,12 +23,17 @@ storage on Android), never sent anywhere:
   and which stories were on your screen and which of them you opened (without their
   addresses, for at most 180 days; deleted when it is switched off or you sign out);
 - the stories you saved, your main and regional sources, the languages stories may be in,
-  text size and look;
+  what to do with stories that were only boosted, text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
   the name of the person who helps with the page, and which setup steps are done;
 - the news themselves: the pool of stories, the current edition and the last few, the
   stories you read lately or sent away, where you were on the page, refresh cursors and
-  per-website statistics used for ranking.
+  per-website statistics used for ranking;
+- notes on which websites are news sources: how many of the accounts you follow shared a
+  website's stories and on which days (each account as a short scrambled code, not by name),
+  what its pages say they are, and which accounts you follow seem to be a website's own —
+  those by their address. Worked out on your device from the posts it reads anyway, faded
+  after weeks, never in a saved file, deleted when you sign out.
 
 Signing out deletes the token, the editions and the list of what you read; you
 choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
@@ -108,7 +113,8 @@ site allows it).
   Mastodon account. Pictures are ordinary image loads, handled under your
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
-  extension never looks at the websites you visit. If you limit the page to certain
+  extension never looks at the websites you visit. Pages of encyclopedias, shops, petition
+  platforms, archives and social networks aren't fetched. If you limit the page to certain
   languages, most pages in other languages aren't fetched at all.
 - In Firefox the background refresh (above) reads these pages too, so a site can
   see such a request while no news tab is open. Pictures and videos are never

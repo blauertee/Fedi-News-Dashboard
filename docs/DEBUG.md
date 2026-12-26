@@ -126,7 +126,10 @@ in [SCORING.md](SCORING.md).
 `pruned` names its `reason`: `not-article`, `unconfirmed-link` (a post without a
 card whose page couldn't be read and whose text isn't enough), `gone` (404 or 410),
 `fediverse-post` (a preview card of somebody's post elsewhere), `no-title`,
-`blocked-outlet`.
+`blocked-outlet`, and for pages that are never news their kind (`encyclopedia`, `archive`,
+`shop`, … — `pipeline.sources`) or what they declared (`product`, `Event`). What stays in the
+pool but off the page ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)) isn't here: look at
+`claim` and `sharers` on the `item` channel, and at the stored `sourceBook`.
 
 The `video` channel shows what the video resolver made of each item: `{url,
 stage:"card", video}` when the card or attachments already give a playable

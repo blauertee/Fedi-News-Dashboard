@@ -61,6 +61,20 @@ outlier (decent absolute engagement that is unusual for its outlet) still surfac
 share the `SIGMA_MIN` variance floor so a low-variance outlet or pool can't produce a runaway
 z-score.
 
+**The outlet has to be known.** `p_rel` has its share of the blend only once the outlet's buffer
+holds `BASELINE_MIN` posts; below that the share grows with their number, and `p_abs` takes
+the rest. On a personal timeline most outlets turn up a few times a day: their "own" baseline
+was the pool's, and their stories were judged twice by the same yardstick.
+
+**No reaction yet is no verdict.** Minutes after publication every story stands at zero. By
+`p_rel` a zero from an outlet that is usually loud was a flop, the same zero from an unknown
+website perfectly normal — so the unknown website led. With `E = 0`, `p = p_abs`: the same for
+everybody.
+
+**The boost that brought it doesn't count.** A story that is only in the timeline because
+somebody boosted it has at least that one boost, or it wouldn't be there; a followed outlet's
+own post starts at none. That boost is subtracted (`pipeline/sharers.countedEngagement`).
+
 **Why the sigmoid.** We need popularity on the same bounded scale as the interest terms so the
 final score is comparable and can't be dominated by one runaway component. `z` is ~N(0,1) per
 outlet, so `σ(z)` lands the broad middle near 0.5, saturates the virals toward 1, and sinks the
@@ -344,6 +358,7 @@ testable rather than baked in:
 | `SHRINKAGE_K` | `ranking` | 8 | Pooled-baseline weight (pseudo-samples) |
 | `SIGMA_MIN` | `ranking` | 0.5 | Variance floor (log-space) |
 | `W_ABS` | `ranking` | 0.5 | Absolute-popularity weight (relativity ↔ virality) |
+| `BASELINE_MIN` | `ranking` | 8 | Posts from which an outlet's own baseline has its full say |
 | `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
 | `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent, applied to the affinity |
 | `SPECIFICITY_REF` | `ranking` | 0.02 | Corpus fraction that counts as fully specific |
@@ -407,8 +422,54 @@ recomputing it in the UI would hand the view layer the topic tree, breaking the
 one-directional layering.
 
 **Where the score counts.** The sections, videos and "More news" of an edition are ordered
-by it, decayed with age. The top block is not: it goes by importance
-([ARCHITECTURE.md](ARCHITECTURE.md#editions)), so everybody's overview has the big story.
+by it, decayed with age. The top block is not, nor is the one large story of a section: they go by
+importance, so everybody's overview has the big story.
+
+### Importance — which story leads
+
+```
+importance = (1 + 0.3·p_max + 0.5·ln(newsrooms) + 0.1·ln(1 + sharers) + 0.3 if a primary source)
+             · e^(−max(0, age − 6 h) / 16 h)
+```
+
+(`editionLogic.importance`; weights in `ui.edition.briefing` and `.lead`.) The story with the
+highest importance leads, among those that may (`mayLead`, `pickLead`): from a newsroom, with a picture
+and without a warning, no opinion, satire, live blog or recurring format, not older than twelve
+hours, and from an eligible section *or* reported by three newsrooms, whatever section they
+put it in. If a primary source has such a story, one of theirs leads.
+
+Until 0.9.1 the age counted from the first minute, and with the pool of a personal timeline
+that decided everything: something published ten minutes ago beat what every newsroom had been
+reporting since the morning. The lead of a new edition was regularly its newest story, often
+from a website nobody knew, whose zero reactions were "normal for this outlet" (§1). What
+each part is for:
+
+- **Six hours without loss.** A morning edition is about the night and the morning. Within
+  that time the other terms decide; after it a story fades, by half in eleven hours.
+- **Newsrooms, not articles.** Coverage is the best sign of importance there is, so it has
+  the largest weight. It counts different sites that are newsrooms
+  ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)): an archived copy, a blog that comments, a
+  second host of the same house add nothing.
+- **Popularity and sharers stay small.** They are what the user's server has heard of (§1), and
+  minutes after publication they are noise.
+- **A primary source's story leads if one may** — that is what the user chose them for.
+
+How it was found: the pools of two real days, a holiday and a working day, composed for
+every hour of the waking day with the counts as they were then, and each lead judged by
+hand. A term was kept only if it did no harm on *either* day; bonuses for well-known sources, patterns for
+headlines that are talk and a slower fading didn't pass and aren't there. Judged by the author of the rule, on the same pools ("wrong":
+no lead for a front page; "right": the story of the hour):
+
+| | wrong / acceptable / right | |
+|---|---|---|
+| | holiday, 19 hours | working day, 19 hours |
+| Until 0.9.1 | 5 / 11 / 3 | 4 / 5 / 5, 5 not judged |
+| Newsrooms only, six hours without loss | 1 / 9 / 9 | 2 / 6 / 11 |
+| …and coverage 0.5, three newsrooms from any section | 1 / 7 / 11 | 0 / 2 / 17 |
+
+Two days are few, and whoever makes a rule grades it kindly. Known weaknesses: with little going on, a
+light story or an interview may lead; the age is that of the *post*, so an old article shared
+again counts as new.
 
 ---
 

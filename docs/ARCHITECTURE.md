@@ -36,6 +36,8 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
     StoryLanguageStore.ts   The languages stories may be in (PROFILE); null: all
+    SharedPostsStore.ts     What to do with stories that were merely boosted (PROFILE)
+    loadStoryGate.ts        Brings together what says who is a newsroom; PageGate: what the page leaves out
     OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, regional, satire (SatireSources)
     AppearanceStore.ts      Text size, light / dark (PROFILE); applied before the first paint
     SavedStore.ts           Saved stories (PROFILE, in the settings file)
@@ -114,6 +116,7 @@ src/                        TypeScript only — compiled to native ES modules
     statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
     storyLanguage.ts        Which language a story is in: declared, else voted on (pure; see "The language of a story")
     languageDetector.ts     The language of a short text by its words and script (pure)
+    sharers.ts              What the posts sharing a story say: followed or boosted, counts, a warning (pure)
     outletIdentity.ts       Who published an item (accounts + domain), and matching it against an outlet list
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
                             (embed allowlist, rebuilt player URLs, progressive files, what to
@@ -134,6 +137,12 @@ src/                        TypeScript only — compiled to native ES modules
       SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
       StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
+  sources/                  Whose stories make the page — see "Whose stories" below
+    sourceKind.ts           What an address says: whose site, kinds of site that have no news, archived copies (pure)
+    pageClaim.ts            What a page, or its preview card, declares itself to be (pure)
+    standing.ts             From evidence to a standing: trusted, probable, unknown, none (pure)
+    SourceBook.ts           The evidence: who brought what, which accounts speak for a site (CACHE, fading)
+    gate.ts                 Which story of the pool the page leaves out, and why (pure)
   topics/                   Open topic vocabulary — see TOPICS.md
     tagText.ts              What a raw tag says: folding, publishers' wrapping, codes and rubrics (pure)
     EntityIndex.ts          The shipped dictionary (public/topics/topics.txt): spelling → concept, no request
@@ -167,7 +176,7 @@ src/                        TypeScript only — compiled to native ES modules
     topicSource.ts          Topics ↔ hashtags: the only contact with topics/
     specificity.ts          Narrow enough? By the user's own pool and the dictionary (pure)
     supply.ts               Does the hashtag bring anything? Which stranger's post may pass (pure)
-    PoolMemory.ts           Rubrics, familiar outlets, stories a day (CACHE); whose stories may come in
+    PoolMemory.ts           Rubrics, stories a day (CACHE)
     TagGate.ts              Marks and checks what only a hashtag brought into the timeline
     HashtagStore.ts         What is followed, refused, to be announced (PROFILE, account-bound); state.ts: its shape
   startpage/                The jobs of a browser start page — see "Start page services" below
@@ -199,6 +208,7 @@ src/                        TypeScript only — compiled to native ES modules
     weatherPicker.ts        The town for the weather: search, matches, off
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
+    SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
     HashtagSettings.ts      "Follow topics automatically": the switch, what is followed and why; hashtagText.ts: its words
     ExposureWatcher.ts      Which stories were really looked at (half of it, a second, in a tab on show)
     InterestsDialog.ts      Topics as a list, a step less or more
@@ -217,7 +227,7 @@ src/                        TypeScript only — compiled to native ES modules
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
-    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts  The large slices, with their defaults
+    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts, sourcesConfig.ts  The large slices, with their defaults
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
                             format / plural / Intl number, clock, day, list
@@ -228,6 +238,7 @@ src/                        TypeScript only — compiled to native ES modules
     merge.ts                Deep-merge helper (config + locale layering)
     age.ts                  isOlderThan(iso, ms) — how long the pool keeps a story
     attempt.ts              Do something on the side whose failure must not disturb the page
+    days.ts, hash.ts        The number of a day; a short hash
     breath.ts               Long work in slices, so that a slow computer can react in between
     debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
 
@@ -261,6 +272,8 @@ scripts/
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
   language.test.mjs         The language of stories on 520 hand-labelled ones, which sign counts, pages not opened, no
                             other language in any block or count (npm test)
+  sources.test.mjs          Whose stories: addresses, pages, accounts, standings, the gate and its setting through the
+                            pipeline, warned media, the lead rule, an unfinished first edition (npm test)
   topics.test.mjs           Topics on 1480 real stories: merges, look-alikes, noise, the tree, lookup, splits (npm test)
   topics-text.test.mjs      Topics read out of 1025 real headlines: precision, coverage, traps, counting, the pipeline (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
@@ -316,7 +329,8 @@ public/vendor/              Checked-in browser ESM for the no-bundler dev page
    selected in `app/Bootstrap.ts` — never a rewrite.
 2. **Keep the layers one-directional.** `ui` depends on `pipeline`/`domain`;
    `pipeline` depends on `topics`/`platform`/`domain`;
-   `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`; `hashtags` uses
+   `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`; `sources` stands
+   beside `pipeline` (each uses pure functions of the other); `hashtags` uses
    all of these (and the stores in `app` it reads) and is used only by `app` and, for its
    types and words, `ui`;
    `platform` and `domain` depend on nothing else. Nothing depends on `ui`.
@@ -361,7 +375,9 @@ same items (`NewsPool` just carries them).
   the first clear answer wins. One label is doubted: outlets file the business side of
   anything under "Wirtschaft", so keywords that all name another section win over it
   (`contestedSections`). An outlet has a default only if nearly all it writes belongs
-  there; netzpolitik.org, half technology and half politics, has none. "Politik" is settled by places and institutions in
+  there; netzpolitik.org, half technology and half politics, has none. Beyond the configured
+  ones that is learned: a story that says nothing gets the section of nearly all others of its
+  outlet (`SourceBook.usualSection`: 90 % of at least eight). "Politik" is settled by places and institutions in
   tags and headline, "Panorama" by whether the headline is about somewhere
   abroad. All words are in `pipeline.sectionClassifier`. No answer beats a wrong
   one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
@@ -369,7 +385,12 @@ same items (`NewsPool` just carries them).
 - **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
   are there to keep such stories out of the top block and from standing at the top of any
-  view (`mayLead` in `ui/frontPageModel`; a live format may be in the top block).
+  view (`mayLead` in `ui/editionLogic`; a live format may be in the top block).
+- **`claim`** — what the page declared itself to be: `news | article | page`, or absent if
+  nobody could read it and its card says nothing either (`sources/pageClaim`).
+- **`sensitive`** — a post that shares it hides its picture or carries a content warning, and
+  no followed account posted it without. The page shows such a story without its picture, never
+  large and never among the videos.
 - **Outlet identity** — `outletDomain` (host without `www.`) and
   `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
   the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,
@@ -388,6 +409,89 @@ same items (`NewsPool` just carries them).
 
 - **`lang`** — the language of headline and teaser (next section); absent when it
   couldn't be determined.
+
+### Whose stories
+
+A timeline isn't a news feed. On a personal one, half of what people pass on is no
+journalism: encyclopedia articles, shops, petitions, blogs, music videos. Every CMS writes
+`og:type=article` over all of that, so the declaration alone decides nothing. Which outlets
+are newsrooms isn't in the app either: **there is no list of them**, for or against. It is
+worked out for each user from their own timeline.
+
+**What never is a story** (`sources/sourceKind`, `pageClaim.noNewsPage`), whoever shares it and
+whatever the settings say: pages of encyclopedias, archives, shops, petition platforms, fan
+fiction, code hosts, documents and social networks — by kinds of host and address
+(`pipeline.sources.noNewsHosts`, `.noNewsAddresses`) and by what the page's head says
+(MediaWiki as generator, `og:type=product`, a `Product` or `Event` without an article). The
+hosts named there publish no news of their own, whoever runs them; an outlet is never added.
+An archived copy whose address names the original (`archive.is/2026…/https://…`) becomes the
+original's story; one that doesn't is dropped.
+
+**What a page claims** (`pageClaim.claimOf`): `news` is structured data of a *dated* news
+article published by an organisation, `article` anything dated, `page` the rest — an "About
+us" has no date, a diary names a person as its publisher. Many outlets refuse every reader but
+the user's server; for them the preview card counts (`cardClaim`), whose date, author and publisher the
+server took from the same declarations. A bare card is no claim.
+
+**Who is a newsroom** (`sources/standing`, from the evidence in `SourceBook`):
+
+| Standing | A site has it if |
+|---|---|
+| `trusted` | the user marked it (main source, regional outlet); or its pages declare news *and* its own account is followed, or the Discover catalogue lists it, or two followed accounts brought it on two days |
+| `probable` | the catalogue lists it; or, with two stories seen, one of these: its own account is followed, its pages declare news, three followed accounts brought it. A single story counts as `probable` if its own page claims `news` |
+| `unknown` | nothing speaks for it — or most of its pages declare no dated article at all |
+| `none` | a platform (`carrierHosts`), or one of the kinds above |
+
+*Its own account*: a followed account whose profile links the site, which goes by the site's
+name, and of whose links at least half lead there. The name keeps out the journalist whose
+profile names the paper. Checked on the several
+hundred accounts of a real personal timeline: 96 % of those marked really speak for their
+site, and 20 of the 24 followed newsrooms are marked (the others go by another name than
+their site, post short links, or link elsewhere as often). After two days of timeline 31
+sites stood at `probable` or better, 29 of them newsrooms.
+
+Evidence halves after 30 days (`book.halfLifeMs`); who brought a site is a short hash, enough
+to count. What only a hashtag brought is never evidence. The one accessor is
+`app/loadStoryGate`: the gate, the lead rule and the hashtag gate (`recognisedOutlets`) all ask it.
+
+**The gate** (`sources/gate`) decides what of the pool the page may show. In the setting
+*Shared posts* (`SharedPostsStore`), as shipped:
+
+| | A followed account's own post | Only boosted |
+|---|---|---|
+| Article | shown, unless its page is a `page` of a site that isn't trusted, or unread with nothing else to vouch for it | only from a newsroom |
+| Video | only from a newsroom: its site, or the account that posted it | the same |
+
+*None* leaves out everything that was only boosted; *all* leaves out nothing but what is no
+story at all. A followed account that posts a story itself takes the "only boosted" off, also
+when its post turns up later, further back. Posts that a hashtag the user follows on their own brought count as
+followed: Mastodon doesn't say which they are.
+
+Like the languages of stories, the gate works where editions are composed: `EditionDesk` loads
+it anew for every edition, the update control doesn't count what it hides, the clusterer
+doesn't see it, topic statistics leave it out. The stories stay in the pool, so a changed
+setting asks nobody anything; it outdates the edition (`EditionStore.outdate`), and the
+next one is made when the settings close. With every story hidden, the page says why.
+
+Measured on real timelines of that account, a holiday and a working day, as a first load finds them; "news" is
+journalism as judged by hand:
+
+| | Before | After |
+|---|---|---|
+| Holiday, all stories | 146, 71 % news | 108, 94 % |
+| — only boosted | 60, 52 % | 30, 93 % |
+| — videos | 22, none news | 1 |
+| Working day, all stories | 213, 66 % news | 150, 88 % |
+| — only boosted | 69, 49 % | 32, 91 % |
+| — videos | 39, 5 % | 3, two of them news |
+
+The price: 3 of 104 and 8 of 140 news stories. They come from outlets that refuse to be read and
+whose card has no author, or that declare a plain `Article`; most appear once the outlet
+has been brought a second time. What still gets through is a dated page of somebody the user
+follows: a ministry's leaflet, an institute's workshop, a private blog.
+
+**Known limits.** On the first day the evidence is thin. A followed company's blog stays, as its posts
+are what the user asked for. Two news sites of the same registered domain are one site.
 
 ### The language of a story
 
@@ -631,9 +735,9 @@ a new one or comes back after a real break. The parts are deliberately apart:
   edition, a context (`now`, exclusions, primary sources, accessors) and
   `ui.edition` in config. No DOM, storage or clock; every ranking ends in the
   story's address, so the same pool in any order gives the same edition.
-- **`app/EditionDesk.ts` provides** that context: *one* `storyMatcher` over the pool for
-  both `cluster` and `sameStory`, the main sources, what was read, dismissed or hidden,
-  and what happened next (`followUpMatcher`). Matching several hundred stories is the
+- **`app/EditionDesk.ts` provides** that context: *one* `storyMatcher` over what may be shown
+  of the pool (languages, "Whose stories") for both `cluster` and `sameStory`, the main
+  sources and every source's standing, what was read, dismissed or hidden, and what happened next (`followUpMatcher`). Matching several hundred stories is the
   longest work the page ever does, so it is done in slices (`util/breath`) and kept until
   the pool changes: counting "3 new stories" and showing them match once.
 - **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
@@ -667,7 +771,13 @@ costs the page its edition; an action that couldn't be kept is taken back, and s
 most `composeWaitMs`. If the pool isn't full by then the edition is `provisional`:
 older stories arriving later don't count as news, and it is replaced — not followed —
 by a complete one the next time nobody is looking, unless somebody has begun to read it
-(`isBegun`): then only after a break. For a **due** edition with an old
+(`isBegun`): then only after a break. Meanwhile the bar says "Earlier stories are still
+being added", never that all is up to date; when the pool is full and somebody is looking,
+it offers "Show the full edition". Behind the setup checklist, or in a hidden tab, the full
+one just takes its place. On a real account with some 1000 posts a day a first load takes 19
+timeline requests and 218 article pages (6.6 MB) in all;
+`refresh.poolBackfill.maxPagesPerRun` is 20 so that one run gets to the end (a server keeps
+800 posts). For a **due** edition with an old
 pool the page waits for `onFetched` (the new stories are there; like counts and older
 pages go on behind it), or after `composeWaitMs` takes what has arrived.
 
@@ -675,19 +785,23 @@ pages go on behind it), or after `composeWaitMs` takes what has arrived.
 enter. Each story is claimed once, in this order:
 
 1. `briefing`, the top block: the lead plus the next most important stories.
-   `importance` is the same for everyone — recency first, then coverage by several
-   outlets, sharers and popularity as minority terms, and a bonus for the user's
-   primary sources. The lead must have a picture, come from an eligible section, be
-   fresh and one story (no live blog or recurring format: `StoryFlags.live`,
-   `lead.formatPatterns`); if none qualifies, `Edition.lead` is null and there is no
-   lead.
+   `importance` is the same for everyone — how many newsrooms report it first, then sharers
+   and popularity as minority terms, a bonus for the user's primary sources, and age only
+   after `briefing.freshMs` ([SCORING.md](SCORING.md) §7). The lead must come from a newsroom,
+   have a picture and no warning on it, come from an eligible section or be reported by
+   `lead.anySectionMinOutlets` newsrooms, be no older than `lead.maxAgeMs` and one story (no
+   live blog or recurring format: `StoryFlags.live`, `lead.formatPatterns`). A primary source's
+   story that may lead does; if none qualifies, `Edition.lead` is null and there is no lead.
+   Stories of unknown sources are in this block only if there are too few others.
    Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
    greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
    unread stories of the previous top block may stay (`Story.carriedFrom`).
 2. `videos`: what plays in the app. A video may also be in the top block; it is
    then not repeated here.
 3. `section`s from `NewsItem.section`, always in the configured order, each with at
-   least `section.minStories` stories; ranked by the personal score, decayed.
+   least `section.minStories` stories. The large one at the top is the most important by the
+   same rule, not older than `lead.sectionMaxAgeMs`; the others go by the personal score,
+   decayed. A story is in the section most of its newsrooms put it in.
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.
 5. `more`: stories without a section, then what is left.
@@ -723,7 +837,7 @@ event is on the page once, with the other outlets as `memberUrls` ("Also in …"
 
 ```ts
 const main = await primarySources(storage).list();
-const stories = storyMatcher(pool, { leadRank: outletRank(main) });
+const stories = storyMatcher(shown, { leadRank: outletRank(main) }); // what the page may show of the pool
 compose(pool, previous, {
   now, primarySources: new Set(main), cluster: stories.cluster, sameStory: stories.sameStory,
 });
@@ -740,13 +854,16 @@ yes. All of it is tuned in `pipeline.storyClusterer`:
 1. **Words.** Title, teaser and tags, folded (ä → ae), without stopwords and common
    endings, cut to 8 letters so compounds meet. The language is guessed from the
    stopwords; items in different or unknown languages are never compared.
-2. **Weight.** TF-IDF against the pool, per language; the title counts double, tags
+2. **Weight.** TF-IDF against the stories compared — those the page may show, not the whole
+   pool: a hidden article would keep two others apart, one article per outlet —, per language; the title counts double, tags
    half, everyday news words ("police", "Trump") half.
 3. **Conditions.** Published within a day; no recurring format in the title (live
    blog, "in 100 Sekunden", weather, comment); not one article before and one after a
    turn of events (`turnPatterns`: a veto, and its override); not the same kind of
    event in two places (`elsewhere`, below); two *facts* in common in the titles — a
    run of neighbouring words is one fact, so two stories about "Alice Weidel" share one.
+   One fact is enough if the teasers agree strongly and share five rare words
+   (`oneFactSimilarity`, `oneFactRare`).
 4. **Score.** Cosine similarity, discounted if it rests on few or on not very rare
    facts, if a headline has words the other text never mentions, and with the hours
    between the two.
@@ -787,8 +904,7 @@ their limits are in [HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md); where it touches the
 - **Page.** `FrontPageController` tells `HashtagFeature` what is opened or sent away;
   `ExposureWatcher` tells it what was looked at. The announcement is a notice like the others
   (`tag`), so it waits for a moment when nothing moves.
-- **Storage.** `hashtagFollow` in PROFILE is account-bound; the reading diary, familiar
-  outlets, answers and counts are CACHE. A PROFILE write can be refused (profile epochs): the
+- **Storage.** `hashtagFollow` in PROFILE is account-bound; the reading diary, answers and counts are CACHE. A PROFILE write can be refused (profile epochs): the
   tag is written down *before* the server is asked, so then nothing is followed.
 - **Signing out** keeps the tags when the settings are kept, and unfollows them first when
   they are deleted. Another account on the same record switches it off.

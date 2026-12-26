@@ -42,6 +42,17 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] There, *See them* → the stories left out, with their language. Look for German ones among
       them: each is a mistake worth noting, with its address. Choose *All languages* once →
       they are back in the next edition.
+- [ ] With an account that follows **people as well as outlets** — a personal one, a few hundred
+      follows: go through every tab of an edition → news only. No encyclopedia, shop, petition
+      or music video; the videos are those of outlets; nothing with a content warning shows its
+      picture. The story at the top is one an evening news programme would have, too.
+      Whatever isn't news is worth noting, with its address and who shared it.
+- [ ] Settings → *News* → *Shared posts (boosts)* → *Everything*, close → blogs and videos turn up as
+      well, and what still doesn't are encyclopedias, shops and archives. *None of it* → nothing that nobody
+      you follow published. Back to *Only from news sources*.
+- [ ] Right after the first sign-in, on such an account: while the day is still loading the bar says
+      "Earlier stories are still being added", never "Up to date"; a minute or two later, "Show the full
+      edition".
 - [ ] Leave it for a day with normal use → no "signed out", no error; new editions in the
       morning and the evening.
 

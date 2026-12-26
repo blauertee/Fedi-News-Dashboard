@@ -319,11 +319,13 @@ counts as a stranger: a followed outlet's article then still passes, whereas the
 mistake would put an unchecked post on the page. Posts that also carry a tag the user
 follows *themselves* are left alone.
 
-**What may pass.** A link to an article or video of a **recognised outlet**: a website the
-followed accounts have brought on at least two days, or one that "Find news sources" has
-listed in the user's language, if it was ever opened — read from what it stored, nothing is
-asked for. The app has no list of its own, and what a hashtag brought never makes an outlet
-known.
+**What may pass.** A link to an article or video of a **recognised outlet**: a website that is
+a newsroom for this user, by the same measure as everywhere else in the app
+([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)) — because it is marked as a source, has an
+account they follow, declares news on its pages, is brought again and again by the accounts they follow, or was listed by
+"Find news sources" in whatever language, if that was ever opened (read from what it
+stored, nothing is asked for). The app has no list of its own, and what a hashtag brought never
+makes an outlet known.
 Not a reply, no content warning, not from an account the server limits, in the user's
 language, at most 12 hashtags, account older than 30 days. The article's page must
 confirm itself (for followed accounts a failed fetch is forgiven, here it isn't).
