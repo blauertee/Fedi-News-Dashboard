@@ -26,12 +26,14 @@ export interface CoData {
   by: Record<TopicId, Record<string, number>>;
   /** How topic t was written, and how often. */
   spelled: Record<TopicId, Record<string, number>>;
+  /** Which hashtags stood for topic t on the outlets' posts, and how often: what a server can be asked for. */
+  hashtags: Record<TopicId, Record<string, number>>;
   /** The day (since the epoch) the counts were last faded; 0 = never counted. */
   day: number;
 }
 
 export function emptyData(): CoData {
-  return { n: 0, df: {}, co: {}, outlets: {}, languages: {}, by: {}, spelled: {}, day: 0 };
+  return { n: 0, df: {}, co: {}, outlets: {}, languages: {}, by: {}, spelled: {}, hashtags: {}, day: 0 };
 }
 
 export const pairKey = (a: TopicId, b: TopicId): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
@@ -63,7 +65,7 @@ export function fade(data: CoData, today: number, knobs: TopicsConfig["statistic
   shrink(data.co);
   shrink(data.outlets);
   for (const outlet of Object.keys(data.languages)) if (!(outlet in data.outlets)) delete data.languages[outlet];
-  for (const nested of [data.by, data.spelled]) {
+  for (const nested of [data.by, data.spelled, data.hashtags]) {
     for (const [t, counts] of Object.entries(nested)) {
       shrink(counts);
       if (!(t in data.df) || Object.keys(counts).length === 0) delete nested[t];

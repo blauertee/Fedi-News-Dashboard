@@ -83,6 +83,11 @@ export class TopicLinker {
     return this.index.byQid(qid);
   }
 
+  /** Everything the dictionary knows. */
+  entities(): Iterable<TopicEntity> {
+    return this.index.entities();
+  }
+
   /** Whether the user took this spelling out of some topic: then it is meant to stand for itself. */
   isKeptApart(key: string): boolean {
     return Object.hasOwn(this.splits, key);

@@ -11,8 +11,8 @@ const log = createLogger("cooccurrence");
 
 const KEY = "cooccurrence";
 /** Bump when the CoData shape changes (see AGENTS.md). Rev 2: counts per outlet, spellings, the fading day.
- *  Rev 3: without the pairs. */
-const REVISION = 3;
+ *  Rev 3: without the pairs. Rev 4: hashtags. */
+const REVISION = 4;
 /** The pairs (`CoData.co`), more than half of it all: two records are read in two shorter steps. */
 const PAIRS_KEY = "cooccurrencePairs";
 const PAIRS_REVISION = 1;
@@ -26,6 +26,8 @@ export interface Observation {
   language?: string | null;
   /** How each topic was written there. */
   spelled?: Record<TopicId, string>;
+  /** The post's hashtags for each topic, as the server names them. */
+  hashtags?: Record<TopicId, string[]>;
 }
 
 /**
@@ -202,7 +204,7 @@ function add(counts: Record<string, number>, key: string, by: number): void {
 }
 
 /** One item's contribution: n+1, df+1 per topic, co+1 per unordered pair, and the outlet's own counts. */
-function addItem(data: CoData, uniq: TopicId[], { outlet, language, spelled }: Observation): void {
+function addItem(data: CoData, uniq: TopicId[], { outlet, language, spelled, hashtags }: Observation): void {
   data.n += 1;
   if (outlet) add(data.outlets, outlet, 1);
   if (outlet && language) data.languages[outlet] = language;
@@ -211,6 +213,7 @@ function addItem(data: CoData, uniq: TopicId[], { outlet, language, spelled }: O
     if (outlet) add((data.by[t] ??= {}), outlet, 1);
     const spelling = spelled?.[t];
     if (spelling) add((data.spelled[t] ??= {}), spelling, 1);
+    for (const tag of hashtags?.[t] ?? []) add((data.hashtags[t] ??= {}), tag, 1);
   }
   for (let i = 0; i < uniq.length; i++) {
     for (let j = i + 1; j < uniq.length; j++) add(data.co, pairKey(uniq[i]!, uniq[j]!), 1);
@@ -224,7 +227,7 @@ function merge(data: CoData, delta: CoData): void {
   for (const part of ["df", "co", "outlets"] as const) {
     for (const [k, c] of Object.entries(delta[part])) add(data[part], k, c);
   }
-  for (const part of ["by", "spelled"] as const) {
+  for (const part of ["by", "spelled", "hashtags"] as const) {
     for (const [t, counts] of Object.entries(delta[part])) {
       const into = (data[part][t] ??= {});
       for (const [k, c] of Object.entries(counts)) add(into, k, c);
@@ -241,7 +244,7 @@ function regrouped(data: CoData, idFor: (id: TopicId) => TopicId): CoData {
     if (a === b) out.df[a] = Math.max(0, out.df[a]! - c);
     else add(out.co, pairKey(a, b), c);
   }
-  for (const part of ["by", "spelled"] as const) {
+  for (const part of ["by", "spelled", "hashtags"] as const) {
     for (const [id, counts] of Object.entries(data[part])) {
       const into = (out[part][idFor(id)] ??= {});
       for (const [k, c] of Object.entries(counts)) add(into, k, c);
@@ -263,6 +266,7 @@ function prune(data: CoData): void {
     data.df = only(data.df, (t) => keep.has(t));
     data.by = only(data.by, (t) => keep.has(t));
     data.spelled = only(data.spelled, (t) => keep.has(t));
+    data.hashtags = only(data.hashtags, (t) => keep.has(t));
     data.co = only(data.co, (k) => pairOf(k).every((t) => keep.has(t)));
     log.info("pruned rare tags", { before: tagCount, after: keep.size });
   }
@@ -272,10 +276,12 @@ function prune(data: CoData): void {
     data.co = only(data.co, (k) => keep.has(k));
     log.info("pruned rare pairs", { before: pairCount, after: keep.size });
   }
-  for (const [t, counts] of Object.entries(data.spelled)) {
-    if (Object.keys(counts).length <= maxSpellings) continue;
-    const keep = survivors(counts, maxSpellings);
-    data.spelled[t] = only(counts, (s) => keep.has(s));
+  for (const written of [data.spelled, data.hashtags]) {
+    for (const [t, counts] of Object.entries(written)) {
+      if (Object.keys(counts).length <= maxSpellings) continue;
+      const keep = survivors(counts, maxSpellings);
+      written[t] = only(counts, (s) => keep.has(s));
+    }
   }
 }
 

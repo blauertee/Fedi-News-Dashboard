@@ -44,14 +44,23 @@ export class TopicTagger {
     return this.shown(this.normalizer.links(rawTags, context));
   }
 
-  /** The topics of a story, counted (buffered) for the vocabulary and the scorer. */
-  async tag(rawTags: string[], context: TagContext = {}): Promise<TopicId[]> {
+  /**
+   * The topics of a story, counted (buffered) for the vocabulary and the scorer.
+   * `hashtags`: those of `rawTags` that stood in the post.
+   */
+  async tag(rawTags: string[], context: TagContext = {}, hashtags: readonly string[] = []): Promise<TopicId[]> {
     const links = this.normalizer.links(rawTags, context);
+    const tagged: Record<TopicId, string[]> = {};
+    for (const name of new Set(hashtags.map((h) => h.toLowerCase()))) {
+      const [link] = this.normalizer.links([name], context);
+      if (link) (tagged[link.id] ??= []).push(name);
+    }
     await this.cooccurrence.observe(
       links.map((l) => l.id),
       {
         ...(context.outlet ? { outlet: context.outlet, language: context.language ?? null } : {}),
         spelled: Object.fromEntries(links.map((l) => [l.id, l.spelling])),
+        hashtags: tagged,
       },
     );
     return this.shown(links);
