@@ -96,7 +96,7 @@ await evaluate(send, `(async () => {
   if (${has("weather")}) {
     await s.set("PROFILE", "weatherPlace", { name: "Köln", region: "Nordrhein-Westfalen, Deutschland", lat: 50.9, lon: 7 }, 1);
     const day = new Date(${NOW}).setHours(0, 0, 0, 0);
-    await s.set("CACHE", "weather", { subject: "50.9,7", value: { hours: Array.from({ length: 72 }, (_, i) => ({ at: day + i * ${HOUR}, temperature: 9, condition: "cloudy", isDay: true })), days: [0, 1, 2].map((d) => ({ start: day + d * ${24 * HOUR}, min: 3, max: 9 - 3 * d, condition: "cloudy", precipitation: 0.2 })) }, fetchedAt: ${NOW}, triedAt: ${NOW} }, 1);
+    await s.set("CACHE", "weather", { subject: "50.9,7", value: { timeZone: null, hours: Array.from({ length: 72 }, (_, i) => ({ at: day + i * ${HOUR}, temperature: 9, condition: "cloudy", isDay: true, feelsLike: 9, precipitation: 0.2, gusts: 20 })), days: Array.from({ length: 8 }, (_, d) => ({ start: day + d * ${24 * HOUR}, min: 3, max: 9 - (d % 3) * 3, condition: "cloudy", precipitation: 0.2 })) }, fetchedAt: ${NOW}, triedAt: ${NOW} }, 2);
   }
 })()`);
 await reload(send);

@@ -22,6 +22,7 @@ import type { SteerAction, StoryCard } from "../ui/StoryCard.js";
 import { SavedDialog } from "../ui/SavedDialog.js";
 import { Toast } from "../ui/Toast.js";
 import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
+import { WeatherDialog } from "../ui/WeatherDialog.js";
 import { WhyDialog } from "../ui/WhyDialog.js";
 import { plainStatus, whomToAsk } from "../ui/plainStatus.js";
 import { actionLabel } from "../ui/statusText.js";
@@ -30,6 +31,7 @@ import { getConfig } from "../config/Config.js";
 import { format, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
+import { httpUrl } from "../util/url.js";
 
 const log = createLogger("front-page");
 
@@ -65,6 +67,8 @@ export interface FrontPageDeps {
   onOpenSources(): void;
   onOpenInterests(): void;
   onOpenSettings(): void;
+  /** To the weather's town, in the settings. */
+  onChangeTown(): void;
 }
 
 /**
@@ -87,6 +91,7 @@ export class FrontPageController {
   private readonly desk: EditionDesk;
   private readonly toast = new Toast();
   private readonly why: WhyDialog;
+  private readonly weatherDialog: WeatherDialog;
   private readonly savedDialog: SavedDialog;
   /** The current edition as this tab knows it — also while a past one is on screen. */
   private current: CurrentEdition | null = null;
@@ -188,11 +193,13 @@ export class FrontPageController {
       onOpenInterests: () => deps.onOpenInterests(),
       onOpenSaved: () => void this.savedDialog.open(),
       onOpenSettings: () => deps.onOpenSettings(),
+      onOpenWeather: () => void attempt("show the weather", this.openWeather()),
     });
     deps.hashtags.attach(this.page, (text) => this.toast.show(text));
     // After the page has built its frame, which empties `root`.
     root.append(this.player.element);
     this.why = new WhyDialog(root, (url) => platform.opener.open(url));
+    this.weatherDialog = new WeatherDialog(root, { onOpenExternal: (url) => platform.opener.open(url), onChangeTown: () => deps.onChangeTown() });
     this.savedDialog = new SavedDialog(root, {
       loadSaved: () => this.saved.list(),
       loadRead: () => this.history.list(),
@@ -825,6 +832,14 @@ export class FrontPageController {
     } catch (err) {
       log.warn("couldn't show the weather", err); // the news matter more
     }
+  }
+
+  /** The weather was clicked: show what is stored of it. Nobody is asked. */
+  private async openWeather(): Promise<void> {
+    const { weather, prefs } = this.deps.services;
+    const [forecast, simple] = await Promise.all([weather.forecast(), prefs.simpleMode()]);
+    if (!forecast) return this.renderWeather(); // switched off in another tab, or too old by now: the glance goes too
+    this.weatherDialog.open(forecast, httpUrl(weather.attributionUrl), simple);
   }
 }
 

@@ -7,7 +7,9 @@
  *
  * Checks, in order:
  *   warm      with a town chosen and its forecast cached, a new tab shows the
- *             weather with its source and makes no network request at all
+ *             weather with its source and makes no network request at all; nor does
+ *             the view behind it, opened with a click and closed in every way
+ *             (its content and looks: verify-weather.mjs)
  *   reader    an article opens in the reader view (pages from a local server) in a
  *             tab next to the page; closing it comes back here even with other
  *             tabs open; a page without text and a missing one end up on the
@@ -143,10 +145,11 @@ const selected = () => chrome("return gBrowser.selectedBrowser.currentURI.spec")
 const midnight = new Date().setHours(0, 0, 0, 0);
 const place = { name: "Münster", region: "Nordrhein-Westfalen, Deutschland", lat: 52, lon: 7.6 };
 const report = {
-  hours: Array.from({ length: 48 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: 7, condition: "rain", isDay: true })),
-  days: [0, 1].map((d) => ({ start: midnight + d * 86400_000, min: 3, max: 9, condition: "rain", precipitation: 0.4 })),
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: 7, condition: "rain", isDay: true, feelsLike: 3, precipitation: 0.7, gusts: 30 })),
+  days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86400_000, min: 3, max: 9, condition: "rain", precipitation: 0.7 })),
 };
-const cached = (subject, value) => ({ rev: 1, value: { subject, value, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } });
+const cached = (subject, value) => ({ rev: 2, value: { subject, value, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } });
 const file = (src) => ({ kind: "file", src, poster: null, width: 0, height: 0, durationSec: 151, provider: "tagesschau", rule: "file" });
 const item = (url, title, score, over = {}) => ({
   canonicalUrl: url, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date().toISOString(), kind: "article", title,
@@ -231,6 +234,25 @@ try {
   check("…and names its source", (await page("return document.querySelector('.foot a')?.textContent ?? ''")) === L.startPage.weather.attribution);
   check("NO network request with all of it configured and cached", web(t0).length === 0, web(t0).join(", "));
   await shot("warm");
+  const view = (open) => waitFor(async () => (await page("return document.querySelector('#weather-dialog').open")) === open, 4000);
+  const onGlance = () => waitFor(() => page("return document.activeElement.id === 'weather-btn'"), 3000);
+  await click("#weather-btn");
+  check("a click on it opens the view", await view(true));
+  const lines = await page("const d = document.querySelector('#weather-dialog'); return [d.querySelectorAll('.parts li').length, d.querySelectorAll('.days li').length, d.querySelector('.weather__foot a').textContent].join()");
+  check("…four parts of the day, seven days, the source", lines === `4,7,${L.startPage.weather.attribution}`, lines);
+  await sleep(400); // it fades in
+  await shot("weather");
+  await m.send("WebDriver:PerformActions", { actions: [{ type: "key", id: "keys", actions: [{ type: "keyDown", value: "" }, { type: "keyUp", value: "" }] }] });
+  check("Esc closes it, and the focus is back", (await view(false)) && (await onGlance()));
+  await click("#weather-btn");
+  await view(true);
+  await page("history.back()");
+  check("Back closes it, and stays on the page", (await view(false)) && (await onGlance()) && (await page("return document.querySelectorAll('.story').length")) > 0);
+  await click("#weather-btn");
+  await view(true);
+  await click("#weather-dialog .dlg__close");
+  check("…and so does the button", (await view(false)) && (await onGlance()));
+  check("NO network request in all this", web(t0).length === 0, web(t0).join(", "));
 
   // ---- reader ------------------------------------------------------------------------------
   console.log("\nreader");

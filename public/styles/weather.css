@@ -1,0 +1,59 @@
+/* The weather view (ui/WeatherDialog.ts): now and the next parts of the day in a panel,
+   the coming days beside it; below 52rem, under it. */
+.weather { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3) var(--s6); }
+.weather__today { display: grid; align-content: space-between; gap: min(var(--s5), 3vh); padding: min(var(--s5), 3vh) var(--s5); border-radius: var(--r-panel); background: var(--fill); }
+.weather__now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.weather__now .sky { width: 4.5rem; height: 4.5rem; margin: -.375rem 0 -.375rem -.375rem; stroke-width: 1.1; }
+.weather__degrees { font-size: 3.5rem; line-height: 1; letter-spacing: -.02em; }
+.weather__words > * { display: block; }
+.weather__words b { font-size: var(--t-h); font-weight: 600; line-height: 1.25; }
+.weather__words span { color: var(--muted); }
+.weather__outlook { text-wrap: pretty; }
+
+/* The symbols: lines like the page's others, with a tint that gives a cloud its body. */
+.sky { flex: none; width: 2.25rem; height: 2.25rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.sky__body { fill: var(--fill-2); }
+.chance { display: inline-flex; align-items: center; gap: .1875rem; color: var(--muted); font-size: var(--t-s); line-height: 1.45; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chance .i { width: 1rem; height: 1rem; margin-left: -.125rem; }
+
+/* As wide as their names, up to where "Morgen Vormittag" takes two lines; the room left goes between them. */
+.parts { display: grid; grid-template-columns: repeat(4, fit-content(6.5rem)); justify-content: space-between; gap: var(--s3); }
+.parts li { display: grid; grid-template-rows: 1fr repeat(2, auto) minmax(1.45rem, auto); justify-items: start; gap: .25rem; }
+.parts__name { align-self: end; font-size: var(--t-s); line-height: 1.3; }
+.parts b { font-size: var(--t-l); font-weight: 600; line-height: 1.3; }
+
+.days { align-self: start; }
+.days li { display: grid; grid-template-columns: minmax(0, 1fr) 2.25rem 4rem 2.75rem 2.75rem; align-items: center; gap: var(--s3); min-height: 2.875rem; }
+.days__high, .days__low { text-align: right; font-variant-numeric: tabular-nums; }
+.days__high { grid-column: 4; font-weight: 600; }
+.days__low { grid-column: 5; color: var(--muted); }
+
+.weather__foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); margin-bottom: calc(-1 * var(--s5)); color: var(--muted); font-size: var(--t-s); }
+.weather__note { flex: 1 0 100%; text-wrap: pretty; }
+.weather__foot a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: .18em; }
+.weather__foot .btn { margin: 0 -.75rem 0 auto; font-size: var(--t-s); }
+
+@container dlg (max-width: 51.99rem) {
+  .weather { grid-template-columns: minmax(0, 1fr); }
+  .weather__today { gap: var(--s4); }
+}
+@container dlg (max-width: 30rem) {
+  .weather__today { padding: var(--s4); margin-inline: calc(-1 * var(--s2)); }
+  .weather__degrees { font-size: 3rem; }
+  .parts { grid-template-columns: repeat(4, fit-content(5.75rem)); gap: var(--s2); }
+  .parts__name { font-size: var(--t-xs); }
+  .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 3.5rem 2.375rem 2.375rem; gap: var(--s2); }
+}
+/* Large text on a phone: the parts of the day two by two, the chance of rain under the day's name. */
+@container dlg (max-width: 23rem) {
+  .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--s3); }
+  .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 2.5rem 2.5rem; row-gap: 0; min-height: 3.25rem; }
+  .days .chance { grid-area: 2 / 1; }
+  .days .sky, .days__high, .days__low, .days li:not(:has(.chance)) .days__name { grid-row: 1 / span 2; }
+  .days__high { grid-column: 3; }
+  .days__low { grid-column: 4; }
+}
+@media (max-height: 600px) {
+  .weather__today { gap: var(--s3); padding-block: var(--s4); }
+  .days li { min-height: 2.625rem; }
+}

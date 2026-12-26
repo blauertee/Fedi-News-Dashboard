@@ -213,6 +213,78 @@
     "today": "Heute",
     "yesterday": "Gestern"
   },
+  "weather": {
+    "title": "Wetter für {place}",
+    "open": "{summary}. Wetter für {place} anzeigen",
+    "feelsLike": "Gefühlt {temperature}",
+    "localTime": "Dort ist es gerade {time} Uhr.",
+    "partsLabel": "Die nächsten Stunden",
+    "daysLabel": "Die nächsten Tage",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "part": {
+      "morning": "Vormittag",
+      "afternoon": "Nachmittag",
+      "evening": "Abend",
+      "night": "Nacht"
+    },
+    "partTomorrow": {
+      "morning": "Morgen Vormittag",
+      "afternoon": "Morgen Nachmittag",
+      "evening": "Morgen Abend",
+      "night": "Morgen Nacht"
+    },
+    "rainChance": "Regen oder Schnee: {chance}",
+    "high": "Höchstwert {temperature}",
+    "low": "Tiefstwert {temperature}",
+    "condition": {
+      "clear": "Sonnig",
+      "clearNight": "Klar",
+      "partlyCloudy": "Leicht bewölkt",
+      "cloudy": "Bewölkt",
+      "fog": "Nebel",
+      "drizzle": "Nieselregen",
+      "rain": "Regen",
+      "showers": "Schauer",
+      "snow": "Schnee",
+      "freezingRain": "Gefrierender Regen",
+      "thunderstorm": "Gewitter"
+    },
+    "when": {
+      "morning": "Heute Vormittag",
+      "afternoon": "Heute Nachmittag",
+      "evening": "Heute Abend",
+      "night": "In der Nacht"
+    },
+    "whenTomorrow": {
+      "morning": "Morgen Vormittag",
+      "afternoon": "Morgen Nachmittag",
+      "evening": "Morgen Abend",
+      "night": "Morgen Nacht"
+    },
+    "outlook": {
+      "freezingRain": "{when} ist gefrierender Regen möglich. Dann kann es glatt sein.",
+      "thunderstorm": "{when} sind Gewitter möglich.",
+      "gusts": "{when} wird es stürmisch, mit Böen bis {speed}.",
+      "rain": "{when} ist Regen wahrscheinlich.",
+      "snow": "{when} ist Schnee wahrscheinlich.",
+      "rainEnds": "{when} hört der Regen voraussichtlich auf.",
+      "snowEnds": "{when} hört es voraussichtlich auf zu schneien.",
+      "frost": "{when} ist Frost zu erwarten.",
+      "staysRainy": "Es regnet vorerst weiter.",
+      "staysSnowy": "Es schneit vorerst weiter.",
+      "staysDry": "Es bleibt vorerst trocken.",
+      "colder": "Bis {weekday} wird es deutlich kälter.",
+      "warmer": "Bis {weekday} wird es deutlich wärmer.",
+      "colderTomorrow": "Morgen wird es deutlich kälter.",
+      "warmerTomorrow": "Morgen wird es deutlich wärmer."
+    },
+    "asOf": "Stand {time} Uhr",
+    "asOfDay": "Stand {weekday}, {time} Uhr",
+    "old": "Diese Vorhersage ist schon etwas älter. Eine neue kommt, sobald der Wetterdienst antwortet.",
+    "partial": "Mehr Einzelheiten kommen mit der nächsten Aktualisierung.",
+    "changeTown": "Ort ändern"
+  },
   "notice": {
     "forHelper": "Für Helfer"
   },

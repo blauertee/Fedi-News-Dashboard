@@ -284,6 +284,104 @@ export interface Strings {
     today: string;
     yesterday: string;
   };
+  /** ui/WeatherDialog.ts, ui/weatherText.ts — what a click on the weather in the top line shows. */
+  weather: {
+    /** `{place}` */
+    title: string;
+    /** The accessible name of the weather in the top line. `{summary}` (what it says) `{place}` */
+    open: string;
+    /** `{temperature}` */
+    feelsLike: string;
+    /** Where the place's clocks differ. `{time}` */
+    localTime: string;
+    /** The two lists, for screen readers. */
+    partsLabel: string;
+    daysLabel: string;
+    today: string;
+    tomorrow: string;
+    /** In the list of the coming parts of the day. */
+    part: {
+      morning: string;
+      afternoon: string;
+      evening: string;
+      night: string;
+    };
+    partTomorrow: {
+      morning: string;
+      afternoon: string;
+      evening: string;
+      night: string;
+    };
+    /** Read out in place of the drop. `{chance}` */
+    rainChance: string;
+    /** `{temperature}` — read out, on screen the two stand side by side. */
+    high: string;
+    /** `{temperature}` */
+    low: string;
+    condition: {
+      clear: string;
+      clearNight: string;
+      partlyCloudy: string;
+      cloudy: string;
+      fog: string;
+      drizzle: string;
+      rain: string;
+      showers: string;
+      snow: string;
+      freezingRain: string;
+      thunderstorm: string;
+    };
+    /** The phrases fill `{when}` in `outlook`: German begins a sentence with them, English ends one. */
+    when: {
+      morning: string;
+      afternoon: string;
+      evening: string;
+      night: string;
+    };
+    whenTomorrow: {
+      morning: string;
+      afternoon: string;
+      evening: string;
+      night: string;
+    };
+    /** The one sentence (startpage/weather/outlook.ts). */
+    outlook: {
+      /** `{when}` */
+      freezingRain: string;
+      /** `{when}` */
+      thunderstorm: string;
+      /** `{when}` `{speed}` — "70 km/h" */
+      gusts: string;
+      /** `{when}` */
+      rain: string;
+      /** `{when}` */
+      snow: string;
+      /** `{when}` */
+      rainEnds: string;
+      /** `{when}` */
+      snowEnds: string;
+      /** `{when}` */
+      frost: string;
+      staysRainy: string;
+      staysSnowy: string;
+      staysDry: string;
+      /** `{weekday}` */
+      colder: string;
+      /** `{weekday}` */
+      warmer: string;
+      colderTomorrow: string;
+      warmerTomorrow: string;
+    };
+    /** `{time}` */
+    asOf: string;
+    /** `{weekday}` `{time}` */
+    asOfDay: string;
+    /** Under a forecast that hasn't been renewed for hours. */
+    old: string;
+    /** …and under one with gaps. */
+    partial: string;
+    changeTown: string;
+  };
   /** ui/Notice.ts */
   notice: {
     forHelper: string;
@@ -924,9 +1022,9 @@ export function formatDuration(seconds: number): string {
   return h > 0 ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
 }
 
-/** The time of day as people write it: "8:05", "8:05 AM" — the hour without a leading zero. */
-export function formatTime(at: number): string {
-  return new Intl.DateTimeFormat(currentLocale, { hour: "numeric", minute: "2-digit" })
+/** The time of day as people write it: "8:05", "8:05 AM" — the hour without a leading zero. `timeZone`: another place's. */
+export function formatTime(at: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat(currentLocale, { hour: "numeric", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
     .formatToParts(at)
     .map((p) => (p.type === "hour" ? p.value.replace(/^0(?=\d)/, "") : p.value))
     .join("");
@@ -946,6 +1044,11 @@ export function formatList(names: readonly string[]): string {
 export function formatDegrees(celsius: number): string {
   // Celsius is the only scale here; "9 °C" twice in one line says it twice.
   return `${new Intl.NumberFormat(currentLocale, { maximumFractionDigits: 0 }).format(celsius)}°`;
+}
+
+/** The speed of the wind ("65 km/h"). */
+export function formatSpeed(kmh: number): string {
+  return new Intl.NumberFormat(currentLocale, { style: "unit", unit: "kilometer-per-hour", maximumFractionDigits: 0 }).format(kmh);
 }
 
 /** A clock time (hours and minutes) in the active locale. */

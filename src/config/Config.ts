@@ -486,7 +486,46 @@ export interface StartPageConfig {
     cacheTtlMs: number;
     /** After a failed attempt, wait this long before asking again. */
     negativeCacheTtlMs: number;
+    /** Asked for: one more than `view.days`, so that yesterday's report still fills the view. */
     forecastDays: number;
+    /** Hours are kept for this many days: enough for now and the coming parts of the day. */
+    hourlyDays: number;
+    /** Several hours count as wet from this share of wet ones on (0..1)… */
+    wetShare: number;
+    /** …and where rain or snow is likely: from this chance on (0..1). The sentence says so then, too. */
+    likelyFrom: number;
+    /** "Feels like" is mentioned from this difference on (degrees). */
+    feelsLikeFrom: number;
+    /** startpage/weather/forecastView.ts — what a click on the glance shows. */
+    view: {
+      /** Days listed, today included. */
+      days: number;
+      /** Hours at which morning, afternoon, evening and night begin, ascending. */
+      partStarts: number[];
+      /** A part of the day with fewer hours left than this is over. */
+      minPartHours: number;
+      /** A chance of rain is shown in steps of this (0..1)… */
+      chanceStep: number;
+      /** …and from this one on. */
+      chanceFrom: number;
+      /** A forecast older than this says so. */
+      oldAfterMs: number;
+    };
+    /** startpage/weather/outlook.ts — when the one sentence says what. */
+    outlook: {
+      /** Gusts worth a sentence, km/h (65: a storm gust to the German weather service). */
+      gustsFrom: number;
+      /** …rounded to this. */
+      gustsStep: number;
+      /** Rain or snow is over below this chance (0..1). */
+      endsBelow: number;
+      /** °C; at most this is frost. */
+      frostUpTo: number;
+      /** "Colder" and "warmer": this many degrees between two days' highs… */
+      turnDegrees: number;
+      /** …within this many days. */
+      turnDays: number;
+    };
     /** Matches offered for a town name. */
     maxPlaces: number;
     minQueryChars: number;
@@ -1854,7 +1893,27 @@ export const DEFAULT_CONFIG: AppConfig = {
       gridDegrees: 0.1,
       cacheTtlMs: 2 * 60 * 60 * 1000,
       negativeCacheTtlMs: 30 * 60 * 1000,
-      forecastDays: 3,
+      forecastDays: 8,
+      hourlyDays: 3,
+      wetShare: 0.25,
+      likelyFrom: 0.6,
+      feelsLikeFrom: 3,
+      view: {
+        days: 7,
+        partStarts: [6, 12, 18, 23],
+        minPartHours: 2,
+        chanceStep: 0.1,
+        chanceFrom: 0.2,
+        oldAfterMs: 6 * 60 * 60 * 1000,
+      },
+      outlook: {
+        gustsFrom: 65,
+        gustsStep: 5,
+        endsBelow: 0.3,
+        frostUpTo: 0,
+        turnDegrees: 5,
+        turnDays: 4,
+      },
       maxPlaces: 5,
       minQueryChars: 2,
       maxNameChars: 80,

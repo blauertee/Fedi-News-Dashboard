@@ -15,6 +15,7 @@ const PATHS = {
   minus: ["M6 12h12"],
   full: ["M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"],
   next: ["M6 6l8.500 6L6 18z", "M18 6v12"],
+  drop: ["M12 4.500c3 3.700 5 6.300 5 9a5 5 0 0 1-10 0c0-2.700 2-5.300 5-9z"],
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -23,13 +24,20 @@ const SOLID: ReadonlySet<IconName> = new Set(["dots", "play", "next"]);
 const SVG = "http://www.w3.org/2000/svg";
 
 export function icon(name: IconName, small = false): SVGSVGElement {
+  return drawing(PATHS[name], `i${small ? " i--s" : ""}${SOLID.has(name) ? " i--solid" : ""}`);
+}
+
+/** Paths on a field of 24 by 24; `classOf` a single one. */
+export function drawing(paths: readonly string[], className: string, classOf: (d: string) => string | null = () => null): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("class", `i${small ? " i--s" : ""}${SOLID.has(name) ? " i--solid" : ""}`);
+  svg.setAttribute("class", className);
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
-  for (const d of PATHS[name]) {
+  for (const d of paths) {
     const path = document.createElementNS(SVG, "path");
     path.setAttribute("d", d);
+    const own = classOf(d);
+    if (own) path.setAttribute("class", own);
     svg.append(path);
   }
   return svg;

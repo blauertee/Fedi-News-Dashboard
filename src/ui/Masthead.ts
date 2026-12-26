@@ -3,7 +3,7 @@ import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
 import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId } from "./frontPageModel.js";
 import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
-import { arrowTarget, button, el, link } from "./dom.js";
+import { arrowTarget, button, el } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
 
 /** Whether there is anything new — the one thing on the page that may change by itself. */
@@ -20,7 +20,7 @@ export type UpdateState =
   | { kind: "silent" };
 
 export interface MastheadActions {
-  onOpenExternal(url: string): void;
+  onOpenWeather(): void;
   onView(id: ViewId): void;
   onCheck(): void;
   onShowNew(): void;
@@ -52,6 +52,8 @@ export class Masthead {
   private readonly date = el("span", "when__date");
   private readonly line = el("span", "");
   private readonly weather = el("p", "beside__weather");
+  /** Stays the same element when the weather changes: the focus comes back to it. */
+  private readonly toWeather: HTMLButtonElement;
   private readonly state = el("p", "beside__state");
   private readonly editions = el("div", "pop editions");
   private readonly tabs = el("div", "tabs");
@@ -78,6 +80,10 @@ export class Masthead {
 
     const beside = el("div", "beside");
     this.weather.hidden = true;
+    this.toWeather = button("", "", () => this.actions.onOpenWeather());
+    this.toWeather.id = "weather-btn";
+    this.toWeather.setAttribute("aria-haspopup", "dialog");
+    this.weather.append(this.toWeather);
     this.state.setAttribute("role", "status");
     beside.append(this.weather, this.state);
 
@@ -182,19 +188,19 @@ export class Masthead {
     this.line.textContent = name;
   }
 
-  /** The weather leads to where it comes from (`sourceUrl`): the credit stands with the data. */
-  setWeather(glance: WeatherGlance | null, sourceUrl: string | null): void {
-    const s = getStrings().top;
-    this.weather.replaceChildren();
+  /** Now and tomorrow, in a button that shows the rest. The credit stands at the foot of the page, and in there. */
+  setWeather(glance: WeatherGlance | null): void {
+    const { top: s, weather, startPage } = getStrings();
     this.weather.hidden = glance === null;
     if (!glance) return;
-    const temperature = formatDegrees(glance.now?.temperature ?? glance.today.max);
-    const text = sourceUrl ? link("", sourceUrl, () => this.actions.onOpenExternal(sourceUrl)) : el("span", "");
-    text.title = getStrings().startPage.weather.attribution;
-    text.append(format(s.weatherNow, { place: glance.placeName, temperature }));
-    this.weather.append(text);
-    if (glance.tomorrow) {
-      const next = format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) });
+    const text = this.toWeather;
+    const place = glance.placeName;
+    const now = format(s.weatherNow, { place, temperature: formatDegrees(glance.now?.temperature ?? glance.today.max) });
+    const next = glance.tomorrow ? format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) }) : null;
+    text.title = startPage.weather.attribution;
+    text.setAttribute("aria-label", format(weather.open, { place, summary: next ? `${now} · ${next}` : now }));
+    text.replaceChildren(now);
+    if (next) {
       text.append(el("span", "beside__tomorrow", `\u00a0· ${next}`));
     }
   }

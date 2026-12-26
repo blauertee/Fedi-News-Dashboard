@@ -175,7 +175,9 @@ src/                        TypeScript only — compiled to native ES modules
                             and whether the checklist is to be shown
     DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
     weather/                weather.ts (model, glance, grid; pure), WeatherProvider (interface),
-                            OpenMeteoProvider, WeatherService
+                            OpenMeteoProvider, WeatherService; for the view behind the glance, pure:
+                            forecastView.ts (parts of the day, days), outlook.ts (what the one
+                            sentence says), localTime.ts (the place's own date and hour)
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            Sign-in screen: instance input -> OAuth handoff
     SetupView.ts            The setup checklist, in place of the news
@@ -192,6 +194,7 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
     weatherPicker.ts        The town for the weather: search, matches, off
+    WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     HashtagSettings.ts      "Follow topics automatically": the switch, what is followed and why; hashtagText.ts: its words
     ExposureWatcher.ts      Which stories were really looked at (half of it, a second, in a tab on show)
     InterestsDialog.ts      Topics as a list, a step less or more
@@ -245,6 +248,8 @@ scripts/
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
   startpage.test.mjs        Weather, setup, export, plain messages (npm test)
+  weather.test.mjs          The weather view: real answers, clock changes, another time zone, every rule of the
+                            sentence in both languages, every weather code, the cache (npm test)
   queue-opener.test.mjs     The watch queue's rules; openers, reader fallback, readability (npm test)
   fixtures/startpage/       Real Open-Meteo answers
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
@@ -271,6 +276,7 @@ scripts/
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
+                            verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
@@ -715,13 +721,35 @@ weather, `ui/SettingsDialog` and
   switched on. Other tabs re-read storage on `refreshed` or `startPage` messages.
 - **Weather.** Off until a town is confirmed. The place search is one request per
   click; stored and sent afterwards are the name (stored only) and coordinates
-  rounded to `startPage.weather.gridDegrees`. A report holds 72 hours and three
+  rounded to `startPage.weather.gridDegrees`. A report holds 72 hours and eight
   days, so `glanceOf` shows the *current* hour and day from an older report
   without asking again. **Open-Meteo** was chosen over Bright Sky (DWD): place
-  search, daily values and probabilities from one operator in ~2 KB, not only for
+  search, daily values and probabilities from one operator in ~6 KB, not only for
   Germany; its price is *non-commercial use only* and the attribution link
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind
   `WeatherProvider`.
+- **The weather view.** A click on the glance opens `ui/WeatherDialog`: now, the next four
+  parts of the day, seven days, one sentence. It is drawn from the cached report
+  (`WeatherService.forecast`) and asks nobody. The data comes in the one request there
+  always was; ten variables and two weeks are what the service counts as one call, so an
+  eleventh has its price.
+  - *Why not a website.* Looked at in December 2026, with what each page loads: meteoblue and
+    wetterdienst.de bring advertising and trackers, Merry Sky Google's analytics, wttr.in
+    Twitter's scripts; Windy opens on a question about analytics over a map; MeteoSwiss knows
+    Switzerland only. By their links alone (their `robots.txt` keeps programs out): the DWD
+    has pages for a few stations, Yr no German. Each would learn the place with the click,
+    and the app would be choosing a brand.
+  - *Parts of the day* roll: always the coming 24 hours, "tomorrow morning" included,
+    never what is over. The place's own clock counts (`localTime`): the service keeps one offset
+    for the whole answer, so around a clock change its days begin an hour off.
+  - *Chance and symbol agree.* The chance comes from many model runs, the weather code from
+    one, and the service sums a day up by its worst hour; side by side that gives "sunny,
+    90 %". `summedUp` makes both from the same hours of daytime and lets a likely chance show
+    in the symbol, going by the rounded number on screen.
+  - *The sentence* is the first rule of `outlook.ts` that applies, or none. It reads the
+    forecast; official warnings the service doesn't have, and nothing in the view suggests it did.
+  - No temperature curve: four numbers with their names say the same, and at the largest text
+    the curve would push the days out of the window.
 - **Watch all.** `VideoPlayerDialog.openQueue(items)` drives `watchQueue.ts`: a list
   fixed at the start, each step announced for `ui.videoPlayer.queueGapMs` in place of
   the picture, with "Stop" and "Watch now". Iframes can't report their end, so there the queue waits for "Next video" —
