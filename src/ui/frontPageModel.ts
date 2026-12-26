@@ -25,16 +25,14 @@ export interface FrontView {
   already: StorySnapshot[];
 }
 
-/** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best. */
-const LEAD_CANDIDATES = 3;
-
 /** The edition's views in page order: overview, sections, videos, the rest. Empty when it has no story. */
 export function frontViews(page: EditionPage): FrontView[] {
+  const { leadCandidates } = getConfig().ui.frontPage;
   const of = (kind: string): StorySnapshot[] => page.blocks.find((b) => b.kind === kind)?.stories ?? [];
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, LEAD_CANDIDATES)) ?? pictured(b.stories) ?? b.stories[0]!)),
+    ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, leadCandidates)) ?? pictured(b.stories) ?? b.stories[0]!)),
     ...split("videos", of("videos"), of("videos")[0] ?? null),
     // They belong together only because they fit nowhere else: none leads, and a joke doesn't open them.
     ...split("more", [...of("more")].sort((a, b) => Number(a.flags?.satire ?? false) - Number(b.flags?.satire ?? false)), null),

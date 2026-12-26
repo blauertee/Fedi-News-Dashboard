@@ -846,7 +846,8 @@
       "settleMs": 500,
       "restoreMs": 1800000,
       "queueMaxSeconds": 900,
-      "noneNewMs": 60000
+      "noneNewMs": 60000,
+      "leadCandidates": 3
     },
     "videoPlayer": {
       "loadTimeoutMs": 20000,

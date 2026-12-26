@@ -798,6 +798,8 @@ export interface AppConfig {
       queueMaxSeconds: number;
       /** "Nothing new" stays this long (ms). */
       noneNewMs: number;
+      /** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best (ui/frontPageModel.ts). */
+      leadCandidates: number;
     };
     /** ui/VideoPlayerDialog.ts */
     videoPlayer: {
@@ -1611,6 +1613,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       restoreMs: 30 * 60 * 1000,
       queueMaxSeconds: 15 * 60,
       noneNewMs: 60_000,
+      leadCandidates: 3,
     },
     videoPlayer: {
       loadTimeoutMs: 20_000,
