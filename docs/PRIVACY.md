@@ -247,7 +247,27 @@ Choosing "Turn weather off" deletes the town and the saved forecast. You can als
 withdraw the permission in Firefox (Add-ons → Fedi News Dashboard → Permissions
 and data): nothing is sent from then on.
 
-### 6. Firefox and Mozilla
+### 6. Your region — only if you enter a town
+
+There is no section for a region until someone enters a town or village in the setup or under
+Settings → *Sources* → *Your region*. Then two services are asked, once:
+
+- **Open-Meteo's place search** gets the **name of the town** you typed, when you press *Search*, to
+  find out which state, province or canton it is in. In Firefox the browser asks for the same permission as for
+  the weather. (It is the service the weather uses; if the weather's town is the same, it has seen
+  it before.)
+- **Wikidata** (`query.wikidata.org`, run by the Wikimedia Foundation) is asked for the names of
+  the places in that region, when you confirm it. It learns **which region** was asked for — the
+  number of a state or canton with hundreds of thousands of people —, your IP address and the
+  app's name. **Not your town**, nothing about your account, your sources or what you read.
+
+The names are kept on this device and used there: whether a story is from your region is
+decided by comparing words, and nobody is asked about any story. They are fetched again after half a
+year, or if they are missing — after a settings file was loaded, or when the service was too busy —,
+and then together with a news refresh, never by opening a tab. *Remove* deletes region and names.
+Your region is part of the settings file, as the town for the weather is.
+
+### 7. Firefox and Mozilla
 
 Like every Firefox add-on, Firefox itself checks with Mozilla
 (addons.mozilla.org) about add-ons it has installed — for blocklist and

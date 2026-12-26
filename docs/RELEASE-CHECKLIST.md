@@ -34,7 +34,7 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] *Follow several at once* with three to five outlets → each is followed, and their latest
       stories reach the page with *Show n new stories* or the next edition.
 - [ ] *Unfollow* one of them → gone on the server's page too.
-- [ ] Open a dozen stories, main and regional sources chosen → the overview and the sections
+- [ ] Open a dozen stories, main sources chosen → the overview and the sections
       look sensible; no story twice; no satire or comment at the top.
 - [ ] Settings → *News* → *Languages of stories* → only German (the setup has asked, too), close
       the settings → a new edition, and no headline in another language on any tab, also after
@@ -56,8 +56,18 @@ Use an account of your own first. Its server sees every one of these steps.
       you follow published. Back to *Only from news sources*.
 - [ ] There, an article from last month or last year that somebody shared today → far down, with its own date,
       not today's time; never at the top.
-- [ ] Every section has a large picture at its top. If one hasn't: switch on *Explain the ranking*
-      and note what its stories say below their numbers ("no newsroom", "warning").
+- [ ] **Region.** Without one set there is no such tab. Settings → *Sources* → *Your region*: type a small
+      village → what is found names the right state or canton; pick it → "Saved" within a minute, or that the names
+      of the places will follow. Close the settings → a new edition; with a paper or broadcaster from
+      there among the sources, *Region* has stories from there and no others. For each that isn't: *Explain the
+      ranking* says which place was taken for one; worth noting. *Remove* → the tab is gone.
+- [ ] **Culture & life** → films, books, people, everyday life. No crime, accident, court case or weather
+      warning; those are under the country's name or *World*. And that section isn't full of police reports.
+- [ ] **The story at the top**, twice: with many newsrooms followed, it is one that several of them report
+      ("Also in …"); with **three or four sources only**, it is a story one would put there, not simply the newest.
+      No sport, no interview, nothing older than eight hours.
+- [ ] Most sections have a large picture at their top; one of light stories from yesterday is a plain
+      list. If one with news of the day hasn't: *Explain the ranking* says below the conditions which one failed.
 - [ ] Right after the first sign-in, on such an account: while the day is still loading the bar says
       "Earlier stories are still being added", never "Up to date"; a minute or two later, "Show the full
       edition".

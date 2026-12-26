@@ -507,7 +507,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 - **Export** copies the portable PROFILE keys (`topics:tree`, `topics:splits`, `blockedOutlets`,
   `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `uiLocale`, `appearance`,
-  `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, and
+  `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, `homeRegion`, and
   the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
   (`feedSource`, `setupState`, `hashtagFollow`), `explainRanking` (a tool for this device), SECRET and CACHE are never read. The download is a Blob behind
@@ -912,7 +912,7 @@ The news pool keeps itself fresh — and the page still.
 - **Settings in short pages.** *Display* (text size, light or dark, language, explaining the ranking) · *News*
   (where they come from, in which languages, how far back, how often) · *Sources* (find some; **main
   sources**, which stand for a story several outlets report and matter more on the
-  overview; regional ones; hidden websites) · *Topics* · *Reading and weather* · *Simple
+  overview; the **region** the user lives in, by the name of a village; hidden websites) · *Topics* · *Reading and weather* · *Simple
   mode* · *Back up and sign out*. Every change takes effect at once. In **simple mode**
   the settings are a short window with text size, appearance and whom to ask for help;
   the rest waits behind *For the helper*, and Sources and Interests leave the top line.
@@ -925,7 +925,7 @@ The news pool keeps itself fresh — and the page still.
   which. All languages until somebody chooses; the setup suggests the page's own and has
   it confirmed. Past editions, saved and recently read stories stay as they are.
 - **A setup checklist** after the first sign-in on a device
-  ([`SetupView`](src/ui/SetupView.ts)): sources, languages, main and regional sources, weather, text
+  ([`SetupView`](src/ui/SetupView.ts)): sources, languages, main sources, weather, region, text
   size, who helps, optional features, simple mode. One step at a time, most of them can
   be skipped, all of them changed later; it can be left, and opened again from the
   settings. The news are fetched meanwhile.

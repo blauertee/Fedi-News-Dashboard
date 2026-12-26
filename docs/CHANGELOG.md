@@ -3,6 +3,35 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Next version
+
+**New**
+
+- **"Your region" means your region.** The section used to hold whatever any website called regional,
+  wherever that was. Now it is there only once you have said where you live: *Settings → Sources → Your
+  region*, or in the setup. The name of a village is enough; the page finds out which state, province or
+  canton it is in and recognises its towns and villages in the news. Without a town there is no such
+  section, and the stories stand where they belong otherwise.
+- **Home news of any country.** The section for home news is called after the user's country, and holds
+  its news: from Vienna, Austrian politics is home and German politics is in *World*.
+
+**Better**
+
+- **What most newsrooms report stands at the top.** If at least two report the same event, that
+  decides; only otherwise importance does. A story stays there for eight hours at most, sport never
+  leads the overview, and interviews, features, open letters and round-ups give way to reports. A main
+  source's story has a head start, but no longer leads automatically.
+- **No big picture for its own sake.** A section with nothing strong is a plain list.
+- **Crime, accidents and the weather are no culture any more.** They stand under home news or *World*, or among the
+  remaining stories.
+- The ranking explained says why a story counts as from your region, and what a section's big picture takes.
+
+**When you update from 0.9.3**
+
+- The news and the current edition are fetched anew once. Everything else stays, also outlets you had marked
+  as regional; they count again as soon as a region is set. **Set one if you want to keep the section.**
+- The page no longer comes with a list of regional papers. It recognises them by what they write.
+
 ## 0.9.3
 
 **New**

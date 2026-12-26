@@ -422,21 +422,18 @@ recomputing it in the UI would hand the view layer the topic tree, breaking the
 one-directional layering.
 
 **Where the score counts.** The sections, videos and "More news" of an edition are ordered
-by it, decayed with age. The top block is not, nor is the one large story of a section: they go by
-importance, so everybody's overview has the big story.
+by it, decayed with age. The top block is not: it goes by importance, so everybody's overview has the
+big story. Which story stands large, there and in a section, has a rule of its own (below).
 
-### Importance — which story leads
+### Importance
 
 ```
 importance = (1 + 0.3·p_max + 0.5·ln(newsrooms) + 0.1·ln(1 + sharers) + 0.3 if a primary source)
              · e^(−max(0, age − 6 h) / 16 h)
 ```
 
-(`editionLogic.importance`; weights in `ui.edition.briefing` and `.lead`.) The story with the
-highest importance leads, among those that may (`mayLead`, `pickLead`): from a newsroom, with a picture
-and without a warning, no opinion, satire, live blog or recurring format, not older than twelve
-hours, and from an eligible section *or* reported by three newsrooms, whatever section they
-put it in. If a primary source has such a story, one of theirs leads.
+(`editionLogic.importance`; weights in `ui.edition.briefing` and `.lead`.) The top block is filled by it,
+and it decides between stories that are equals by the rule for the lead.
 
 Until 0.9.1 the age counted from the first minute, and with the pool of a personal timeline
 that decided everything: something published ten minutes ago beat what every newsroom had been
@@ -449,7 +446,7 @@ each part is for:
 - **The article's age, not the post's** (`util/age.cameOutAt`): from the date its page declares,
   else the one on the preview card, else the post's; never later than the post. A date
   without a time counts as the end of that day. This holds for everything that asks how old a
-  story is: importance, the fading of the personal score, the twelve hours of the lead. The page shows
+  story is: importance, the fading of the personal score, the eight hours of the lead. The page shows
   that time, too. Only how long the pool keeps a story goes by the post.
 - **Newsrooms, not articles.** Coverage is the best sign of importance there is, so it has
   the largest weight. It counts different sites that are newsrooms
@@ -457,31 +454,69 @@ each part is for:
   second host of the same house add nothing.
 - **Popularity and sharers stay small.** They are what the user's server has heard of (§1), and
   minutes after publication they are noise.
-- **A primary source's story leads if one may** — that is what the user chose them for.
+- **A primary source has a head start** ("Leitquellen"): 0.3, as much as the greatest popularity. Until
+  0.9.3 one of theirs led as soon as any might; so a chosen outlet's piece on Christmas markets
+  beat what everybody else reported.
 
-How it was found: the pools of two real days, a holiday and a working day, composed for
-every hour of the waking day with the counts as they were then, and each lead judged by
-hand. A term was kept only if it did no harm on *either* day; bonuses for well-known sources, patterns for
-headlines that are talk and a slower fading didn't pass and aren't there. Judged by the author of the rule, on the same pools ("wrong":
-no lead for a front page; "right": the story of the hour):
+How the weights were found: the pools of two real days, a holiday and a working day, composed for
+every hour of the waking day with the counts as they were then. A term was kept only if it did no
+harm on *either* day; bonuses for well-known sources, patterns for headlines that are talk and a slower
+fading didn't pass and aren't there. An article that is kept up to date under its first date grows old
+with that date, and one whose page can't be read and whose card has no date still counts from the post.
 
-| | wrong / acceptable / right | |
+### Which story leads, and what stands large in a section
+
+**What most newsrooms report leads.** Among the stories that may (`LEAD_RULES`), the one with the most
+different newsrooms behind it; but coverage counts only from two on (`lead.clusterMinOutlets`).
+Between equals, and when no event has two, the order of importance decides — **never "the newest"**.
+
+A story may lead the overview if it
+
+- comes from a newsroom, has a picture and no warning on it, is no opinion, satire, live blog or
+  recurring format, and nothing for subscribers only;
+- is **the report of an event** (`StoryFlags.form`): no interview, no reportage or portrait, no open
+  letter or appeal, no market report or press review. They are recognised by the page's
+  labels, the address, the headline, the teaser (`pipeline.storyFlagger.forms`);
+- is **no sport** (`barredSections`), however many report it: that leads its own section;
+- is from an eligible section, or reported by three newsrooms, whatever section they put it in;
+- is **eight hours old at most**.
+
+If nothing is that fresh, the overview still shows its strongest story that meets all but the last two.
+
+**In a section** the same order and conditions hold, but for the section itself and the age, which may be a day —
+and the story has to be strong: two newsrooms, or an importance of 0.75 (`sectionMinImportance`; one newsroom's
+unremarkable story falls below it some twelve hours after it came). **Otherwise the section has no big picture**, it is a plain
+list. An outlet that has all its places on the page already yields to another of equal coverage, but
+is never the reason for a missing picture.
+
+**Why so simple.** Five rules were tried against each other in two packets of days that none of them had been made
+on, 81 hours of the overview and 525 section views, graded by somebody who didn't know which rule had
+picked what (0: shouldn't lead, 1: passable, 2: strong). The means of the overview:
+
+| | both packets | |
 |---|---|---|
-| | holiday, 19 hours | working day, 19 hours |
-| Until 0.9.1 | 5 / 11 / 3 | 4 / 5 / 5, 5 not judged |
-| Newsrooms only, six hours without loss | 1 / 9 / 9 | 2 / 6 / 11 |
-| …and coverage 0.5, three newsrooms from any section | 1 / 7 / 11 | 0 / 2 / 17 |
-| …and the article's own age (0.9.3) | 0 / 10 / 9 | 0 / 6 / 13 |
+| importance as in 0.9.1 | 1.14 | |
+| importance as in 0.9.3 | 1.10 | |
+| most newsrooms, then the newest | 1.10 | best in the sections in both packets |
+| words of weight in the headline ("Tote", "Krieg", "Urteil") | 1.07 | **1.79 on the days it was made on**, 1.28 and 0.84 on the others |
+| the newest | 0.74 | the only one that is clearly worse |
+| drawing lots | 0.71 | |
 
-The last line is a price paid knowingly. Of the dated stories of these two days, 31 of 269 were more than a week
-old and some of them years; with the post's age they passed for news. In return, a
-big story whose article came out yesterday afternoon gives way this morning, although
-people are only now passing it on.
+So on what a Mastodon timeline knows, **no rule picks the top story clearly better than another**, and a
+clever one mostly learns its own training days. The choice was made by *how* they fail. Words of weight
+were fooled most often by grave-sounding trifles. Coverage never led the overview with opinion, curiosities or
+press releases; its failures are dull — a reform of the football leagues, on top for twelve hours. Hence sport is
+barred and twelve hours became eight. And its tie-break, the newest, is the one approach that clearly lost: with a few mixed
+sources every event has one newsroom, so the tie-break would *be* the rule. Hence importance takes its place.
 
-Two days are few, and whoever makes a rule grades it kindly. Known weaknesses: with little going on, a
-light story or an interview may lead; an article that is kept up to date under its first date
-grows old with that date; and one whose page can't be read and whose card has no date still
-counts from the post.
+**The honest limits.** This very combination hasn't been graded blind; it is put together from parts that were. Two and a
+half news days, one grader, mostly night hours: differences of 0.1 mean nothing. What several
+newsrooms report is what they *all* find important, seldom what is surprising. With few sources coverage
+decides rarely, and then the known weaknesses of importance remain: with little going on, a light story may lead.
+Of the pieces that report no event most don't say so and pass: among 1755 public articles of 18 sites that
+nobody had seen when the patterns were written, 16 were recognised, 15 of them rightly — about one in
+twelve of all there were (`fixtures/lead`). Whoever changes the rule should grade it on days they
+haven't looked at, or leave it.
 
 ---
 
@@ -510,7 +545,10 @@ To change a rule, change what its function returns, and give new keys their word
 | Popularity; what to know about it | `Ranker.popularityTerms`; `explainPopularity` (remarks) | …, `ranking.remarks` |
 | Personal score | `Ranker.scoreTerms`; per topic `TopicScorer` with a `terms` list | |
 | Importance; the same with age, below the top block | `importanceTerms`; `personalTerms` (`ui/editionLogic`) | |
-| Conditions for the lead | `LEAD_RULES` (its first part, `BIG_STORY_RULES`, holds for a section's big picture, too); what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
+| Conditions for the lead, and for the big picture of a section | `LEAD_RULES`, `SECTION_RULES` (both start with `BIG_STORY_RULES`); what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
+| Which of them has it | `byCoverage` | `ranking.placeWhy` |
+| What makes an article no report | `flagStory` (`pipeline.storyFlagger.forms`) | `ranking.facts.form` |
+| Why a story is from the user's region | `region/regionMatcher` (`NewsItem.regional`) | `ranking.facts.regionBy` |
 | By what a part of the page goes | `TOP`, `BELOW` | `ranking.orders`, `ranking.measures` |
 | The big picture of a view | `FrontView.leadWhy` (`ui/frontPageModel`), `CompositionTrace.lead.why` | `ranking.placeWhy` |
 | Why a story isn't there | `Omission` (with what the gate says, `sources/gate`), `TopBar` | `ranking.omitted`, `ranking.selection.barred` |
@@ -528,7 +566,7 @@ stories explains its signs (German in brackets):
 | `T` (`I`) | what your topics add; `–` nothing; with `×`, what a disliked one costs | `score.interest`, `score.dislike` |
 | `2.7 h` | its age when the edition was made, counted from the post | `measure.age` |
 | `2 outlets`, `Main source` | said if it is so: how many newsrooms report it | `importance.coverage`, `importance.primary` |
-| `no newsroom`, `warning` | why it can't be a big picture, if it is that | `checks.newsroom`, `checks.unwarned` |
+| `no newsroom`, `warning`, `no event report` | why it can't be a big picture, if it is that | `checks.newsroom`, `checks.unwarned`, `checks.event` |
 | `×0.84` | what the age leaves of the measure | `measure.age` |
 | `≈` | worked out afterwards: the edition was made with the switch off | |
 
@@ -553,13 +591,13 @@ or boost. Why?
 | Popularity | points 0 · no reactions yet **0.36** | Half an hour old, it has none yet. That is no verdict: every story without any gets the same, whatever its outlet. |
 | Importance | base 1 · popularity 0.3 × 0.36 = 0.11 · three newsrooms 0.5 × ln 3 = 0.55 · three posts 0.1 × ln 4 = 0.14 · main source 0 | Three newsrooms report it. |
 | | × 1.00 for its 30 minutes = **1.79** | No story loses anything in its first six hours. |
-| Conditions | all nine "Yes" | 30 of the 57 stories could have led. |
+| Conditions | all eleven "Yes" | 13 of the 57 stories could have led. No event has more than three newsrooms, so this one does. |
 | For comparison | three hours older: **1.79** | It would stand there at eight in the evening as well. |
 | Just after it | popularity 0.90, two newsrooms, over five hours old: **1.73** | From nothing to the greatest popularity is worth 0.3 at most, a second newsroom 0.35. |
 
 **What the panel makes visible**, as it is behind most surprising leads:
 
-1. *How many newsrooms report a story* counts most, and only newsrooms do: a story in five
+1. *How many newsrooms report a story* decides about the large pictures, and only newsrooms do: a story in five
    blogs has no coverage.
 2. *Age*: nothing for six hours, then half in eleven. "What if" shows the same story older,
    and with the greatest possible popularity.
@@ -574,13 +612,10 @@ or boost. Why?
 **So popularity decides little at the top, on purpose** (§1, "counts depend on the home
 server"; `popularityWeight`). Its whole range is worth about **four hours of age** past the
 first six: importance halves every 11.1 hours (`recencyTauMs` 16 h · ln 2). A main source
-counts for as much as that whole range (`primarySourceBonus` 0.3), and leads whenever it has
-a story that may.
+counts for as much as that whole range (`primarySourceBonus` 0.3).
 
-**In a section** the big picture goes by importance as well, under the same conditions but the
-one about sections, and up to a day old (if there is none, up to the 36 hours the pool goes back). An outlet
-that has all its places on the page already gets it only if no other has such a story: a
-section without a big picture is worse, and "Limits loosened in this edition" says so. The row below goes by the personal score, halving
+**In a section** the big picture goes by the same rule. What it takes there besides is listed below the
+conditions for the overview; if no story meets that, there is none. The row below goes by the personal score, halving
 every 16.6 hours.
 
 **Is it time dependent?** Yes, but only from one edition to the next. All numbers are worked

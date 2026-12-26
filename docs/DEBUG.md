@@ -93,10 +93,12 @@ pages, newItems, exhausted, partial}` per "Look further back" and one
 `{stage:"backfill", …}` of the same shape per step of filling the time span.
 
 The `section` channel shows how each story got its front-page section and flags:
-`{url, section, source, ld, breadcrumb, meta, flags}`, where `source` names what
-decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `mixed`, `outlet`,
-`regional`, `tags`). A `null` section with labels in `ld`/`breadcrumb` usually
-means a word missing from `pipeline.sectionClassifier`.
+`{url, section, country, source, ld, breadcrumb, meta, flags}`, where `source` names what
+decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `news`, `mixed`, `outlet`,
+`tags`) and `country` whose affairs they are, if that matters. Whether that is home, and what is from the
+user's region, is worked out for the edition: `section`, `near` and `regional` of the items. A `null` section with labels in `ld`/`breadcrumb` usually
+means a word missing from `pipeline.sectionClassifier`, a wrong country a name in the topic
+dictionary ([TOPICS.md](TOPICS.md) §11).
 
 The `language` channel carries one record per page that wasn't opened because its story is
 certainly in a language that wasn't chosen: `{url, title, lang, page}`. The language of every

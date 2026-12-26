@@ -70,7 +70,7 @@ Endings (plural, case) are only cut when the shorter word is a **known** spellin
 
 ### 3.2 The dictionary (`EntityIndex.ts`, `public/topics/topics.txt`)
 
-3371 concepts with their German and English spellings (489 KB, **183 KB
+3371 concepts with their German and English spellings (608 KB, **227 KB
 compressed**), each linked to its Wikidata item and filed under a broader topic. It
 answers without a request. `scripts/dev/topics/` builds it:
 
@@ -291,6 +291,7 @@ npx tsc
 node scripts/dev/topics/collect.mjs --cache=/some/folder   # ~15 min, a week of public posts
 node scripts/dev/topics/resolve.mjs --cache=/some/folder   # ~15 min at 10 requests/min
 node scripts/dev/topics/build.mjs   --cache=/some/folder --audit
+node scripts/dev/topics/places.mjs  --cache=/some/folder           # which country what belongs to (§11), ~5 min
 ```
 
 Read the audit: tags found under another name, unknown tags, words that mean one
@@ -472,3 +473,46 @@ build could also take concepts that many *headlines* name and no tag does.
 "Miami Heat", "Armin Wolf", the frigate "Baden-Württemberg"; the river and the shop ("tribe
 from the Amazon"); pictures of speech ("Koexistenz ist in unserer DNA"); a date ("born just
 days before Christmas"); the place a report was sent from ("Potsdam – …").
+
+## 11. Places, and whose country they are in
+
+The front page tells home news from the world, and to do that it has to know that "Graz" is in Austria
+and "SPÖ" one of its parties. Until 0.9.3 that was written down by hand: 200 names of foreign
+countries and regions, 74 of German states, cities and districts, a hundred politicians and parties.
+Such lists end where their author's knowledge does, and they made Germany the home of every user.
+
+Now the dictionary says it. `scripts/dev/topics/places.mjs` adds three kinds of lines to
+`topics.txt`, from Wikidata (CC0) and without a name chosen by hand:
+
+- **`=`** — which country the dictionary's own concepts belong to: places, organisations and events by
+  P17, people by their citizenship; 1274 of the 3371. The Crimea belongs to two (`RU+UA`). `*` stands for what many
+  countries lie in or belong to, found by counting them: Africa, the Middle East, the EU, the UN.
+- **`@`** — further places: countries, their first-level units (everything with an ISO 3166-2 code) and
+  towns from 100 000 people on, 5600 spellings. A name counts in a language only if that Wikipedia has the
+  place under this plain title: then its editors have decided that the word mainly means the
+  place ("Dresden", not "Reading").
+- **`&`, `%`** — a country's parties and present heads of state and government; and the words for its people and what
+  is theirs ("österreichisch", "Austrians").
+
+`topics/placeNames` looks names up in a headline (longest first, written like a name, "Israels" with its
+ending) and in a label ("us-news", `/koeln/`, "Krieg in der Ukraine"). `SectionClassifier` asks it; words for
+institutions every country has ("Bundesrat", "Koalition") mean those of the outlet's own country, which its
+address says (`.at`, `.ch`; not `.tv`).
+
+**Is it as good as the lists?** On the 370 hand-labelled stories of `fixtures/supply`, 121 of which
+are home news or foreign news:
+
+| | right | home and abroad confused | left open |
+|---|---|---|---|
+| Hand-made lists (0.9.3) | 95 | 2 | 21 (and 3 in another section) |
+| **Dictionary** | **98** | **0** | 22 (and 1) |
+
+And it works for others: `sections.test.mjs` goes through one day as seen from Austria, Switzerland and Germany.
+
+It costs 94 KB in the file (44 compressed) and 5 ms more to read it, once per refresh. The user's own region
+needs villages, which would be hundreds of thousands: those are fetched for that region
+alone ([ARCHITECTURE.md](ARCHITECTURE.md), "Where the user is at home").
+
+**Known limits.** Presidents and parties age with the dictionary. A company's nationality is ignored outside
+politics. Of a story that names home *and* a country abroad nobody says which it is about: it stays open. What isn't
+known in German or English is known in neither.
