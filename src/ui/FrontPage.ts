@@ -258,9 +258,9 @@ export class FrontPage {
     this.refreshFinished();
     const start = this.views.find((v) => v.id === place?.view)?.id ?? this.views[0]?.id ?? "overview";
     const y = start === place?.view ? place.y : 0;
+    this.setUpdate(this.update); // before there are stories to keep in their place: the room it takes is part of the drawing
     this.select(start, y);
     if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y }, entry);
-    this.setUpdate(this.update);
     log.info("edition shown", { id: page.id, views: this.views.map((v) => v.id), past: this.isPast });
   }
 

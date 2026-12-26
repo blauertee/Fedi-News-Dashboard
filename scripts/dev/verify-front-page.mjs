@@ -1164,6 +1164,7 @@ const scenarios = {
       for (const [where, y] of [["at the top", 0], ["further down", 700]]) {
         const s = await session("arrivals", { width, height, seed: ready() });
         try {
+          if (y === 0) check(`[${width}] a page that opens stands at its very top`, (await s.ev(Q.scroll)) === 0, await s.ev(Q.scroll));
           await s.until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)", Boolean);
           await s.until(Q.state, (v) => v === DE.update.upToDate);
           await s.ev(`scrollTo(0, ${y})`);
