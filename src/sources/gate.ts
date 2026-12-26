@@ -1,6 +1,5 @@
 import type { NewsItem } from "../domain/models.js";
 import { atLeast, standingOfStory, type SourceLookup, type Standing } from "./standing.js";
-import { siteOf } from "./sourceKind.js";
 import { isBoostedOnly } from "../pipeline/sharers.js";
 
 /**
@@ -21,12 +20,10 @@ export type GateProblem =
   | "boosted"
   /** Only boosted, by people, and nothing says that a newsroom published it. */
   | "unknownSource"
+  /** Only boosted, and a page without a date or somebody's diary, of a source not known well (`sources/pageClaim`). */
+  | "noStory"
   /** A clip or a platform's video that isn't a newsroom's. */
-  | "unknownVideo"
-  /** Its page couldn't be read, and its source is no known newsroom. */
-  | "unconfirmed"
-  /** A page without a date, or somebody's diary (`sources/pageClaim`). */
-  | "noStory";
+  | "unknownVideo";
 
 export interface StoryGate {
   mode: SharedPosts;
@@ -34,12 +31,12 @@ export interface StoryGate {
   standingOf(item: NewsItem): Standing;
 }
 
-/** Whether the site's own account posted the story: then its word is enough, whether the page can be read or not. */
-function isOwnPost(item: NewsItem, known: SourceLookup): boolean {
-  const site = siteOf(item.outletDomain);
-  return Object.values(item.sharers).some((s) => s.followed && known.voiceOf(s.acct) === site);
-}
-
+/**
+ * Whom the user follows they chose: an article such an account posts itself is shown,
+ * whether its page can be read or not — unless it is something that is never news, which
+ * the pipeline has dropped by then. Somebody has to vouch for what was only passed on, and
+ * for a video, whose page says nothing.
+ */
 export function storyGate(mode: SharedPosts, known: SourceLookup): StoryGate {
   const standingOf = (item: NewsItem): Standing => standingOfStory(item, known);
   return {
@@ -50,12 +47,11 @@ export function storyGate(mode: SharedPosts, known: SourceLookup): StoryGate {
       const boosted = isBoostedOnly(item);
       if (mode === "none" && boosted) return "boosted";
       if (mode === "all") return null;
+      if (item.kind === "video") return atLeast(standingOf(item), "probable") ? null : "unknownVideo";
+      if (!boosted) return null;
       const standing = standingOf(item);
       if (item.claim === "page" && standing !== "trusted") return "noStory";
-      if (atLeast(standing, "probable")) return null;
-      if (item.kind === "video") return "unknownVideo";
-      if (boosted) return "unknownSource";
-      return item.claim === undefined && !isOwnPost(item, known) ? "unconfirmed" : null;
+      return atLeast(standing, "probable") ? null : "unknownSource";
     },
   };
 }

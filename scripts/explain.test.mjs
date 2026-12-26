@@ -352,7 +352,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const cluster = () => [{ leadUrl: pair[0].canonicalUrl, memberUrls: [pair[1].canonicalUrl] }];
   expect("expired", why([...base, item("old", { ageH: 40 })])("old"));
   expect("hidden", why([...base, item("h", { interestSignal: -1 })])("h"));
-  for (const reason of ["dismissed", "blocked", "language", "tagGone", "boosted", "unknownSource", "unknownVideo", "unconfirmed", "noStory"]) expect(reason, why([...base, item("e")], { excluded: (i) => (i.canonicalUrl.endsWith("/e") ? reason : null) })("e"));
+  for (const reason of ["dismissed", "blocked", "language", "tagGone", "boosted", "unknownSource", "unknownVideo", "noStory"]) expect(reason, why([...base, item("e")], { excluded: (i) => (i.canonicalUrl.endsWith("/e") ? reason : null) })("e"));
   expect("excluded", why([...base, item("e")], { excluded: (i) => i.canonicalUrl.endsWith("/e") })("e"));
   expect("read", why([...base, item("r", { read: true })])("r"));
   expect("read", why([...base, pair[0], { ...pair[1], read: true }], { cluster })("one"), pair[1].canonicalUrl);

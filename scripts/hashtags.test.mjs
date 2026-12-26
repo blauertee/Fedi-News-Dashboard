@@ -374,7 +374,7 @@ const familiar = (w, ...domains) => {
   const at = Date.now();
   const today = Math.floor(at / DAY);
   const site = { at, news: 3, article: 0, page: 0, stories: 3, by: { a: today, b: today }, days: [today - 1, today], sections: {} };
-  return w.storage.set("CACHE", "sourceBook", { sites: Object.fromEntries(domains.map((d) => [d, site])), accounts: {} }, 1);
+  return w.storage.set("CACHE", "sourceBook", { sites: Object.fromEntries(domains.map((d) => [d, site])), accounts: {} }, 2);
 };
 
 /** A world whose user has long liked `Raumfahrt`, whose server has enough of it. */

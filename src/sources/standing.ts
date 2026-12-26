@@ -25,7 +25,7 @@ export function atLeast(standing: Standing, least: Standing): boolean {
 export interface SiteFacts {
   /** What its pages declared, recent ones counting more. */
   claims: Record<PageClaim, number>;
-  /** An account the user follows is the site's own. */
+  /** An account the user follows is the site's own, or links to hardly anything else. */
   hasVoice: boolean;
   /** Followed accounts that brought stories of it lately, the days they did, and how many stories. */
   accounts: number;

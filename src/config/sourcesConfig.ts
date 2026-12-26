@@ -14,6 +14,8 @@ export type NoNewsKind =
   | "fiction"
   | "code"
   | "document"
+  | "event"
+  | "appeal"
   | "social";
 
 export interface SourcesConfig {
@@ -58,6 +60,13 @@ export interface SourcesConfig {
     voiceMinShare: number;
     /** …and it has posted this many of them (counts fade with `book.halfLifeMs`: a little less than meant). */
     voiceMinLinks: number;
+    /** An account also vouches for a site its profile doesn't name if this share of its links lead there… */
+    devotedMinShare: number;
+    /** …this many (fading, too), in posts of this many days… */
+    devotedMinLinks: number;
+    devotedMinDays: number;
+    /** …and this share of them to addresses that look like an article's: a shop's or a puzzle's don't. */
+    devotedMinArticles: number;
     /** A site's name of at most this many letters must begin the account's or be a word of its own in it. */
     shortNameChars: number;
     /** This many followed accounts bringing stories of a site make it a probable newsroom… */
@@ -81,8 +90,12 @@ export interface SourcesConfig {
     keepMs: number;
     maxSites: number;
     maxAccounts: number;
-    /** Accounts remembered per site, and sites per account. */
+    /** Accounts and days remembered per site, and days per link target. */
     maxPerEntry: number;
+    /** Sites remembered per account, those it links to most. */
+    sitesPerAccount: number;
+    /** From so many links on (they fade) it is worth saying that none of an account's led to a story. */
+    linkingMin: number;
   };
 }
 
@@ -101,6 +114,8 @@ export const DEFAULT_SOURCES: SourcesConfig = {
     fiction: ["archiveofourown.org", "fanfiction.net", "wattpad.com", "fanfiktion.de"],
     code: ["github.com", "gitlab.com", "codeberg.org", "sourceforge.net"],
     document: ["docs.google.com", "drive.google.com", "forms.gle", "dropbox.com"],
+    event: ["eventbrite.com", "eventbrite.de", "meetup.com", "pretix.eu"],
+    appeal: ["patreon.com", "ko-fi.com", "liberapay.com", "paypal.com", "steadyhq.com"],
     social: [
       "bsky.app", "x.com", "twitter.com", "facebook.com", "instagram.com", "tiktok.com", "threads.net", "threads.com",
       "reddit.com", "linkedin.com", "pinterest.com", "t.me",
@@ -109,7 +124,9 @@ export const DEFAULT_SOURCES: SourcesConfig = {
   noNewsAddresses: {
     encyclopedia: "^[^/]+/wiki/.",
     shop: "^(?:shop|store)\\.|^[^/]+/(?:products?|cart|warenkorb)/.",
-    campaign: "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?petition(?:s|en)?/",
+    campaign: "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?(?:petition(?:s|en)?|urgent-actions?)/",
+    event: "^[^/]+/(?:termine?|veranstaltung(?:en)?|kalender|events?|calendar|tickets?)/.",
+    appeal: "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|/(?:newsletter|anmeldung|sign-?up|register)/?$",
   },
   noNewsPages: {
     encyclopediaGenerators: "^(?:mediawiki|dokuwiki)\\b",
@@ -135,6 +152,10 @@ export const DEFAULT_SOURCES: SourcesConfig = {
   standing: {
     voiceMinShare: 0.5,
     voiceMinLinks: 0.9,
+    devotedMinShare: 0.9,
+    devotedMinLinks: 9,
+    devotedMinDays: 2,
+    devotedMinArticles: 0.6,
     shortNameChars: 3,
     minAccounts: 3,
     minStories: 1.5,
@@ -150,5 +171,7 @@ export const DEFAULT_SOURCES: SourcesConfig = {
     maxSites: 1500,
     maxAccounts: 1000,
     maxPerEntry: 12,
+    sitesPerAccount: 4,
+    linkingMin: 2.5,
   },
 };

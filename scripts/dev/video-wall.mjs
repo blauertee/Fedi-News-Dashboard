@@ -182,7 +182,7 @@ export function seedSources(instance) {
   const at = Date.now();
   const today = Math.floor(at / 86_400_000);
   const site = { at, news: 3, article: 0, page: 0, stories: 3, by: { a: today }, days: [today], sections: {} };
-  return { sites: { "videos.example": site }, accounts: { [`videos@${instance}`]: { at, links: 3, to: { "videos.example": 3 } } } };
+  return { sites: { "videos.example": site }, accounts: { [`videos@${instance}`]: { at, links: 3, to: { "videos.example": { n: 3, articles: 3, days: [today], byName: true, inProfile: true } } } } };
 }
 
 /**

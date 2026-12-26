@@ -499,6 +499,8 @@
         "fiction": ["archiveofourown.org", "fanfiction.net", "wattpad.com", "fanfiktion.de"],
         "code": ["github.com", "gitlab.com", "codeberg.org", "sourceforge.net"],
         "document": ["docs.google.com", "drive.google.com", "forms.gle", "dropbox.com"],
+        "event": ["eventbrite.com", "eventbrite.de", "meetup.com", "pretix.eu"],
+        "appeal": ["patreon.com", "ko-fi.com", "liberapay.com", "paypal.com", "steadyhq.com"],
         "social": [
           "bsky.app", "x.com", "twitter.com", "facebook.com", "instagram.com", "tiktok.com",
           "threads.net", "threads.com", "reddit.com", "linkedin.com", "pinterest.com", "t.me"
@@ -507,7 +509,9 @@
       "noNewsAddresses": {
         "encyclopedia": "^[^/]+/wiki/.",
         "shop": "^(?:shop|store)\\.|^[^/]+/(?:products?|cart|warenkorb)/.",
-        "campaign": "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?petition(?:s|en)?/"
+        "campaign": "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?(?:petition(?:s|en)?|urgent-actions?)/",
+        "event": "^[^/]+/(?:termine?|veranstaltung(?:en)?|kalender|events?|calendar|tickets?)/.",
+        "appeal": "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|/(?:newsletter|anmeldung|sign-?up|register)/?$"
       },
       "noNewsPages": {
         "encyclopediaGenerators": "^(?:mediawiki|dokuwiki)\\b",
@@ -545,6 +549,10 @@
       "standing": {
         "voiceMinShare": 0.5,
         "voiceMinLinks": 0.9,
+        "devotedMinShare": 0.9,
+        "devotedMinLinks": 9,
+        "devotedMinDays": 2,
+        "devotedMinArticles": 0.6,
         "shortNameChars": 3,
         "minAccounts": 3,
         "minStories": 1.5,
@@ -559,7 +567,9 @@
         "keepMs": 5184000000,
         "maxSites": 1500,
         "maxAccounts": 1000,
-        "maxPerEntry": 12
+        "maxPerEntry": 12,
+        "sitesPerAccount": 4,
+        "linkingMin": 2.5
       }
     },
     "storyClusterer": {
