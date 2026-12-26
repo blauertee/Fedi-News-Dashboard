@@ -419,8 +419,7 @@
   },
   "discover": {
     "title": "Find news sources",
-    "intro": "Follow news outlets with your Mastodon account. Their stories then appear on your page.",
-    "close": "Close",
+    "intro": "Follow news outlets with your Mastodon account. Their stories then appear on this page.",
     "languageLabel": "Language",
     "countryLabel": "Country",
     "countryAll": "All countries",
@@ -504,7 +503,7 @@
     "listFailed": "You now follow {name}, but adding it to your list didn't work. You can add it to the list in Mastodon yourself.",
     "notFound": "{acct} couldn't be found.",
     "permissionTitle": "One more step: allow following",
-    "permissionText": "To follow sources from here, Fedi News needs your permission to follow accounts and manage lists on {instance}. You'll confirm it there once. Your settings and interests stay as they are.",
+    "permissionText": "To follow sources from here, this page needs your permission on {instance}. You'll confirm it there once. Your settings and interests stay as they are.",
     "permissionButton": "Allow following",
     "permissionFailed": "Permission wasn't given. You can try again at any time.",
     "listNote": "New sources are also added to your list “{title}”.",

@@ -241,19 +241,19 @@ async function until(ev, expr, want, ms = 10000) {
 }
 
 const Q = {
-  open: "!!document.querySelector('dialog.discover[open]')",
+  open: "!!document.querySelector('#discover-dialog[open]')",
   rows: "document.querySelectorAll('.discover-row').length",
   names: "[...document.querySelectorAll('.discover-row__name')].map((n) => n.textContent)",
   followers: "[...document.querySelectorAll('.discover-row')].map((r) => r.querySelector('.discover-row__meta')?.textContent ?? '')",
   status: "document.querySelector('.discover__status')?.textContent ?? ''",
   message: "(() => { const m = document.querySelector('.discover__message'); return m && !m.hidden ? m.textContent : ''; })()",
   permission: "(() => { const p = document.querySelector('.discover__permission'); return p && !p.hidden ? p.textContent : ''; })()",
-  title: "document.querySelector('.discover__title')?.textContent ?? ''",
+  title: "document.querySelector('#discover-dialog-title')?.textContent ?? ''",
   buttons: (key) => `document.querySelector('.discover-row[data-key="${key}"] .discover-row__follow')?.textContent ?? null`,
-  overflow: (width) => `document.documentElement.scrollWidth > ${width} || window.innerWidth > ${width} || (() => { const b = document.querySelector('.discover__body'); return !!b && b.scrollWidth > b.clientWidth + 1; })()`,
-  widest: `(() => { const b = document.querySelector('.discover__body'); const right = b.getBoundingClientRect().left + b.clientWidth - b.scrollLeft;
+  overflow: (width) => `document.documentElement.scrollWidth > ${width} || window.innerWidth > ${width} || (() => { const b = document.querySelector('#discover-dialog .dlg__body'); return !!b && b.scrollWidth > b.clientWidth + 1; })()`,
+  widest: `(() => { const b = document.querySelector('#discover-dialog .dlg__body'); const right = b.getBoundingClientRect().left + b.clientWidth - b.scrollLeft;
     return [...b.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > right).map((el) => el.className || el.tagName).slice(0, 6).join(', '); })()`,
-  clipped: `[...document.querySelectorAll('dialog.discover button, dialog.discover select, dialog.discover .discover__label')]
+  clipped: `[...document.querySelectorAll('#discover-dialog button, #discover-dialog select, #discover-dialog .field__label')]
     .filter((el) => el.offsetParent !== null && el.getClientRects().length > 0)
     .filter((el) => el.scrollWidth > el.clientWidth + 1)
     .map((el) => (el.className || el.tagName) + ': ' + el.textContent.trim().slice(0, 40))`,
@@ -332,7 +332,7 @@ const scenarios = {
         check(`[${width}] Follow without permission focuses "Folgen erlauben"`, (await s.ev("document.activeElement?.id")) === "discover-allow");
         check(`[${width}] …and changes nothing`, (await s.ev(Q.buttons("zdf@zdf.social"))) === DE.discover.follow);
         await s.shot("permission");
-        await s.click(".discover__close");
+        await s.click("#discover-dialog .dlg__close");
         await sleep(300);
         check(`[${width}] closes`, (await s.ev(Q.open)) === false);
         check(`[${width}] empty-state button opens Discover again`, (await s.ev(`(() => { const b = [...document.querySelectorAll('.empty button')].find((x) => x.textContent === ${JSON.stringify(DE.empty.findSources)}); b?.click(); return !!b; })()`)) && (await until(s.ev, Q.open, (v) => v === true, 2000)));
@@ -362,21 +362,21 @@ const scenarios = {
         check(`[${width}] …with the focus on Cancel`, (await s.ev("document.activeElement?.textContent")) === DE.discover.confirmNo);
         await fits(s, `[${width}] confirm`);
         await s.shot("confirm");
-        await s.click(".discover__confirm-box .btn--primary");
+        await s.click(".discover__confirm-yes");
         const msg = await until(s.ev, Q.message, (t) => t.startsWith("Sie folgen jetzt"), 10000);
         check(`[${width}] summary after "Follow all"`, msg === "Sie folgen jetzt 10 neuen Quellen. Deren Nachrichten erscheinen nach und nach auf Ihrer Seite.", msg);
         check(`[${width}] the button is gone (nothing left to follow)`, (await s.ev("document.querySelector('.discover__follow-all')?.hidden")) === true);
         await fits(s, `[${width}] after follow all`);
         await s.shot("followed");
         await s.click('.discover-row[data-key="zdf@zdf.social"] .discover-row__follow');
-        check(`[${width}] unfollowing asks first`, (await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"] .discover-row__question')?.textContent`)) === DE.discover.unfollowConfirm);
+        check(`[${width}] unfollowing asks first`, (await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"] .discover-row__confirm')?.getAttribute('aria-label')?.split(': ')[1]`)) === DE.discover.unfollowConfirm);
         await fits(s, `[${width}] unfollow question`);
         await s.ev(`document.querySelector('.discover-row[data-key="zdf@zdf.social"]').scrollIntoView({ block: "center" })`);
         await s.shot("unfollow");
         await s.click('.discover-row[data-key="zdf@zdf.social"] .discover-row__unfollow');
         const off = await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => t === DE.discover.follow, 4000);
         check(`[${width}] …then unfollows`, off === DE.discover.follow, off);
-        await s.click(".discover__close");
+        await s.click("#discover-dialog .dlg__close");
         const stories = await until(s.ev, Q.stories, (n) => n > 0, 10000);
         check(`[${width}] the page fills from the new sources' posts`, stories > 0, `stories ${stories}`);
         const statusCalls = net.wire.filter((w) => /\/accounts\/\d+\/statuses$/.test(w)).length;
@@ -396,7 +396,7 @@ const scenarios = {
         await until(s.ev, Q.status, (t) => /^\d+ Quellen$/.test(t), 15000);
         await s.click(".discover__follow-all-btn");
         await sleep(200);
-        await s.click(".discover__confirm-box .btn--primary");
+        await s.click(".discover__confirm-yes");
         const msg = await until(s.ev, Q.message, (t) => t.includes("Kurze Pause"), 10000);
         await until(s.ev, "document.querySelector('.discover__stop')?.hidden", (v) => v === true, 3000);
         const said = await s.ev(Q.message);
@@ -444,7 +444,6 @@ const scenarios = {
         await until(s.ev, Q.buttons("zdf@zdf.social"), (t) => (t ?? "").includes(EN.discover.following), 4000);
         const order = net.wire.filter((w) => /search|\/follow$|\/lists\/7\/accounts/.test(w)).map((w) => w.replace(/\d{3,}/g, "N"));
         check(`[${width}] follow first, then add to the list`, order.join(" > ") === `GET ${INSTANCE}/api/v2/search > POST ${INSTANCE}/api/v1/accounts/N/follow > POST ${INSTANCE}/api/v1/lists/7/accounts`, order.join(" > "));
-        await s.ev("document.querySelector('.discover__add').open = true");
         await s.ev("(() => { const el = document.querySelector('#discover-add'); el.value = 'not an address'; })()");
         await s.click(".discover__add-form button");
         await sleep(200);
@@ -476,7 +475,7 @@ const scenarios = {
         check(`[${width}] a double-click on Follow follows once`, sent("follow") === 1 && sent("unfollow") === 0 && (await s.ev(Q.buttons("zdf@zdf.social"))).includes(DE.discover.following));
         await s.mouse(`${zdf} .discover-row__follow`, 2);
         await sleep(300);
-        check(`[${width}] a double-click on "${DE.discover.following}" only asks`, sent("unfollow") === 0 && (await s.ev(`!!document.querySelector('${zdf} .discover-row__question')`)));
+        check(`[${width}] a double-click on "${DE.discover.following}" only asks`, sent("unfollow") === 0 && (await s.ev(`!!document.querySelector('${zdf} .discover-row__confirm')`)));
         await s.mouse(`${zdf} .discover-row__follow`);
         await sleep(200);
         check(`[${width}] Cancel is where the button was, and keeps following`, sent("unfollow") === 0 && (await s.ev(Q.buttons("zdf@zdf.social"))).includes(DE.discover.following));
@@ -487,7 +486,7 @@ const scenarios = {
         check(`[${width}] filtering withdraws the question`, (await s.ev("document.querySelector('.discover__confirm-box').hidden")) === true);
         await s.click(".discover__follow-all-btn");
         await sleep(100);
-        await s.click(".discover__confirm-box .btn--primary");
+        await s.click(".discover__confirm-yes");
         await until(s.ev, "document.querySelector('.discover__stop').hidden", (v) => v === false, 2000);
         await s.shot("running");
         await until(s.ev, "0", () => sent("follow") >= 4, 6000);
@@ -509,7 +508,7 @@ const scenarios = {
         await until(s2.ev, Q.open, (v) => v === true, 6000);
         const lookups = () => slow.wire.filter((w) => w.endsWith("/accounts/lookup")).length;
         await until(s2.ev, "0", () => lookups() > 0, 6000);
-        await s2.click(".discover__close");
+        await s2.click("#discover-dialog .dlg__close");
         await sleep(400);
         const n = lookups();
         await sleep(2500);

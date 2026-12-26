@@ -3,7 +3,9 @@ import { getConfig } from "../config/Config.js";
 import { getStrings, getLocale, format, plural, formatRelative } from "../lang/Strings.js";
 import { httpUrl, isPublicHost, truncate } from "../util/url.js";
 import type { AccountKind, Confirmation } from "../discovery/types.js";
-import { el } from "./dom.js";
+import { button as buttonOf, el } from "./dom.js";
+import { createDialog, type DialogParts } from "./dialog.js";
+import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
 
 /** The follow button's state for one row. */
@@ -65,8 +67,8 @@ export interface DiscoverPanelOptions {
 }
 
 /**
- * The Discover panel: a side sheet (`<dialog>`, full screen on phones) that
- * lists news sources to follow. View only — it renders the rows the
+ * The Discover panel: a dialog (full screen on phones) that lists news sources
+ * to follow. View only — it renders the rows the
  * controller (`app/DiscoverController.ts`) streams in and reports clicks; it
  * never touches the network or storage.
  *
@@ -85,6 +87,7 @@ export interface DiscoverPanelOptions {
  */
 export class DiscoverPanel {
   private readonly dialog: HTMLDialogElement;
+  private readonly parts: DialogParts;
   private readonly list: HTMLUListElement;
   private readonly people: HTMLElement;
   private readonly peopleList: HTMLUListElement;
@@ -127,23 +130,11 @@ export class DiscoverPanel {
     private readonly opts: DiscoverPanelOptions,
   ) {
     const s = getStrings().discover;
-    this.dialog = el("dialog", "discover");
-    this.dialog.setAttribute("aria-labelledby", "discover-title");
+    this.parts = createDialog(root, "discover-dialog", s.title, { size: "xl", tall: true });
+    this.dialog = this.parts.dialog;
+    const { body } = this.parts;
 
-    const head = el("div", "discover__head");
-    const title = el("h2", "discover__title", s.title);
-    title.id = "discover-title";
-    const close = el("button", "btn btn--soft discover__close", "×");
-    close.type = "button";
-    close.setAttribute("aria-label", s.close);
-    close.title = s.close;
-    close.addEventListener("click", () => this.close());
-    head.append(title, close);
-
-    const body = el("div", "discover__body");
-    body.append(el("p", "discover__intro", s.intro));
-
-    this.permission = el("section", "discover__permission");
+    this.permission = el("section", "discover__permission panel on-fill");
     this.permission.hidden = true;
 
     const controls = el("div", "discover__controls");
@@ -156,51 +147,51 @@ export class DiscoverPanel {
     this.countrySelect.addEventListener("change", () => this.filterChanged());
     this.categorySelect.addEventListener("change", () => this.filterChanged());
 
-    const searchField = el("label", "discover__field discover__search");
-    searchField.append(el("span", "discover__label", s.searchLabel));
-    this.search = el("input", "discover__input");
+    const searchField = el("label", "field");
+    searchField.append(el("span", "field__label", s.searchLabel));
+    this.search = el("input", "input");
     this.search.type = "search";
     this.search.id = "discover-search";
     this.search.placeholder = s.searchPlaceholder;
     this.search.autocomplete = "off";
     this.search.addEventListener("input", () => this.filterChanged());
     searchField.append(this.search);
+    controls.append(searchField);
 
-    const add = el("details", "discover__add");
-    add.append(el("summary", "discover__add-summary", s.addTitle));
+    const add = el("section", "discover__add");
     const addForm = el("form", "discover__add-form");
-    const addLabel = el("label", "discover__field");
-    addLabel.append(el("span", "discover__label", s.addLabel));
-    this.addInput = el("input", "discover__input");
+    this.addInput = el("input", "input");
+    this.addInput.setAttribute("aria-label", s.addLabel);
     this.addInput.id = "discover-add";
     this.addInput.placeholder = s.addPlaceholder;
     this.addInput.autocomplete = "off";
     this.addInput.spellcheck = false;
-    addLabel.append(this.addInput);
     this.addButton = el("button", "btn btn--soft", s.addButton);
     this.addButton.type = "submit";
-    this.addError = el("p", "discover__add-error");
+    this.addError = el("p", "discover__add-error field__error");
     this.addError.setAttribute("role", "alert");
-    addForm.append(addLabel, this.addButton, this.addError);
+    addForm.append(this.addInput, this.addButton, this.addError);
     addForm.addEventListener("submit", (e) => {
       e.preventDefault();
       if (this.addButton.getAttribute("aria-disabled")) return;
       this.addError.textContent = "";
       opts.onAddAddress(this.addInput.value);
     });
-    add.append(addForm);
+    add.append(el("h3", "", s.addTitle), addForm);
 
     const bar = el("div", "discover__bar");
-    this.status = el("p", "discover__status");
+    this.status = el("p", "discover__status hint");
     this.status.setAttribute("role", "status");
-    this.retry = el("button", "btn btn--soft btn--small discover__retry", s.retry);
+    this.retry = el("button", "btn btn--soft discover__retry", s.retry);
     this.retry.type = "button";
     this.retry.hidden = true;
     this.retry.addEventListener("click", () => opts.onRetry());
     this.followAll = el("div", "discover__follow-all");
     bar.append(this.status, this.retry, this.followAll);
+    this.confirmBox = el("section", "discover__confirm-box panel on-fill");
+    this.confirmBox.hidden = true;
 
-    this.message = el("p", "discover__message");
+    this.message = el("p", "discover__message panel");
     this.message.setAttribute("role", "status");
     this.message.tabIndex = -1; // takes the focus when "Follow all" ends
     this.message.hidden = true;
@@ -214,7 +205,7 @@ export class DiscoverPanel {
     peopleTitle.id = "discover-people-title";
     this.people.setAttribute("aria-labelledby", peopleTitle.id);
     this.peopleList = el("ul", "discover__list");
-    this.people.append(peopleTitle, el("p", "discover__hint", s.peopleNote), this.peopleList);
+    this.people.append(peopleTitle, el("p", "hint", s.peopleNote), this.peopleList);
     this.people.hidden = true;
     const touched = (): void => {
       this.touchedAt = Date.now();
@@ -225,16 +216,13 @@ export class DiscoverPanel {
     body.addEventListener("scroll", touched, { passive: true });
 
     const foot = el("footer", "discover__foot");
-    const source = el("p", "discover__source", s.sourceNote);
-    const sourceLink = el("button", "discover__source-link", s.sourceLink);
-    sourceLink.type = "button";
-    sourceLink.addEventListener("click", () => opts.onOpenSource());
+    const source = el("p", "discover__source hint", s.sourceNote);
+    const sourceLink = buttonOf("btn btn--text discover__source-link", s.sourceLink, () => opts.onOpenSource());
+    sourceLink.append(icon("out", true));
     foot.append(source, sourceLink);
 
-    body.append(this.permission, controls, searchField, add, bar, this.message, this.listInfo, this.list, this.people, foot);
-    this.dialog.append(head, body);
+    body.append(el("p", "hint", s.intro), this.permission, controls, bar, this.confirmBox, this.message, this.listInfo, this.list, this.people, add, foot);
     this.dialog.addEventListener("close", () => opts.onClose());
-    root.appendChild(this.dialog);
   }
 
   get isOpen(): boolean {
@@ -334,13 +322,13 @@ export class DiscoverPanel {
       this.permission.replaceChildren();
       return;
     }
-    const button = el("button", "btn btn--primary", s.permissionButton);
+    const button = el("button", "btn", s.permissionButton);
     button.type = "button";
     button.id = "discover-allow";
     button.addEventListener("click", () => this.opts.onAllowFollowing());
     this.permission.replaceChildren(
-      el("h3", "discover__permission-title", s.permissionTitle),
-      el("p", "discover__permission-text", format(s.permissionText, { instance })),
+      el("h3", "", s.permissionTitle),
+      el("p", "hint", format(s.permissionText, { instance })),
       button,
       this.permissionNote,
     );
@@ -370,17 +358,17 @@ export class DiscoverPanel {
       return;
     }
     if (info.mode === "list") {
-      this.listInfo.replaceChildren(el("p", "discover__hint", format(s.listNote, { title: info.title })));
+      this.listInfo.replaceChildren(el("p", "hint", format(s.listNote, { title: info.title })));
       return;
     }
-    const label = el("label", "discover__own-list");
+    const label = el("label", "check");
     const box = el("input", "");
     box.type = "checkbox";
     box.id = "discover-own-list";
     box.checked = info.checked;
     box.addEventListener("change", () => this.opts.onOwnList(box.checked));
     label.append(box, el("span", "", format(s.listCreate, { title: info.title })));
-    this.listInfo.replaceChildren(label, el("p", "discover__hint", s.listCreateHint));
+    this.listInfo.replaceChildren(label, el("p", "hint", s.listCreateHint));
   }
 
   /** A line under the toolbar: follow progress, a rate-limit pause, a summary. */
@@ -392,7 +380,7 @@ export class DiscoverPanel {
 
   /** A "Follow all" runs: its button becomes "Stop". */
   setBatch(running: boolean): void {
-    const hadFocus = this.followAll.contains(document.activeElement);
+    const hadFocus = this.followAll.contains(document.activeElement) || this.confirmBox.contains(document.activeElement);
     this.batch = running;
     this.render();
     if (!hadFocus) return;
@@ -570,47 +558,48 @@ export class DiscoverPanel {
     this.confirmText!.textContent = plural(s.followAllConfirm, count);
     this.confirmNames!.textContent = asked.map((key) => this.rows.get(key)!.name).join(", ");
     this.followAllButton!.hidden = this.batch || this.confirming !== null;
-    this.confirmBox!.hidden = this.batch || this.confirming === null;
+    this.confirmBox.hidden = this.batch || this.confirming === null;
     this.stopButton!.hidden = !this.batch;
   }
 
   private buildFollowAll(): void {
     const s = getStrings().discover;
     const button = (className: string, text: string, onClick: () => void): HTMLButtonElement => {
-      const node = el("button", `btn btn--small ${className}`, text);
+      const node = el("button", `btn ${className}`, text);
       node.type = "button";
       node.addEventListener("click", (e) => {
         if (e.detail <= 1) onClick(); // not the second half of a double-click
       });
       return node;
     };
-    this.followAllButton = button("discover__follow-all-btn", "", () => {
+    this.followAllButton = button("btn--soft discover__follow-all-btn", "", () => {
       this.confirming = this.followAllKeys();
       this.render();
       no.focus();
     });
-    const yes = button("btn--primary", s.confirmYes, () => {
+    const yes = button("discover__confirm-yes", s.confirmYes, () => {
       const keys = this.confirming ?? [];
       this.confirming = null;
       if (keys.length > 0) this.opts.onFollowAll(keys);
       this.render();
     });
-    const no = button("", s.confirmNo, () => {
+    const no = button("btn--soft", s.confirmNo, () => {
       this.confirming = null;
       this.render();
       this.followAllButton?.focus();
     });
-    this.stopButton = button("discover__stop", s.stop, () => this.opts.onStopFollowAll());
-    this.confirmText = el("span", "discover__confirm");
-    this.confirmNames = el("span", "discover__confirm-names");
-    this.confirmBox = el("span", "discover__confirm-box");
-    this.confirmBox.append(this.confirmText, this.confirmNames, yes, no);
-    this.followAll.append(this.followAllButton, this.confirmBox, this.stopButton);
+    this.stopButton = button("btn--soft discover__stop", s.stop, () => this.opts.onStopFollowAll());
+    this.confirmText = el("h3", "discover__confirm");
+    this.confirmNames = el("p", "discover__confirm-names hint");
+    const answers = el("div", "btns");
+    answers.append(yes, no);
+    this.confirmBox.append(this.confirmText, this.confirmNames, answers);
+    this.followAll.append(this.followAllButton, this.stopButton);
   }
 
   private followAllButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
-  private confirmBox: HTMLElement | null = null;
+  private readonly confirmBox: HTMLElement;
   private confirmText: HTMLElement | null = null;
   private confirmNames: HTMLElement | null = null;
 
@@ -627,23 +616,27 @@ export class DiscoverPanel {
       tag.title = s.satireTitle;
       head.append(tag);
     }
-    head.append(el("span", "discover-row__acct", `@${row.acct}`));
-    main.append(head);
-    if (row.description) main.append(el("p", "discover-row__desc", truncate(row.description, descriptionMaxChars)));
+    main.append(head, el("p", "discover-row__acct", `@${row.acct}`));
+    // For an outlet its name says enough; for a person it is the only clue.
+    if (row.description && (row.kind !== "outlet" || row.manual)) main.append(el("p", "discover-row__desc", truncate(row.description, descriptionMaxChars)));
 
-    const meta: string[] = [];
-    if (row.followers !== null) meta.push(plural(s.followers, row.followers));
+    const meta: HTMLElement[] = [];
+    if (row.followers !== null) meta.push(el("span", "", plural(s.followers, row.followers)));
     const posted = lastPostText(row.lastPostAt);
-    if (posted && row.activity !== "inactive") meta.push(posted);
-    if (meta.length) main.append(el("p", "discover-row__meta", meta.join(" · ")));
+    if (posted && row.activity !== "inactive") meta.push(el("span", "", posted));
     if (row.confirmation) {
       const { by, domain } = row.confirmation;
       const [text, title] = by === "link" ? [s.verified, s.verifiedTitle] : [s.ownServer, s.ownServerTitle];
-      const badge = el("p", "discover-row__verified", `✓ ${format(text, { domain })}`);
+      const badge = el("span", "discover-row__verified", format(text, { domain }));
       badge.title = format(title, { domain });
-      main.append(badge);
+      meta.push(badge);
     }
-    if (row.suspiciouslyNew) main.append(el("p", "discover-row__flag", s.newAccount));
+    if (meta.length > 0) {
+      const line = el("p", "discover-row__meta");
+      line.append(...meta.flatMap((part, i) => (i > 0 ? [" · ", part] : [part])));
+      main.append(line);
+    }
+    if (row.suspiciouslyNew) main.append(el("p", "discover-row__flag discover-row__flag--warn", s.newAccount));
     if (row.activity === "moved" && row.movedTo) {
       main.append(el("p", "discover-row__flag", format(s.moved, { acct: `@${row.movedTo}` })));
     } else if (row.activity === "inactive") {
@@ -667,12 +660,14 @@ export class DiscoverPanel {
     return e.detail === 1 && Date.now() - movedAt >= getConfig().ui.discover.misclickGuardMs;
   }
 
-  /** "Stop following?" in place of the button; Cancel sits where the button was. */
+  /** "Unfollow" and "Cancel" in place of the button; Cancel sits exactly where that was. */
   private unfollowQuestion(row: DiscoverRow): HTMLElement {
     const s = getStrings().discover;
     const box = el("div", "discover-row__confirm");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", `${row.name}: ${s.unfollowConfirm}`);
     const no = el("button", "btn btn--soft discover-row__follow", s.confirmNo);
-    const yes = el("button", "btn btn--soft discover-row__unfollow", s.unfollowYes);
+    const yes = el("button", "btn btn--alert discover-row__unfollow", s.unfollowYes);
     yes.setAttribute("aria-label", `${row.name}: ${s.unfollowYes}`);
     no.type = yes.type = "button";
     no.addEventListener("click", (e) => {
@@ -683,7 +678,7 @@ export class DiscoverPanel {
     yes.addEventListener("click", (e) => {
       if (this.aimed(row, e)) this.opts.onUnfollow(row.key);
     });
-    box.append(el("span", "discover-row__question", s.unfollowConfirm), no, yes);
+    box.append(yes, no);
     return box;
   }
 
@@ -709,7 +704,8 @@ export class DiscoverPanel {
         break;
       case "yes":
       case "requested":
-        button.textContent = row.follow === "yes" ? `✓ ${s.following}` : s.requested;
+        if (row.follow === "yes") button.append(icon("check", true));
+        button.append(row.follow === "yes" ? s.following : s.requested);
         button.classList.add("discover-row__follow--on");
         button.setAttribute("aria-label", `${row.name}: ${row.follow === "yes" ? s.following : s.requested}`);
         button.title = s.unfollowTitle;
@@ -719,7 +715,6 @@ export class DiscoverPanel {
         break;
       case "no":
         button.textContent = s.follow;
-        button.classList.add("btn--primary");
         button.setAttribute("aria-label", format(s.followName, { name: row.name }));
         button.addEventListener("click", (e) => {
           if (this.aimed(row, e)) this.opts.onFollow(row.key);
@@ -730,9 +725,9 @@ export class DiscoverPanel {
   }
 
   private select(parent: HTMLElement, id: string, label: string): HTMLSelectElement {
-    const field = el("label", "discover__field");
-    field.append(el("span", "discover__label", label));
-    const select = el("select", "discover__input");
+    const field = el("label", "field");
+    field.append(el("span", "field__label", label));
+    const select = el("select", "input");
     select.id = id;
     field.append(select);
     parent.append(field);

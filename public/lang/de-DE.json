@@ -419,8 +419,7 @@
   },
   "discover": {
     "title": "Nachrichtenquellen finden",
-    "intro": "Folgen Sie Nachrichtenangeboten mit Ihrem Mastodon-Konto. Deren Nachrichten erscheinen dann auf Ihrer Seite.",
-    "close": "Schließen",
+    "intro": "Folgen Sie Medien mit Ihrem Mastodon-Konto. Ihre Meldungen erscheinen dann auf dieser Seite.",
     "languageLabel": "Sprache",
     "countryLabel": "Land",
     "countryAll": "Alle Länder",
@@ -504,7 +503,7 @@
     "listFailed": "Sie folgen {name} jetzt, aber die Aufnahme in Ihre Liste hat nicht geklappt. Sie können die Quelle bei Mastodon selbst in die Liste aufnehmen.",
     "notFound": "{acct} wurde nicht gefunden.",
     "permissionTitle": "Noch ein Schritt: Folgen erlauben",
-    "permissionText": "Damit Sie hier Quellen folgen können, braucht Fedi News Ihre Erlaubnis, auf {instance} Konten zu folgen und Listen zu verwalten. Sie bestätigen das einmal dort. Ihre Einstellungen und Interessen bleiben erhalten.",
+    "permissionText": "Damit Sie hier Quellen folgen können, braucht diese Seite Ihre Erlaubnis auf {instance}. Sie bestätigen das einmal dort. Ihre Einstellungen und Interessen bleiben erhalten.",
     "permissionButton": "Folgen erlauben",
     "permissionFailed": "Die Erlaubnis wurde nicht erteilt. Sie können es jederzeit noch einmal versuchen.",
     "listNote": "Neue Quellen kommen auch in Ihre Liste „{title}“.",

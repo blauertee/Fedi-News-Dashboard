@@ -532,7 +532,6 @@ export interface Strings {
   discover: {
     title: string;
     intro: string;
-    close: string;
     languageLabel: string;
     countryLabel: string;
     countryAll: string;
