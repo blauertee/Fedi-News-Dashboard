@@ -466,6 +466,11 @@ it back. For a
 German-only page: 1,226 of 7,767 pages (half of all in other languages; the rest have no
 card), and no wanted story lost.
 
+**What it takes.** 2–4 ms a story on a computer four times slower than the development machine,
+and once per page some 130 ms to take the word lists apart. Neither happens in one go: the lists
+are prepared, and the new stories begun with, in slices of `pipeline.language.sliceMs`. Without a
+choice the language is only worked out once a page was read.
+
 Known limits: an article's English headline over a German teaser counts as German when the
 page says so ("Verlosung: All you can read"); a page in two languages has one; a video called
 only by a name goes by the language set on its post; dialects and small languages the

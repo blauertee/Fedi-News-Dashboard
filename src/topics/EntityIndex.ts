@@ -1,5 +1,6 @@
 import type { TopicId } from "../domain/taxonomy.js";
 import { foldKey, shorterForms, tagText, umlautKey, unwrap } from "./tagText.js";
+import { atOnce, inSlices, type Steps } from "../util/breath.js";
 
 /** What a topic is, as far as anybody knows. */
 export type TopicKind = "subject" | "person" | "place" | "org" | "event" | "work" | "product";
@@ -62,9 +63,15 @@ export class EntityIndex {
   private readonly adjectives: Record<string, Map<string, TopicId>> = { de: new Map(), en: new Map() };
 
   static parse(text: string): EntityIndex {
+    return atOnce(EntityIndex.parsing(text));
+  }
+
+  /** …with a pause possible after every line. */
+  static *parsing(text: string): Steps<EntityIndex> {
     const index = new EntityIndex();
     const { de, en, other } = index.byKey as Record<"de" | "en" | "other", Map<string, TopicEntity | typeof OPEN>>;
     for (const line of text.split("\n")) {
+      yield;
       if (!line || line[0] === "#") continue;
       const f = line.split("\t");
       if (f[0] === "!") {
@@ -179,11 +186,11 @@ export class EntityIndex {
   }
 }
 
-/** Where the dictionary lies: beside the page, or (single-file build) in the page. */
-export async function loadEntityIndex(url: string): Promise<EntityIndex> {
+/** Where the dictionary lies: beside the page, or (single-file build) in the page. Read in slices, as it takes a slow computer a while. */
+export async function loadEntityIndex(url: string, sliceMs: number): Promise<EntityIndex> {
   const injected = (globalThis as Record<string, unknown>)["__APP_TOPICS__"];
-  if (typeof injected === "string") return EntityIndex.parse(injected);
+  if (typeof injected === "string") return inSlices(EntityIndex.parsing(injected), sliceMs);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`topic dictionary: HTTP ${res.status}`);
-  return EntityIndex.parse(await res.text());
+  return inSlices(EntityIndex.parsing(await res.text()), sliceMs);
 }

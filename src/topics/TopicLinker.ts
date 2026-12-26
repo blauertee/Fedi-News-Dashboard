@@ -144,7 +144,8 @@ let dictionary: Promise<EntityIndex> | null = null;
 
 /** The shipped dictionary, read once per page; an empty one (every tag for itself) if it can't be read. */
 function sharedDictionary(): Promise<EntityIndex> {
-  dictionary ??= loadEntityIndex(getConfig().topics.dictionary.url).catch((err) => {
+  const { url, sliceMs } = getConfig().topics.dictionary;
+  dictionary ??= loadEntityIndex(url, sliceMs).catch((err) => {
     log.warn("no topic dictionary; tags stand for themselves", { err: String(err) });
     dictionary = null; // try again next time
     return EntityIndex.parse("");

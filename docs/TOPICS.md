@@ -255,7 +255,8 @@ stories a day:
 
 - **Reading the dictionary:** 30–90 ms, once per page and only when a refresh runs, the
   Interests window is opened, or something is done with a story from before (§3.6).
-  A new tab doesn't touch it; it reads only the small list of names.
+  A new tab doesn't touch it; it reads only the small list of names. It is read in slices
+  (`topics.dictionary.sliceMs`), so the page can react in between.
 - **Reading the counts:** 30 ms, on a computer four times slower 130, in two steps (the
   pairs are a record of their own). A run reads them once and goes on with them in memory
   (`CooccurrenceStore`, `forOneRun`), and the page can react before work on them starts.

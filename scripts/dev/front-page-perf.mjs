@@ -43,7 +43,7 @@ if (!existsSync(join(ext, "manifest.json"))) {
   console.error("no dist-ext/chrome — run `make extension` first");
   process.exit(2);
 }
-const items = file ? JSON.parse(readFileSync(file, "utf8")) : pool(300);
+const items = (file ? JSON.parse(readFileSync(file, "utf8")) : pool(300)).map((i) => ({ lang: "de", ...i }));
 // The page's clock stands where the pool does.
 const NOW = file ? Math.max(...items.map((i) => Date.parse(i.sourcePostCreatedAt))) + 60_000 : Date.now();
 
