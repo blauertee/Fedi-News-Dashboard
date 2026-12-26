@@ -13,6 +13,7 @@ import { EditionStore, type CurrentEdition, type Place } from "./EditionStore.js
 import { ReadHistoryStore } from "./ReadHistoryStore.js";
 import { SavedStore } from "./SavedStore.js";
 import { StorySteering, type Undo } from "./StorySteering.js";
+import { StoryLanguageStore } from "./StoryLanguageStore.js";
 import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
 import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
 import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
@@ -84,6 +85,7 @@ export interface FrontPageDeps {
 export class FrontPageController {
   readonly editions: EditionStore;
   readonly steering: StorySteering;
+  readonly languages: StoryLanguageStore;
   readonly saved: SavedStore;
   readonly history: ReadHistoryStore;
   readonly player: VideoPlayerDialog;
@@ -116,6 +118,8 @@ export class FrontPageController {
   private awayTimer: ReturnType<typeof setTimeout> | null = null;
   /** An edition is being decided on or prepared. */
   private busy = false;
+  /** The settings asked for a new edition while one was being dealt with. */
+  private renewLater = false;
   private stopped = false;
 
   constructor(
@@ -127,6 +131,7 @@ export class FrontPageController {
     this.editions = new EditionStore(storage, platform.locks);
     this.saved = new SavedStore(storage);
     this.history = new ReadHistoryStore(storage);
+    this.languages = new StoryLanguageStore(storage);
     this.steering = new StorySteering({
       learner: deps.learner,
       blockedOutlets: deps.blockedOutlets,
@@ -137,7 +142,7 @@ export class FrontPageController {
       },
     });
     const { pool } = deps;
-    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, rescore: () => deps.rescore() });
+    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, rescore: () => deps.rescore() });
     this.player = new VideoPlayerDialog(root, {
       embeds: platform.embeds,
       onOpenExternal: (url) => platform.opener.open(url),
@@ -230,6 +235,7 @@ export class FrontPageController {
       this.history.list(),
       this.saved.list(),
       this.steering.load(),
+      this.languages.load(),
       this.applySimpleMode(),
       this.renderWeather(),
     ]);
@@ -323,7 +329,22 @@ export class FrontPageController {
   /** An edition has been dealt with: news that came meanwhile still have to be looked at. */
   private done(): void {
     this.busy = false;
+    if (this.renewLater) return void attempt("make a new edition", this.renew());
     if (this.previewDirty) this.poolChanged();
+  }
+
+  /** The settings no longer allow what the current edition shows (`EditionStore.outdate`): make another, now. */
+  async renew(): Promise<void> {
+    this.renewLater = this.busy;
+    if (this.busy) return;
+    // Made already by whoever was busy, or the first one still to come: either goes by the new settings.
+    if (!this.current || !(await this.editions.isOutdated())) return this.poolChanged();
+    this.busy = true;
+    try {
+      await this.compose("push");
+    } finally {
+      this.done();
+    }
   }
 
   /** Ask `decideEdition`, and do what it says. `opening`: nothing is on screen yet. `since`: see `reconsider`. */
@@ -334,6 +355,7 @@ export class FrontPageController {
       const edition = current?.edition ?? null;
       const [lastSeenAt, lastRefreshAt] = await Promise.all([this.editions.loadLastSeen(), this.deps.lastRefreshAt()]);
       this.refreshedAt = lastRefreshAt;
+      if (current && (await this.editions.isOutdated())) return this.isUsed(since) ? undefined : await this.compose(opening ? "replace" : "push");
       const state = { now: Date.now(), edition, lastSeenAt, lastRefreshAt, online: navigator.onLine !== false };
       // Counting takes the whole pool; most of the time the answer is "keep" without it.
       let decision = decideEdition({ ...state, qualifying: () => Infinity });
@@ -410,9 +432,12 @@ export class FrontPageController {
 
   private async compose(entry: "push" | "replace", note?: number): Promise<void> {
     await this.deps.loadPool();
+    const outdated = await this.editions.isOutdated();
     const made = await this.desk.compose(this.current, !(await this.deps.isPoolFull()));
     if (!made) {
-      if (this.current) return this.showCurrent(entry); // everything read: the edition stays
+      // Everything read: the edition stays, unless it had to go.
+      if (this.current && !outdated) return this.showCurrent(entry);
+      this.current = null;
       return this.showEmpty();
     }
     this.current = made;

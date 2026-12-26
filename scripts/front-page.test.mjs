@@ -33,6 +33,7 @@ const { DismissedStore } = await import(`${B}/app/DismissedStore.js`);
 const { ReadHistoryStore } = await import(`${B}/app/ReadHistoryStore.js`);
 const { SavedStore } = await import(`${B}/app/SavedStore.js`);
 const { StorySteering } = await import(`${B}/app/StorySteering.js`);
+const { StoryLanguageStore } = await import(`${B}/app/StoryLanguageStore.js`);
 const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { EditionDesk } = await import(`${B}/app/EditionDesk.js`);
 const { NewsPool } = await import(`${B}/app/NewsPool.js`);
@@ -309,7 +310,7 @@ function item(id, over = {}) {
   const history = new ReadHistoryStore(storage);
   const steering = new StorySteering({ learner: new InterestLearner(new TopicStore(storage), new CooccurrenceStore(storage)), blockedOutlets: new BlockedOutletStore(storage), dismissedStories: new DismissedStore(storage), onDismissed() {} });
   let now = NOW;
-  const desk = new EditionDesk({ storage, pool, editions, history, steering, now: () => now });
+  const desk = new EditionDesk({ storage, pool, editions, history, steering, languages: new StoryLanguageStore(storage), now: () => now });
   await primarySources(storage).replace(["o5.example"]);
   const first = await desk.compose(null);
   check("desk: composed and stored", same(await editions.load(), first) && storiesOf(first.page).length > 20);

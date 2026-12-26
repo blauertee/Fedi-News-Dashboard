@@ -35,6 +35,7 @@ src/                        TypeScript only — compiled to native ES modules
     NewsPool.ts             The news pool as data — the same in a tab and in the background
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
+    StoryLanguageStore.ts   The languages stories may be in (PROFILE); null: all
     OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, regional, satire (SatireSources)
     AppearanceStore.ts      Text size, light / dark (PROFILE); applied before the first paint
     SavedStore.ts           Saved stories (PROFILE, in the settings file)
@@ -111,6 +112,8 @@ src/                        TypeScript only — compiled to native ES modules
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
     statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
+    storyLanguage.ts        Which language a story is in: declared, else voted on (pure; see "The language of a story")
+    languageDetector.ts     The language of a short text by its words and script (pure)
     outletIdentity.ts       Who published an item (accounts + domain), and matching it against an outlet list
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
                             (embed allowlist, rebuilt player URLs, progressive files, what to
@@ -195,6 +198,7 @@ src/                        TypeScript only — compiled to native ES modules
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
     weatherPicker.ts        The town for the weather: search, matches, off
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
+    LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     HashtagSettings.ts      "Follow topics automatically": the switch, what is followed and why; hashtagText.ts: its words
     ExposureWatcher.ts      Which stories were really looked at (half of it, a second, in a tab on show)
     InterestsDialog.ts      Topics as a list, a step less or more
@@ -213,7 +217,7 @@ src/                        TypeScript only — compiled to native ES modules
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
-    topicsConfig.ts, hashtagConfig.ts  The two large slices, with their defaults
+    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts  The large slices, with their defaults
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
                             format / plural / Intl number, clock, day, list
@@ -255,6 +259,8 @@ scripts/
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
+  language.test.mjs         The language of stories on 520 hand-labelled ones, which sign counts, pages not opened, no
+                            other language in any block or count (npm test)
   topics.test.mjs           Topics on 1480 real stories: merges, look-alikes, noise, the tree, lookup, splits (npm test)
   topics-text.test.mjs      Topics read out of 1025 real headlines: precision, coverage, traps, counting, the pipeline (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
@@ -263,6 +269,7 @@ scripts/
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
                             made-up look-alikes: two events in the same words
+  fixtures/language/        520 real stories with what declares their language, labelled by hand
   fixtures/topics/          Tags of real stories, labelled headlines, hand labels, one real Wikipedia answer
   fixtures/hashtags/        40 real hashtags as mastodon.social answered; hashtags and tags of 2024 real stories
   dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
@@ -378,6 +385,87 @@ same items (`NewsPool` just carries them).
 - **`outletName`** — what the page calls the outlet (`pipeline/outletName`): a
   configured name (`pipeline.outlets.names`), else the card's, unless that is a
   company's or a generator's, else one made from the domain.
+
+- **`lang`** — the language of headline and teaser (next section); absent when it
+  couldn't be determined.
+
+### The language of a story
+
+`pipeline/storyLanguage` answers for the text the user would read, not for the post that
+shared it, and asks in this order:
+
+1. **What the article declares**: JSON-LD `inLanguage`, `og:locale`, `<html lang>`,
+   `content-language` (`PageMetadata.languages`); before the page is read, or if it can't be,
+   `language` of the preview card, which is what the user's server found there. This holds —
+   unless the words are overwhelmingly in another language (`overruleLead`) and the headline
+   doesn't side with the declaration: templates that say "en" over anything exist, mostly
+   on aggregators.
+2. Where nothing is declared, **a vote** of the words, a language in the address
+   (`/de/`, `es.`), the language set on the post and, if it says more than the headline,
+   the post's own words. The best must lead by `minLead`.
+3. Else **undetermined** — never a guess.
+
+Another script than Latin leaves only the languages written in it. `languageDetector`
+knows 18 languages by a list of common words each (17 KB in `pipeline.language`, written for
+this app): listed words count by how common they are, other words by how much their
+spelling resembles a list, names hardly at all.
+
+Measured on 622 stories labelled by hand (24–26 December 2026: outlets in five languages,
+posts by all sorts of people, videos, short headlines, posts without a card):
+
+| Sign | speaks for | right |
+| --- | --- | --- |
+| JSON-LD `inLanguage` | 18 % | 100 % |
+| `og:locale` | 20 % | 100 % |
+| `<html lang>` | 32 % | 98.5 % |
+| the card's `language` | 57 % | 98.6 % |
+| the address | 8 % | 96.0 % |
+| headline, by its words | 90 % | 99.1 % |
+| headline and teaser, by their words | 97 % | 99.8 % |
+| the language set on the post | 97 % | 91.7 % |
+| **all together** | 99 % | 99.7 % |
+
+Of these, 145 were drawn and labelled after the detector was finished: 144 right, one
+undetermined. None of the 340 stories in another language passed for German,
+and no German one for another. 83 % of 7,496 stories declare a language. The language
+set on the post is wrong for whole outlets (derstandard.at posts German as "en") and
+whenever somebody shares an article in a language not their own, which is why it only
+counts where nothing else does.
+
+**Where it applies.** `StoryLanguageStore.hides(item)` is part of what `EditionDesk` passes to
+the composer as `excluded`, so every block, the members of a cluster, follow-ups, stories
+from hashtags, "n new stories" and the decision whether a new edition is due all go without
+the others. The clusterer still weighs words against the whole pool; it only hands back
+allowed stories, and one of them leads. `hasArrivals` leaves them out too.
+`HashtagController` learns nothing from them, and `TagGate` lets strangers' stories in only in
+an allowed language. **Undetermined stories are hidden**: 16 of 7,496 real ones, 6 of them
+German (of 4,983) and 10 foreign or names only. **Not filtered**: past editions, saved
+and recently read stories, outlet baselines, and the topic counts as they stand.
+
+**Topics go by it too.** What a headline names is looked up in the story's own language
+(`TopicSpotter`, [TOPICS.md](TOPICS.md) §10.3), whether or not any were chosen. And while
+some are, a story in another one adds nothing to the topic counts (`Pipeline.topicsOf`):
+half of them are never opened and couldn't, and the other half would put topics among the
+interests that nothing on the page is ever about. What was counted before the choice isn't
+taken out; it fades like everything else.
+
+A changed choice marks the current edition as outdated (`EditionStore.outdate`). When the
+settings close, or the next time any page opens, another takes its place, news or not; if
+no story is left, there is none, and the page says why. The one before joins the past
+editions as it was.
+
+**Pages not opened.** With a choice made, `Pipeline.enrich` doesn't fetch the page of a story
+whose card has headline and teaser, whose words leave no doubt that they are in another
+language, and where neither card nor address names an allowed one. It stays in the pool with
+what the card says, topics included, so the settings can list it and "all languages" brings
+it back. For a
+German-only page: 1,226 of 7,767 pages (half of all in other languages; the rest have no
+card), and no wanted story lost.
+
+Known limits: an article's English headline over a German teaser counts as German when the
+page says so ("Verlosung: All you can read"); a page in two languages has one; a video called
+only by a name goes by the language set on its post; dialects and small languages the
+detector doesn't know are taken at their page's word.
 
 **Posts without a card.** Mastodon makes no preview card for a post with a
 picture attached. `ContentFilter.linkOf` takes such a post by the first article

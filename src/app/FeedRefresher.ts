@@ -18,6 +18,7 @@ import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { loadOutletLists } from "./OutletListStore.js";
+import { StoryLanguageStore } from "./StoryLanguageStore.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
 import { TagGate } from "../hashtags/TagGate.js";
@@ -100,6 +101,7 @@ export class FeedRefresher {
       topicScorer: new TopicScorer(hierarchy, cooccurrence),
       blockedOutlets: new BlockedOutletStore(this.platform.storage),
       outletLists: () => loadOutletLists(this.platform.storage),
+      storyLanguages: () => new StoryLanguageStore(this.platform.storage).load(),
     });
   }
 

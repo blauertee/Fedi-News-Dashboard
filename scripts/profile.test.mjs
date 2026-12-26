@@ -41,6 +41,7 @@ const { AppearanceStore } = await import(`${B}/app/AppearanceStore.js`);
 const { StorySteering } = await import(`${B}/app/StorySteering.js`);
 const { DismissedStore } = await import(`${B}/app/DismissedStore.js`);
 const { primarySources } = await import(`${B}/app/OutletListStore.js`);
+const { StoryLanguageStore } = await import(`${B}/app/StoryLanguageStore.js`);
 const { SetupStore } = await import(`${B}/startpage/SetupStore.js`);
 const { StartPagePrefs } = await import(`${B}/startpage/StartPagePrefs.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
@@ -477,6 +478,7 @@ async function readProfile(storage) {
       "the text size": () => new AppearanceStore(other.storage).save({ textSize: "large", theme: "auto" }),
       "simple mode": () => prefs.setSimpleMode(true),
       "the helper's name": () => prefs.setHelperName("Kim"),
+      "the languages of stories": () => new StoryLanguageStore(other.storage).save(["de"]),
       "the main sources": () => primarySources(other.storage).add("late.example"),
       "more like this": () => steering.more(story),
       "nothing more from": () => steering.block(story),
@@ -535,7 +537,7 @@ async function readProfile(storage) {
   // Every module that touches the PROFILE tier must be one whose keys are
   // registered in keys.ts + ProfileTransfer's table — a new one fails here.
   const exempt = new Set(["src/platform/storage/StorageFacade.ts", "src/platform/storage/StorageBackend.ts", "src/platform/storage/ExtensionBackend.ts", "src/platform/storage/AndroidBackend.ts", "src/platform/storage/DevIndexedDBBackend.ts", "src/util/debug.ts"]);
-  const expected = ["src/app/AppearanceStore.ts", "src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SavedStore.ts", "src/app/SettingsStore.ts", "src/hashtags/HashtagStore.ts", "src/startpage/SetupStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicSplitStore.ts", "src/topics/TopicStore.ts"];
+  const expected = ["src/app/AppearanceStore.ts", "src/app/BlockedOutletStore.ts", "src/app/LocaleStore.ts", "src/app/OutletListStore.ts", "src/app/SavedStore.ts", "src/app/SettingsStore.ts", "src/app/StoryLanguageStore.ts", "src/hashtags/HashtagStore.ts", "src/startpage/SetupStore.ts", "src/startpage/StartPagePrefs.ts", "src/topics/TopicSplitStore.ts", "src/topics/TopicStore.ts"];
   const users = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {

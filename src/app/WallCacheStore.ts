@@ -10,8 +10,10 @@ const KEY = "wallItems";
  *  optional `backfilledAt` ("Load older" items). Rev 4: optional `video`
  *  (inline playback). Rev 5: optional `section` and `flags`, and the posting
  *  account on each sharer (`acct`). Rev 6: optional `outletName`. Rev 7: a
- *  video's optional `fallbacks`. Rev 8: optional `viaTag` (followed hashtags). */
-const REVISION = 8;
+ *  video's optional `fallbacks`. Rev 8: optional `viaTag` (followed hashtags).
+ *  Rev 10: optional `lang` — an older item without one would pass for undetermined —
+ *  and topics read out of the headline where nobody tagged the story. */
+const REVISION = 10;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;

@@ -338,7 +338,9 @@
     "findSources": "Nachrichtenquellen finden",
     "lookBack": "Weiter zurückschauen",
     "allHidden": "Alle Meldungen betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben.",
-    "showHidden": "Ausgeblendete Webseiten ansehen"
+    "showHidden": "Ausgeblendete Webseiten ansehen",
+    "otherLanguages": "Alle neuen Meldungen sind in Sprachen, die für diese Seite nicht ausgewählt sind.",
+    "showLanguages": "Sprachen auswählen"
   },
   "login": {
     "title": "Mit Mastodon anmelden",
@@ -387,6 +389,21 @@
     "feedSourceHint": "Von allen, denen Sie folgen, oder nur aus einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
     "feedHome": "Allen, denen ich folge",
     "feedList": "Liste: {title}",
+    "languages": "Sprachen der Meldungen",
+    "languagesHint": "Gilt auch für alles, was andere weiterempfehlen.",
+    "languagesWhen": "Die Seite wird neu aufgebaut, wenn Sie die Einstellungen schließen. Frühere Ausgaben bleiben, wie sie sind.",
+    "languagesAll": "Alle Sprachen",
+    "languagesSome": "Nur bestimmte",
+    "languageCount": {
+      "one": "zurzeit {count} Meldung",
+      "other": "zurzeit {count} Meldungen"
+    },
+    "languagesHidden": {
+      "one": "{count} Meldung in anderen Sprachen ausgeblendet",
+      "other": "{count} Meldungen in anderen Sprachen ausgeblendet"
+    },
+    "languagesLook": "Ansehen",
+    "languagesLookLabel": "Ausgeblendete Meldungen in anderen Sprachen ansehen",
     "span": "Wie weit zurück",
     "spanHint": "Eine neue Ausgabe berücksichtigt Meldungen aus diesem Zeitraum. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
     "spanHours": {
@@ -434,6 +451,10 @@
   "pick": {
     "primaryTitle": "Leitquellen auswählen",
     "regionalTitle": "Regionale Quellen auswählen",
+    "hiddenStoriesTitle": "In anderen Sprachen",
+    "hiddenStoriesText": "Diese Meldungen stehen nicht auf der Seite, weil sie in einer anderen Sprache sind oder weil sich ihre Sprache nicht erkennen ließ.",
+    "hiddenStoryFrom": "{outlet} · {language}",
+    "languageUnknown": "Sprache unklar",
     "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
     "done": "Fertig"
   },
@@ -449,6 +470,7 @@
     "skipped": "Übersprungen",
     "steps": {
       "sources": "Nachrichtenquellen",
+      "languages": "Sprachen der Meldungen",
       "primarySources": "Leitquellen",
       "regionalOutlets": "Regionale Quellen",
       "town": "Wetter",
@@ -458,6 +480,7 @@
       "simpleMode": "Fertig"
     },
     "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
+    "languagesText": "In welchen Sprachen dürfen Meldungen sein? Andere zeigt die Seite dann nie, auch wenn sie jemand weiterempfiehlt.",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
     "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",

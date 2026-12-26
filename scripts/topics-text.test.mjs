@@ -43,7 +43,9 @@ const { TopicScorer } = await import(`${B}/topics/TopicScorer.js`);
 const { TopicCatalog } = await import(`${B}/topics/TopicCatalog.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { TopicTagger } = await import(`${B}/pipeline/stages/TopicTagger.js`);
-const { listedTags } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
+const { listedTags, metadataProbe } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
+const { languageOfStory } = await import(`${B}/pipeline/storyLanguage.js`);
+const { StoryLanguageStore } = await import(`${B}/app/StoryLanguageStore.js`);
 const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { MastodonApi } = await import(`${B}/mastodon/MastodonApi.js`);
@@ -59,6 +61,8 @@ function check(name, cond, detail = "") {
 const index = EntityIndex.parse(globalThis.__APP_TOPICS__);
 const linker = new TopicLinker(index);
 const { labelled, fresh } = JSON.parse(file("fixtures/topics/headlines.json"));
+/** The story's language as the pipeline finds it out; `page`: what its page declares, null for nothing. */
+const spoken = (title, teaser, page, status = null) => languageOfStory({ title, description: teaser, url: "https://a.example/x", page: page ? [page] : [], status }).lang;
 const read = (title, teaser = "", language = "de", outlet = undefined) => linker.inText({ title, teaser, language }, { outlet }).map((t) => t.id);
 function memStorage() {
   const store = new Map();
@@ -76,7 +80,7 @@ function memStorage() {
   const count = (rows) => {
     const n = { stories: rows.length, covered: 0, topics: 0, right: 0, wanted: 0, found: 0, wrong: [], unknown: [] };
     for (const { title, teaser, language, outlet, must, may, not } of rows) {
-      const got = read(title, teaser, language, outlet);
+      const got = read(title, teaser, spoken(title, teaser, language), outlet);
       n.topics += got.length;
       n.wanted += must.length;
       n.found += must.filter((t) => got.includes(t)).length;
@@ -107,7 +111,7 @@ function memStorage() {
   check("… two of three later ones (≥ 64 %)", share(later.covered, later.stories) >= 64, share(later.covered, later.stories));
   check("recall ≥ 35 %", share(poor.found, poor.wanted) >= 35 && share(control.found, control.wanted) >= 35);
 
-  const all = [...labelled, ...fresh].map(([outlet, language, title, teaser]) => ({ outlet, language, title, teaser }));
+  const all = [...labelled, ...fresh].map(([outlet, page, title, teaser]) => ({ outlet, language: spoken(title, teaser, page), title, teaser }));
   const once = all.map((s) => linker.inText(s, s));
   const backwards = [...all].reverse().map((s) => new TopicLinker(EntityIndex.parse(globalThis.__APP_TOPICS__)) && linker.inText(s, s)).reverse();
   check("the same words give the same topics, whatever was read before", isDeepStrictEqual(once, backwards));
@@ -161,10 +165,19 @@ function memStorage() {
   some("a person in the first sentence below", ["Friedrich Merz"], "Scharfe Kritik am Kanzler", "de", "Friedrich Merz hat die Länder enttäuscht. Mehr dazu am Abend.");
   check("… only the first", !read("Scharfe Kritik", "Die Länder sind enttäuscht. Friedrich Merz schweigt.").includes("Friedrich Merz"));
 
-  const unsaid = (title, teaser, postLanguage) => linker.inText({ title, teaser, language: null, postLanguage }).map((t) => t.id);
+  const unsaid = (title, teaser, status) => read(title, teaser, spoken(title, teaser, null, status));
   check("no page language: the words tell, not the post", unsaid("Finnland sieht hinter dem Marschflugkörper keinen gezielten Angriff", "Die Informationen sind weiter spärlich", "en").includes("Marschflugkörper"));
-  check("… but a post in a third language isn't read", unsaid("La France et la Russie", "Le président est à Paris", "fr").length === 0);
-  check("… nor a page in one", read("Donald Trump e la Russia", "", "it").length === 0);
+  check("… a third language isn't read", unsaid("La France et la Russie", "Le président est à Paris", "fr").length === 0);
+  check("… whatever the page calls itself", read("Donald Trump e la Russia", "", "it").length === 0);
+  check("a language nobody could tell isn't read either", read("Donald Trump, Russland, Nvidia", "", null).length === 0);
+  // The same letters, two languages: each headline goes by its own.
+  for (const [word, title, own, other] of [
+    ["Gift", "Gift im Trinkwasser: Behörden warnen", "de", "en"], ["Strikes", "Strikes in Germany: trains stand still", "en", "de"], ["Handy", "Handy am Steuer wird teurer", "de", "en"], ["climate change", "How climate change drives up prices", "en", "de"],
+  ]) {
+    const [here, there] = [read(title, "", own), read(title, "", other)];
+    check(`"${word}" is read by its own language's names only`, !there.some((t) => index.get(t).kind === "subject"), { here, there });
+  }
+  check("… and by those it is", read("How climate change drives up prices", "", "en").includes("Klimawandel") && read("Der Klimawandel treibt die Preise", "", "de").includes("Klimawandel"));
   check("the outlet itself is no topic", !read("Spiegel Online bekommt neue Leser", "", "de", "spiegel.de").some((t) => /Spiegel/.test(t)) && !read("BBC announces new season", "", "en", "bbc.co.uk").includes("British Broadcasting Corporation"));
   check("nothing in, nothing out", read("").length === 0 && read("!!! — ???", "…").length === 0 && read("constructor __proto__ toString", "", "en").length === 0);
 }
@@ -227,6 +240,17 @@ function memStorage() {
   const netzpolitik = `<div class="taxonomy-category wp-block-post-terms"><a href="https://netzpolitik.org/category/datenschutz/" rel="tag">Datenschutz</a></div><div class="taxonomy-post_tag wp-block"><a href="https://netzpolitik.org/tag/biometrie/" rel="tag">Biometrie</a><span>, </span><a href="https://netzpolitik.org/tag/k/" rel="tag">K&amp;K</a></div>`;
   check("… another site's as well", isDeepStrictEqual(listedTags(netzpolitik, "https://netzpolitik.org/2026/x/"), ["Datenschutz", "Biometrie", "K&K"]));
   check("… and nowhere else", listedTags(bbc, "https://news.example/x").length === 0 && listedTags("", "https://www.bbc.co.uk/").length === 0);
+
+  // The list stands far below the head: the page must not count as read before it, and is within the cap.
+  const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", headline: "x", inLanguage: "en-GB", ...o })}</script>`;
+  const stopsAt = (html) => {
+    const done = metadataProbe();
+    for (let end = 2000; end < html.length + 2000; end += 2000) if (done(html.slice(0, end))) return Math.min(end, html.length);
+    return html.length;
+  };
+  const long = (head) => `<html lang="en-GB"><head>${head}</head><body>${"<p>Text of the article.</p>".repeat(8000)}${bbc}</body></html>`;
+  check("a page that names no keywords is read as far as its list", stopsAt(long(ld({}))) === long(ld({})).length && long(ld({})).length < getConfig().pipeline.metadataEnricher.maxBytes);
+  check("… one that does ends with its head, which has declared the language as well", stopsAt(long(ld({ keywords: ["Weather"] }))) <= 2000);
 }
 
 // ---- through the pipeline ----------------------------------------------------------------------
@@ -242,29 +266,65 @@ function memStorage() {
     account: { id: "1", acct: "a", display_name: "A", url: "https://home.example/@a" },
     card: { url, title, description: "", type: "link", provider_name: "A", image: null, html: "" },
   });
-  const raws = [...Object.keys(pages), "https://b.example/gone/ukraine-300.html"].map((url, i) => post(String(i + 1), url, i === 2 ? "Die Ukraine und Russland verlängern die Waffenruhe" : "Karte", "en"));
-  const backend = {
-    async request({ url }) {
-      const body = url.startsWith("https://home.example/") ? raws : (pages[url] ?? "");
-      const ok = body !== "";
-      return { finalUrl: url, status: ok ? 200 : 503, ok, headers: {}, text: async () => body, json: async () => body };
-    },
+  /** Posts through the real pipeline: the stories by address, the counts, the pages opened. */
+  const run = async (raws, pages, languages = null) => {
+    const opened = [];
+    const backend = {
+      async request({ url }) {
+        const isApi = url.startsWith("https://home.example/");
+        if (!isApi) opened.push(url);
+        const body = isApi ? raws : (pages[url] ?? "");
+        const ok = body !== "";
+        return { finalUrl: url, status: ok ? 200 : 503, ok, headers: {}, text: async () => body, json: async () => body };
+      },
+    };
+    const storage = memStorage();
+    await storage.set("SECRET", "accessToken", "t", 1);
+    await new StoryLanguageStore(storage).save(languages);
+    const net = new NetFacade(backend, storage, { apiConcurrency: 2, scrapeConcurrency: 2, scrapePerHost: 2, userAgent: "test", apiTimeoutMs: 9e4, deadlineGraceMs: 9e4 });
+    const settings = new SettingsStore(storage);
+    await settings.load();
+    const api = new MastodonApi(net, "home.example");
+    const refresher = new FeedRefresher({ net, storage, locks: null, channel: () => null }, settings, new TopicStore(storage), "home.example");
+    const items = new Map();
+    for await (const e of refresher.buildPipeline(new StatusListSource(api, await api.accountStatuses("1", 40))).run({})) if (e.type === "settled" && e.item) items.set(e.item.canonicalUrl, e.item);
+    return { items, opened, data: await new CooccurrenceStore(storage).snapshot() };
   };
-  const storage = memStorage();
-  await storage.set("SECRET", "accessToken", "t", 1);
-  const net = new NetFacade(backend, storage, { apiConcurrency: 2, scrapeConcurrency: 2, scrapePerHost: 2, userAgent: "test", apiTimeoutMs: 9e4, deadlineGraceMs: 9e4 });
-  const settings = new SettingsStore(storage);
-  await settings.load();
-  const api = new MastodonApi(net, "home.example");
-  const refresher = new FeedRefresher({ net, storage, locks: null, channel: () => null }, settings, new TopicStore(storage), "home.example");
-  const items = new Map();
-  for await (const e of refresher.buildPipeline(new StatusListSource(api, await api.accountStatuses("1", 40))).run({})) if (e.type === "settled" && e.item) items.set(e.item.canonicalUrl, e.item);
+  const raws = [...Object.keys(pages), "https://b.example/gone/ukraine-300.html"].map((url, i) => post(String(i + 1), url, i === 2 ? "Die Ukraine und Russland verlängern die Waffenruhe" : "Karte", "en"));
+  const { items, data } = await run(raws, pages);
   const [bare, tagged, unread] = [...Object.keys(pages), "https://b.example/gone/ukraine-300.html"].map((u) => items.get(u));
   check("a page without tags: topics from its own headline", isDeepStrictEqual(bare?.topics, ["Polen", "Unbemanntes Luftfahrzeug"]) && bare.tags.length === 0, bare?.topics);
   check("a page with a telling tag: that one", isDeepStrictEqual(tagged?.topics, ["Rüstungsindustrie"]), tagged?.topics);
   check("a page that couldn't be read: topics from the post's card", isDeepStrictEqual(unread?.topics, ["Ukraine", "Russland", "Waffenruhe"]), unread?.topics);
-  const data = await new CooccurrenceStore(storage).snapshot();
   check("… which aren't counted, as before", data.n === 2 && !data.df["Waffenruhe"], data.df);
+
+  // ---- stories in several languages ----
+  const T = {
+    de: ["Die Regierung streitet über den Klimawandel und die neuen Rechenzentren", "Nach langen Verhandlungen haben sich die Parteien noch nicht auf einen Entwurf geeinigt."],
+    en: ["How climate change and the new data centers divide the government of Poland", "The parties have not settled on a draft after long talks, officials said on Friday."],
+    // Letters that mean something in German or English: "Rat", "Gift", "Essen", "Die".
+    fr: ["Le Rat et la Nation : Essen, Nvidia et la Bourse selon Donald Trump", "Après de longues négociations, les partis se sont mis d’accord sur un texte qui doit être adopté."],
+  };
+  const told = (lang, declared = lang) => `<html lang="${declared}"><head><meta property="og:type" content="article"><meta property="og:title" content="${T[lang][0]}"><meta property="og:description" content="${T[lang][1]}"></head><body></body></html>`;
+  const address = (what) => `https://a.example/lokales/${what}-100.html`;
+  const shared = (id, what, lang, cardLang = lang) => {
+    const p = post(id, address(what), T[lang][0], "de"); // whoever shares it writes German
+    return { ...p, card: { ...p.card, description: T[lang][1], language: cardLang } };
+  };
+  // "doubtful": the card claims German, so the page is opened; "template": it calls itself English and is German.
+  const several = [shared("11", "deutsch", "de"), shared("12", "english", "en"), shared("13", "francais", "fr"), shared("14", "doubtful", "en", "de"), shared("15", "template", "de", "en")];
+  const theirs = { [address("deutsch")]: told("de"), [address("english")]: told("en"), [address("francais")]: told("fr"), [address("doubtful")]: told("en"), [address("template")]: told("de", "en") };
+  const all = await run(several, theirs);
+  const topicsOf = (r, what) => r.items.get(address(what))?.topics;
+  check("German, and German under an English template: read as German", ["deutsch", "template"].every((w) => all.items.get(address(w)).lang === "de" && topicsOf(all, w).join() === "Klimawandel"), ["deutsch", "template"].map((w) => topicsOf(all, w)));
+  check("English: as English, to the same topics", topicsOf(all, "english").join() === "Klimawandel,Rechenzentrum,Polen", topicsOf(all, "english"));
+  check("French: not at all, whatever its words mean elsewhere", all.items.get(address("francais")).lang === "fr" && topicsOf(all, "francais").length === 0, topicsOf(all, "francais"));
+  check("with all languages every tagged or readable story counts", all.data.n === 4 && all.data.df["Klimawandel"] === 4, [all.data.n, all.data.df]);
+
+  const german = await run(several, theirs, ["de"]);
+  check("only German: the pages of the others aren't opened, unless there is a doubt", german.opened.map((u) => u.split("/").pop()).sort().join() === "deutsch-100.html,doubtful-100.html,template-100.html", german.opened);
+  check("… they still have the topics their card names, by their own language", isDeepStrictEqual(topicsOf(german, "english"), topicsOf(all, "english")) && topicsOf(german, "francais").length === 0, topicsOf(german, "english"));
+  check("… but don't count, opened or not: what is never shown is no interest to list", german.data.n === 2 && german.data.df["Klimawandel"] === 2 && !german.data.df["Polen"], [german.data.n, german.data.df]);
 }
 
 if (failures.length) {

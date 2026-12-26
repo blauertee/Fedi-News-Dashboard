@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, pool, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
+import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, pool, pressStatus, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -643,6 +643,14 @@ const scenarios = {
         check("…with the number of accounts followed", (await s.until("document.querySelector('.is-open').textContent", (t) => t.includes("24"))).includes("Sie folgen 24 Konten auf Mastodon."));
         await s.shot("sources");
         await next();
+        check("next: the languages of stories, with the keyboard at their heading", (await s.ev(step)) === "languages" && (await s.ev("document.activeElement.textContent")) === DE.setup.steps.languages);
+        const ticked = "[...document.querySelectorAll('.is-open .check input:checked')].map((c) => c.value).join()";
+        const stored = "window.__fedi.storage.get('PROFILE', 'storyLanguages', 1)";
+        check("…the page's own is suggested, and nothing holds yet", (await s.ev(ticked)) === "de" && (await s.ev("document.querySelector('input[name=setup-languages]:checked').value")) === "some" && (await s.ev(stored)) === null);
+        await s.shot("languages");
+        await s.ev("document.querySelector('.is-open .check input[value=en]').click()"); // the made-up posts are English
+        await next();
+        check("…confirmed, it does", JSON.stringify(await s.until(stored, Boolean)) === '["de","en"]' && (await s.ev(rows))[1] === "languages:done Deutsch und Englisch", await s.ev(rows));
         check("next: the main sources, with the keyboard at their heading", (await s.ev(step)) === "primarySources" && (await s.ev("document.activeElement.textContent")) === DE.setup.steps.primarySources);
         await s.until("document.querySelectorAll('.is-open .check').length", (n) => n > 0, 30_000);
         check("…the outlets come as the news arrive", (await s.ev("document.querySelectorAll('.is-open .check').length")) > 0);
@@ -650,9 +658,9 @@ const scenarios = {
         const names = await s.ev("[...document.querySelectorAll('.is-open .check')].slice(0, 2).map((c) => { c.querySelector('input').click(); return c.textContent; })");
         await next();
         await s.click(".is-open .step-row__do .btn--text");
-        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[2] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
+        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[3] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
         await next();
-        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[3].startsWith("town:skipped"));
+        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[4].startsWith("town:skipped"));
         await s.click("input[name=setup-size][value=large]");
         check("the text size changes at once", (await s.ev("getComputedStyle(document.documentElement).fontSize")) === "18px");
         await s.shot("textSize");
@@ -660,7 +668,7 @@ const scenarios = {
         await s.until(`${state}.then((v) => v.steps.town)`, Boolean);
         await reload(s.send);
         check("opened again in the middle: the first open step", (await s.until(step, Boolean)) === "helperName", await s.ev(rows));
-        check("…and what was chosen is still there", (await s.until(rows, (r) => r[1].includes(names[0])))[1].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
+        check("…and what was chosen is still there", (await s.until(rows, (r) => r[2].includes(names[0])))[2].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
         await s.ev("(() => { const i = document.querySelector('#setup-helper'); i.value = 'Anna'; i.dispatchEvent(new Event('change')); return 0; })()");
         await next();
         check("the optional features: following topics is off, and is switched on here", (await s.ev(step)) === "extras" && (await s.ev("document.querySelector('#setup-hashtags').checked")) === false);
@@ -686,7 +694,7 @@ const scenarios = {
         await s.click("#settings-for-helper");
         await s.click("#settings-tab-simple");
         await s.click("#settings-setup");
-        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 7).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
+        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 8).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
         await s.click("#setup-later");
         check("\"Continue later\": back to the news", (await s.until("!document.querySelector('#setup') && document.querySelector('#front-page').offsetParent !== null", Boolean)) === true);
         reportErrors(s);
@@ -712,6 +720,105 @@ const scenarios = {
         } finally { s.close(); }
       }
     }
+  },
+
+  /** Only some languages: a mixed timeline with boosts, in every part of the page, in the counts, in the settings, and back. */
+  async languages() {
+    const day = Array.from({ length: 150 }, (_, i) => {
+      const lang = ["de", "en", "de", "en", "fr"][i % 5];
+      // What others boost is in other languages, and newer.
+      return pressStatus(lang, 9000 - i, 1 + i * 7, { now: EVENING, boost: lang !== "de" });
+    });
+    const everywhere = async (s) => {
+      const found = [];
+      for (const tab of await s.ev(Q.tabs)) {
+        await s.click(`#tab-${tab}`);
+        await s.until(Q.tab, (t) => t === tab);
+        found.push(...(await s.ev("[...document.querySelectorAll('.view:not([hidden]) [data-url]')].map((e) => e.dataset.url)")), ...(await s.ev("[...document.querySelectorAll('.view:not([hidden]) :is(.also, .continuity) a')].map((a) => a.href)")));
+      }
+      await s.click("#tab-overview");
+      return [...new Set(found)];
+    };
+    const inLanguage = (urls, lang) => urls.filter((u) => u.includes(`.${lang}.press.example/`)).length;
+    const chosen = (list) => ({ storyLanguages: [list, 1] });
+    for (const [width, height, theme] of [[1366, 650, "light"], [390, 844, "dark"]]) {
+      const fake = server({ timeline: day });
+      const s = await session("languages", { width, height, theme, route: fake.route, seed: seedScript({ profile: chosen(["de"]) }) });
+      const openNews = async () => {
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await s.click("#settings-tab-news");
+      };
+      const value = "document.querySelector('#settings-page-news .set:has(#settings-story-languages) .set__value').textContent";
+      const hidden = "document.querySelector('.languages__hidden').textContent";
+      try {
+        await s.until(Q.order, (o) => o.length > 0, 40_000);
+        await s.until(`window.__fedi.storage.get('CACHE', 'wallItems', ${REV.wallItems}).then((w) => w?.length ?? 0)`, (n) => n >= 150, 40_000);
+        const german = await everywhere(s);
+        check(`[${width}] only German: every story on every tab is, though most of the timeline isn't`, german.length >= 20 && inLanguage(german, "de") === german.length, german.filter((u) => !u.includes(".de.")));
+        check(`[${width}] …no page of a boosted story in another language was opened`, fake.articles.length > 0 && inLanguage(fake.articles, "de") === fake.articles.length, fake.articles.filter((u) => !u.includes(".de.")).slice(0, 3));
+        check(`[${width}] …and the page says nothing about it`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        await s.shot("german");
+
+        const before = await s.ev(Q.seen);
+        fake.set({ timeline: [...Array.from({ length: 9 }, (_, k) => pressStatus("en", 9100 + k, 0, { now: EVENING, boost: true })), ...day] });
+        await s.click(".update .btn");
+        check(`[${width}] nine new English stories are nothing new`, (await s.until(Q.update, (u) => u.state === "none", 20_000)).state === "none", await s.ev(Q.update));
+        // Another tab has fetched some more.
+        await s.refreshed([["en", 6, 920], ["de", 4, 940], ["fr", 5, 960]].flatMap(([lang, n, from]) => fresh(n, from).map((i, k) => ({ ...i, lang, canonicalUrl: `https://o${k}.${lang}.press.example/s/${from + k}` }))));
+        const offer = await s.until(Q.update, (u) => u.state === "new", 20_000);
+        check(`[${width}] …with four German ones among fifteen, four are`, /^4 /.test(offer.label), offer);
+        const after = await s.ev(Q.seen);
+        check(`[${width}] …and nothing on the page has moved`, JSON.stringify(after) === JSON.stringify(before), [Object.values(before)[0], Object.values(after)[0]]);
+
+        await openNews();
+        const count = Number.parseInt(await s.ev(hidden), 10);
+        check(`[${width}] settings: what is chosen, and how many stories that hides`, (await s.ev(value)) === "Deutsch" && count >= 90 && (await s.ev(hidden)).includes("Meldungen in anderen Sprachen ausgeblendet"), [await s.ev(value), await s.ev(hidden)]);
+        await s.shot("settings");
+        await s.click("#settings-hidden-stories");
+        await s.until(Q.dialog, (d) => /pick/.test(d ?? ""));
+        const list = await s.ev("[...document.querySelectorAll('#pick-dialog .names li')].map((l) => l.textContent)");
+        check(`[${width}] …and which: headline, outlet, language`, list.length === count && list.every((t) => /. · (Englisch|Französisch)$/.test(t)), [list.length, count, list[0]]);
+        await s.shot("hidden");
+        await s.click("#pick-done");
+        await s.click("#settings-story-languages");
+        const offered = await s.ev("[...document.querySelectorAll('#pick-dialog .check')].map((c) => c.textContent)");
+        check(`[${width}] …to choose from: the page's own, those in the news with their number, some more`, /^Deutschzurzeit \d+ Meldungen$/.test(offered[0]) && /^Englischzurzeit/.test(offered[1]) && /^Französischzurzeit/.test(offered[2]) && offered.includes("Italienisch"), offered);
+        check(`[${width}] …the last one can't be unticked`, (await s.ev("document.querySelector('#pick-dialog .check input[value=de]').disabled")) === true);
+        for (const [what, q] of [["fits", Q.cut], ["every control at least 44 px", Q.small]]) check(`[${width}] …${what}`, (await s.ev(q)).length === 0, (await s.ev(q)).slice(0, 4));
+        await s.shot("choose");
+        await s.click("input[name=settings-languages][value=all]");
+        await s.until("window.__fedi.storage.get('PROFILE', 'storyLanguages', 1)", (l) => l?.length === 0);
+        check(`[${width}] all languages: the page behind stays as it is until the settings close`, (await s.ev(value)) === DE.settings.languagesAll && JSON.stringify(await s.ev("[...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => e.dataset.url)")) === JSON.stringify(Object.keys(before)));
+        await s.click("#pick-done");
+        await s.key("Escape");
+        await s.until(Q.dialog, (d) => d === null);
+        await s.until("[...document.querySelectorAll('.story')].some((e) => e.dataset.url.includes('.en.press'))", Boolean, 20_000);
+        const all = await everywhere(s);
+        check(`[${width}] …then a new edition has them all again`, inLanguage(all, "en") > 0 && inLanguage(all, "fr") > 0 && inLanguage(all, "de") > 0, all.length);
+        check(`[${width}] …and the one before is kept as it was`, (await s.ev(`window.__fedi.storage.get('CACHE', 'pastEditions', ${REV.pastEditions})`))?.[0]?.blocks.every((b) => b.stories.every((x) => x.url.includes(".de."))) === true);
+
+        // Chosen, and the page is left before the settings close: the next one goes by it all the same.
+        await openNews();
+        await s.click("#settings-story-languages");
+        await s.click("input[name=settings-languages][value=some]");
+        await s.until("window.__fedi.storage.get('CACHE', 'editionOutdated', 1)", Boolean);
+        await reload(s.send);
+        await s.until(Q.order, (o) => o.length > 0, 20_000);
+        const strict = await everywhere(s);
+        check(`[${width}] chosen and reloaded at once: only German again`, strict.length > 0 && inLanguage(strict, "de") === strict.length, strict.filter((u) => !u.includes(".de.")));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    // Nothing in the chosen language: the page says why, and the helper finds the way out.
+    const s = await session("languages-none", { route: server({ timeline: day.filter((p) => p.reblog) }).route, seed: seedScript({ profile: chosen(["de"]) }) });
+    try {
+      check("no story in a chosen language: the empty page says so", (await s.until("document.querySelector('#front-page').innerText", (t) => t.includes(DE.empty.otherLanguages), 40_000)).includes(DE.empty.otherLanguages));
+      await s.shot("empty");
+      await s.ev(`[...document.querySelectorAll('#front-page button')].find((b) => b.textContent === ${JSON.stringify(DE.empty.showLanguages)}).click()`);
+      check("…and leads to the setting", (await s.until("document.activeElement.id", (id) => id === "settings-story-languages")) === "settings-story-languages");
+      reportErrors(s);
+    } finally { s.close(); }
   },
 
   /** Every window, in both languages and at the three widths: nothing cut off, nothing too small to hit. */
@@ -760,6 +867,10 @@ const scenarios = {
             }
           });
           await window_("pick", ["#settings-btn", "#settings-tab-sources", "#settings-primary"]);
+          await window_("languages", ["#settings-btn", "#settings-tab-news", "#settings-story-languages"], async () => {
+            await s.click("input[name=settings-languages][value=some]");
+            await look("languages-some");
+          });
           await window_("logout", ["#settings-btn", "#settings-tab-account", "#settings-logout"]);
           reportErrors(s);
         } finally { s.close(); }
@@ -1071,7 +1182,7 @@ const scenarios = {
       await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
       await s.click(".menu [data-action=less]");
       await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
       for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
         await s.click(button);
         await sleep(300);

@@ -384,6 +384,8 @@ interface RawCard {
   embed_url?: string | null;
   width?: number | null;
   height?: number | null;
+  /** Mastodon 4.0+. */
+  language?: string | null;
 }
 
 interface RawMedia {
@@ -443,6 +445,7 @@ function mapCard(c: RawCard): PreviewCard {
     embedUrl: c.embed_url ?? "",
     width: num(c.width),
     height: num(c.height),
+    language: c.language ?? null,
   };
 }
 

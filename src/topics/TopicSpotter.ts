@@ -22,17 +22,17 @@ import { foldKey } from "./tagText.js";
  *  - In a story about sport a town is mostly a team.
  *  - Whatever else the teaser mentions is too often a source, a venue or an example.
  *
- * German and English only, the languages the dictionary knows well. Pure.
+ * Only in the story's own language, and that must be German or English, the two the
+ * dictionary knows well: "Rat" in a French headline, or in one nobody can place, names
+ * nothing. Which language it is, `pipeline/storyLanguage` has found out. Pure.
  */
 
 export interface StoryText {
   title: string;
   /** Below the headline; "" if there is none. */
   teaser: string;
-  /** Two-letter language of the page; null = unknown, then the words tell … */
+  /** The language these words are in (`NewsItem.lang`), which decides what they can mean; null = unknown. */
   language: string | null;
-  /** … unless the post says it is in a third one. (Whether it is German or English, posts get wrong: derstandard.at's all claim English.) */
-  postLanguage?: string | null;
 }
 
 /** A topic a story's words name. */
@@ -63,8 +63,8 @@ interface Hit extends SpottedTopic {
 
 /** The topics `text` names, those of the headline first; at most `maxTopics`. */
 export function spotTopics(index: EntityIndex, text: StoryText, cfg: Knobs = getConfig().topics.inText): SpottedTopic[] {
-  const language = languageOf(text);
-  if (!language) return [];
+  const { language } = text;
+  if (language !== "de" && language !== "en") return [];
   const title = hitsIn(index, text.title, language, "title", cfg);
   const [first = ""] = text.teaser.split(/(?<=[.!?]) /, 1);
   const below = hitsIn(index, first, language, "teaser", cfg);
@@ -193,19 +193,6 @@ function adjectiveOf(index: EntityIndex, word: string, language: Language): Topi
 }
 
 const capitals = (text: string): number => (text.match(/\p{Lu}/gu) ?? []).length;
-
-/** The language of the page if it is one we read; if the page didn't say, the one most of the text's small words belong to. */
-function languageOf({ title, teaser, language, postLanguage }: StoryText): Language | null {
-  const isRead = (l: string): l is Language => l === "de" || l === "en";
-  if (language) return isRead(language) ? language : null;
-  if (postLanguage && !isRead(postLanguage)) return null;
-  const { minLanguageHits, languageLead } = getConfig().pipeline.storyClusterer;
-  const stops = stopwords();
-  const keys = `${title} ${teaser}`.split(/[^\p{L}]+/u).map(foldKey);
-  const [de, en] = (["de", "en"] as const).map((l) => keys.filter((k) => stops[l].has(k)).length) as [number, number];
-  if (Math.max(de, en) < minLanguageHits || Math.max(de, en) < languageLead * Math.min(de, en)) return null;
-  return de > en ? "de" : "en";
-}
 
 let source: unknown = null;
 let known: Record<Language, Set<string>> | null = null;

@@ -9,6 +9,7 @@ import { createDialog, type DialogParts } from "./dialog.js";
 import { checkList, choice, optionOf, selectBox, setChoice, settingRow, textField, toggleRow, type CheckOption } from "./formParts.js";
 import { HashtagSettings, type HashtagActions } from "./HashtagSettings.js";
 import type { HashtagState } from "../hashtags/state.js";
+import { languageRow, type LanguageActions, type LanguageValues } from "./LanguageSettings.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
@@ -34,6 +35,8 @@ export interface SettingsValues {
   /** Undefined where articles can't open in a reader view. */
   readerView?: boolean;
   weather: WeatherChoice;
+  /** Which languages stories may be in, and which there are. */
+  languages: LanguageValues;
   /** Outlets seen in the news, by name. */
   outlets: OutletChoice[];
   /** Outlet ids, most preferred first. */
@@ -53,7 +56,7 @@ export interface SignedInAccount {
 }
 
 /** What the settings and the setup checklist can both change. */
-export interface SettingsActions extends WeatherActions, HashtagActions {
+export interface SettingsActions extends WeatherActions, HashtagActions, LanguageActions {
   load(): Promise<SettingsValues>;
   /** Costs a request, so it is asked only when a view shows it. */
   loadAccount(): Promise<SignedInAccount>;
@@ -84,13 +87,13 @@ export interface SettingsDialogOptions extends SettingsActions {
   onOpenInterests(): void;
   onOpenSetup(): void;
   onLogout(): void;
-  /** The dialog closed: changes that need the pool rebuilt are applied once, here. */
+  /** The dialog closed: changes that need the pool rebuilt, or another edition, are applied once, here. */
   onClose(): void;
   /** "Back up the settings" (ui/ProfileTransferSection); absent where unsupported. */
   transferSection?: HTMLElement;
 }
 
-export type SettingsFocus = "hours" | "hidden" | "town";
+export type SettingsFocus = "hours" | "hidden" | "languages" | "town";
 
 const PAGES = ["display", "news", "sources", "topics", "extras", "simple", "account"] as const;
 type PageId = (typeof PAGES)[number];
@@ -98,6 +101,7 @@ type PageId = (typeof PAGES)[number];
 const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
   hours: { page: "news", target: "#settings-hours" },
   hidden: { page: "sources", target: "#settings-hidden" },
+  languages: { page: "news", target: "#settings-story-languages" },
   town: { page: "extras", target: "#settings-town" },
 };
 
@@ -105,7 +109,7 @@ const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
  * Settings, in two windows. The short one is all there is in simple mode: text
  * size, light or dark, whom to ask — and the way to the other, "For the helper".
  * That one has everything, in a few short pages. Every change takes effect at
- * once; a changed source or time span when the window closes.
+ * once; a changed source, time span or language of stories when the window closes.
  */
 export class SettingsDialog {
   private readonly short: DialogParts;
@@ -294,6 +298,7 @@ export class SettingsDialog {
     );
     return [
       settingRow(s.feedSource, s.feedSourceHint, source),
+      languageRow(v.languages, this.opts, (title, content) => this.openPicker(title, content), () => this.say(s.saved)),
       settingRow(s.span, s.spanHint, hours),
       settingRow(s.refresh, s.refreshHint, minutes),
       ...(v.backgroundRefresh === undefined
@@ -361,15 +366,19 @@ export class SettingsDialog {
   private pick(kind: "primary" | "regional", v: SettingsValues, onChange: () => void): void {
     const s = getStrings();
     const save = kind === "primary" ? (ids: string[]) => this.opts.onPrimary(ids) : (ids: string[]) => this.opts.onRegional(ids);
-    this.picker.heading.textContent = kind === "primary" ? s.pick.primaryTitle : s.pick.regionalTitle;
-    this.picker.body.replaceChildren(
+    this.openPicker(kind === "primary" ? s.pick.primaryTitle : s.pick.regionalTitle, [
       el("p", "hint", kind === "primary" ? s.settings.primaryHint : s.settings.regionalHint),
       outletChecks(kind, v, (ids) => {
         v[kind] = ids;
         onChange();
         void save(ids).then(() => this.say(s.settings.saved));
       }),
-    );
+    ]);
+  }
+
+  private openPicker(title: string, content: HTMLElement[]): void {
+    this.picker.heading.textContent = title;
+    this.picker.body.replaceChildren(...content);
     showOverlay(this.picker.dialog);
     this.picker.body.scrollTop = 0;
   }

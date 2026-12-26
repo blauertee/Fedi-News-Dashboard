@@ -10,6 +10,7 @@ import { FollowService, type FollowResult, type FollowTarget, type FollowingSnap
 import type { DiscoveredOutlet } from "../discovery/types.js";
 import type { FediProfile } from "../mastodon/accounts.js";
 import { SatireSources } from "./OutletListStore.js";
+import { StoryLanguageStore } from "./StoryLanguageStore.js";
 import { DiscoverPanel, type DiscoverRow, type FollowState } from "../ui/DiscoverPanel.js";
 import { HttpError, RateLimitedError, isRateLimited, retryAtOf, toAppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
@@ -92,7 +93,14 @@ export class DiscoverController {
     panel.open();
     void this.refreshPermission();
     void this.refreshListInfo();
-    if (!this.loaded) void this.load(this.language || defaultLanguage());
+    if (!this.loaded) void this.startLanguage().then((language) => this.load(language));
+  }
+
+  /** The language last looked at, else one stories may be in: others' would never be shown. */
+  private async startLanguage(): Promise<string> {
+    if (this.language) return this.language;
+    const allowed = await new StoryLanguageStore(this.opts.platform.storage).load();
+    return [...(allowed ?? [])].find((l) => l in getConfig().discovery.wikidata.languages) ?? defaultLanguage();
   }
 
   private ensurePanel(): DiscoverPanel {

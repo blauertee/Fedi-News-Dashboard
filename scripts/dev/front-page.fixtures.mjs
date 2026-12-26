@@ -15,7 +15,7 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 8, lastFetchAt: 1, edition: 4, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
+export const REV = { wallItems: 10, lastFetchAt: 1, edition: 5, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -80,6 +80,30 @@ export function rawStatus(id, minutesAgo, now = Date.now()) {
     tags: [{ name: "politics" }], reblog: null, media_attachments: [],
     account: { id: "1", acct: "a", display_name: "", url: "", followers_count: 0 },
   };
+}
+
+const SENTENCES = {
+  de: [
+    (a, b) => [`Stadtrat in ${a} beschließt neuen Haushalt für die Schulen`, `Nach langer Beratung haben sich die Parteien geeinigt. Was das für ${b} bedeutet, steht erst im Frühjahr fest.`],
+    (a, b) => [`Forscher aus ${a} finden Spuren einer alten Siedlung`, `Die Mauern liegen nur einen Meter unter der Erde. In ${b} sollen sie im Sommer gezeigt werden.`],
+    (a, b) => [`Warum die Brücke bei ${a} noch immer gesperrt ist`, `Seit einem Jahr wird gebaut, und niemand weiß, wann der Verkehr nach ${b} wieder rollt.`],
+  ],
+  en: [
+    (a, b) => [`City council in ${a} approves a new budget for schools`, `After a long debate the parties have reached an agreement. What it means for ${b} will only be known in spring.`],
+    (a, b) => [`Researchers from ${a} find traces of an old settlement`, `The walls are just one metre below the ground. They will be shown in ${b} next summer.`],
+  ],
+  fr: [(a, b) => [`Le conseil municipal de ${a} adopte un nouveau budget pour les écoles`, `Après de longues discussions, les partis se sont mis d’accord. Les conséquences pour ${b} seront connues au printemps.`]],
+};
+/** Headline and teaser of story `id` on `${lang}.press.example`: real sentences around made-up names. */
+export const sentences = (lang, id) => SENTENCES[lang][id % SENTENCES[lang].length](name(id, 0), name(id, 1));
+
+/** A raw post linking such a story; `boost`: shared by somebody who writes German, as the timeline has it then. */
+export function pressStatus(lang, id, minutesAgo, { boost = false, now = Date.now(), ...over } = {}) {
+  const s = rawStatus(id, minutesAgo, now);
+  const [title, description] = sentences(lang, id);
+  Object.assign(s, { language: lang, card: { ...s.card, url: `https://o${id % 7}.${lang}.press.example/s/${id}`, title, description, provider_name: `${{ de: "Bote", en: "Gazette", fr: "Journal" }[lang]} ${id % 7}`, language: lang }, ...over });
+  // The timeline is ordered by the entry's id, which is the boost's own.
+  return boost ? { ...s, uri: `https://${INSTANCE}/b/${id}`, card: null, content: "", language: "de", reblog: { ...s, id: String(id + 100_000) } } : s;
 }
 
 /** A plain grey PNG, wide enough to count as a picture (`ui.story.minPictureWidthPx`). */
@@ -161,7 +185,7 @@ export function weeksOfReading({ topic, tag, now, days = 60 }) {
 
 /**
  * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
- * for `news*.example`, a picture for every `pictures.example` address (404 for those
+ * for `news*.example` and `*.press.example` (`pressStatus`), a picture for every `pictures.example` address (404 for those
  * in `broken`). Hashtags: `followed` (names) is what the account follows, `tagPosts` what
  * a tag's timeline has; everybody but account 1 is a stranger. `set()` changes it while a
  * check runs; `delayMs` makes it slow.
@@ -170,6 +194,8 @@ export function server(opts = {}) {
   const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], ...opts };
   const requests = [];
   const posts = [];
+  /** Article pages opened on `*.press.example`. */
+  const articles = [];
   const route = async (req) => {
     const u = new URL(req.url);
     if (u.host === "pictures.example") {
@@ -182,6 +208,14 @@ export function server(opts = {}) {
       const section = { 0: "Politik/Ausland", 1: "Wirtschaft", 2: "Sport" }[id % 3];
       const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), articleSection: section, keywords: "politics" };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
+    }
+    const press = /^o\d\.(de|en|fr)\.press\.example$/.exec(u.host);
+    if (press) {
+      articles.push(req.url);
+      const id = Number(u.pathname.split("/").pop());
+      const [title, teaser] = sentences(press[1], id);
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
+      return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html lang="${press[1]}"><head><title>${title}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
     if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 404, body: "" };
     requests.push(req.url);
@@ -213,7 +247,7 @@ export function server(opts = {}) {
     }
     return { status: 404, body: { error: "not stubbed" } };
   };
-  return { route, requests, posts, state, set: (next) => Object.assign(state, next) };
+  return { route, requests, posts, articles, state, set: (next) => Object.assign(state, next) };
 }
 
 /**

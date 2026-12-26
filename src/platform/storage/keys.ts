@@ -61,10 +61,13 @@ export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
 export const SAVED_STORIES = { key: "savedStories", rev: 1 } as const;
 /** Text size and light/dark, an `Appearance` (`app/AppearanceStore`). */
 export const APPEARANCE = { key: "appearance", rev: 1 } as const;
+/** Languages stories may be in, a `string[]` of primary subtags; empty or absent:
+ *  all of them (`app/StoryLanguageStore`). */
+export const STORY_LANGUAGES = { key: "storyLanguages", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 3: whether the checklist is
- *  to be shown is kept beside the steps. */
+ *  to be shown is kept beside the steps. A step added later is simply open. */
 export const SETUP_STATE = { key: "setupState", rev: 3 } as const;
 /** Hashtags the app follows for the user, the switch for it and what was undone
  *  (`hashtags/HashtagStore`). Account-bound: both the consent and the record of

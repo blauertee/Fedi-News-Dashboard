@@ -215,7 +215,7 @@ stories/day = posts/day · (qualifying, new stories + 0.5) / (posts looked at + 
 - used on 5 of 6 days, no day with over half of the week's posts (**an event of the day
   is not a topic**), by at least 2 accounts a day;
 - no single account behind over 60 % of the qualifying posts (then follow *it*);
-- at least 40 % of the sample in the user's language;
+- at least 40 % of the sample in the user's language (or those chosen under *Languages of stories*);
 - all followed tags together ≤ 15 % of what the user's own sources bring.
 
 ### Checked on real tags
@@ -549,7 +549,9 @@ hashtag (§2), and is the one place where stored ids are brought up to date
 A story nobody tagged may have topics that were read out of its headline (TOPICS.md §10).
 They are in `NewsItem.topics` and count in `n` and `df` like any other. In `by`,
 `spelled` and `hashtags` they are not: a hashtag is only worth following if at least two
-newsrooms really *tag* with it.
+newsrooms really *tag* with it. Stories in a language the user doesn't want to read
+(*Languages of stories*) are in none of these: they aren't counted, never on the page, hence
+never "shown and not opened", and left out when the pool is looked at.
 
 Not from there: rubrics and brands (article addresses), supply (the server). Co-occurrence
 *pairs* aren't used.

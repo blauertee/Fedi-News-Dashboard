@@ -18,6 +18,7 @@ import { resolveVideo } from "./VideoResolver.js";
 import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
+import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -39,6 +40,8 @@ export interface PipelineStages {
   blockedOutlets: BlockedOutletStore;
   /** The regional and satire outlets, read once per run (`loadOutletLists`). */
   outletLists: () => Promise<OutletLists>;
+  /** The languages stories may be in (`app/StoryLanguageStore`), read once per run; null: all. */
+  storyLanguages?: () => Promise<ReadonlySet<string> | null>;
 }
 
 /**
@@ -100,6 +103,8 @@ interface Candidate {
   statuses: MastodonStatus[];
   /** Behind a link shortener — the outlet isn't known before the page is opened. */
   shortened: boolean;
+  /** The language set on the post it came from. */
+  postLanguage: string | null;
 }
 
 /** What one enrichment came to. */
@@ -114,6 +119,7 @@ interface RunState {
   knownUrls: ReadonlySet<string>;
   blocked: ReadonlySet<string>;
   lists: OutletLists;
+  languages: ReadonlySet<string> | null;
   dedup: Deduplicator;
   /** Who represents a URL in this run: the candidate, later its finished item. */
   owners: Map<string, NewsItem>;
@@ -266,6 +272,7 @@ export class Pipeline {
         linkOnly: link !== null,
         statuses: [status],
         shortened: hostMatches(url, shortenerHosts),
+        postLanguage: status.language ?? null,
       };
       byUrl.set(url, candidate);
       candidates.push(candidate);
@@ -310,6 +317,7 @@ export class Pipeline {
       knownUrls: opts.knownUrls ?? new Set(),
       blocked,
       lists,
+      languages: (await this.stages.storyLanguages?.()) ?? null,
       dedup,
       owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
     };
@@ -358,6 +366,10 @@ export class Pipeline {
    * the platform must not learn of it before the user presses play
    * (docs/PRIVACY.md) — its page would add nothing either (YouTube's are over
    * 1 MB, with the same generic keywords on every video).
+   *
+   * Nor is the page of a story that is certainly in a language the user doesn't
+   * want (`isForeign`): it won't be shown. It keeps what the card says, in case they
+   * want that language after all.
    */
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
@@ -366,12 +378,23 @@ export class Pipeline {
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
-      const topics = await this.topicsOf(c, hashtags, { outlet: item.outletDomain }, wordsOf(c, item.canonicalUrl, item.title, item.description));
-      const own: NewsItem = { ...item, topics };
+      const words = { title: item.title, description: item.description, ...spoken(languageOf(c, item)) };
+      const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run);
+      const own: NewsItem = { ...item, ...words, topics };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);
       return { item: own };
+    }
+    const expected = languageOf(c, item);
+    if (isForeign(c, expected, run.languages)) {
+      if (item.viaTag) return this.prune(item, "other-language");
+      const known: NewsItem = { ...item, ...spoken(expected) };
+      known.topics = this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(known, item.canonicalUrl));
+      classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists);
+      run.owners.set(known.canonicalUrl, known);
+      debug.sample("language", { url: item.canonicalUrl, title: item.title, lang: expected.lang, page: "not read" });
+      return { item: known };
     }
     let meta: PageMetadata | null = null;
     let finalUrl = item.canonicalUrl;
@@ -408,12 +431,12 @@ export class Pipeline {
     }
 
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
-    const title = meta?.title?.trim() || item.title;
-    const description = meta?.description?.trim() || item.description;
+    const told = { title: meta?.title?.trim() || item.title, description: meta?.description?.trim() || item.description };
+    const words = { ...told, ...spoken(languageOf(c, { ...told, canonicalUrl: finalUrl }, meta)) };
     // Without the page there is nothing to count: hashtags and the post's words alone aren't recorded.
     const topics = meta
-      ? await this.topicsOf(c, rawTags, { outlet: item.outletDomain, language: meta.language ?? null }, wordsOf(c, finalUrl, title, description, meta.language))
-      : this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, wordsOf(c, finalUrl, title, description));
+      ? await this.topicsOf(c, words, rawTags, { outlet: item.outletDomain, language: meta.language ?? null }, finalUrl, run)
+      : this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(words, finalUrl));
 
     // The page may know a better (or the only) playable source: its own mp4,
     // og:video, twitter:player or JSON-LD embedUrl.
@@ -436,9 +459,8 @@ export class Pipeline {
     // `item` may have gained sharers or a card since the task started: read it last.
     const enriched: NewsItem = {
       ...item,
+      ...words,
       kind,
-      title,
-      description,
       imageUrl: image ?? video?.poster ?? null,
       tags: rawTags,
       topics,
@@ -490,11 +512,15 @@ export class Pipeline {
 
   /**
    * A story's topics, counted — unless a followed hashtag brought it: the statistics
-   * describe the user's own sources, and would otherwise feed on themselves.
+   * describe the user's own sources, and would otherwise feed on themselves. Nor is a
+   * story counted that the page won't show because of its language: its topics would
+   * turn up among the interests, although nothing on the page is ever about them.
    */
-  private async topicsOf({ item, hashtags }: Candidate, rawTags: string[], context: TagContext, text: TaggedText): Promise<TopicId[]> {
+  private async topicsOf({ item, hashtags }: Candidate, words: StoryWords, rawTags: string[], context: TagContext, url: string, run: RunState): Promise<TopicId[]> {
     const { tagger } = this.stages;
-    return item.viaTag ? tagger.normalize(rawTags, context, text) : tagger.tag(rawTags, context, hashtags, text);
+    const text = taggedText(words, url);
+    const counts = !item.viaTag && !isOtherLanguage(words, run.languages);
+    return counts ? tagger.tag(rawTags, context, hashtags, text) : tagger.normalize(rawTags, context, text);
   }
 
   private baselineSample(item: NewsItem): BaselineSample {
@@ -512,10 +538,40 @@ export class Pipeline {
   }
 }
 
+/** What the user will read of a story, and in which language that is. */
+type StoryWords = Pick<NewsItem, "title" | "description" | "lang">;
+
 /** What the tagger may read topics out of, if the tags name none. */
-function wordsOf(c: Candidate, url: string, title: string, teaser: string, language?: string): TaggedText {
-  const postLanguage = c.statuses[0]?.language?.slice(0, 2).toLowerCase() ?? null;
-  return { url, title, teaser, language: language ?? null, postLanguage };
+function taggedText({ title, description, lang }: StoryWords, url: string): TaggedText {
+  return { url, title, teaser: description, language: lang ?? null };
+}
+
+/** The language of a story by all that is known: of its post, its card and, once it was read, its page. */
+function languageOf(c: Candidate, { title, description, canonicalUrl }: Pick<NewsItem, "title" | "description" | "canonicalUrl">, meta: PageMetadata | null = null): StoryLanguage {
+  return languageOfStory({
+    title,
+    description,
+    url: canonicalUrl,
+    page: meta?.languages ?? [],
+    card: c.card?.language ?? null,
+    status: c.postLanguage,
+    post: c.postText,
+  });
+}
+
+function spoken({ lang }: StoryLanguage): { lang?: string } {
+  return lang === null ? {} : { lang };
+}
+
+/**
+ * Whether the page needn't be read, because the story is in another language than the
+ * user wants and there is no doubt about it: the card gives headline and teaser, their
+ * words settle it, and neither the card nor the address names a wanted language.
+ */
+function isForeign(c: Candidate, { lang, sure }: StoryLanguage, allowed: ReadonlySet<string> | null): boolean {
+  if (allowed === null || !sure || lang === null || allowed.has(lang)) return false;
+  if (!c.card?.title.trim() || c.linkOnly || c.shortened) return false;
+  return ![languageCode(c.card.language), languageOfUrl(c.item.canonicalUrl)].some((l) => l !== null && allowed.has(l));
 }
 
 /** An address without its query. */

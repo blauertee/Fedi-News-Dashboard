@@ -401,8 +401,12 @@ spelling in the dictionary counts, with the endings a name takes on in a sentenc
 - **Towns in a story about sport** are teams.
 - At most `maxTopics` (5); on average it finds 1.8.
 
-The page says its language. If it doesn't, the function words of headline and teaser do —
-not the post: all of derstandard.at's claim to be English.
+**In the story's own language, and no other:** a German spelling is only looked for in a
+German headline, an English one in an English headline, and nothing is in a French one or in
+one whose language nobody can tell ("Le Rat", "Gift"). Names of places, people and organisations
+count in both. The language is the one the rest of the app goes by (`NewsItem.lang`: what the
+page declares, unless the words plainly contradict it; ARCHITECTURE.md, "The language of a
+story"), not the post's: all of derstandard.at's claim to be English.
 
 ### 10.4 What a topic read from a headline counts for
 
@@ -422,6 +426,11 @@ user's own pool, all because the subject turns out to be less rare than its tags
 longer do: #trump (on 4.9 % of the stories, the limit is 4) and #kirche.
 
 The Interests list for all 33 outlets together goes from 624 to 784 topics.
+
+**Stories in a language that wasn't chosen** (Settings → *News* → *Languages of stories*) have
+topics, but count for nothing, neither their tags nor their headlines. The page never shows
+them, so their topics would only be names in the list that no switch there does anything to.
+Counts from before the choice stay, and fade.
 
 **Stability.** A function of the words, the dictionary and the user's own corrections
 (`separate`, §4): the same on every device and run, whatever else is in the pool.

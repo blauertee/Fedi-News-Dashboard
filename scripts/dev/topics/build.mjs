@@ -556,12 +556,14 @@ if (process.argv.includes("--audit")) {
   // Read out of headlines often, hardly ever a tag there: some of these belong into GENERAL or NOT_IN_TEXT.
   if (corpus.some((i) => i.title)) {
     const { TopicLinker } = await app("topics/TopicLinker");
+    const { languageOfStory } = await app("pipeline/storyLanguage");
+    const spoken = (i) => languageOfStory({ title: i.title, description: i.teaser ?? "", url: i.url ?? "", page: i.pageLang ? [i.pageLang] : [] }).lang;
     const linker = new TopicLinker(index);
     const met = new Map();
     for (const i of corpus) {
       const own = linker.linkAll(i.tags, { language: i.pageLang, outlet: i.outlet }).map((l) => l.id);
       if (own.length < 4 || !i.title) continue;
-      for (const { id, spelling } of linker.inText({ title: i.title, teaser: i.teaser ?? "", language: i.pageLang }, { outlet: i.outlet })) {
+      for (const { id, spelling } of linker.inText({ title: i.title, teaser: i.teaser ?? "", language: spoken(i) }, { outlet: i.outlet })) {
         const m = met.get(id) ?? met.set(id, { n: 0, tagged: 0, as: new Set() }).get(id);
         m.n++;
         m.as.add(spelling);
