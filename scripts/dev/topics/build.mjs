@@ -14,6 +14,9 @@
  * Broader topics: IPTC's hierarchy, a few plain rules for people, places and
  * organisations, else the shortest Wikidata path to an IPTC subject.
  *
+ * Which of them can be read out of a headline (docs/TOPICS.md §10): `-` after the
+ * kind and `~` before a spelling say no, `+` lines hold the countries' adjectives.
+ *
  * Sources and licences: Wikidata (CC0), Wikipedia titles, redirects and
  * clickstream (CC BY-SA 4.0 / CC0), IPTC Media Topics (CC BY 4.0).
  */
@@ -22,7 +25,7 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { createGunzip, gzipSync } from "node:zlib";
 import { CACHE, ROOT, UA, app, bare, has, readJson, sha, sleep, sparql, writeJson } from "./lib.mjs";
-import { NAMES, OPEN, PARENTS, ROOTS, SAME } from "./curated.mjs";
+import { ADJECTIVES, GENERAL, NAMES, NOT_IN_TEXT, OPEN, PARENTS, ROOTS, SAME } from "./curated.mjs";
 
 const { foldKey, tagText, unwrap, umlautKey, shorterForms, isJunk } = await app("topics/tagText");
 const { EntityIndex, KIND_LETTERS } = await app("topics/EntityIndex");
@@ -201,6 +204,7 @@ const located = new Map((await sparql("p-P131", "SELECT ?i ?o WHERE { ?i wikibas
 const plain = (t) => t.length <= 40 && !/^\.|[():/|;,]/.test(t) && /^[\p{Script=Latin}\d\s.&'’+–-]+$/u.test(t) && /\p{L}/u.test(t);
 const map = { de: new Map(), en: new Map() }; // key → qid
 const picks = {};
+const severalWords = { de: new Set(), en: new Set() }; // keys of spellings with more than one word
 const open = { de: new Set(), en: new Set() }; // keys known to be ambiguous
 const redirectOnly = { de: new Set(), en: new Set() }; // known from a redirect alone: often a typo or a foreign name
 const target = (q) => SAME[q] ?? q;
@@ -209,6 +213,7 @@ for (const l of LANGS) {
   const cand = new Map(); // key → { rank, e, tie }
   const put = (text, rank, e) => {
     const k = foldKey(text);
+    if (/[\s-]/.test(text)) severalWords[l].add(k);
     if (!plain(text) || k.length < (rank >= 4 ? 2 : 3)) return;
     // Three letters are too few to be generous with: "Grü" must not answer for "GRU".
     if (k.length <= 3 && k !== text.toLowerCase().replace(/[.\s-]/g, "")) return;
@@ -479,6 +484,14 @@ const shipped = [...needed].map((id) => byId.get(id)).filter(Boolean).sort((a, b
 const shippedQ = new Set(shipped.map((e) => e.qid));
 const usedKeys = new Set([...uses.keys()].flatMap((k) => [foldKey(tagText(k.slice(3))), foldKey(unwrap(tagText(k.slice(3))))]));
 
+// In a text, a subject's spelling must be its name or a hand-made one, or one that news sites tag with, or several words: "warmer" leads to heating, but not in a headline.
+const general = new Set(GENERAL);
+for (const id of [...general, ...Object.keys(ADJECTIVES)]) if (!needed.has(id)) console.log("curated for headlines, but no topic:", id);
+const untold = new Set(NOT_IN_TEXT.map((w) => w.slice(0, 3) + foldKey(w.slice(3))));
+const callsIt = (e, l, k) =>
+  [idOf(e), e.name.de, e.name.en].some((n) => n && foldKey(bare(n)) === k) || (names.get(e.qid) ?? []).some((w) => w.startsWith(l) && foldKey(w.slice(3)) === k);
+const doubtful = (e, l, k) => untold.has(`${l}:${k}`) || (e.kind === "subject" && !severalWords[l].has(k) && !usedKeys.has(k) && !callsIt(e, l, k));
+
 const keysOf = new Map(shipped.map((e) => [e.qid, { de: [], en: [], other: [] }]));
 for (const l of LANGS) for (const [k, q] of map[l]) if (shippedQ.has(q)) keysOf.get(q)[l].push(k);
 for (const [k, q] of other) if (q && shippedQ.has(q)) keysOf.get(q).other.push(k);
@@ -496,13 +509,18 @@ for (const e of shipped) {
     const rest = spare.filter((k) => !redirectOnly[l].has(k)).slice(0, MAX_KEYS - redirected.length);
     keys[l] = [...new Set([...sure, ...rest, ...redirected])].sort();
   }
+  for (const l of LANGS) keys[l] = keys[l].map((k) => (doubtful(e, l, k) ? `~${k}` : k));
   const both = keys.de.filter((k) => keys.en.includes(k));
   const only = (l) => keys[l].filter((k) => !both.includes(k)).join(",");
   const letter = Object.entries(KIND_LETTERS).find(([, k]) => k === (e.kind === "country" ? "place" : e.kind))[0];
-  lines.push([idOf(e), e.qid.slice(1), letter, parent.get(idOf(e)).id ?? "", e.name.de, e.name.en === e.name.de ? "" : e.name.en, both.join(","), only("de"), only("en"), keys.other.filter((k) => !both.includes(k)).sort().join(",")].join("\t").replace(/\t+$/, ""));
+  lines.push([idOf(e), e.qid.slice(1), general.has(idOf(e)) ? `${letter}-` : letter, parent.get(idOf(e)).id ?? "", e.name.de, e.name.en === e.name.de ? "" : e.name.en, both.join(","), only("de"), only("en"), keys.other.filter((k) => !LANGS.every((l) => keys[l].includes(k) || keys[l].includes(`~${k}`))).sort().join(",")].join("\t").replace(/\t+$/, ""));
+}
+for (const l of LANGS) {
+  const words = Object.entries(ADJECTIVES).flatMap(([id, list]) => list.split(" ").filter((w) => w.startsWith(`${l}:`)).map((w) => `${foldKey(w.slice(3))}=${id}`));
+  lines.push(`+\t${l}\t${words.sort().join(",")}`);
 }
 // "Ambiguous" matters only where another language, or a shorter form, would otherwise answer.
-const answers = { de: new Set([...keysOf.values()].flatMap((k) => k.de)), en: new Set([...keysOf.values()].flatMap((k) => k.en)) };
+const answers = Object.fromEntries(LANGS.map((l) => [l, new Set([...keysOf.values()].flatMap((k) => k[l].map((x) => x.replace("~", ""))))]));
 for (const l of LANGS) {
   const o = l === "de" ? "en" : "de";
   const list = [...open[l]].filter((k) => k.length <= 26 && !answers[l].has(k) && (answers[o].has(k) || shorterForms(k, l).some((s) => answers[l].has(s)) || answers[l].has(umlautKey(k) ?? "")));
@@ -510,7 +528,7 @@ for (const l of LANGS) {
 }
 const head = `# Topic dictionary, built ${new Date().toISOString().slice(0, 10)} by scripts/dev/topics/build.mjs - do not edit (curated.mjs is the place).
 # Sources: Wikidata (CC0); Wikipedia titles and redirects (CC BY-SA 4.0, en/de.wikipedia.org); IPTC Media Topics (CC BY 4.0, iptc.org). This file: CC BY-SA 4.0.
-# id, Wikidata number, kind, broader, German name, English name, keys: both languages, German, English, others`;
+# id, Wikidata number, kind (-: too general to be read out of a text), broader, German name, English name, keys (~: not in a text): both languages, German, English, others`;
 const text = `${head}\n${lines.join("\n")}\n`;
 mkdirSync(new URL("public/topics/", ROOT), { recursive: true });
 writeFileSync(option("out") ?? new URL("public/topics/topics.txt", ROOT), text);
@@ -532,9 +550,27 @@ if (process.argv.includes("--audit")) {
   console.log("\nFOUND UNDER ANOTHER NAME\n" + rows.filter((s) => s.e && foldKey(bare(s.e.id)) !== foldKey(s.tag) && foldKey(s.e.names.de ?? s.e.names.en) !== foldKey(s.tag)).map((s) => `${s.l === "de" ? "" : `${s.l}:`}${s.tag}→${s.e.names.de ?? s.e.names.en}`).join(" | "));
   console.log("\nUNKNOWN\n" + rows.filter((s) => !s.e && !isJunk(tagText(s.tag))).map((s) => `${s.l === "de" ? "" : `${s.l}:`}${s.tag}(${s.n})`).join(" | "));
   // Some of these are two meanings ("Office"), some one topic under two numbers: those belong into SAME.
-  const inDe = new Map([...keysOf].flatMap(([q, k]) => k.de.map((key) => [key, q])));
-  const split = [...keysOf].flatMap(([q, k]) => k.en.filter((key) => inDe.has(key) && inDe.get(key) !== q).map((key) => `${key}: ${idOf(E.get(inDe.get(key)))} / ${idOf(E.get(q))}`));
+  const inDe = new Map([...keysOf].flatMap(([q, k]) => k.de.map((key) => [key.replace("~", ""), q])));
+  const split = [...keysOf].flatMap(([q, k]) => k.en.map((x) => x.replace("~", "")).filter((key) => inDe.has(key) && inDe.get(key) !== q).map((key) => `${key}: ${idOf(E.get(inDe.get(key)))} / ${idOf(E.get(q))}`));
   console.log("\nONE THING IN GERMAN, ANOTHER IN ENGLISH\n" + split.sort().join(" | "));
+  // Read out of headlines often, hardly ever a tag there: some of these belong into GENERAL or NOT_IN_TEXT.
+  if (corpus.some((i) => i.title)) {
+    const { TopicLinker } = await app("topics/TopicLinker");
+    const linker = new TopicLinker(index);
+    const met = new Map();
+    for (const i of corpus) {
+      const own = linker.linkAll(i.tags, { language: i.pageLang, outlet: i.outlet }).map((l) => l.id);
+      if (own.length < 4 || !i.title) continue;
+      for (const { id, spelling } of linker.inText({ title: i.title, teaser: i.teaser ?? "", language: i.pageLang }, { outlet: i.outlet })) {
+        const m = met.get(id) ?? met.set(id, { n: 0, tagged: 0, as: new Set() }).get(id);
+        m.n++;
+        m.as.add(spelling);
+        if (own.includes(id)) m.tagged++;
+      }
+    }
+    const rare = [...met].filter(([, m]) => m.n >= 4 && m.tagged < 0.1 * m.n).sort((a, b) => b[1].n - a[1].n);
+    console.log("\nIN HEADLINES, HARDLY EVER TAGGED\n" + rare.map(([id, m]) => `${id} ${m.tagged}/${m.n} (${[...m.as].slice(0, 3).join(", ")})`).join(" | "));
+  }
   // A fixed random sample of the broader topics no hand chose, to judge the rules by.
   let seed = 7;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);

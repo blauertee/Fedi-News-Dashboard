@@ -107,6 +107,7 @@ export const NAMES = {
   Q189900: ["de:Cybersecurity", "de:Cyber Security", "de:IT-Sicherheit", "de:IT-Security", "de:Datensicherheit", "en:Cybersecurity"],
   Q84263196: ["de:Corona", "de:Coronavirus", "en:coronavirus", "en:covid"],
   Q1899: ["en:Kiev"],
+  Q41323: ["en:college football", "en:American football"],
   "Gewerkschaft der Polizei": ["de:GdP"],
   "Streaming Media": ["de:Streaming", "en:streaming"],
   Q309: ["fr:Histoire", "es:Historia"],
@@ -191,4 +192,69 @@ export const PARENTS = {
   Krim: ["Krim-Brücke"],
   Ukraine: ["Krim", "Donezbecken"],
   "": ["Rhein", "Elbe", "Haus", "Verbot", "Archiv", "Bericht (Journalismus)", "Region", "Personalien", "Säule", "Brücke", "Mensch"],
+};
+
+// ---- reading topics out of headlines (docs/TOPICS.md §10) ----
+
+/**
+ * Topics too general to be read out of a text: "a man", "the government", "a
+ * family" or "more money" in a headline says nothing about what it is about. As a
+ * tag they still count, somebody chose them. The audit names candidates.
+ */
+export const GENERAL = `
+Alltag | Alpha | Altbundespräsident | Alter | Ambulanz (stationäre Einrichtung) | Animation | Anklage | Anwendungssoftware | Arbeit (Sozialwissenschaften) | Arbeitgeber
+Arbeitnehmer | Arbeitsplatz | Armee | Arzt | Aufruhr | Aufstand | Auktion | Auslandsaufenthalt | Auszeichnung (Ehrung) | Automobil | Außenminister | Bahnhof | Ballon | Ballsaal
+Bar (Lokal) | Bauernhof | Baumgarten (Familienname) | Baustelle | Bauwerk | Befragung | Bemerkung | Benchmark | Beratung | Berg | Bericht (Journalismus) | Berichtswesen
+Berufsleben | Berufung (Recht) | Beschluss (deutsches Recht) | Beschäftigung | Block (Familienname) | Blockbuster | Board of Directors | Breakdance | Bruderschaft | Brücke | Büro
+Category:Intergovernmental elections | Chronologie | College | Community (Fernsehserie) | Computer | Computing | Cult | Customer-Relationship-Management | Daten | Datensicherung
+Debatte | Dekodierer | Denken | Denkmal | Depot (Militär) | Design | Deutsche Sprache | Dialog | Diplomatie | Diskussion | Dividenden (Walzer) | Doppelspitze | Download | Drama
+Dumping | E-Mail | Earnings | Eating | Ehe | Einkauf | Einkauf (Konsum) | Einkommen | Einschränkung | Eisenbahn | Eklat | Elektrischer Widerstand | Englische Sprache
+Entschuldigung | Erde | Erhaltung | Erholung | Ermittlung | Erwachsener Mensch | Erwerbstätigkeit | Essay | Euro | Exekutive | Exercise | Exploit | Export | Fahrzeug | Faktencheck
+Familie | Fansite | Feiertag | Felsenkeller | Ferien | Fest | Festival | Festplatte | Feuer | Finale (Wettkampf) | Finanzdienstleistung | Finanzierung | Flucht | Fluss | Forschung
+Forschung und Entwicklung | Forschungseinrichtung | Frau | Freispruch | Freizeit | Frequently Asked Questions | Freundschaft | Frieden | Frisur | Förderverein | Füllstand | Gadget
+Garbage | Gas | Gattung (Musik) | Geburt | Geburtstag | Gedenktag | Gegenwind | Geld | Gemeinde | Café | Heiliger Abend | Gemeinschaft | Generalsekretär | Generalstab | Generalversammlung | Geographie
+Gericht | Gerichtsverhandlung | Geschichte | Gewalt | Glauben | Glossary of meteorology | Graduation | Grenze | Großmacht | Hack | Haftbefehl | Handel | Handelsschiff
+Hauptversammlung | Haus | Hausverbot | Heil | Helden | Herbst | Hobby | Hochschule | Hochzeit | Hoffnung | Human Interest | Häuser | Härte | Identifikator | Impact (1949) | Import
+Industrie | Infrastruktur | Innenstadt | Innovation | Instinkt | Internet | Internetzugang | Invasion (Militär) | Inventar | Investition | Jagd | Jahresabschluss | Jugend | Junge
+Kamera | Kandidat | Karriere | Kaufhaus | Kind | Kindheit | Klage | Klausur (Prüfung) | Kleidung | Kleine Kammer | Kognition | Kohlenstoffmonoxid | Kommerz | Kommunalverwaltung
+Kommunikation | Konföderation (Polen-Litauen) | Konsum | Kontroverse | Korn (Foto) | Kosten | Kosten finanzieller Anspannung | Krankheit | Krieg | Krise | Kritik | Kuppelproduktion
+Kündigung | Königreich | Landesregierung | Landgericht | Landkreis | Landratsamt | Lastkraftwagen | Lauffeuer | Lebensstil | Leerstand | Legitimität | Lehrer | Leise rieselt der Schnee
+Lesen | Liebe | Liste von Baumaschinen und Baugeräten | Livestreaming | Loan | Luxusgut | Macho | Management | Manager (Wirtschaft) | Mann | Maria | Marine | Massenmedien | Mauer
+Meer | Meisterschaft (Sport) | Mensch | Menschheit | Messe (Wirtschaft) | Metal | Militär | Militärbasis | Ministerpräsident | Missing Link | Misshandlung | Monopol
+Moore (Familienname) | Motivation | Musikinstrument | Mustermesse | Mutter | Nachrichtenticker | Nachruf | Nahrung | National-Bank | Natur | Nebenwirkung | Neuzeit
+Nichtregierungsorganisation | November | Obsession | Odyssee | Offizieller | Park | Parlament | Parteitag | Parteivorsitzender | Patient | Peace Talks (novel) | Periodikum
+Personal Computer | Personalwesen | Pfarrer | Pflanze | Picdump | Political candidate | Politische Partei | Poller | Predigt | Problem | Produktivität | Projektassistenz
+Prominenz | Proof of Concept | Proton | Prva iskra | Prävention | Prüfung | Prüfverfahren | Psyche | Radar | Recht | Reform | Regierung | Regierungschef | Regisseur | Regular Season
+Regulation | Reiche | Reichtum | Reise | Rekord | Reparatur | Retrospektive | Revolution | Rezension | Richter | Ringen | Ritual | Rollfeld | Roman | Ruhestand | Rundfunk
+Rücktritt | Sachtext | Safety | Samtgemeinde | Schauspieler | Schiff | Schmieden | Schmuck | Schulnote | Seemann | Selbstbeteiligung | Senat | Senior | Shelly | Show | Sicherheit
+Sicherheitskräfte | Signal | Software | Solidarität | Sommer | Sortir | Sozialer Status | Sozialministerium | Spaß | Spiel | Sportstätte | Sprache | Sprint | Staatsanwaltschaft
+Staatsoberhaupt | Staatsschutz | Stadt- und Gemeindewerke | Stern | Stock | Stoff (Chemie) | Strafe | Straftat | Strafzettel | Straße | Streifenwagen | Streit | Streitkräfte
+Student | Studium | Säugling | Tageslicht | Tails | Talk (Mineral) | Tatsache | Tatsachen | Teenager | Telegramm | Therapie | Tod | Tonaufnahme | Tracking | Tradition | Transport
+Trauer | Trauma (Medizin) | Universität | Unternehmen | Urlaub | Urteil (Recht) | Value system | Veranstaltungsort | Verbot | Verbraucher | Verbrechen | Vereidigung | Verfassung
+Vergleich (Recht) | Verhandlung | Verlag | Versicherung (Kollektiv) | Verwaltung | Veto | Viren | Volkszählung | Wachstum (Biologie) | Wahl | Wahrheit | Weltcup | Wiedergabeliste
+Winter | Wissenschaftliche Publikation | Wochenende | World Wide Web | Zahl | Zahlung | Zeitfenster | Zeitlohn | Zeitschrift | Zeremonie | Zollstock (Messgerät) | Zug (Schienenverkehr)
+Zugangsdaten | Zunder | Öffentlichkeit | Überkapazität | Übersetzung (Linguistik) | Abschreckung | Abstimmung | Aktionär | Diktatur
+`.trim().split(/\s*[|\n]\s*/);
+
+/** Spellings that are fine as a tag and mostly mean something else in a sentence: "the Bund pays", "Paul Bild", "strikes on Kyiv". */
+export const NOT_IN_TEXT = [
+  ..."Alexa | Arrow | Bild | Bodo | Bund | Cinnamon | Co | Daube | Der Astronaut | Dr | Essen | Hesse | Jahreswechsel | La | Link | Max Hopp | Netze | Noris | Office | Predator | Rhein | Serie | Serien | Staaten | Telegram | Web | Weihnachtswaffenruhe".split(" | ").map((w) => `de:${w}`),
+  ..."abuse | abuses | aid | application | board | brand | breaking | cash | Christmas ceasefire | Christmas truce | country | cross-country | drive | drowning | getaway | hesse | impact | investigation | kreis | La | link | main | march | may | monitoring | plant | plants | polish | rallies | rally | share | shares | steel | stock | stocks | strike | strikes | union | unions | western | westerns".split(" | ").map((w) => `en:${w}`),
+];
+
+/** "Israeli proposals" are about Israel. As tags these words are open (a language? a cuisine?), so they only count in a headline. Topic → its adjectives. */
+export const ADJECTIVES = {
+  Afghanistan: "de:afghanisch", Armenien: "de:armenisch", Australien: "de:australisch en:Australian en:Australians", Bayern: "de:bayerisch", Belarus: "de:belarussisch",
+  Belgien: "de:belgisch en:Belgian", Brasilien: "de:brasilianisch en:Brazilian", Bulgarien: "de:bulgarisch", Deutschland: "en:German", Dänemark: "de:dänisch en:Danish",
+  Estland: "de:estnisch", Finnland: "de:finnisch en:Finnish", Frankreich: "de:französisch en:French", Georgien: "de:georgisch", Griechenland: "de:griechisch en:Greek",
+  Indien: "de:indisch en:Indian", Irak: "de:irakisch en:Iraqi", Iran: "de:iranisch en:Iranian", Irland: "de:irisch en:Irish", Israel: "de:israelisch en:Israeli",
+  Italien: "de:italienisch en:Italian", Japan: "de:japanisch en:Japanese", Kanada: "de:kanadisch en:Canadian", Kroatien: "de:kroatisch", Kuba: "de:kubanisch en:Cuban",
+  Lettland: "de:lettisch", Libanon: "de:libanesisch en:Lebanese", Litauen: "de:litauisch", Mexiko: "de:mexikanisch en:Mexican", Niederlande: "de:niederländisch en:Dutch",
+  Nordkorea: "de:nordkoreanisch", Norwegen: "de:norwegisch en:Norwegian", Pakistan: "de:pakistanisch en:Pakistani", "Palästina (Staat)": "de:palästinensisch en:Palestinian",
+  Philippinen: "de:philippinisch", Polen: "de:polnisch en:Polish", Portugal: "de:portugiesisch", Rumänien: "de:rumänisch", Russland: "de:russisch en:Russian en:Russians",
+  Sachsen: "de:sächsisch", "Saudi-Arabien": "de:saudisch", Schottland: "de:schottisch en:Scottish", Schweden: "de:schwedisch en:Swedish", Schweiz: "de:schweizerisch en:Swiss",
+  Serbien: "de:serbisch en:Serbian", Slowakei: "de:slowakisch", Spanien: "de:spanisch en:Spanish", Syrien: "de:syrisch en:Syrian", Südkorea: "de:südkoreanisch",
+  Tschechien: "de:tschechisch en:Czech", Türkei: "de:türkisch en:Turkish", Ukraine: "de:ukrainisch en:Ukrainian en:Ukrainians", Ungarn: "de:ungarisch en:Hungarian",
+  Venezuela: "de:venezolanisch en:Venezuelan", "Vereinigte Staaten": "de:amerikanisch", "Vereinigtes Königreich": "de:britisch en:British", "Volksrepublik China": "de:chinesisch en:Chinese",
+  Ägypten: "de:ägyptisch en:Egyptian", Österreich: "de:österreichisch en:Austrian",
 };

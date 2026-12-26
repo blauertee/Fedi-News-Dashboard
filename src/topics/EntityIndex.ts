@@ -25,6 +25,8 @@ export interface TopicEntity {
   parent: TopicId | null;
   /** How news sites call it, per language. Never empty. */
   names: Partial<Record<string, string>>;
+  /** Too general a word to be read out of a headline ("Mensch"); as a tag it counts. */
+  general?: true;
 }
 
 /** "This spelling is ambiguous in that language": not the same as not knowing it. */
@@ -42,6 +44,10 @@ const OPEN = null;
  * then the keys of its spellings: valid in both languages, German, English,
  * other languages. `!` lines list keys that are ambiguous in a language, `#`
  * lines are comments.
+ *
+ * For reading headlines (`TopicSpotter`): a `-` after the kind marks a concept too
+ * general for that, a `~` before a key one that only counts as a tag, and the `+`
+ * lines hold the adjectives of countries (`russisch=Russland`).
  */
 export class EntityIndex {
   private readonly byId = new Map<TopicId, TopicEntity>();
@@ -51,6 +57,9 @@ export class EntityIndex {
     en: new Map(),
     other: new Map(),
   };
+  /** Per language: keys that mean their concept as a tag, but not in a sentence. */
+  private readonly tagOnly: Record<string, Set<string>> = { de: new Set(), en: new Set() };
+  private readonly adjectives: Record<string, Map<string, TopicId>> = { de: new Map(), en: new Map() };
 
   static parse(text: string): EntityIndex {
     const index = new EntityIndex();
@@ -62,6 +71,13 @@ export class EntityIndex {
         for (const key of (f[2] ?? "").split(",")) if (key) index.byKey[f[1]!]?.set(key, OPEN);
         continue;
       }
+      if (f[0] === "+") {
+        for (const pair of (f[2] ?? "").split(",")) {
+          const [word, id] = pair.split("=");
+          if (word && id) index.adjectives[f[1]!]?.set(word, id);
+        }
+        continue;
+      }
       const [id, qid, kind, parent, nameDe, nameEn, both, onlyDe, onlyEn, rest] = f;
       if (!id || !qid) continue;
       const names: TopicEntity["names"] = {};
@@ -70,19 +86,24 @@ export class EntityIndex {
       const entity: TopicEntity = {
         id,
         qid: `Q${qid}`,
-        kind: KIND_LETTERS[kind ?? ""] ?? "subject",
+        kind: KIND_LETTERS[kind?.[0] ?? ""] ?? "subject",
         parent: parent || null,
         names,
+        ...(kind?.[1] === "-" ? { general: true as const } : {}),
       };
       index.byId.set(id, entity);
       index.byNumber.set(entity.qid, entity);
-      const add = (map: Map<string, TopicEntity | typeof OPEN>, keys: string | undefined): void => {
-        for (const k of (keys ?? "").split(",")) if (k) map.set(k, entity);
+      const add = (map: Map<string, TopicEntity | typeof OPEN>, keys: string | undefined, tagOnly?: Set<string>): void => {
+        for (const k of (keys ?? "").split(",")) {
+          const key = k[0] === "~" ? k.slice(1) : k;
+          if (key) map.set(key, entity);
+          if (key !== k) tagOnly?.add(key);
+        }
       };
-      add(de, both);
-      add(en, both);
-      add(de, onlyDe);
-      add(en, onlyEn);
+      add(de, both, index.tagOnly["de"]);
+      add(en, both, index.tagOnly["en"]);
+      add(de, onlyDe, index.tagOnly["de"]);
+      add(en, onlyEn, index.tagOnly["en"]);
       add(other, rest);
     }
     return index;
@@ -102,6 +123,19 @@ export class EntityIndex {
 
   entities(): IterableIterator<TopicEntity> {
     return this.byId.values();
+  }
+
+  /**
+   * The concept a key names in a sentence of `language` ("de", "en"): exactly this
+   * spelling. Null when it is ambiguous there or only good as a tag, undefined when unknown.
+   */
+  inText(key: string, language: string): TopicEntity | null | undefined {
+    return this.tagOnly[language]?.has(key) ? OPEN : this.byKey[language]?.get(key);
+  }
+
+  /** The country an adjective belongs to ("russisch", "israeli"). */
+  byAdjective(key: string, language: string): TopicEntity | undefined {
+    return this.byId.get(this.adjectives[language]?.get(key) ?? "");
   }
 
   /**
