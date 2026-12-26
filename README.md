@@ -822,16 +822,19 @@ The news pool keeps itself fresh — and the page still.
 - **New stories change the update control, nothing else.** When a refresh — this
   tab's, another tab's broadcast, or a merge — brings at least
   `ui.edition.minNewForLine` stories a new edition would show, the bar offers them
-  (*"Show 8 new stories"*, and the headline it would open with). Until then it says
-  *"Up to date"* and offers **Check for news**, which goes through the same lock. The
-  stories on the page stay as they are.
+  (*"Show 8 new stories"*). Until then it offers **Check for news**, which goes through
+  the same lock, and says *"Up to date"* — only if somebody has looked within
+  `ui.edition.staleRefreshMs`, and could. The stories on the page stay as they are; where
+  the control needs more room (a row of its own on a phone) the page scrolls along.
 - **Trouble in plain words.** [`plainStatus`](src/ui/plainStatus.ts) says what a
   problem means for the user and whom to ask — *"No new stories since yesterday 5 PM.
   Please let Anna know."* — and only when it matters; the technical message and its
   button (**Sign in again**, **Try again**) wait behind "For the helper". Offline
   names the edition on screen. After a rate limit the scheduler waits until the
-  server's reset. A message that comes while the page is being looked at lies over
-  its lower edge, so no story moves.
+  server's reset. A message that comes while the page is being looked at waits for the
+  next view, so no story moves; only "offline" and "signed out" show at once, if the page
+  is at its very top. A first load that failed is tried again by itself, and as soon as
+  the connection is back.
 - **Hang-proof lock holder.** A refresh, or a run that fetches older stories, holding the lock is
   bounded by `refresh.scheduler.taskTimeoutMs`
   ([`withDeadline`](src/platform/sync/Deadline.ts)): past it the run is abandoned —
@@ -1054,8 +1057,8 @@ the screen stays where it is — the one rule behind everything here.
   (`EDITION_LOCK`); the others take it over once nobody is looking at them.
 - **The very first edition** waits for the first load. If filling the rest of the time
   span takes longer, it is provisional: replaced by a complete one when the page is
-  next opened or hidden, and the older stories that arrive meanwhile aren't announced
-  as news.
+  next opened or hidden — unless somebody has begun to read it; then it stays until after
+  the next break. The older stories that arrive meanwhile aren't announced as news.
 
 How far a first load reaches is bounded: Mastodon has no count of what was missed, so
 the most recent stories are fetched first, the last day behind them in steps, and

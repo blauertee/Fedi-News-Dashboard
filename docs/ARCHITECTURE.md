@@ -490,13 +490,23 @@ a new one or comes back after a real break. The parts are deliberately apart:
 the update control only; read marks and editions from other tabs are taken over while
 the tab is hidden; a message that comes later than `ui.frontPage.settleMs` after
 drawing waits for the next view (offline and signed out show at once if the page is at
-its very top, and so does the answer to something the user asked for); every state of a card has its room reserved. `verify-front-page.mjs` compares
-the boxes of all stories before and after each of these.
+its very top, and so does the answer to something the user asked for); a message that is
+over leaves its room; every state of a card has its room reserved; and what changes above
+the stories all the same scrolls the page along (`FrontPage.steadily`). Coming back after a
+break brings a new edition — but once there was any input, the page stays and the control
+offers it instead. `verify-front-page.mjs` compares the boxes of all stories before and
+after each of these.
+
+What the user has just said holds for the next edition: `EditionDesk` reads hidden
+outlets anew (another tab may have hidden one) and has the pool scored by today's
+interests (`StatsUpdater.rescore`) before it composes. A store that refuses to write never
+costs the page its edition; an action that couldn't be kept is taken back, and says so.
 
 **The first edition** is composed when the first load is done and `fillPool` had at
 most `composeWaitMs`. If the pool isn't full by then the edition is `provisional`:
 older stories arriving later don't count as news, and it is replaced — not followed —
-by a complete one the next time nobody is looking. For a **due** edition with an old
+by a complete one the next time nobody is looking, unless somebody has begun to read it
+(`isBegun`): then only after a break. For a **due** edition with an old
 pool the page waits for `onFetched` (the new stories are there; like counts and older
 pages go on behind it), or after `composeWaitMs` takes what has arrived.
 
