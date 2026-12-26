@@ -448,6 +448,23 @@ async function coldLoad(w) {
   check("manual refresh runs when nothing changed", (await sched3.refreshNow()) === "ran" && ran === 1);
   sched3.stop();
 
+  // Asked for while this tab's own loop is refreshing, or just about to: its result is waited for.
+  for (const lead of [5, 0]) {
+    let finished = false;
+    last = 1;
+    const sched4 = new RefreshScheduler({ locks, lastRefreshAt: async () => last, visibility });
+    const looping = sched4.start(10 * 60_000, async () => {
+      await sleep(40);
+      last = Date.now();
+      finished = true;
+    });
+    if (lead) await sleep(lead);
+    const outcome4 = await sched4.refreshNow();
+    check(`manual refresh ${lead ? "during" : "along with"} one of the loop: done only when that is`, outcome4 === "ran" && finished, [outcome4, finished]);
+    await looping;
+    sched4.stop();
+  }
+
   // withDeadline passes a value through untouched.
   check("withDeadline returns the result in time", (await withDeadline(500, async () => 7)) === 7);
   Object.assign(cfg.refresh.scheduler, saved);

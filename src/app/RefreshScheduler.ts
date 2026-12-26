@@ -4,11 +4,9 @@ import { withDeadline } from "../platform/sync/Deadline.js";
 import { retryAtOf } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
+import { MAX_TIMER_MS } from "../util/timer.js";
 
 const log = createLogger("scheduler");
-
-/** The longest delay `setTimeout` can take (2³¹−1 ms); a longer one fires at once. */
-const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** Where the scheduler learns whether the page is in the background. */
 export interface VisibilitySource {
@@ -40,6 +38,12 @@ export type RefreshOutcome = "ran" | "skipped" | "busy" | "failed";
 export type SchedulerEvent =
   | { type: "started" }
   | { type: "finished"; outcome: RefreshOutcome; error?: unknown };
+
+interface RunOptions {
+  ifAvailable: boolean;
+  mode: "due" | "force" | "unlessChanged";
+  before?: number | null;
+}
 
 export interface SchedulerDeps {
   /** Cross-tab lock; the refresh runs only while holding `REFRESH_LOCK`. */
@@ -90,7 +94,8 @@ export interface SchedulerDeps {
 export class RefreshScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribe: (() => void) | null = null;
-  private running = false;
+  /** The attempt under way in this tab. */
+  private running: Promise<{ outcome: RefreshOutcome; error?: unknown }> | null = null;
   /** The periodic loop is on (`start` with an interval, until `stop`). */
   private active = false;
   private intervalMs = 0;
@@ -174,8 +179,16 @@ export class RefreshScheduler {
    * in which case that result is adopted (`skipped`) instead of fetching twice.
    * Ignores the failure backoff (the user asked), then re-arms the timer.
    */
-  async refreshNow(): Promise<RefreshOutcome> {
-    const before = await this.deps.lastRefreshAt();
+  async refreshNow(task?: RefreshTask): Promise<RefreshOutcome> {
+    if (task) this.task = task;
+    // Coming back to a tab makes the loop refresh as well, perhaps while we ask for the
+    // time: what comes of that is what was asked for.
+    let before: number | null;
+    do {
+      const own = await this.running;
+      if (own && own.outcome !== "busy") return own.outcome;
+      before = await this.deps.lastRefreshAt();
+    } while (this.running);
     const { outcome, error } = await this.run({ ifAvailable: false, mode: "unlessChanged", before });
     await this.rearm(outcome, error);
     return outcome;
@@ -224,16 +237,14 @@ export class RefreshScheduler {
    * (re-checked inside the lock); `force` — always; `unlessChanged` — unless
    * the shared timestamp moved away from `before` while waiting.
    */
-  private async run(opts: {
-    ifAvailable: boolean;
-    mode: "due" | "force" | "unlessChanged";
-    before?: number | null;
-  }): Promise<{ outcome: RefreshOutcome; error?: unknown }> {
-    const task = this.task;
-    // Not an attempt (this tab is already refreshing, its own events will
-    // report): no event, so a caller's "Updating…" stays up until that ends.
-    if (this.running || !task) return { outcome: "busy" };
-    this.running = true;
+  private run(opts: RunOptions): Promise<{ outcome: RefreshOutcome; error?: unknown }> {
+    // Not an attempt (this tab is already refreshing, its own events will report): no event.
+    if (this.running || !this.task) return Promise.resolve({ outcome: "busy" });
+    this.running = this.attempt(this.task, opts).finally(() => (this.running = null));
+    return this.running;
+  }
+
+  private async attempt(task: RefreshTask, opts: RunOptions): Promise<{ outcome: RefreshOutcome; error?: unknown }> {
     const report = (outcome: RefreshOutcome, error?: unknown): { outcome: RefreshOutcome; error?: unknown } => {
       this.deps.onEvent?.(error === undefined ? { type: "finished", outcome } : { type: "finished", outcome, error });
       return error === undefined ? { outcome } : { outcome, error };
@@ -267,8 +278,6 @@ export class RefreshScheduler {
     } catch (err) {
       log.warn("refresh failed; backing off", { err: String(err) });
       return report("failed", err);
-    } finally {
-      this.running = false;
     }
   }
 
