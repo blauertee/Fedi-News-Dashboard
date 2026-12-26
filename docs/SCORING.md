@@ -1,6 +1,6 @@
 # Scoring & interest learning — design & rationale
 
-How the wall ranks items and how it learns each user's interests. This is the design
+How the page ranks items and how it learns each user's interests. This is the design
 reference for the scoring work; the user-facing goals live in
 [ROADMAP.md](../ROADMAP.md) ("Personalized scoring & interest learning"). Every decision
 below is stated with **why**, so a future change has to argue with the reason, not just
@@ -17,7 +17,7 @@ score = (p + boost) · gate
 - **`p` — popularity**, normalized to `(0,1)`.
 - **`boost` — positive interest**, additive and specificity-weighted, bounded to `[0, β]`.
 - **`gate` — negative interest / hide**, multiplicative and un-damped, in `[0,1]`.
-  Items whose `gate` falls below `GATE_HIDE_EPS` are **filtered out of the wall
+  Items whose `gate` falls below `GATE_HIDE_EPS` are **left out of every edition
   entirely**, not tail-ranked.
 
 Everything is bounded (`score ∈ [0, 1+β]`), so nothing runs away, and the two interest
@@ -69,8 +69,8 @@ tail toward 0 — a faithful, bounded picture of the described distribution.
 ### The baseline is a ring buffer, and it updates
 
 Engagement keeps federating in after an item is first seen, and `StatsUpdater` keeps
-re-reading tiles' engagement on every refresh. A baseline built once from *first-sight* values
-would therefore be compared against ever-*maturing* values — every tile would drift "hot"
+re-reading items' engagement on every refresh. A baseline built once from *first-sight* values
+would therefore be compared against ever-*maturing* values — every item would drift "hot"
 as it aged, purely mechanically. So the baseline is **updatable by construction**:
 
 - Per outlet, a **ring buffer** of the last `BASELINE_WINDOW` (default 50) log-engagement
@@ -83,8 +83,8 @@ as it aged, purely mechanically. So the baseline is **updatable by construction*
   trivially cheap, numerically exact, and needs no incremental-statistics machinery.
 
 The updater refreshes within a **per-tick request budget** (`refresh.statsUpdater`):
-the visible tiles every tick (as far as `visibleShare` of the budget covers them), the
-reserve in rotation, stalest first. The wall holds a day and a half of stories, so a
+the edition's stories every tick (as far as `visibleShare` of the budget covers them), the
+others in rotation, stalest first. The pool holds a day and a half of stories, so a
 full rotation takes hours; "stalest" is therefore relative to a post's age
 (`staleness`: time since its counts were read ÷ its age then). Counts grow roughly with
 the logarithm of a post's age, so this spends the budget where they still move: a post
@@ -108,7 +108,7 @@ Popularity stays defined there, but it says less:
 - Baselines are built from the same server's counts, so the *scale* cancels out —
   a story isn't punished for being read on a small server.
 - With all counts equal, `σ` is 0 and `SIGMA_MIN` takes its place: `p = 0.5`
-  everywhere, never a division by zero, and the wall falls back to recency
+  everywhere, never a division by zero, and the order falls back to recency
   (`byRank`). One favourite among zeros is a mild lead, not a hit.
 - The *resolution* is gone: most stories tie. Anything that picks a single story
   should therefore not lean on `popularity` alone — source, section, flags and
@@ -121,7 +121,7 @@ shows how flat a real feed's counts are (see [DEBUG.md](DEBUG.md)).
 
 A brand-new outlet has no baseline yet. Rather than hard-switching between "outlet" and
 "global" stats at a sample-count threshold — which would make `p` jump discontinuously the
-moment an outlet crosses it, a spurious reorder event on an otherwise calm wall — the
+moment an outlet crosses it, a spurious reorder event on an otherwise calm page — the
 baseline **blends** outlet and pooled statistics by sample weight:
 
 ```
@@ -173,7 +173,7 @@ boost   = β · max over t with df(t) ≥ MIN_TAG_DF of  w(t)·max(0,a_t)^CONVEX
 
 **Why a specificity-weighted max, not a weighted mean.** Two failure modes have to die at
 once. *Takeover:* loving a broad root ("politics", on a large share of items) must not lift
-every politics item and flood the wall — `w(t)` handles that directly: a root's low idf
+every politics item and flood the page — `w(t)` handles that directly: a root's low idf
 damps its contribution on **every** item, whether or not co-tags exist to dilute it.
 *Dilution:* news pages routinely emit 10–15 rare keywords, and any formula that averages
 over the whole tag set lets a crowd of neutral rare co-tags wash a loved niche tag out.
@@ -202,7 +202,7 @@ between the real subject and incidental keywords.
 both terms at once and left the whole interest channel at ~1% of its nominal strength
 (popularity correlated with the final score at 1.000 — interest was effectively off).
 Applying the convexity to `a` alone keeps "a topic you *really* like counts
-disproportionately" while letting a well-learned interest actually move the wall.
+disproportionately" while letting a well-learned interest actually move the page.
 
 Unknown topics (`df = 0`) and sub-floor tags carry no boost signal and are skipped; the
 **gate** (§4) deliberately has no such floor, because hiding must work for any topic.
@@ -224,7 +224,7 @@ by `β`. The exponent form is the whole spec — there is deliberately no second
 ```
 a_eff(t) = min( a_t , min over ancestors(t) of a )    # a hidden root hides its subtree
 gate     = 1 + min(0, min_t a_eff(t))     ∈ [0,1]     # driven by the worst effective topic
-gate < GATE_HIDE_EPS  ⇒  item is filtered from the wall
+gate < GATE_HIDE_EPS  ⇒  item is in no edition
 ```
 
 **Why multiplicative (and not additive / `−∞`).** A hide must win regardless of how popular an
@@ -256,7 +256,7 @@ suppressed by its worst match — matching the intuition "hide this item because
 (§5) but never lands exactly on it, so without a threshold a "hidden-by-behaviour" topic's
 items would still exist at `gate ≈ 0.05`, ranked at the tail — and a thin feed's visible
 window would still show them. `GATE_HIDE_EPS` (default 0.1) turns "effectively hidden" into
-*actually gone*: the pipeline drops the item before the wall ever sees it.
+*actually gone*: the pipeline drops the item before an edition ever sees it.
 
 ---
 
@@ -303,12 +303,12 @@ the formula — `ρ` is the dial. A broad root (`df/N ≈ 0.3–0.5`, `g ≈ 0.1
 often ⇒ it hides." `α` (default 0.1) is calibrated against the nominal feed (§6) so one
 open ≈ one rank.
 
-**Collateral, transparency, undo.** A whole-tile dismiss updates *every* topic on the tile,
+**Collateral, transparency, undo.** "Less like this" updates *every* topic of the story,
 and breadth-scaling makes the rarest tags — sometimes incidental ones (a journalist's name,
 a one-off keyword) — move fastest toward the gate. We deliberately do **not** damp this in
 the learner (that would undo the "specific subjects learn fast" property); the safety valve
-is transparency: the tile's interest badge (§7) names the topic that is suppressing the item,
-and both it and the Interests dialog offer a one-click reset back to neutral. A wrong
+is **Undo**, which restores exactly the affinities the click changed, and the Interests
+dialog, where every topic can be set back to neutral. A wrong
 inference must be *visible and reversible*, not merely rare.
 
 **Why manual and learned hide differ.** Setting *Hide* in the Interests dialog is an explicit,
@@ -345,14 +345,15 @@ testable rather than baked in:
 | `CLICK_STEP` (α) | `learning` | 0.1 | Open step toward +1 |
 | `DISMISS_DECAY` (ρ) | `learning` | 0.6 | Dismiss step toward −1 |
 | `CREDIT_SPLIT` | `learning` | 0.5 | Splits an interaction's credit over its `k` topics (`k^-x`) |
+| `EXPLICIT_FACTOR` | `learning` | 5 | "More like this" counts as this many openings |
 | `R0` | `learning` | 0.1 | Breadth-confidence half-point (`g = ½` at `df/N = R0`) |
-| Badge thresholds | `ui.tile` | — | 🔥 hot/warm cutoffs on the `p ∈ [0,1]` scale (§7) |
+| `likedThreshold` | `ui.story` | — | `interestSignal` from which "Why am I seeing this?" names the interests (§7) |
 
-**Why calibrate against a *nominal* feed, not the live wall.** "One click ≈ one rank higher on
+**Why calibrate against a *nominal* feed, not the live one.** "One click ≈ one rank higher on
 reload" only has meaning relative to how densely items are packed in score-space, which varies
 with what's loaded. Tuning `α` against a fixed nominal feed size gives a stable, predictable
 "feel" (≈1 rank on a typical feed, a little more/less on a much larger/smaller one) instead of an
-effect that silently changes with the current wall. The design never reads the live wall to
+effect that silently changes with the current news. The design never reads the live pool to
 decide how far to nudge.
 
 **Lock the feel with tests.** The calibration and the hard guarantees are encoded, not
@@ -384,23 +385,22 @@ honest.
 
 ---
 
-## 7. Tile indicators — popularity and interest, separately
+## 7. What the user sees of it
 
-A tile shows **two** at-a-glance badges so the user can see *why* it ranks:
+No badges, no scores: the page shows *news*, in an order that explains itself — and an
+answer for whoever asks. **"Why am I seeing this?"** in a story's menu says who posted it,
+which other outlets report it, and either that the overview goes by importance for
+everyone, or that the story matches the user's interests.
 
-- **Popularity** (🔥): from `p`, on a `[0,1]` scale (hot / warm / cold thresholds).
-- **Interest**: from a stored `interestSignal ∈ [−1,1]` — positive (loved) tinted up, negative
-  (being suppressed) tinted down and deeper as it nears a hide, hidden near neutral. When the
-  signal is negative, the badge also **names the topic driving the suppression** (the argmin
-  of §4) with a one-click reset — the transparency half of §5's collateral story.
+The last one comes from `interestSignal ∈ [−1,1]`, which the ranker stores with the item:
+`gate < 1 ? −(1−gate) : boost/β`, plus the topic behind a negative one. With
+`score = (p + boost)·gate` the score no longer inverts to a single interest number, and
+recomputing it in the UI would hand the view layer the topic tree, breaking the
+one-directional layering.
 
-**Why store `interestSignal` rather than derive it.** With `score = (p + boost)·gate`, the score
-no longer inverts to a single interest number from `(score, p)` alone (two hidden channels). So
-the ranker emits one combined display value (`gate < 1 ? −(1−gate) : boost/β`) plus the gating
-topic id, and the tile just renders them. Recomputing in the UI would hand the view layer the
-topic tree, breaking the one-directional layering. When an item is both boosted and partially
-gated, the badge shows the suppression — that is deliberately lossy: the gate is the signal the
-user can act on.
+**Where the score counts.** The sections, videos and "More news" of an edition are ordered
+by it, decayed with age. The top block is not: it goes by importance
+([ARCHITECTURE.md](ARCHITECTURE.md#editions)), so everybody's overview has the big story.
 
 ---
 
@@ -422,9 +422,9 @@ user can act on.
   wrong-direction, and it self-corrects within a few sessions.
 - **Blocked outlets** (by domain) are a separate hard filter in the same spirit as a hidden
   topic, also in PROFILE.
-- **Wall stability** is handled elsewhere (top-N visible window, flip-in backfill, gentle
-  reconciliation) so that score changes never reshuffle what the user is currently looking at;
-  the scoring here only decides *order*, not *when* the wall repaints.
+- **Stability** is handled elsewhere: an edition is composed once and never re-ranked, so
+  score changes can't reshuffle what the user is looking at; the scoring only decides the
+  *order* of the next one.
 
 ---
 
@@ -439,8 +439,7 @@ The whole model above is implemented:
   `GATE_HIDE_EPS` filtering in `TopicScorer` + `Ranker` (§3–4);
 - the breadth-scaled non-linear learner (`InterestLearner`, `df/N`, proportional approach)
   with batched `TopicStore.updateInterests` writes (§5);
-- the recency tie-break (`byRank`) and the **two-badge** tile display incl. the
-  gating-topic reset callout (§7).
+- the recency tie-break (`byRank`), and exact undo of every step (`InterestLearner.undo`).
 
 The calibration and the hard guarantees are locked by `npm test`
 (`scripts/scoring.test.mjs`): score bounds, the `a = −1 ⇒ filtered` invariant, gate

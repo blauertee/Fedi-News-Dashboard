@@ -12,6 +12,11 @@ render.
 > step, no extension, no native bridge — the simplest possible thing to debug. This
 > page stays the everyday development surface even after the extension exists.
 
+The live-ranked **tile wall** that Phase 1 describes was the first form of the page. It has
+been replaced by the [front page in editions](#the-front-page-in-editions); what only the
+wall needed (progressive paint, reconciliation, the "new stories" pill, badges, the All /
+Articles / Videos filter) is gone.
+
 See the [README](README.md) for the architecture these phases build on, and the
 [Topics](README.md#topics) section for the dynamic-topics design referenced below.
 
@@ -150,7 +155,7 @@ _Storage seam_
       (`ExtensionAuthFlow`); per-instance `client_secret` in isolated `storage.local`
 - [x] Background refresh writing the wall cache — **Firefox** (MV3 event page with DOM): one `alarms`
       alarm at the exact due time + `runtime.onStartup` warm-up + back-from-idle check; the tab's own
-      cycle (`app/RefreshCycle.ts`) on a `HeadlessWall`, under `REFRESH_LOCK` (`ifAvailable`) and the
+      cycle (`app/RefreshCycle.ts`) on a `NewsPool`, under `REFRESH_LOCK` (`ifAvailable`) and the
       task deadline, writing wall + cursor + timestamp and posting `WALL_CHANNEL`; quiet back-off,
       401 parking, idle/offline skips, keep-alive API calls during a run; Settings switch
       "Keep news up to date in the background" (default on); `alarms` + `idle` permissions (no
@@ -169,9 +174,9 @@ _Storage seam_
       byte-identical clean-room rebuild, `web-ext sign --channel=unlisted`, signed `.xpi` in
       `dist-ext/signed/`); optional opt-in `update_url` + `updates.json`. Manifest: `strict_min_version`
       140, `data_collection_permissions` (`authenticationInfo`), icons, toolbar button in the nav bar.
-      Owner guide [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md), policy [docs/PRIVACY.md](docs/PRIVACY.md)
+      Guide [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md), policy [docs/PRIVACY.md](docs/PRIVACY.md)
 - [x] Start page: new-tab override (Chrome + Firefox) and home page (Firefox); first install opens
-      it once; startup paints the cached wall with no requests of its own (lists load when Settings
+      it once; startup paints the stored page with no requests of its own (lists load when Settings
       opens), no autofocus so the address bar keeps the focus
 - [x] Revocable host permissions: checked at startup and on `permissions.onAdded/onRemoved`; a banner
       asks again with `permissions.request` from the click
@@ -198,7 +203,7 @@ _Storage seam_
       playing? Watch on …", "View post", "Next video"; ✕ / Esc / backdrop / Back; focus returned;
       torn down on close, logout and rebuilds; nothing loaded from a video host before play;
       playing counts as an open for interest learning
-- [x] Wall filter All / Articles / Videos in the header (PROFILE, no refetch, reserve-aware)
+- [x] ~~Wall filter All / Articles / Videos in the header~~ — replaced by a view of its own
 - [x] Extension: YouTube's Referer from a tab-scoped DNR session rule, installed on the first
       YouTube play and removed on close (`declarativeNetRequestWithHostAccess`, no install warning);
       ARD Mediathek not offered in the Chrome-family extension (its CSP admits only web parents);
@@ -208,10 +213,27 @@ _Storage seam_
 - [ ] Later: Dailymotion / ZDF if they become embeddable here; Android provider players behind a
       vetted pop-up policy; HLS via a vendored hls.js if a real source ever needs it
 
+## The front page in editions
+
+- [x] Editions: composed once from the news pool, stored with their stories, drawn without a
+      request, never changed; a new one after a break, in another part of the day, or on request
+      (`ui/editionLogic.ts`, `app/EditionStore.ts`, `app/EditionDesk.ts`, `app/FrontPageController.ts`)
+- [x] Views (overview, seven sections, videos, the rest), each with an end and a way on; Back and
+      Forward, places kept across tabs; a table of contents
+- [x] One story per event ("Also in …"), main and regional sources, "What happened next"
+- [x] Read, save, dismiss and block without moving another story; exact undo
+- [x] Saved stories (in the settings file) and recently read ones
+- [x] Simple mode; settings for everybody and for the helper; text size, light and dark
+- [x] Plain messages for the user, the technical fix behind "For the helper"
+- [x] **Done when:** opening the page five times in one edition shows the identical page while
+      refreshes go on behind it (`scripts/dev/verify-front-page.mjs`), and a warm open on a slow
+      computer blocks for no more than 200 ms (`scripts/dev/front-page-perf.mjs`)
+- [ ] A setup checklist for the helper (the steps are recorded in `startpage/SetupStore`)
+
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 
 - [x] Behavioral signals → learned topic scores: opening a tile reinforces its topics, a hover **"Not interested"** control devalues a topic (whole-tile or one specific) and can **block an outlet by domain** (`InterestLearner` + `BlockedOutletStore`). _(dwell-time signals still later)_
-- [x] Gentle reconciliation: the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
+- [x] ~~Gentle reconciliation~~ (gone with the wall): the ~30 s reconcile loop swaps the few most-diverged tiles' content **in place as a card flip** (no node movement / grid reflow); the same flip animates "not interested" removals
 - [x] Android via Capacitor — the same web bundle in a WebView, shipped as an APK.
       Four backends behind the existing seams, chosen in `Bootstrap` by `isNative()`:
   - [x] `CapacitorNetBackend` over `CapacitorHttp` (native HTTP, no CORS); synthesizes
@@ -270,8 +292,7 @@ _User control & transparency_
 - [x] An **Interests dialog** to set each topic's affinity on an intuitive scale (Hide … Love).
 - [x] A per-topic **lock** to freeze automatic learning for topics the user has set by hand.
 - [x] **Block an outlet** entirely by domain.
-- [x] Every tile shows **two at-a-glance indicators**: how popular it is, and how it matches
-      the user's interests (including when it's being suppressed, with a one-click reset).
+- [x] ~~Every tile shows two at-a-glance indicators~~ — now "Why am I seeing this?" on request.
 - [x] Scores stay **bounded and stable** (`score ∈ [0, 1+β]`) — no runaway values, and the wall
       never reshuffles under the user (backfills/animates instead).
 

@@ -15,7 +15,7 @@ literal config strings inside class logic.** Every such value lives in
 
 The config is **grouped by module/class** so that, opening either `config.json`
 or `Config.ts`, you can see at a glance which class owns a parameter (e.g.
-`pipeline.metadataEnricher.fetchTimeoutMs`, `ui.tile.hotThreshold`,
+`pipeline.metadataEnricher.fetchTimeoutMs`, `ui.edition.awayMs`,
 `ranking.K_BOOST`). Keep that hierarchy: a new parameter goes under the slice for
 the class that uses it.
 
@@ -63,7 +63,7 @@ Every string a user can see lives in
 and is read at runtime via `getStrings()`.
 
 The strings file is a **hierarchy that mirrors the dialogs / views** that own the
-text: `login.*`, `settings.*`, `interests.*`, `tile.*`, `tileWall.*`, `app.*`.
+text: `login.*`, `settings.*`, `interests.*`, `story.*`, `edition.*`, `view.*`, `app.*`.
 A new string goes under the group for the dialog it belongs to.
 
 The JSON is the **single source of truth** for prose — there is no in-code copy.
@@ -118,11 +118,11 @@ that try to re-render themselves in place.
 
 ### Shell HTML and the extension manifest
 
-Static text in `public/index.html` (and `public/ext/dashboard.html`,
-`public/android/index.html`) is populated from the locale at runtime via ids
-(see `App.applyShellStrings`, which also sets `<html lang>` and the wall's
-`aria-label`). Keep that pattern: if you add shell chrome, give it an id and fill
-it from `getStrings().app`, don't hard-code the label, `lang` or `aria-label`.
+The shells (`public/index.html`, `public/ext/dashboard.html`,
+`public/android/index.html`) hold no text but a title: everything visible is built
+by the views, and `App.applyShellStrings` sets `<html lang>` and the title. Keep it
+that way: if you add shell chrome, fill it from `getStrings().app` there, don't
+hard-code the label, `lang` or `aria-label`.
 The extension's manifest strings (name, description, toolbar title) are browser
 i18n: `__MSG_*__` keys in `public/ext/_locales/<lang>/messages.json`, one
 directory per language, all with the same keys (also checked by the test).

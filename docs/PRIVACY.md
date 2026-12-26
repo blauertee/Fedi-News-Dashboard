@@ -3,7 +3,7 @@
 **Short version:** Fedi News Dashboard has no server of its own. It talks to
 **your Mastodon (or other Fediverse) server**, with your permission, and reads
 the **public web pages your timeline links to**. Everything it learns about you
-— your interests, hidden websites, settings, the saved wall — stays in your
+— your interests, hidden websites, settings, saved stories, what you read — stays in your
 browser. The developer receives nothing: no account data, no usage
 statistics, no crash reports, no analytics, no ads.
 
@@ -19,22 +19,22 @@ storage on Android), never sent anywhere:
 - the app registration your server issued to this device;
 - your learned interests (the topic tree), hidden websites, language and
   settings;
-- your start page: the web pages under "My pages" with their icons, the town for
-  the weather (its name and a rounded position, never the exact one), which daily
-  clip you chose, the name of the person who helps with the page, and which
-  setup steps are done;
-- the saved wall of stories, the stories you sent away, refresh cursors and per-website statistics used
-  for ranking.
+- the stories you saved, your main and regional sources, text size and look;
+- the town for the weather (its name and a rounded position, never the exact one),
+  the name of the person who helps with the page, and which setup steps are done;
+- the news themselves: the pool of stories, the current edition and the last few, the
+  stories you read lately or sent away, where you were on the page, refresh cursors and
+  per-website statistics used for ranking.
 
-Signing out deletes the token and the saved wall; you choose whether your
-interests and settings are kept on the device. Uninstalling the extension
+Signing out deletes the token, the editions and the list of what you read; you
+choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
 deletes everything.
 
 If you use **Settings → Save my settings to a file**, your interests, hidden
-websites, language and settings — "My pages", the weather town and the helper's
+websites, saved stories, language and settings — the weather town and the helper's
 name included — are written to a file in your downloads — on
 your device, where you put it; nothing is uploaded. The file never contains
-your sign-in, your server's address or the saved wall. Treat it as private: it
+your sign-in, your server's address or the list of what you read. Treat it as private: it
 shows what you like to read about.
 
 ## What leaves your device, and to whom
@@ -52,10 +52,10 @@ shows what you like to read about.
   extension asks again only when you want to follow from Discover.)
 - **Using it.** With that token it reads your home timeline (or the list you
   picked), your lists (only when Settings or Discover is opened), and the
-  current favourite/boost counts of posts on your wall. In Discover it reads
+  current favourite/boost counts of posts in your news. In Discover it reads
   whom you follow, looks up the accounts you choose, follows or unfollows them
   **only when you click**, adds them to a list if you asked for that, and reads
-  their latest posts to fill your wall. On sign-out it asks the server to
+  their latest posts to fill your page. On sign-out it asks the server to
   revoke the token.
 - **When.** Only when a refresh is due — by default every 10 minutes at most
   while a news tab is open, and in **Firefox** also in the background while
@@ -63,7 +63,7 @@ shows what you like to read about.
   straight away. The background refresh makes the same kinds of requests a tab
   would, but fewer (it checks a third as many posts for new likes), never while
   you are away from the computer (15 minutes without mouse or keyboard) or
-  offline, and can be switched off in Settings ("Keep news up to date in the
+  offline, and can be switched off in Settings ("Keep up to date in the
   background") — a refresh that is running then stops asking for anything
   further, as it does when you sign out. The Chrome/Edge extension has no
   background refresh.
@@ -78,7 +78,7 @@ shows what you like to read about.
 To show a story's title, picture and summary, the extension downloads the
 start of the linked page (at most 1 MiB) and reads the information the site
 publishes for link previews. Story pictures are loaded from where the site
-hosts them, each time the wall is shown (your browser keeps copies where the
+hosts them, each time the page is shown (your browser keeps copies where the
 site allows it).
 
 - Those sites see a request from your IP address (with the app's
@@ -103,19 +103,15 @@ site allows it).
   sent to us or to anyone else. To notice pages the reader can't show, the
   extension reads that one page itself as well when you click (without cookies, at
   most 1 MiB). Reader view can be switched off in Settings.
-- A page you add under **"My pages"** is contacted once, when you add it, to fetch
-  its icon — from that site itself, never from an icon service. After that
-  nothing is loaded until you click it.
 
 ### 3. Video hosts — only when you press play
 
-Videos play on the page itself, in a player window over the wall. **No video or
-player is loaded until you press ▶ on a video.** Before that, a video tile shows
-only its picture, from your Mastodon server's copy when it has one.
+Videos play on the page itself, in a player that covers it. **No video or player is
+loaded until you open a video.** Before that, a video shows only its picture, from your Mastodon server's copy when it has one.
 
 For a **YouTube or Vimeo** video that can play here, nothing at all is contacted
 before you press play — not even the video's page — so they can't tell that the
-video was on your wall.
+video was on your page.
 The other places in the table below are websites like any other your timeline
 links to: the start of the video's page is read for its summary, as section 2
 describes (and its picture, if your server has no copy).
@@ -151,7 +147,7 @@ That is why the extension asks for the `declarativeNetRequestWithHostAccess`
 permission (see below).
 
 Other videos (Dailymotion, ZDF, sites not on the list above) aren't played in
-the page; their tile opens the video on its website, like a story.
+the page; they open on their website, like a story.
 
 ### 4. When you open Discover (finding news sources to follow)
 
@@ -196,21 +192,11 @@ Choosing "Turn weather off" deletes the town and the saved forecast. You can als
 withdraw the permission in Firefox (Add-ons → Fedi News Dashboard → Permissions
 and data): nothing is sent from then on.
 
-### 6. tagesschau — only if you switch the daily clip on
-
-Settings may *suggest* the daily video when there are tagesschau stories on the page;
-that contacts nobody. Once you switch it on, the programme's public podcast feed at
-`www.tagesschau.de` is read at most every 30 minutes, together with a news
-refresh, plus one small still picture per edition from `images.tagesschau.de`.
-tagesschau sees your IP address and that this app reads its feed — as with any
-podcast app — and no cookies or anything about you. The video itself is loaded only
-when you press play (section 3).
-
-### 7. Firefox and Mozilla
+### 6. Firefox and Mozilla
 
 Like every Firefox add-on, Firefox itself checks with Mozilla
 (addons.mozilla.org) about add-ons it has installed — for blocklist and
-signature updates. If the owner switched on self-hosted automatic updates
+signature updates. If whoever installed it switched on self-hosted automatic updates
 ([INSTALL-FIREFOX.md](INSTALL-FIREFOX.md#part-d--optional-automatic-updates)),
 Firefox also fetches that update file once a day. Both are browser behaviour,
 not the extension's, and carry no data from the extension.
@@ -226,7 +212,7 @@ runs is in the package Mozilla reviewed.
 | Permission | Why |
 | --- | --- |
 | Access your data for all websites (`<all_urls>`) | To read the linked news pages (titles, pictures, summaries), which can be on any site, and in Discover the public profiles of news accounts on other servers. Without it stories still appear, just without those details — a notice offers to allow it again. It is never used to read or change the pages you visit. |
-| `storage`, `unlimitedStorage` | To keep your sign-in, interests and the saved wall on your device. |
+| `storage`, `unlimitedStorage` | To keep your sign-in, interests, settings and the news on your device. |
 | `identity` | To show your server's sign-in page in a window and receive its answer. |
 | `declarativeNetRequestWithHostAccess` | Only to let YouTube videos play on the page: while one is playing, the dashboard tab sends YouTube's player the app's web address as `Referer` (section 3). It can only act on sites the extension already has access to, which is why Firefox and Chrome show no extra warning for it. It never blocks, reads or changes anything else. |
 | `alarms` (Firefox) | To wake the background refresh when the next refresh is due, instead of keeping it running. |
@@ -274,8 +260,7 @@ adds is the fixed app address as YouTube's `Referer`, which is the same for
 everyone. Discover adds no category either: its queries name an outlet
 language, never you, and the follows it sends go to your own server with the
 token already declared. So the declaration stays at authentication information
-(required) and location (optional). The daily clip adds nothing: reading a public
-feed tells tagesschau nothing about you beyond the request itself. If a later version adds something that falls under another category, the
+(required) and location (optional). If a later version adds something that falls under another category, the
 declaration — and Firefox's prompt on update — will say so.
 
 ## Contact

@@ -12,12 +12,13 @@ public/                     Static assets served as-is (the dev surface)
     en-US.json              All user-facing strings, grouped by dialog/view (base locale)
     de-DE.json              German — exactly the same keys (scripts/lang.test.mjs)
   styles/                   CSS only — one file per concern, composed by main.css
-    base.css                Design tokens, reset, typography
-    layout.css              App shell (sticky bar + content), header status area
-    tile-wall.css           Grid, tile, hover-enlarge, stable-layout rules, wall states + footer
-    notification.css        The update pill ("3 new stories ↑")
-    video.css               The inline video player dialog
-    start-page.css          Shortcuts, weather, daily clip, their Settings block, the watch queue's line
+    tokens.css              Colours (light, dark), sizes, radii — change the look here
+    base.css                Reset, typography, buttons, fields, focus
+    masthead.css            Top line, bar with the tabs, list of editions, messages
+    story.css               A story in all its forms, its menu, "Also in …"
+    front-page.css          Views, contents list, end of a view, waiting and empty page, toast
+    dialog.css              What the dialogs share; settings.css: the settings
+    video.css               The video player
     discover.css            Discover side sheet (full screen on phones)
   dist/                     tsc output (git-ignored)
 
@@ -25,32 +26,37 @@ src/                        TypeScript only — compiled to native ES modules
   main.ts                   Entry: load config + strings, find #app, start the App
   app/
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
-    App.ts                  Lifecycle: bootstrap -> auth -> seed/refresh -> dashboard
+    App.ts                  Lifecycle: auth -> front page; keeps the news pool filled (refreshes, other tabs)
+    FrontPageController.ts  The front page in one tab: which edition, when another, what the user does
+    EditionDesk.ts          Makes editions: hands editionLogic all it asks for, stores the result
+    SettingsController.ts   Reads what Settings shows, stores what it changes, says what follows
+    NewsPool.ts             The news pool as data — the same in a tab and in the background
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
     OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, regional, satire (SatireSources)
-    WallFilterStore.ts      The header's All / Articles / Videos choice (PROFILE)
+    AppearanceStore.ts      Text size, light / dark (PROFILE); applied before the first paint
+    SavedStore.ts           Saved stories (PROFILE, in the settings file)
+    ReadHistoryStore.ts     What was read lately (CACHE): ticks, "What happened next"
+    StorySteering.ts        More / less like this, nothing more from …: each with an exact way back
     LocaleStore.ts          The UI language choice (PROFILE)
     ProfileTransfer.ts      profile.json: export the portable PROFILE keys, strictly validate + apply a file
     version.ts              APP_VERSION (= package.json; written into profile files)
     DismissedStore.ts       Dismissed story URLs (CACHE, bounded): stay away in every tab
     FeedRefresher.ts        DOM-free: runs the pipeline on the recent window / a since_id delta / pages further back
-    StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores tiles
-    WallCacheStore.ts       Persists the wall, last-refresh time + delta and "Load older" cursors to CACHE
-    EditionStore.ts         Current edition, past editions (with story snapshots), last seen (CACHE)
+    StatsUpdater.ts         Budgeted re-fetch of the stalest sharer statuses, re-scores known stories
+    WallCacheStore.ts       Persists the news pool, last-refresh time + delta and older cursors to CACHE
+    EditionStore.ts         Current and past editions with their pages, last seen, the user's place (CACHE)
     RefreshScheduler.ts     Refresh-when-due driver (shared timestamp, Web Lock, backoff)
     RefreshProtocol.ts      Cross-context lock name + broadcast message (tabs + the Firefox background)
     RefreshCycle.ts         One refresh (timeline delta + stats, save, broadcast) — tab and background alike —
-                            and fillPool: completing the wall's time span in steps
-    HeadlessWall.ts         The wall as data (the dashboard's model rules, no view) for the background
+                            and fillPool: completing the pool's time span in steps
     BackgroundPolicy.ts     Pure background scheduling rules: due, skips, back-off, next alarm
     BackgroundRefresher.ts  Background wake-up: decide, then run the cycle under lock + deadline
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
     PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks, then taken by their link)
     DiscoverController.ts   Discover glue: panel <-> discovery + following; built on first open
     DiscoverFlags.ts        CACHE flags: Discover auto-opened once / reopen after "Allow following"
-    StartPageController.ts  Start-page glue: services <-> strip + Settings block; render() reads storage only
-    SourceSeeder.ts         Fill the wall from newly followed accounts' recent posts (budgeted)
+    SourceSeeder.ts         Fill the pool from newly followed accounts' recent posts (budgeted)
   platform/                 The seams (the only target-specific code)
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
@@ -59,7 +65,7 @@ src/                        TypeScript only — compiled to native ES modules
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
-      Opener.ts             open / openArticle / openHere: new tab (web) vs Chrome Custom Tab (Android)
+      Opener.ts             open / openArticle: new tab (web) vs Chrome Custom Tab (Android)
       ReaderOpener.ts       Firefox desktop: articles in the browser's reader view, with a way out of its dead ends
       readable.ts           Has a page anything to show in the reader? (from its HTML; pure, linear time)
     video/                  What the video player's provider iframes can do per target
@@ -107,6 +113,8 @@ src/                        TypeScript only — compiled to native ES modules
                             (embed allowlist, rebuilt player URLs, progressive files; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
     StoryClusterer.ts       Which items are obviously the same story (pure; see "Same story")
+    followUps.ts            What happened next to a story the user has read (pure)
+    outletName.ts           What an outlet calls itself: configured, from the card, or from its domain
     OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
@@ -137,43 +145,33 @@ src/                        TypeScript only — compiled to native ES modules
     TtlCache.ts             CACHE-tier values / maps with TTL and negative TTL
   startpage/                The jobs of a browser start page — see "Start page services" below
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
-    shortcuts.ts            "My pages": what a shortcut is, which addresses are acceptable (pure)
-    ShortcutStore.ts        PROFILE: list / add / update / remove / move / setIcon, checked and serialized
-    SiteIcon.ts             A site's own icon, from the site, once, when a shortcut is added
-    imageData.ts            Small raster pictures as data: URLs (sniffed, size-capped)
     text.ts                 Tidying typed / remote short texts
-    StartPagePrefs.ts       PROFILE: weather town, clip choice, reader view, helper's name, simple mode
+    StartPagePrefs.ts       PROFILE: weather town, reader view, helper's name, simple mode
     SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device
     DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
     weather/                weather.ts (model, glance, grid; pure), WeatherProvider (interface),
                             OpenMeteoProvider, WeatherService
-    clip/                   dailyClip.ts (model, offer; pure), DailyClipProvider (interface),
-                            PodcastClipProvider (any outlet's video podcast feed), DailyClipService
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            First-run login form: instance input -> OAuth handoff
-    Dashboard.ts            Top-level view controller
-    SettingsDialog.ts       Settings modal (<dialog>): feed coverage + logout
+    FrontPage.ts            Draws an edition as views; browser history, places, what is finished
+    frontPageModel.ts       What the views show, the way from one to the next, times and names (pure)
+    editionLogic.ts         Edition rules: compose the front page, when a new one is due (pure; see "Editions")
+    editionPage.ts          An edition with copies of its stories: what is stored and drawn
+    Masthead.ts             Date, list of editions, weather, tabs, update control
+    StoryCard.ts            One story: lead, row, text only; menu, stub with Undo
+    Notice.ts               The one place for messages; never moves a story
+    Toast.ts                The answer to an action, with Undo
+    dialog.ts               Frame of the dialogs: SavedDialog.ts (saved, recently read), WhyDialog.ts
+    SettingsDialog.ts       Settings: for everybody, and "For the helper"
+    icons.ts                The few line icons
     ProfileTransferSection.ts  Settings block: save / load the profile file, confirmation dialog
     LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
-    TileWall.ts             The grid; append-don't-insert; loading/empty states; in-place repaint
-    Tile.ts                 One tile, upgrades in place; the ▶ play affordance
-    VideoPlayerDialog.ts    Inline video player (modal, outside the wall): build, play, tear down
+    VideoPlayerDialog.ts    Video player (modal, outside the edition): build, play, tear down
     watchQueue.ts           "Watch all": the finite, user-started queue as a pure state machine
     plainStatus.ts          Errors / offline / signed out in words for the reader; technical text behind it
-    StartPageStrip.ts       Minimal bar: shortcuts, weather, daily clip, "Watch all" (hidden when empty)
-    StartPageSettings.ts    Minimal Settings block for all of it
-    weatherSymbols.ts       Weather condition → built-in symbol
-    WallFilterControl.ts    All / Articles / Videos switch in the header
-    ProgressiveOrderer.ts   Three-ranks reconciliation
-    wallLogic.ts            Pure wall decisions: wall order, show-more plan, footer state, update rule,
-                            the wall filter
-    editionLogic.ts         Pure edition rules: compose the front page, when a new one is due (see "Editions")
-    WallFooter.ts           End of the wall: Show more / Load older / all caught up
-    UpdatePill.ts           The one "N new stories ↑" / "stories updated" prompt
-    StatusBar.ts            Header status: updated-ago, refresh button, offline, errors + actions
     HostAccessBanner.ts     Extension: "allow access to websites again" notice + button
     dom.ts                  el(): build small DOM pieces without innerHTML
-    statusText.ts           Error kind → message + action; "Updated X minutes ago"
+    statusText.ts           Error kind → technical message + action
     DiscoverPanel.ts        Discover side sheet: filters, search, streamed rows, Follow / Follow all
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
@@ -183,13 +181,14 @@ src/                        TypeScript only — compiled to native ES modules
     settings.ts             Knob type interfaces (values live in config.json)
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
-                            format / plural / Intl number, clock, relative time
+                            format / plural / Intl number, clock, day, list
     locale.ts               Locale choice: stored choice > browser languages > default
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
     merge.ts                Deep-merge helper (config + locale layering)
-    age.ts                  isOlderThan(iso, ms) — wall-cache TTL check
+    age.ts                  isOlderThan(iso, ms) — how long the pool keeps a story
+    attempt.ts              Do something on the side whose failure must not disturb the page
     debug.ts                Dev-only introspection hook (window.__fedi); inert in prod
 
 scripts/
@@ -201,16 +200,17 @@ scripts/
   scoring*.test.mjs         Property + golden tests for the scoring model (npm test)
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   background.test.mjs       Background scheduling rules + BackgroundRefresher over a fake instance (npm test)
-  wall.test.mjs             Wall growth, load-older paging, error kinds, update rule (npm test)
+  wall.test.mjs             The news pool, load-older paging, error kinds, messages (npm test)
+  front-page.test.mjs       Views, names and times, stores, exact undo, the desk, follow-ups (npm test)
   edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
   cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
-  video.test.mjs            Video resolver (providers, hostile HTML, ids), classification, filter (npm test)
+  video.test.mjs            Video resolver (providers, hostile HTML, ids), classification (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
-  startpage.test.mjs        Shortcuts, weather, daily clip, setup, export, plain messages (npm test)
+  startpage.test.mjs        Weather, setup, export, plain messages (npm test)
   queue-opener.test.mjs     The watch queue's rules; openers, reader fallback, readability (npm test)
-  fixtures/startpage/       Real Open-Meteo answers and tagesschau podcast feeds
+  fixtures/startpage/       Real Open-Meteo answers
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
@@ -218,15 +218,18 @@ scripts/
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related
-  dev/                      CDP helpers: shot/extshot screenshots, verify-wall / verify-i18n / verify-profile
-                            browser checks (all through cdp.mjs's muted launcher);
-                            verify-video (player, filter, every provider; dev page + Chrome ext);
+  dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
+                            verify-profile browser checks (all through cdp.mjs's muted launcher);
+                            front-page.fixtures.mjs: the made-up pool, fake server and clock they share;
+                            front-page-perf.mjs: the extension page with a throttled CPU, measured;
+                            real-pool.mjs + front-page-shots.mjs: cached real posts as a pool, photographed;
+                            verify-video (video view, player, every provider; dev page + Chrome ext);
                             verify-discover.mjs: the Discover panel against a stubbed network;
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
-                            verify-start-page.mjs: shortcuts, weather, clip, reader view, queue in a real Firefox;
+                            verify-start-page.mjs: weather, reader view, queue in a real Firefox;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
-                            video-wall.mjs: the seeded wall of real videos both use;
+                            video-wall.mjs: the real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
                             wikidata-classes.mjs: regenerate `discovery.wikidata.classes`;
                             edition-stats.mjs: compose an edition from a saved pool and print it;
@@ -276,7 +279,7 @@ available) → read the language choice (`app/LocaleStore`, PROFILE `uiLocale`) 
 `resolveLocale()` (`lang/locale.ts`: the stored choice, else `navigator.languages`
 against `i18n.supportedLocales` — exact tag, then language — else
 `i18n.defaultLocale`) → `loadStrings(locale)` → `new App(root, platform, choice)`.
-`App.applyShellStrings` sets `<html lang>` and the shell's labels; the language
+`App.applyShellStrings` sets `<html lang>` and the title; the language
 selects (login screen, Settings — `ui/languagePicker.ts`, names from
 `Intl.DisplayNames`) store a new choice and reload.
 
@@ -289,7 +292,7 @@ mandatory procedure.
 
 Beyond title, picture and score, a `NewsItem` says what kind of story it is and
 whose. All of it is set in the pipeline, so a tab and the background produce the
-same items (`HeadlessWall` and the wall cache just carry them).
+same items (`NewsPool` just carries them).
 
 - **`section`** — `germany | world | region | economy | science | culture | sport`
   (`SECTION_IDS` in `domain/models.ts`), or absent. `SectionClassifier` asks, in
@@ -314,7 +317,10 @@ same items (`HeadlessWall` and the wall cache just carry them).
   Discover adds an outlet it labels as satire to `SatireSources` when the user
   follows it (its account only — a satire show's website is its broadcaster's).
   The lists are read at the start of every pipeline run, and `StatsUpdater` applies
-  later changes to stories already on the wall (`applyOutletLists`).
+  later changes to stories already in the pool (`applyOutletLists`).
+- **`outletName`** — what the page calls the outlet (`pipeline/outletName`): a
+  configured name (`pipeline.outlets.names`), else the card's, unless that is a
+  company's or a generator's, else one made from the domain.
 
 **Posts without a card.** Mastodon makes no preview card for a post with a
 picture attached. `ContentFilter.linkOf` takes such a post by the first article
@@ -325,18 +331,17 @@ needs a headline of its own *and* an address that looks like an article's, or it
 is dropped. A link shortener (`url.shortenerHosts`) hides the outlet, so such an
 item gets its address, outlet and baseline sample only once its page was opened
 (`Pipeline.settleUrl`) — or joins the story it turns out to be. Posts already
-counted on the wall are recognised by status id (`RunOptions.knownStatuses`), so
+counted in the pool are recognised by status id (`RunOptions.knownStatuses`), so
 the same short link isn't opened twice.
 
 ## Refresh & caching
 
-The wall stays live after the first load:
+Refreshes fill the **news pool**; the page shows an edition composed from it (below).
 
-- **Instant repaint.** `WallCacheStore` persists the rendered items to the CACHE
-  tier; on open the Dashboard `seed()`s them immediately — even day-old ones — so
-  there's never a loading screen ("rather yesterday's tiles than a spinner").
-  Stale tiles (source post > `cache.maxItemAgeMs`, 36h) are removed only *after* a
-  refresh brings fresher content, or on a user-confirmed reorder.
+- **Saved pool.** `WallCacheStore` persists the pool to the CACHE tier. Opening the
+  page doesn't need it — the edition is stored with its stories — so it is read
+  after the first paint. Old stories (source post > `cache.maxItemAgeMs`, 36h) are
+  removed only *after* a refresh brings fresher content.
 - **Refresh only when due — by any tab.** `WallCacheStore` records the time of the
   last *successful* refresh in CACHE, shared by every tab. `RefreshScheduler`
   (driven by a timer armed for the exact due time, plus `visibilitychange`)
@@ -347,12 +352,12 @@ The wall stays live after the first load:
 - **One tab refreshes; the rest listen.** The cycle runs under the Web Lock
   `RefreshProtocol.REFRESH_LOCK` (`platform/sync/LockRunner`, taken with
   `ifAvailable`; the timestamp is re-checked inside the lock). The holder saves
-  the wall, then the timestamp, then posts the delta on `WALL_CHANNEL`
+  the pool, then the timestamp, then posts the delta on `WALL_CHANNEL`
   (`platform/sync/TabChannel`); other tabs merge it (`applyUpdates` +
-  `appendItems`) with no network. A tab that missed it merges from the wall cache
+  `appendItems`) with no network. A tab that missed it merges the saved pool
   when it becomes visible. A dismissal is remembered (`DismissedStore`) and posted
   as `dismissed`, so it holds in every open and future tab. A tab opening reads
-  the timestamp *before* the wall and never writes back what it read. The cold load takes
+  the timestamp *before* the pool and never writes back what it read. The cold load takes
   the same lock (waiting), so two tabs opened on an empty cache don't both fetch.
 - **Background refresh — two steps, one request budget.** Each tick creates a
   `RequestBudget(refresh.statsUpdater.requestBudget)` — in the extension background
@@ -361,67 +366,58 @@ The wall stays live after the first load:
   1. **Fetch new items** — `FeedRefresher.refresh()` re-checks due pending-card
      posts (`PendingCardStore`, charged to the budget) and runs the pipeline on a
      **`since_id` delta** from the cursor persisted per feed source (reset on a
-     source change or a cold wall; not advanced past a partial fetch —
-     `TimelineSource` keeps earlier pages when a later one fails). URLs already on
-     the wall aren't rebuilt or re-folded (no baseline double-count); instead their
-     fetched statuses are surfaced as `known` events. New tiles append to the tail,
-     each carrying every sharer's last counts (`sharers`).
-  2. **Update existing tiles' stats** — `StatsUpdater` is the *sole* updater of
-     existing tiles. Counts from the delta's `known` statuses are free; the rest of
+     source change or without a saved pool; not advanced past a partial fetch —
+     `TimelineSource` keeps earlier pages when a later one fails). URLs already in
+     the pool aren't rebuilt or re-folded (no baseline double-count); instead their
+     fetched statuses are surfaced as `known` events. New items
+     carry every sharer's last counts (`sharers`).
+  2. **Update known stories' stats** — `StatsUpdater` is the *sole* updater of
+     items already in the pool. Counts from the delta's `known` statuses are free; the rest of
      the budget re-fetches the stalest stored sharers (`GET /api/v1/statuses/:id`)
-     — visible tiles first up to `visibleShare`, the reserve in rotation. Stale is
+     — the edition's stories first up to `visibleShare`, the others in rotation. Stale is
      measured against the post's age (`staleness`): with a pool of several hundred
      stories a plain rotation takes hours, too long for a story in its first one. 404/410
      drops a sharer; transient errors keep its counts; a 429 (via the shared
-     `RateLimitGate`) ends the tick's re-fetches. Each changed tile's buffered
+     `RateLimitGate`) ends the tick's re-fetches. Each changed item's buffered
      baseline sample is **overwritten** with its matured `ln(1+E)` (never a second
-     insert, so no double-count), and every tile's popularity/score is recomputed.
-
-  The gentle reconcile loop then nudges tiles toward the new ranked order.
-- **Recent first, then the rest of the span.** The wall covers
-  `feed.MIN_TIME_WINDOW_MS` (24 h; "How far back to look"), and keeps what it has
+     insert, so no double-count), and every item's popularity/score is recomputed.
+- **Recent first, then the rest of the span.** The pool covers
+  `feed.MIN_TIME_WINDOW_MS` (24 h; "How far back"), and keeps what it has
   up to `cache.maxItemAgeMs` (36 h). No fetch does that in one go: a cold load and
   a refresh fetch only the last `pipeline.timelineSource.recentWindowMs` (3 h),
-  save and show it, and then `fillPool` (`RefreshCycle.ts`) pages backwards from
+  save it, and then `fillPool` (`RefreshCycle.ts`) pages backwards from
   the older cursor — a skipped stretch (`gap`) first — in steps of
   `refresh.poolBackfill.pagesPerStep` pages, each saved, committed and posted
   (`older`) before the next. A run ends at `maxPagesPerRun` pages or `maxRunMs`;
   the next refresh continues from the cursor. In the extension background these
   pages are paid for from its request budget — at most
   `refresh.background.backfillPages`, set aside before the like counts are read.
-  On a covered wall the filling makes no request. A first load without any story searches the span before saying so.
+  On a covered pool the filling makes no request. A first load without any story searches the span before saying so.
   Cost, measured on real posts of 23 outlets: 8 more timeline pages and about 310
   more article pages, once per cold start; afterwards a refresh costs what it did
   before (1 timeline page, at most 40 status requests).
-- **One update rule.** `appendItems` (own refresh, a broadcast, a cache merge)
-  marks arrivals *fresh*; fresh stories that rank within the wall's places but
-  aren't shown are applied in place (`TileWall.repaintInPlace`: changed slots
-  flip, nothing moves) only while nobody is reading — at the top and idle, or
-  hidden at the top — otherwise `UpdatePill` offers them ("3 new stories ↑";
-  tapping scrolls up and applies). The reconcile loop's drift check (a too-old
-  tile counts as maximally divergent; past
-  `progressive.REORDER_DIVERGENCE_PER_TILE`) raises the same pill ("Stories
-  updated"), never a rebuild on its own. `wallLogic.decideUpdate` is the rule.
-- **Growing the wall.** The window starts at `ui.tile.maxVisible`; `WallFooter`
-  reveals `ui.wall.showMoreBatch` more from the reserve (also automatically near
-  the end, up to `ui.wall.autoRevealLimit`), then "Load older":
+- **What the page does with it.** `App` tells `FrontPageController.poolChanged`; that
+  asks the desk what a new edition would bring (`previewUpdate`, a dry run in two
+  tasks, skipped when fewer than `minNewForLine` stories have arrived at all) and sets
+  the update control. Nothing else on the page reacts to a refresh.
+- **Further back.** "Look further back" on an empty page:
   `FeedRefresher.loadOlder` pages `max_id` below the persisted older cursor (the end
   of what `fillPool` covered, per feed source; its `gap`, if any, first) for at most
   `pipeline.timelineSource.olderPagesPerClick` pages, under `REFRESH_LOCK` and the
-  task deadline; results carry `backfilledAt` (ordered after live items, exempt
-  from the age TTL for `cache.backfillKeepMs`) and are posted as an `older`
-  message. An empty page sets the cursor `exhausted` — the footer's end state.
+  task deadline; results carry `backfilledAt` (exempt from the age TTL for
+  `cache.backfillKeepMs`, never announced as news) and are posted as an `older`
+  message. An empty page sets the cursor `exhausted`.
 - **Hangs and failures.** API calls time out (`net.apiTimeoutMs` + a hard
-  deadline in `NetFacade`); a refresh / "Load older" run holding the lock is
+  deadline in `NetFacade`); a refresh, or a run for older stories, holding the lock is
   bounded by `refresh.scheduler.taskTimeoutMs` (`withDeadline`: abandoned runs
   can't commit and the lock is released). Failures are `AppError` kinds; the
-  scheduler reports runs to `StatusBar` (and waits for a rate limit's reset),
-  which maps kinds to text and actions.
-- **Rebuilds.** A feed-source or time-span change clears the wall cache (items,
-  both cursors, timestamp) under the lock, posts `reset` (other tabs reload
-  settings and re-seed once the lock frees) and cold-loads.
+  scheduler reports runs to `App` (and waits for a rate limit's reset);
+  `plainStatus` finds the words for the user, `statusText` those for the helper.
+- **Rebuilds.** A feed-source or time-span change clears the pool (items,
+  both cursors, timestamp) and the editions under the lock, posts `reset` (other tabs
+  reload settings and follow once the lock frees), cold-loads and composes anew.
 - **Profile import.** Loading a saved profile file replaces PROFILE under the
-  same lock (account-bound keys kept), clears the wall cache, posts
+  same lock (account-bound keys kept), clears the pool and the editions, posts
   `profileReplaced` and reloads; every other tab reloads on that message.
 - **Background refresh (Firefox extension).** `ext/background-firefox.ts` wakes
   on one `alarms` alarm (set for the exact due time, with a
@@ -433,13 +429,13 @@ The wall stays live after the first load:
   `refresh.background.minIntervalMs`, whatever a tab's interval), enabled,
   signed in, online and the user isn't idle — takes `REFRESH_LOCK` with
   `ifAvailable`, re-checks due inside it, and runs `runRefreshCycle` (the very
-  body `App.refreshFeed` runs) on a `HeadlessWall` from the wall cache and the
+  body `App.refreshFeed` runs) on a `NewsPool` from storage and the
   remembered dismissals, bounded by `refresh.scheduler.taskTimeoutMs`. Without a
-  saved wall (an update changed its format) it fetches the recent hours and
+  saved pool (an update changed its format) it fetches the recent hours and
   starts on the rest of the time span, as a tab's cold load does — in smaller
   portions (`backfillPages`). A `loggedOut` broadcast aborts it, and it checks that the
   account it started with is still signed in before saving, and once more after:
-  a wall that lost that race is dropped while the lock is still held. Result,
+  a pool that lost that race is dropped while the lock is still held. Result,
   back-off and the next alarm come from `BackgroundPolicy.afterRun`.
   The event page shares origin with the tabs (IndexedDB, Web Locks,
   BroadcastChannel) and has `DOMParser`; it is suspended after ~30 s without
@@ -461,20 +457,41 @@ The wall stays live after the first load:
 
 ## Editions
 
-The front page is to be *printed in editions* instead of being re-ranked live: an
-edition is an immutable layout composed from the pool of cached items, shown
-unchanged until the user asks for a new one or comes back after a real break. The
-rules and the storage exist; **the views aren't wired to them yet** — until then
-the wall works as described above. Three parts, deliberately apart:
+The front page is *printed in editions*, not re-ranked live: an edition is an
+immutable layout composed from the news pool, shown unchanged until the user asks for
+a new one or comes back after a real break. The parts are deliberately apart:
 
 - **`ui/editionLogic.ts` decides** — pure functions of the pool, the previous
   edition, a context (`now`, exclusions, primary sources, accessors) and
   `ui.edition` in config. No DOM, storage or clock; every ranking ends in the
   story's address, so the same pool in any order gives the same edition.
-- **`app/EditionStore.ts` remembers** (CACHE) — the current edition (addresses
-  only; its stories come from the pool), the last `history.max` before it with a
-  bounded snapshot per story, readable after the pool dropped them, and `lastSeenAt`.
-- **The view draws** `Edition.blocks` and acts on decisions. It never ranks.
+- **`app/EditionDesk.ts` provides** that context: *one* `storyMatcher` over the pool for
+  both `cluster` and `sameStory`, the main sources, what was read, dismissed or hidden,
+  and what happened next (`followUpMatcher`).
+- **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
+  (`ui/editionPage.ts`: a bounded copy of every story, all the views ever need), the
+  last `history.max` pages before it, `lastSeenAt`, and where the user is on the page.
+  Making and storing the next edition takes `EDITION_LOCK`; a tab that finds that
+  another was quicker takes that one.
+- **`app/FrontPageController.ts` acts**: asks `decideEdition` when the page is opened,
+  hidden or shown again, shows the result, sets the update control, and carries out
+  what the user does with a story.
+- **`ui/FrontPage.ts` draws** the page as views (`frontPageModel.frontViews`). It never
+  ranks, and once drawn it changes only by what the user does.
+
+**On the page nothing moves by itself.** The rule, and what keeps it: refreshes reach
+the update control only; read marks and editions from other tabs are taken over while
+the tab is hidden; a message that comes later than `ui.frontPage.settleMs` after
+drawing lies over the lower edge and takes its place above the stories with the next
+view; every state of a card has its room reserved. `verify-front-page.mjs` compares
+the boxes of all stories before and after each of these.
+
+**The first edition** is composed when the first load is done and `fillPool` had at
+most `composeWaitMs`. If the pool isn't full by then the edition is `provisional`:
+older stories arriving later don't count as news, and it is replaced — not followed —
+by a complete one the next time nobody is looking. For a **due** edition with an old
+pool the page waits for `onFetched` (the new stories are there; like counts and older
+pages go on behind it), or after `composeWaitMs` takes what has arrived.
 
 **Composition** (`compose`). Expired, hidden, excluded and read stories never
 enter. Each story is claimed once, in this order:
@@ -491,10 +508,13 @@ enter. Each story is claimed once, in this order:
    then not repeated here.
 3. `section`s from `NewsItem.section`, always in the configured order, each with at
    least `section.minStories` stories; ranked by the personal score, decayed.
-4. `more`: stories without a section, then what is left.
+4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
+   the user has read (`Story.follows`), if they aren't in the top block anyway.
+5. `more`: stories without a section, then what is left.
 
-`Story` can hold a cluster (`memberUrls`), as `pipeline/StoryClusterer` finds them
-(below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
+The views show a block's `overflow` too; it is only counted apart, because just the
+visible part makes a story "new". `Story` can hold a cluster (`memberUrls`), as
+`pipeline/StoryClusterer` finds them (below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
 page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `Edition.relaxed`; blocks are never padded, and never empty.
 
@@ -511,8 +531,8 @@ older stories moving up behind read ones aren't announced as news.
 ### Same story
 
 `pipeline/StoryClusterer.ts` finds items that are *obviously* the same story, so an
-event is on the page once, with the other outlets as `memberUrls` ("also at …").
-Not wired to the app yet; a caller passes both of its answers to `compose`:
+event is on the page once, with the other outlets as `memberUrls` ("Also in …").
+`EditionDesk` passes both of its answers to `compose` and `previewUpdate`:
 
 ```ts
 const main = await primarySources(storage).list();
@@ -557,12 +577,10 @@ it knows — two events reported in the same words on one day are one to it.
 ## Start page services
 
 The extension replaces the browser's new-tab page, so it also does a start
-page's jobs. Everything lives in `startpage/` without a view; `ui/StartPageStrip`
-and `ui/StartPageSettings` are deliberately plain views over it, and
-`app/StartPageController` connects them.
+page's jobs. They live in `startpage/` without a view; `ui/Masthead` shows the
+weather, `ui/SettingsDialog` sets them up.
 
-- **Never a request at page open.** `render()` reads storage only: shortcut icons
-  and the clip's still are data URLs, weather symbols are text. The network is
+- **Never a request at page open.** The page reads storage only. The network is
   used in two places: `services.refresh()` inside the refresh cycle
   (`runRefreshCycle({ startPage })`, so tab and Firefox background alike, once per
   due time for all tabs), and explicit clicks in Settings. After a first load —
@@ -578,21 +596,12 @@ and `ui/StartPageSettings` are deliberately plain views over it, and
   Germany; its price is *non-commercial use only* and the attribution link
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind
   `WeatherProvider`.
-- **Daily clip.** Opt-in, in Settings only — the page never asks its reader;
-  `offered()` lets the Settings block suggest it when stories of the outlet are on
-  the wall (or an account list is passed in). `PodcastClipProvider` reads the
-  outlet's **official video podcast feed**, not tagesschau's undocumented app
-  interface (`/api2u/channels` carries the same files); any programme with such a
-  feed is a config entry (`startPage.dailyClip.clips`). The edition is an ordinary
-  `VideoInfo` file for `VideoPlayerDialog` (`clipAsNewsItem`).
 - **Watch all.** `VideoPlayerDialog.openQueue(items)` drives `watchQueue.ts`: a list
   fixed at the start, each step announced for `ui.videoPlayer.queueGapMs` with
   Stop. Iframes can't report their end, so there the queue waits for "Next video" —
   as it does after a failure and while a file is slow to load (until it plays).
   Queue steps don't count as opening a story (nothing is learned from them).
-- **Openers.** `Opener.openHere` (shortcuts) uses the same tab — a start page has
-  done its job then, and Back returns to it; on Android it stays a Custom Tab
-  because the page is the app. `Opener.openArticle` is `ReaderOpener` in Firefox
+- **Openers.** `Opener.openArticle` is `ReaderOpener` in Firefox
   on a computer: `tabs.create({ openInReaderMode, openerTabId })`, no extra
   permission. The reader dead-ends on pages it can't parse and an extension can't
   look into a reader tab, so the page is read once in parallel and judged by
@@ -601,11 +610,12 @@ and `ui/StartPageSettings` are deliberately plain views over it, and
   because Firefox sometimes drops an address set earlier.
 - **Plain messages.** `plainStatus(input)` turns error kind, offline, signed-out and
   the last refresh time into a sentence for the reader and keeps
-  `technical: { text, action }` for the helper. Not placed on the page yet.
+  `technical: { text, action }` for the helper. `FrontPageController.showTrouble`
+  places it, with the edition on screen as `editionAt`.
 - **Setup state.** `SetupStore.progress()` for a checklist; `signedIn`, `sources`,
-  `town`, `shortcuts` and `helperName` are marked by the controller, the rest by
-  the views that will offer them. `StartPagePrefs.simpleMode` is stored, without
-  effect so far.
+  `town`, `helperName`, `textSize`, `simpleMode` and the outlet lists are marked where
+  they are set; there is no checklist on the page yet. `StartPagePrefs.simpleMode`
+  leaves Sources, Interests and the helper's settings out of sight.
 
 ## Debugging with real data
 

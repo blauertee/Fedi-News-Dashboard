@@ -81,7 +81,7 @@ The `refresh` channel carries one record per stage per tick: `{stage:"timeline",
 delta, partial, pendingAdded, recheckRequests, recheckAdmitted}` from
 `FeedRefresher` and `{stage:"stats", tiles, queued, requests, refetched, dropped,
 rateLimited, fromTimeline}` from `StatsUpdater` — plus one `{stage:"older", maxId,
-pages, newItems, exhausted, partial}` per "Load older" click and one
+pages, newItems, exhausted, partial}` per "Look further back" and one
 `{stage:"backfill", …}` of the same shape per step of filling the time span.
 
 The `section` channel shows how each story got its front-page section and flags:
@@ -113,7 +113,7 @@ npm run debug -- samples video 20
 The `discover` channel carries one `{stage:"candidates", language, count, failed}`
 per Discover run (`SourceDiscovery`: how many outlets the providers found, and
 which provider failed) and one `{stage:"seed", accounts, requests, statuses,
-recent, items, left, limited}` per wall seeding after follows (`SourceSeeder`).
+recent, items, left, limited}` when follows fill the page (`SourceSeeder`).
 
 The `edition` channel carries one record per composed edition (`compose` in
 `ui/editionLogic.ts`; dry runs for the update line aren't recorded): `{id, daypart,
@@ -125,6 +125,13 @@ lead; `unplaced` stories aren't even behind a "More" button.
 
 ```bash
 npm run debug -- samples edition 5
+```
+
+What is on the screen — the edition with copies of its stories — is
+`window.__fedi.page()`:
+
+```bash
+npm run -s debug -- eval "window.__fedi.page().blocks.map((b) => [b.key, b.stories.length])"
 ```
 
 To try other `ui.edition` values on the same news, save the pool once and compose
@@ -140,7 +147,7 @@ The `clusters` channel carries one record per `storyMatcher`
 unknownLanguage, formats, alike, stories}` — items looked at, items left alone
 because their language couldn't be told or their title is a recurring format,
 pairs alike enough, and the stories found, each a list of `"<outlet>: <title>"`.
-Empty until something on the page builds a matcher.
+One is built for every edition and every dry run.
 
 ```bash
 npm run debug -- samples clusters 1
@@ -163,39 +170,53 @@ with the script: start new ones through `launch()` (`cdp.mjs`) or
 `launchFirefox()` (`marionette.mjs`) only, never directly.
 
 - `shot.mjs` — screenshot a URL, optionally after a page-side seed (`SEED=seed.js`
-  plants a fake session + a 24-tile cached wall) and an `EVAL` expression.
+  plants a fake session + 24 cached stories) and an `EVAL` expression.
 - `extshot.mjs` — load the unpacked Chrome extension and check it boots with no
   debug hook.
-- `verify-wall.mjs` — end-to-end checks of the wall against the dev page with a
-  stubbed network: `cdp.mjs`'s `stubNetwork()` answers requests through the CDP
-  Fetch domain, so a fake instance (`social.invalid`, with `since_id`/`max_id`
-  paging, or a forced 401 / 503 / 429) and fake article pages stand in for the
-  real thing.
+- `verify-front-page.mjs` — end-to-end checks of the front page against the dev page
+  with a stubbed network: `cdp.mjs`'s `stubNetwork()` answers requests through the CDP
+  Fetch domain. `front-page.fixtures.mjs` has what this and the other checks share: a
+  made-up news pool that fills every view, a fake instance (`social.invalid`, with
+  `since_id`/`max_id` paging, slow or failing on request) with article pages and
+  pictures, a page clock that can be set, and the seed.
 
 ```bash
 npm run build && npm run serve       # another terminal
-node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots          # all scenarios
-node --experimental-websocket scripts/dev/verify-wall.mjs /tmp/wall-shots pill auth  # some
+node --experimental-websocket scripts/dev/verify-front-page.mjs /tmp/shots             # all scenarios
+node --experimental-websocket scripts/dev/verify-front-page.mjs /tmp/shots still sizes  # some
 ```
 
-Scenarios: `showMore`, `loadOlder`, `auth`, `server`, `rateLimit`, `coldError`, `hidden`,
-`noNews`, `pill`, `autoApply`, `dismiss` (across two tabs and a reload),
-`filterEmpty` (the last video dismissed under the filter), `discardedWall` (an update
-made the saved wall unreadable), `olderGap` (another context's refresh skipped a
-stretch), `startPage`
-(new tabs that must not fetch, and one opening during another's save), `missingList`,
-`logout`, `rebuild`. Each prints one line per check,
-saves screenshots (1280px and, for most, 390px) and exits non-zero on a failure.
-It is **locale-pinned** to en-US (`--lang`/`--accept-lang`) and reads some
-expected text from `public/lang/en-US.json`.
+Scenarios: `stable` (five openings with refreshes in between show the identical page),
+`still` (no change in the DOM while the page is looked at), `update` (the button, past
+editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a new tab),
+`steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
+compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
+down; offline), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
+sizes, German and English: no sideways scrolling, every control at least 44 px),
+`first` (first load, failing load, no news, a deleted list), `tabs`, `settings`. Each
+prints one line per check, saves screenshots and exits non-zero on a failure. It runs
+in German unless a scenario says otherwise: the longest labels.
+
+- `front-page-perf.mjs` — the Chrome extension build with the CPU throttled (4x): time to
+  the first story of a stored edition and the longest main-thread task, switching views,
+  composing a new edition. Fails if a warm open blocks for more than 200 ms.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--throttle 4] [--runs 5]
+```
+
+- `real-pool.mjs` and `front-page-shots.mjs` — for looking at the page with real content:
+  the first makes a pool from cached answers of outlets' servers (through the real
+  pipeline, no request), the second photographs the page with it at a chosen time of
+  day, size, language, look and text size, dialogs and player included.
 
 - `verify-i18n.mjs` — the same harness for languages: each scenario starts Chrome
   with a browser language and checks the UI against `public/lang/<tag>.json`.
   Scenarios: `loginDe`, `loginEn`, `loginSwitch` (de-AT → German; switching on the
-  login screen stores the choice and survives reload), `wallDe` (status bar,
-  tiles, footer, Settings / logout / Interests dialogs), `errorsDe` (401, 429
-  with a 24-hour time, cold-start card), `emptyDe` (no news, all hidden: German
-  plurals), `storedChoice` (a stored English beats a German browser; switching in
+  login screen stores the choice and survives reload), `pageDe` (tabs,
+  stories, end of the edition, Settings / logout / Interests dialogs), `errorsDe` (401, 429
+  with a 24-hour time, a failed first load), `emptyDe` (no news, all hidden), `storedChoice` (a stored English beats a German browser; switching in
   Settings), `standalone` (needs `make app`) and `extension` (needs `make
   extension`; runs Chrome with `LANGUAGE=de`, which is what picks the manifest's
   `_locales` on Linux). Every scenario also fails on horizontal overflow (against
@@ -227,9 +248,9 @@ node --experimental-websocket scripts/dev/verify-profile-firefox.mjs --firefox ~
   from `scripts/fixtures/discover/sparql-de.json`, `ard.social`'s directory, each
   account's home server with a delay so rows stream in, the instance's search /
   follow / lists / account statuses), in German and English at 1280 and 390 px.
-  Scenarios: `firstRunDe` (empty first wall opens it; read-only session → the
+  Scenarios: `firstRunDe` (a feed without news opens it; read-only session → the
   "allow following" prompt), `followDe` (Follow, Unfollow, "Follow all" with
-  confirmation, the wall filling from the new sources), `pausedDe` (a 429 mid-way),
+  confirmation, the page filling from the new sources), `pausedDe` (a 429 mid-way),
   `listEn` (list mode, filters, search, follow-then-list order on the wire, the
   address field, a warm start making no Wikidata request), `carefulDe`
   (double-clicks, unfollowing asks first, Stop, a refused account, closing ends the
@@ -260,19 +281,19 @@ Every browser these checks launch is headless and muted.
   headless instance with a fresh profile (`-no-remote`), never your own Firefox,
   loads `dist-ext/firefox` as a temporary add-on and checks install, first-run
   tab, new-tab + home-page overrides, toolbar placement, the "new tab has
-  changed" notice and address-bar focus, the login in the chosen locale, a seeded
-  wall painting with **zero** requests when no refresh is due (and contacting only
+  changed" notice and address-bar focus, the login in the chosen locale, a stored
+  edition painting with **zero** requests when no refresh is due (and contacting only
   the instance when one is), the host-permission banner end to end, and no CSP
   violations or errors (with a deliberate violation as a control).
 
-  With `--video` it then plays every provider of the seeded video wall
+  With `--video` it then plays every provider in the video view
   (`video-wall.mjs`: YouTube, PeerTube, Vimeo, a native Mastodon mp4,
   tagesschau's mp4, ARTE, ARD Mediathek, an article with a clip) inside the
   `moz-extension://` page: no request to a video host before play, no Referer
   rule before play, the YouTube rule tab-scoped and its `Referer` read off the
   real channel (`http-on-examine-response`, i.e. after the rule), each player's
   own `<video>` advancing (switching into the cross-origin frame), and the
-  player plus rule gone after Esc / ✕ / Back. These need the network;
+  player plus rule gone after Esc / Close / Back. These need the network;
   `--offline` keeps only the checks before play.
 
 ```bash
@@ -281,13 +302,12 @@ node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox
 ```
 
 - `verify-start-page.mjs` — the start page's services in the same kind of headless
-  Firefox (in German): with shortcuts, weather and the daily clip cached, a new tab
-  shows all of it with **zero** requests; articles from a local test site open in
+  Firefox (in German): with a town and its forecast cached, a new tab
+  shows the weather with **zero** requests; articles from a local test site open in
   the reader view next to the page, closing returns to it, and pages the reader
   can't show end up on the normal page; and, over the network, setup through the
   Settings dialog (Firefox's location consent before anything is sent, rounded
-  coordinates, a shortcut's icon from its own site), the clip playing, and the
-  "Watch all" queue. `--offline` skips the network parts.
+  coordinates), and the "Watch all" queue. `--offline` skips the network parts.
 
 ```bash
 make extension
@@ -296,8 +316,8 @@ node --experimental-websocket scripts/dev/verify-start-page.mjs --firefox ~/fire
 
 - `verify-bg-firefox.mjs` — the Firefox build's background refresh in the same kind
   of Firefox, against a local HTTPS stub instance and a copy of the add-on with
-  short timings: an alarm refreshes with no tab open, the next tab paints that wall
-  without a request, a tab and the background never refresh at once, a run outlives
+  short timings: an alarm refreshes with no tab open, the next tab has an edition of that
+  news without a request, a tab and the background never refresh at once, a run outlives
   the event page's 30 s idle limit, and the Settings switch stops it. Takes a few
   minutes.
 
@@ -307,28 +327,27 @@ node --experimental-websocket scripts/dev/verify-bg-firefox.mjs --firefox ~/fire
 
 - `verify-video.mjs` — inline video in Chrome. Scenarios: `fixtures` (the
   resolver tables of `scripts/video.fixtures.mjs` through the real `DOMParser`,
-  including trimmed real page heads), `wall` (dev page, en-US + de-DE at 1280px
-  and 390px: play buttons and badges, the filter applied without a fetch and
-  remembered, the dialog's built iframe attributes, every way of closing,
-  teardown, focus return, "Next video", the interest nudge, the filter's empty
-  state, no video-host request before play), `hostile` (a site that only claims
+  including trimmed real page heads), `page` (dev page, en-US + de-DE at 1280px
+  and 390px: every playable video in its view, the dialog's built iframe attributes,
+  every way of closing, teardown, focus return, "Next video", "Save", the interest
+  nudge, no video-host request before play), `hostile` (a site that only claims
   to be PeerTube, framed: no top navigation, pop-up, dialog or microphone, and
   its history entries don't break Back; drags and double clicks don't close the
   player; slow preparation, a slow or refused player, native close), `play` (every provider reaches
   playback on the dev page; its Referer is the page origin only) and
   `extension` (the Chrome build: the Referer rule, every provider, teardown).
-  `--offline` skips the network parts. Headless Chrome announces itself as
+  `--offline` skips the network parts and answers everything else itself. Headless Chrome announces itself as
   "HeadlessChrome" (user agent and client-hint brands), which Vimeo's bot check
   refuses; the script presents a plain Chrome identity to the page and the
   player frames.
 
 ```bash
 make extension
-node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures wall hostile play extension]
+node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures page hostile play extension]
 ```
 
 The seeds write the stores directly, so they mirror the storage keys/revisions
-(`wallItems` rev 4, `wallFilter` rev 1, …) — bump them there when a revision
+(`REV` in `front-page.fixtures.mjs`, `seed.js`) — bump them there when a revision
 changes (AGENTS.md Rule 4).
 
 ## Environment knobs

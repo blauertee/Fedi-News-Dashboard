@@ -1,8 +1,7 @@
 # Installing Fedi News on someone's Firefox (Windows 11)
 
-This is the owner's guide for putting the dashboard on another person's PC so that
-it simply **is** their start page: every new tab and the home button show their
-news. It runs in ordinary release Firefox, stays installed across restarts and
+This guide is for putting the dashboard on another person's PC so that it simply
+**is** the start page there: every new tab and the home button show the news. It runs in ordinary release Firefox, stays installed across restarts and
 updates, and needs **no Firefox setting weakened, no server and no background
 program** — just one add-on file.
 
@@ -14,7 +13,7 @@ command here does the whole round trip.
 
 - **Part A** — one-time setup on your machine (≈ 15 minutes)
 - **Part B** — making a signed release (`make ext-sign`, each time)
-- **Part C** — on the user's PC (install, first sign-in, later updates)
+- **Part C** — on the PC of the person you set it up for (install, first sign-in, later updates)
 - **Part D** — optional automatic updates
 - **Part E** — fallbacks, and why other routes were not taken
 
@@ -169,7 +168,7 @@ is that it "can take up to 24 hours", and unlisted add-ons can be picked for
 
 ---
 
-## Part C — on the user's PC
+## Part C — on the PC of the person you set it up for
 
 Firefox's labels are quoted in English; on a German Firefox they read:
 
@@ -200,7 +199,7 @@ Firefox's labels are quoted in English; on a German Firefox they read:
      posts link to (title, picture, summary). Keep it.
    - **Required data collection: … authentication information** — Firefox's
      wording for "this add-on signs in to an account": the sign-in with the
-     relative's own Mastodon server. Nothing goes to the developer; see
+     user's own Mastodon server. Nothing goes to the developer; see
      [PRIVACY.md](PRIVACY.md#the-data-collection-label-firefox-shows-at-install).
 
    Click **Add**. If Firefox then offers to **pin** it or to allow it in
@@ -225,7 +224,7 @@ To have the dashboard come up when Firefox **starts**, set **Settings → Home �
 Dashboard", and in **Settings → General → Startup** leave "Open previous
 windows and tabs" **off** (otherwise Firefox restores the old tabs instead).
 
-The **toolbar button** (the blue tile icon) sits in the toolbar next to the
+The **toolbar button** (the blue icon) sits in the toolbar next to the
 address bar and opens the dashboard in a new tab. If it ever disappears, click
 the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 
@@ -235,24 +234,24 @@ On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`;
 their full handle, `@name@mastodon.social`, works too), click **Sign in**, log
 in on the server's page that pops up and approve the access (reading, plus
 following accounts and managing lists — for Discover). The window closes and
-the wall loads. That's it — from then on every new tab shows the news straight
-away from what was saved last time, and fetches new posts only when the refresh
+the first edition is put together. That's it — from then on every new tab shows the
+page straight away as it was, and fetches new posts only when the refresh
 interval (10 minutes by default) has passed. While Firefox is open the add-on
 also refreshes in the background, every 30 minutes (not while nobody is
-at the computer), so the first new tab after a while already shows recent news;
-Settings → "Keep news up to date in the background" turns that off.
+at the computer), so the first edition after a while is ready at once;
+Settings → "Keep up to date in the background" turns that off.
 
-If the account doesn't follow any news outlets yet, the wall is empty and
+If the account doesn't follow any news outlets yet, the page is empty and
 **Discover** ("Nachrichtenquellen finden") opens by itself: pick the language,
 click **Follow** ("Folgen") next to the outlets the user reads — or
 **Follow … sources at once** ("… Quellen auf einmal folgen") after narrowing by
 country or type; it lists the names first — and close the panel. Their latest
-stories land on the wall right away, or with their next posts if your server
+stories are on the page right away, or with their next posts if your server
 didn't know the account yet. The list comes from Wikidata, which anyone can
-edit: look at the address under the name before following. It's always there under the
-**Discover** ("Entdecken") button in the header.
+edit: look at the address under the name before following. It's always there under
+**Sources** ("Quellen") at the top.
 
-If a notice under the header ever says **"Stories are missing their pictures
+If a notice at the top ever says **"Stories are missing their pictures
 and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
 Zusammenfassungen"), the website permission from C.1 was switched off (e.g. in
 the add-on's settings). Click **Allow access to websites** ("Zugriff auf Webseiten erlauben") and confirm in
@@ -260,23 +259,20 @@ Firefox's prompt; the notice disappears.
 
 ### C.4 Setting it up for someone — the helper's list
 
-Everything here is optional, takes ten minutes, and is done once. **Settings**
-("Einstellungen") → **Start page** ("Startseite") holds most of it.
+Everything here is optional, takes ten minutes, and is done once. Most of it is in
+**Settings** ("Einstellungen").
 
 1. **Sign in** (C.3) and **follow the news sources** the person actually reads
-   (**Discover** / "Entdecken").
-2. **My pages** ("Meine Seiten"). The dashboard replaces Firefox's own new-tab page
-   and with it the shortcuts that were there. Add the handful of websites used
-   daily (up to 8): name and address, or a suggestion with one click. They become
-   large buttons at the top. They open **in the same tab**; the browser's Back
-   button returns to the dashboard.
+   (**Sources** / "Quellen").
+2. **Text size and look** ("Schriftgröße", "Darstellung"). Large text is the default;
+   *Very large* scales the whole page. Look at it together on that screen.
 3. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the
    matches. Only a rounded position is stored and sent
    ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)).
-4. **The news in brief** ("Kurznachrichten als Video"): *tagesschau in 100 Sekunden*
-   or the 20 Uhr edition as a button that is there every day. Please read the
-   linked terms once: tagesschau allows **private, non-commercial** use.
+4. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
+   event, theirs is the article shown, and what they report counts for more on the
+   overview. **Regional sources** fill *From your region*.
 5. **Reader view** ("Artikel in der Leseansicht öffnen") is already on: articles open
    as large, plain text in Firefox's reader. Show the person **once** that closing the
    tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout** button sets
@@ -285,10 +281,16 @@ Everything here is optional, takes ten minutes, and is done once. **Settings**
 6. **Who helps with this page?** ("Wer hilft bei dieser Seite?"). Enter your first
    name. It is stored for messages that tell the person whom to ask when something
    stops working.
-7. Open a new tab and check: buttons, weather and video are there straight away.
-8. **Save a backup:** Settings → **Save my settings to a file**. It contains all of
+7. **Simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
+   top line and puts everything but text size, look and your name behind *For the
+   helper* ("Für Helfer"). It is a tidier page, not a lock.
+8. Open a new tab and check: the page and the weather are there straight away. Show the
+   person **"Show n new stories"** ("… neue Meldungen anzeigen") — nothing on the page
+   changes until it is pressed or the page is opened after a break — and **Save**
+   ("Merken").
+9. **Save a backup:** Settings → **Save my settings to a file**. It contains all of
    the above (but not the sign-in), so a new computer is set up by loading it. On the
-   new computer Firefox asks for the location permission again: Settings → Start page →
+   new computer Firefox asks for the location permission again: Settings →
    Weather → **Allow**.
 
 ### C.5 Updating later
@@ -296,21 +298,21 @@ Everything here is optional, takes ten minutes, and is done once. **Settings**
 Make a new signed release (Part B, with a higher version), copy the new `.xpi`
 over and install it **the same way as in C.1** (Install Add-on From File). It
 replaces the old version in place: **the sign-in, interests, hidden websites,
-settings and the saved wall are all kept.** Firefox only asks again if a new
+settings and saved stories are all kept.** Firefox only asks again if a new
 version needs new permissions that come with a warning. (The weather's location
 permission is optional and asked for only when a town is searched.) (The ones added so far
 don't: `declarativeNetRequestWithHostAccess` for playing videos on the page,
 `alarms` and `idle` for the background refresh.)
 
-*Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data — the
-relative would have to sign in again.
+*Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data; it takes a
+new sign-in then.
 
 ---
 
 ## Part D — optional: automatic updates
 
-Without this, nothing ever updates by itself (C.5 is the way). With it, the
-relative's Firefox checks a small file on the web once a day and installs newer
+Without this, nothing ever updates by itself (C.5 is the way). With it, that
+Firefox checks a small file on the web once a day and installs newer
 signed versions automatically.
 
 It needs a **public HTTPS address** for two things: an `updates.json` file and
@@ -360,7 +362,7 @@ free for developers (Partner Center account), and a listing can be set to
 Edge then updates it from the store automatically. The new-tab override works
 there too (Edge asks once whether to keep the change); setting the home page
 is not part of the Chrome build, set it by hand in Edge's settings if wanted.
-The trade-off: a store review per update, and the user uses Edge for news.
+The trade-off: a store review per update, and the news are read in Edge.
 
 Listing the add-on **publicly** on addons.mozilla.org would also work and
 gives free automatic updates, but makes it public and needs a full listing
@@ -376,7 +378,7 @@ gives free automatic updates, but makes it public and needs a full listing
   kind of weakened security this setup avoids.
 - **Firefox ESR + enterprise policies** (forcing an add-on in via
   `policies.json`): needs admin rights, a different Firefox, and policy
-  management on the user's PC — far more than one file, and harder to
+  management on that PC — far more than one file, and harder to
   undo.
 - **A local helper program or local server** (to fetch pages or serve the
   dashboard): a background process to install, start and keep alive on

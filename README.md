@@ -11,10 +11,10 @@ resolve to a real news article or video**, enriches each with the article's own
 metadata (Open Graph / JSON-LD / IPTC), tags it with an **open, learned set of
 [topics](#topics)** harvested from that metadata and arranged into a tree, and
 ranks it by **popularity relative to each outlet's own baseline** combined with
-**your per-topic interest**. The result is a tile wall that fills in
-[progressively](#progressive-loading--ordering), so there's something to read at
-once; clicking a tile opens the source (a new tab by default — a richer in-app
-reader is a later, extension-only extra).
+**your per-topic interest**. The result is a calm front page: an
+[edition](#editions) with the most important stories, sections, videos and an end —
+which stays as it is until you want another. A story opens at its source, in a new
+tab.
 
 It has **no backend of its own.** One codebase sits behind two seams — a thin
 **capability layer** (cross-origin fetch, OAuth, storage) and a **storage facade** —
@@ -35,7 +35,7 @@ implementations, not a fork.
 >
 > **Installing it for someone:** [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md)
 > walks through getting the Firefox extension signed by Mozilla (`make ext-sign`)
-> and installing it as another person's new-tab and home page. What the app sends where:
+> and installing it as the new-tab and home page on another person's PC. What the app sends where:
 > [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ---
@@ -72,7 +72,7 @@ owns it**, so opening the file reads as a map of the codebase:
 {
   "ranking":   { "K_BOOST": 2, "BASELINE_WINDOW": 50, "SHRINKAGE_K": 8, "BETA": 1, "CONVEXITY": 2, "GATE_HIDE_EPS": 0.1 },
   "pipeline":  { "metadataEnricher": { "fetchTimeoutMs": 8000, "mentionCap": 5 } },
-  "ui":        { "tile": { "hotThreshold": 0.75, "warmThreshold": 0.6 } },
+  "ui":        { "edition": { "awayMs": 1800000, "minNewForLine": 3 }, "frontPage": { "queueMaxSeconds": 900 } },
   "discovery": { "wikidata": { "endpoint": "https://query.wikidata.org/sparql", "cacheTtlMs": 604800000 }, "follow": { "maxBatch": 20 } }
 }
 ```
@@ -86,10 +86,10 @@ those defaults; classes read values via `getConfig()`.
 ([`en-US.json`](public/lang/en-US.json), the base locale) and German
 ([`de-DE.json`](public/lang/de-DE.json)). The JSON hierarchy mirrors the
 **dialogs/views** that own the text (`login.*`, `settings.*`, `interests.*`,
-`tile.*`, `tileWall.*`, `app.*`, …). `src/lang/Strings.ts` types them and exposes
+`story.*`, `edition.*`, `view.*`, …). `src/lang/Strings.ts` types them and exposes
 `getStrings()`, `format()` for `{placeholder}` tokens, `plural()` for
 count-dependent text (`{ "one": …, "other": … }`, chosen by `Intl.PluralRules`),
-and `Intl`-based number / percent / clock / relative-time helpers in the active
+and `Intl`-based number / clock / date / list helpers in the active
 locale. The JSON is the single source of truth. **Every locale file has exactly
 the keys of `en-US.json`** — `npm test` (`scripts/lang.test.mjs`) fails on a
 missing or extra key, a placeholder mismatch, wrong plural categories or an
@@ -157,9 +157,8 @@ a curated subset of sources rather than everything the account follows —
 [Source discovery](#source-discovery) can populate either. Either way it inherits the
 Mastodon preview **card** (`type`/`title`/`description`/`image`/`provider_name`) per
 linked item, and curation lives **on the instance**, not inside the app. Fetching is
-incremental (`since_id` deltas plus a bounded backfill), so an idle feed loads
-[progressively](#progressive-loading--ordering) rather than re-reading the whole
-timeline.
+incremental (`since_id` deltas plus a bounded backfill) rather than re-reading the
+whole timeline.
 
 We process both **`Create`** (original posts) and **`Announce`** (boosts,
 resolving the remote object) so "articles boosted by actors" are included.
@@ -168,8 +167,8 @@ resolving the remote object) so "articles boosted by actors" are included.
 
 ## Source discovery
 
-The wall is only as good as the accounts it reads. **Discover** (the header button,
-the empty wall's *"Find news accounts to follow"*, and — once per sign-in — by itself
+The page is only as good as the accounts it reads. **Discover** (the header button,
+the empty page's *"Find news sources"*, and — once per sign-in — by itself
 when the first load finds no news) fills an empty account with news outlets in a few
 clicks, with no hand-maintained list in the code.
 
@@ -213,7 +212,7 @@ clicks, with no hand-maintained list in the code.
    over many hosts, through the scrape pool) instead of the user's server keeps
    Discover from spending the user's API rate limit (300 requests / 5 min) on a list
    of hundreds. At most `discovery.profiles.concurrency` (8) run at once — below the
-   scrape pool's size, so the wall's own page fetches still get through — and closing
+   scrape pool's size, so the page's own fetches still get through — and closing
    the panel ends them. Only public host names are contacted (no IP addresses, no
    `.local` & co.), answers are read up to a size limit, and everything in them is
    shown as plain text. Suspended accounts are dropped, moved ones too if their new
@@ -245,17 +244,17 @@ clicks, with no hand-maintained list in the code.
    button (closing the panel stops it too). A 429 ends it and says when it can
    continue; so do several failures in a row. The summary says how many worked.
 6. **Lists: follow first, then add.** In list mode the followed account is also added
-   to the wall's list (`POST /api/v1/lists/:id/accounts` — Mastodon only lists
+   to the page's list (`POST /api/v1/lists/:id/accounts` — Mastodon only lists
    accounts you follow, so the order matters; a locked account's pending request
    isn't listed); if only that step fails, the row says so. Otherwise the panel offers to put new sources in their own list
    (*"News"*, created once; a list of that title is reused), which Settings can then show alone.
-7. **The wall fills at once** ([`SourceSeeder`](src/app/SourceSeeder.ts)): a followed
+7. **The page fills at once** ([`SourceSeeder`](src/app/SourceSeeder.ts)): a followed
    account's earlier posts land in the home timeline at most behind the refresh's
    cursor, and the refresh only asks for newer ones. So when the panel closes (or a
    "Follow all" ends) the newly followed accounts' recent posts
    (`/api/v1/accounts/:id/statuses`, no replies, at most `discovery.seed.maxAccounts`
    accounts and `discovery.seed.requestBudget` requests) run through the normal
-   pipeline under the refresh lock and are appended to the wall (and posted to the
+   pipeline under the refresh lock and are added to the news pool (and posted to the
    other tabs). What a rate limit left over is fetched the next time Discover closes.
    A small server may hold none of an account's earlier posts until somebody there
    follows it — then its next story is the first.
@@ -275,7 +274,7 @@ bulk follow. The absence of a mark means nothing: many real outlets have neither
 of `read`; new sign-ins ask for them. A session from before Discover has a read-only
 token: the panel says so up front (*"One more step: allow following"*) and a Follow
 click points at the button, which signs in again on the same instance — the profile,
-settings and wall stay, and Discover reopens afterwards. The app is registered again
+settings and editions stay, and Discover reopens afterwards. The app is registered again
 because a server refuses scopes the registration didn't name (the cached
 registration now remembers its scopes). A 403 from a follow about scopes (a server
 granting less) shows the same prompt; one about the account (blocked, not allowed) is
@@ -447,8 +446,8 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, the start page's choices (shortcuts, weather town, daily clip, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, first-paint share, re-sort and refresh intervals), the header's All / Articles / Videos choice, the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
-| **C — Cache** | items + metadata + scores + read flags, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
+| **C — Cache** | the news pool (items + metadata + scores), the current and the last editions, what was read lately, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
 the API wants an `Authorization: Bearer` header, and the secure `HttpOnly` variant is
@@ -476,7 +475,8 @@ are never exported or synced.
 
 **Settings → Back up or move your settings → Save my settings to a file**
 downloads `fedi-news-settings-<date>.json`: your interests (every topic's
-affinity and lock), hidden websites, the settings you changed and your language.
+affinity and lock), hidden websites, saved stories, the settings you changed and your
+language.
 On the other computer (or after a reinstall), sign in, open Settings and choose
 **Load settings from a file**. The app checks the file, says what it will
 replace, and only then swaps your settings and reloads (every open tab reloads
@@ -502,16 +502,17 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 ```
 
 - **Export** copies the portable PROFILE keys (`topics:tree`, `blockedOutlets`,
-  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `wallFilter`, `uiLocale`, the outlet
-  lists `primarySources`, `regionalOutlets`, `satireSources`, and the start page's `shortcuts`,
-  `weatherPlace`, `dailyClip`, `readerView`, `helperName`, `simpleMode`) with the storage
+  `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `uiLocale`, `appearance`,
+  `savedStories`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, and
+  the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
   (`feedSource`, `setupState`), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
 - **Import validates the whole file before touching anything:** size cap
   (`profileTransfer.maxFileBytes`), JSON, app id, envelope `format` (a newer one
   is refused with "update the app first"), only whitelisted keys (an unknown,
-  secret or account-bound key rejects the file), and a strict shape/range check of
+  secret or account-bound key rejects the file; keys of features that are gone are
+  passed over), and a strict shape/range check of
   every value (affinities in −1..1, knobs within the clamps Settings uses, a
   supported language). An entry whose revision differs from what this build
   expects is **skipped and named** in the confirmation, and what the device has
@@ -521,8 +522,8 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 - **Apply**, after the confirmation, runs under the refresh lock: in one storage
   transaction, write the entries and delete every other PROFILE key except the
   account-bound and skipped ones (parts missing from the file fall back to
-  defaults); then drop the wall cache (it was ranked with the old interests), post
-  `profileReplaced` on the wall channel so other tabs reload, and reload. If
+  defaults); then drop the news pool (it was ranked with the old interests) and the editions, post
+  `profileReplaced` to the other tabs so they reload, and reload. If
   writing fails, or the tab is closed halfway, the previous profile is still there
   untouched.
 
@@ -560,23 +561,23 @@ RANK: popularity p = blend(per-outlet zscore, absolute zscore) of ln(1+E) ∈ (0
       score = (p + BETA·boost)·gate   (boost: idf-weighted love; gate: tree-aware hide)
    │
    ▼
-RENDER: tile wall (hover-enlarge, fills in progressively) → click → open in new tab (v1)
+COMPOSE: an edition — top block, sections, videos, the rest; one story per event —
+         when it is time for one, or the user asks
    │
    ▼
-PERSIST: tiers S / P / C — the rendered wall is cached, so reopening repaints instantly
+RENDER & PERSIST: the edition is stored with its stories, so reopening paints it at once
    │
    ▼
 REFRESH (every ~10 min, one tab at a time): since_id delta → append new items,
-        re-score existing tiles within a per-tick request budget, complete the
+        re-score known ones within a per-tick request budget, complete the
         24 h time span if anything is missing, prune > 36 h —
         see "Continuous updates" below
 ```
 
 ### Filtering (articles & videos only)
 
-Most raw posts are discarded here, so the visible tile set is far smaller than the
-fetched volume — which is what keeps the
-[progressive backfill](#progressive-loading--ordering) tractable. Cheapest signal
+Most raw posts are discarded here, so the news pool is far smaller than the fetched
+volume. Cheapest signal
 first; discard anything matching none:
 
 1. **Mastodon card `type`** (free from the timeline): `video` → video;
@@ -602,7 +603,7 @@ first; discard anything matching none:
    ([`statusLinks`](src/pipeline/statusLinks.ts)). Rule 3 applies unchanged, so a
    page that isn't an article is pruned. If the page can't be read, the post must
    bring a headline-like line and an article-like address, or it is dropped. The
-   same story posted with and without a card is one tile; a shortened link takes
+   same story posted with and without a card is one item; a shortened link takes
    the address and outlet it leads to. A site that answers with its cookie-consent
    page instead of the article proves nothing: a card item stays as its card
    describes it.
@@ -625,7 +626,7 @@ Take the URL from the post, fetch the page, parse richest-wins: **JSON-LD**
 **Open Graph** (`og:*`, `article:section`, `article:tag`) ▸ **IPTC** (rare,
 last resort). The card already covers display fields, so this step exists mainly
 to recover **section/tags** and confirm type — render from the card immediately,
-upgrade the tile when the scrape resolves. Every tag-like signal it finds
+complete the item when the scrape resolves. Every tag-like signal it finds
 (hashtags, `article:tag`/`article:section`, JSON-LD `keywords`/`articleSection`/
 `about`, IPTC keywords) is collected raw and handed to the [Topics](#topics) step.
 
@@ -674,7 +675,7 @@ That yields a DAG; a transitive reduction (drop `A→C` when `A→B→C` exists)
 keeping each child's most specific parent collapses it to a tree. The
 [`SEED_TOPIC_ROOTS`](src/domain/taxonomy.ts) (world, politics, business, … —
 the old fixed list, now just **seeds**) are inserted as top-level nodes so the
-wall is legible from the first post, but the tree stays **open**: any tag past
+vocabulary is legible from the first post, but the tree stays **open**: any tag past
 `ROOT_EMERGENCE_DF` that nothing subsumes becomes its **own emergent root**. The
 stream is progressive, so [`TopicHierarchy`](src/topics/TopicHierarchy.ts)
 recomputes the tree in **batches** off the accumulated
@@ -702,20 +703,20 @@ deliberately asymmetric channels (full rationale in [docs/SCORING.md](docs/SCORI
   most-disliked *effective* affinity `a_eff(t) = min(a_t, min over ancestors a)`,
   so hiding a **root** hides its whole subtree. The gate ignores idf, so any
   topic — broad or niche — can pull the score to zero; an item whose gate falls
-  under `GATE_HIDE_EPS` is filtered off the wall entirely.
+  under `GATE_HIDE_EPS` is left out of every edition.
 
 **Interest is learned from behaviour** ([`InterestLearner`](src/topics/InterestLearner.ts))
-by a breadth-scaled proportional approach: **opening a tile** moves each of its
-topics toward +1 (`a ← a + α·g·s·(1−a)`); the hover **"Not interested"** control
-moves them toward −1 (`a ← a − ρ·g·s·(a+1)`). The gain `g = R0/(R0 + df/N)` scales
+by a breadth-scaled proportional approach: **opening a story** moves each of its
+topics toward +1 (`a ← a + α·g·s·(1−a)`); **"Less like this"** in its menu
+moves them toward −1 (`a ← a − ρ·g·s·(a+1)`), **"More like this"** counts as several
+openings (`learning.EXPLICIT_FACTOR`). Both can be undone exactly. The gain `g = R0/(R0 + df/N)` scales
 by how *broad* a tag is (its share of items), so a niche tag learns fast and a
 broad root only after sustained disinterest — the breadth correction lives in the
 **learning rate**, not the ranking. The split `s = k^(−CREDIT_SPLIT)` shares one
 interaction's credit across the item's `k` topics, so a click on a
 keyword-stuffed page can't mint a dozen full-strength interests. A topic the user **locks** in the
 [Interests dialog](#ui) is skipped by learning. Affinity + lock persist in the
-portable PROFILE tree; tiles re-rank on the next
-[refresh](#continuous-updates-background-refresh)/reload.
+portable PROFILE tree and take effect with the next edition.
 
 ### Ranking
 
@@ -728,9 +729,9 @@ p     = (1 - W_ABS)·p_rel + W_ABS·p_abs   ∈ (0,1)    // normalized popularit
 score = (p + β·boost01) · gate                       // boost01, gate ∈ [0,1] (see Topics)
 ```
 
-`E` sums every distinct status that links the article (a tile keeps all of them);
+`E` sums every distinct status that links the article (an item keeps all of them);
 boosts resolve to the same original status, so each status id is counted **once**.
-`E` is not fixed at first sight — engagement keeps federating in, so a tile's
+`E` is not fixed at first sight — engagement keeps federating in, so an item's
 popularity and `score` are recomputed on each [refresh](#continuous-updates-background-refresh).
 
 Each outlet keeps a **ring buffer** of its last `BASELINE_WINDOW` log-engagement
@@ -745,25 +746,23 @@ an **absolute** one (`p_abs`, the same engagement z-scored against the pooled
 baseline) by `W_ABS`, so a genuinely viral post keeps a floor and a quiet
 outlet's modest post can't fully bury it. Because `p ∈ (0,1)`, `boost ≤ β`, and the
 gate only suppresses, `score ∈ [0, 1+β]` — interest can promote a niche favourite
-above viral noise or hide a topic, but never runs to infinity. This `score`
-(ties broken by recency) is exactly what the UI orders by; see
-[Progressive loading & ordering](#progressive-loading--ordering) for how a tile
-reaches its ranked slot without the wall jumping.
+above viral noise or hide a topic, but never runs to infinity. The sections
+of an edition go by this `score`; its top block, which is meant to be the same for
+everyone, by popularity, coverage and age alone (see [Editions](#editions)).
 
 ### Continuous updates (background refresh)
 
-The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
+The news pool keeps itself fresh — and the page still.
 
-- **Instant paint from cache.** The rendered wall is persisted to the CACHE tier
-  ([`WallCacheStore`](src/app/WallCacheStore.ts)) and painted on open *before* any
-  network — **including day-old tiles**, so there's never a loading screen
-  ("rather yesterday's tiles than a spinner"). Stale tiles (source post older than
-  `cache.maxItemAgeMs`, 36 h) are dropped only once a refresh has fresher content
-  to replace them.
+- **Instant paint from storage.** Opening the page draws the stored
+  [edition](#editions) *before* any network. The news pool behind it
+  ([`NewsPool`](src/app/NewsPool.ts), saved by [`WallCacheStore`](src/app/WallCacheStore.ts))
+  is read afterwards. Old stories (source post older than `cache.maxItemAgeMs`, 36 h)
+  are dropped only once a refresh has fresher ones.
 - **Periodic refresh — only when due, only one tab.** A scheduler
   ([`RefreshScheduler`](src/app/RefreshScheduler.ts)) refreshes only when
-  `progressive.REFRESH_INTERVAL_MS` (default 10 min; a configurable *Advanced*
-  setting) has elapsed since the last **successful** refresh — a timestamp in the
+  `progressive.REFRESH_INTERVAL_MS` (default 10 min; a setting for the
+  helper) has elapsed since the last **successful** refresh — a timestamp in the
   shared CACHE tier, so it counts refreshes by *any* tab. Reloading, opening the
   start page in more tabs, or switching back to a tab never fetches earlier — also
   when the feed holds no news, or when automatic refreshing is switched off (then
@@ -774,11 +773,11 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 - **Cross-tab coordination.** The whole cycle runs under one Web Lock
   (`navigator.locks`, taken with `ifAvailable`; an in-tab mutex where the API is
   missing), so with several dashboard tabs open exactly one refreshes. It saves
-  the wall cache, then the timestamp, then **broadcasts the delta** (new + re-scored
+  the pool, then the timestamp, then **broadcasts the delta** (new + re-scored
   items) on a `BroadcastChannel`; the other tabs merge it without touching the
   network. A tab that missed the broadcast (frozen, discarded) sees the newer
-  timestamp when it becomes visible and merges from the wall cache instead —
-  never re-adding tiles it dismissed. Dismissals are shared too: announced to the
+  timestamp when it becomes visible and merges the saved pool instead —
+  never re-adding stories it dismissed. Dismissals are shared too: announced to the
   open tabs and remembered ([`DismissedStore`](src/app/DismissedStore.ts), CACHE,
   `cache.dismissedKeepMs`) for the next ones. The lock and message
   ([`RefreshProtocol`](src/app/RefreshProtocol.ts)) are shared with the Firefox
@@ -790,78 +789,70 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   1. **Fetch new items** — [`FeedRefresher`](src/app/FeedRefresher.ts) runs the
      pipeline on a **`since_id` delta**: only statuses newer than the newest one
      the last complete fetch saw (persisted per feed source). The cursor resets
-     when the source changes or the wall cache is cold, and a fetch where a later
+     when the source changes or no pool is saved, and a fetch where a later
      page failed keeps what it got (page 1 failing still fails the run) but
      doesn't advance it. When more was posted than one delta fetches (it stops
      after the most recent `pipeline.timelineSource.recentWindowMs`, 3 h — think of
      a night), the skipped stretch is fetched right after (below). Due [pending-card](#filtering-articles--videos-only)
-     posts are re-checked first. URLs already on the wall aren't rebuilt or
+     posts are re-checked first. URLs already in the pool aren't rebuilt or
      re-folded into the baseline (no double-count); only genuinely new articles
-     are added, appended to the tail.
-  2. **Update existing tiles** — [`StatsUpdater`](src/app/StatsUpdater.ts) is the
-     *sole* updater of tiles already shown. Statuses the delta returned for known
+     are added.
+  2. **Update known stories** — [`StatsUpdater`](src/app/StatsUpdater.ts) is the
+     *sole* updater of stories already in the pool. Statuses the delta returned for known
      URLs (new sharers, boosts of known posts) update counts for free; the rest
-     of the budget re-fetches the **stalest** sharer statuses — visible tiles get
-     first call on `visibleShare` of it, the remainder rotates through the reserve,
-     so over a few ticks every tile is refreshed and no tick can exceed the
+     of the budget re-fetches the **stalest** sharer statuses — the edition's stories
+     get first call on `visibleShare` of it, the remainder rotates through the others,
+     so over a few ticks every story is refreshed and no tick can exceed the
      allowance. It recomputes popularity/`score` (overwriting, never re-folding,
-     each refreshed tile's baseline sample) — so a post that gathers favourites or
-     boosts after it first appeared climbs the ranking.
-- **A day of news, the latest first.** The wall reaches back
-  `feed.MIN_TIME_WINDOW_MS` (24 h, "How far back to look" in Settings) and keeps
-  stories up to 36 h. The recent stories are shown and saved first; the rest of the
+     each refreshed story's baseline sample) — so a post that gathers favourites or
+     boosts later counts for more in the next edition.
+- **A day of news, the latest first.** The pool reaches back
+  `feed.MIN_TIME_WINDOW_MS` (24 h, "How far back" in Settings) and keeps
+  stories up to 36 h. The recent stories are fetched and saved first; the rest of the
   span — on a first start all of it, after a night away the hours missed — follows
   in small steps (`refresh.poolBackfill`), each saved before the next, at most 12
-  timeline pages per run (6 in the background, out of its request budget). A wall
+  timeline pages per run (6 in the background, out of its request budget). A pool
   that is already covered costs nothing extra.
-- **Multi-sharer articles.** A tile keeps **all** the statuses that link its
+- **Multi-sharer articles.** An item keeps **all** the statuses that link its
   article with their last observed counts (`sharers`) and sums engagement across
   distinct sharers, so updating *some* sharers in a tick still sums correctly.
   Newly-seen sharers are added, deleted ones (HTTP 404/410) dropped; a transient
   failure keeps the last counts. Boosts resolve to one original status, so each id
   is summed once.
-- **New stories: a pill, never a reshuffle.** New and updated scores change the
-  correct order, but the wall never reorders under you. When a refresh — this
-  tab's, another tab's broadcast, or a cache merge — brings stories that rank onto
-  the wall, they're applied in place (changed slots flip) **only while nobody is
-  reading**: the page is at the top and the user idle for `ui.wall.idleMs`, or the
-  tab is hidden at the top. Otherwise (scrolled down, hovering a tile, a menu or
-  dialog open) a **"3 new stories ↑"** pill appears under the header and nothing
-  moves; tapping it scrolls to the top and applies them. The same pill — worded
-  *"Stories updated: show the latest"* — replaces the old "wall order is out of
-  date" banner when the order has drifted far from the ranking or holds aged-out
-  tiles: one mechanism, never two competing banners
-  ([`wallLogic.decideUpdate`](src/ui/wallLogic.ts), [`UpdatePill`](src/ui/UpdatePill.ts)).
-- **Header status.** [`StatusBar`](src/ui/StatusBar.ts) shows *"Updated 5 minutes
-  ago"* (live, from the shared last-refresh time, so it's right in every tab), a
-  **Refresh** button that goes through the same lock (disabled with progress —
-  *"Updating… 3 of 12"* — while it runs; if another tab finishes a refresh while
-  it waits, that result is adopted instead of fetching twice), the offline state
-  (`navigator.onLine`; coming back online catches up at once), and friendly errors:
-  **Sign in again** for a rejected token, **Try again** for network/server
-  failures, and a calm *"Paused … trying again at 14:05"* for a rate limit (the
-  scheduler waits until the server's reset rather than its usual retry delay).
-- **Hang-proof lock holder.** A refresh or "Load older" run holding the lock is
+- **New stories change the update control, nothing else.** When a refresh — this
+  tab's, another tab's broadcast, or a merge — brings at least
+  `ui.edition.minNewForLine` stories a new edition would show, the bar offers them
+  (*"Show 8 new stories"*, and the headline it would open with). Until then it says
+  *"Up to date"* and offers **Check for news**, which goes through the same lock. The
+  stories on the page stay as they are.
+- **Trouble in plain words.** [`plainStatus`](src/ui/plainStatus.ts) says what a
+  problem means for the user and whom to ask — *"No new stories since yesterday 5 PM.
+  Please let Anna know."* — and only when it matters; the technical message and its
+  button (**Sign in again**, **Try again**) wait behind "For the helper". Offline
+  names the edition on screen. After a rate limit the scheduler waits until the
+  server's reset. A message that comes while the page is being looked at lies over
+  its lower edge, so no story moves.
+- **Hang-proof lock holder.** A refresh, or a run that fetches older stories, holding the lock is
   bounded by `refresh.scheduler.taskTimeoutMs`
   ([`withDeadline`](src/platform/sync/Deadline.ts)): past it the run is abandoned —
-  it can no longer write the wall, cursor or timestamp — and the lock is released
+  it can no longer write the pool, cursor or timestamp — and the lock is released
   for the other tabs.
 - **Settings apply at once.** Changing the feed source or the time span rebuilds
-  the wall when the Settings dialog closes (old items and both cursors belong to
-  the old feed; other tabs follow the rebuild); the first-paint threshold and
-  reconcile interval apply live, the refresh interval restarts the scheduler.
+  the pool when the Settings dialog closes and makes a first edition of it (old items,
+  editions and both cursors belong to the old feed; other tabs follow the rebuild);
+  the refresh interval restarts the scheduler.
 - **Fresh without an open tab (Firefox extension).** The extension's background
-  (an MV3 event page) keeps the wall warm so the *next* new tab is already
+  (an MV3 event page) keeps the pool warm so the *next* new tab is already
   current: [`BackgroundRefresher`](src/app/BackgroundRefresher.ts) wakes on one
   `alarms` alarm set for exactly when a refresh falls due (the shared timestamp +
   the interval; a 30-min repeat as fallback), on browser start
   (`runtime.onStartup`, after `refresh.background.startupDelayMinutes`) and when
   the user comes back to the machine (`idle` → active). It runs **the same cycle a
-  tab runs** ([`runRefreshCycle`](src/app/RefreshCycle.ts)) on a view-less
-  [`HeadlessWall`](src/app/HeadlessWall.ts) built from the wall cache, under the
-  same lock (taken with `ifAvailable` — a tab refreshing, loading older or
-  rebuilding wins) and the same deadline, writing wall → cursor → timestamp and
-  posting the same broadcast, so open tabs merge it and a new tab paints it at
+  tab runs** ([`runRefreshCycle`](src/app/RefreshCycle.ts)) on a
+  [`NewsPool`](src/app/NewsPool.ts) of its own, read from storage, under the
+  same lock (taken with `ifAvailable` — a tab refreshing or
+  rebuilding wins) and the same deadline, writing pool → cursor → timestamp and
+  posting the same broadcast, so open tabs merge it and a new tab has it at
   once and asks for something itself only when its own interval is up. The rules ([`BackgroundPolicy`](src/app/BackgroundPolicy.ts),
   pinned by `scripts/background.test.mjs`): only when due — never more often than
   `refresh.background.minIntervalMs` (30 min) whatever the interval setting — a tab
@@ -874,8 +865,8 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
   switch off stops a run in flight: it sends and stores nothing more. Failures are
   quiet — no notifications: a doubling back-off from `retryBaseMs` up to
   `retryMaxMs` (never before a 429's reset), and after a rejected sign-in (401)
-  the background stays silent until a refresh succeeds again; the next tab's
-  status bar reports whatever is wrong. An event page is suspended after ~30 s
+  the background stays silent until a refresh succeeds again; the next tab
+  says whatever is wrong. An event page is suspended after ~30 s
   without extension events or API calls (fetches don't count), so a run in flight
   makes a no-op API call every `keepAliveMs`. Battery saver isn't detectable in
   Firefox extensions (no Battery API), so it isn't considered.
@@ -889,69 +880,44 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 
 ## UI
 
-- **Tile wall**: CSS grid, **at most 4 columns** (the grid width is capped and
-  centered so tiles stay a sane size on ultrawide, dropping to 3/2/1 columns as the
-  viewport narrows). It starts with the **top `ui.tile.maxVisible` (20) items by
-  score**; the rest are held in a **reserve** (still in memory / the wall cache).
-- **Endless enough, never jumpy.** At the end of the wall
-  ([`WallFooter`](src/ui/WallFooter.ts)) **"Show more stories"** reveals the next
-  `ui.wall.showMoreBatch` (12) from the reserve — also automatically as the end
-  nears the viewport, up to `ui.wall.autoRevealLimit` (68) tiles, after which it
-  waits for a click (no endless doom-scroll). Once the reserve is empty, **"Load
-  older stories"** pages further back in the timeline (`max_id` below the oldest
-  status the wall covers, at most `pipeline.timelineSource.olderPagesPerClick`
-  pages per click, through the same pipeline, refresh lock and deadline) — first
-  filling any stretch a refresh skipped since the wall was last covered; the
-  results extend the wall at the bottom, ordered after today's stories, and stay
-  for `cache.backfillKeepMs` despite their age. When the timeline has nothing
-  older, the footer says so: *"You're all caught up."* Both only ever append below
-  what's shown.
-- **Empty states explain themselves.** No news in the window says *why* ("Nobody
-  you follow has shared a news article or video in the last 24 hours") with buttons
-  that lead somewhere: look further back, change the time span or list (opens
-  Settings at that field), find news accounts to follow (opens
-  [Discover](#source-discovery)). A wall emptied by the user's own hiding says so
-  too, with *Adjust my interests* and — when blocked websites are the cause —
-  *Show hidden websites again*.
-  **Hover enlarges** the tile via `transform: scale()` with a raised `z-index` so it
-  grows over neighbors without reflowing the grid. Tiles show thumbnail, title,
-  outlet, topic chip, popularity indicator, and for a video a large ▶ button
-  with its length and host (it plays in the page, see [Inline video](#inline-video));
-  a video that can't play here keeps a small ▶ marker and opens the site.
-- **Mobile: one tile per row, as a compact row.** At **≤768px** the grid collapses to
-  a single column and each tile re-lays out over the same DOM as a Google-News-style
-  row — headline left, small square thumbnail right, outlet and topic chips beneath —
-  so a phone screen holds ~4 stories instead of 1.5. The badges stack down the
-  thumbnail's right edge, the ▶ centres (a video's length moves to the top-right
-  corner), and "Not interested" becomes a bar
-  across the thumbnail's bottom. Purely a layout change; it lives in
-  [`public/styles/responsive.css`](public/styles/responsive.css), imported last so its
-  overrides win on source order, and above 768px rendering is unchanged.
-- **Dismissing backfills, never shifts.** When a visible tile is dismissed (or an
-  outlet blocked), the **best reserve item (rank 21) flips into that exact slot**;
-  every other tile stays put. If the reserve is empty the freed slot becomes an
-  empty placeholder — the slot is never structurally removed, so nothing repositions.
-- **Interest feedback (hover, or always on touch).** On hover a tile reveals a **"Not
-  interested"** split-button — on a touchscreen (`hover: none`) it stays visible
-  instead, since there is no hover to reveal it with, and the sticky `:hover` scale
-  is dropped there for the same reason. Its main part **devalues every topic** on the tile;
-  the **▾ caret** opens a dropdown to devalue **one specific topic** or to **block
-  the outlet entirely (by domain)**. Blocked domains live in a new PROFILE-tier
-  [`BlockedOutletStore`](src/app/BlockedOutletStore.ts) and are filtered out of
-  the [pipeline](#data-pipeline) and the cached wall. Opening a tile is the
-  positive signal (raises affinity). The dropdown is rendered into `<body>` so the
-  tile's `overflow`/hover-`transform` can't clip it.
+- **One page, a few short views.** *Overview · Germany · World · Region · Economy ·
+  Science · Culture · Sport · Watch · More* — tabs in a slim bar that stays at the top.
+  The overview has the lead with its picture and teaser, up to six more stories, what
+  happened next to stories the user has read, and a table of contents: one line per
+  view with its first headline. A section shows all of its stories at once. Every view
+  ends with a sentence and one button to the next; the last one ends the edition.
+- **Finding the way.** Each view is a step in the browser's history: Back and Forward
+  lead from view to view, each where it was left, and a new tab opens where the user
+  was in the same edition. A view that was read, or left with "Next", is ticked off.
+- **A story card** ([`StoryCard`](src/ui/StoryCard.ts)) has the outlet's name, the time
+  as of the edition, the headline as a real link, and a picture at a fixed ratio that
+  makes way completely when it can't be loaded. *"Also in …"* opens the other
+  outlets' headlines on the same event. **Save** and the menu (*More like this · Less
+  like this · Nothing more from … · Why am I seeing this?*) are always visible —
+  nothing depends on hovering.
+- **What the user does to one story moves no other.** Read is a colour and a tick
+  whose place was reserved; a dismissed story leaves a stub of its own size with
+  **Undo**, which takes back exactly what the click changed.
+- **Saved and recently read** in one dialog with two tabs
+  ([`SavedStore`](src/app/SavedStore.ts), part of the settings file;
+  [`ReadHistoryStore`](src/app/ReadHistoryStore.ts), on this device only).
+- **Settings in two parts.** Text size (normal, **large** by default, very large), light
+  or dark, and whom to ask for help — for everybody. *For the helper*: where the news
+  come from and how far back, **main sources** (they stand for a story several outlets
+  report, and matter more on the overview), regional outlets, hidden websites, simple
+  mode, weather, backup. In **simple mode** that part waits behind one button, and
+  Sources and Interests leave the top line.
+- **Empty and first pages explain themselves**: what is being prepared, why there is
+  nothing (nobody followed posts news; everything is hidden), and what helps.
+- **Built to be read.** System fonts, every size in `rem` so the text size scales the
+  whole page, container queries instead of device widths, controls of at least 44 px,
+  full keyboard use, light and dark from one set of tokens
+  ([`tokens.css`](public/styles/tokens.css)), no animation but a short fade, no blur.
 - **Interests dialog.** The learned topic tree, where each topic has an affinity
   set on a 5-level scale — **Hide · Less · Neutral · More · Love** — plus a 🔒
   **lock** toggle that freezes automatic learning for that topic. Rows show an
   affinity heat-bar; everything (affinity + locks) persists in the PROFILE tree.
-- **Reorder & removal animate as a card flip, never a wiggle.** Converging toward
-  ranked order and dismissing a tile **swap tile *content* in fixed grid slots**
-  (a Y-axis `rotateY` flip — the new item appears to turn in on the tile's
-  backside) instead of moving DOM nodes, so the grid never reflows. Removal does a
-  forward content-shift and drops only the spare tail node. Honors
-  `prefers-reduced-motion` (instant swap). Duration: `ui.tile.flipDurationMs`.
-- **Reader (v1): open in new tab.** Clicking a tile opens the source URL in a new
+- **Reader (v1): open in new tab.** Clicking a story opens the source URL in a new
   browser tab; the dashboard stays put. This is the entire reader story for the
   static dev site — it always works and needs nothing special. In Firefox on a
   computer that tab shows an article in the browser's own **reader view** (see
@@ -969,20 +935,15 @@ The wall isn't a one-shot load — it survives reloads and keeps itself fresh.
 ### Start page
 
 The extension *is* the browser's new-tab page, so it does a start page's jobs too
-(`src/startpage/`, all optional, set up under Settings → Start page):
+(`src/startpage/`, all optional, set up in Settings):
 
-- **My pages** — up to 8 large shortcut buttons (https only, checked strictly),
-  opened in the same tab like on any start page. Icons come from the site itself,
-  once, when a page is added.
 - **Weather** — off until a town is chosen; Open-Meteo (non-commercial use,
   CC BY 4.0), rounded coordinates, fetched with the news at most every two hours.
-- **Daily clip** — *tagesschau in 100 Sekunden* or the 20 Uhr edition from the
-  official podcast feed, played in the page's own player; opt-in.
 - **Reader view** — in Firefox on a computer, articles open in the browser's reader
   view (on by default), falling back to the normal page where the reader has
   nothing to show; closing the tab returns to the page.
 - **For the person who helps** — their name for plain messages ("Bitte sagen Sie
-  Anna Bescheid"), a record of the setup steps, and a stored simple-mode flag.
+  Anna Bescheid"), a record of the setup steps, and simple mode.
 
 None of it costs a request when the page opens. How it works:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#start-page-services); what is sent
@@ -991,8 +952,8 @@ where: [docs/PRIVACY.md](docs/PRIVACY.md); the helper's checklist:
 
 ### Inline video
 
-Videos play **on the page**, in a player over the wall — more engaging than a
-new tab, and simple: press the big ▶ on a video tile, watch, close.
+Videos play **on the page**, in a player that takes the whole window: press a video,
+watch, close. They have a view of their own (*Watch*).
 
 - **What can play.** `pipeline/VideoResolver.ts` (pure, unit-tested) decides
   from what the pipeline already holds — the card, the attachments, the page's
@@ -1016,26 +977,25 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   whitelisted query parameters. `ui/VideoPlayerDialog.ts` builds the iframe
   itself (`allow`, `sandbox`, `referrerpolicy` from `ui.videoPlayer`) and
   re-checks the URL right before it loads.
-- **The player** (`<dialog>` + `showModal`, outside the tile wall, which
-  re-renders on every score update): the real aspect ratio (portrait phone
-  videos included), full-width on phones, fullscreen; title, outlet and
-  description under it, "View post", "Next video" (the next playable video in
-  wall order — by itself only in a queue the user started with **"Watch all"**
-  under the Videos filter: finite, each video announced with a Stop button, and
-  waiting for a click where a provider's player can't say it has ended), and an always-visible **"Video not
+- **The player** (`<dialog>` + `showModal`, outside the edition): the real aspect ratio
+  (portrait phone videos included), a large **Close**, title and outlet, "Next video"
+  (the next one in page order — by itself only in a queue the user started with
+  **"Watch all, one after another"**: the videos under `ui.frontPage.queueMaxSeconds`,
+  each announced with a Stop button, and waiting for a click where a provider's player
+  can't say it has ended), full screen, "Save", and an always-visible **"Video not
   playing? Watch on …"** — a cross-origin frame can't report a refused embed or
   a player-side error. A spinner until the player loads; if that takes longer than
   `ui.videoPlayer.loadTimeoutMs`, a bar above it offers the site while the player
   goes on loading (it stays visible and usable, and the bar goes when it is ready);
   an error removes the player and turns into "can't be played here" with the way
-  to the site. ✕, Esc, a click on the backdrop and the browser's Back close it;
-  focus returns to the tile's ▶; the player is torn down completely (also on
-  logout and wall rebuilds). Playing counts as opening the story for interest
+  to the site. Close, Esc and the browser's Back close it;
+  focus returns to the story; the player is torn down completely (also on
+  logout and rebuilds). Playing counts as opening the story for interest
   learning. (Esc can't reach the dialog while the keyboard focus is inside a
   cross-origin player — the other ways still work. Back can take several presses
   if a player added history entries of its own.)
 - **Nothing before play.** No player or video file loads until ▶ is pressed,
-  and a video tile prefers the poster the instance already serves. A playable
+  and a video story prefers the poster the instance already serves. A playable
   video on a video platform (`videoHosts`: YouTube, Vimeo) isn't even enriched —
   its page is never fetched, the card and the post's hashtags describe it. Other
   video pages are read like any linked page
@@ -1055,81 +1015,41 @@ new tab, and simple: press the big ▶ on a video tile, watch, close.
   Chrome-family extension opens it on the site (Firefox plays it). Android
   plays files but no provider iframes (their own links could navigate the
   WebView away) — those open in a Custom Tab.
-- **The wall filter** — All / Articles / Videos in the header — only hides:
-  nothing is refetched or dropped, the reserve and "Show more" follow it, an
-  empty slice explains itself ("No videos right now" → Show everything), and the
-  choice is remembered on the device (PROFILE `wallFilter`). "Articles" are the
-  stories to read (an article with a clip included), "Videos" the ones to watch
-  here (video tiles and articles whose clip plays on this target; one that only
-  opens its site is under "All").
 
 ---
 
-## Progressive loading & ordering
+## Editions
 
-Opening the app on an idle feed pulls many missed posts via pagination, so a
-complete, correctly-ranked wall takes a while — but the user must see something
-immediately. (On a return visit the **cached wall paints instantly**; the steps
-below are the *cold-start* path, and background
-[refreshes](#continuous-updates-background-refresh) keep it current thereafter.)
-Two constraints shape the approach:
+The page used to follow every new score. Now it is printed, so to speak: an
+**edition** is composed once from the news pool, stored, and never changed. What is on
+the screen stays where it is — the one rule behind everything here.
 
-- **No count primitive.** Mastodon exposes no total/unread count for timelines or
-  lists (markers exist only for home/notifications, and give a *position*, not a
-  count), so you can't know how big the backfill will get. **Bound it:** fetch a
-  recent window (time-boxed or page-capped) first, complete the last day behind it
-  in bounded steps, and offer **"Load older"** for the rest (built: a persisted per-source `max_id` cursor, bounded pages per click,
-  a clear end state), using the locally stored `since_id` (lists have no server
-  marker) as the lower bound for refreshes. Don't try to fetch "everything since
-  last online."
-- **Score-sorted order + progressive arrival = reordering,** and the cardinal rule
-  is: never reorder what the user is currently looking at.
+- **Composing** ([`editionLogic`](src/ui/editionLogic.ts), pure): items that report the
+  same event become one story ([`StoryClusterer`](src/pipeline/StoryClusterer.ts)). The top
+  block goes by importance — recency, how many outlets report it, popularity — with
+  limits per outlet and section; interests play no part there. The sections go by the
+  personalised score. Read, dismissed and hidden stories stay out, satire and opinion
+  out of the top.
+- **When there is a new one** (`decideEdition`): on opening or coming back to the page
+  after a break (`ui.edition.awayMs`) with enough new stories, or in another part of
+  the day; or when the user presses *"Show n new stories"*. Never while the page is
+  being looked at. If the pool is old, the page says that the edition is being put
+  together and waits — for the new stories only, and at most
+  `ui.edition.composeWaitMs`. If nothing can be fetched, the old edition stays, and
+  says from when it is.
+- **Stored with its stories** ([`EditionStore`](src/app/EditionStore.ts)): opening the
+  page reads one record and draws it, without the pool and without a request. The last
+  few editions can be looked at again from the line under the date.
+- **Several tabs** share the current edition. Only one tab makes the next
+  (`EDITION_LOCK`); the others take it over once nobody is looking at them.
+- **The very first edition** waits for the first load. If filling the rest of the time
+  span takes longer, it is provisional: replaced by a complete one when the page is
+  next opened or hidden, and the older stories that arrive meanwhile aren't announced
+  as news.
 
-Approach:
-
-1. **Skeleton first paint** — a fixed screenful of placeholder tiles (not one per
-   missed post, which is unknowable) for immediate perceived progress. (Not
-   built: the wall repaints instantly from the `WallCacheStore` cache instead.)
-2. **Rank-and-show the first page immediately** — render tiles from the preview card,
-   upgrade with topic/score as enrichment resolves. Fills the first screen fast.
-3. **Freeze the visible region.** Background backfill lands in the not-yet-seen tail
-   or behind an "N new stories ↑" pill (built); late higher-ranked arrivals are
-   never spliced in above someone who is reading.
-4. **Stable layout.** Fixed `aspect-ratio` tiles (size known before images load) +
-   `content-visibility`/`contain` + the browser's `overflow-anchor` scroll anchoring
-   keep the wall from jumping when content is added.
-5. **Append, don't insert;** use a FLIP animation for any unavoidable movement so it
-   reads as intentional, not wild.
-
-Moving-target caveat: `score` is never final (popularity keeps federating in, the
-per-outlet baseline keeps improving), so there's no single "done" global sort —
-stabilize the visible region and rank the tail.
-
-### Three ranks per tile (and reconciliation)
-
-Each post tracks three distinct things:
-
-- **score** — its computed value (`p + BETA·r`, popularity plus interest response).
-- **UI rank** — where it currently sits on the wall (its displayed position).
-- **global rank** — where its current score says it *should* sit among all loaded
-  items.
-
-Because the visible region is frozen, **UI rank deliberately lags global rank** —
-that's the whole point (no jumping). The drift between the two is the signal.
-
-**Reconciliation.** Rather than a disruptive full re-sort, the reconcile loop runs
-periodically (`RECONCILE_INTERVAL_MS`, ~30 s) and swaps only the **few tiles whose
-UI rank diverges most from their global rank**, animated via FLIP — converging the
-wall toward correct order in small, calm, bounded steps. Swaps per tick are capped
-(`RECONCILE_CAP`), and any tile currently hovered/enlarged is skipped.
-
-**Update pill.** Background [refreshes](#continuous-updates-background-refresh)
-can move scores faster than the calm reconcile keeps up — and stale tiles count as
-maximally out of place. When the mean UI-vs-global drift crosses
-`REORDER_DIVERGENCE_PER_TILE`, the update pill offers *"Stories updated — show the
-latest"*; one tap re-sorts the wall in place and drops aged-out tiles. A drifted
-order is never rebuilt on its own — only new stories are, and only while nobody is
-reading (see [Continuous updates](#continuous-updates-background-refresh)).
+How far a first load reaches is bounded: Mastodon has no count of what was missed, so
+the most recent stories are fetched first, the last day behind them in steps, and
+"Look further back" on an empty page pages on from there.
 
 ---
 
@@ -1174,13 +1094,13 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   `modifyHeaders` (Chrome; Firefox can use DNR or its retained blocking `webRequest`)
   to embed the live page, and/or render a `@mozilla/readability` + **DOMPurify** Reader
   View over the already-fetched HTML. Both are best-effort against anti-adblock and
-  paywalls (the wall Ground News hits too) — **new-tab stays the baseline.**
+  paywalls (which every news aggregator runs into) — **new-tab stays the baseline.**
 
 **Start page.** The extension page is the browser's **new-tab page**
 (`chrome_url_overrides.newtab`, Chrome and Firefox) and, in Firefox, the **home page**
 (`chrome_settings_overrides.homepage`, Firefox-only in the build); a fresh install opens
 it once and the toolbar button stays. Because it is opened constantly, startup does no
-network work of its own: the cached wall paints straight from storage, the refresh
+network work of its own: the stored edition paints straight from storage, the refresh
 protocol alone decides whether to fetch, the user's lists load only when Settings opens,
 and the sign-in page never grabs the focus (the address bar keeps it). Host permissions
 are revocable by the user — the page checks them at startup and on every change and
@@ -1240,8 +1160,8 @@ Signing material never enters the repo.
   `server.androidScheme` **must** be `https`: `crypto.subtle` is only available on a
   secure origin, and without it the S256 challenge cannot be derived.
 - **Opening articles** → an `Opener` seam. `window.open` / `target="_blank"` inside a
-  WebView either does nothing or navigates the app away, destroying the wall, so the
-  tile click and the "view post" link both route through `Opener` — a new tab on the
+  WebView either does nothing or navigates the app away, destroying the page, so
+  every link routes through `Opener` — a new tab on the
   web, a Custom Tab on Android.
 
 The web bundle imports **no** `@capacitor/*` package: like `webext.ts` does for
@@ -1341,14 +1261,15 @@ The debug surface (`window.__fedi`) is **dev-only** — present only on
 `localhost`, never in the extension or standalone builds. Full guide:
 [docs/DEBUG.md](docs/DEBUG.md).
 
-No instance at hand? `scripts/dev/verify-wall.mjs` drives the dev page in headless
-Chrome with a seeded cache and a **stubbed network** (a fake instance and news
-pages answered over CDP) and checks the wall end to end — show more, load older to
-the end state, the 401 / 5xx / 429 header states, both empty states, the update
-pill and auto-apply, logout, and a settings rebuild — saving screenshots at 1280px
-and 390px (see [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
+No instance at hand? `scripts/dev/verify-front-page.mjs` drives the dev page in headless
+Chrome with a made-up news pool and a **stubbed network** (a fake instance and news
+pages answered over CDP) and checks the front page end to end — the same edition on
+every opening, no change while it is looked at, the update button, views and Back,
+that nothing a click does moves another story, the keyboard, the morning after,
+offline and signed out, missing pictures, and three widths in two languages (see
+[docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
 `scripts/dev/verify-i18n.mjs` does the same for languages: German and English
-browsers, the language switch and the stored choice, the German wall, dialogs,
+browsers, the language switch and the stored choice, the German page, dialogs,
 error and empty states (checking nothing overflows or gets cut off), and the
 standalone and extension builds coming up in German.
 `scripts/dev/verify-profile.mjs` saves the settings to a file and loads it back, and
@@ -1357,19 +1278,21 @@ stubbed Wikidata, publisher server and instance — both in German and English, 
 and narrow.
 `scripts/dev/verify-firefox.mjs --firefox <path>` checks the Firefox build in a real,
 headless Firefox (release tarball, throwaway profile): install, new tab and home page,
-the login, a seeded wall painting without network, the refresh only when due, the
+the login, a stored edition painting without network, the refresh only when due, the
 host-permission banner, and no CSP violations or errors; with `--video` also inline
-playback in the extension page on a seeded wall of real videos (no video-host request
+playback in the extension page with real videos (no video-host request
 before play, YouTube's Referer rule and header as sent, every provider reaching
 playback, teardown — `--offline` skips the parts that need the network).
 `scripts/dev/verify-video.mjs` does the same in Chrome — the resolver tables through the
-real `DOMParser`, the dev page (play buttons, filter, player dialog in English and
+real `DOMParser`, the dev page (the video view and the player in English and
 German at 1280px and 390px, every provider playing) and the Chrome extension build.
 `scripts/dev/verify-start-page.mjs --firefox <path>` checks the start page in a real
-Firefox: no request with shortcuts, weather and the clip in place, reader view and its
-fallbacks, setup through Settings with Firefox's consent prompt, the clip and the queue.
+Firefox: no request with the weather in place, reader view and its fallbacks, setup
+through Settings with Firefox's consent prompt, and the queue.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
+`scripts/dev/front-page-perf.mjs` measures the extension page with a throttled CPU, and
+`real-pool.mjs` + `front-page-shots.mjs` show it with cached real posts.
 
 ---
 
