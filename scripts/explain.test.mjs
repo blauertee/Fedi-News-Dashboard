@@ -1,8 +1,8 @@
 /**
  * "Explain the ranking" (src/explain, docs/SCORING.md §8): asked to explain itself, the
  * ranking does exactly what it does otherwise; the numbers it gives are the ones it used
- * and add up to them; every reason why a story isn't shown can come about; and with the
- * switch off nothing is computed or stored. Runs in Node against public/dist (`npm test`
+ * and add up to them; the read-outs on the pictures are chosen from them by the configuration;
+ * every reason why a story isn't shown can come about; and with the switch off nothing is computed or stored. Runs in Node against public/dist (`npm test`
  * builds first): made-up pools, and real headlines (scripts/fixtures/cluster).
  */
 import { readFileSync } from "node:fs";
@@ -24,7 +24,9 @@ const E = await import(`${B}/ui/editionLogic.js`);
 const { pageOf } = await import(`${B}/ui/editionPage.js`);
 const { frontViews, storiesIn } = await import(`${B}/ui/frontPageModel.js`);
 const { explainEdition } = await import(`${B}/explain/record.js`);
-const { placesOf, rivals } = await import(`${B}/explain/story.js`);
+const { measureAt, placesOf, rivals } = await import(`${B}/explain/story.js`);
+const { readoutOf } = await import(`${B}/explain/readout.js`);
+const { legendEntries, partText, readoutFacts } = await import(`${B}/ui/StoryReadout.js`);
 const { BoostLog } = await import(`${B}/explain/BoostLog.js`);
 const { total } = await import(`${B}/domain/terms.js`);
 const { originsOf } = await import(`${B}/explain/origins.js`);
@@ -585,6 +587,92 @@ async function desk(on, seed = 21) {
   check("boosts: gone when the switch is turned off", !m.has("CACHE|broughtBy"));
 }
 
+// ---- the key numbers on a story's picture ---------------------------------------------------------------------------------------------------
+
+{
+  const plain = (s) => s.replace(/[\u00a0\u202f]/g, " ").replace("\u2212", "-");
+  const short = (r) => r.parts.map((p) => plain(partText(p, false))).join(" ");
+  // On every real and made-up page: the numbers are those of the record, by the measure of the place.
+  const bad = [];
+  const measures = new Set();
+  for (const { name, record, edition, pool } of explained) {
+    for (const [url, place] of placesOf(pageOf(edition, pool, outletNames(pool)))) {
+      const a = record.articles.find((x) => x.url === url);
+      const { parts } = readoutOf(record, a, place, true);
+      const measure = place.view === "overview" && place.role !== "topics" ? "importance" : "personal";
+      measures.add(`${measure} ${place.role}`);
+      const value = (key) => parts.find((p) => p.key === key)?.with.value;
+      const outlets = a.story.by.importance.terms.find((t) => t.key === "coverage")?.with.count.count ?? 1;
+      const age = a.story.by[measure].terms.find((t) => t.key === "age");
+      if (parts[0].key !== measure || parts[0].with.value !== a.story.by[measure].value || measureAt(record, place) !== measure
+        || (a.story.rank && value("rank").count !== a.story.rank[measure]) || value("popularity") !== a.popularity
+        || value("favourites").count !== a.favourites || value("boosts").count !== a.reblogs
+        || value("interest") !== (a.scoreBy.terms.find((t) => t.key === "interest").value || "–")
+        || value("age").span !== age.with.age.span || value("freshness") !== age.value
+        || (outlets > 1 ? value("coverage").count !== outlets : value("coverage") !== undefined)
+        || parts.some((p) => p.key === "primary") !== a.story.by.importance.terms.some((t) => t.key === "primary")) bad.push([name, place, parts.map((p) => partText(p, false))]);
+    }
+  }
+  check("read-outs: every story's are the recorded numbers, its place's measure first", bad.length === 0, bad[0]);
+  check("(in every kind of place)", ["importance lead", "importance row", "importance followUp", "personal lead", "personal row", "personal topics"].every((m) => measures.has(m)), [...measures]);
+
+  // One story written out by hand.
+  const term = (key, op, value, more = {}) => ({ key, op, value, ...more });
+  const age = (value, ms) => term("age", "times", value, { with: { age: { span: ms } } });
+  const article = {
+    url: "u", popularity: 0.34, favourites: 10, reblogs: 0,
+    points: { value: 10, terms: [term("favourites", "start", 10, { shown: { count: 10 } }), term("boosts", "add", 0, { shown: { count: 0 }, with: { boosts: { count: 0 } } })] },
+    popularityBy: { value: 0.34, terms: [], remarks: [{ key: "fewPosts" }] },
+    scoreBy: { value: 0.5, terms: [term("popularity", "start", 0.34), term("interest", "add", 0), term("noDislike", "times", 1)] },
+    story: {
+      by: {
+        importance: { value: 1.512, terms: [term("base", "start", 1), term("popularity", "add", 0.1), term("coverage", "add", 0.17, { with: { count: { count: 2 } } }), term("primary", "add", 0.3), age(0.844, 2.7 * HOUR)] },
+        personal: { value: 0.45, terms: [term("score", "start", 0.5), age(0.89, 2.7 * HOUR)] },
+      },
+      checks: [{ key: "picture", ok: false }, { key: "fresh", ok: true }], whatIf: [], others: [], rank: { importance: 1, personal: 12 },
+    },
+  };
+  const record = { measures: { top: "importance", below: "personal" }, ranked: 68, rankedByTag: 3, lead: { eligible: 5, why: "leadCovered" } };
+  const [row, inSection, lead] = [{ view: "overview", role: "row" }, { view: "world", role: "row" }, { view: "overview", role: "lead", why: "lead" }];
+  const at = (place, over = {}, recorded = true) => readoutOf(record, { ...article, ...over }, place, recorded);
+  const german = short(at(row));
+  check("read-out, German: importance decides on the overview", german === "W 1,51 #1 ★10 ⟲0 B 0,34 I – 2,7 h 2 Medien Leitquelle ×0,84", german);
+  check("…the personal score in a section", short(at(inSection)) === "P 0,45 #12 ★10 ⟲0 B 0,34 I – 2,7 h 2 Medien Leitquelle ×0,89", short(at(inSection)));
+  const liked = at(inSection, { scoreBy: { value: 0.3, terms: [term("interest", "add", 0.3), term("dislike", "times", 0.6)] } });
+  check("…an interest with its sign, a dislike as the factor it is", short(liked).includes("I +0,30 I ×0,60"), short(liked));
+  check("…a story of a hashtag is counted among those", at({ view: "overview", role: "topics" }, { viaTag: "T" }).parts.find((p) => p.key === "rank").with.of.count === 3);
+  check("…interests that couldn't be read are left out, not made up", !short(at(row, { scoreBy: undefined })).includes("I "));
+  const facts = plain(readoutFacts(at(lead)));
+  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Platz 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Medien berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
+  const anew = at(row, {}, false);
+  check("worked out afterwards: marked, and said", anew.isRecomputed && !at(row).isRecomputed && readoutFacts(anew).startsWith("neu berechnet, Wichtigkeit"));
+  check("nothing known about a story: no numbers", readoutOf(record, undefined, row, false).parts.length === 0 && readoutFacts(readoutOf(record, undefined, row, false)) === read("public/lang/de-DE.json").ranking.gone);
+  const legend = legendEntries(false);
+  check("the legend: every sign of the small read-out, in its order", legend.join(" · ") === "W Wichtigkeit · P persönliche Wertung · # Rang · ★ Favoriten · ⟲ geteilt · B Beliebtheit · I Ihre Interessen · × Abzug für das Alter" && legendEntries(true).at(-1) === "≈ neu berechnet", legend);
+
+  // What a read-out has is configuration, also of terms no one has thought of yet.
+  const { readout } = getConfig().explain;
+  const before = readout.small;
+  readout.small = [{ term: "importance.standing" }, { term: "checks.picture" }, { term: "checks.fresh" }, { term: "remarks.fewPosts" }, { term: "rank" }, { term: "nothing.known" }, { term: "importance.gone" }, { term: "importance.standing", show: "since" }, { term: "score.interest", zero: "skip" }];
+  const newer = structuredClone(article);
+  newer.story.by.importance.terms.push(term("standing", "add", 0.25, { with: { since: "2020" } }));
+  const told = short(at(row, newer));
+  check("configured otherwise: those, in that order; without words a term goes by its key", told === "standing +0,25 picture fewPosts #1 standing 2020", told);
+  check("…also in the legend, which says nothing of what it has no words for", legendEntries(false).join() === "# Rang,I Ihre Interessen", legendEntries(false));
+  readout.small = before;
+
+  await loadStrings("en-US");
+  const english = short(at(row));
+  check("read-out, English", english === "I 1.51 #1 ★10 ⟲0 P 0.34 T – 2.7 h 2 outlets Main source ×0.84", english);
+  await loadStrings("de-DE");
+  // Two signs that mean different things must not look the same.
+  for (const tag of ["de-DE", "en-US"]) {
+    const { short: s, legend: l } = read(`public/lang/${tag}.json`).ranking.readout;
+    const signs = ["importance", "personal", "rank", "favourites", "boosts", "popularity", "interest"];
+    check(`${tag}: every sign is its own, and the legend's`, new Set(signs.map((k) => s[k])).size === signs.length && signs.every((k) => l[k].startsWith(s[k].replace("{value}", "").trim())));
+  }
+}
+
 // ---- a word for everything --------------------------------------------------------------------------------------------------------------------
 
 {
@@ -626,6 +714,7 @@ async function desk(on, seed = 21) {
 {
   const plain = (s) => s.replace(/[  ]/g, " ").replace("−", "-");
   check("numbers: German notation, always two decimals, a sign where wanted", formatDecimal(0.4) === "0,40" && formatDecimal(1.005, 1) === "1,0" && plain(formatDecimal(0.7, 2, true)) === "+0,70" && plain(formatDecimal(-0.35, 2, true)) === "-0,35" && formatDecimal(0, 2, true) === "0,00");
+  check("spans: in units of one's own", formatSpan(2.7 * HOUR, { minute: "{value} min", hour: "{value} h" }) === "2,7 h" && formatSpan(25 * 60_000, { minute: "{value} min", hour: "{value} h" }) === "25 min");
   check("spans: minutes, then hours", plain(formatSpan(25 * 60_000)) === "25 Min." && plain(formatSpan(3.5 * HOUR)) === "3,5 Std." && plain(formatSpan(-5)) === "0 Min.", [formatSpan(25 * 60_000), formatSpan(3.5 * HOUR)]);
 }
 

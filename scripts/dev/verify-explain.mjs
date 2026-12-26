@@ -1,13 +1,14 @@
 /**
- * Browser check of "Explain the ranking" (dev page, headless Chrome): the switch, the button on
- * every story, the numbers under "Why am I seeing this?", the table of all stories — on a
+ * Browser check of "Explain the ranking" (dev page, headless Chrome): the switch, the key numbers
+ * on every story's picture and what they mean, all of them under "Why am I seeing this?", the table of all stories — on a
  * pool of real headlines (scripts/fixtures/cluster) with a stubbed network.
  *
  *   npm run build && npm run serve      # in another terminal (port 8080; else URL=…)
  *   node --experimental-websocket scripts/dev/verify-explain.mjs [outDir] [scenario…]
  *
  * BASE_URL: the same page of an earlier build, served beside it: with the switch off the
- * front page must be the identical DOM in the identical boxes.
+ * front page must be the identical DOM in the identical boxes, and with it on no story with a
+ * picture may be laid out differently than there.
  *
  * One line per check; exits non-zero if any failed. Pictures land in outDir.
  */
@@ -61,6 +62,10 @@ function news(from, to) {
   });
 }
 const pool = news(NOW - 30 * HOUR, NOW - HOUR / 2);
+// The fixture has no videos.
+pool.filter((_, i) => i % 5 === 1).forEach((i, k) => Object.assign(i, { kind: "video", video: { kind: "file", src: `https://pictures.example/clip${k}.mp4`, poster: null, width: 640, height: 360, durationSec: 60 + 75 * k, provider: "", rule: "file" } }));
+// Nor a story whose link has no picture.
+pool.filter((_, i) => i % 11 === 4).forEach((i) => { i.imageUrl = null; });
 const topicOf = (n) => pool.flatMap((i) => i.topics).filter((t, i, l) => l.indexOf(t) === i)[n] ?? "politik";
 const baselines = {};
 for (const i of pool) {
@@ -89,12 +94,35 @@ const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({
 const TOP = "[...document.querySelectorAll('dialog[open]')].pop()";
 const Q = {
   dialog: `${TOP}?.id ?? null`,
-  buttons: "document.querySelectorAll('.rank-btn').length",
+  readouts: "document.querySelectorAll('main .story .readout').length",
   cards: "document.querySelectorAll('main .story').length",
   stored: "window.__fedi.storage.peek('CACHE', 'editionExplanations').then((e) => e?.map((x) => x.id) ?? null)",
   edition: "window.__fedi.page().id",
-  boxes: "JSON.stringify([...document.querySelectorAll('.view:not([hidden]) .story, .view:not([hidden]) :is(.title, .meta, .acts, .save, .pic, .contents, .end)')].map((e) => { const r = e.getBoundingClientRect(); return [e.className.replace(' explains', ''), r.x, r.y + scrollY, r.width, r.height].map((n) => (typeof n === 'number' ? Math.round(n * 10) / 10 : n)).join(); }))",
-  stories: "JSON.stringify([...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); }))",
+  boxes: "JSON.stringify([...document.querySelectorAll('.view:not([hidden]) .story, .view:not([hidden]) :is(.title, .meta, .acts, .save, .pic, .contents, .end)')].map((e) => { const r = e.getBoundingClientRect(); return [e.className, r.x, r.y + scrollY, r.width, r.height].map((n) => (typeof n === 'number' ? Math.round(n * 10) / 10 : n)).join(); }))",
+  /** Every story of the view on screen: its size, and where its parts are from its own corner. */
+  layout: "[...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => { const o = e.getBoundingClientRect(), n = (v) => Math.round(v * 10) / 10; return { url: e.dataset.url, pic: !!e.querySelector('.pic'), img: !!e.querySelector('.pic img'), x: n(o.x), y: n(o.y + scrollY), size: [n(o.width), n(o.height)].join(), parts: ['.pic', '.length', '.meta', '.title', '.teaser', '.watch', '.save', '.also'].map((c) => { const r = e.querySelector(c)?.getBoundingClientRect(); return r ? [c, n(r.x - o.x), n(r.y - o.y), n(r.width), n(r.height)].join() : c; }).join(' ') }; })",
+  /** The read-outs of the view on screen that don't fit: outside their picture, over a video's length, without the deciding number, too small to hit or to read, too faint. */
+  misfits: `(() => {
+    const rgb = (c) => c.match(/[\\d.]+/g).map(Number); const lum = (c) => { const [r, g, b] = rgb(c).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const inside = (a, b) => a.left >= b.left - 0.6 && a.right <= b.right + 0.6 && a.top >= b.top - 0.6 && a.bottom <= b.bottom + 0.6;
+    const bad = [];
+    for (const card of document.querySelectorAll('.view:not([hidden]) .story')) {
+      const readout = card.querySelector('.readout'), say = (what) => bad.push(what + ': ' + (readout?.innerText ?? card.dataset.url));
+      if (!readout) { say('none'); continue; }
+      const box = readout.firstElementChild, [hit, r, c] = [readout, box, card].map((e) => e.getBoundingClientRect()), pic = card.querySelector('.pic'), length = card.querySelector('.length')?.getBoundingClientRect();
+      if (hit.width < 43.5 || hit.height < 43.5) say('small ' + hit.width + ' ' + hit.height);
+      if (!inside(r, (pic ?? card).getBoundingClientRect())) say('outside');
+      if (length && r.right > length.left && r.left < length.right && r.bottom > length.top) say('over the length');
+      if (![...box.children].slice(0, 1).every((p) => inside(p.getBoundingClientRect(), r))) say('cut');
+      if (parseFloat(getComputedStyle(box).fontSize) < 15) say('tiny');
+      for (const e of [box, ...box.querySelectorAll('*')]) { const [a, b] = [lum(getComputedStyle(e).color), lum(getComputedStyle(box).backgroundColor)].sort((x, y) => y - x); if ((a + 0.05) / (b + 0.05) < 4.5) { say('faint'); break; } }
+      const at = document.elementFromPoint(r.left + 6, r.top + 8);
+      if (r.top > 150 && r.bottom < innerHeight && !readout.contains(at)) say('covered by ' + at?.className);
+    }
+    const legend = document.querySelector('.legend');
+    if (!legend || legend.scrollWidth > legend.clientWidth + 1 || [...legend.querySelectorAll('button')].some((b) => b.offsetHeight < 43.5)) bad.push('legend');
+    if (document.documentElement.scrollWidth > document.documentElement.clientWidth) bad.push('scrolls sideways');
+    return bad.slice(0, 6); })()`,
   rankText: "document.querySelector('#why-dialog .rank')?.innerText ?? ''",
   value: (group, term) => `(() => { const row = [...document.querySelectorAll('#why-dialog .rank__group--${group} .facts__row')].find((r) => r.querySelector('dt').textContent === ${JSON.stringify(term)}); return row?.querySelector('.facts__value').innerText ?? null; })()`,
   cut: `(() => { const d = ${TOP}, edge = d.getBoundingClientRect(), body = d.querySelector('.dlg__body'); return [...(body.scrollWidth > body.clientWidth + 1 ? ['scrolls sideways ' + body.scrollWidth + ' ' + body.clientWidth] : []), ...[...d.querySelectorAll('.facts__term, .facts__value')].filter((e) => e.getClientRects().length && e.offsetHeight > 6 * 24 && e.offsetWidth < 90).map((e) => 'squeezed: ' + e.textContent), ...[...d.querySelectorAll('*')].filter((e) => !e.closest('.vh, svg')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > edge.right + 1 || r.left < edge.left - 1 || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('input, select, dialog, .dlg__body'))); }).map((e) => (e.className || e.tagName) + ': ' + e.textContent.slice(0, 40))].slice(0, 6); })()`,
@@ -179,12 +207,12 @@ const scenarios = {
       const s = await session({ url });
       try {
         const views = [];
-        for (const tab of ["overview", "germany", "world"]) {
+        for (const tab of ["overview", "germany", "videos"]) {
           await s.click(`#tab-${tab}`);
           await sleep(150);
           views.push(await s.ev("document.querySelector('.view:not([hidden])').outerHTML"), await s.ev(Q.boxes));
         }
-        const s1 = { views, buttons: await s.ev(Q.buttons), stored: await s.ev("window.__fedi.storage.list('CACHE')"), profile: await s.ev("window.__fedi.storage.list('PROFILE')") };
+        const s1 = { views, readouts: await s.ev(Q.readouts), stored: await s.ev("window.__fedi.storage.list('CACHE')"), profile: await s.ev("window.__fedi.storage.list('PROFILE')") };
         await s.click("#tab-overview");
         await s.click(".lead [aria-haspopup=menu]");
         await s.click(".menu [data-action=why]");
@@ -195,7 +223,7 @@ const scenarios = {
       } finally { s.close(); }
     };
     const here = await measure(URL_);
-    check("off: no story has the button", here.buttons === 0);
+    check("off: no story has a read-out, nor the page their legend", here.readouts === 0 && !here.views.some((v) => v.includes("legend")));
     check("off: nothing is noted, nor the switch kept", !here.stored.includes("editionExplanations") && !here.profile.includes("explainRanking"), here.stored);
     check("off: \"Why am I seeing this?\" is its few sentences", !here.why.includes("rank__") && here.why.includes("dlg--s"));
     check("no page exceptions", here.errors.length === 0, here.errors);
@@ -206,27 +234,67 @@ const scenarios = {
     check("off: the same keys in storage", JSON.stringify([here.stored.sort(), here.profile.sort()]) === JSON.stringify([base.stored.sort(), base.profile.sort()]));
   },
 
+  /** On: the read-outs come over the pictures, and nothing makes room for them. */
+  async still() {
+    for (const [width, height, text] of [[1366, 650, "normal"], [900, 700, "large"], [390, 780, "normal"], [390, 780, "xlarge"]]) {
+      const pictured = new Set(pool.filter((i) => i.imageUrl).map((i) => i.canonicalUrl));
+      const measure = async (url, on, tries = 3) => {
+        const s = await session({ url, width, height, profile: { textSize: [text, 1], ...(on ? { explainRanking: [true, 1] } : {}) } });
+        try {
+          await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}`);
+          await sleep(200);
+          const views = {};
+          for (const tab of ["overview", "germany", "videos"]) {
+            await s.click(`#tab-${tab}`);
+            await sleep(200);
+            views[tab] = await s.ev(Q.layout);
+          }
+          // Now and then the browser gives up on a stubbed picture, in any build: that story is drawn as one without.
+          const lost = Object.values(views).flat().filter((x) => pictured.has(x.url) && !x.img);
+          if (lost.length === 0 || tries === 1) return { views, readouts: await s.ev(Q.readouts) };
+          console.log(`       (${lost.length} pictures didn't come; once more)`);
+        } finally { s.close(); await sleep(400); }
+        return measure(url, on, tries - 1);
+      };
+      const before = await measure(process.env.BASE_URL ?? URL_, process.env.BASE_URL !== undefined);
+      const on = await measure(URL_, true);
+      const moved = [];
+      let [pictures, plain] = [0, 0];
+      for (const [tab, stories] of Object.entries(on.views)) {
+        const was = before.views[tab];
+        if (stories.map((x) => x.url).join() !== was.map((x) => x.url).join()) moved.push(`other stories in ${tab}`);
+        const down = stories[0].y - was[0].y; // the legend above them all
+        const firstPlain = stories.findIndex((x) => !x.pic);
+        stories.forEach((x, i) => {
+          const w = was[i];
+          x.pic ? pictures++ : plain++;
+          if (x.x !== w.x || (x.pic && (x.size !== w.size || x.parts !== w.parts))) moved.push([x, w]);
+          if ((firstPlain < 0 || i < firstPlain) && Math.abs(x.y - w.y - down) > 0.2) moved.push(["down", x.y, w.y, down]);
+        });
+      }
+      check(`${width}, ${text}: ${pictures} stories with a picture are laid out as without read-outs, ${plain} without one have a line more`, moved.length === 0 && on.readouts > 0 && pictures > 0 && plain > 0, moved.slice(0, 2));
+    }
+  },
+
   /** On, looked at from every side, and off again. */
   async life() {
     const s = await session();
     try {
-      const stories = await s.ev(Q.stories);
       await s.click("#settings-btn");
       await s.until("document.querySelector('#settings-dialog')?.open === true");
       check("the switch: on the first page of the settings, off", (await s.ev("(() => { const i = document.querySelector('#settings-page-display:not([hidden]) #settings-explain'); return i && !i.checked && document.querySelector('#settings-ranking').offsetParent === null; })()")) === true);
       await s.click("#settings-explain");
-      check("on: every story has the button at once", (await s.until(`${Q.buttons} === ${Q.cards}`)) === true, [await s.ev(Q.buttons), await s.ev(Q.cards)]);
+      check("on: every story has its read-out at once", (await s.until(`${Q.readouts} > 0 && ${Q.readouts} === ${Q.cards}`)) === true, [await s.ev(Q.readouts), await s.ev(Q.cards)]);
       check("on: the way to the table appears below", (await s.ev("document.querySelector('#settings-ranking').offsetParent !== null")) === true);
       await s.ev("document.querySelector('#settings-explain').closest('.set').scrollIntoView()");
       await s.shot("settings-1366");
       await s.escape();
-      check("on: no story moves or changes its size", (await s.ev(Q.stories)) === stories);
-      const button = await s.ev("(() => { const all = [...document.querySelectorAll('.view:not([hidden]) .rank-btn')].map((b) => ({ r: b.getBoundingClientRect(), pic: !!b.closest('.pic'), name: b.getAttribute('aria-label') })); return { small: all.filter(({ r }) => r.width < 43.5 || r.height < 43.5).length, pic: all.some((b) => b.pic), name: all[0].name }; })()");
-      check("the button: 44 px, never on the picture, named", button.small === 0 && !button.pic && button.name.startsWith("Rangfolge erklären: "), button);
+      const first = await s.ev("(() => { const r = document.querySelector('.lead .readout'); return { text: r.innerText, name: r.getAttribute('aria-label'), inPic: !!r.closest('.pic'), legend: document.querySelector('.legend').innerText }; })()");
+      check("an edition made before: the read-out is marked as worked out anew, as is the legend", first.text.startsWith("≈") && first.name.startsWith("Rangfolge dieser Meldung: neu berechnet, Wichtigkeit ") && first.legend.includes(DE.ranking.readout.legend.recomputed) && !first.inPic, first);
       await s.shot("page-on-1366");
 
       s.requests.length = 0;
-      let text = await s.panel(".lead .rank-btn");
+      let text = await s.panel(".lead .readout");
       check("an edition made before: the panel says that it was not recorded, and shows numbers all the same", text.includes(DE.ranking.notRecorded) && /\d,\d\d/.test(text) && (await s.ev(Q.value("place", "Platz"))) === "Überblick: großes Bild", text.slice(0, 200));
       check("…without a second column of the same", (await s.ev("document.querySelector('.thennow')")) === null);
       check("…it is the dialog that says why, with its sentences", (await s.ev(Q.dialog)) === "why-dialog" && (await s.ev("document.querySelectorAll('#why-dialog .why li').length")) > 0);
@@ -243,7 +311,33 @@ const scenarios = {
       check("a new edition is recorded with its explanation", kept?.length === 1 && kept[0] === id, kept);
 
       const lead = await s.ev("window.__fedi.page().lead");
-      text = await s.panel(".lead .rank-btn");
+      const fresh = await s.ev("[document.querySelector('.lead .readout').innerText, document.querySelector('.legend').innerText]");
+      check("…and its read-outs are the recorded ones", !fresh.join().includes("≈") && (await s.ev(Q.readouts)) === (await s.ev(Q.cards)), fresh);
+      // Every read-out says what its panel says.
+      const differ = [];
+      let compared = 0;
+      for (const tab of ["overview", "world", "videos"]) {
+        await s.click(`#tab-${tab}`);
+        const told = await s.ev("[...document.querySelectorAll('.view:not([hidden]) .story')].map((c, i) => { c.querySelector('.readout').id = 'readout-' + c.closest('.view').id + i; return { id: c.querySelector('.readout').id, block: c.closest('.block') ? 'topics' : '', label: c.querySelector('.readout').getAttribute('aria-label'), parts: Object.fromEntries([...c.querySelectorAll('[data-part]')].map((p) => [p.dataset.part, p.querySelector('b')?.textContent ?? ''])) }; })");
+        for (const { id, parts, label } of told) {
+          const text = await s.panel(`#${id}`);
+          const measure = parts.importance !== undefined ? "importance" : "personal";
+          const row = async (group, term) => s.ev(Q.value(group, term));
+          const same = {
+            measure: (measure === "importance" ? await row("importance", DE.ranking.results.importance) : await row("score", DE.ranking.results.personal)) === parts[measure],
+            rank: (await row("place", measure === "importance" ? DE.ranking.place.byImportance : DE.ranking.place.byScore))?.startsWith(`${parts.rank} von `),
+            popularity: (await row("popularity", DE.ranking.results.popularity)) === parts.popularity,
+            points: text.includes(`Favoriten ${parts.favourites}, geteilt ${parts.boosts}`),
+            label: Object.values(parts).every((v) => label.includes(/[\d,]*/.exec(v.replace(/^[^\d]/, ""))[0])),
+          };
+          compared++;
+          if (Object.values(same).some((v) => v !== true)) differ.push([tab, parts, same]);
+          await s.escape();
+        }
+      }
+      check(`a click on a read-out opens the panel, and both say the same (${compared} stories)`, compared > 20 && differ.length === 0, differ.slice(0, 3));
+      await s.click("#tab-overview");
+      text = await s.panel(".lead .readout");
       check("the big picture: says so, first among those that could", (await s.ev(Q.value("place", "Platz"))) === "Überblick: großes Bild" && !text.includes(DE.ranking.notRecorded) && text.includes("durften groß stehen"), text.slice(0, 300));
       const answers = await s.ev("[...document.querySelectorAll('#why-dialog .checklist li')].map((l) => [l.dataset.rule, l.querySelector('b').textContent])");
       check("…it meets all seven conditions, each in words", answers.length === 7 && answers.every(([, a]) => a === "Ja"), answers);
@@ -257,18 +351,21 @@ const scenarios = {
       check("…and how it would be now stands beside", now.length === 5 && now[4][1] === "Überblick: großes Bild" && now[2][1] === de(record.i.value) && /^\d,\d\d$/.test(now[2][2]), now);
       check("nothing of this asks the network", s.requests.filter((r) => !r.startsWith(URL_) && !r.includes("pictures.example")).length === 0, s.requests.slice(0, 4));
       await s.escape();
-      check("Esc closes it, the focus is back on the button", (await s.until("document.activeElement?.classList.contains('rank-btn') === true")) === true);
+      check("Esc closes it, the focus is back on the read-out", (await s.until("document.activeElement?.classList.contains('readout') === true")) === true);
 
       // A rule newer than its words: it is shown all the same, under its own name.
       await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then((l) => { const a = l[0].articles.find((x) => x.url === ${JSON.stringify(lead)}); a.story.by.importance.terms.push({ key: "standing", op: "add", value: 0.25, with: { x: 1 } }); a.story.checks.push({ key: "newsroom", ok: false }); a.popularityBy.remarks.push({ key: "engagementUnknown" }); return window.__fedi.storage.set('CACHE', 'editionExplanations', l, 1); })`);
-      text = await s.panel(".lead .rank-btn");
+      await reload(s.send);
+      await s.until("!!document.querySelector('.lead .readout')");
+      await sleep(700);
+      text = await s.panel(".lead .readout");
       check("a term, a condition and a remark nobody has words for yet are listed", (await s.ev(Q.value("importance", "standing"))) === "+0,25" && (await s.ev("document.querySelector('.checklist [data-rule=newsroom]').innerText")).startsWith("Nein") && text.includes("engagementUnknown"), await s.ev(Q.value("importance", "standing")));
       check("…and what a condition asks is no longer said not to be asked", !text.includes(DE.ranking.notAsked.newsroom));
       await s.escape();
 
       // Another way in: the menu; a story of a section; the table.
       await s.click("#tab-world");
-      text = await s.panel(".view:not([hidden]) .lead .rank-btn");
+      text = await s.panel(".view:not([hidden]) .lead .readout");
       check("a section's big picture: ordered by the personal score", (await s.ev(Q.value("place", "Platz"))) === "Welt: großes Bild" && text.includes(DE.ranking.placeWhy.sectionLead), await s.ev(Q.value("place", "Platz")));
       await s.click("#why-dialog .rank__table");
       await s.until("document.querySelectorAll('#ranking-dialog tbody tr').length > 0");
@@ -303,20 +400,24 @@ const scenarios = {
       await s.until("document.querySelectorAll('.editions li').length === 2");
       await s.ev("document.querySelectorAll('.editions button')[1].click()");
       await s.until(Q.edition, (v) => v === before);
-      check("a past edition offers it, too", (await s.ev(Q.buttons)) === (await s.ev(Q.cards)));
-      await s.click(".lead .rank-btn");
-      check("…but says that nothing was recorded, and invents nothing", (await s.until(Q.rankText)) === DE.ranking.notRecordedPast);
+      check("a past edition nothing was recorded about: no read-outs, and the page says so", (await s.ev(Q.readouts)) === 0 && (await s.ev("document.querySelector('.legend').innerText")) === DE.ranking.notRecordedPast);
+      await s.click(".lead [aria-haspopup=menu]");
+      await s.click(".menu [data-action=why]");
+      check("…and the panel invents nothing either", (await s.until(Q.rankText)) === DE.ranking.notRecordedPast);
       await s.escape();
       await s.click(".notice__action");
       await s.until(Q.edition, (v) => v === id);
 
       await s.click("#tab-overview");
-      const on = await s.ev(Q.stories);
+      await s.click(".legend__table");
+      check("the legend leads to the table", (await s.until(Q.dialog, (d) => d === "ranking-dialog")) === "ranking-dialog");
+      await s.escape();
+      const [whole, gone] = await s.ev(`(() => { const look = () => JSON.stringify(${Q.layout}.map(({ img, ...rest }) => rest)); const a = look(); document.querySelector('.item .pic img').dispatchEvent(new Event('error')); return [a, look()]; })()`);
+      check("a picture that doesn't come leaves its room, with the numbers on it", whole === gone && (await s.ev("(() => { const c = document.querySelector('.item .readout--on-pic').closest('.story'); return !!c.querySelector('.pic') && !c.querySelector('.pic img'); })()")) === true);
       await s.turn();
-      check("off: the buttons are gone at once", (await s.until(Q.buttons, (n) => n === 0)) === 0);
+      check("off: the read-outs are gone at once, with their legend", (await s.until(Q.readouts, (n) => n === 0)) === 0 && (await s.ev("document.querySelector('.legend')")) === null);
       check("off: nothing recorded is left, nor the switch", (await s.until(Q.stored, (v) => v === null)) === null && !(await s.ev("window.__fedi.storage.list('PROFILE')")).includes("explainRanking") && !(await s.ev("window.__fedi.storage.list('CACHE')")).includes("broughtBy"));
       await s.escape();
-      check("off: no story has moved", (await s.ev(Q.stories)) === on);
       check("off: no trace on the stories", (await s.ev("document.querySelector('.explains') === null")) === true);
       await s.click(".lead [aria-haspopup=menu]");
       await s.click(".menu [data-action=why]");
@@ -330,7 +431,7 @@ const scenarios = {
   async simple() {
     const s = await session({ profile: { simpleMode: [true, 1], explainRanking: [true, 1] } });
     try {
-      check("simple mode: no buttons, though it is on", (await s.ev(Q.buttons)) === 0);
+      check("simple mode: no read-outs, though it is on", (await s.ev(Q.readouts)) === 0 && (await s.ev("document.querySelector('.legend')")) === null);
       await s.click("#settings-btn");
       await s.until("document.querySelector('#settings-short')?.open === true");
       check("…and nothing of it in the short settings", (await s.ev("document.querySelector('#settings-short #settings-explain') === null")) === true);
@@ -348,12 +449,25 @@ const scenarios = {
           for (const text of ["normal", "large", "xlarge"]) {
             await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}; window.scrollTo(0, 0)`);
             await sleep(200);
-            const fit = await s.ev(`(() => {
-              const off = [...document.querySelectorAll('.view:not([hidden]) .story')].map((c) => { const [a, d] = [c.querySelector('.rank-btn').getBoundingClientRect(), c.getBoundingClientRect()]; const others = [...document.querySelectorAll('.view:not([hidden]) .story')].filter((o) => o !== c).map((o) => o.getBoundingClientRect()); return a.right > d.right + 33 || others.some((o) => a.right > o.left && a.left < o.right && a.bottom > o.top && a.top < o.bottom); }).filter(Boolean).length;
-              return [off, document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()`);
-            check(`${text}: the button has room on every story`, fit[0] === 0 && fit[1] <= 0, fit);
-            if (text === "normal") await s.shot(`page-${lang.slice(0, 2)}-${width}`);
-            await s.panel(".lead .rank-btn");
+            for (const view of ["germany", "videos", "overview"]) {
+              await s.click(`#tab-${view}`);
+              await sleep(150);
+              const bad = { light: await s.ev(Q.misfits) };
+              const pictured = text !== "large" && width !== 900;
+              if (pictured) await s.shot(`page-${view}-${lang.slice(0, 2)}-${width}-light-${text}`);
+              await s.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+              bad.dark = await s.ev(Q.misfits);
+              if (pictured) await s.shot(`page-${view}-${lang.slice(0, 2)}-${width}-dark-${text}`);
+              await s.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+              if (pictured) {
+                await s.ev("(() => { document.querySelector('.view:not([hidden]) .grid').scrollIntoView(); scrollBy(0, -90); })()");
+                await sleep(300);
+                await s.shot(`rows-${view}-${lang.slice(0, 2)}-${width}-${text}`);
+                await s.ev("scrollTo(0, 0)");
+              }
+              check(`${text}: ${view}: every read-out fits its picture, clear of a video's length, and can be read and hit`, bad.light.length === 0 && bad.dark.length === 0, bad);
+            }
+            await s.panel(".lead .readout");
             await s.until("[...document.querySelectorAll('.thennow td')].every((c) => c.textContent !== '…')");
             const look = async (what) => {
               const bad = { cut: await s.ev(Q.cut), small: await s.ev(Q.small), tiny: await s.ev(Q.tiny), faint: await s.ev(Q.faint) };
