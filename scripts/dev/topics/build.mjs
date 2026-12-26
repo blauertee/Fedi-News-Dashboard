@@ -531,6 +531,10 @@ if (process.argv.includes("--audit")) {
   const rows = [...seen.values()].filter((s) => s.n >= 3).sort((a, b) => b.n - a.n);
   console.log("\nFOUND UNDER ANOTHER NAME\n" + rows.filter((s) => s.e && foldKey(bare(s.e.id)) !== foldKey(s.tag) && foldKey(s.e.names.de ?? s.e.names.en) !== foldKey(s.tag)).map((s) => `${s.l === "de" ? "" : `${s.l}:`}${s.tag}→${s.e.names.de ?? s.e.names.en}`).join(" | "));
   console.log("\nUNKNOWN\n" + rows.filter((s) => !s.e && !isJunk(tagText(s.tag))).map((s) => `${s.l === "de" ? "" : `${s.l}:`}${s.tag}(${s.n})`).join(" | "));
+  // Some of these are two meanings ("Office"), some one topic under two numbers: those belong into SAME.
+  const inDe = new Map([...keysOf].flatMap(([q, k]) => k.de.map((key) => [key, q])));
+  const split = [...keysOf].flatMap(([q, k]) => k.en.filter((key) => inDe.has(key) && inDe.get(key) !== q).map((key) => `${key}: ${idOf(E.get(inDe.get(key)))} / ${idOf(E.get(q))}`));
+  console.log("\nONE THING IN GERMAN, ANOTHER IN ENGLISH\n" + split.sort().join(" | "));
   // A fixed random sample of the broader topics no hand chose, to judge the rules by.
   let seed = 7;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);

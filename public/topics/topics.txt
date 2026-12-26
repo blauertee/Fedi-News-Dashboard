@@ -40,8 +40,7 @@ Adrian Feuerbacher	51533030	h	culture	Adrian Feuerbacher		adrianfeuerbacher
 Advertising industry	23700481	s	culture	Werbebranche	Advertising industry		werbebranche,werbewirtschaft	advertisingindustry	industriapublicitaria,industriepublicitaire
 Aerosolbombe	381741	s		Aerosolbombe	Thermobaric weapon		aerosolbombe,druckluftbombe,thermobarewaffe,thermobarisch,thermobarischebombe,thermobarischewaffe,vakuumbombe	aerosolbomb,fuelairexplosive,thermobaric,thermobaricweapon,vacuumbomb
 Afghanistan	889	l		Afghanistan		afghanistan	afganistan,afghanestan	affghanistan,affghanisthan,affghaunistan,afghania,afghanisthan,afghaunistan,afghaunistaun	afganistan
-Africa	181238	l		Africa		africaproconsularis,africavetus	africa,africanova,africapropria,provinzafrica	africaprovince,provinceofafrica,romanprovinceofafrica	provincedafrique
-Afrika	15	s		Afrika	Africa		afrika,afrikanischerkontinent,schwarzerkontinent,tropischafrika	africa,africancontinent	afrique
+Afrika	15	s		Afrika	Africa	africa	afrika,afrikanischerkontinent,schwarzerkontinent,tropischafrika	africancontinent	afrique
 Agnes Reisch	22895244	h	sports	Agnes Reisch		agnesreisch
 Agrochemical	2746959	s	business	Agrochemikalie	Agrochemical		agrarchemikalie,agrochemikalie,landwirtschaftschemikalie	agrichemical,agriculturalchemical,agrochemical	agroquimico,produitagrochimique
 Ahmad Tibi	2420712	h	health	Ahmad Tibi		ahmadtibi		ahmadaltiby,ahmadatibi,ahmadattajjibi,ahmadattibi,ahmdkamlahmdaltibi,ahmedaltibi,ahmedkamelahmedtibi,ahmedtibi
@@ -228,7 +227,6 @@ Automatische Identifikation und Datenerfassung	787282	s	technology	Automatische 
 Automatisierung	184199	s	technology	Automatisierung	Automation	automation	automatisation,automatisieren,automatisierung,technisierung	automaticcontrol	automatizacion,automazione
 Automobil	1420	s	business	Auto	Cars	auto,automobil,autos	autokinet,autokineton,benzinkutsche,ipsomobil,kraftwagen	automobile,car,cars,motorcar	automobile,automovil,autovettura
 Automobilindustrie	190117	s	business	Automobilindustrie	Automotive industry	nace29	autobranche,autoindustrie,automobilbranche,automobilindustrie,automobiltechnik,automotive,autoproduktion,fahrzeugindustrie,kfzindustrie	automobileindustryandtrade,automotiveindustry,isic29,motorvehicleindustry	constructionautomobile,industriaautomobilistica,industriaautomotriz
-Autonome Gemeinschaft Baskenland	3995	l	Spanien	Autonome Gemeinschaft Baskenland	Basque Country		autonomegemeinschaftbaskenland,baskischeregierung,espv	basqueautonomouscommunity,basquecountryautonomouscommunity,euskadi,euskalautonomiaerkidegoa,paisvasco,vascongadas	paesibaschi,paisvasco
 Autonome Gemeinschaft Madrid	5756	l	Spanien	Autonome Gemeinschaft Madrid	Community of Madrid	comunidaddemadrid	autonomegemeinschaftmadrid,gemeinschaftmadrid,provinzmadrid	communityofmadrid,madridautonomouscommunity,madridprovince	communautedemadrid,comunitadimadrid
 Autonomes Fahren	19835007	s	technology	Autonomes Fahren	Autonomous driving		automatischesfahren,autonomesauto,autonomesfahren,autonomfahrendesauto,fahrerlosesauto,pilotiertesfahren,roboterauto,roboterautomobil,selbstfahrendesauto	autocar,autonomouscar,autonomouscars,autonomousdriving,autonomousvehicles,carthatdrivesitself,cybercab,driverlesscar,roboticcar,selfdrivingcar,selfdrivingcars,smartautomobile,unmannedautomobile	autovetturaautonoma,vehiculoautonomo,voitureautonome
 Autoreifen	43716070	s		Autoreifen	Car tire		autoreifen	automobiletire,automobiletyre,cartire,cartyre
@@ -281,7 +279,7 @@ Bargeld	693464	s	business	Bargeld	Cash		bankgeld,bargeld,barschaft,barzahlung	ca
 Barič (Obrenovac)	2884580	l	Serbien	Barič				baric
 Baseball	5369	s	sports	Baseball		baseball	doubleheader	americaspastime	beisbol
 Basel	78	l	Kanton Basel-Stadt	Basel		basel	bale,basilea	baselbs,basle	bale,basilea
-Baskenland	47588	l		Baskenland	Basque Country	euskalherria	baskenland,euskadi,paisvasco,vasconia	basqueland,basquenation,basqueprovinces	paesebasco
+Baskenland	47588	l		Baskenland	Basque Country	euskadi,euskalherria,paisvasco	baskenland,baskischeregierung,espv,vasconia	basqueautonomouscommunity,basqueland,basquenation,basqueprovinces,euskalautonomiaerkidegoa,vascongadas	paesebasco,paesibaschi,paysbasque
 Basketball	5372	s	sports	Basketball		basketball	basketballclub,basketballspieler,pimpball	bball,hoops	baloncesto,pallacanestro
 Batterie (Elektrotechnik)	267298	s		Batterie	Electric battery		batterie,batterietyp,batteriezelle,geratebatterie,primarbatterie	battery,electricalbattery,electricbattery	bateria,pila,pileelectrique
 Batteriespeicher	31273083	s		Batteriespeicher	Home energy storage		batteriespeicher,hausspeicher,solarakkumulator,solarbatterie	homebattery,homebatterybackup,homebatterybackupsystem,homebatterystoragesystem,homeenergystorage,homeenergystoragesystem
@@ -368,7 +366,7 @@ Bioterrorismus	854975	s	conflict	Bioterrorismus	Bioterrorism		biologischerterror
 Bischof	29182	s		Bischof	Bishop		bischof,bischofsamt,bischofswahl,episkopos,missionsbischof,prases	bishop	eveque,obispo,vescovo
 Bischofshofen	254165	l	Land Salzburg	Bischofshofen		bischofshofen
 Bitcoin	131723	p	technology	Bitcoin		bitcoin	backupseedphrase,mbtc,microcoin,millicoin,satoshi,seedphrase,seedrecoveryphrase,seedworter	btc
-Bizkaia	93366	l	Autonome Gemeinschaft Baskenland	Bizkaia	Biscay	bizkaia,vizcaya	bizkaja,esbi,provinzbiskaya,provinzbizkaia	biscay,provinceofbiscay	biscaglia,biscaye
+Bizkaia	93366	l	Baskenland	Bizkaia	Biscay	bizkaia,vizcaya	bizkaja,esbi,provinzbiskaya,provinzbizkaia	biscay,provinceofbiscay	biscaglia,biscaye
 Björn Fecker	879599	h	politics	Björn Fecker		bjornfecker
 Björn Höcke	18176756	h	politics	Björn Höcke		berndhocke,bjornhocke,landolfladig	bjornuwehocke,hocke
 Block (Familienname)	884653	s		Block			block
@@ -443,7 +441,6 @@ Bullying	240126	s	society	Bullying		bullying			acoso,brimade,bullismo
 Bund für Umwelt und Naturschutz Deutschland	897009	o	politics	Bund für Umwelt und Naturschutz Deutschland			bund,bundnaturschutz
 Bundesagentur für Arbeit	1478016	o	politics	Bundesagentur für Arbeit		bundesagenturfurarbeit	agenturfurarbeit,arbeitsagentur,arbeitsamt,bundesanstaltfurarbeit
 Bundesamt für Sicherheit in der Informationstechnik	257906	o	technology	BSI	Federal Office for Information Security	bsi		federalofficeforinformationsecurity
-Bundesamt für Verfassungsschutz	310522	o	politics	Bundesamt für Verfassungsschutz	Federal Office for the Protection of the Constitution	bundesamtfurverfassungsschutz	bfv,bundesverfassungsschutz	verfassungsschutz
 Bundesarchiv (Deutschland)	685753	o	politics	Bundesarchiv	German Federal Archives	bundesarchiv,deutschesbundesarchiv	bundesarchivberlin,bundesarchivde,bundesarchivkoblenz,dasbundesarchivkoblenz,koblenzbundesarchiv	germanfederalarchives,germannationalarchives
 Bundesausbildungsförderungsgesetz	1005651	s		Bundesausbildungsförderungsgesetz	BAföG	bafog,bundesausbildungsforderungsgesetz	bafogantrag
 Bundesdruckerei	317215	o	business	Bundesdruckerei		bundesdruckerei	bundesdruckereigmbh,bundesdruckereigruppe
@@ -1170,9 +1167,8 @@ Glücksspiel	11416	s	society	Glücksspiel	Gambling		gluckspiel,glucksspiel,hasar
 Glühwein	6584	s		Glühwein	Mulled wine	gluhwein	heisswein,warmerwii,warmwein,weinwarm	mulledwine,spicedwine
 Goalball	647559	s	sports	Goalball		goalball			golbol,pallarete
 Golf (Sport)	5377	s	sports	Golf			golfclub,golfer,golfspiel,golfsport,rangefee	golf	golf
-Google	9366	p	technology	Google	Google Search	backrub,googlecom,googlewebsearch,wwwgooglecom	google,googlebilder,googlede,googlesuche,wwwgooglede	googlehomepage,googlesearch,googlesearchengine	buscadordegoogle
 Google Assistant	25025241	p	technology	Google Assistant		googleassistant
-Google LLC	95	o	Informationstechnik	Google LLC	Google	googleinc,googlellc	bigg,googlegermany,googlekonzern	gogle,google
+Google LLC	95	o	Informationstechnik	Google		backrub,google,googlecom,googlellc,googlewebsearch,wwwgooglecom	bigg,googlede,googlesuche,wwwgooglede	gogle,googlehomepage,googleinc,googlesearch,googlesearchengine	buscadordegoogle
 Google Pixel	25021298	s		Google Pixel		googlepixel	googlepixelreihe,pixelgerate,pixelgoogle,pixelreihe	googlepixelphone,pixelphone
 Gordon Köhler	108465294	h	politics	Gordon Köhler		gordonkohler
 Gordon Schnieder	23565831	h	politics	Gordon Schnieder		gordonschnieder
@@ -1410,8 +1406,7 @@ Iowa	1546	l		Iowa		hawkeyestate,iowa	cornstate	stateofiowa,thelandbetweentworive
 Irak	796	l		Irak	Iraq	irak,iraq	aliraq,komarieraq,kutnuthociraq,republikirak	republicofiraq
 Iran	794	l		Iran		iran	iranischesreich,irn,islamischerepublikiran,mullahstaat	islamicrepiran,islamicrepublicofiran
 Iris Spranger	1672757	h	politics	Iris Spranger		irisspranger
-Irland	27	l		Irland	Republic of Ireland	republicofireland	eire,hibernien,ireland,irland,poblachtnaheireann,republikirland	southernireland
-Irland (Insel)	22890	l		Irland	Ireland		britanniaminor,diegruneinsel,hibernia,inselirland	airlan,airlann,auldsod,banba,fodhla,ireland,irland,irlanda,irlande,irlandia	isladeirlanda
+Irland	27	l		Irland	Republic of Ireland	ireland,irland,republicofireland	britanniaminor,diegruneinsel,eire,hibernia,hibernien,inselirland,poblachtnaheireann,republikirland	airlan,airlann,auldsod,banba,fodhla,irlanda,irlande,irlandia	irlanda,irlande,isladeirlanda
 Islam	432	o	society	Islam		islam	islamisch,mohammedanertum,moslemisch,muslimisch,muslimischereligion,religiondermuslime	alislam,islamicreligion,mohammedanism,muslimreligion,religionofthemuslims
 Islamfeindlichkeit	486296	s	society	Islamfeindlichkeit	Islamophobia	islamfeindlichkeit,islamophobie	antiislamismus,antimuslimischerrassismus,islamdiskussion,islamfeindschaft,islamophob,islamphobie	antimuslim,antimuslimprejudice,islamaphobia,islamophobe,islamophobia	islamofobia
 Islamisches Opferfest	514400	s	society	Islamisches Opferfest	Eid al-Adha	eidaladha	eidequrban,eidladha,eiduladha,idaladha,iduladha,islamischesopferfest,opferfest,qurban,tabaski	aladhafeast,corbanfestival,eidlamb,goateid,greatereid,majorfestival,qurbaneid,sacrificeday	aidaladha,idaladha
@@ -3109,7 +3104,7 @@ Vereinigtes Königreich	145	l		Großbritannien	UK	uk,unitedkingdom,vereinigtesko
 Vereinigungskirche	217059	o	society	Vereinigungskirche	Unification Church	unificationchurch	moonbewegung,moongemeinschaft,moonsekte,munsekte,tongilgyo,vereinigungskirche	moonies,moonsect,unificationists	chiesadellunificazione,iglesiadelaunificacion
 Vereinte Nationen	1065	o	politics	UN	United Nations	un,unitednations	ovn,uno,unorg,vereintenationen,volkergemeinschaft	onu,theun,unitednationsorganisation	organisationdesnationsunies,organizaciondelasnacionesunidas,organizzazionedellenazioniunite
 Verfassung	7755	s	politics	Verfassung	Constitution		verfassung,verfassungsrang,verfassungsurkunde	constitution	constitucion,constitution,costituzione
-Verfassungsschutz	1759318	s	politics	Verfassungsschutz	Protection of the Constitution		verfassungsschutz	constitutionprotection,protectionoftheconstitution
+Verfassungsschutz	1759318	s	politics	Verfassungsschutz	Protection of the Constitution	bundesamtfurverfassungsschutz,verfassungsschutz	bfv,bundesverfassungsschutz	constitutionprotection,protectionoftheconstitution
 Vergewaltigung	47092	s	justice	Vergewaltigung	Rape		notzucht,sexangriff,sexuberfall,stuprum,vergewaltiger,vergewaltigung	forcedsex,grosssexualimposition,nonconsensualsex,nonconsentingsex,rape,raping,unconsensualsex	stupro,viol,violacion
 Vergiftung	18621601	s	health	Vergiftung	Poisoning		akutevergiftung,intox,intoxikation,mischintoxikation,polyintoxikation,toxikose,vergiftung	envenomation,poisoning
 Vergleich (Recht)	167412	s	justice	Vergleich	Settlement			legalsettlement,outofcourtsettlement	acuerdoextrajudicial,transactionjuridique
@@ -3287,8 +3282,7 @@ Worringen	153406	s		Worringen		kolnworringen,worringen	k612	cologneworringen
 Wushu	3479346	s	sports	Wushu			moderneswushu,wushu,wusu		wushu
 Wärmepumpe	131313	s	technology	Wärmepumpe	Heat pump		aussenluftwarmepumpe,heizzahl,jaz,warmeaustauschpumpe,warmemaschine,warmepumpe,warmepumpen,warmetransformator	heatpump	bombadecalor,pompadicalore,pompeachaleur
 Würfelspiel	1515156	s	Spiel	Würfelspiel	Dice game		wurfelspiel	dicegame	giocodidadi,jeudedes
-Xbox	132020	s		Xbox			microsoftxbox,xbox	xboxconsole
-Xbox (Marke)	15281614	s	entertainment	Xbox				microsoftxbox,xbox
+Xbox (Marke)	15281614	s	entertainment	Xbox		microsoftxbox,xbox
 Xi Jinping	15031	h	politics	Xi Jinping		xijinping		generalsecretaryxijinping
 Xiaomi	1636958	o	Automobilindustrie	Xiaomi		xiaomi,xiaomitech	xiaomicorporation,xiaomiinc
 Xunta de Galicia	1779601	o	politics	Xunta de Galicia	Regional Government of Galicia	xuntadegalicia		regionalgovernmentofgalicia

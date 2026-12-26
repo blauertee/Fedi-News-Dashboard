@@ -163,6 +163,7 @@ const inUse = (tree) => Object.values(tree).filter((n) => n.df > 0);
   check("one topic, many ways to write it: AI", one("Künstliche Intelligenz", "de:KI", "de:K.I.", "de:Künstliche Intelligenz", "en:AI", "en:artificial-intelligence", "fr:Intelligence artificielle"));
   check("… climate change", one("Klimawandel", "de:Klimawandel", "en:climate change", "fr:changement climatique"));
   check("… the war in Ukraine", one("Russisch-Ukrainischer Krieg", "de:Ukraine-Krieg", "en:war in Ukraine", "de:Ukrainekrieg"));
+  check("… names that are one thing in both languages", ["Google", "Xbox", "Africa", "Ireland", "País Vasco", "Verfassungsschutz"].every((t) => idOf(`de:${t}`) === idOf(`en:${t}`)));
   check("… football", one("Fußball", "de:Fußball", "de:Fussball", "de:fussball"));
   check("… an election and its year", idOf("de:Bundestagswahl 2025") === idOf("de:Bundestagswahl"));
   check("a word of its own language is not explained by another's", idOf("de:Rat") === "rat" && idOf("de:ICE") === "ice");

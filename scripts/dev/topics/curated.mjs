@@ -47,6 +47,11 @@ export const SAME = {
   Q43015: "Q159810", // finance → business
   Q9592: "Q1841", // Catholic Church, twice
   Q82069695: "Q84263196", // the virus → the disease
+  Q9366: "Q95", // Google, the search engine → the company
+  Q132020: "Q15281614", // the first Xbox → the brand
+  Q22890: "Q27", // Ireland, the island → the country
+  Q3995: "Q47588", // Basque Country, the autonomous community → the region
+  Q310522: "Q1759318", // Bundesamt für Verfassungsschutz → Verfassungsschutz
 };
 
 /**
@@ -122,6 +127,7 @@ export const NAMES = {
   "Kampfflugzeug": ["de:Kampfjet", "de:Kampfjets", "en:fighter jets"],
   "Stefan Oster": ["de:Bischof Stefan Oster"],
   Q43: ["de:Türkei"],
+  Q15: ["de:Africa"],
 };
 
 /** Keys that must stay unresolved: ambiguous in the news, whatever Wikipedia's readers click. */
