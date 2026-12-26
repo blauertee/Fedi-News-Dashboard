@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
-import { HOUR, MINUTE, REV, clockScript, seedScript, server } from "./front-page.fixtures.mjs";
+import { HOUR, MINUTE, REV, clockScript, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const [outDir = join(tmpdir(), "fedi-explain"), ...only] = process.argv.slice(2);
@@ -40,6 +40,11 @@ let passed = 0;
 function check(name, cond, detail = "") {
   console.log(`${cond ? "  ok  " : "  FAIL"} ${name}${!cond && detail !== "" ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
   cond ? passed++ : failed++;
+}
+/** Where two texts part, with what is around it. */
+function firstDifference(a, b) {
+  const at = [...a].findIndex((c, i) => c !== b[i]);
+  return [a, b].map((t) => t.slice(Math.max(0, at - 80), at + 120));
 }
 
 // ---- the pool -------------------------------------------------------------------------------
@@ -81,13 +86,31 @@ for (const i of pool) {
 const node = (id, interest) => [id, { id, label: id, parents: [], children: [], df: 9, interest, locked: false }];
 const df = Object.fromEntries(pool.flatMap((i) => i.topics).map((t) => [t, 9]));
 const counts = { n: 900, df, outlets: {}, languages: {}, by: {}, spelled: {}, hashtags: {}, day: Math.floor(NOW / (24 * HOUR)) };
-const seed = (profile = {}) => seedScript({
-  items: pool, lastFetchAt: NOW,
-  cache: { outletBaselines: [baselines, 3], cooccurrence: [counts, REV.cooccurrence] },
+const seed = (profile = {}, cache = {}, items = pool) => seedScript({
+  items, lastFetchAt: NOW,
+  cache: { outletBaselines: [baselines, 3], cooccurrence: [counts, REV.cooccurrence], ...cache },
   profile: { "topics:tree": [Object.fromEntries([node(topicOf(0), 0.7), node(topicOf(3), -0.4), node(topicOf(8), 0.45)]), 3], primarySources: [["tagesschau.de"], 1], ...profile },
 });
 /** Stories that arrive while the page is open: the next of the real ones. */
 const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["germany", "world", "economy"][n % 3], engagement: { favourites: 0, reblogs: 0 }, sharers: { [`n${n}`]: { favourites: 0, reblogs: 0, at: NOW, acct: `neu${n}@social.invalid` } }, popularity: 0.4, score: 0.4 }));
+
+// Only German stories wanted and the weather on: every sixth story is said to be French, and one has no tag at all.
+const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid" } } };
+globalThis.__APP_TOPICS__ = readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8");
+const { originsOf } = await import(`${D_}/explain/origins.js`);
+spotted.topics = [...(await originsOf({ get: async () => null }, spotted)).topics.keys()];
+const mixed = [spotted, ...pool.map((i, n) => (n % 6 === 2 ? { ...i, lang: "fr" } : i))];
+const midnight = new Date(NOW).setHours(0, 0, 0, 0);
+const forecast = {
+  timeZone: null,
+  hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * HOUR, temperature: 7, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0.1, gusts: 20 })),
+  days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 24 * HOUR, min: 3, max: 9, condition: "cloudy", precipitation: 0.1, night: null })),
+};
+const chosen = {
+  items: mixed,
+  profile: { storyLanguages: [["de"], 1], weatherPlace: [{ name: "Münster", region: "", lat: 52, lon: 7.6 }, 1] },
+  cache: { weather: [{ subject: "52,7.6", value: forecast, fetchedAt: NOW, triedAt: NOW, failed: false }, REV.weather] },
+};
 
 // ---- page helpers -----------------------------------------------------------------------------
 
@@ -133,7 +156,7 @@ const Q = {
     return [...${TOP}.querySelectorAll('*')].filter((e) => !e.closest('.vh, svg') && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => { const [a, b] = [lum(getComputedStyle(e).color), lum(behind(e))].sort((x, y) => y - x); return [e.textContent.slice(0, 30), Math.round((a + 0.05) / (b + 0.05) * 10) / 10]; }).filter(([, c]) => c < 4.5).slice(0, 6); })()`,
 };
 
-async function session({ width = 1366, height = 650, lang = "de-DE", theme = "light", profile = {}, url = URL_ } = {}) {
+async function session({ width = 1366, height = 650, lang = "de-DE", theme = "light", profile = {}, cache, items, fake = server({ timeline: [] }), url = URL_ } = {}) {
   const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${lang}`, `--accept-lang=${lang}`], quiet: true });
   const { send, on } = browser;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
@@ -143,7 +166,7 @@ async function session({ width = 1366, height = 650, lang = "de-DE", theme = "li
   const requests = [];
   on("Network.requestWillBeSent", ({ request }) => /^https?:/.test(request.url) && requests.push(request.url));
   await send("Page.addScriptToEvaluateOnNewDocument", { source: clockScript(NOW) });
-  await stubNetwork(browser, server({ timeline: [] }).route);
+  await stubNetwork(browser, fake.route);
   await send("Page.navigate", { url });
   await started(send);
   const ev = (expr) => evaluate(send, expr);
@@ -152,7 +175,7 @@ async function session({ width = 1366, height = 650, lang = "de-DE", theme = "li
     for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(60)) if (want((v = await ev(expr)))) return v;
     return v;
   };
-  if ((await ev(seed(profile))) !== "seeded") throw new Error("couldn't seed the page's storage");
+  if ((await ev(seed(profile, cache, items))) !== "seeded") throw new Error("couldn't seed the page's storage");
   await reload(send);
   await until("!!document.querySelector('.view .story')");
   await until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)");
@@ -203,8 +226,15 @@ async function session({ width = 1366, height = 650, lang = "de-DE", theme = "li
 const scenarios = {
   /** The switch is off: the page as it always was. */
   async off() {
-    const measure = async (url) => {
-      const s = await session({ url });
+    const measure = async (url, how, tries = 3) => {
+      const s1 = await look(url, how);
+      // Now and then the browser gives up on a stubbed picture, in any build (see `still`).
+      if (tries === 1 || !s1.stored.includes("brokenPictures")) return s1;
+      console.log(`       (a picture didn't come at ${url}; once more)`);
+      return measure(url, how, tries - 1);
+    };
+    const look = async (url, how) => {
+      const s = await session({ url, ...how });
       try {
         const views = [];
         for (const tab of ["overview", "germany", "videos"]) {
@@ -212,6 +242,7 @@ const scenarios = {
           await sleep(150);
           views.push(await s.ev("document.querySelector('.view:not([hidden])').outerHTML"), await s.ev(Q.boxes));
         }
+        views.push(await s.ev("document.querySelector('.beside').outerHTML"));
         const s1 = { views, readouts: await s.ev(Q.readouts), stored: await s.ev("window.__fedi.storage.list('CACHE')"), profile: await s.ev("window.__fedi.storage.list('PROFILE')") };
         await s.click("#tab-overview");
         await s.click(".lead [aria-haspopup=menu]");
@@ -222,16 +253,88 @@ const scenarios = {
         return s1;
       } finally { s.close(); }
     };
-    const here = await measure(URL_);
-    check("off: no story has a read-out, nor the page their legend", here.readouts === 0 && !here.views.some((v) => v.includes("legend")));
-    check("off: nothing is noted, nor the switch kept", !here.stored.includes("editionExplanations") && !here.profile.includes("explainRanking"), here.stored);
-    check("off: \"Why am I seeing this?\" is its few sentences", !here.why.includes("rank__") && here.why.includes("dlg--s"));
-    check("no page exceptions", here.errors.length === 0, here.errors);
-    if (!process.env.BASE_URL) return console.log("       (no BASE_URL: not compared with an earlier build)");
-    const base = await measure(process.env.BASE_URL);
-    check("off: every view is the identical DOM in the identical boxes as before", JSON.stringify(here.views) === JSON.stringify(base.views));
-    check("off: the dialog, too", here.why === base.why);
-    check("off: the same keys in storage", JSON.stringify([here.stored.sort(), here.profile.sort()]) === JSON.stringify([base.stored.sort(), base.profile.sort()]));
+    for (const [name, how] of [["off", {}], ["off, one language chosen and the weather on", chosen]]) {
+      const here = await measure(URL_, how);
+      check(`${name}: no story has a read-out, nor the page their legend`, here.readouts === 0 && !here.views.some((v) => v.includes("legend")));
+      check(`${name}: nothing is noted, nor the switch kept`, !here.stored.includes("editionExplanations") && !here.stored.includes("broughtBy") && !here.profile.includes("explainRanking"), here.stored);
+      check(`${name}: "Why am I seeing this?" is its few sentences`, !here.why.includes("rank__") && here.why.includes("dlg--s"));
+      check("no page exceptions", here.errors.length === 0, here.errors);
+      if (!process.env.BASE_URL) {
+        console.log("       (no BASE_URL: not compared with an earlier build)");
+        continue;
+      }
+      const base = await measure(process.env.BASE_URL, how);
+      check(`${name}: every view and the top line are the identical DOM in the identical boxes as before`, JSON.stringify(here.views) === JSON.stringify(base.views), firstDifference(here.views.join("\n"), base.views.join("\n")));
+      check(`${name}: the dialog, too`, here.why === base.why);
+      check(`${name}: the same keys in storage`, JSON.stringify([here.stored.sort(), here.profile.sort()]) === JSON.stringify([base.stored.sort(), base.profile.sort()]), [here.stored, base.stored]);
+    }
+  },
+
+  /** On, with one language chosen, the weather, and a story nobody tagged. */
+  async mixed() {
+    const s = await session({ ...chosen, profile: { ...chosen.profile, explainRanking: [true, 1] } });
+    try {
+      const french = new Set(mixed.filter((i) => i.lang === "fr").map((i) => i.canonicalUrl));
+      const shown = await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((x) => x.url))");
+      check("stories in another language aren't on the page, the weather is", shown.length > 20 && !shown.some((u) => french.has(u)) && (await s.ev("document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).includes("Münster"), shown.length);
+      s.requests.length = 0;
+      await s.click(".legend__table");
+      await s.until("document.querySelectorAll('#ranking-dialog tbody tr').length > 0");
+      await s.ev("(() => { for (let i = 0; i < 20 && !document.querySelector('.ranking__more').hidden; i++) document.querySelector('.ranking__more').click(); })()");
+      const rows = await s.ev("[...document.querySelectorAll('#ranking-dialog tbody tr')].map((r) => [r.dataset.url, r.querySelector('.ranking__place').textContent])");
+      const { omitted, facts, interests } = DE.ranking;
+      const other = rows.filter(([, why]) => why === omitted.language);
+      check("the table: they are in it, with that as the reason, and nothing else is", other.length > 5 && other.every(([u]) => french.has(u)) && rows.every(([u, why]) => !french.has(u) || [omitted.language, omitted.hidden, omitted.expired].includes(why)), rows.filter(([u]) => french.has(u)).slice(0, 5));
+      const open = async (url) => {
+        await s.ev(`[...document.querySelectorAll('#ranking-dialog tbody tr')].find((r) => r.dataset.url === ${JSON.stringify(url)}).querySelector('button').click()`);
+        return s.until(Q.rankText, (t) => t.includes(url));
+      };
+      let text = await open(other[0][0]);
+      check("one of them: the reason, its language, and that its page or post says so", (await s.ev(Q.value("place", DE.ranking.place.reason))) === omitted.language && (await s.ev(Q.value("facts", facts.language))) === "Französisch" && text.includes(facts.languagePage), text.slice(-400));
+      await s.shot("panel-language-1366", 6000);
+      await s.escape();
+      text = await open(spotted.canonicalUrl);
+      const word = interests.fromTitle.split("{")[0];
+      check("a story without tags: its topics are marked as from the headline, its language as told by its words", spotted.topics.length > 0 && text.includes(word) && !text.includes(interests.tagNote) && (await s.ev(Q.value("facts", facts.language))) === "Deutsch" && text.includes(facts.languageWords), text);
+      await s.shot("panel-headline-1366", 6000);
+      check("nothing of this asks the network", s.requests.filter((r) => !r.startsWith(URL_) && !r.includes("pictures.example")).length === 0, s.requests.slice(0, 4));
+      check("no page exceptions", s.real().length === 0, s.real());
+    } finally { s.close(); }
+  },
+
+  /** The next morning before the network is there: yesterday's edition with its numbers, then the new one with its own. */
+  async morning() {
+    const MORNING = new Date(2026, 11, 23, 7, 0).getTime();
+    for (const recorded of [true, false]) {
+      const fake = server({ timeline: Array.from({ length: 30 }, (_, k) => rawStatus(9200 + k, 20 + 5 * k, MORNING)), settings: (c) => void (c.refresh.scheduler.retryMs = 3000) });
+      const s = await session({ fake, profile: recorded ? { explainRanking: [true, 1] } : {} });
+      const texts = "JSON.stringify([...document.querySelectorAll('main .story')].map((c) => [c.dataset.url, c.querySelector('.readout')?.getAttribute('aria-label') ?? null]))";
+      const name = recorded ? "recorded" : "made with the switch off";
+      try {
+        const yesterday = await s.ev(Q.edition);
+        const was = await s.ev(texts);
+        await s.ev(`localStorage.setItem("clock", ${MORNING}); Promise.all([window.__fedi.storage.set("CACHE", "lastSeenAt", ${NOW}, 1), window.__fedi.storage.set("CACHE", "lastFetchAt", ${NOW}, 1), window.__fedi.storage.set("PROFILE", "explainRanking", true, 1)]).then(() => 1)`);
+        fake.set({ unreachable: Infinity });
+        await reload(s.send);
+        const count = await s.until(Q.readouts, (n) => n > 0, 25_000);
+        const now = await s.ev(texts);
+        const isNew = now.includes(DE.ranking.readout.recomputed);
+        check(`no network yet, yesterday's edition ${name}: every story has its numbers, ${recorded ? "as they were" : "marked as worked out anew"}`, (await s.ev(Q.edition)) === yesterday && count === (await s.ev(Q.cards)) && (recorded ? now === was && !isNew : isNew), [count, isNew]);
+        check("…and the page says that news are being fetched", /gestern Abend.*geholt/.test(await s.until("document.querySelector('.notice__text')?.textContent ?? ''")), await s.ev("document.querySelector('.notice__text')?.textContent ?? ''"));
+        await s.ev(`__later(${2 * MINUTE})`);
+        fake.set({ unreachable: 0 });
+        const id = await s.until("window.__fedi.page()?.id ?? null", (v) => v !== null && v !== yesterday, 25_000);
+        await s.until(`${Q.readouts} > 0 && ${Q.readouts} === ${Q.cards}`);
+        const kept = await s.ev(Q.stored);
+        check("the morning edition comes by itself, with recorded numbers of its own", id !== yesterday && (await s.ev(Q.readouts)) === (await s.ev(Q.cards)) && !(await s.ev(texts)).includes(DE.ranking.readout.recomputed) && kept[0] === id && kept.includes(yesterday) === recorded, [id, kept]);
+        await s.click(".when");
+        await s.until("document.querySelectorAll('.editions li').length === 2");
+        await s.ev("document.querySelectorAll('.editions button')[1].click()");
+        await s.until(Q.edition, (v) => v === yesterday);
+        check(recorded ? "yesterday's, now a past one, still has what was recorded" : "yesterday's, now a past one, has none", recorded ? (await s.ev(texts)) === was : (await s.ev(Q.readouts)) === 0 && (await s.ev("document.querySelector('.legend').innerText")) === DE.ranking.notRecordedPast);
+        check("no page exceptions", s.real().length === 0, s.real());
+      } finally { s.close(); }
+    }
   },
 
   /** On: the read-outs come over the pictures, and nothing makes room for them. */
