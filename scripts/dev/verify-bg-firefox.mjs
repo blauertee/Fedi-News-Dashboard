@@ -442,6 +442,7 @@ try {
 
   // The switch in Settings shows the stored value and writes it back.
   await openNewTab();
+  await waitFor(() => page("return !!document.querySelector('#settings-btn')"), 5000);
   await page("document.querySelector('#settings-btn').click(); return 1;");
   const box = await waitFor(() => page("const b = document.querySelector('#settings-background'); return b ? { checked: b.checked, label: b.closest('label').textContent.trim() } : null"), 4000);
   check("Settings offers the switch, showing it off", box && box.checked === false, JSON.stringify(box));
