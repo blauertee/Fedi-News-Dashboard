@@ -32,7 +32,7 @@ export type Reason = EvidenceGap | BroadReason | SupplyReason | StateReason;
 export interface Candidate {
   /** The key of the topic's hashtag. */
   tag: string;
-  /** Null where the tag itself is out of the question: then it isn't weighed, which is the long part. */
+  /** Null where it isn't weighed, which is the long part: the tag itself is out of the question, or plainly nothing special. */
   evidence: TopicEvidence | null;
   /** Set to the highest level by hand: the user said so, nothing has to be inferred. */
   explicit: boolean;
@@ -74,7 +74,9 @@ export function screen(input: DecisionInput): Candidate[] {
     if (isCovered(tag, managed, input)) own.push("covered");
     const reasons: Reason[] = [...own, ...broadReasons(tag, pool, config.specificity)];
     const waiting = reasons.every((r) => WAITING.has(r));
-    const evidence = waiting ? model.assess(tag) : null;
+    const ordinary = waiting && !asked && !model.mayExceedUsual(tag);
+    if (ordinary) reasons.push("notMoreThanUsual");
+    const evidence = waiting && !ordinary ? model.assess(tag) : null;
     if (evidence && !asked) reasons.push(...evidenceGaps(evidence, model, config.evidence));
     out.push({
       tag,

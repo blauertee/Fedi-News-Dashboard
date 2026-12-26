@@ -140,6 +140,12 @@ const gapsOf = (m, tag) => evidenceGaps(m.assess(tag), m, cfg.evidence);
   const via = ordinaryLog(90, 0.08, 8).concat(Array.from({ length: 60 }, (_, i) => ({ id: `v${i}`, at: NOW - (i + 1) * DAY, zone: "topics", outlet: `o${i % 5}.de`, tags: ["followed"], via: "followed", ...(i % 2 ? { opened: NOW - (i + 1) * DAY } : {}) })));
   check("a block opened out of interest doesn't explain the interest away", model(via).chanceAbove("followed", cfg.control.keepLift) > 0.95, model(via).chanceAbove("followed", cfg.control.keepLift));
 
+  // The short cut never says no to a topic that would have passed.
+  const models = [loved, lucky, binge, first, fan, m2, old, model(via)];
+  const wrong = models.flatMap((m) => m.tags().filter((x) => !m.mayExceedUsual(x) && m.assess(x).liftLow >= cfg.evidence.minLift));
+  const spared = models.flatMap((m) => m.tags().map((x) => m.mayExceedUsual(x)));
+  check("topics that are nothing special are told quickly, and rightly", wrong.length === 0 && spared.filter((x) => !x).length > 0.8 * spared.length, [wrong, spared.filter((x) => !x).length, spared.length]);
+
   check("an empty log is harmless", model([]).assess("x").shown === 0 && Number.isFinite(model([]).assess("x").logE));
 }
 

@@ -145,6 +145,23 @@ export class EvidenceModel {
     return rows.filter((r) => r.story.tags.some((t) => t !== a && others.has(t))).length / rows.length;
   }
 
+  /**
+   * Whether it is worth working out the evidence at all: false means that `liftLow` is
+   * certainly below `minLift`. The posterior is log-concave; where it doesn't rise at
+   * `minLift` any more its peak lies below, and at least a third of it below the peak. A
+   * sum over the stories instead of one over stories times grid — and most topics end here.
+   */
+  mayExceedUsual(tag: string): boolean {
+    const { minLift, priorSd } = this.knobs;
+    const rows = this.byTag.get(tag) ?? [];
+    const weights = this.weights(rows);
+    const slope = rows.reduce((sum, { story, q }, i) => {
+      const expected = (minLift * q) / (1 + (minLift - 1) * q);
+      return sum + weights[i]! * ((story.opened === undefined ? 0 : 1) - expected);
+    }, 0);
+    return slope > Math.log(minLift) / priorSd ** 2;
+  }
+
   /** The evidence for one topic, optionally only from stories shown since `since`. */
   assess(tag: string, since = 0): TopicEvidence {
     const rows = (this.byTag.get(tag) ?? []).filter((r) => r.story.at >= since);
@@ -192,8 +209,7 @@ export class EvidenceModel {
       const { story, q } = row;
       const unopened = (row.unopened ??= Float64Array.from(GRID_ODDS, (odds) => Math.log1p(odds * q)));
       const opened = story.opened !== undefined;
-      // A story sent away is a stronger "no" than one merely passed over.
-      const w = weights[i]! * (story.dismissed && !opened ? this.knobs.dismissWeight : 1);
+      const w = weights[i]!;
       for (let g = 0; g < GRID.length; g++) {
         ll[g]! += w * ((opened ? GRID[g]! : 0) - unopened[g]!);
       }
@@ -210,7 +226,9 @@ export class EvidenceModel {
     const opensPerDay = counts(rows.filter((r) => r.story.opened !== undefined).map((r) => r.day));
     return rows.map((r) => {
       const fade = 2 ** (-(this.now - r.story.at) / this.knobs.halfLifeMs);
-      return fade * Math.min(1, this.knobs.dailyOpensCap / (opensPerDay.get(r.day) ?? 1));
+      // A story sent away is a stronger "no" than one merely passed over.
+      const no = r.story.dismissed && r.story.opened === undefined ? this.knobs.dismissWeight : 1;
+      return no * fade * Math.min(1, this.knobs.dailyOpensCap / (opensPerDay.get(r.day) ?? 1));
     });
   }
 }
