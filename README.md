@@ -485,7 +485,8 @@ On the other computer (or after a reinstall), sign in, open Settings and choose
 replace, and only then swaps your settings and reloads (every open tab reloads
 with it). Your sign-in is never in the file — you sign in on each device — and
 neither is the choice between "everyone I follow" and a list, because a list
-belongs to one account; that choice stays as it is on the loading device. The
+belongs to one account; that choice stays as it is on the loading device. The same goes
+for hashtags followed automatically. The
 grouping of topics into a tree rebuilds itself from new posts after the move;
 your likes, dislikes and locks come along unchanged. Keep the file somewhere
 private: it reveals what you read about.
@@ -499,7 +500,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.1.0",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.0",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -509,7 +510,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
   `savedStories`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, and
   the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
-  (`feedSource`, `setupState`), SECRET and CACHE are never read. The download is a Blob behind
+  (`feedSource`, `setupState`, `hashtagFollow`), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
 - **Import validates the whole file before touching anything:** size cap
   (`profileTransfer.maxFileBytes`), JSON, app id, envelope `format` (a newer one
@@ -952,6 +953,18 @@ None of it costs a request when the page opens. How it works:
 where: [docs/PRIVACY.md](docs/PRIVACY.md); the helper's checklist:
 [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md#c4-setting-it-up-for-someone--the-helpers-list).
 
+### Topics followed automatically
+
+Off by default (Settings → *Topics*, or the setup): when a topic is read a lot over weeks,
+the app follows the matching **hashtag** on the user's Mastodon account, and a few stories
+on it stand on the overview under *On your topics*, each marked "via #…". Only stories from
+outlets the user's own sources bring (or *Find news sources* has found) come in; no list of
+newsrooms is built in. Every change is announced once on the page with **Undo**; the settings
+list each hashtag with the reason ("12 of 15 stories read in 3 weeks") and the ways to stop
+it. It leans hard towards doing nothing: at most six hashtags, one every three days, and
+usually months until the first. Design, statistics, simulated users and an honest account of
+what it is worth: [docs/HASHTAG-FOLLOW.md](docs/HASHTAG-FOLLOW.md).
+
 ### Inline video
 
 Videos play **on the page**, in a player that takes the whole window: press a video,
@@ -1302,4 +1315,5 @@ local stub instance.
 ## Roadmap
 
 The phased plan (Phase 1 static dev page → Phase 2 extension → Phase 3 later),
-including the dynamic-topics work, lives in **[ROADMAP.md](ROADMAP.md)**.
+including the dynamic-topics work, lives in **[ROADMAP.md](ROADMAP.md)**; what to do
+before publishing, in **[docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md)**.

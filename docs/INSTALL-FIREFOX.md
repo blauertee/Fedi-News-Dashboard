@@ -92,16 +92,17 @@ What it does, step by step (it prints each step):
    `package.json`'s version isn't higher. To bump it:
 
    ```bash
-   npm version patch --no-git-tag-version   # 0.1.0 → 0.1.1
-   git commit -am "chore(release): 0.1.1"
+   npm version patch --no-git-tag-version   # 0.9.0 → 0.9.1
+   # and the same number in src/app/version.ts (npm test compares them)
+   git commit -am "chore(release): 0.9.1"
    ```
 
 5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
 6. **Lint** — runs the same add-on linter Mozilla runs on upload. It must
-   report 0 errors. It currently reports a handful of `UNSAFE_VAR_ASSIGNMENT`
-   *warnings*: places where the UI is built from `innerHTML` templates. Every
-   value interpolated there is escaped with `escapeHtml()` (a project rule),
-   and warnings do not block signing.
+   report 0 errors. It currently reports one `UNSAFE_VAR_ASSIGNMENT`
+   *warning*: a place where markup is built from an `innerHTML` template. What is
+   interpolated there is escaped or our own (a project rule), and warnings do not
+   block signing.
 7. **Source archive** — `dist-ext/signed/fedi-news-dashboard-<version>-source.zip`:
    `git archive` of the commit plus a `REVIEWER-BUILD.md` with the exact build
    environment and commands. Mozilla requires the source for bundled code.
@@ -113,7 +114,7 @@ What it does, step by step (it prints each step):
    source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
    for Mozilla's signature and downloads it.
 10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
-    `fedi_news_dashboard-0.1.0.xpi`), the version is added to
+    `fedi_news_dashboard-0.9.0.xpi`), the version is added to
     `release/firefox-versions.json`, and the next steps are printed.
 
 Then **commit the version record** (the script prints the command). The next
@@ -233,7 +234,8 @@ the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 On the dashboard, type the user's Mastodon server (e.g. `mastodon.social`;
 their full handle, `@name@mastodon.social`, works too), click **Continue to sign-in**
 ("Weiter zur Anmeldung"), log in on the server's page that pops up and approve the access (reading, plus
-following accounts and managing lists — for Discover). The window closes and
+following and managing lists — for finding sources, and for following topics if that is
+switched on). The window closes and
 a short **setup** ("Einrichten") comes up, step by step; *Continue later* ("Später
 weitermachen") leaves it for now; it goes on in Settings → *Simple mode*. Meanwhile the first edition is put together. From
 then on every new tab shows the page straight away as it was, and fetches new posts
@@ -282,12 +284,22 @@ brings the list back.
    it together on that screen. Light or dark is under Settings → *Display*.
 5. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
    messages that tell the person whom to ask when something stops working.
-6. **Reader view** ("Artikel in der Leseansicht öffnen") is already on: articles open
-   as large, plain text in Firefox's reader. Show the person **once** that closing the
-   tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout** button sets
-   the text size; Firefox remembers it. Pages without readable text — and stories
-   for subscribers only — open normally by themselves.
-7. **Simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
+6. **Extras** ("Zusätzliches"), three switches:
+   - **Open articles in reader view** ("Artikel in der Leseansicht öffnen") is already on:
+     articles open as large, plain text in Firefox's reader. Show the person **once** that
+     closing the tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout**
+     button sets the text size; Firefox remembers it. Pages without readable text — and
+     stories for subscribers only — open normally by themselves.
+   - **Keep up to date in the background** ("Im Hintergrund aktuell halten") is on, too.
+   - **Follow topics automatically** ("Themen automatisch abonnieren") is off. Switched on,
+     the page follows a hashtag on the person's Mastodon account when they have read a lot
+     about a topic over weeks, says so once with *Undo*, and shows a few more stories on
+     it. It takes months to become sure. It is quicker to ask the person what they like to
+     read about and to set those topics to *Much more* ("Viel mehr") under **Interests**
+     ("Interessen"). Agree on it with them: it changes something on their account
+     ([PRIVACY.md](PRIVACY.md#1-your-mastodon-server--the-one-you-sign-in-to)). What is
+     followed, and why, is listed under Settings → *Topics*.
+7. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
    top line and leaves text size, appearance and your name in the settings; the rest is
    behind *For the helper* ("Für Helfer"). It is a tidier page, not a lock.
 8. Open a new tab and check: the page and the weather are there straight away. Show the

@@ -233,8 +233,24 @@ _Storage seam_
       first sign-in, and again from the settings
 - [x] Settings in short pages; sign-in, Discover, Interests and the confirmations in the same
       design (`ui/dialog.ts`, `ui/formParts.ts`)
-- [ ] Following hashtags on Mastodon by what is read often — marked places in `ui/SettingsDialog.ts`
-      (Topics) and `ui/SetupView.ts` (Extras)
+- [x] Following hashtags on Mastodon by what is read a lot (`src/hashtags/`), off by default, with
+      the notice, *On your topics*, the page in the settings and the switch in the setup
+      ([docs/HASHTAG-FOLLOW.md](docs/HASHTAG-FOLLOW.md)); tested against a fake server and simulated
+      users only
+
+## Not done
+
+What a release would still want, in rough order; how to check the first is in
+[docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
+
+- [ ] **Tried by hand on a real account**: sign-in, following in Discover, followed hashtags. Every
+      write so far went to a fake server
+- [ ] **Tried on a real Windows computer**, signed and installed: a tab left open overnight, a start
+      without a connection, two tabs, 125 % and 150 % scaling with large text, signing out
+- [ ] Background refresh in Chrome and Edge (why not: above); public store listings
+- [ ] Android: saving and loading the settings file, provider video players, a release build
+- [ ] In-app reader; syncing settings between devices by itself
+- [ ] The interface in more languages than German and English; topics are known in those two
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
 

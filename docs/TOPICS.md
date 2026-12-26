@@ -10,8 +10,8 @@ below was measured in December 2026 on the corpus described in §2.
 
 Publishers tag their stories; the app turns those tags into **topics**. They have
 four jobs: learn what the user is interested in, let the user see and steer it,
-hide or boost stories in the score ([SCORING.md](SCORING.md)), and suggest
-hashtags worth following. They no longer provide the front page's sections — those
+hide or boost stories in the score ([SCORING.md](SCORING.md)), and say which
+hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9). They no longer provide the front page's sections — those
 come from the pages themselves (`pipeline/stages/SectionClassifier`).
 
 The first version folded tags algorithmically and derived a tree from which tags
@@ -90,7 +90,7 @@ answers without a request. `scripts/dev/topics/` builds it:
 
 ### 3.3 Counts (`tagStatistics.ts`, `CooccurrenceStore.ts`)
 
-How often each topic is used, by which outlets, and with which others. The counts
+How often each topic is used, by which outlets, with which others, and by which hashtags. The counts
 decide *whether* something is a topic — never what it belongs to:
 
 - **Fading.** Counts halve every 21 days, so the list is bounded by what is in the
@@ -228,7 +228,7 @@ is what one event looks like. They are good at *related*, and that is their job 
 
 ### A model as last resort?
 
-*Decision models* (TypeSafe's Jev and its relatives) answer typed questions with
+*Decision models* (TypeSafe's Jev and others like it) answer typed questions with
 calibrated probabilities. They are not chat models and not OpenAI-compatible:
 `POST https://api.typesafe.ai/v1/systemone` (or OpenRouter's `/api/v1/decisions`)
 takes `{model, state, questions: {id: {type: "noul" | "choice" | "score",

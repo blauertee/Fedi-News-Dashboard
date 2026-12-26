@@ -19,6 +19,9 @@ storage on Android), never sent anywhere:
 - the app registration your server issued to this device;
 - your learned interests (the topic tree), hidden websites, language and
   settings;
+- if "Follow topics automatically" is switched on: which hashtags were followed for you,
+  and which stories were on your screen and which of them you opened (without their
+  addresses, for at most 180 days; deleted when it is switched off or you sign out);
 - the stories you saved, your main and regional sources, text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
   the name of the person who helps with the page, and which setup steps are done;
@@ -46,9 +49,9 @@ shows what you like to read about.
   (name "Fedi News Dashboard", its website, and a redirect address that belongs
   to the extension), then opens **your server's own sign-in page**. You type
   your password there, never into the extension. The access it asks for is
-  **reading** (`read`) plus **following accounts and managing lists**
+  **reading** (`read`) plus **following accounts and hashtags and managing lists**
   (`write:follows`, `write:lists`) — the latter only so that Discover (below)
-  can follow the news sources you pick. It can't post, delete, send messages
+  can follow the news sources you pick, and hashtags if you switch that on. It can't post, delete, send messages
   or change your profile. (Sign-ins from before Discover were read-only; the
   extension asks again only when you want to follow from Discover. A server that
   doesn't offer the second part is asked for reading only.)
@@ -60,6 +63,19 @@ shows what you like to read about.
   **only when you click**, adds them to a list if you asked for that, and reads
   their latest posts to fill your page. On sign-out it asks the server to
   revoke the token.
+- **Following hashtags — only if you switch it on** ("Follow topics automatically", off by
+  default). Then, at most once a day and as part of a refresh, the extension may ask your
+  server which account is signed in, which hashtags it follows, and how much is posted
+  under a hashtag you seem to care about; and it **follows a hashtag without asking you
+  each time**, at most one every three days and six in all. It tells you on the page,
+  once, with a button that takes it back. It unfollows only what it followed itself.
+  Your server thereby learns that this account follows that hashtag — in effect, that
+  the topic interests you — and nothing about what you read or how it was worked out.
+  Followed hashtags are visible to you and the people who run your server; they are
+  not on your public profile and aren't passed on to other servers. When posts come in
+  through such a hashtag, your server is also asked whether you follow their authors.
+  Switching it off unfollows them all. Signing out leaves them followed if you keep your
+  settings on the device, and unfollows them if you have the settings deleted.
 - **When.** Only when a refresh is due — by default every 10 minutes at most
   while a news tab is open, and in **Firefox** also in the background while
   the browser is open, every 30 minutes at most, so a new tab shows recent news
@@ -73,8 +89,8 @@ shows what you like to read about.
 - Your server sees what it sees for any Mastodon app: your account, your IP
   address, when you refresh, and that you use this app (its registered name,
   and the `User-Agent` "FediNewsDashboard/…" where the browser allows it). Apart
-  from the accounts you follow in Discover, nothing the extension sends adds to
-  what your server already holds about you.
+  from the accounts you follow in Discover, and the hashtags if you switched that on,
+  nothing the extension sends adds to what your server already holds about you.
 
 ### 2. The websites your timeline links to
 
@@ -272,7 +288,8 @@ passes on. The extension sends the host nothing about you: the only thing it
 adds is the fixed app address as YouTube's `Referer`, which is the same for
 everyone. Discover adds no category either: its queries name an outlet
 language, never you, and the follows it sends go to your own server with the
-token already declared. So the declaration stays at authentication information
+token already declared. The same is true of hashtags followed automatically: what is read
+stays on the device, the follow goes to the user's own server. So the declaration stays at authentication information
 (required) and location (optional). If a later version adds something that falls under another category, the
 declaration — and Firefox's prompt on update — will say so.
 

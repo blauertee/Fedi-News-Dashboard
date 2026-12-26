@@ -54,6 +54,7 @@ src/                        TypeScript only — compiled to native ES modules
                             and fillPool: completing the pool's time span in steps
     BackgroundPolicy.ts     Pure background scheduling rules: due, skips, back-off, next alarm
     BackgroundRefresher.ts  Background wake-up: decide, then run the cycle under lock + deadline
+    HashtagFeature.ts       Followed hashtags, the page's side: what is read, the announcement, the settings' actions
     RequestBudget.ts        Per-tick API request allowance shared by the refresh steps
     PendingCardStore.ts     Link posts awaiting their preview card (bounded re-checks, then taken by their link)
     DiscoverController.ts   Discover glue: panel <-> discovery + following; built on first open
@@ -154,6 +155,17 @@ src/                        TypeScript only — compiled to native ES modules
     SourceDiscovery.ts      Providers -> merge by address -> profiles; streams outlets (async generator)
     FollowService.ts        Resolve on the user's server, follow/unfollow, then add to list; who's followed
     TtlCache.ts             CACHE-tier values / maps with TTL and negative TTL
+  hashtags/                 Following hashtags by what is read a lot — off until switched on; see HASHTAG-FOLLOW.md
+    HashtagController.ts    Carries it out: the daily evaluation inside a refresh, follow / unfollow, whose account
+    decide.ts               What to follow, what to give up (pure)
+    evidence.ts             How sure is it that a topic interests the user? (pure)
+    EvidenceLog.ts          Which stories were shown and opened, by zone of the page (CACHE; only while on)
+    topicSource.ts          Topics ↔ hashtags: the only contact with topics/
+    specificity.ts          Narrow enough? By the user's own pool and the dictionary (pure)
+    supply.ts               Does the hashtag bring anything? Which stranger's post may pass (pure)
+    PoolMemory.ts           Rubrics, familiar outlets, stories a day (CACHE); whose stories may come in
+    TagGate.ts              Marks and checks what only a hashtag brought into the timeline
+    HashtagStore.ts         What is followed, refused, to be announced (PROFILE, account-bound); state.ts: its shape
   startpage/                The jobs of a browser start page — see "Start page services" below
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
     text.ts                 Tidying typed / remote short texts
@@ -179,6 +191,8 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
     weatherPicker.ts        The town for the weather: search, matches, off
+    HashtagSettings.ts      "Follow topics automatically": the switch, what is followed and why; hashtagText.ts: its words
+    ExposureWatcher.ts      Which stories were really looked at (half of it, a second, in a tab on show)
     InterestsDialog.ts      Topics as a list, a step less or more
     icons.ts                The few line icons
     ProfileTransferSection.ts  Settings block: save / load the profile file, confirmation dialog
@@ -195,6 +209,7 @@ src/                        TypeScript only — compiled to native ES modules
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
+    topicsConfig.ts, hashtagConfig.ts  The two large slices, with their defaults
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
                             format / plural / Intl number, clock, day, list
@@ -218,6 +233,9 @@ scripts/
   refresh.test.mjs          Refresh safety tests over a fake NetBackend (npm test)
   background.test.mjs       Background scheduling rules + BackgroundRefresher over a fake instance (npm test)
   wall.test.mjs             The news pool, load-older paging, error kinds, messages (npm test)
+  hashtags.test.mjs         Followed hashtags: evidence, names, breadth and supply on real tags, the gate through the
+                            pipeline, the controller's whole life, simulated users (npm test; takes a minute)
+  hashtags.sim.mjs          Those users; dev/hashtag-sim.mjs prints them at length, hashtags.table.mjs the real tags
   front-page.test.mjs       Views, names and times, stores, exact undo, the desk, follow-ups (npm test)
   edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
   cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
@@ -239,6 +257,7 @@ scripts/
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
                             made-up look-alikes: two events in the same words
   fixtures/topics/          Tags of real stories, hand labels, one real Wikipedia answer
+  fixtures/hashtags/        40 real hashtags as mastodon.social answered; hashtags and tags of 2024 real stories
   dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
                             verify-profile browser checks (all through cdp.mjs's muted launcher);
@@ -282,7 +301,9 @@ public/vendor/              Checked-in browser ESM for the no-bundler dev page
    selected in `app/Bootstrap.ts` — never a rewrite.
 2. **Keep the layers one-directional.** `ui` depends on `pipeline`/`domain`;
    `pipeline` depends on `topics`/`platform`/`domain`;
-   `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`;
+   `topics`/`discovery`/`auth`/`mastodon` depend on `platform` + `domain`; `hashtags` uses
+   all of these (and the stores in `app` it reads) and is used only by `app` and, for its
+   types and words, `ui`;
    `platform` and `domain` depend on nothing else. Nothing depends on `ui`.
 
 ## Configuration & strings
@@ -572,6 +593,11 @@ enter. Each story is claimed once, in this order:
    the user has read (`Story.follows`), if they aren't in the top block anyway.
 5. `more`: stories without a section, then what is left.
 
+Apart from all that, `topics`, "On your topics": what a followed hashtag brought
+(`NewsItem.viaTag`), at most `topics.max`, `perTagMax` of one hashtag. Such a story never
+competes with the others, adds no weight to a story of the user's own sources, never
+counts as news, and goes when its hashtag does ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §3).
+
 The views show a block's `overflow` too; it is only counted apart, because just the
 visible part makes a story "new". `Story` can hold a cluster (`memberUrls`), as
 `pipeline/StoryClusterer` finds them (below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
@@ -645,6 +671,28 @@ angle, or under a synonym ("cyber attack" / "hacker attack"). Known limits: an e
 and a late article on a running story can end up together ("before the vote" /
 "after the vote"), and words are all it knows — it tells two events apart by what
 their headlines name, not by what happened.
+
+## Followed hashtags
+
+Off until switched on (Settings → Topics, or the setup). The design, the statistics and
+their limits are in [HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md); where it touches the rest:
+
+- **Refresh.** `runRefreshCycle({ hashtags })` calls `HashtagController.evaluate` last, when
+  everything else is stored and posted, in a tab and in the Firefox background alike. At
+  most once a day, ten requests, never throws. Opening a page asks nobody anything.
+- **Timeline.** `TimelineSource` hands each raw page to `TagGate`, which marks or drops what
+  only a hashtag brought. Without a followed hashtag that is one storage read a refresh.
+- **Pipeline.** A marked story needs its page (a failed fetch drops it), shows nothing of the
+  post, and stays out of outlet baselines and topic counts. A followed account sharing it
+  takes the mark off (`Pipeline`, `StatsUpdater`).
+- **Page.** `FrontPageController` tells `HashtagFeature` what is opened or sent away;
+  `ExposureWatcher` tells it what was looked at. The announcement is a notice like the others
+  (`tag`), so it waits for a moment when nothing moves.
+- **Storage.** `hashtagFollow` in PROFILE is account-bound; the reading diary, familiar
+  outlets, answers and counts are CACHE. A PROFILE write can be refused (profile epochs): the
+  tag is written down *before* the server is asked, so then nothing is followed.
+- **Signing out** keeps the tags when the settings are kept, and unfollows them first when
+  they are deleted. Another account on the same record switches it off.
 
 ## Start page services
 

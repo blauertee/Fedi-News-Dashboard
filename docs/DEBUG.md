@@ -51,7 +51,7 @@ npm run debug -- <command> [options]
 | `open` | Launch a headed browser and stream logs live until Ctrl-C |
 | `logs [--follow]` | Print (or follow) the log buffer |
 | `items [n]` | Print the current ranked `NewsItem`s (default 10) |
-| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters`, `topicLookup` |
+| `samples <channel> [n]` | Real samples per stage: `status`, `card`, `meta`, `pruned`, `item`, `section`, `engagement`, `video`, `refresh`, `discover`, `edition`, `clusters`, `topicLookup`, `hashtags` |
 | `tree` | Print the learned topic tree |
 | `storage [tier] [--secrets]` | Dump `SECRET` / `PROFILE` / `CACHE` (secrets redacted unless `--secrets`) |
 | `eval "<expr>"` | Evaluate JS against the page (e.g. `eval "window.__fedi.items().length"`) |
@@ -95,6 +95,19 @@ found}`, `found` mapping a tag to its topic or null. Empty unless
 `topics.lookup.enabled` ([TOPICS.md](TOPICS.md) §3.5). What became of the tags:
 `npm run debug -- tree`. Why the dictionary takes a word for what it does:
 `node scripts/dev/topics/build.mjs --cache=… --why=<key>`.
+
+The `hashtags` channel (only while following hashtags is switched on) carries the daily
+evaluation, `{stage, value}`: `screen` — every topic with a few opens, its verdict
+(`probe`, `hold`, `reject`) and all reasons; `review` — the followed ones; `admit` — what the
+server said about a candidate; `done` — requests spent and the change made. And one record
+per post that came through a hashtag: `{stage:"gate", tag, acct, url, problem}`, `problem`
+null when it passed. The evaluation runs once a day; to have one with the next refresh, set
+`nextEvalAt` to 0 in the stored state:
+
+```js
+const s = await __fedi.storage.get("PROFILE", "hashtagFollow", 1);
+await __fedi.storage.set("PROFILE", "hashtagFollow", { ...s, nextEvalAt: 0 }, 1);
+```
 
 The `engagement` channel carries one record per pipeline run: `{items,
 zeroPercent, atMostOnePercent, median, max, distinctPopularity}` over favourites +
@@ -206,7 +219,9 @@ sizes, German and English: no sideways scrolling, every control at least 44 px),
 at once, offline and online again, a provisional edition), `arrivals` (news arrive at four
 widths, at the top and further down: no story moves on the screen), `trouble` (a first
 start offline, a server out of reach without a saved pool, a full disk, a damaged edition),
-`hands` (arrow keys, middle button, focus after Back, two tabs, the setup again). Each
+`hands` (arrow keys, middle button, focus after Back, two tabs, the setup again),
+`hashtags` (switched on in the settings, weeks of reading, a follow with its announcement
+and no story moving, Undo, "On your topics", never, switched off, signed out). Each
 prints one line per check, saves screenshots and exits non-zero on a failure. It runs
 in German unless a scenario says otherwise: the longest labels.
 
@@ -215,7 +230,8 @@ in German unless a scenario says otherwise: the longest labels.
   composing a new edition, and a refresh that brings 40 stories while the page is looked
   at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
   more than 200 ms at a time. `--only refresh` measures just that, `--profile
-  out.cpuprofile` records it for the DevTools.
+  out.cpuprofile` records it for the DevTools, `--hashtags` measures with following hashtags
+  switched on.
 
 ```bash
 make extension

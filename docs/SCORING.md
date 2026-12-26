@@ -117,6 +117,13 @@ Popularity stays defined there, but it says less:
 `supply.test.mjs` pins these cases down; the dev-only `engagement` debug channel
 shows how flat a real feed's counts are (see [DEBUG.md](DEBUG.md)).
 
+### Stories a hashtag brought
+
+A story that only a followed hashtag brought (`NewsItem.viaTag`,
+[HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md)) was shared by a stranger, whose few favourites
+measure nothing: its `p` is fixed at 0.5, its score capped at 0.85, and it is kept out of the
+outlets' baselines. It competes only with its like, in a block of its own.
+
 ### Blending, not switching: the shrinkage baseline
 
 A brand-new outlet has no baseline yet. Rather than hard-switching between "outlet" and

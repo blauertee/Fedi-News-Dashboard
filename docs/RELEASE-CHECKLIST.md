@@ -1,0 +1,88 @@
+# Before publishing — a checklist
+
+What nobody but the owner can do or see: signing, a real account, a real Windows
+computer. Everything that a fake server and a headless browser can show is covered by
+`npm test` and `scripts/dev/` ([DEBUG.md](DEBUG.md#browser-checks-without-an-instance)).
+
+Tick each line only when what stands behind the arrow was seen. If something else
+happens, note the time, what was on the screen, and the version (the add-ons page shows
+it).
+
+## 1. Sign and install
+
+- [ ] Create a Mozilla account with two-step sign-in, accept the distribution agreement,
+      and make an **API key** ([INSTALL-FIREFOX.md, part A](INSTALL-FIREFOX.md#part-a--one-time-setup))
+      → two values in `.env.amo`, which `git status` doesn't list.
+- [ ] `node scripts/sign-firefox.mjs --dry-run` on a clean checkout → "0 errors", and the
+      rebuild is byte-identical.
+- [ ] `make ext-sign` → a signed file in `dist-ext/signed/`, the version in
+      `release/firefox-versions.json`; commit that record, and keep a copy of the file.
+- [ ] Install the signed file in ordinary Firefox on the Windows computer
+      ([part C](INSTALL-FIREFOX.md#part-c--on-the-pc-of-the-person-you-set-it-up-for)) → the
+      page opens by itself once; a new tab and the home button show it; after a restart of
+      Firefox it is still there.
+
+## 2. With a real account
+
+Use an account of your own first. Its server sees every one of these steps.
+
+- [ ] **Sign in** → the server's own page asks for reading, following and managing lists;
+      afterwards the setup comes up, and the first edition appears within about a minute.
+- [ ] Refuse the permission once → a sentence that says so; the sign-in can be tried again.
+- [ ] **Find news sources**, German → a list with names, addresses and pictures; *Follow* on
+      one outlet → "Following" there, and the account is followed on the server's own page.
+- [ ] *Follow several at once* with three to five outlets → each is followed, and their latest
+      stories reach the page with *Show n new stories* or the next edition.
+- [ ] *Unfollow* one of them → gone on the server's page too.
+- [ ] Open a dozen stories, main and regional sources chosen → the overview and the sections
+      look sensible; no story twice; no satire or comment at the top.
+- [ ] Leave it for a day with normal use → no "signed out", no error; new editions in the
+      morning and the evening.
+
+### Following topics automatically
+
+- [ ] Settings → *Topics* → switch it on → "None so far"; nothing changes on the account.
+- [ ] In *Interests*, set a narrow topic that is in the news and that your sources write as a
+      hashtag to *Much more* (for example Raumfahrt or Klimawandel) → after two or three days
+      of use (the page has to have seen some 300 stories first), "Newly followed: #…" on the
+      page, once, and the hashtag is on the server's list of followed hashtags. If nothing comes: the topic may bring too little on that
+      server; `npm run debug -- samples hashtags` on the dev page says why.
+- [ ] After some days → *On your topics* on the overview, each story marked "via #…", from
+      outlets you recognise.
+- [ ] *Undo* or *Unfollow* → gone from the server's list as well. A hashtag you follow
+      yourself is never touched.
+- [ ] Switch it off → everything the page followed is gone from the server's list.
+
+## 3. On the real Windows computer
+
+- [ ] **Left open overnight** with the page in a tab, the computer asleep → in the morning,
+      on coming back to the tab: today's date and a new edition within a few seconds, or
+      yesterday's with a line that says so; never an empty page.
+- [ ] **Started without a connection** (Wi-Fi off, then start Firefox) → the last edition at
+      once, with "No internet connection"; Wi-Fi on → the line goes and news can be asked for,
+      without a click.
+- [ ] **Two tabs** → a story read in one is grey in the other once that was in the background; a
+      new edition made in one is in the other when it is shown again; hiding a website in one
+      holds for the next edition in both.
+- [ ] **Scaling 125 % and 150 %** (Windows Settings → Display) with the text size *Large* and *Very
+      large* → nothing cut off, no sideways scrolling, the tabs can all be reached; the settings
+      and the player fit on the screen.
+- [ ] **A video** of each kind there is (a broadcaster's file, YouTube, ARD Mediathek) → plays
+      with sound in the page; *Close*, Esc and Back end it.
+- [ ] **Reader view** → an article opens as plain text; closing the tab leads back.
+- [ ] **Weather** → Firefox asks for the location once; the town's temperature at the top.
+- [ ] **Simple mode** → only *Saved* and *Settings* at the top; *For the helper* leads to
+      everything else.
+- [ ] **A backup** (Settings → *Back up and sign out*) → a file in the downloads; loaded on
+      another computer it brings interests, sources, text size and saved stories.
+- [ ] **Sign out**, keeping the settings → the sign-in page in every open tab; hashtags stay
+      followed; signed in again, everything is as before.
+- [ ] **Sign out**, deleting the settings → the sign-in page; hashtags the page followed are gone
+      from the server's list; the next sign-in starts with the setup.
+
+## 4. Then
+
+- [ ] Remove the test account's traces (hashtags, followed outlets) if they aren't wanted.
+- [ ] Write down what was found, with the version. A fix needs a **new, higher version**: Mozilla
+      accepts each number once.
+- [ ] If all of it holds: version 1.0.0.
