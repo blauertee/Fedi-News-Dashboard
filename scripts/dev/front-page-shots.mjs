@@ -10,7 +10,7 @@
  *   node --experimental-websocket scripts/dev/front-page-shots.mjs <pool.json> <now> <outDir> [options]
  *
  *   --pictures <dir>    local pictures to show, dealt out blindly (default: each picture's address)
- *   --views a,b         views to open (default overview,germany,videos), and what lies over them:
+ *   --views a,b         views to open (default overview,national,videos), and what lies over them:
  *                       menu, why, editions, saved, read, interests, settings, settings-<page>, pick, logout, player
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
@@ -33,7 +33,7 @@ const has = (name) => rest.includes(`--${name}`);
 const NOW = Date.parse(at);
 const [width, height] = opt("size", "1366x650").split("x").map(Number);
 const lang = opt("lang", "de-DE");
-const views = opt("views", "overview,germany,videos").split(",");
+const views = opt("views", "overview,national,videos").split(",");
 const prefix = opt("prefix", "front-page");
 const pictures = opt("pictures", null);
 const files = pictures ? readdirSync(pictures).filter((f) => /\.(webp|jpe?g|png)$/.test(f)).sort() : [];

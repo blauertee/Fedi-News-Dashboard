@@ -16,9 +16,15 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 12, weather: 3, lastFetchAt: 1, edition: 6, pastEditions: 5, editionExplanations: 3, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 2, cooccurrence: 4 };
+export const REV = { wallItems: 13, weather: 3, lastFetchAt: 1, edition: 7, pastEditions: 6, editionExplanations: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 3, cooccurrence: 4 };
 
-const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
+const SECTIONS = ["national", "world", "region", "economy", "science", "culture", "sport"];
+/** The region the made-up user lives in, and what is known of its places. */
+export const REGION = { place: "Alpbach", name: "Tirol", country: "DE", id: 2763586 };
+const REGION_AT = 1_000_000;
+const regionPlaces = (now) => ({ subject: String(REGION.id), value: { region: 42880, names: [["Tirol", 42880, 0], ["Alpbach", 660585, 0]] }, fetchedAt: REGION_AT, triedAt: now, failed: false });
+/** What a story says of its section (`NewsItem.filed`, `near`), so that it ends up under `section`. */
+export const filedUnder = (section) => (section === "region" ? { near: { stamp: `${REGION.id}@${REGION_AT}`, by: "title", place: "Alpbach", sure: true } } : { near: { stamp: `${REGION.id}@${REGION_AT}` }, ...(section ? { filed: { section } } : {}) });
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
 const SYLLABLES = ["bra", "kel", "mo", "tis", "lun", "ger", "fa", "rod", "wen", "ski", "pal", "dor", "him", "zec", "vul"];
 /** The `k`-th made-up name belonging to story `i`: every story has its own, so none are taken for the same event. */
@@ -35,6 +41,7 @@ export function item(i, over = {}, now = Date.now()) {
   const { ageMin = 5 + i * 7, ...rest } = over;
   const o = i % OUTLETS.length;
   const outletDomain = `outlet${o}.example`;
+  const section = "section" in rest ? rest.section : SECTIONS[i % SECTIONS.length];
   return {
     canonicalUrl: `https://${outletDomain}/story-${i}`,
     postUrl: `https://${INSTANCE}/@o${o}/${5000 + i}`,
@@ -50,9 +57,10 @@ export function item(i, over = {}, now = Date.now()) {
     engagement: { favourites: i % 7, reblogs: 1 },
     popularity: 0.9 - (i % 40) / 60, score: 0.9 - (i % 40) / 60,
     interestSignal: 0, gatingTopic: null, read: false,
-    section: SECTIONS[i % SECTIONS.length],
     claim: "news",
     ...rest,
+    section,
+    ...filedUnder(section),
   };
 }
 
@@ -66,7 +74,7 @@ export function pool(count = 60, now = Date.now()) {
   const event = ["Schwerer Sturm reißt Leuchtturm auf Helgoland um", "Sturm auf Helgoland: Leuchtturm umgerissen", "Leuchtturm von Helgoland im Sturm umgerissen"];
   const teaser = "Ein schwerer Sturm hat in der Nacht den alten Leuchtturm auf Helgoland umgerissen. Verletzt wurde niemand.";
   event.forEach((title, k) => {
-    if (items[k + 1]) Object.assign(items[k + 1], { title, description: teaser, section: "germany", popularity: 0.95, score: 0.95 });
+    if (items[k + 1]) Object.assign(items[k + 1], { title, description: teaser, section: "national", ...filedUnder("national"), popularity: 0.95, score: 0.95 });
   });
   return items;
 }
@@ -199,16 +207,18 @@ export function weeksOfReading({ topic, tag, now, days = 60 }) {
  * for `news*.example` and `*.press.example` (`pressStatus`), a picture for every `pictures.example` address (404 for those
  * in `broken`). Hashtags: `followed` (names) is what the account follows, `tagPosts` what
  * a tag's timeline has; everybody but account 1 is a stranger. `forecast`: what Open-Meteo
- * answers. `unreachable`: so many more timeline requests get no answer at all, as from a
+ * answers. `regionNames`: places of the region at Wikidata, beside its own village. `unreachable`: so many more timeline requests get no answer at all, as from a
  * computer without a network. `settings` changes the page's config.json. `set()` changes
  * all this while a check runs; `delayMs` makes it slow.
  */
 export function server(opts = {}) {
-  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], forecast: null, unreachable: 0, settings: null, ...opts };
+  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], forecast: null, unreachable: 0, settings: null, wikidataStatus: 200, regionNames: [], ...opts };
   const requests = [];
   const posts = [];
   /** Article pages opened on `*.press.example`. */
   const articles = [];
+  /** Asked about the user's region: "search", "places". */
+  const regionAsked = [];
   const route = async (req) => {
     const u = new URL(req.url);
     if (u.host === "pictures.example") {
@@ -223,6 +233,19 @@ export function server(opts = {}) {
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
     if (u.host === "api.open-meteo.com" && state.forecast) return { status: 200, body: state.forecast };
+    // The region: a village by its name, and what Wikidata has on the region's places.
+    if (u.host === "geocoding-api.open-meteo.com") {
+      regionAsked.push("search");
+      return { status: 200, body: { results: [{ name: REGION.place, feature_code: "PPLA3", country_code: REGION.country, admin1: REGION.name, admin1_id: REGION.id, admin3: "Bezirk Kufstein", country: "Österreich", latitude: 47.4, longitude: 11.9 }] } };
+    }
+    if (u.host === "query.wikidata.org") {
+      regionAsked.push("places");
+      if (state.wikidataStatus !== 200) return { status: state.wikidataStatus, body: "" };
+      const row = (q, name) => `<http://www.wikidata.org/entity/Q${q}>\t"${name}"@de`;
+      const asked = new URLSearchParams(req.postData ?? "").get("query") ?? "";
+      const text = /VALUES/.test(asked) ? "?name\t?d\n" : /P1566/.test(asked) ? `?r\t?name\n${row(42880, REGION.name)}\n` : `?p\t?name\n${row(660585, REGION.place)}\n${state.regionNames.map((n, i) => row(900000 + i, n)).join("\n")}\n`;
+      return { status: 200, headers: { "Content-Type": "text/tab-separated-values" }, body: text };
+    }
     if (state.settings && u.pathname.endsWith("/config.json")) {
       const config = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
       state.settings(config);
@@ -270,7 +293,7 @@ export function server(opts = {}) {
     }
     return { status: 404, body: { error: "not stubbed" } };
   };
-  return { route, requests, posts, articles, state, set: (next) => Object.assign(state, next) };
+  return { route, requests, posts, articles, regionAsked, state, set: (next) => Object.assign(state, next) };
 }
 
 /**
@@ -297,8 +320,9 @@ export function clockScript(now) {
 }
 
 /** Page script: sign in, and store `cache` / `profile` entries ({ key: [value, revision] }). */
-export function seedScript({ items = null, lastFetchAt = null, cache = {}, profile = {} } = {}) {
-  const entries = { ...cache };
+export function seedScript({ items = null, lastFetchAt = null, cache = {}, profile = {}, region = true } = {}) {
+  const entries = { ...(region ? { regionPlaces: [regionPlaces(lastFetchAt ?? Date.now()), 1] } : {}), ...cache };
+  const settings = { ...(region ? { homeRegion: [REGION, 1] } : {}), ...profile };
   if (items) entries.wallItems = [items, REV.wallItems];
   if (lastFetchAt !== null) entries.lastFetchAt = [lastFetchAt, REV.lastFetchAt];
   return `(async () => {
@@ -307,7 +331,7 @@ export function seedScript({ items = null, lastFetchAt = null, cache = {}, profi
     await s.set("SECRET", "accessToken", "x", 1);
     await s.set("SECRET", "tokenScopes", ["read", "write:follows", "write:lists"], 1);
     for (const [k, [v, rev]] of Object.entries(${JSON.stringify(entries)})) await s.set("CACHE", k, v, rev);
-    for (const [k, [v, rev]] of Object.entries(${JSON.stringify(profile)})) await s.set("PROFILE", k, v, rev);
+    for (const [k, [v, rev]] of Object.entries(${JSON.stringify(settings)})) await s.set("PROFILE", k, v, rev);
     return "seeded";
   })()`;
 }

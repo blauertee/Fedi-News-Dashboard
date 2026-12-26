@@ -31,7 +31,9 @@ const { log } = await import(`${D_}/util/log.js`);
 log.settings.minLevel = 6;
 const { loadConfig, getConfig } = await import(`${D_}/config/Config.js`);
 await loadConfig();
-const { classifySection } = await import(`${D_}/pipeline/stages/SectionClassifier.js`);
+const { classifySection, placedSection } = await import(`${D_}/pipeline/stages/SectionClassifier.js`);
+const { EntityIndex } = await import(`${D_}/topics/EntityIndex.js`);
+const PLACES = EntityIndex.parse(readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8"));
 const { Ranker } = await import(`${D_}/pipeline/stages/Ranker.js`);
 const { BaselineSnapshot } = await import(`${D_}/pipeline/OutletBaselineStore.js`);
 
@@ -56,13 +58,14 @@ function news(from, to) {
     const favourites = i % 3 === 0 ? 0 : (i * 7) % 23;
     const reblogs = i % 3 === 0 ? 0 : (i * 5) % 11;
     const domain = h.outlet;
-    const section = classifySection({ url: h.url, tags: h.tags ?? [], title: h.title })?.section;
+    const said = classifySection({ url: h.url, tags: h.tags ?? [], title: h.title, language: "de" }, PLACES);
+    const section = said ? placedSection({ ...(said.section ? { section: said.section } : {}), ...(said.country ? { country: said.country } : {}) }, "DE") : undefined;
     return {
       canonicalUrl: h.url, postUrl: `https://social.invalid/@${domain.split(".")[0]}/${7000 + i}`,
       sharers: { [String(7000 + i)]: { favourites, reblogs, at: to - 12 * MINUTE, acct: `${domain.split(".")[0]}@social.invalid`, followed: true } }, claim: "news",
       sourcePostCreatedAt: h.at, kind: "article", title: h.title, description: h.teaser ?? "", imageUrl: `https://pictures.example/${i}.png`,
       outletDomain: domain, tags: h.tags ?? [], topics: (h.tags ?? []).slice(0, 6).map((t) => t.toLowerCase()), engagement: { favourites, reblogs },
-      popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, lang: "de", ...(section ? { section } : {}),
+      popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, lang: "de", ...(section ? { section, filed: { section } } : {}),
     };
   });
 }
@@ -92,7 +95,7 @@ const seed = (profile = {}, cache = {}, items = pool) => seedScript({
   profile: { "topics:tree": [Object.fromEntries([node(topicOf(0), 0.7), node(topicOf(3), -0.4), node(topicOf(8), 0.45)]), 3], primarySources: [["tagesschau.de"], 1], ...profile },
 });
 /** Stories that arrive while the page is open: the next of the real ones. */
-const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["germany", "world", "economy"][n % 3], engagement: { favourites: 30, reblogs: 5 }, sharers: { [`n${n}`]: { favourites: 30, reblogs: 5, at: NOW, acct: `neu${n}@social.invalid`, followed: true } }, popularity: 0.95, score: 0.95 }));
+const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["national", "world", "economy"][n % 3], engagement: { favourites: 30, reblogs: 5 }, sharers: { [`n${n}`]: { favourites: 30, reblogs: 5, at: NOW, acct: `neu${n}@social.invalid`, followed: true } }, popularity: 0.95, score: 0.95 }));
 
 // Only German stories wanted and the weather on: every sixth story is said to be French, and one has no tag at all.
 const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid", followed: true } } };
@@ -237,7 +240,7 @@ const scenarios = {
       const s = await session({ url, ...how });
       try {
         const views = [];
-        for (const tab of ["overview", "germany", "videos"]) {
+        for (const tab of ["overview", "national", "videos"]) {
           await s.click(`#tab-${tab}`);
           await sleep(150);
           views.push(await s.ev("document.querySelector('.view:not([hidden])').outerHTML"), await s.ev(Q.boxes));
@@ -347,7 +350,7 @@ const scenarios = {
           await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}`);
           await sleep(200);
           const views = {};
-          for (const tab of ["overview", "germany", "videos"]) {
+          for (const tab of ["overview", "national", "videos"]) {
             await s.click(`#tab-${tab}`);
             await sleep(200);
             views[tab] = await s.ev(Q.layout);
@@ -443,7 +446,7 @@ const scenarios = {
       text = await s.panel(".lead .readout");
       check("the big picture: says so, first among those that could", (await s.ev(Q.value("place", "Platz"))) === "Überblick: großes Bild" && !text.includes(DE.ranking.notRecorded) && text.includes("durften groß stehen"), text.slice(0, 300));
       const answers = await s.ev("[...document.querySelectorAll('#why-dialog .checklist li')].map((l) => [l.dataset.rule, l.querySelector('b').textContent])");
-      check("…it meets all nine conditions, each in words", answers.length === 9 && answers.every(([, a]) => a === "Ja"), answers);
+      check("…it meets all thirteen conditions, those of its section among them, each in words", answers.length === 13 && answers.every(([, a]) => a === "Ja"), answers);
       const record = await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then(([e]) => { const a = e.articles.find((x) => x.url === ${JSON.stringify(lead)}); return { i: a.story.by.importance, older: a.story.whatIf[0].value, p: a.popularity, fav: a.favourites, boosts: a.reblogs, rank: a.story.rank, ranked: e.ranked }; })`);
       const de = (n) => n.toFixed(2).replace(".", ",");
       check("…its importance, popularity, reactions and rank are the recorded ones", (await s.ev(Q.value("importance", "Wichtigkeit"))) === de(record.i.value) && (await s.ev(Q.value("popularity", "Beliebtheit"))) === de(record.p) && text.includes(`Favoriten ${record.fav}, geteilt ${record.boosts}`) && (await s.ev(Q.value("place", "Rang nach Wichtigkeit"))) === `${record.rank.importance} von ${record.ranked}`, [record, await s.ev(Q.value("importance", "Wichtigkeit"))]);
@@ -552,7 +555,7 @@ const scenarios = {
           for (const text of ["normal", "large", "xlarge"]) {
             await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}; window.scrollTo(0, 0)`);
             await sleep(200);
-            for (const view of ["germany", "videos", "overview"]) {
+            for (const view of ["national", "videos", "overview"]) {
               await s.click(`#tab-${view}`);
               await sleep(150);
               const bad = { light: await s.ev(Q.misfits) };
