@@ -25,6 +25,8 @@ export interface TopicsConfig {
     notTopics: string[];
     /** An outlet's name counts inside a longer tag ("Heise Serien") from this many letters on. */
     minOutletName: number;
+    /** What stands before a country's ending without being the outlet's name (`bbc.co.uk`). */
+    secondLevelDomains: string[];
     /** Endings a plural or case adds, per language; tried only against words that are known or seen. */
     endings: Record<string, string[]>;
     /** What must be left of a word after cutting an ending. */
@@ -129,6 +131,7 @@ export const DEFAULT_TOPICS: TopicsConfig = {
       "zusammenfassung",
     ],
     minOutletName: 4,
+    secondLevelDomains: ["ac", "co", "com", "gov", "net", "or", "org"],
     endings: { de: ["innen", "en", "er", "es", "e", "n", "s"], en: ["es", "s"], fr: ["s", "x"], es: ["es", "s"] },
     minStem: 5,
   },

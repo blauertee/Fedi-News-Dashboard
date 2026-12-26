@@ -94,10 +94,11 @@ export function isJunk(text: string): boolean {
  * word is a perfectly good topic on another outlet's story.
  */
 export function namesOutlet(key: string, outletDomain: string): boolean {
+  const { minOutletName, secondLevelDomains } = getConfig().topics.text;
   const labels = outletDomain.toLowerCase().split(".");
+  if (labels.length > 2 && secondLevelDomains.includes(labels[labels.length - 2]!)) labels.splice(-2, 1); // bbc.co.uk
   if (labels.length < 2) return false;
   const name = foldKey(labels[labels.length - 2]!);
-  const { minOutletName } = getConfig().topics.text;
   if (key === name || key === name + labels[labels.length - 1]!) return true;
   return name.length >= minOutletName && key.includes(name);
 }

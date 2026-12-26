@@ -191,6 +191,11 @@
       "headlineMaxChars": 140,
       "sectionMetaNames": ["article:section", "og:article:section", "parsely-section", "section", "sections"],
       "consentUrlPatterns": ["^https://[^/]+/consent/", "^https://consent\\.", "^https://[^/]+/zustimmung"],
+      "tagLists": [
+        { "host": "bbc.co.uk", "pattern": "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { "host": "bbc.com", "pattern": "data-testid=\"topic-list\"[\\s\\S]*?</ul>|data-testid=\"followable-topic-tag\"[\\s\\S]*?</a>" },
+        { "host": "netzpolitik.org", "pattern": "class=\"taxonomy-(?:category|post_tag)\\b[\\s\\S]*?</div>" }
+      ],
       "maxBytes": 1048576
     },
     "statusLinks": {
@@ -741,6 +746,7 @@
         "wednesday", "zeitung", "zusammenfassung"
       ],
       "minOutletName": 4,
+      "secondLevelDomains": ["ac", "co", "com", "gov", "net", "or", "org"],
       "endings": {
         "de": ["innen", "en", "er", "es", "e", "n", "s"],
         "en": ["es", "s"],
