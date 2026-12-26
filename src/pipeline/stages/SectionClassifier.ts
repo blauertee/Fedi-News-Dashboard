@@ -83,6 +83,8 @@ function tables(): Tables {
 }
 
 const NO_PLACES = EntityIndex.parse("");
+/** A keyword that is a website: whose story it is, not what it is about. */
+const HOST = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}$/u;
 
 /**
  * Which front-page section a story belongs to, or null when nothing says so
@@ -165,6 +167,8 @@ export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLAC
   if (news) return about(leanOf(s, home, places, T, "places") ?? home, "news");
   if (fallback) return fallback;
   if (mixed && !politics) {
+    // The keywords say it as plainly as a rubric would: "Panorama", tagged "Wetter".
+    if ((s.tags ?? []).some((t) => T.news.has(foldLabel(t)))) return about(leanOf(s, home, places, T, "places") ?? home, "news");
     if (isEveryday(s, sources.flatMap(([, l]) => l), places, T)) return { section: "culture", source: "mixed" };
     const lean = local ? null : leanOf(s, home, places, T, "places");
     if (lean) return about(lean, "mixed");
@@ -268,9 +272,9 @@ function leanOf(s: SectionSignals, home: string | null, places: EntityIndex, T: 
 /** Whether tags and headline of a story from a mixed bag speak of culture or everyday life, and not of crime, disaster or war. */
 function isEveryday(given: SectionSignals, labels: readonly string[], places: EntityIndex, T: Tables): boolean {
   const { everydayRoots, graveRoots } = getConfig().pipeline.sectionClassifier;
-  // The harvester puts the labels among the keywords; "Gesellschaft" alone says nothing.
+  // The harvester puts the labels among the keywords; "Gesellschaft" alone says nothing. Nor does an outlet's address: "tagesschau.de" is no programme here.
   const said = new Set(labels.map(foldLabel));
-  const s = { ...given, tags: (given.tags ?? []).filter((t) => !said.has(foldLabel(t))) };
+  const s = { ...given, tags: (given.tags ?? []).filter((t) => !said.has(foldLabel(t)) && !HOST.test(t)) };
   const roots = new Set(topicsOf(s, places).flatMap((e) => rootsOf(places, e)));
   if (graveRoots.some((r) => roots.has(r))) return false;
   if (everydayRoots.some((r) => roots.has(r))) return true;
@@ -327,6 +331,8 @@ function tagSection(
   const lean = local ? null : leanOf(s, home, places, T, "politics");
   if (!ranked[0]) return lean !== null ? about(lean, "tags") : null;
   if (ranked[1]?.[1] === ranked[0][1]) return null;
+  // One word among a dozen and a half says little: some outlets tag whatever a story touches on.
+  if (ranked[0][1] === 1 && (s.tags ?? []).length > getConfig().pipeline.sectionClassifier.loneHintMaxTags) return null;
   // A town at home says nothing beside the subject; a place abroad or home politics is as good a sign as one word.
   const isAside = leanOf(s, home, places, T, "names") === null || (lean === home && leanOf(s, home, places, T, "places") === lean);
   return isAside || ranked[0][1] > 1 ? { section: ranked[0][0], source: "tags" } : null;

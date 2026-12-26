@@ -328,7 +328,8 @@
       ],
       "tldCountries": { "uk": "GB" },
       "contestedSections": ["economy"],
-      "contestingKeywords": 2
+      "contestingKeywords": 2,
+      "loneHintMaxTags": 12
     },
     "storyFlagger": {
       "opinionLdTypes": ["OpinionNewsArticle"],

@@ -780,6 +780,8 @@ export interface AppConfig {
       graveRoots: string[];
       /** Tags and headline words that name a section when the page and the outlet don't. */
       tagHints: Partial<Record<LabelledSection, string[]>>;
+      /** With more tags than this a single one of these words decides nothing. */
+      loneHintMaxTags: number;
       /** Two-letter domains that say nothing about a country, as everybody uses them. Any other is its ISO 3166 code … */
       genericTlds: string[];
       /** … but for these. */
@@ -1419,6 +1421,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       tldCountries: { uk: "GB" },
       contestedSections: ["economy"],
       contestingKeywords: 2,
+      loneHintMaxTags: 12,
     },
     storyFlagger: {
       opinionLdTypes: ["OpinionNewsArticle"],

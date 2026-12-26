@@ -140,6 +140,10 @@ function check(name, cond, detail) {
     ["Panorama at home is home news", { breadcrumb: ["Panorama"], title: "Explosion in Hamburg: zwei Verletzte" }, "national DE", "mixed"],
     ["…crime is no culture, whatever film it is like", { breadcrumb: ["Panorama"], tags: ["Mord", "Film"], title: "Prozess in München beginnt" }, "national DE", "mixed"],
     // crime, courts, accidents, weather
+    ["…nor is the weather, whatever feast it is for", { breadcrumb: ["Panorama"], tags: ["Panorama", "Wetter", "Weihnachten"], title: "Es wird mild und nass" }, "national DE", "news"],
+    ["…an outlet's address among the tags is no programme of its", { breadcrumb: ["Panorama"], tags: ["Panorama", "tagesschau.de"], title: "Wohnungen in Berlin geräumt" }, "national DE", "mixed"],
+    ["one word among many tags decides nothing", { tags: ["Literatur", ...Array.from({ length: 12 }, (_, i) => `Stichwort ${i}`)], title: "Offener Brief" }, null],
+    ["…among a few it does", { tags: ["Literatur", "Stichwort"], title: "Ein neues Buch" }, "culture", "tags"],
     ["Panorama > Justiz: where it happened", { breadcrumb: ["Panorama", "Justiz"], title: "Urteil in Nigeria" }, "national NG", "news"],
     ["…nowhere said: the outlet's own country", { breadcrumb: ["Panorama", "Justiz"], title: "Vater muss ins Gefängnis" }, "national DE", "news"],
     ["Kriminalität is home news", { ldSections: ["Kriminalität"], title: "Einbrecher bleibt im Kamin stecken" }, "national DE", "news"],
