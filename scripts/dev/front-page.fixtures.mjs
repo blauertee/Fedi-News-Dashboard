@@ -16,7 +16,7 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 11, weather: 3, lastFetchAt: 1, edition: 6, pastEditions: 5, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 2, cooccurrence: 4 };
+export const REV = { wallItems: 12, weather: 3, lastFetchAt: 1, edition: 6, pastEditions: 5, editionExplanations: 3, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 2, cooccurrence: 4 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -71,8 +71,11 @@ export function pool(count = 60, now = Date.now()) {
   return items;
 }
 
-/** What makes a page's data a newsroom's (src/sources/pageClaim.ts). */
-const PUBLISHED = { datePublished: "2026-12-25T09:00:00Z", publisher: { "@type": "Organization", name: "Paper" } };
+/** What makes a page's data a newsroom's (src/sources/pageClaim.ts); it came out with the first of `posts` that links it. */
+function published(url, posts) {
+  const post = posts.findLast((s) => (s.reblog ?? s).card?.url === url);
+  return { datePublished: post?.created_at ?? "2026-12-25T09:00:00Z", publisher: { "@type": "Organization", name: "Paper" } };
+}
 const freshTitle = (id) => `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`;
 
 /** A raw post as the server sends it, linking an article on news.example. */
@@ -216,7 +219,7 @@ export function server(opts = {}) {
     if (/^news\d\.example$/.test(u.host)) {
       const id = u.pathname.split("/").pop();
       const section = { 0: "Politik/Ausland", 1: "Wirtschaft", 2: "Sport" }[id % 3];
-      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), ...PUBLISHED, articleSection: section, keywords: "politics" };
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), ...published(req.url, [...state.timeline, ...state.tagPosts]), articleSection: section, keywords: "politics" };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
     if (u.host === "api.open-meteo.com" && state.forecast) return { status: 200, body: state.forecast };
@@ -230,7 +233,7 @@ export function server(opts = {}) {
       articles.push(req.url);
       const id = Number(u.pathname.split("/").pop());
       const [title, teaser] = sentences(press[1], id);
-      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, ...PUBLISHED, inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, ...published(req.url, state.timeline), inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html lang="${press[1]}"><head><title>${title}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
     if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 503, body: "" };

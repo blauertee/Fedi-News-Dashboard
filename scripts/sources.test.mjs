@@ -49,6 +49,7 @@ const { primarySources } = await import(`${B}/app/OutletListStore.js`);
 const { FrontPageController } = await import(`${B}/app/FrontPageController.js`);
 const { storiesOf } = await import(`${B}/ui/editionPage.js`);
 const { frontViews } = await import(`${B}/ui/frontPageModel.js`);
+const { cameOutAt, declaredTime } = await import(`${B}/util/age.js`);
 const E = await import(`${B}/ui/editionLogic.js`);
 
 let passed = 0;
@@ -93,6 +94,7 @@ const cfg = getConfig().pipeline.sources;
     "https://zeitung.example/politik/termine-der-woche-im-bundestag-100.html": null,
     "https://archiveofourown.org/works/1": "fiction",
     "https://github.com/a/b": "code",
+    "https://www.openstreetmap.org/way/1": "document",
     "https://bsky.app/profile/a/post/b": "social",
     "https://zeitung.example/politik/wahl-100.html": null,
     "https://zeitung.example/politik/petition-gegen-olympia-100.html": null, // about one
@@ -137,6 +139,15 @@ const NEWS = ld({ "@type": "NewsArticle", headline: "x", datePublished: DATE, pu
   check("a news page that sells something beside is one", noNewsPage(page(OG + NEWS + ld({ "@type": "Product", name: "Abo" }))) === null);
   const card = { publishedAt: DATE, authorName: "Anna Muster", providerName: "Zeitung" };
   check("an unread page: the card's date, author and publisher speak for it, a bare card doesn't", cardClaim(card) === "news" && cardClaim({ ...card, authorName: "" }) === "article" && cardClaim({ ...card, publishedAt: null }) === undefined && cardClaim(null) === undefined);
+
+  // When it came out.
+  check("a page's date is read, from its data or its head", page(NEWS).publishedAt === DATE && page(OG + DATED).publishedAt === DATE && page(OG).publishedAt === undefined && page(OG + '<meta name="date" content="gestern">').publishedAt === undefined);
+  const endOfDay = new Date(2026, 11, 25).getTime() - 1;
+  check("a mere day, or its midnight, may have been any time of it", ["2026-12-24", "2026-12-24T00:00:00+01:00", "2026-12-24T00:00:00.000Z", "2026-12-24T00:00"].every((d) => Date.parse(declaredTime(d)) === endOfDay));
+  check("…a time is taken as it stands; an empty field or nonsense isn't one", declaredTime("2026-12-24T08:30:00+01:00") === "2026-12-24T07:30:00.000Z" && ["", null, undefined, "1970-01-01T00:00:00Z", "soon"].every((d) => declaredTime(d) === null));
+  const posted = "2026-12-24T12:00:00Z";
+  const out = (publishedAt) => new Date(cameOutAt({ sourcePostCreatedAt: posted, publishedAt })).toISOString();
+  check("a story is as old as its article; without a date, or with one after the post, as the post", out("2026-12-01T08:00:00Z") === "2026-12-01T08:00:00.000Z" && [undefined, "x", "2026-12-24T15:00:00Z"].every((d) => out(d) === "2026-12-24T12:00:00.000Z") && Number.isNaN(cameOutAt({ sourcePostCreatedAt: "x", publishedAt: posted })));
 }
 
 // ---- who is a newsroom ---------------------------------------------------------------------------
@@ -326,6 +337,8 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("the newest doesn't win: seven hours and three newsrooms beat ten minutes and one", lead([newsroom({ ageH: 0.2 }), ...c3], grouped(c3)) === 1);
   check("…but a day-old one doesn't lead, whoever has it", lead([newsroom({ ageH: 0.2 }), ...c3.map((i) => ({ ...i, sourcePostCreatedAt: new Date(NOW - 13 * HOUR).toISOString() }))], grouped(c3)) === 0);
   const one = (o) => E.importance([newsroom(o)], { now: NOW });
+  const reshared = (o) => newsroom({ ageH: 0.2, popularity: 0.99, publishedAt: new Date(NOW - 20 * DAY).toISOString(), ...o });
+  check("an old article shared again doesn't lead, nor weigh like a new one", lead([reshared(), newsroom({ ageH: 2 })]) === 1 && E.importance([reshared()], { now: NOW }) < 0.01);
   check("within the first hours nothing is lost", one({ ageH: 0.1 }) === one({ ageH: K.briefing.freshMs / HOUR }) && one({ ageH: 1 }) > one({ ageH: 12 }));
 
   // Coverage counts newsrooms.
@@ -365,6 +378,22 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   const e = compose([...shy, ...loud]);
   const block = (key) => e.blocks.find((b) => b.key === key);
   check("a section of unknown sources has no big story, one of newsrooms has", block("section:science")?.lead === null && typeof block("section:world")?.lead === "string", e.blocks.map((b) => [b.key, b.lead]));
+
+  // One outlet has every picture of a section, and all its places on the page are taken: a hole is worse.
+  const plenty = Array.from({ length: 9 }, (_, i) => newsroom({ outletDomain: "viel.example", section: ["germany", "world", "economy"][i % 3], popularity: 0.9, score: 0.9 }));
+  const others = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `u${i}.example`, section: ["germany", "world", "economy"][i % 3], popularity: 0.3, score: 0.3 }));
+  const sport = (o) => Array.from({ length: 6 }, (_, i) => newsroom({ outletDomain: `w${i}.example`, section: "sport", imageUrl: null, ...o }));
+  const only = newsroom({ outletDomain: "viel.example", section: "sport", popularity: 0.2, score: 0.1 });
+  const sportOf = (pool) => { const e = compose(pool); return { e, sport: e.blocks.find((b) => b.key === "section:sport") }; };
+  const full = sportOf([...plenty, ...others, ...sport(), only]);
+  const big = full.e.relaxed.find((r) => r.cap === "section.bigStory");
+  check("a section's only picture stands large although its outlet has all its places", full.sport?.lead === only.canonicalUrl && full.sport.stories[0].leadUrl === only.canonicalUrl, full.sport);
+  check("…and the edition says so", big && big.actual === big.limit + 1, full.e.relaxed);
+  const choice = sportOf([...plenty, ...others, ...sport().map((i, k) => (k ? i : { ...i, imageUrl: "https://i.example/p.jpg", popularity: 0.1 })), { ...only, popularity: 0.99 }]);
+  check("…but an outlet that still has places comes first", new URL(choice.sport.lead).hostname === "w0.example" && !choice.e.relaxed.some((r) => r.cap === "section.bigStory"), [choice.sport.lead, choice.e.relaxed]);
+  const late = newsroom({ outletDomain: "x.example", section: "sport", ageH: K.lead.sectionMaxAgeMs / HOUR + 3 });
+  check("yesterday's picture is better than none, a recent one better than that", sportOf([...others, ...sport(), late]).sport.lead === late.canonicalUrl && sportOf([...others, ...sport(), late, only]).sport.lead === only.canonicalUrl);
+  check("…a month-old article isn't", sportOf([...others, ...sport(), reshared({ section: "sport" })]).sport.lead === null);
 }
 
 // ---- one event, several reports; topics -------------------------------------------------------------
@@ -411,7 +440,8 @@ function world(pages) {
       }
       w.requests.push(url);
       const head = Object.entries(w.pages).find(([part]) => url.includes(part))?.[1];
-      return head === undefined ? json(403, {}) : { status: 200, ok: true, headers: {}, text: async () => html(head), json: async () => ({}) };
+      const finalUrl = w.follow?.(url) || url;
+      return head === undefined ? { ...json(403, {}), finalUrl } : { finalUrl, status: 200, ok: true, headers: {}, text: async () => html(head), json: async () => ({}) };
     },
   };
   const net = new NetFacade(backend, storage, { apiConcurrency: 4, scrapeConcurrency: 4, scrapePerHost: 2, userAgent: "test", apiTimeoutMs: 2000, deadlineGraceMs: 100 });
@@ -521,6 +551,30 @@ const PAGES = {
   const leads = await loadStoryGate(w.storage);
   const of = (site) => leads.standingOf(w.pool.currentItems.find((i) => i.outletDomain.endsWith(site)));
   check("…and the one nobody can read is a newsroom by its feed, may lead and counts as coverage", of("gesperrt.example") === "probable" && of("rundfunk.example") === "unknown" && of("tagblatt.example") === "trusted", ["gesperrt.example", "rundfunk.example", "tagblatt.example"].map(of));
+}
+
+// An outlet that posts short links: once its pages are read (or only reached), all of that is about its own site.
+{
+  const w = world({});
+  const short = (acct, i, o) => entry(acct, null, { content: `<p>Rathaus der Stadt Nummer ${i} wird im Frühjahr umgebaut <a href="https://dlvr.it/T${i}">dlvr.it/T${i}</a></p>`, ...o });
+  w.follow = (url) => { const id = /dlvr\.it\/T(\d+)/.exec(url)?.[1]; return id && `https://www.${id < 20 ? "kurier" : "refused"}.example/politik/2026-12/rathaus-wird-umgebaut-nummer-${id}`; };
+  w.pages["dlvr.it/T1"] = OG + NEWS;
+  await w.refresh(...[10, 11, 12, 13].map((i) => short("kurier", i, { site: "kurier.example" })), ...[20, 21, 22].map((i) => short("refused", i, { site: "refused.example" })));
+  const gate = await loadStoryGate(w.storage);
+  const standing = Object.fromEntries(w.pool.currentItems.map((i) => [i.outletDomain, gate.standingOf(i)]));
+  check("short links: the outlet vouches for its own site, and may lead", standing["kurier.example"] === "trusted" && standing["refused.example"] === "probable", standing);
+  const book = await SourceBook.open(w.storage);
+  check("…its account speaks for it, and the shortener is nobody", book.voiceOf(`kurier@${INSTANCE}`) === "kurier.example" && same(book.sites().sort(), ["kurier.example", "refused.example"]), book.sites());
+  check("…each story counted once", Math.abs(book.facts("kurier.example").stories - 4) < 1e-6, book.facts("kurier.example"));
+}
+
+// The article's own date reaches the pool: from its page, else from the card.
+{
+  const old = "2026-11-02T09:00:00.000Z";
+  const w = world({ "alt.example/": OG + ld({ "@type": "NewsArticle", datePublished: old, publisher: { "@type": "Organization", name: "Alt" } }) });
+  await w.refresh(entry("anna", "https://alt.example/politik/ein-alter-artikel"), entry("anna", "https://zu.example/politik/ein-gesperrter-artikel", { card: { published_at: old } }), entry("anna", "https://zu.example/politik/ohne-jedes-datum"));
+  const dates = Object.fromEntries(w.pool.currentItems.map((i) => [new URL(i.canonicalUrl).pathname.split("/").pop(), i.publishedAt]));
+  check("an article's date comes from its page, else from the card, else not at all", same([dates["ein-alter-artikel"], dates["ein-gesperrter-artikel"], dates["ohne-jedes-datum"]], [old, old, undefined]), dates);
 }
 
 // The user's own marks are the strongest word.

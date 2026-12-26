@@ -8,6 +8,7 @@ import { Ranker, type Baselines } from "../pipeline/stages/Ranker.js";
 import { reactionsOf } from "../pipeline/sharers.js";
 import { preference, type Preference } from "../pipeline/StoryClusterer.js";
 import { outletNames } from "../pipeline/outletName.js";
+import { cameOutAt } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
 
 /**
@@ -55,6 +56,8 @@ export interface ExplainedArticle {
   outlet: number;
   /** When its first post was made (epoch ms); null: unreadable. */
   postedAt: number | null;
+  /** When the article came out by its own word (epoch ms), if that was before the post: its age counts from then. */
+  publishedAt?: number;
   postUrl?: string;
   section?: SectionId;
   flags?: StoryFlags;
@@ -160,11 +163,13 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
     const omitted = trace.omitted.get(url);
     const traced = stories.get(url);
     const postedAt = Date.parse(item.sourcePostCreatedAt);
+    const publishedAt = cameOutAt(item);
     return {
       url,
       title: item.title.slice(0, explain.titleMaxChars),
       outlet: outletIndex(item.outletDomain),
       postedAt: Number.isNaN(postedAt) ? null : postedAt,
+      ...(publishedAt < postedAt ? { publishedAt } : {}),
       ...(item.postUrl ? { postUrl: item.postUrl } : {}),
       ...(item.section ? { section: item.section } : {}),
       ...(item.flags ? { flags: item.flags } : {}),

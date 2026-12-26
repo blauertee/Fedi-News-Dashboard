@@ -381,6 +381,8 @@ export interface Strings {
       total: string;
       points: string;
       posted: string;
+      published: string;
+      publishedHow: string;
       note: string;
     };
     readout: {
@@ -557,7 +559,7 @@ export interface Strings {
       mostPopular: string;
     };
     notAsked: {
-      articleDate: string;
+      undatedArticle: string;
     };
     interests: {
       noTopics: string;
@@ -645,6 +647,7 @@ export interface Strings {
         topSections: string;
         carried: string;
         sectionOutlet: string;
+        sectionBig: string;
         videoOutlet: string;
         share: string;
       };

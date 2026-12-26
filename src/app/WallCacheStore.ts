@@ -14,8 +14,9 @@ const KEY = "wallItems";
  *  Rev 10: optional `lang` — an older item without one would pass for undetermined —
  *  and topics read out of the headline where nobody tagged the story. Rev 11: what the
  *  page declares itself to be (`claim`), `sensitive`, and on each sharer
- *  whether the user follows it (`followed`) — without them nothing could be gated. */
-const REVISION = 11;
+ *  whether the user follows it (`followed`) — without them nothing could be gated.
+ *  Rev 12: optional `publishedAt` — an old article without it would pass for new. */
+const REVISION = 12;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;

@@ -32,8 +32,8 @@ const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
 /** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
 const EXPLANATIONS_KEY = "editionExplanations";
-/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. */
-const EXPLANATIONS_REVISION = 2;
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. */
+const EXPLANATIONS_REVISION = 3;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {

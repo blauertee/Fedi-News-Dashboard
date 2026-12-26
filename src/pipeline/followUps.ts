@@ -1,5 +1,6 @@
 import type { NewsItem } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
+import { cameOutAt } from "../util/age.js";
 import { storyMatcherInSlices } from "./StoryClusterer.js";
 
 /** What matching needs to know of a story read earlier (`app/ReadHistoryStore`). */
@@ -9,7 +10,7 @@ export interface ReadStory {
   description: string;
   tags: string[];
   outletDomain: string;
-  /** ISO time of the post. */
+  /** When it came out (`util/age.cameOutOn`). */
   publishedAt: string;
 }
 
@@ -47,7 +48,7 @@ export async function followUpMatcher(
   });
   return (item) => {
     if (known.has(item.canonicalUrl)) return null;
-    const at = Date.parse(item.sourcePostCreatedAt);
+    const at = cameOutAt(item);
     const match = before.find((b) => at - Date.parse(b.story.publishedAt) >= minGapMs && matcher.alike(item, b.item));
     return match?.story.title ?? null;
   };

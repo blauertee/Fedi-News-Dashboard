@@ -1,6 +1,7 @@
 import type { ContentKind, NewsItem, SectionId, StoryFlags, VideoInfo } from "../domain/models.js";
 import type { BlockKind, Daypart, Edition, Story } from "./editionLogic.js";
 import { getConfig } from "../config/Config.js";
+import { cameOutOn } from "../util/age.js";
 
 /**
  * An edition with everything it takes to draw it: a copy of each story, made
@@ -14,7 +15,7 @@ export interface MemberSnapshot {
   url: string;
   title: string;
   outlet: string;
-  /** ISO time of the post. */
+  /** When it came out, never later than the post (`util/age`); ISO 8601. */
   publishedAt: string;
 }
 
@@ -27,7 +28,7 @@ export interface StorySnapshot {
   outlet: string;
   outletDomain: string;
   imageUrl: string | null;
-  /** ISO time of the post. */
+  /** When it came out, never later than the post (`util/age`); ISO 8601. */
   publishedAt: string;
   kind: ContentKind;
   section?: SectionId;
@@ -110,7 +111,7 @@ function snapshot(
       url: m.canonicalUrl,
       title: m.title.slice(0, titleMaxChars),
       outlet: nameOf(m),
-      publishedAt: m.sourcePostCreatedAt,
+      publishedAt: cameOutOn(m),
     }));
   return {
     url: item.canonicalUrl,
@@ -120,7 +121,7 @@ function snapshot(
     outletDomain: item.outletDomain,
     // Whoever shared it put a warning on the picture: it isn't drawn, large or small.
     imageUrl: item.sensitive ? null : (short(item.imageUrl) ?? short(item.video?.poster ?? null)),
-    publishedAt: item.sourcePostCreatedAt,
+    publishedAt: cameOutOn(item),
     kind: item.kind,
     ...(item.section ? { section: item.section } : {}),
     ...(item.flags ? { flags: item.flags } : {}),

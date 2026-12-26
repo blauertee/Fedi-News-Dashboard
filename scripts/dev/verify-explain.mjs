@@ -448,7 +448,7 @@ const scenarios = {
       const de = (n) => n.toFixed(2).replace(".", ",");
       check("…its importance, popularity, reactions and rank are the recorded ones", (await s.ev(Q.value("importance", "Wichtigkeit"))) === de(record.i.value) && (await s.ev(Q.value("popularity", "Beliebtheit"))) === de(record.p) && text.includes(`Favoriten ${record.fav}, geteilt ${record.boosts}`) && (await s.ev(Q.value("place", "Rang nach Wichtigkeit"))) === `${record.rank.importance} von ${record.ranked}`, [record, await s.ev(Q.value("importance", "Wichtigkeit"))]);
       check("…next to what it would be three hours older", (await s.ev(Q.value("importance", "3 Std. älter"))) === de(record.older) && record.older <= record.i.value, [await s.ev(Q.value("importance", "3 Std. älter")), record.older]);
-      check("…with the number of every term, and what isn't asked", record.i.terms.length === 7 && (await s.ev("document.querySelectorAll('#why-dialog .rank__group--importance .facts:first-of-type .facts__row').length")) === record.i.terms.length + 2 && text.includes(DE.ranking.notAsked.articleDate));
+      check("…with the number of every term, and what isn't asked", record.i.terms.length === 7 && (await s.ev("document.querySelectorAll('#why-dialog .rank__group--importance .facts:first-of-type .facts__row').length")) === record.i.terms.length + 2 && text.includes(DE.ranking.notAsked.undatedArticle));
       check("…and says whose boost brought it, and that it counts", text.includes("@freundin@anderswo.example durch Teilen") && text.includes(DE.ranking.attention.boostIncluded), await s.ev("document.querySelector('.rank__group--attention').innerText"));
       const now = await s.until("[...document.querySelectorAll('.thennow tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent))", (rows) => rows.length === 5 && rows.every((r) => r[2] !== "…"));
       check("…and how it would be now stands beside", now.length === 5 && now[4][1] === "Überblick: großes Bild" && now[2][1] === de(record.i.value) && /^\d,\d\d$/.test(now[2][2]), now);
@@ -457,13 +457,13 @@ const scenarios = {
       check("Esc closes it, the focus is back on the read-out", (await s.until("document.activeElement?.classList.contains('readout') === true")) === true);
 
       // A rule newer than its words: it is shown all the same, under its own name.
-      await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then((l) => { const a = l[0].articles.find((x) => x.url === ${JSON.stringify(lead)}); a.story.by.importance.terms.push({ key: "standing", op: "add", value: 0.25, with: { x: 1 } }); a.story.checks.push({ key: "articleDate", ok: false }); a.popularityBy.remarks.push({ key: "engagementUnknown" }); return window.__fedi.storage.set('CACHE', 'editionExplanations', l, 2); })`);
+      await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then((l) => { const a = l[0].articles.find((x) => x.url === ${JSON.stringify(lead)}); a.story.by.importance.terms.push({ key: "standing", op: "add", value: 0.25, with: { x: 1 } }); a.story.checks.push({ key: "undatedArticle", ok: false }); a.popularityBy.remarks.push({ key: "engagementUnknown" }); return window.__fedi.storage.set('CACHE', 'editionExplanations', l, ${REV.editionExplanations}); })`);
       await reload(s.send);
       await s.until("!!document.querySelector('.lead .readout')");
       await sleep(700);
       text = await s.panel(".lead .readout");
-      check("a term, a condition and a remark nobody has words for yet are listed", (await s.ev(Q.value("importance", "standing"))) === "+0,25" && (await s.ev("document.querySelector('.checklist [data-rule=articleDate]').innerText")).startsWith("Nein") && text.includes("engagementUnknown"), await s.ev(Q.value("importance", "standing")));
-      check("…and what a condition asks is no longer said not to be asked", !text.includes(DE.ranking.notAsked.articleDate));
+      check("a term, a condition and a remark nobody has words for yet are listed", (await s.ev(Q.value("importance", "standing"))) === "+0,25" && (await s.ev("document.querySelector('.checklist [data-rule=undatedArticle]').innerText")).startsWith("Nein") && text.includes("engagementUnknown"), await s.ev(Q.value("importance", "standing")));
+      check("…and what a condition asks is no longer said not to be asked", !text.includes(DE.ranking.notAsked.undatedArticle));
       await s.escape();
 
       // Another way in: the menu; a story of a section; the table.

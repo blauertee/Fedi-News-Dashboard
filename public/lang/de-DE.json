@@ -247,7 +247,7 @@
       "lead": "Das große Bild im Überblick bekommt die wichtigste Meldung, die alle Bedingungen dafür erfüllt.",
       "leadCovered": "Mehrere Medien berichten darüber. Darum bekam sie das große Bild, obwohl eine andere Meldung knapp wichtiger war.",
       "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die wichtigste im Überblick, die eines haben darf.",
-      "sectionLead": "Das große Bild eines Bereichs bekommt seine wichtigste Meldung, die ein Bild hat und hinter der eine Redaktion steht. Meldungen Ihrer Leitquellen gehen vor. Ihre Interessen zählen erst für die Reihe darunter.",
+      "sectionLead": "Das große Bild eines Bereichs bekommt seine wichtigste aktuelle Meldung, die ein Bild hat und hinter der eine Redaktion steht, notfalls eine ältere. Meldungen Ihrer Leitquellen gehen vor. Eine Quelle, die schon alle ihre Plätze auf der Seite hat, bekommt es nur, wenn keine andere eine solche Meldung hat. Ihre Interessen zählen erst für die Reihe darunter.",
       "videoLead": "Oben steht das erste Video der Reihe.",
       "followUp": "Sie führt eine Meldung fort, die Sie gelesen haben.",
       "topics": "Sie kam nur über einen abonnierten Hashtag. Solche Meldungen stehen immer für sich."
@@ -303,6 +303,8 @@
       "total": "Zusammen",
       "points": "Punkte",
       "posted": "Beitrag vom",
+      "published": "Artikel erschienen",
+      "publishedHow": "nach eigener Angabe. Ab da zählt sein Alter",
       "note": "Das ist, was Ihr eigener Mastodon-Server weiß. Beim Server der Quelle können es mehr sein. Antworten liest die App nicht, sie zählen nirgends."
     },
     "readout": {
@@ -434,7 +436,7 @@
       "mostPopular": "mit der größtmöglichen Beliebtheit"
     },
     "notAsked": {
-      "articleDate": "Nicht geprüft wird, ob ein Artikel älter ist als der Beitrag dazu. Das Alter zählt ab dem Beitrag."
+      "undatedArticle": "Sagen weder die Seite des Artikels noch seine Vorschau, wann er erschienen ist, zählt das Alter ab dem Beitrag."
     },
     "interests": {
       "noTopics": "Zu dieser Meldung ist kein Thema bekannt.",
@@ -507,6 +509,7 @@
         "topSections": "Überblick, verschiedene Bereiche",
         "carried": "Überblick, aus der vorigen Ausgabe",
         "sectionOutlet": "Bereich, gleiche Quelle",
+        "sectionBig": "Plätze einer Quelle, für das große Bild eines Bereichs",
         "videoOutlet": "„Zum Anschauen“, gleiche Quelle",
         "share": "Anteil einer Quelle an der Seite"
       }

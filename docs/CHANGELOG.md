@@ -22,6 +22,11 @@ In plain words, for whoever uses the page or looks after it. How things work and
 **Better**
 
 - **The story at the top** is the one most news sources report, not simply the latest.
+- **Old articles don't pass for news.** If somebody shares an article from last year, it counts as
+  that old, not as new, as long as its page says when it was published.
+- **Every section has its big picture** as long as one of its stories may have it, also if that story's outlet
+  is on the page often already.
+- **Outlets that post shortened links** are recognized as news sources like the others.
 - **After the first sign-in** the page says that earlier stories are still being added, and
   then offers the full edition. Before, it claimed to be up to date.
 - Reports of one event under different headlines are found to be the same story more often.

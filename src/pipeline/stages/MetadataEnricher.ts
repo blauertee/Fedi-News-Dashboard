@@ -2,6 +2,7 @@ import type { NetFacade } from "../../platform/net/NetFacade.js";
 import type { ContentKind } from "../../domain/models.js";
 import { getConfig, type AppConfig } from "../../config/Config.js";
 import { createLogger } from "../../util/log.js";
+import { declaredTime } from "../../util/age.js";
 import { hostMatches } from "../../util/url.js";
 import { decodeEntities } from "../statusLinks.js";
 import { parseDuration, type PageVideo, type PageVideoRef } from "../VideoResolver.js";
@@ -81,6 +82,8 @@ export interface PageMetadata {
   /** Whether it says when it was published, in JSON-LD or `<meta>`; `hasMetaDate`: in the latter. */
   isDated: boolean;
   hasMetaDate: boolean;
+  /** When that was (ISO 8601), if it can be read (`util/age.declaredTime`). */
+  publishedAt?: string;
   /** The JSON-LD type of the article's publisher ("Organization", "Person"). */
   publisherType?: string;
   /**
@@ -285,7 +288,10 @@ export function parsePage(doc: Document): PageMetadata {
   out.pageTypes = [...new Set(outermost(blocks).flatMap(ldTypes))];
   const metaDates = E.dateMetaNames.flatMap((name) => metaAny(doc, name) ?? []);
   out.hasMetaDate = metaDates.length > 0;
-  out.isDated = out.hasMetaDate || asString(primary?.["datePublished"] ?? primary?.["uploadDate"]) !== undefined;
+  const ldDate = asString(primary?.["datePublished"] ?? primary?.["uploadDate"]);
+  out.isDated = out.hasMetaDate || ldDate !== undefined;
+  const publishedAt = [ldDate, ...metaDates].map(declaredTime).find((d) => d !== null);
+  if (publishedAt) out.publishedAt = publishedAt;
   const ogType = ogContent(doc, "og:type")?.toLowerCase();
   if (ogType) out.ogType = ogType;
   const generator = metaName(doc, "generator");

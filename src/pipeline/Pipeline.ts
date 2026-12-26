@@ -1,4 +1,4 @@
-import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachment, PageClaim } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachment } from "../domain/models.js";
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
@@ -26,6 +26,7 @@ import type { StoryGate } from "../sources/gate.js";
 import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
 import { prepareDetector } from "./languageDetector.js";
 import { breath, inSlices, type Steps } from "../util/breath.js";
+import { declaredTime } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -645,10 +646,11 @@ function isForeign(c: Candidate, { lang, sure }: StoryLanguage, allowed: Readonl
   return ![languageCode(c.card.language), languageOfUrl(c.item.canonicalUrl)].some((l) => l !== null && allowed.has(l));
 }
 
-/** What the page declares about itself — or, unread, what the user's server had noted on the card. */
-function declared(meta: PageMetadata | null, card: PreviewCard | null): { claim?: PageClaim } {
+/** What the page declares about itself, and since when it is there — or, unread, what the user's server had noted on the card. */
+function declared(meta: PageMetadata | null, card: PreviewCard | null): Pick<NewsItem, "claim" | "publishedAt"> {
   const claim = meta ? claimOf(meta) : cardClaim(card);
-  return claim ? { claim } : {};
+  const publishedAt = meta?.publishedAt ?? declaredTime(card?.publishedAt);
+  return { ...(claim ? { claim } : {}), ...(publishedAt ? { publishedAt } : {}) };
 }
 
 /** An address without its query. */

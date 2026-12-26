@@ -5,7 +5,7 @@ import { atLeast, type Standing } from "../sources/standing.js";
 import type { GateProblem } from "../sources/gate.js";
 import { siteOf } from "../sources/sourceKind.js";
 import { breakdown, type Breakdown, type Check, type Saying, type Term } from "../domain/terms.js";
-import { isItemExpired } from "../util/age.js";
+import { cameOutAt, isItemExpired } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
 import { debug } from "../util/debug.js";
 import { hash } from "../util/hash.js";
@@ -72,6 +72,8 @@ export interface Relaxation {
     | "briefing.perSectionMax"
     | "briefing.minDistinctSections"
     | "section.perOutletMax"
+    /** Places of an outlet on the page, exceeded for the big story of a section. */
+    | "section.bigStory"
     | "videos.perOutletMax"
     | "carryOverMax"
     | "outletShareMax";
@@ -403,14 +405,14 @@ function personalTerms(members: readonly NewsItem[], age: number): Breakdown {
 }
 
 /**
- * Age of the newest member. A date a little ahead is a clock that isn't quite
+ * Age of the newest member, since it came out (`cameOutAt`). A date a little ahead is a clock that isn't quite
  * right: brand new. An unreadable one counts as old — as does one further ahead
  * than anything is kept, or it would lead the page until it is reached.
  */
 function ageOf(members: readonly NewsItem[], now: number): number {
   const { maxItemAgeMs } = getConfig().cache;
   const ages = members.map((m) => {
-    const age = now - Date.parse(m.sourcePostCreatedAt);
+    const age = now - cameOutAt(m);
     return age >= -maxItemAgeMs ? Math.max(0, age) : maxItemAgeMs; // NaN too
   });
   return Math.min(...ages);
@@ -829,7 +831,7 @@ const LEAD_RULES: readonly Rule[] = [
   },
 ];
 /** What one might expect to be asked, and isn't: said along with the rules. Whoever adds such a rule takes it out here. */
-export const NOT_ASKED: readonly string[] = ["articleDate"];
+export const NOT_ASKED: readonly string[] = ["undatedArticle"];
 
 /**
  * The best big story among `candidates`, not older than `maxAgeMs`: one from the user's
@@ -1031,6 +1033,8 @@ interface Below {
   visible: number;
   /** Most visible stories of one outlet, top block included. */
   outletMost: number;
+  /** A section's big story is of an outlet that had all its places already. */
+  bigStoriesOver: boolean;
 }
 
 /**
@@ -1074,6 +1078,7 @@ function layoutBelow(
   if (rowMost > section.perOutletMax) {
     relaxed.push({ cap: "section.perOutletMax", limit: section.perOutletMax, actual: rowMost });
   }
+  if (page.bigStoriesOver && page.outletMost > budget) relaxed.push({ cap: "section.bigStory", limit: budget, actual: page.outletMost });
   const videoMost = most(page.videos.visible, (c) => c.outlet);
   if (videoMost > videos.perOutletMax) {
     relaxed.push({ cap: "videos.perOutletMax", limit: videos.perOutletMax, actual: videoMost });
@@ -1111,9 +1116,9 @@ function layout(
     return row;
   };
 
-  /** The first `size` stories within the budget, at most `perOutlet` of one unless the row stays short. */
-  const pickRow = (ranked: readonly Candidate[], size: number, perOutlet: number): Candidate[] => {
-    const row = new Set<Candidate>();
+  /** The first `size` stories within the budget, at most `perOutlet` of one unless the row stays short; `big` in any case. */
+  const pickRow = (ranked: readonly Candidate[], size: number, perOutlet: number, big: Candidate | null): Candidate[] => {
+    const row = new Set<Candidate>(big ? [big] : []);
     for (const limit of [perOutlet, Infinity]) {
       for (const c of ranked) {
         if (row.size >= size) break;
@@ -1129,8 +1134,9 @@ function layout(
     ranked: readonly Candidate[],
     k: { size: number; expandSize: number; maxExpansions: number },
     perOutlet: number,
+    big: Candidate | null = null,
   ): Row => {
-    const row = pickRow(ranked, k.size, perOutlet);
+    const row = pickRow(ranked, k.size, perOutlet, big);
     const rest = ranked.filter((c) => !row.includes(c));
     // The views show these too. So no outlet takes them all: `perOutlet` more of
     // each, and only a short list is filled up with whatever is left.
@@ -1169,17 +1175,27 @@ function layout(
   const order = [...groups.keys()]
     .filter((id) => groups.get(id)!.length >= S.minStories)
     .sort((a, b) => place(a) - place(b) || byText(a, b));
+  /** Rather one of an outlet that has all its places already than none, and rather yesterday's than none. */
+  const pickBig = (group: readonly Candidate[]): Candidate | null => {
+    const withRoom = group.filter((c) => (shownPer.get(c.outlet) ?? 0) < budget);
+    for (const maxAge of [leadKnobs.sectionMaxAgeMs, getConfig().cache.maxItemAgeMs]) {
+      const big = bigStoryOf(withRoom, ctx, maxAge) ?? bigStoryOf(group, ctx, maxAge);
+      if (big) return big;
+    }
+    return null;
+  };
   const sections: Below["sections"] = [];
+  let bigStoriesOver = false;
   for (const id of order) {
     if (sections.length >= S.max) break;
     // The big story is the most important one, whatever the user likes; the others go by their interests.
     const group = groups.get(id)!;
-    const big = bigStoryOf(group, ctx, leadKnobs.sectionMaxAgeMs);
+    const big = pickBig(group);
     const ranked = big ? [big, ...group.filter((c) => c !== big)] : group;
-    const row: Row = rowOf(ranked, { ...S, size: S.rowSize }, S.perOutletMax);
-    row.lead = big !== null && row.visible.includes(big) ? big : null;
+    const row: Row = { ...rowOf(ranked, { ...S, size: S.rowSize }, S.perOutletMax, big), lead: big };
     // No headed near-empty row: what the outlet budget thins out joins the last block.
     if (row.visible.length < Math.min(S.minStories, S.rowSize)) continue;
+    if (big && (shownPer.get(big.outlet) ?? 0) >= budget) bigStoriesOver = true;
     sections.push({ id, row: claim(row) });
   }
 
@@ -1198,7 +1214,7 @@ function layout(
     if (taken.has(c)) continue;
     trace!.omitted.set(c.story.leadUrl, { why: capped!.has(c) ? "outletCap" : c.section === null || homed(c) ? "noRoom" : "noBlock" });
   }
-  return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()) };
+  return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()), bigStoriesOver };
 }
 
 // ---- small helpers --------------------------------------------------------------

@@ -406,6 +406,8 @@ same items (`NewsPool` just carries them).
   carry for subscriber stories counts; without its page a Spiegel story passes for free.
 - **`claim`** — what the page declared itself to be: `news | article | page`, or absent if
   nobody could read it and its card says nothing either (`sources/pageClaim`).
+- **`publishedAt`** — when the article came out, by its page's or its card's word. A story's age
+  counts from it (`util/age.cameOutAt`), so that an old article shared again isn't news.
 - **`sensitive`** — a post that shares it hides its picture or carries a content warning, and
   no followed account posted it without. The page shows such a story without its picture, never
   large and never among the videos.
@@ -438,7 +440,7 @@ worked out for each user from their own timeline.
 
 **What never is a story** (`sources/sourceKind`, `pageClaim.noNewsPage`), whoever shares it and
 whatever the settings say: pages of encyclopedias, archives, shops, petition platforms, fan
-fiction, code hosts, documents, event calendars, appeals for money and social networks — by kinds of host and address
+fiction, code hosts, documents and maps, event calendars, appeals for money and social networks — by kinds of host and address
 (`pipeline.sources.noNewsHosts`, `.noNewsAddresses`) and by what the page's head says
 (MediaWiki as generator, `og:type=product`, a `Product` or `Event` without an article). The
 hosts named there publish no news of their own, whoever runs them; an outlet is never added.
@@ -481,8 +483,8 @@ An account of the first kind, or of the second that goes by the site's name, *sp
 then its own videos are the newsroom's, too.
 
 Checked on the several hundred accounts of a real personal timeline: 96 % of those that speak
-for a site really do, and 21 of the 24 followed newsrooms are vouched for (the others post
-short links, or link elsewhere as often). The second way adds three accounts: a feed of
+for a site really do, and 21 of the 24 followed newsrooms are vouched for (the others posted
+short links, which didn't count then, or link elsewhere as often). The second way adds three accounts: a feed of
 tagesschau.de, a magazine with a name unlike its address, and — wrongly — an institute
 that posts pages of its state's website; there the pages decide. After two days of
 timeline 30 sites stood at `probable` or better, 28 of them newsrooms.
@@ -544,8 +546,9 @@ stored*: the same.
 `sources.test.mjs` builds such a timeline with a paper nobody can read and fails if one of its stories is missing.
 
 **Known limits.** On the first day the evidence is thin: an unreadable outlet's stories are
-there, but until its account has posted ten links on two days they can't lead. An account that
-posts short links (`dlvr.it`) never vouches for anything. A followed company's blog stays, as its
+there, but until its account has posted ten links on two days they can't lead. A short link
+(`dlvr.it`) says whose story it is only once it was followed: then post, account and page
+count for the site it leads to (`SourceBook.landed`), never for the shortener. A followed company's blog stays, as its
 posts are what the user asked for. Two news sites of the same registered domain are one site.
 
 ### The language of a story
@@ -877,7 +880,9 @@ enter. Each story is claimed once, in this order:
    then not repeated here.
 3. `section`s from `NewsItem.section`, always in the configured order, each with at
    least `section.minStories` stories. The large one at the top is the most important by the
-   same rule, not older than `lead.sectionMaxAgeMs`; the others go by the personal score,
+   same rule, not older than `lead.sectionMaxAgeMs` and from an outlet that has places left; failing that,
+   one that is older or over its outlet's places (`section.bigStory` in `Edition.relaxed`), so that a
+   section has none only if no story in it may stand out. The others go by the personal score,
    decayed. A story is in the section most of its newsrooms put it in.
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.

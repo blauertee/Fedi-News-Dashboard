@@ -218,6 +218,8 @@ export interface NewsItem {
   sharers: Record<string, SharerStats>;
   /** ISO 8601 timestamp of the source post; how long the pool keeps it goes by this. */
   sourcePostCreatedAt: string;
+  /** When its page, else the preview card, says it came out (ISO 8601); absent if neither does. Its age: `util/age.cameOutAt`. */
+  publishedAt?: string;
   kind: ContentKind;
   title: string;
   description: string;

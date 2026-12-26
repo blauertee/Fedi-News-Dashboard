@@ -191,6 +191,8 @@ function item(id, over = {}) {
   const p = pageOf(edition, [a, b, c, d], (i) => i.outletName);
   const s = p.blocks[0].stories[0];
   check("page: a story has everything to be drawn", s.outlet === "Paper" && s.publishedAt === a.sourcePostCreatedAt && s.postedBy === "outlet@home.example" && s.follows === "Before" && s.liked === true);
+  const old = pageOf(edition, [{ ...a, publishedAt: "2026-01-05T08:00:00.000Z" }, b, c, d], (i) => i.outletName).blocks[0].stories[0];
+  check("page: an old article shared again shows its own date, not the post's", old.publishedAt === "2026-01-05T08:00:00.000Z");
   check("page: one article per further outlet, none of its own", s.members.length === 1 && s.members[0].outlet === "Radio");
   check("page: a story the pool lost is left out", p.blocks[0].stories.length === 1);
   check("page: a copy — later changes to the pool don't reach it", (() => { a.title = "Changed"; return s.title === "Title a"; })());

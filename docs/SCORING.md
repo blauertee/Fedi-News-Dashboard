@@ -446,6 +446,11 @@ each part is for:
 
 - **Six hours without loss.** A morning edition is about the night and the morning. Within
   that time the other terms decide; after it a story fades, by half in eleven hours.
+- **The article's age, not the post's** (`util/age.cameOutAt`): from the date its page declares,
+  else the one on the preview card, else the post's; never later than the post. A date
+  without a time counts as the end of that day. This holds for everything that asks how old a
+  story is: importance, the fading of the personal score, the twelve hours of the lead. The page shows
+  that time, too. Only how long the pool keeps a story goes by the post.
 - **Newsrooms, not articles.** Coverage is the best sign of importance there is, so it has
   the largest weight. It counts different sites that are newsrooms
   ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)): an archived copy, a blog that comments, a
@@ -466,10 +471,17 @@ no lead for a front page; "right": the story of the hour):
 | Until 0.9.1 | 5 / 11 / 3 | 4 / 5 / 5, 5 not judged |
 | Newsrooms only, six hours without loss | 1 / 9 / 9 | 2 / 6 / 11 |
 | …and coverage 0.5, three newsrooms from any section | 1 / 7 / 11 | 0 / 2 / 17 |
+| …and the article's own age (0.9.3) | 0 / 10 / 9 | 0 / 6 / 13 |
+
+The last line is a price paid knowingly. Of the dated stories of these two days, 31 of 269 were more than a week
+old and some of them years; with the post's age they passed for news. In return, a
+big story whose article came out yesterday afternoon gives way this morning, although
+people are only now passing it on.
 
 Two days are few, and whoever makes a rule grades it kindly. Known weaknesses: with little going on, a
-light story or an interview may lead; the age is that of the *post*, so an old article shared
-again counts as new.
+light story or an interview may lead; an article that is kept up to date under its first date
+grows old with that date; and one whose page can't be read and whose card has no date still
+counts from the post.
 
 ---
 
@@ -556,7 +568,8 @@ or boost. Why?
    way in, and for posts from before the panel says that it isn't known.
 4. *Whether a newsroom stands behind the source* is the first condition. A story without one is
    marked on its picture. What the gate left out altogether is in the table of the edition, with the reason.
-5. *What isn't asked*: whether an article is older than the post about it.
+5. *An old article shared again*: "Article published" stands beside "Posted" when the two differ, and
+   the age counts from the former. Said below the conditions: without a declared date it is the post's.
 
 **So popularity decides little at the top, on purpose** (§1, "counts depend on the home
 server"; `popularityWeight`). Its whole range is worth about **four hours of age** past the
@@ -565,7 +578,9 @@ counts for as much as that whole range (`primarySourceBonus` 0.3), and leads whe
 a story that may.
 
 **In a section** the big picture goes by importance as well, under the same conditions but the
-one about sections, and up to a day old; the row below it goes by the personal score, halving
+one about sections, and up to a day old (if there is none, up to the 36 hours the pool goes back). An outlet
+that has all its places on the page already gets it only if no other has such a story: a
+section without a big picture is worse, and "Limits loosened in this edition" says so. The row below goes by the personal score, halving
 every 16.6 hours.
 
 **Is it time dependent?** Yes, but only from one edition to the next. All numbers are worked

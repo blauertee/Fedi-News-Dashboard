@@ -158,7 +158,7 @@ export class RankingDialog {
     const decimal = (n: number | null): string => (n === null ? list.unknown : formatDecimal(n));
     const text: Record<Exclude<Column, "title">, string> = {
       outlet,
-      age: article.postedAt === null ? list.unknown : formatSpan(this.composedAt - article.postedAt),
+      age: article.postedAt === null ? list.unknown : formatSpan(this.composedAt - (article.publishedAt ?? article.postedAt)),
       favourites: formatNumber(article.favourites),
       boosts: formatNumber(article.reblogs),
       popularity: decimal(article.popularity),
@@ -199,7 +199,7 @@ function keyOf(column: Column): (row: Row) => string | number | null {
     case "outlet":
       return (r) => r.outlet;
     case "age":
-      return (r) => (r.article.postedAt === null ? null : -r.article.postedAt);
+      return ({ article: { postedAt, publishedAt } }) => (postedAt === null ? null : -(publishedAt ?? postedAt));
     case "favourites":
       return (r) => r.article.favourites;
     case "boosts":

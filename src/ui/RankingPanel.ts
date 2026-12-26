@@ -196,6 +196,7 @@ function attentionGroup(article: ExplainedArticle): HTMLElement {
         ? { term: s.total, value: format(s.counts, { favourites: article.favourites, boosts: article.reblogs }), how: more > 0 ? plural(s.more, more) : undefined }
         : null,
       article.postedAt === null ? null : { term: s.posted, value: formatDateTime(article.postedAt) },
+      article.publishedAt === undefined ? null : { term: s.published, value: formatDateTime(article.publishedAt), how: s.publishedHow },
       ...breakdownRows(article.points, getStrings().ranking.results.points).map((row) => (row.strong ? { ...row, value: formatNumber(article.points.value) } : row)),
     ),
     boosted && !strangers ? note(s.boostIncluded) : null,
@@ -304,6 +305,7 @@ function loosened({ cap, limit, actual }: Relaxation): string {
     "briefing.perSectionMax": s.caps.topSection,
     "briefing.minDistinctSections": s.caps.topSections,
     "section.perOutletMax": s.caps.sectionOutlet,
+    "section.bigStory": s.caps.sectionBig,
     "videos.perOutletMax": s.caps.videoOutlet,
     carryOverMax: s.caps.carried,
     outletShareMax: s.caps.share,

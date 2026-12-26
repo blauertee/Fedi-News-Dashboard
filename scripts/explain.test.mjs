@@ -330,6 +330,16 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     const got = lead(over);
     check(`fails only "${rule}": doesn't lead, and that line says so`, got.lead === plain.canonicalUrl && same(got.checks.filter((c) => !c.ok).map((c) => c.key), [rule]), got);
   }
+  // An old article somebody shared again: old it is, and the explanation says since when.
+  {
+    const published = new Date(NOW - 20 * 24 * HOUR).toISOString();
+    const pool = [item("star", { ...star, publishedAt: published }), plain];
+    const trace = E.newTrace();
+    const edition = E.compose(pool, null, { now: NOW, standingOf: () => "probable" }, trace);
+    const [old, usual] = [url, plain.canonicalUrl].map((u) => explainEdition({ edition, trace, items: pool, interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 }).articles.find((a) => a.url === u));
+    const age = old.story.by.importance.terms.find((t) => t.key === "age").with.age.span;
+    check("an old article shared again doesn't lead, for its age and since when", edition.lead === plain.canonicalUrl && same(old.story.checks.filter((c) => !c.ok).map((c) => c.key), ["fresh"]) && age === 20 * 24 * HOUR && old.publishedAt === NOW - age && usual.publishedAt === undefined, old);
+  }
   const without = explainEdition({ edition: E.compose([plain], null, { now: NOW }), trace: E.newTrace(), items: [plain], interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 });
   check("interests that couldn't be read are missing, not made up", without.articles[0].topics === undefined && without.articles[0].scoreBy === undefined);
 }

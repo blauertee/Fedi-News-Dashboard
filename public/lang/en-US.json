@@ -247,7 +247,7 @@
       "lead": "The big picture of the overview goes to the most important story that meets all conditions for it.",
       "leadCovered": "Several outlets report on it. That is why it got the big picture although another story was slightly more important.",
       "leadNone": "No story met all conditions for the big picture, so the most important one of the overview that may have one stands there.",
-      "sectionLead": "The big picture of a section goes to its most important story that has a picture and a newsroom behind it. Your main sources come first. Your interests only count for the row below.",
+      "sectionLead": "The big picture of a section goes to its most important recent story that has a picture and a newsroom behind it, if need be to an older one. Your main sources come first. An outlet that has all its places on the page already gets it only if no other has such a story. Your interests only count for the row below.",
       "videoLead": "The first video of the row stands at the top.",
       "followUp": "It continues a story you have read.",
       "topics": "Only a followed hashtag brought it. Such stories always stand apart."
@@ -303,6 +303,8 @@
       "total": "In all",
       "points": "Points",
       "posted": "Posted",
+      "published": "Article published",
+      "publishedHow": "by its own word. Its age counts from then",
       "note": "This is what your own Mastodon server knows. On the outlet's server it may be more. The app doesn't read replies; they count nowhere."
     },
     "readout": {
@@ -434,7 +436,7 @@
       "mostPopular": "with the greatest possible popularity"
     },
     "notAsked": {
-      "articleDate": "Whether an article is older than the post about it isn't asked. Its age counts from the post."
+      "undatedArticle": "If neither the article's page nor its preview says when it came out, its age counts from the post."
     },
     "interests": {
       "noTopics": "No topic is known for this story.",
@@ -507,6 +509,7 @@
         "topSections": "Overview, different sections",
         "carried": "Overview, from the previous edition",
         "sectionOutlet": "Section, same outlet",
+        "sectionBig": "One outlet's places, for a section's big picture",
         "videoOutlet": "“Worth watching”, same outlet",
         "share": "One outlet's share of the page"
       }

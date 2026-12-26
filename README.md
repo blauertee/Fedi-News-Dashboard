@@ -449,7 +449,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the languages of stories, the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the languages of stories, what to do with shared posts, the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | the news pool (items + metadata + scores), the current and the last editions, what was read lately, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -505,12 +505,12 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
 
-- **Export** copies the portable PROFILE keys (`topics:tree`, `blockedOutlets`,
+- **Export** copies the portable PROFILE keys (`topics:tree`, `topics:splits`, `blockedOutlets`,
   `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `uiLocale`, `appearance`,
-  `savedStories`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, and
+  `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, and
   the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
-  (`feedSource`, `setupState`, `hashtagFollow`), SECRET and CACHE are never read. The download is a Blob behind
+  (`feedSource`, `setupState`, `hashtagFollow`), `explainRanking` (a tool for this device), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
 - **Import validates the whole file before touching anything:** size cap
   (`profileTransfer.maxFileBytes`), JSON, app id, envelope `format` (a newer one
