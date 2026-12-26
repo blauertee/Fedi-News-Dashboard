@@ -28,6 +28,7 @@ export class StorySteering {
     },
   ) {}
 
+  /** Read what is stored — also again before an edition is made: another tab may have hidden an outlet. */
   async load(): Promise<void> {
     for (const url of await this.deps.dismissedStories.load()) this.dismissed.add(url);
     this.setBlocked(await this.deps.blockedOutlets.getBlocked());
@@ -60,7 +61,12 @@ export class StorySteering {
     const { outletDomain } = story;
     const already = this.blocked.has(outletDomain);
     this.blocked.add(outletDomain);
-    await this.deps.blockedOutlets.block(outletDomain);
+    try {
+      await this.deps.blockedOutlets.block(outletDomain);
+    } catch (err) {
+      if (!already) this.blocked.delete(outletDomain); // not kept, so not said to be
+      throw err;
+    }
     await this.dismiss(story, already ? {} : { hid: outletDomain });
     return () => this.restore(story.url);
   }
@@ -69,9 +75,9 @@ export class StorySteering {
   async restore(url: string): Promise<void> {
     const { dismissedStories, learner, blockedOutlets } = this.deps;
     const { step, hid } = (await dismissedStories.find(url)) ?? {};
+    await dismissedStories.remove(url);
     this.dismissed.delete(url);
     this.deps.onDismissed(url, false);
-    await dismissedStories.remove(url);
     if (step) await learner.undo(step);
     if (hid) {
       this.blocked.delete(hid);
@@ -81,8 +87,13 @@ export class StorySteering {
 
   private async dismiss({ url }: StorySnapshot, changed: { step?: LearnedStep; hid?: string }): Promise<void> {
     this.dismissed.add(url);
-    this.deps.onDismissed(url, true);
-    await this.deps.dismissedStories.add(url, Date.now(), changed);
+    try {
+      await this.deps.dismissedStories.add(url, Date.now(), changed);
+    } catch (err) {
+      this.dismissed.delete(url);
+      throw err;
+    }
+    this.deps.onDismissed(url, true); // once it is stored, as the message says
   }
 }
 

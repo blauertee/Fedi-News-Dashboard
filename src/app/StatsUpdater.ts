@@ -84,9 +84,6 @@ export class StatsUpdater {
     const api = new MastodonApi(this.platform.net, this.instance);
     const ranker = new Ranker(getConfig().ranking);
     const baselines = new OutletBaselineStore(this.platform.storage);
-    const cooccurrence = new CooccurrenceStore(this.platform.storage);
-    const hierarchy = new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics);
-    const topicScorer = new TopicScorer(hierarchy, cooccurrence);
     const now = Date.now();
 
     // Working copies of each item's sharer table; `changed` marks items whose
@@ -161,7 +158,7 @@ export class StatsUpdater {
     const snapshot = await baselines.record(samples, { insertNew: false });
 
     // Re-score everything against the updated baseline + current topic tree.
-    const topicScore = await topicScorer.snapshot();
+    const topicScore = await this.topicScorer().snapshot();
     const lists = await loadOutletLists(this.platform.storage);
     for (const n of next) {
       applyOutletLists(n, lists);
@@ -181,6 +178,22 @@ export class StatsUpdater {
     log.info("stats updated", summary);
     debug.sample("refresh", { stage: "stats", ...summary });
     return next;
+  }
+
+  /**
+   * Score `items` by the interests as they are now, their popularity as it is: what the
+   * user has just said holds for the next edition, not only after the next refresh. In
+   * place; no request, nothing stored.
+   */
+  async rescore(items: readonly NewsItem[]): Promise<void> {
+    const topicScore = await this.topicScorer().snapshot();
+    const ranker = new Ranker(getConfig().ranking);
+    for (const item of items) ranker.applyScore(item, topicScore);
+  }
+
+  private topicScorer(): TopicScorer {
+    const cooccurrence = new CooccurrenceStore(this.platform.storage);
+    return new TopicScorer(new TopicHierarchy(this.topicStore, cooccurrence, getConfig().topics), cooccurrence);
   }
 
   /**

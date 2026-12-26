@@ -38,10 +38,14 @@ export class DismissedStore {
     return (await this.entries(now)).find((e) => e.url === url) ?? null;
   }
 
+  /** Sent away twice (in two tabs, or again from a past edition) it is one entry: Undo takes both back. */
   add(url: string, now = Date.now(), changed: Pick<Dismissed, "step" | "hid"> = {}): Promise<void> {
-    return this.change(now, (others) => {
-      const kept = [...others.filter((e) => e.url !== url), { url, at: now, ...changed }];
-      return kept.slice(-getConfig().cache.dismissedMax);
+    return this.change(now, (all) => {
+      const before = all.find((e) => e.url === url);
+      const step = both(before?.step, changed.step);
+      const hid = changed.hid ?? before?.hid;
+      const entry = { url, at: now, ...(step ? { step } : {}), ...(hid ? { hid } : {}) };
+      return [...all.filter((e) => e.url !== url), entry].slice(-getConfig().cache.dismissedMax);
     });
   }
 
@@ -63,4 +67,15 @@ export class DismissedStore {
     const all = (await this.storage.get<Dismissed[]>("CACHE", KEY, REVISION)) ?? [];
     return all.filter((e) => now - e.at < getConfig().cache.dismissedKeepMs);
   }
+}
+
+/** Two steps as one: from where the first began to where the second ended. */
+function both(first: LearnedStep | undefined, second: LearnedStep | undefined): LearnedStep | undefined {
+  if (!first || !second) return first ?? second;
+  const later = new Map(second.map((c) => [c.id, c]));
+  const began = new Set(first.map((c) => c.id));
+  return [
+    ...first.map((c) => ({ ...c, after: later.get(c.id)?.after ?? c.after })),
+    ...second.filter((c) => !began.has(c.id)),
+  ];
 }

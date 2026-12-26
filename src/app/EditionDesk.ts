@@ -8,6 +8,7 @@ import { compose, hash, previewUpdate, type EditionContext, type UpdatePreview }
 import { storyMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
+import { attempt } from "../util/attempt.js";
 
 /**
  * Where editions are made: hands the composer everything it asks for — which
@@ -22,6 +23,8 @@ export class EditionDesk {
       editions: EditionStore;
       history: ReadHistoryStore;
       steering: StorySteering;
+      /** Score the pool by the interests as they are now (`StatsUpdater.rescore`). */
+      rescore?: () => Promise<void>;
       now?: () => number;
     },
   ) {}
@@ -62,6 +65,7 @@ export class EditionDesk {
     // A provisional edition is made anew, not continued.
     const before = previous?.provisional ? null : (previous?.edition ?? null);
     return this.deps.editions.next(previous?.edition.id ?? null, async () => {
+      await attempt("score by today's interests", this.deps.rescore?.() ?? Promise.resolve());
       const context = await this.context(true);
       await breath();
       const pool = this.deps.pool.currentItems;
@@ -74,7 +78,7 @@ export class EditionDesk {
   private async context(followUps: boolean): Promise<EditionContext> {
     const { storage, pool, history, steering } = this.deps;
     const now = (this.deps.now ?? Date.now)();
-    const [main, read] = await Promise.all([primarySources(storage).list(), history.list(now)]);
+    const [main, read] = await Promise.all([primarySources(storage).list(), history.list(now), steering.load()]);
     pool.markRead(read.map((r) => r.url));
     const items = pool.currentItems;
     const stories = storyMatcher(items, { leadRank: outletRank(main) });

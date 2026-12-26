@@ -34,15 +34,17 @@ export class SavedStore {
     return isSavedList(stored) ? stored : [];
   }
 
-  async add(story: Pick<StorySnapshot, "url" | "title" | "outlet" | "publishedAt">, now = Date.now()): Promise<void> {
+  /** Keep a story. False: it isn't one that can be kept. */
+  async add(story: Pick<StorySnapshot, "url" | "title" | "outlet" | "publishedAt">, now = Date.now()): Promise<boolean> {
     const { titleMaxChars } = getConfig().ui.edition.history;
     const { url, outlet, publishedAt } = story;
     const saved: SavedStory = { url, title: story.title.slice(0, titleMaxChars), outlet, publishedAt, savedAt: now };
     if (!isSavedStory(saved)) {
       log.warn("not a story that can be kept", { url });
-      return;
+      return false;
     }
     await this.change((list) => [saved, ...list.filter((s) => s.url !== url)]);
+    return true;
   }
 
   /** Undo a `remove`: back in its old place. */

@@ -6,6 +6,7 @@ import { outletNames } from "../pipeline/outletName.js";
 import { EDITION_LOCK } from "./RefreshProtocol.js";
 import { LocalLockRunner, type LockRunner } from "../platform/sync/LockRunner.js";
 import { getConfig } from "../config/Config.js";
+import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("edition");
@@ -110,14 +111,20 @@ export class EditionStore {
       page: pageOf(edition, pool, outletNames(pool)),
       ...(provisional ? { provisional } : {}),
     };
+    // A full disk is no reason to show nothing: this tab has its edition, the next one makes its own.
+    await attempt("store the edition", this.keep(current));
+    return current;
+  }
+
+  private async keep(current: CurrentEdition): Promise<void> {
+    const { id } = current.edition;
     const before = await this.load();
-    if (before && !before.provisional && before.edition.id !== edition.id) {
-      const kept = [before.page, ...(await this.past()).filter((e) => e.id !== edition.id && e.id !== before.page.id)];
+    await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
+    if (before && !before.provisional && before.edition.id !== id) {
+      const kept = [before.page, ...(await this.past()).filter((e) => e.id !== id && e.id !== before.page.id)];
       await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
     }
-    await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
-    log.debug("edition saved", { id: edition.id, provisional });
-    return current;
+    log.debug("edition saved", { id, provisional: current.provisional === true });
   }
 
   /** The editions before the current one, newest first. */
