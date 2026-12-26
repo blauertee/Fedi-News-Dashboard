@@ -26,6 +26,13 @@ export class EditionDesk {
     },
   ) {}
 
+  /** Whether `least` stories or more have reached the pool since `current` was made — an upper bound for `preview`, at next to no cost. */
+  hasArrivals(current: CurrentEdition, least: number): boolean {
+    const known = new Set(current.edition.known);
+    let left = least;
+    return this.deps.pool.currentItems.some((i) => !known.has(hash(i.canonicalUrl)) && --left <= 0);
+  }
+
   /** What a new edition would bring compared with `current`. */
   async preview(current: CurrentEdition | null): Promise<UpdatePreview> {
     const items = this.deps.pool.currentItems;
@@ -36,7 +43,9 @@ export class EditionDesk {
       const older = items.filter((i) => Date.parse(i.sourcePostCreatedAt) <= composedAt);
       edition = { ...edition, known: [...edition.known, ...older.map((i) => hash(i.canonicalUrl))] };
     }
-    return previewUpdate(items, edition, await this.context(false));
+    const context = await this.context(false);
+    await breath();
+    return previewUpdate(items, edition, context);
   }
 
   /** How many new stories that would be (`qualifyingCount`). */
@@ -54,6 +63,7 @@ export class EditionDesk {
     const before = previous?.provisional ? null : (previous?.edition ?? null);
     return this.deps.editions.next(previous?.edition.id ?? null, async () => {
       const context = await this.context(true);
+      await breath();
       const pool = this.deps.pool.currentItems;
       const edition = compose(pool, before, context);
       return edition.blocks.length === 0 ? null : { edition, pool, provisional: partial && before === null };
@@ -77,4 +87,9 @@ export class EditionDesk {
       ...(followUps && read.length > 0 ? { followUpOf: followUpMatcher(items, read, now) } : {}),
     };
   }
+}
+
+/** Let the browser react between two pieces of work that each keep a slow computer busy for a while. */
+function breath(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve));
 }

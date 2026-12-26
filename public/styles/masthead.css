@@ -94,6 +94,7 @@
   .beside__state--new { display: none; }
   .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
   .top__do .act { padding-inline: .3125rem; }
+  :root:not([data-text="xlarge"]) .top__do .act { font-size: min(var(--t-s), 4cqi); }  /* three of them in one line */
   .beside__tomorrow { display: none; }
   .bar__in { flex-wrap: wrap; gap: 0; }
   .tabs { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-left: calc(var(--gutter) - .625rem); }

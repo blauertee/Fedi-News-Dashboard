@@ -332,9 +332,10 @@ function placeMenu(menu: HTMLElement): void {
   if (wide > 0) menu.style.left = `${menu.offsetLeft - wide}px`;
 }
 
-/** A headline whose short compounds ("US-Militär", "ISS-Crew") stay on one line. */
+/** A headline whose short compounds ("US-Militär", "ISS-Crew") stay on one line, and in which no dash opens one. */
 function unbroken(title: string): (string | HTMLElement)[] {
   return title
+    .replace(/ ([-–—]) /g, "\u00a0$1 ")
     .split(/((?<![\p{L}-])\p{Lu}{2,3}-\p{L}{2,9}(?![\p{L}-]))/u)
     .map((part, i) => (i % 2 === 1 ? el("span", "nb", part) : part))
     .filter((part) => part !== "");

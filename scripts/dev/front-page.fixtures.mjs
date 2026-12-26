@@ -113,17 +113,25 @@ export function server(opts = {}) {
   return { route, requests, set: (next) => Object.assign(state, next) };
 }
 
-/** Page script: the page's clock runs from `now`; its start can be moved later through `localStorage.clock`. */
+/**
+ * Page script: the page's clock starts at `now` and runs on across reloads — going
+ * back even a moment would put the stored edition into the future. Setting
+ * `localStorage.clock` makes the next page start at that time.
+ */
 export function clockScript(now) {
   return `(() => {
     const Real = Date;
     let base = ${now};
-    try { base = Number(localStorage.getItem("clock")) || base; } catch {}
+    try {
+      base = Number(localStorage.getItem("clock")) || Number(localStorage.getItem("clockWas")) || base;
+      localStorage.removeItem("clock");
+    } catch {}
     const shift = base - Real.now();
     globalThis.Date = class extends Real {
       constructor(...a) { a.length ? super(...a) : super(Real.now() + shift); }
       static now() { return Real.now() + shift; }
     };
+    addEventListener("pagehide", () => { try { localStorage.setItem("clockWas", Real.now() + shift); } catch {} });
   })()`;
 }
 

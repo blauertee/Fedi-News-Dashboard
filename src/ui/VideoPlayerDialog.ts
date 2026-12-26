@@ -533,7 +533,10 @@ export class VideoPlayerDialog {
   }
 
   private siteName(item: NewsItem | null = this.item): string {
-    return item?.video?.provider || item?.outletName || item?.outletDomain || "";
+    const provider = item?.video?.provider ?? "";
+    // Without a name of its own a provider is a host ("ndr.de"): then the outlet's name says more.
+    const named = provider !== "" && !provider.includes(".");
+    return (named ? provider : item?.outletName) || provider || item?.outletDomain || "";
   }
 
   /** Aspect ratio from the video's size (clamped), or the default. */

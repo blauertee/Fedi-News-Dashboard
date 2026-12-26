@@ -234,6 +234,12 @@ export class FrontPageController {
     if (!document.hidden && this.previewDirty) this.poolChanged();
   }
 
+  /** An edition has been dealt with: news that came meanwhile still have to be looked at. */
+  private done(): void {
+    this.busy = false;
+    if (this.previewDirty) this.poolChanged();
+  }
+
   /** Ask `decideEdition`, and do what it says. `opening`: nothing is on screen yet. */
   private async decide(opening: boolean): Promise<void> {
     this.busy = true;
@@ -260,7 +266,7 @@ export class FrontPageController {
       else if (opening || this.page.shown === null) await this.showCurrent("replace");
       this.showStale(decision.stale);
     } finally {
-      this.busy = false;
+      this.done();
     }
   }
 
@@ -366,9 +372,11 @@ export class FrontPageController {
       if (this.page.shown === null && this.deps.pool.currentItems.length > 0) await this.compose("replace");
       return;
     }
+    const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
+    // Most openings: nothing has come since. That is quick to see, a dry run isn't.
+    if (!this.desk.hasArrivals(current, least)) return this.say({ kind: this.asked ? "none" : "current" });
     const { newUrls, newLead } = await this.desk.preview(current);
     if (current !== this.current) return;
-    const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
     if (newUrls.length >= least) {
       this.say({ kind: "new", count: newUrls.length, lead: newLead?.isNew ? newLead.title : null });
     } else if (this.asked) this.say({ kind: "none" });
@@ -412,7 +420,7 @@ export class FrontPageController {
       this.asked = false;
       await this.compose("push", news);
     } finally {
-      this.busy = false;
+      this.done();
     }
   }
 

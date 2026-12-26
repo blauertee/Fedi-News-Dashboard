@@ -95,7 +95,7 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("videos: those on the overview are listed too", (() => { const v = M.frontViews(page([{ kind: "briefing", stories: [story("t", { kind: "video", video: { kind: "file", src: "https://x.example/a.mp4", poster: null, durationSec: 9 } })] }, { kind: "videos", stories: [story("u", { kind: "video" })] }])); return ids(v[1].already) === "t"; })());
   check("section: its top stories are listed as already read about on the overview", ids(world.already) === "a,c" && ids(germany.already) === "b" && sport.already.length === 0);
   check("the rest has no larger story", more.lead === null && more.stories.length === 2);
-  check("contents line: the first headline; not a joke's, if there is another", M.firstTitle(germany) === "Title g2" && M.firstTitle(more) === "Title m2" && M.firstTitle({ ...more, stories: [more.stories[0]] }) === "Title m1");
+  check("contents line: the first headline; not a joke's, if there is another", M.firstTitle(germany) === "Title g2" && M.firstTitle(more) === "Title m2" && M.firstTitle({ ...more, stories: [more.stories[1]] }) === "Title m1");
   check("the way on: from view to view, ending after the last", M.nextView(views, "germany").id === "world" && M.nextView(views, "videos").id === "more" && M.nextView(views, "more") === null && M.nextView(views, "culture") === null);
   check("watch all: the short ones, in page order", ids(M.queueOf(videos)) === "v1,v3");
 
@@ -107,6 +107,7 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   const noLead = M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null }), story("y")] }]));
   check("no story fit to lead: one with a picture stands at the top all the same", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
   check("nothing with a picture: no larger story", M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null })] }]))[0].lead === null);
+  check("the rest: satire comes last", ids(M.storiesIn(M.frontViews(page([{ kind: "more", stories: [story("joke", { flags: { satire: true } }), story("a"), story("b")] }]))[0])) === "a,b,joke");
   check("an empty edition has no views", M.frontViews(page([])).length === 0);
   check("no top block: the page starts with the first section", M.frontViews(page([{ kind: "section", section: "world", stories: [story("x")] }])).map((v) => v.id).join() === "world");
   check("only follow-ups: still an overview, without a larger story", (() => { const [v] = M.frontViews(page([{ kind: "continuity", stories: [story("x")] }])); return v.id === "overview" && v.lead === null && v.followUps.length === 1; })());
@@ -283,6 +284,7 @@ function item(id, over = {}) {
   await steering.block(s3);
   now += 2 * HOUR;
   pool.appendItems([0, 1, 2, 3].map((i) => item(`new${i}`, { ageH: -1, section: "world", popularity: 0.9, outletDomain: `n${i}.example` })));
+  check("desk: arrivals are seen without a dry run", desk.hasArrivals(first, 4) && !desk.hasArrivals(first, 5));
   check("desk: new stories are counted", (await desk.count(first)) >= 3, await desk.count(first));
   const second = await desk.compose(first);
   const urls = storiesOf(second.page).map((s) => s.url);

@@ -36,8 +36,8 @@ export function frontViews(page: EditionPage): FrontView[] {
   const inner: FrontView[] = [
     ...sections.map((b) => view(b.section!, b.stories, pictured(b.stories.slice(0, LEAD_CANDIDATES)) ?? pictured(b.stories) ?? b.stories[0]!)),
     ...split("videos", of("videos"), of("videos")[0] ?? null),
-    // They belong together only because they fit nowhere else: none leads.
-    ...split("more", of("more"), null),
+    // They belong together only because they fit nowhere else: none leads, and a joke doesn't open them.
+    ...split("more", [...of("more")].sort((a, b) => Number(a.flags?.satire ?? false) - Number(b.flags?.satire ?? false)), null),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const overview = view("overview", top, top.find((s) => s.url === page.lead) ?? pictured(top));
   const followUps = of("continuity");
@@ -146,6 +146,7 @@ export function editionLine(e: { composedAt: number; daypart: Daypart }, now: nu
 export function alsoAt(outlets: readonly string[]): string {
   const s = getStrings().story;
   const { alsoMaxNames } = getConfig().ui.story;
-  if (outlets.length <= alsoMaxNames) return format(s.alsoAt, { outlets: formatList(outlets) });
-  return format(s.alsoAtMore, { outlets: outlets.slice(0, alsoMaxNames).join(", ") });
+  const names = outlets.map((o) => o.replace(/(?<![^\s])(\p{L})-/gu, "$1\u2011")); // "t-online" stays in one piece
+  if (names.length <= alsoMaxNames) return format(s.alsoAt, { outlets: formatList(names) });
+  return format(s.alsoAtMore, { outlets: names.slice(0, alsoMaxNames).join(", ") });
 }

@@ -543,7 +543,6 @@ const scenarios = {
         check("a feed without news explains itself", title === DE.empty.title && (await s.ev("[...document.querySelectorAll('.empty .btn')].map((b) => b.textContent)")).includes(DE.empty.findSources), title);
         const before = fake.requests.length;
         await s.ev("window.__fedi.storage.set('CACHE', 'discover:offered', true, 1)");
-        await s.ev("localStorage.setItem('clock', Date.now()); 0"); // the page's clock runs on
         await reload(s.send);
         await s.until("document.querySelector('.empty__title') !== null", Boolean);
         await sleep(1500);

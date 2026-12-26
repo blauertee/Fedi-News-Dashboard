@@ -8,7 +8,8 @@
  *   node --experimental-websocket scripts/dev/front-page-shots.mjs <pool.json> <now> <outDir> [options]
  *
  *   --pictures <dir>    local pictures to show (default: none, every story is text only)
- *   --views a,b         views to open (default overview,germany,videos)
+ *   --views a,b         views to open (default overview,germany,videos), and what lies over them:
+ *                       menu, why, editions, saved, read, settings, settings-helper, player
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
  *   --read url,…        addresses in the read history   --weather
@@ -51,6 +52,7 @@ await stubNetwork(browser, (req) => {
   const u = new URL(req.url);
   if (u.hostname === "localhost") return null;
   if (u.hostname === "social.invalid") return { status: 200, body: [] };
+  if (/\.mp4|\/embed/.test(u.pathname)) return new Promise(() => {}); // a video that goes on loading
   if (files.length === 0) return { status: 404, body: "" };
   let h = 0;
   for (const c of req.url) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -83,8 +85,23 @@ await evaluate(send, `(async () => {
 })()`);
 await reload(send);
 for (let i = 0; i < 100 && !(await evaluate(send, "!!document.querySelector('.view .story, .empty')")); i++) await sleep(100);
+/** What isn't a view: how to get there from the page. */
+const click = (selector) => `document.querySelector(${JSON.stringify(selector)})?.click();`;
+const wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;
+const OVER = {
+  menu: click(".item [aria-haspopup=menu]"),
+  why: click(".item [aria-haspopup=menu]") + click(".menu [data-action=why]"),
+  editions: click(".when"),
+  saved: `[...document.querySelectorAll(".view:not([hidden]) .save[aria-pressed=false]")].slice(0, 4).forEach((b) => b.click()); ${wait(500)} ${click("#saved-btn")}`,
+  read: `window.open = () => null; [...document.querySelectorAll(".view:not([hidden]) .item .title a")].slice(0, 4).forEach((a) => a.click()); ${wait(500)} ${click("#saved-btn")} ${wait(500)} ${click("#saved-tab-read")}`,
+  settings: click("#settings-btn"),
+  "settings-helper": `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} document.querySelector("#settings-hours").scrollIntoView({ block: "center" });`,
+  player: `${click("#tab-videos")} ${wait(300)} ${click(".view:not([hidden]) .title a")}`,
+};
 for (const view of views) {
-  await evaluate(send, `document.querySelector("#tab-${view}")?.click()`);
+  await evaluate(send, `(async () => { document.querySelector("dialog[open]")?.close(); document.querySelector("#front-page").dispatchEvent(new Event("pointerdown", { bubbles: true })); document.querySelector(".toast").hidden = true; ${OVER[view] ? `${click("#tab-overview")} ${wait(300)} ${OVER[view]}` : click(`#tab-${view}`)} })()`);
+  await sleep(500);
+  if (OVER[view]) await evaluate(send, "document.querySelector('.toast').hidden = true; Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => 1)");
   await evaluate(send, `Promise.all([...document.querySelectorAll(".view:not([hidden]) img")].map((i) => { i.loading = "eager"; return i.complete || new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 5000); }); })).then((all) => Promise.allSettled([...document.querySelectorAll(".view:not([hidden]) img")].map((i) => i.decode()))).then(() => 1)`);
   await sleep(300);
   const size = has("full") ? await evaluate(send, "({ w: innerWidth, h: document.documentElement.scrollHeight })") : null;
