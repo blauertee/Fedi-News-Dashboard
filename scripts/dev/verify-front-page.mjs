@@ -1445,7 +1445,7 @@ const scenarios = {
         check(`${tag} …with room for the names`, narrowest >= 110, narrowest);
         await s.shot("settings");
         await s.click(button("#schach nie abonnieren"));
-        const never = await s.until(list, (r) => r.some((x) => x.includes(T.neverNote)));
+        const never = await s.until(list, (r) => r.length === 2 && r.some((x) => x.includes(T.neverNote)));
         check(`${tag} "Never": unfollowed, and remembered with a way back`, never.length === 2 && fake.posts.includes("/api/v1/tags/schach/unfollow"), [never, fake.posts]);
         await s.click(button("#schach wieder erlauben"));
         await s.until(list, (r) => r.length === 1);
