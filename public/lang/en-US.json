@@ -266,7 +266,9 @@
     "findSources": "Find news sources",
     "lookBack": "Look further back",
     "allHidden": "All stories are about topics or from websites you chose to hide.",
-    "showHidden": "See hidden websites"
+    "showHidden": "See hidden websites",
+    "otherLanguages": "All new stories are in languages that weren't chosen for this page.",
+    "showLanguages": "Choose languages"
   },
   "login": {
     "title": "Sign in with Mastodon",
@@ -315,6 +317,21 @@
     "feedSourceHint": "Everyone you follow, or just one of your Mastodon lists. The page is rebuilt when you close this window.",
     "feedHome": "Everyone I follow",
     "feedList": "List: {title}",
+    "languages": "Languages of stories",
+    "languagesHint": "Also holds for whatever others recommend.",
+    "languagesWhen": "The page is rebuilt when you close the settings. Earlier editions stay as they are.",
+    "languagesAll": "All languages",
+    "languagesSome": "Only some",
+    "languageCount": {
+      "one": "{count} story right now",
+      "other": "{count} stories right now"
+    },
+    "languagesHidden": {
+      "one": "{count} story in other languages hidden",
+      "other": "{count} stories in other languages hidden"
+    },
+    "languagesLook": "See them",
+    "languagesLookLabel": "See the hidden stories in other languages",
     "span": "How far back",
     "spanHint": "A new edition considers stories from this period. The page is rebuilt when you close this window.",
     "spanHours": {
@@ -362,6 +379,10 @@
   "pick": {
     "primaryTitle": "Choose main sources",
     "regionalTitle": "Choose regional sources",
+    "hiddenStoriesTitle": "In other languages",
+    "hiddenStoriesText": "These stories aren't on the page because they are in another language, or because their language couldn't be told.",
+    "hiddenStoryFrom": "{outlet} · {language}",
+    "languageUnknown": "language unclear",
     "empty": "Once there are stories, you can choose sources here.",
     "done": "Done"
   },
@@ -377,6 +398,7 @@
     "skipped": "Skipped",
     "steps": {
       "sources": "News sources",
+      "languages": "Languages of stories",
       "primarySources": "Main sources",
       "regionalOutlets": "Regional sources",
       "town": "Weather",
@@ -386,6 +408,7 @@
       "simpleMode": "Finish"
     },
     "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty sources make for a full edition.",
+    "languagesText": "Which languages may stories be in? The page then never shows any others, even if somebody recommends them.",
     "primaryText": "Which one to three outlets should come first in the overview?",
     "regionalText": "Which sources report from the area? Their stories get a section of their own.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",

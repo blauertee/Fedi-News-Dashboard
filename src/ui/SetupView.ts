@@ -4,6 +4,7 @@ import { getStrings, format, formatList, plural } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
 import { setChoice, switchInput, textField } from "./formParts.js";
 import { icon } from "./icons.js";
+import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
 import { placeText, weatherPicker } from "./weatherPicker.js";
 
@@ -40,6 +41,8 @@ export class SetupView {
   private states = new Map<SetupStep, StepState>();
   private open: Step = "sources";
   private shown = false;
+  /** The languages of stories as ticked in the checklist; they hold once confirmed with "Next". */
+  private languages: string[] | null = null;
   /** Main and regional sources as they were when it opened. */
   private sourcesBefore = "";
 
@@ -50,6 +53,7 @@ export class SetupView {
     const nameOf = (id: string): string => v().outlets.find((o) => o.id === id)?.name ?? id;
     this.parts = {
       sources: { body: () => this.sources(), value: () => (this.following === null ? "" : plural(settings.followedCount, this.following)) },
+      languages: { body: () => this.storyLanguages(), value: () => languagesText(v().languages.allowed) },
       primarySources: { body: () => this.outlets("primary", s.primaryText), value: () => formatNames(v().primary.map(nameOf)) },
       regionalOutlets: { body: () => this.outlets("regional", s.regionalText), value: () => formatNames(v().regional.map(nameOf)) },
       town: { body: () => this.town(), value: () => (v().weather.state !== "off" && v().weather.place ? placeText(v().weather.place!) : "") },
@@ -80,6 +84,8 @@ export class SetupView {
     const [values, progress] = await Promise.all([this.opts.actions.load(), this.opts.progress()]);
     this.values = values;
     this.states = new Map(progress.steps.map(({ step, state }) => [step, state]));
+    // Suggested for a new page: only its own language. Nothing holds before it is confirmed.
+    this.languages = values.languages.allowed ?? (this.states.get("languages") === "open" ? [pageLanguage()] : null);
     this.open = [...this.rows.keys()].find((step) => this.states.get(step) === "open") ?? "simpleMode";
     this.shown = true;
     this.sourcesBefore = this.chosenSources;
@@ -115,8 +121,11 @@ export class SetupView {
   async outletsChanged(): Promise<void> {
     if (!this.isShown) return;
     const before = this.values!.outlets.length;
-    this.values!.outlets = (await this.opts.actions.load()).outlets;
+    const { outlets, languages } = await this.opts.actions.load();
+    this.values!.outlets = outlets;
+    this.values!.languages.stories = languages.stories;
     if (before > 0) return; // don't take a list from under somebody ticking
+    this.drawRow("languages");
     this.drawRow("primarySources");
     this.drawRow("regionalOutlets");
   }
@@ -175,11 +184,14 @@ export class SetupView {
 
   // ---- the steps -----------------------------------------------------------------------
 
-  /** `chosen`: whether there is anything to go on with; without, "Next" means the same as "Skip". */
-  private next(step: Step, chosen: (() => boolean) | null): HTMLElement {
+  /** `chosen`: whether there is anything to go on with; without, "Next" means the same as "Skip". `confirm`: what "Next" does first. */
+  private next(step: Step, chosen: (() => boolean) | null, confirm: () => void = () => {}): HTMLElement {
     const s = getStrings().setup;
     const row = el("div", "step-row__do");
-    const next = button("btn", s.next, () => this.settle(step, chosen === null || chosen() ? "done" : "skipped"));
+    const next = button("btn", s.next, () => {
+      confirm();
+      this.settle(step, chosen === null || chosen() ? "done" : "skipped");
+    });
     next.dataset["next"] = "";
     row.append(next);
     if (chosen) row.append(button("btn btn--text", s.skip, () => this.settle(step, "skipped")));
@@ -197,6 +209,16 @@ export class SetupView {
     else row.append(find);
     const count = this.following === null ? [] : [el("p", "", plural(s.settings.followedCount, this.following))];
     return [el("p", "hint", s.setup.sourcesText), ...count, row];
+  }
+
+  private storyLanguages(): HTMLElement[] {
+    const { languages } = this.values!;
+    const form = languageForm("setup", { ...languages, allowed: this.languages }, (allowed) => (this.languages = allowed));
+    const confirm = (): void => {
+      languages.allowed = this.languages;
+      void this.opts.actions.onLanguages(this.languages);
+    };
+    return [el("p", "hint", getStrings().setup.languagesText), form, this.next("languages", null, confirm)];
   }
 
   private outlets(kind: "primary" | "regional", text: string): HTMLElement[] {

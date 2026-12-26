@@ -340,6 +340,8 @@ export interface Strings {
     lookBack: string;
     allHidden: string;
     showHidden: string;
+    otherLanguages: string;
+    showLanguages: string;
   };
   /** ui/FediLogin.ts + App.beginLogin status */
   login: {
@@ -397,6 +399,19 @@ export interface Strings {
     feedHome: string;
     /** `{title}` */
     feedList: string;
+    /** Which languages stories may be in; the name of the setting and of its window. */
+    languages: string;
+    languagesHint: string;
+    /** In the window where they are chosen. */
+    languagesWhen: string;
+    languagesAll: string;
+    languagesSome: string;
+    /** `{count}` — under a language */
+    languageCount: Plural;
+    /** `{count}` */
+    languagesHidden: Plural;
+    languagesLook: string;
+    languagesLookLabel: string;
     span: string;
     spanHint: string;
     /** `{count}` */
@@ -444,6 +459,11 @@ export interface Strings {
   pick: {
     primaryTitle: string;
     regionalTitle: string;
+    hiddenStoriesTitle: string;
+    hiddenStoriesText: string;
+    /** `{outlet}` `{language}` */
+    hiddenStoryFrom: string;
+    languageUnknown: string;
     empty: string;
     done: string;
   };
@@ -461,6 +481,7 @@ export interface Strings {
     skipped: string;
     steps: {
       sources: string;
+      languages: string;
       primarySources: string;
       regionalOutlets: string;
       town: string;
@@ -470,6 +491,7 @@ export interface Strings {
       simpleMode: string;
     };
     sourcesText: string;
+    languagesText: string;
     primaryText: string;
     regionalText: string;
     textSizeText: string;

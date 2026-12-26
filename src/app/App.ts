@@ -325,6 +325,7 @@ export class App {
       hashtags,
       blockedOutlets: this.blockedOutlets,
       steering: front.steering,
+      languages: front.languages,
       instance,
       items: () => pool.currentItems,
       loadLists: () => api.lists(),
@@ -337,6 +338,8 @@ export class App {
       onChangeLanguage: (choice) => void this.changeLanguage(choice),
       onInterval: () => void this.startScheduler(),
       onRebuild: () => void this.rebuildPool(),
+      onOutdated: () => front.editions.outdate(),
+      onRenew: () => void attempt("make a new edition", front.renew()),
       onStartPage: (what) => {
         void (what === "simple" ? front.redraw() : front.renderWeather());
         this.wallChannel.post({ type: "startPage" });
@@ -487,6 +490,10 @@ export class App {
     // What a hidden website posts never reaches the pool: with one hidden, that is the likely reason.
     const hidden = session.pool.currentItems.length > 0 || session.front.steering.blocked.size > 0;
     const findSources = { label: s.empty.findSources, helper: true, onClick: () => session.discover.open() };
+    if (session.pool.currentItems.length > 0 && session.pool.currentItems.every((i) => session.front.languages.hides(i))) {
+      const showLanguages = { label: s.empty.showLanguages, helper: true, onClick: () => session.settings.open("languages") };
+      return { title: s.empty.title, text: s.empty.otherLanguages, actions: [showLanguages] };
+    }
     const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
     const lookBack = { label: s.empty.lookBack, helper: true, onClick: () => void this.lookBack() };
     return {
@@ -542,7 +549,7 @@ export class App {
       await front.editions.clear();
       front.forget();
       await front.composeAnew();
-    }
+    } else await attempt("make a new edition", front.renew()); // other languages were chosen
     this.setupFirst = false;
     void this.maybeOpenDiscover();
   }

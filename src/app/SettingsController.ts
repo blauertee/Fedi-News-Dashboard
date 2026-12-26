@@ -2,6 +2,7 @@ import type { Platform } from "./Bootstrap.js";
 import type { SettingsStore } from "./SettingsStore.js";
 import type { BlockedOutletStore } from "./BlockedOutletStore.js";
 import type { StorySteering } from "./StorySteering.js";
+import type { StoryLanguageStore } from "./StoryLanguageStore.js";
 import type { NewsItem } from "../domain/models.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import type { StartPageServices } from "../startpage/services.js";
@@ -12,7 +13,9 @@ import { AppearanceStore, applyAppearance } from "./AppearanceStore.js";
 import { primarySources, regionalOutlets } from "./OutletListStore.js";
 import { outletNames } from "../pipeline/outletName.js";
 import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
+import type { LanguageStory } from "../ui/LanguageSettings.js";
 import { getLocale } from "../lang/Strings.js";
+import { isItemExpired } from "../util/age.js";
 import type { HashtagFeature } from "./HashtagFeature.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
@@ -28,6 +31,7 @@ export interface SettingsDeps {
   hashtags: HashtagFeature;
   blockedOutlets: BlockedOutletStore;
   steering: StorySteering;
+  languages: StoryLanguageStore;
   instance: string;
   /** The news as they are now: where the outlets to choose from are taken from. */
   items(): readonly NewsItem[];
@@ -40,6 +44,10 @@ export interface SettingsDeps {
   onInterval(): void;
   /** The feed source or the time span changed: the pool must be rebuilt. */
   onRebuild(): void;
+  /** The languages of stories changed (stored): the current edition may show what it no longer should. */
+  onOutdated(): Promise<void>;
+  /** …and nobody is choosing any more: time for another one. */
+  onRenew(): void;
   /** Weather or simple mode changed (stored). `simple`: the page's menus change too. */
   onStartPage(what: "weather" | "simple"): void;
   onBackgroundOff(): void;
@@ -62,6 +70,7 @@ export class SettingsController {
   /** Writes in flight — awaited before a rebuild reads the settings. */
   private writes: Promise<unknown> = Promise.resolve();
   private rebuild = false;
+  private renew = false;
 
   constructor(
     root: HTMLElement,
@@ -119,6 +128,11 @@ export class SettingsController {
         await this.write(weather.turnOff());
         deps.onStartPage("weather");
       },
+      onLanguages: async (allowed) => {
+        this.renew = true;
+        await this.write(deps.languages.save(allowed).then(() => deps.onOutdated()));
+        await mark("languages");
+      },
       onPrimary: outletList("primary"),
       onRegional: outletList("regional"),
       onOpenSources: () => deps.onOpenSources(),
@@ -147,9 +161,9 @@ export class SettingsController {
       onOpenInterests: () => deps.onOpenInterests(),
       onLogout: () => deps.onLogout(),
       onClose: () => {
-        if (!this.rebuild) return;
-        this.rebuild = false;
-        void this.settled().then(() => deps.onRebuild());
+        const { rebuild, renew } = this;
+        this.rebuild = this.renew = false;
+        if (rebuild || renew) void this.settled().then(() => (rebuild ? deps.onRebuild() : deps.onRenew()));
       },
       ...(deps.transferSection ? { transferSection: deps.transferSection } : {}),
     });
@@ -172,12 +186,12 @@ export class SettingsController {
   }
 
   private async load(): Promise<SettingsValues> {
-    const { platform, settings, services, blockedOutlets } = this.deps;
+    const { platform, settings, services, blockedOutlets, languages } = this.deps;
     const { prefs } = services;
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
@@ -187,6 +201,7 @@ export class SettingsController {
       regionalOutlets(storage).list(),
       blockedOutlets.getBlocked(),
       this.deps.hashtags.controller.state(),
+      languages.load(),
     ]);
     return {
       appearance,
@@ -198,12 +213,22 @@ export class SettingsController {
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
       ...(platform.readerView ? { readerView } : {}),
       weather,
+      languages: { allowed: allowed && [...allowed], stories: this.stories(items) },
       outlets: outletsIn(items),
       primary,
       regional,
       hashtags,
       hidden: [...blocked].sort().map((id) => ({ id, name: nameOf({ outletDomain: id }) })),
     };
+  }
+
+  /** The stories a new edition could have if any language would do, newest first. */
+  private stories(items: readonly NewsItem[]): LanguageStory[] {
+    const nameOf = outletNames(items);
+    return items
+      .filter((i) => !isItemExpired(i) && !this.deps.steering.excludes(i))
+      .sort((a, b) => Date.parse(b.sourcePostCreatedAt) - Date.parse(a.sourcePostCreatedAt))
+      .map((i) => ({ title: i.title, outlet: nameOf(i), lang: i.lang ?? null }));
   }
 
   private async weather(): Promise<SettingsValues["weather"]> {

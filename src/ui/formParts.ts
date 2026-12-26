@@ -97,18 +97,20 @@ export function textField(id: string, label: string, value: string, maxLength: n
 export interface CheckOption {
   id: string;
   name: string;
+  /** Something to know about it, in small print. */
+  note?: string;
 }
 
 /**
  * Large rows to tick. `chosen` keeps the order in which they were ticked; once
- * `max` are, the others can't be.
+ * `max` are, the others can't be; the last `min` can't be unticked.
  */
-export function checkList(options: CheckOption[], chosen: readonly string[], max: number, change: (chosen: string[]) => void): HTMLElement {
+export function checkList(options: CheckOption[], chosen: readonly string[], max: number, change: (chosen: string[]) => void, min = 0): HTMLElement {
   let ids = [...chosen];
   const list = el("div", "checks");
   const boxes: HTMLInputElement[] = [];
   const sync = (): void => {
-    for (const b of boxes) b.disabled = !b.checked && ids.length >= max;
+    for (const b of boxes) b.disabled = b.checked ? ids.length <= min : ids.length >= max;
   };
   for (const o of options) {
     const box = el("input", "");
@@ -122,7 +124,9 @@ export function checkList(options: CheckOption[], chosen: readonly string[], max
     });
     boxes.push(box);
     const label = el("label", "check");
-    label.append(box, el("span", "", o.name));
+    const text = el("span", "", o.name);
+    if (o.note) text.append(el("small", "", o.note));
+    label.append(box, text);
     list.append(label);
   }
   sync();

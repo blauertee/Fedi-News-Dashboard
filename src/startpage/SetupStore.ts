@@ -10,6 +10,7 @@ const { key: KEY, rev: REVISION } = SETUP_STATE;
 export const SETUP_STEPS = [
   "signedIn",
   "sources",
+  "languages",
   "primarySources",
   "regionalOutlets",
   "town",
