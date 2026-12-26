@@ -338,7 +338,6 @@ const scenarios = {
       await sleep(1500);
       const name = await s.ev(`(() => { const m = document.querySelector('extensions-manager'); const list = m?.shadowRoot?.querySelector('extensions-item-list'); const item = list?.shadowRoot?.querySelector('extensions-item'); return item?.shadowRoot?.querySelector('#name')?.textContent?.trim() + ' | ' + item?.shadowRoot?.querySelector('#description')?.textContent?.trim(); })()`);
       check("manifest name/description localised (__MSG_*__ → German)", typeof name === "string" && name.includes("Fedi News Dashboard") && name.includes("denen Sie"), name);
-      await s.shot("extensions");
     });
   },
 };

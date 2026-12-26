@@ -8,13 +8,15 @@
  * chrome context — needed to open a tab the way Ctrl+T does, read the home-page
  * setting, accept a permission prompt) and WebDriver BiDi (console + network
  * events) enabled on free local ports. Node 21 needs `--experimental-websocket`
- * for the BiDi socket; Node 22+ has WebSocket built in.
+ * for the BiDi socket; Node 22+ has WebSocket built in. A command nobody answers fails after a
+ * while, by name (replies.mjs).
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Replies, inTime } from "./replies.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,7 +38,8 @@ class Marionette {
     this.socket = socket;
     this.buf = "";
     this.id = 0;
-    this.pending = new Map();
+    this.replies = new Replies();
+    socket.on("close", () => this.replies.end("Firefox is gone"));
     this.hello = new Promise((resolve) => (this.onHello = resolve));
     socket.setEncoding("utf8");
     socket.on("data", (chunk) => {
@@ -56,11 +59,8 @@ class Marionette {
           continue;
         }
         const [, id, error, result] = msg;
-        const p = this.pending.get(id);
-        if (!p) continue;
-        this.pending.delete(id);
-        if (error) p.reject(new Error(`${error.error}: ${error.message}`));
-        else p.resolve(result);
+        if (error) this.replies.reject(id, new Error(`${error.error}: ${error.message}`));
+        else this.replies.resolve(id, result);
       }
     });
   }
@@ -68,8 +68,9 @@ class Marionette {
   send(command, params = {}) {
     const id = ++this.id;
     const body = JSON.stringify([0, id, command, params]);
+    const answer = this.replies.wait(id, params.script ? `${command} "${params.script.trim().slice(0, 80)}"` : command);
     this.socket.write(`${Buffer.byteLength(body, "utf8")}:${body}`);
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    return answer;
   }
 
   async context(value) {
@@ -88,15 +89,14 @@ class Bidi {
   constructor(ws) {
     this.ws = ws;
     this.id = 0;
-    this.pending = new Map();
+    this.replies = new Replies();
+    ws.addEventListener("close", () => this.replies.end("Firefox is gone"));
     this.listeners = new Map();
     ws.addEventListener("message", (e) => {
       const m = JSON.parse(e.data);
-      if (m.id && this.pending.has(m.id)) {
-        const p = this.pending.get(m.id);
-        this.pending.delete(m.id);
-        if (m.type === "error") p.reject(new Error(`${m.error}: ${m.message}`));
-        else p.resolve(m.result);
+      if (m.id && this.replies.has(m.id)) {
+        if (m.type === "error") this.replies.reject(m.id, new Error(`${m.error}: ${m.message}`));
+        else this.replies.resolve(m.id, m.result);
         return;
       }
       for (const cb of this.listeners.get(m.method) ?? []) cb(m.params);
@@ -104,8 +104,9 @@ class Bidi {
   }
   send(method, params = {}) {
     const id = ++this.id;
+    const answer = this.replies.wait(id, method);
     this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    return answer;
   }
   on(method, cb) {
     if (!this.listeners.has(method)) this.listeners.set(method, []);
@@ -174,7 +175,7 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
     throw new Error(`Marionette did not come up on ${mnPort}\n${stderr.slice(-2000)}`);
   }
   const marionette = new Marionette(socket);
-  await marionette.hello;
+  await inTime("the Marionette connection", marionette.hello);
   const session = await marionette.send("WebDriver:NewSession", {
     webSocketUrl: true,
     acceptInsecureCerts: true,
@@ -184,10 +185,10 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
     throw new Error(`no BiDi socket in the session: ${JSON.stringify(session.capabilities).slice(0, 600)}`);
   }
   const ws = new WebSocket(session.capabilities.webSocketUrl);
-  await new Promise((resolve, reject) => {
+  await inTime("the BiDi socket", new Promise((resolve, reject) => {
     ws.addEventListener("open", resolve);
     ws.addEventListener("error", reject);
-  });
+  }));
   const bidi = new Bidi(ws);
 
   const close = async () => {
