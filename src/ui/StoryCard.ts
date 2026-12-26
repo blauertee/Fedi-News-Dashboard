@@ -1,10 +1,12 @@
 import type { StorySnapshot } from "./editionPage.js";
+import type { Readout } from "../explain/readout.js";
 import { alsoAt, storyTime } from "./frontPageModel.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDuration, getStrings } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
 import { arrowTarget, button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
+import { readoutButton } from "./StoryReadout.js";
 
 /** `lead`: the view's larger story. `item`: one of the two-column rows. `text`: a follow-up, or one a hashtag brought, without a picture. */
 export type StoryForm = "lead" | "item" | "text";
@@ -30,6 +32,8 @@ export interface StoryActions {
   onMenu(): void;
   /** Simple mode: the menu without "More like this", its button without a word. */
   simple: boolean;
+  /** "Explain the ranking" is on: the story's key numbers, on its picture; null where there is nothing to tell. */
+  readoutOf(story: StorySnapshot): Readout | null;
 }
 
 /**
@@ -46,6 +50,7 @@ export class StoryCard {
   readonly element: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
   private readonly menuButton: HTMLButtonElement;
+  private readonly readout: HTMLButtonElement | null = null;
   private stub: HTMLElement | null = null;
 
   constructor(
@@ -96,6 +101,19 @@ export class StoryCard {
     acts.append(this.saveButton, more, done);
     text.append(acts);
     if (story.members.length > 0) text.append(this.also(editionAt));
+    const readout = actions.readoutOf(story);
+    if (!readout) return;
+    // Beside the picture, not in it: that is a link, and hidden from the keyboard. On it by its styles alone.
+    this.readout = readoutButton(readout, form === "lead", () => this.actions.onSteer("why", this.story, this));
+    this.readout.setAttribute("aria-description", story.title);
+    this.element.classList.add("explains");
+    if (!pic) {
+      meta.after(this.readout);
+      return;
+    }
+    this.readout.classList.add("readout--on-pic");
+    if (pic.querySelector(".length")) this.readout.classList.add("readout--short"); // the length stands below it
+    this.element.append(this.readout);
   }
 
   setRead(): void {
@@ -232,11 +250,13 @@ export class StoryCard {
 
   /**
    * The picture didn't come. The page stands already, so nothing may move: a small
-   * story keeps its height, the larger one its box, as a quiet surface. The next time
-   * the page is drawn the text has the whole width.
+   * story keeps its height, the larger one its box, as a quiet surface — so does a small
+   * one with a read-out on it, and a video's length. The next time the page is drawn the
+   * text has the whole width.
    */
   private dropPicture(pic: HTMLElement): void {
     this.actions.onNoPicture(this.story);
+    if (this.readout) return pic.querySelector("img")?.remove();
     if (this.form === "lead") {
       pic.replaceChildren();
       return;

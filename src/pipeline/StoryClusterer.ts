@@ -760,16 +760,7 @@ function storiesOf(docs: readonly Doc[], groups: readonly number[]): Doc[][] {
  * picture, then the most noticed.
  */
 function toStory(items: readonly NewsItem[], leadRank: (item: NewsItem) => number): Story {
-  const newest = (a: NewsItem, b: NewsItem): number =>
-    byText(b.sourcePostCreatedAt, a.sourcePostCreatedAt) || byText(a.canonicalUrl, b.canonicalUrl);
-  const [lead, ...others] = [...items].sort(
-    (a, b) =>
-      Number(isFlagged(a)) - Number(isFlagged(b)) ||
-      leadRank(a) - leadRank(b) ||
-      Number(!a.imageUrl) - Number(!b.imageUrl) ||
-      b.popularity - a.popularity ||
-      newest(a, b),
-  );
+  const [lead, ...others] = [...items].sort((a, b) => preference(a, b, leadRank).order);
   const named = new Set([lead!.outletDomain]);
   const first: NewsItem[] = [];
   const again: NewsItem[] = [];
@@ -778,6 +769,29 @@ function toStory(items: readonly NewsItem[], leadRank: (item: NewsItem) => numbe
     named.add(item.outletDomain);
   }
   return { leadUrl: lead!.canonicalUrl, memberUrls: [...first, ...again].map((i) => i.canonicalUrl) };
+}
+
+const newest = (a: NewsItem, b: NewsItem): number =>
+  byText(b.sourcePostCreatedAt, a.sourcePostCreatedAt) || byText(a.canonicalUrl, b.canonicalUrl);
+
+/** What an article is preferred for, the first that makes a difference deciding. */
+const PREFERENCES = {
+  plain: (a, b) => Number(isFlagged(a)) - Number(isFlagged(b)),
+  source: (a, b, leadRank) => leadRank(a) - leadRank(b),
+  picture: (a, b) => Number(!a.imageUrl) - Number(!b.imageUrl),
+  popularity: (a, b) => b.popularity - a.popularity,
+  newest,
+} satisfies Record<string, (a: NewsItem, b: NewsItem, leadRank: (item: NewsItem) => number) => number>;
+export type Preference = keyof typeof PREFERENCES;
+const PREFERENCE_ORDER = Object.keys(PREFERENCES) as Preference[];
+
+/** Which of two articles stands for their story (`order` < 0: `a`), and what for. */
+export function preference(a: NewsItem, b: NewsItem, leadRank: (item: NewsItem) => number): { order: number; by: Preference } {
+  for (const by of PREFERENCE_ORDER) {
+    const order = PREFERENCES[by](a, b, leadRank);
+    if (order !== 0) return { order, by };
+  }
+  return { order: 0, by: "newest" };
 }
 
 function isFlagged({ flags }: NewsItem): boolean {

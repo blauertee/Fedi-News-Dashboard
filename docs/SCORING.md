@@ -473,7 +473,122 @@ again counts as new.
 
 ---
 
-## 8. Persistence & related mechanisms
+## 8. Reading the ranking explanation
+
+**Settings → Display → Explain the ranking** (off by default, `ExplainSwitch`) puts every
+story's key numbers on its picture. A click on them opens "Why am I seeing this?" with every
+number below the sentences; "Ranking of this edition" (from there, from the line above the
+stories, or from the settings) is a table of *all*
+articles that were up for selection, those that didn't make it with the reason. This is a
+part of the product, for whoever wants to know — not the developers' hook ([DEBUG.md](DEBUG.md)).
+
+**It only reads, and it knows no rule.** The ranking's functions return their numbers as
+lists of named terms, conditions as named checks ([`domain/terms`](../src/domain/terms.ts)),
+and the number that counts *is* the total of its list. The explanation notes the lists and
+shows them, each entry with the words the locale files have for its key (or the bare key, if
+they have none yet). So there is no second formula to drift, and a rule that changes is
+explained by the change itself. `explain.test.mjs` holds editions byte for byte against
+each other with and without it, and totals every list again.
+
+To change a rule, change what its function returns, and give new keys their words:
+
+| What | Function | Words |
+|---|---|---|
+| Points of the reactions | `Ranker.engagementTerms` (of `sharers.reactionsOf`) | `ranking.terms`, `ranking.how` |
+| Popularity; what to know about it | `Ranker.popularityTerms`; `explainPopularity` (remarks) | …, `ranking.remarks` |
+| Personal score | `Ranker.scoreTerms`; per topic `TopicScorer` with a `terms` list | |
+| Importance; the same with age, below the top block | `importanceTerms`; `personalTerms` (`ui/editionLogic`) | |
+| Conditions for the lead | `LEAD_RULES` (its first part, `BIG_STORY_RULES`, holds for a section's big picture, too); what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
+| By what a part of the page goes | `TOP`, `BELOW` | `ranking.orders`, `ranking.measures` |
+| The big picture of a view | `FrontView.leadWhy` (`ui/frontPageModel`), `CompositionTrace.lead.why` | `ranking.placeWhy` |
+| Why a story isn't there | `Omission` (with what the gate says, `sources/gate`), `TopBar` | `ranking.omitted`, `ranking.selection.barred` |
+| "For comparison" | `TracedStory.whatIf` (`traceStories`) | `ranking.whatIf` |
+
+**The read-out on the pictures** answers "why is this here?" at a glance. The line above the
+stories explains its signs (German in brackets):
+
+| Sign | Is | From |
+|---|---|---|
+| `I` (`W`) or `S` (`P`) | the measure the story's place goes by: importance in the overview, and the big pictures of the sections, the personal score in their rows and for hashtag stories | `measure` |
+| `#` | its rank by that measure among all stories up for selection | `rank` |
+| `★` `⟲` | favourites and boosts, as counted when the edition was made | `points.favourites`, `points.boosts` |
+| `P` (`B`) | popularity | `popularity` |
+| `T` (`I`) | what your topics add; `–` nothing; with `×`, what a disliked one costs | `score.interest`, `score.dislike` |
+| `2.7 h` | its age when the edition was made, counted from the post | `measure.age` |
+| `2 outlets`, `Main source` | said if it is so: how many newsrooms report it | `importance.coverage`, `importance.primary` |
+| `no newsroom`, `warning` | why it can't be a big picture, if it is that | `checks.newsroom`, `checks.unwarned` |
+| `×0.84` | what the age leaves of the measure | `measure.age` |
+| `≈` | worked out afterwards: the edition was made with the switch off | |
+
+It is chosen from the lists above and works out nothing (`explain/readout`): which terms, in
+which order, is `explain.readout.small`, and `.lead` for a view's large picture, which has room for
+words and says why it is the large one. **A new term gets there by an entry in both lists**,
+`{ "term": "importance.standing" }`: the list and the key; `show` for something the term says about
+itself instead of its value, `zero` for what a 0 looks like, `as` for other words. Its words are
+`ranking.readout.short`, `.long` and, if it needs explaining, `.legend`; without any it goes by its
+key. The most telling come first, because a small picture shows only as many lines as it has
+room for; the rest is a click away, and a screen reader hears all of it. The read-out lies on
+the picture and takes no room, so no story is laid out differently for it; one without a
+picture has it as a line of its own.
+
+**One example** (pinned by the same test: real headlines of 21 December 2026, 17:05, with
+made-up reactions, all outlets newsrooms). The big picture of the overview is *"VW-Tarifrunde
+eskaliert: IG Metall droht mit Warnstreiks nach Jahreswechsel"* — without a single favourite
+or boost. Why?
+
+| Group | It says | Meaning |
+|---|---|---|
+| Popularity | points 0 · no reactions yet **0.36** | Half an hour old, it has none yet. That is no verdict: every story without any gets the same, whatever its outlet. |
+| Importance | base 1 · popularity 0.3 × 0.36 = 0.11 · three newsrooms 0.5 × ln 3 = 0.55 · three posts 0.1 × ln 4 = 0.14 · main source 0 | Three newsrooms report it. |
+| | × 1.00 for its 30 minutes = **1.79** | No story loses anything in its first six hours. |
+| Conditions | all nine "Yes" | 30 of the 57 stories could have led. |
+| For comparison | three hours older: **1.79** | It would stand there at eight in the evening as well. |
+| Just after it | popularity 0.90, two newsrooms, over five hours old: **1.73** | From nothing to the greatest popularity is worth 0.3 at most, a second newsroom 0.35. |
+
+**What the panel makes visible**, as it is behind most surprising leads:
+
+1. *How many newsrooms report a story* counts most, and only newsrooms do: a story in five
+   blogs has no coverage.
+2. *Age*: nothing for six hours, then half in eleven. "What if" shows the same story older,
+   and with the greatest possible popularity.
+3. *The boost that brings a story* is among its boosts, and taken off its points again. Who
+   boosted it the pipeline forgets; while the switch is on `explain/BoostLog` notes it on the
+   way in, and for posts from before the panel says that it isn't known.
+4. *Whether a newsroom stands behind the source* is the first condition. A story without one is
+   marked on its picture. What the gate left out altogether is in the table of the edition, with the reason.
+5. *What isn't asked*: whether an article is older than the post about it.
+
+**So popularity decides little at the top, on purpose** (§1, "counts depend on the home
+server"; `popularityWeight`). Its whole range is worth about **four hours of age** past the
+first six: importance halves every 11.1 hours (`recencyTauMs` 16 h · ln 2). A main source
+counts for as much as that whole range (`primarySourceBonus` 0.3), and leads whenever it has
+a story that may.
+
+**In a section** the big picture goes by importance as well, under the same conditions but the
+one about sections, and up to a day old; the row below it goes by the personal score, halving
+every 16.6 hours.
+
+**Is it time dependent?** Yes, but only from one edition to the next. All numbers are worked
+out when the edition is made and stand still while it is shown. "Then and now" sets them
+beside those of an edition made at this moment (`EditionDesk.explainNow`: on copies of the
+pool, nothing is stored or changed).
+
+**What is noted, and when.** With the switch on, each new edition is stored with its
+explanation (`editionExplanations`, CACHE; the last `explain.maxRecords`, about 3 KB an
+article, at most `explain.maxArticles`), because the pool goes on changing: like counts are
+read again, stories expire. An edition made before the switch was on says so, and shows
+numbers worked out now instead; an earlier edition without a record shows none. Switching
+off deletes all of it, the noted boosts (`broughtBy`) included. A record holds the lists as
+they were, so one from before a rule changed still tells how *its* edition was made.
+
+**What it can't say**, because the pipeline never kept it: replies (never read; they count
+nowhere), each single post's date (only the first's), whether a tag was a hashtag or came
+from the article's page, and which of the page's labels named section or language — only
+whether address, tags and headline alone come to the same.
+
+---
+
+## 9. Persistence & related mechanisms
 
 - **Affinity `a`, lock, and the learned topic tree** live in the **PROFILE** tier — portable,
   exported/imported — because they are the user's personalization. Stored-shape changes bump

@@ -24,7 +24,8 @@
  *               and make no network request (the seeded stories have no pictures;
  *               those are the browser's to cache) — with everything on that asks somebody
  *               at other times: following hashtags (two followed, weeks of reading noted, the
- *               daily look at them due), a town for the weather, and only German stories wanted
+ *               daily look at them due), a town for the weather, and only German stories wanted; then
+ *               the same with "Explain the ranking" on
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmPage
  *   hostAccess  withdrawing "access your data for all websites" shows a message
@@ -150,13 +151,14 @@ const openNewTab = async () => {
 };
 
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
-const seed = async ({ count, due, wall = null, keepEdition = false }) => {
+const seed = async ({ count, due, wall = null, keepEdition = false, explain = false }) => {
   // Every third made-up story is in another language than wanted.
   const items = wall ? wall.map((i) => ({ ...i, lang: "de" })) : pool(count).map((i, n) => ({ ...i, imageUrl: null, lang: n % 3 === 2 ? "en" : "de" }));
   const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" }, tokenScopes: { rev: 1, value: ["read", "write:follows"] } };
   const now = Date.now();
   const stored = (entries) => Object.fromEntries(Object.entries(entries).map(([k, [value, rev]]) => [k, { rev, value }]));
   const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow], storyLanguages: [["de"], 1], weatherPlace: [{ name: "Münster", region: "", lat: 52, lon: 7.6 }, 1] });
+  profile.explainRanking = explain ? { rev: 1, value: true } : null;
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const forecast = {
     timeZone: null,
@@ -446,6 +448,28 @@ try {
   const warmReqs = requests.filter((r) => r.at >= t0 && /^https?:/.test(r.url));
   check("…and no network request at all (refresh not due)", warmReqs.length === 0, warmReqs.map((r) => r.url).join(", "));
   await shot("page");
+
+  // The same with "Explain the ranking" on: for an edition made before, and for one made with it.
+  const readouts = () => page("const all = [...document.querySelectorAll('.story')], told = all.map((s) => s.querySelector('.readout')?.innerText).filter(Boolean); return { all: all.length, told: told.length, anew: told.filter((t) => t.startsWith('≈')).length }");
+  const warmTab = async (name, isRight) => {
+    const from = Date.now();
+    await openNewTab();
+    await useNewestDashboardTab();
+    await waitFor(async () => (await readouts()).told > 0, 8000);
+    await sleep(2500);
+    const r = await readouts();
+    check(`explaining the ranking, ${name}: every story has its numbers`, r.all > 0 && r.told === r.all && isRight(r), JSON.stringify(r));
+    const asked = requests.filter((q) => q.at >= from && /^https?:/.test(q.url));
+    check("…and no network request at all", asked.length === 0, asked.map((q) => q.url).join(", "));
+  };
+  await seed({ due: false, keepEdition: true, count: 60, explain: true });
+  await warmTab("an edition made before", (r) => r.anew === r.all);
+  check("…the same stories in the same order", (await titles()) === composed);
+  await seed({ due: false, count: 60, explain: true });
+  await warmTab("a new edition is made", (r) => r.anew === 0);
+  check("…the very stories it has without", (await titles()) === composed);
+  await warmTab("a further tab", (r) => r.anew === 0);
+  await shot("page-explained");
 
   await seed({ due: true, keepEdition: true });
   const t1 = Date.now();

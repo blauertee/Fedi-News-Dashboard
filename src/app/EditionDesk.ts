@@ -7,7 +7,13 @@ import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
 import type { NewsItem } from "../domain/models.js";
 import { primarySources } from "./OutletListStore.js";
-import { compose, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
+import { compose, composeWithReport, newTrace, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
+import { pageOf, type EditionPage } from "../ui/editionPage.js";
+import { BoostLog } from "../explain/BoostLog.js";
+import { explainEdition, type EditionExplanation, type ExplainInput } from "../explain/record.js";
+import type { TopicScoreFn } from "../topics/TopicScorer.js";
+import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
+import { outletNames } from "../pipeline/outletName.js";
 import { storyMatcherInSlices, type StoryMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
@@ -37,8 +43,10 @@ export class EditionDesk {
       /** As last loaded; read anew for every edition. */
       languages: StoryLanguageStore;
       sources: PageGate;
-      /** Score the pool by the interests as they are now (`StatsUpdater.rescore`). */
-      rescore?: () => Promise<void>;
+      /** Score these by the interests as they are now, and say by what (`StatsUpdater.rescore`). */
+      rescore?: (items: readonly NewsItem[]) => Promise<TopicScoreFn>;
+      /** Whether to note how each edition came about (`ExplainSwitch`). */
+      explain?: { isOn(): Promise<boolean> };
       now?: () => number;
     },
   ) {}
@@ -79,16 +87,43 @@ export class EditionDesk {
     // A provisional edition is made anew, not continued.
     const before = previous?.provisional ? null : (previous?.edition ?? null);
     return this.deps.editions.next(previous?.edition.id ?? null, async () => {
-      await attempt("score by today's interests", this.deps.rescore?.() ?? Promise.resolve());
-      const { items, context } = await this.prepare(true);
+      const { rescore, pool, explain } = this.deps;
+      const interest = await attempt("score by today's interests", rescore?.(pool.currentItems) ?? Promise.resolve(undefined));
+      const { items, context, leadRank } = await this.prepare(true);
+      const trace = explain && (await attempt("see whether to explain the ranking", explain.isOn())) ? newTrace() : undefined;
       await breath();
-      const edition = compose(items, before, context);
-      return edition.blocks.length === 0 ? null : { edition, pool: items, provisional: partial && before === null };
+      const edition = compose(items, before, context, trace);
+      if (edition.blocks.length === 0) return null;
+      const made = { edition, pool: items, provisional: partial && before === null };
+      if (!trace) return made;
+      const explanation = await attempt("explain the edition", this.explain({ edition, trace, items, leadRank, interest: interest ?? null }));
+      return explanation ? { ...made, explanation } : made;
     });
   }
 
+  /**
+   * How an edition made at this moment would come about, and its page: what a story's numbers are
+   * by now, and where it would stand. Worked out on copies — nothing is stored, scored or announced.
+   */
+  async explainNow(current: CurrentEdition | null): Promise<{ explanation: EditionExplanation; page: EditionPage }> {
+    const { items: pool, context, leadRank } = await this.prepare(true);
+    const items = pool.map((i) => ({ ...i }));
+    const interest = await attempt("score by today's interests", this.deps.rescore?.(items) ?? Promise.resolve(undefined));
+    await breath();
+    const trace = newTrace();
+    const { edition } = composeWithReport(items, current?.provisional ? null : (current?.edition ?? null), context, trace);
+    const explanation = await this.explain({ edition, trace, items, leadRank, interest: interest ?? null });
+    return { explanation, page: pageOf(edition, items, outletNames(items)) };
+  }
+
+  private async explain(input: Omit<ExplainInput, "baselines" | "arrivals">): Promise<EditionExplanation> {
+    const { storage } = this.deps;
+    const [baselines, arrivals] = await Promise.all([new OutletBaselineStore(storage).snapshot(), new BoostLog(storage).load()]);
+    return explainEdition({ ...input, baselines, arrivals });
+  }
+
   /** The pool as it is now, and what the composer asks about it. `followUps` takes a second look at the whole pool; the preview, which only counts, does without. */
-  private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext }> {
+  private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext; leadRank: ReturnType<typeof outletRank> }> {
     const { storage, pool, history, steering, languages, sources } = this.deps;
     const now = (this.deps.now ?? Date.now)();
     const [main, read, hashtags, gate] = await Promise.all([
@@ -107,12 +142,17 @@ export class EditionDesk {
     const followUpOf = followUps && read.length > 0 ? await followUpMatcher(items, read, now) : null;
     return {
       items,
+      leadRank: outletRank(main),
       context: {
         now,
         primarySources: new Set(main),
-        // A hashtag given up: what it brought goes with the next edition.
-        excluded: (item) =>
-          steering.excludes(item) || !isShown(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
+        excluded: (item) => {
+          if (steering.excludes(item)) return steering.exclusionOf(item);
+          if (languages.hides(item)) return "language";
+          // A hashtag given up: what it brought goes with the next edition.
+          if (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))) return "tagGone";
+          return gate.problem(item);
+        },
         standingOf: (item) => gate.standingOf(item),
         cluster: stories.cluster,
         sameStory: stories.sameStory,

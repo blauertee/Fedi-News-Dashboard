@@ -7,9 +7,9 @@ import { Ranker, byRank } from "../pipeline/stages/Ranker.js";
 import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBaselineStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
-import { TopicScorer } from "../topics/TopicScorer.js";
+import { TopicScorer, type TopicScoreFn } from "../topics/TopicScorer.js";
 import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
-import { countedEngagement, isBoostedOnly, isWarned, sharerStats } from "../pipeline/sharers.js";
+import { reactionsOf, isBoostedOnly, isWarned, sharerStats } from "../pipeline/sharers.js";
 import { loadOutletLists } from "./OutletListStore.js";
 import { SourceBook } from "../sources/SourceBook.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
@@ -156,7 +156,7 @@ export class StatsUpdater {
       .map((n) => ({
         domain: n.outletDomain,
         url: n.canonicalUrl,
-        value: ranker.logEngagement(countedEngagement(n)),
+        value: ranker.logEngagement(reactionsOf(n)),
       }));
     const snapshot = await baselines.record(samples, { insertNew: false });
 
@@ -169,7 +169,7 @@ export class StatsUpdater {
       // A warning that comes later counts too, unless a followed account posted it without one.
       if (isBoostedOnly(n) && knownStatuses.get(n.canonicalUrl)?.some(isWarned)) n.sensitive = true;
       applyOutletLists(n, lists, book);
-      n.popularity = ranker.popularity(snapshot, n.outletDomain, countedEngagement(n));
+      n.popularity = ranker.popularity(snapshot, n.outletDomain, reactionsOf(n));
       ranker.applyScore(n, topicScore);
     }
 
@@ -190,12 +190,13 @@ export class StatsUpdater {
   /**
    * Score `items` by the interests as they are now, their popularity as it is: what the
    * user has just said holds for the next edition, not only after the next refresh. In
-   * place; no request, nothing stored.
+   * place; no request, nothing stored. Returns what it scored by.
    */
-  async rescore(items: readonly NewsItem[]): Promise<void> {
+  async rescore(items: readonly NewsItem[]): Promise<TopicScoreFn> {
     const topicScore = await this.topicScorer().snapshot(new Set(items.flatMap((i) => i.topics)));
     const ranker = new Ranker(getConfig().ranking);
     for (const item of items) ranker.applyScore(item, topicScore);
+    return topicScore;
   }
 
   private topicScorer(): TopicScorer {

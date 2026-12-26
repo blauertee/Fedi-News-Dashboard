@@ -22,6 +22,25 @@ In plain words, for whoever uses the page or looks after it. How things work and
   then offers the full edition. Before, it claimed to be up to date.
 - Reports of one event under different headlines are found to be the same story more often.
 
+## 0.9.2
+
+**New**
+
+- **Explain the ranking.** For whoever wants to know why a story stands where it does:
+  *Settings → Display → Explain the ranking*. Every story then has its key numbers on its picture,
+  and a line above the stories says what they mean. A click on them shows under "Why am I seeing
+  this?" how the numbers came about, step by step. "Ranking of this edition" lists all stories
+  that were up for selection, and says of those that aren't on the page why not: read already,
+  in another language, too old, no room left, and so on.
+- It is off until you switch it on, and it changes nothing about which stories you see. What it
+  notes stays on this device, isn't part of the settings file, and is deleted when you switch it
+  off. In simple mode the page shows none of it.
+
+**When you update from 0.9.1**
+
+- Nothing is fetched anew, and nothing looks different until you switch it on. An edition made
+  before that shows numbers worked out afterwards, and says so.
+
 ## 0.9.1
 
 **New**

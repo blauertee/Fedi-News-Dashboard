@@ -2,8 +2,14 @@ import type { Engagement, NewsItem } from "../../domain/models.js";
 import type { RankingKnobs } from "../../config/settings.js";
 import type { BaselineSnapshot } from "../OutletBaselineStore.js";
 import type { InterestResponse, TopicScoreFn } from "../../topics/TopicScorer.js";
+import { breakdown, type Breakdown, type Remark, type Said, type Saying, type Term } from "../../domain/terms.js";
+import { reactionsOf, type Reactions } from "../sharers.js";
 import { OutletBaseline } from "../OutletBaseline.js";
 import { getConfig } from "../../config/Config.js";
+
+/** What popularity is held against (`BaselineSnapshot`). */
+export type Baselines = Pick<BaselineSnapshot, "outlet" | "pooled">;
+type InterestAnswer = Pick<InterestResponse, "boost01" | "gate"> & Partial<Pick<InterestResponse, "gatingTopic">>;
 
 /**
  * Pipeline stage 6. Turns engagement + per-topic interest into a bounded,
@@ -22,12 +28,23 @@ import { getConfig } from "../../config/Config.js";
 export class Ranker {
   constructor(private readonly knobs: RankingKnobs) {}
 
-  engagementScore(engagement: Engagement): number {
-    return engagement.favourites + this.knobs.K_BOOST * engagement.reblogs;
+  engagementScore(engagement: Reactions): number {
+    return this.engagementTerms(engagement).value;
+  }
+
+  /** What a story's reactions count for: the points `E`. The boost that brought it here is taken off (`reactionsOf`). */
+  engagementTerms(engagement: Reactions): Breakdown {
+    const { K_BOOST } = this.knobs;
+    const { delivering = 0 } = engagement;
+    return breakdown([
+      { key: "favourites", op: "start", value: engagement.favourites, shown: { count: engagement.favourites } },
+      { key: "boosts", op: "add", value: K_BOOST * engagement.reblogs, shown: { count: K_BOOST * engagement.reblogs }, with: { weight: { count: K_BOOST }, boosts: { count: engagement.reblogs } } },
+      ...(delivering > 0 ? [{ key: "delivering", op: "add" as const, value: -K_BOOST * delivering, shown: { count: -K_BOOST * delivering } }] : []),
+    ]);
   }
 
   /** The value folded into (and compared against) the baseline: log-engagement. */
-  logEngagement(engagement: Engagement): number {
+  logEngagement(engagement: Reactions): number {
     return Math.log1p(this.engagementScore(engagement));
   }
 
@@ -50,24 +67,56 @@ export class Ranker {
    * popular as every other such story: that an outlet is usually louder, or has never
    * been seen, tells nothing about it.
    */
-  popularity(snapshot: BaselineSnapshot, domain: string, engagement: Engagement): number {
+  popularity(snapshot: Baselines, domain: string, engagement: Reactions): number {
+    return this.popularityTerms(snapshot, domain, engagement).value;
+  }
+
+  /** `popularity` as its terms (`p` is their total), after the figures they rest on. */
+  popularityTerms(snapshot: Baselines, domain: string, engagement: Reactions): Breakdown {
     const outlet = snapshot.outlet(domain);
     const pooled = snapshot.pooled();
-    if (outlet.count === 0 && pooled.count === 0) return 0.5;
+    if (outlet.count === 0 && pooled.count === 0) return breakdown([{ key: "nothingToCompare", op: "start", value: 0.5 }]);
+    const { SHRINKAGE_K: k, SIGMA_MIN, W_ABS, BASELINE_MIN } = this.knobs;
     const x = this.logEngagement(engagement);
-    const rel = OutletBaseline.blend(
-      outlet,
-      pooled,
-      this.knobs.SHRINKAGE_K,
-      this.knobs.SIGMA_MIN,
-    );
-    const pRel = sigmoid((x - rel.mean) / rel.sd);
+    const usual = OutletBaseline.blend(outlet, pooled, k, SIGMA_MIN);
+    const rel = sigmoid((x - usual.mean) / usual.sd);
     // Absolute term: z against the pooled baseline only (ignores outlet history).
-    const absSd = Math.max(Math.sqrt(Math.max(pooled.variance, 0)), this.knobs.SIGMA_MIN);
-    const pAbs = sigmoid((x - pooled.mean) / absSd);
-    if (x === 0) return pAbs;
-    const own = (1 - this.knobs.W_ABS) * Math.min(1, outlet.count / this.knobs.BASELINE_MIN);
-    return own * pRel + (1 - own) * pAbs;
+    const absSd = Math.max(Math.sqrt(Math.max(pooled.variance, 0)), SIGMA_MIN);
+    const abs = sigmoid((x - pooled.mean) / absSd);
+    const info = (key: string, value: number, shown: Said, saying: Saying): Term => ({ key, op: "info", value, shown, with: saying });
+    const points = info("points", x, { points: Math.expm1(x) }, { log: x });
+    const usualForAll = info("usualForAll", pooled.mean, { points: Math.expm1(pooled.mean) }, { count: { count: pooled.count }, mean: pooled.mean, sd: Math.sqrt(pooled.variance) });
+    if (x === 0) return breakdown([points, usualForAll, { key: "noReactions", op: "start", value: abs }]);
+    const own = outlet.count / Math.max(1, outlet.count + k);
+    // The outlet's own yardstick has its full say only once there are posts enough for one.
+    const w = (1 - Math.max(0, W_ABS)) * Math.min(1, outlet.count / BASELINE_MIN);
+    return breakdown([
+      points,
+      info("usualForOutlet", outlet.mean, outlet.count > 0 ? { points: Math.expm1(outlet.mean) } : "–", { count: { count: outlet.count }, mean: outlet.mean, sd: Math.sqrt(outlet.variance) }),
+      usualForAll,
+      info("ownShare", own, { share: own }, { count: { count: outlet.count }, others: { count: k }, rest: { share: 1 - own } }),
+      info("comparedWith", usual.mean, { points: Math.expm1(usual.mean) }, { mean: usual.mean, sd: usual.sd }),
+      { key: "againstOutlet", op: "start", value: w * rel, with: { share: { share: w }, value: rel } },
+      ...(w < 1 ? [{ key: "againstAll", op: "add" as const, value: (1 - w) * abs, with: { share: { share: 1 - w }, value: abs } }] : []),
+    ]);
+  }
+
+  /** What an item's popularity came from, with what there is to say about it; only for showing it. */
+  explainPopularity(item: Pick<NewsItem, "outletDomain" | "engagement" | "sharers" | "popularity" | "viaTag">, snapshot: Baselines): Breakdown & { remarks: Remark[] } {
+    if (item.viaTag) return { ...breakdown([{ key: "strangers", op: "start", value: getConfig().hashtagFollow.gate.neutralPopularity }]), remarks: [] };
+    const made = this.popularityTerms(snapshot, item.outletDomain, reactionsOf(item));
+    const { count } = snapshot.outlet(item.outletDomain);
+    const rel = made.terms.find((t) => t.key === "againstOutlet")?.with?.["value"];
+    const { usualFrom, usualTo } = getConfig().explain;
+    return {
+      ...made,
+      remarks: [
+        ...(typeof rel === "number" ? [{ key: rel < usualFrom ? "lessThanUsual" : rel > usualTo ? "moreThanUsual" : "asUsual" }] : []),
+        // Fewer posts of its own than all together count for: it is judged by the others' more than by itself.
+        ...(typeof rel === "number" && count < this.knobs.SHRINKAGE_K ? [{ key: "fewPosts", with: { count: { count }, others: { count: this.knobs.SHRINKAGE_K } } }] : []),
+        ...(made.value !== item.popularity ? [{ key: "comparisonMoved", with: { value: item.popularity } }] : []),
+      ],
+    };
   }
 
   /**
@@ -78,12 +127,27 @@ export class Ranker {
   applyScore(item: NewsItem, interest: TopicScoreFn): void {
     const r = interest(item.topics);
     // A stranger's few favourites don't measure the story: neither for nor against it.
-    const { neutralPopularity, maxScore } = getConfig().hashtagFollow.gate;
-    if (item.viaTag) item.popularity = neutralPopularity;
-    item.score = (item.popularity + this.knobs.BETA * r.boost01) * r.gate;
-    if (item.viaTag) item.score = Math.min(item.score, maxScore);
+    if (item.viaTag) item.popularity = getConfig().hashtagFollow.gate.neutralPopularity;
+    item.score = this.scoreOf(item.popularity, r, Boolean(item.viaTag));
     item.interestSignal = r.signal;
     item.gatingTopic = r.gatingTopic;
+  }
+
+  /** `(p + BETA·boost01)·gate`; `viaTag`: only a hashtag brought the story, whose score has a cap. */
+  scoreOf(popularity: number, r: InterestAnswer, viaTag = false): number {
+    return this.scoreTerms(popularity, r, viaTag).value;
+  }
+
+  scoreTerms(popularity: number, r: InterestAnswer, viaTag = false): Breakdown {
+    const { BETA, GATE_HIDE_EPS } = this.knobs;
+    return breakdown([
+      { key: "popularity", op: "start", value: popularity },
+      { key: "interest", op: "add", value: BETA * r.boost01, with: { max: BETA } },
+      r.gate < 1
+        ? { key: "dislike", op: "times", value: r.gate, with: { topic: { topic: r.gatingTopic ?? "" }, limit: GATE_HIDE_EPS } }
+        : { key: "noDislike", op: "times", value: r.gate },
+      ...(viaTag ? [{ key: "hashtagCap", op: "atMost" as const, value: getConfig().hashtagFollow.gate.maxScore }] : []),
+    ]);
   }
 
   /** Whether an item's gate has decayed past the hide threshold (§4). */

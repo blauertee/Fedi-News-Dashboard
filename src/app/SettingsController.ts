@@ -12,6 +12,7 @@ import type { SetupStep } from "../startpage/SetupStore.js";
 import type { LanguagePickerState } from "../ui/languagePicker.js";
 import type { LocaleChoice } from "../lang/locale.js";
 import { AppearanceStore, applyAppearance } from "./AppearanceStore.js";
+import { ExplainSwitch } from "./ExplainSwitch.js";
 import { primarySources, regionalOutlets } from "./OutletListStore.js";
 import { outletNames } from "../pipeline/outletName.js";
 import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
@@ -51,8 +52,9 @@ export interface SettingsDeps {
   onOutdated(): Promise<void>;
   /** …and nobody is choosing any more: time for another one. */
   onRenew(): void;
-  /** Weather or simple mode changed (stored). `simple`: the page's menus change too. */
-  onStartPage(what: "weather" | "simple"): void;
+  /** Weather, simple mode or "Explain the ranking" changed (stored). `simple`: the page's menus change too. */
+  onStartPage(what: "weather" | "simple" | "explain"): void;
+  onOpenRanking(): void;
   onBackgroundOff(): void;
   onOpenSources(): void;
   onOpenInterests(): void;
@@ -70,6 +72,7 @@ export class SettingsController {
   readonly actions: SettingsActions;
   private readonly dialog: SettingsDialog;
   private readonly appearance: AppearanceStore;
+  private readonly explain: ExplainSwitch;
   /** Writes in flight — awaited before a rebuild reads the settings. */
   private writes: Promise<unknown> = Promise.resolve();
   private rebuild = false;
@@ -83,6 +86,7 @@ export class SettingsController {
     const { weather, prefs, setup } = services;
     const { storage } = platform;
     this.appearance = new AppearanceStore(storage);
+    this.explain = new ExplainSwitch(storage);
     const mark = async (step: SetupStep, done = true): Promise<void> => {
       await attempt("note a setup step", setup.mark(step, done ? "done" : "open"));
     };
@@ -165,6 +169,8 @@ export class SettingsController {
         await this.write(deps.blockedOutlets.unblock(id));
         deps.steering.blocked.delete(id);
       },
+      onExplainRanking: (on) => void this.write(this.explain.set(on)).then(() => deps.onStartPage("explain")),
+      onOpenRanking: () => deps.onOpenRanking(),
       onOpenSetup: () => deps.onOpenSetup(),
       onOpenInterests: () => deps.onOpenInterests(),
       onLogout: () => deps.onLogout(),
@@ -199,7 +205,7 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate, explainRanking] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
@@ -211,6 +217,7 @@ export class SettingsController {
       this.deps.hashtags.controller.state(),
       languages.load(),
       this.deps.sources.load(),
+      this.explain.isOn(),
     ]);
     return {
       appearance,
@@ -222,6 +229,7 @@ export class SettingsController {
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
       ...(platform.readerView ? { readerView } : {}),
       weather,
+      explainRanking,
       languages: { allowed: allowed && [...allowed], stories: this.stories(items) },
       sharedPosts: gate.mode,
       // Main and regional sources to choose from: newsrooms, not every website somebody once boosted.

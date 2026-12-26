@@ -19,6 +19,8 @@ export interface FrontView {
   id: ViewId;
   /** The larger story at the top; null where none stands out. */
   lead: StorySnapshot | null;
+  /** Why it is that one (`ranking.placeWhy`); null without one. */
+  leadWhy: string | null;
   stories: StorySnapshot[];
   /** "What happened next" (overview only). */
   followUps: StorySnapshot[];
@@ -34,14 +36,14 @@ export function frontViews(page: EditionPage): FrontView[] {
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, leadOf(b))),
+    ...sections.map((b) => view(b.section!, b.stories, leadOf(b), "sectionLead")),
     // The first video carries the buttons that start them, so there is always one.
-    ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null),
+    ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null, "videoLead"),
     // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
     ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const briefing = page.blocks.find((b) => b.kind === "briefing");
-  const overview = view("overview", top, briefing ? leadOf(briefing) : null);
+  const overview = view("overview", top, briefing ? leadOf(briefing) : null, page.lead === null ? "leadNone" : "lead");
   const followUps = of("continuity");
   return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps, topics: of("topics") }, ...inner];
 }
@@ -51,12 +53,12 @@ function leadOf({ lead, stories }: PageBlock): StorySnapshot | null {
   return stories.find((s) => s.url === lead) ?? null;
 }
 
-function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView[] {
-  return stories.length === 0 ? [] : [view(id, stories, lead)];
+function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null = null): FrontView[] {
+  return stories.length === 0 ? [] : [view(id, stories, lead, why)];
 }
 
-function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView {
-  return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
+function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null): FrontView {
+  return { id, lead, leadWhy: lead && why, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
 }
 
 /** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (in the others the composer sees to that). */

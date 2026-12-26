@@ -18,7 +18,7 @@ import { resolveVideo } from "./VideoResolver.js";
 import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
-import { countedEngagement, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
+import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
 import { SourceBook } from "../sources/SourceBook.js";
 import { cardClaim, claimOf, noNewsPage } from "../sources/pageClaim.js";
 import { noNewsKind } from "../sources/sourceKind.js";
@@ -327,7 +327,7 @@ export class Pipeline {
       { insertNew: true },
     );
     for (const { item } of candidates) {
-      item.popularity = ranker.popularity(snapshot, item.outletDomain, countedEngagement(item));
+      item.popularity = ranker.popularity(snapshot, item.outletDomain, reactionsOf(item));
     }
     sampleEngagement(candidates.map((c) => c.item));
 
@@ -565,7 +565,7 @@ export class Pipeline {
     item.outletDomain = domainOf(url);
     const { baselines, ranker } = this.stages;
     const snapshot = await baselines.record([{ ...this.baselineSample(item), was }], { insertNew: true });
-    item.popularity = ranker.popularity(snapshot, item.outletDomain, countedEngagement(item));
+    item.popularity = ranker.popularity(snapshot, item.outletDomain, reactionsOf(item));
     return null;
   }
 
@@ -587,7 +587,7 @@ export class Pipeline {
     return {
       domain: item.outletDomain,
       url: item.canonicalUrl,
-      value: this.stages.ranker.logEngagement(countedEngagement(item)),
+      value: this.stages.ranker.logEngagement(reactionsOf(item)),
     };
   }
 

@@ -28,6 +28,14 @@ import { Toast } from "../ui/Toast.js";
 import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
 import { WeatherDialog } from "../ui/WeatherDialog.js";
 import { WhyDialog } from "../ui/WhyDialog.js";
+import { RankingDialog, type RankingTable } from "../ui/RankingDialog.js";
+import { noRankingPanel, rankingPanel } from "../ui/RankingPanel.js";
+import { originsOf } from "../explain/origins.js";
+import { readoutOf } from "../explain/readout.js";
+import { placesOf } from "../explain/story.js";
+import { BoostLog } from "../explain/BoostLog.js";
+import type { TopicScoreFn } from "../topics/TopicScorer.js";
+import { ExplainSwitch } from "./ExplainSwitch.js";
 import { plainStatus, whomToAsk } from "../ui/plainStatus.js";
 import { actionLabel } from "../ui/statusText.js";
 import { retryAtOf, toAppError, type AppError } from "../platform/net/NetErrors.js";
@@ -61,8 +69,8 @@ export interface FrontPageDeps {
    * though the refresh isn't done yet.
    */
   refresh(onFetched?: () => void): Promise<AppError | null>;
-  /** Score the pool by the interests as they are now. */
-  rescore(): Promise<void>;
+  /** Score these stories by the interests as they are now; what they were scored by. */
+  rescore(items: readonly NewsItem[]): Promise<TopicScoreFn>;
   /** Put what a refresh still running has found so far into the pool. */
   takeArrived(): void;
   /** Whether the pool reaches back over the whole time span (a first load fills it step by step). */
@@ -102,6 +110,10 @@ export class FrontPageController {
   private readonly desk: EditionDesk;
   private readonly toast = new Toast();
   private readonly why: WhyDialog;
+  private readonly explain: ExplainSwitch;
+  private readonly ranking: RankingDialog;
+  /** How the edition on screen came about, if its read-outs show it: the panel and the table go by the same. */
+  private ranked: RankingTable | null = null;
   private readonly weatherDialog: WeatherDialog;
   private readonly savedDialog: SavedDialog;
   /** The current edition as this tab knows it — also while a past one is on screen. */
@@ -160,7 +172,8 @@ export class FrontPageController {
       },
     });
     const { pool } = deps;
-    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, sources: this.sources, rescore: () => deps.rescore() });
+    this.explain = new ExplainSwitch(storage);
+    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, sources: this.sources, rescore: (items) => deps.rescore(items), explain: this.explain });
     this.player = new VideoPlayerDialog(root, {
       embeds: platform.embeds,
       onOpenExternal: (url) => platform.opener.open(url),
@@ -216,12 +229,14 @@ export class FrontPageController {
       onOpenInterests: () => deps.onOpenInterests(),
       onOpenSaved: () => void this.savedDialog.open(),
       onOpenSettings: () => deps.onOpenSettings(),
+      onOpenRanking: () => this.openRanking(),
       onOpenWeather: () => void attempt("show the weather", this.openWeather()),
     });
     deps.hashtags.attach(this.page, (text) => this.toast.show(text));
     // After the page has built its frame, which empties `root`.
     root.append(this.player.element);
-    this.why = new WhyDialog(root, (url) => platform.opener.open(url));
+    this.ranking = new RankingDialog(root, (article) => this.explainArticle(article.url, article.title));
+    this.why = new WhyDialog(root, (url) => platform.opener.open(url)); // after the table, over which it can open
     this.weatherDialog = new WeatherDialog(root, { onOpenExternal: (url) => platform.opener.open(url), onChangeTown: () => deps.onChangeTown() });
     this.savedDialog = new SavedDialog(root, {
       loadSaved: () => this.saved.list(),
@@ -509,11 +524,11 @@ export class FrontPageController {
     const { current } = this;
     if (!current) return this.showEmpty();
     const { page } = current;
-    const [stored, broken] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id)]);
+    const [stored, broken, readouts] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id), this.readouts(page)]);
     this.broken = new Set(broken);
     const left = note === undefined ? stored : null;
     const place = at ? { ...at, done: left?.done ?? [] } : left;
-    this.page.show(page, this.pageState(place), entry);
+    this.page.show(page, { ...this.pageState(place), ...readouts }, entry);
     this.page.setNotice("past", null);
     void this.showTrouble(); // it names the edition on screen
     if (this.page.isBlank) return this.showEmpty();
@@ -662,7 +677,7 @@ export class FrontPageController {
     const page = await this.editions.loadPastEdition(id);
     if (!page) return this.showCurrent("replace");
     const s = getStrings().edition;
-    this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null }, entry);
+    this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null, ...(await this.readouts(page)) }, entry);
     this.page.setNotice("note", null);
     this.page.setNotice("readOn", null);
     this.page.setNotice("past", {
@@ -809,11 +824,7 @@ export class FrontPageController {
 
   private async steer(action: SteerAction, story: StorySnapshot, card: StoryCard): Promise<void> {
     const s = getStrings().toast;
-    if (action === "why") {
-      const top = this.page.shown?.blocks.find((b) => b.kind === "briefing")?.stories ?? [];
-      this.why.open(story, top.includes(story));
-      return;
-    }
+    if (action === "why") return this.explainStory(story);
     if (action === "more") {
       const undo = await attempt("keep a preference", this.steering.more(story));
       if (!undo) return this.toast.show(s.notKept);
@@ -840,6 +851,100 @@ export class FrontPageController {
     const { topic } = done;
     const less = topic ? format(s.lessOf, { topic }) : s.less;
     this.toast.show(action === "less" ? less : format(s.blocked, { outlet: story.outlet }), back);
+  }
+
+  // ---- why a story is where it is ------------------------------------------------------------------
+
+  /** "Why am I seeing this?" — with all numbers while "Explain the ranking" is on. */
+  private explainStory(story: StorySnapshot, details = this.page.explains ? this.rankingDetails(story.url) : undefined): void {
+    const top = this.page.shown?.blocks.find((b) => b.kind === "briefing")?.stories ?? [];
+    this.why.open(story, top.includes(story), details);
+  }
+
+  /** The same for any article that was up for selection, on the page or not. */
+  private explainArticle(url: string, title: string): void {
+    const { shown } = this.page;
+    const story = shown && storiesOf(shown).find((s) => s.url === url);
+    const details = this.rankingDetails(url);
+    if (story) this.explainStory(story, details);
+    else this.why.explain(title, details);
+  }
+
+  /**
+   * How an edition came about: as it was noted then, or — for the current one, made with the
+   * switch off — worked out now, and said to be. Null: a past one nobody noted anything about.
+   */
+  private async rankingOf(page: EditionPage): Promise<RankingTable | null> {
+    if (this.ranked?.page.id === page.id) return this.ranked; // what the read-outs on the page are from
+    const record = await this.editions.loadExplanation(page.id);
+    if (record) return { page, record, recorded: true };
+    if (page.id !== this.current?.page.id) return null;
+    return { page, record: (await this.explainNow()).explanation, recorded: false };
+  }
+
+  /**
+   * The read-outs to draw `page` with, while "Explain the ranking" is on. Before it is drawn, so
+   * that nothing on it moves later; from storage, or worked out from the pool — never the network.
+   */
+  private async readouts(page: EditionPage): Promise<Pick<PageState, "readouts">> {
+    this.ranked = null;
+    if (!this.page.explains) return {};
+    this.ranked = (await attempt("work out the read-outs", this.rankingOf(page))) ?? null;
+    if (!this.ranked) return { readouts: null };
+    const { record, recorded } = this.ranked;
+    const articles = new Map(record.articles.map((a) => [a.url, a]));
+    return { readouts: new Map([...placesOf(page)].map(([url, place]) => [url, readoutOf(record, articles.get(url), place, recorded)])) };
+  }
+
+  private async explainNow(): ReturnType<EditionDesk["explainNow"]> {
+    await this.deps.loadPool();
+    return this.desk.explainNow(this.current);
+  }
+
+  private async rankingDetails(url: string): Promise<HTMLElement> {
+    const page = this.page.shown;
+    const ranking = page && (await this.rankingOf(page));
+    if (!ranking) return noRankingPanel();
+    const { record, recorded } = ranking;
+    const now = recorded && page.id === this.current?.page.id ? this.explainNow() : null;
+    now?.catch((err) => log.warn("couldn't work out the ranking as it would be now", String(err)));
+    const known = this.deps.pool.currentItems.find((i) => i.canonicalUrl === url);
+    const story = storiesOf(page).find((s) => s.url === url);
+    const lang = record.articles.find((a) => a.url === url)?.lang;
+    const item = known ?? (story && { ...asNewsItem(story), ...(lang ? { lang } : {}) });
+    const origins = item ? await attempt("see where a story's topics come from", originsOf(this.deps.platform.storage, item)) : null;
+    return rankingPanel({ url, page, record, recorded, now, origins: origins ?? null }, {
+      onOpenExternal: (href) => this.deps.platform.opener.open(href),
+      onArticle: (other) => this.explainArticle(other, record.articles.find((a) => a.url === other)?.title ?? other),
+      onTable: () => {
+        this.why.close();
+        if (!this.ranking.isOpen) this.openRanking();
+      },
+    });
+  }
+
+  /** Where this tab stands in edition `id`. */
+  private async placeIn(id: string): Promise<Place | null> {
+    this.page.keepPlace();
+    const own = this.page.ownPlace(id);
+    return own && { edition: id, done: [], at: Date.now(), ...own };
+  }
+
+  /** "Ranking of this edition": the table of all articles that were up for selection. */
+  openRanking(): void {
+    const page = this.page.shown;
+    const s = getStrings().ranking;
+    this.ranking.open(page ? this.rankingOf(page).then((r) => r ?? s.notRecordedPast) : Promise.resolve(s.noEdition));
+  }
+
+  /** The switch was turned: the page is drawn again, with the read-outs or without — and then nothing that was noted stays. */
+  async explainChanged(): Promise<void> {
+    await this.redraw();
+    const { shown } = this.page;
+    if (shown && this.page.showsPast) await this.showEdition(shown.id, "none", await this.placeIn(shown.id));
+    if (await this.explain.isOn()) return;
+    await attempt("forget the explanations", this.editions.clearExplanations());
+    await attempt("forget who boosted what", new BoostLog(this.deps.platform.storage).clear());
   }
 
   /** The video after this one in "Worth watching", for the player's "Next video". */
@@ -901,7 +1006,9 @@ export class FrontPageController {
   }
 
   async applySimpleMode(): Promise<void> {
-    this.page.setSimple(await this.deps.services.prefs.simpleMode());
+    const [simple, explain] = await Promise.all([this.deps.services.prefs.simpleMode(), this.explain.isOn()]);
+    this.page.setSimple(simple);
+    this.page.setExplain(explain && !simple);
     void this.showHostAccess(); // said differently
   }
 
@@ -910,7 +1017,8 @@ export class FrontPageController {
     await this.applySimpleMode();
     if (this.busy || this.page.showsPast) return;
     if (!this.current || !this.page.shown) return this.showEmpty(); // it offers other things
-    this.page.show(this.current.page, this.pageState((await this.lastPlace()) ?? null));
+    const place = (await this.lastPlace()) ?? null;
+    this.page.show(this.current.page, { ...this.pageState(place), ...(await this.readouts(this.current.page)) });
     this.poolChanged();
   }
 

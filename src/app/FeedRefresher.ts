@@ -24,6 +24,7 @@ import { loadStoryGate } from "./loadStoryGate.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
 import { TagGate } from "../hashtags/TagGate.js";
+import { BoostLog } from "../explain/BoostLog.js";
 import type { RequestBudget } from "./RequestBudget.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
 import { isFollowed, sharerStats } from "../pipeline/sharers.js";
@@ -397,7 +398,7 @@ export class FeedRefresher {
       this.settings.feedSource,
       Math.min(span, getConfig().pipeline.timelineSource.recentWindowMs),
       older,
-      new TagGate(api, this.platform.storage),
+      new BoostLog(this.platform.storage).watch(new TagGate(api, this.platform.storage)),
     );
   }
 

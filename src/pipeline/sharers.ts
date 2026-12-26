@@ -23,14 +23,19 @@ export function isBoostedOnly(item: Pick<NewsItem, "sharers" | "viaTag">): boole
   return !item.viaTag && !Object.values(item.sharers).some((s) => s.followed);
 }
 
+/** Reactions, and how many of the boosts among them don't count. */
+export interface Reactions extends Engagement {
+  delivering?: number;
+}
+
 /**
- * A story's engagement without the boost that brought it here: without that one it
+ * A story's reactions, with the boost that brought it here marked: without that one it
  * wouldn't be in the pool, so it says nothing — while a followed outlet's own post
- * starts at zero.
+ * starts at zero. `Ranker.engagementTerms` takes it off.
  */
-export function countedEngagement(item: Pick<NewsItem, "sharers" | "viaTag" | "engagement">): Engagement {
+export function reactionsOf(item: Pick<NewsItem, "sharers" | "viaTag" | "engagement">): Reactions {
   const { favourites, reblogs } = item.engagement;
-  return { favourites, reblogs: isBoostedOnly(item) ? Math.max(0, reblogs - 1) : reblogs };
+  return { favourites, reblogs, ...(reblogs > 0 && isBoostedOnly(item) ? { delivering: 1 } : {}) };
 }
 
 /** Whether a post hides its picture until somebody asks for it. */

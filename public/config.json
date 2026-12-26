@@ -1436,6 +1436,57 @@
     "R0": 0.1,
     "EXPLICIT_FACTOR": 5
   },
+  "explain": {
+    "maxRecords": 3,
+    "maxArticles": 600,
+    "maxPosts": 5,
+    "maxTopics": 12,
+    "maxArrivals": 3000,
+    "titleMaxChars": 140,
+    "neighbours": 3,
+    "tableRows": 50,
+    "usualFrom": 0.35,
+    "usualTo": 0.65,
+    "olderMs": 10800000,
+    "readout": {
+      "small": [
+        { "term": "measure" },
+        { "term": "rank" },
+        { "term": "points.favourites" },
+        { "term": "points.boosts", "show": "boosts" },
+        { "term": "popularity" },
+        { "term": "score.interest", "zero": "dash" },
+        { "term": "score.dislike" },
+        { "term": "measure.age", "show": "age" },
+        { "term": "importance.coverage", "show": "count", "zero": "skip" },
+        { "term": "importance.primary" },
+        { "term": "checks.newsroom" },
+        { "term": "checks.unwarned" },
+        { "term": "measure.age", "as": "freshness" }
+      ],
+      "lead": [
+        { "term": "measure" },
+        { "term": "rank" },
+        { "term": "points.favourites" },
+        { "term": "points.boosts", "show": "boosts" },
+        { "term": "popularity" },
+        { "term": "score.interest", "zero": "dash" },
+        { "term": "score.dislike" },
+        { "term": "measure.age", "show": "age" },
+        { "term": "measure.age", "as": "freshness" },
+        { "term": "importance.coverage", "show": "count", "zero": "skip" },
+        { "term": "importance.primary" },
+        { "term": "checks.newsroom" },
+        { "term": "checks.unwarned" },
+        { "term": "lead.lead" },
+        { "term": "lead.leadCovered" },
+        { "term": "lead.leadPrimary" },
+        { "term": "lead.sectionLead" },
+        { "term": "lead.leadNone" },
+        { "term": "remarks.fewPosts" }
+      ]
+    }
+  },
   "net": {
     "apiConcurrency": 6,
     "scrapeConcurrency": 12,

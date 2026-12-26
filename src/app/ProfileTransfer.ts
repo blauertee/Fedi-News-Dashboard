@@ -3,6 +3,7 @@ import {
   APPEARANCE,
   BACKGROUND_REFRESH,
   BLOCKED_OUTLETS,
+  EXPLAIN_RANKING,
   FEED_KNOBS,
   FEED_SOURCE,
   HASHTAG_FOLLOW,
@@ -59,7 +60,7 @@ export const PROFILE_FORMAT_VERSION = 1;
  *
  * ```json
  * { "app": "fedi-news-dashboard", "format": 1,
- *   "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.1",
+ *   "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.2",
  *   "entries": { "topics:tree": { "rev": 3, "value": { … } }, … } }
  * ```
  *
@@ -152,7 +153,7 @@ function transferRules(): Map<string, TransferRule> {
  * is loaded (the file may come from another account, where e.g. a list id means
  * nothing).
  */
-export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key];
+export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key, EXPLAIN_RANKING.key];
 
 /** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {

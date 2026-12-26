@@ -37,6 +37,8 @@ export interface SettingsValues {
   /** Undefined where articles can't open in a reader view. */
   readerView?: boolean;
   weather: WeatherChoice;
+  /** "Explain the ranking" is on. */
+  explainRanking: boolean;
   /** Which languages stories may be in, and which there are. */
   languages: LanguageValues;
   /** What becomes of stories the followed accounts merely boosted. */
@@ -88,6 +90,9 @@ export interface SettingsDialogOptions extends SettingsActions {
   onHours(hours: number): void;
   onRefreshMinutes(minutes: number): void;
   onShowAgain(id: string): Promise<void>;
+  onExplainRanking(on: boolean): void;
+  /** To the table of every story that was up for selection. */
+  onOpenRanking(): void;
   onOpenInterests(): void;
   onOpenSetup(): void;
   onLogout(): void;
@@ -217,7 +222,7 @@ export class SettingsDialog {
   private showFull(page: PageId): void {
     const v = this.values!;
     const content: Record<PageId, HTMLElement[]> = {
-      display: this.display(),
+      display: this.display(v),
       news: this.news(v),
       sources: this.sources(v),
       topics: this.topics(v),
@@ -274,14 +279,21 @@ export class SettingsDialog {
     }
   }
 
-  private display(): HTMLElement[] {
-    const s = getStrings().language;
+  private display(v: SettingsValues): HTMLElement[] {
+    const { language: s, ranking } = getStrings();
     this.looks.length = 1; // the short window's stay
     const { size, theme } = this.look("settings");
     const pick = languageSelect("settings-language", "input", this.opts.language);
     pick.setAttribute("aria-label", s.label);
     pick.addEventListener("change", () => this.opts.onChangeLanguage(pick.value));
-    return [size, theme, settingRow(s.label, s.hint, pick)];
+    const table = settingRow(ranking.table, ranking.tableHint, this.leave("settings-ranking", ranking.tableOpen, () => this.opts.onOpenRanking()));
+    table.hidden = !v.explainRanking;
+    const explain = toggleRow("settings-explain", ranking.setting, ranking.settingHint, v.explainRanking, (on) => {
+      v.explainRanking = on;
+      table.hidden = !on;
+      this.opts.onExplainRanking(on);
+    });
+    return [size, theme, settingRow(s.label, s.hint, pick), explain, table];
   }
 
   private news(v: SettingsValues): HTMLElement[] {

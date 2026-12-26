@@ -27,7 +27,7 @@ const { storyGate, SHARED_POSTS } = await import(`${B}/sources/gate.js`);
 const { SourceBook } = await import(`${B}/sources/SourceBook.js`);
 const { parsePage } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
 const { Ranker } = await import(`${B}/pipeline/stages/Ranker.js`);
-const { countedEngagement, isMarkedSensitive } = await import(`${B}/pipeline/sharers.js`);
+const { reactionsOf, isMarkedSensitive } = await import(`${B}/pipeline/sharers.js`);
 const { applyOutletLists } = await import(`${B}/pipeline/stages/StoryClassifier.js`);
 const { storyMatcher } = await import(`${B}/pipeline/StoryClusterer.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
@@ -298,7 +298,7 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   const ranker = new Ranker(getConfig().ranking);
   const stats = (count, mean) => ({ count, mean, variance: 0.5 });
   const snapshot = { outlet: (d) => ({ "bekannt.example": stats(40, 3) })[d] ?? stats(0, 0), pooled: () => stats(200, 1.5) };
-  const pop = (d, i) => ranker.popularity(snapshot, d, countedEngagement(i));
+  const pop = (d, i) => ranker.popularity(snapshot, d, reactionsOf(i));
   const quiet = item({});
   check("no reaction yet: a known and an unknown outlet are equal", pop("bekannt.example", quiet) === pop("neu.example", quiet));
   const delivered = item({ by: [["fremd@far.example", false]], engagement: { favourites: 0, reblogs: 1 } });
