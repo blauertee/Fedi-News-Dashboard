@@ -60,7 +60,9 @@ export class HashtagSettings {
       const li = el("li", "");
       const text = el("span", "", `#${name}`);
       if (note) text.append(el("small", "", note));
-      li.append(text, ...buttons);
+      const group = el("div", "names__do"); // on a phone they go below the name together
+      group.append(...buttons);
+      li.append(text, ...(buttons.length > 0 ? [group] : []));
       return li;
     };
     const active = tags.filter((t) => t.status !== "leaving");

@@ -20,14 +20,15 @@
  * (scripts/fixtures/topics). Everything is answered here, nothing leaves the
  * machine. Exits non-zero if the longest task of a warm open or of a refresh is over
  * `--limit` ms (default 200). `--only refresh` leaves out the rest, `--profile
- * out.cpuprofile` keeps the recording of the worst refresh. Run it alone, or it measures the other
- * programs.
+ * out.cpuprofile` keeps the recording of the worst refresh, `--hashtags` has following
+ * hashtags switched on, with a full diary and the daily look at it in every refresh. Run it
+ * alone, or it measures the other programs.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
-import { INSTANCE, REV, clockScript, item, name, pool, rawStatus, server } from "./front-page.fixtures.mjs";
+import { INSTANCE, REV, clockScript, hashtagState, item, managedTag, name, pool, rawStatus, server } from "./front-page.fixtures.mjs";
 
 const args = process.argv.slice(2);
 const text = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
@@ -76,7 +77,7 @@ async function weekOfTopics() {
   const counts = new CooccurrenceStore(storage, () => NOW);
   const tagger = new TopicTagger(new TagNormalizer(storage), counts);
   await tagger.prepare();
-  for (const { outlet, language, tags } of tagged) await tagger.tag(tags, { outlet, language });
+  for (const { outlet, language, tags } of tagged) await tagger.tag(tags, { outlet, language }, tags.slice(0, 3).filter((t) => /^[\p{L}\p{N}]+$/u.test(t)));
   await tagger.flush();
   await new TopicHierarchy(new TopicStore(storage), counts, globalThis.__APP_CONFIG__.topics).recompute();
   return [...kept].map(([where, value]) => [where.startsWith("PROFILE") ? "fedi-news-profile" : "fedi-news-cache", where.split("|")[1], value]);
@@ -98,6 +99,23 @@ const page = (id) => {
 };
 let timeline = [];
 
+/**
+ * `--hashtags`: following hashtags is switched on, two are followed, the reading diary is
+ * full (5000 stories on the topics of that week), and every refresh includes the daily look at it.
+ */
+const hashtags = args.includes("--hashtags");
+const tagServer = server({ followed: ["raumfahrt", "schach"] });
+let looks = 0;
+function diary(topics) {
+  const ids = Object.keys(topics.find(([, k]) => k === "cooccurrence")[2].value.df);
+  const zones = ["lead", "top", "top", "sectionLead", "row", "row", "lowRow", "followUp"];
+  return Array.from({ length: 5000 }, (_, i) => {
+    const at = NOW - (170 - i / 30) * 24 * 60 * 60_000;
+    return { id: `d${i}`, at, zone: zones[i % zones.length], outlet: tagged[i % tagged.length].outlet, topics: [0, 1, 2, 3].map((k) => ids[(i * (k + 3) + k * 11) % Math.min(ids.length, 400)]), ...(i % 6 === 0 ? { opened: at + 500 } : {}) };
+  });
+}
+const followState = () => ({ rev: REV.hashtagFollow, value: hashtagState({ tags: [managedTag("raumfahrt", NOW), managedTag("schach", NOW)], nextEvalAt: 0 }) });
+
 const browser = await launch({
   width: 1366, height: 768, quiet: true, waitFor: (t) => t.url.endsWith("/background.js"),
   args: [`--load-extension=${ext}`, `--disable-extensions-except=${ext}`, "--lang=de-DE", "--accept-lang=de-DE"],
@@ -116,6 +134,11 @@ const answer = async (req) => {
   }
   const id = /^\/api\/v1\/statuses\/(\d+)$/.exec(u.pathname)?.[1];
   if (id) return { status: 200, body: rawStatus(id, 60, NOW) };
+  if (hashtags && u.pathname !== "/api/v1/timelines/home") {
+    if (!/verify_credentials/.test(u.pathname)) return tagServer.route(req);
+    looks++;
+  }
+  if (u.pathname === "/api/v1/accounts/verify_credentials") return tagServer.route(req);
   if (u.pathname !== "/api/v1/timelines/home") return { status: 503, body: "" };
   const [since, max] = ["since_id", "max_id"].map((k) => Number(u.searchParams.get(k) ?? (k === "max_id" ? Infinity : 0)));
   return { status: 200, body: timeline.filter((s) => +s.id > since && +s.id < max).sort((a, b) => +b.id - +a.id).slice(0, 40) };
@@ -153,6 +176,7 @@ const show = (name, values) => {
 };
 
 let failed = false;
+const seeds = await weekOfTopics();
 try {
   await send("Page.navigate", { url: dash });
   await until("!!document.querySelector('#login-title')");
@@ -168,10 +192,15 @@ try {
         tx.oncomplete = () => { req.result.close(); resolve(); };
       };
     });
-    const topics = ${JSON.stringify(await weekOfTopics())};
+    const topics = ${JSON.stringify(seeds)};
     await put("fedi-news-cache", [["wallItems", { rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }], ["lastFetchAt", { rev: 1, value: Date.now() }],
       ...topics.filter(([db]) => db === "fedi-news-cache").map(([, k, v]) => [k, v])]);
     await put("fedi-news-profile", topics.filter(([db]) => db === "fedi-news-profile").map(([, k, v]) => [k, v]));
+    if (${hashtags}) {
+      await chrome.storage.local.set({ tokenScopes: { rev: 1, value: ["read", "write:follows"] } });
+      await put("fedi-news-cache", [["hashtagEvidence", { rev: ${REV.hashtagEvidence}, value: ${JSON.stringify(hashtags ? diary(seeds) : [])} }]]);
+      await put("fedi-news-profile", [["hashtagFollow", ${JSON.stringify(followState())}]]);
+    }
   })()`);
   await open(); // composes the edition
   await settled();
@@ -241,6 +270,9 @@ try {
     await ev("document.querySelector('.update[data-state=new] .btn')?.click(); 0");
     await until("!!document.querySelector('.update:not([data-state=new]) .btn')");
     await settled();
+    if (hashtags) {
+      await ev(`new Promise((resolve) => { const r = indexedDB.open("fedi-news-profile", 1); r.onsuccess = () => { const tx = r.result.transaction("kv", "readwrite"); tx.objectStore("kv").put(${JSON.stringify(followState())}, "hashtagFollow"); tx.oncomplete = () => { r.result.close(); resolve(1); }; }; })`);
+    }
     timeline = Array.from({ length: 40 }, (_, k) => post(nextId + k, 1 + k / 2));
     nextId += 40;
     if (profile) {
@@ -263,6 +295,7 @@ try {
   show("refresh with 40 new stories: longest task", refresh);
   show("refresh: blocked altogether", total);
   show("refresh: busy until", took);
+  if (hashtags && looks < runs) throw new Error(`only ${looks} looks at the hashtags in ${runs} refreshes`);
   if (fresh < 40 * runs * 0.8) throw new Error(`only ${fresh} new stories arrived`);
   failed ||= stats(refresh).median > limit;
 } finally {

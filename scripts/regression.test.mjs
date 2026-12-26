@@ -418,16 +418,16 @@ async function world() {
   const typed = {
     "mastodon.social": "mastodon.social",
     " https://Mastodon.Social/ ": "mastodon.social",
-    "@oma@mastodon.social": "mastodon.social",
-    "oma@mastodon.social": "mastodon.social",
-    "https://mastodon.social/@oma?x=1": "mastodon.social",
+    "@anna@mastodon.social": "mastodon.social",
+    "anna@mastodon.social": "mastodon.social",
+    "https://mastodon.social/@anna?x=1": "mastodon.social",
     "mastodon.social/deck": "mastodon.social",
     "social.example:8443": "social.example:8443",
     "localhost:3000": "localhost:3000",
     "münchen.social": "xn--mnchen-3ya.social",
   };
   for (const [input, want] of Object.entries(typed)) check(`server address from "${input}"`, normalizeInstance(input) === want);
-  for (const input of ["", "mastodon", "mein mastodon", "@oma", "https://"]) {
+  for (const input of ["", "mastodon", "mein mastodon", "@anna", "https://"]) {
     let kind = null;
     try {
       normalizeInstance(input);

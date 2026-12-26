@@ -15,7 +15,7 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 8, lastFetchAt: 1, edition: 4, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2 };
+export const REV = { wallItems: 8, lastFetchAt: 1, edition: 4, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -130,14 +130,46 @@ function clip(seconds = 2, rate = 8000) {
 }
 const CLIP = clip();
 
+/** What is stored about followed hashtags once it is switched on for the account "1" (src/hashtags/state.ts). */
+export const hashtagState = (more = {}) => ({ enabled: true, accountId: "1", signedOut: false, tags: [], manual: [], cooldown: {}, never: [], topics: {}, notice: null, nextEvalAt: 0, lastFollowAt: 0, problem: null, orphans: [], ...more });
+export const managedTag = (name, now, more = {}) => ({ tag: name.toLowerCase(), name, since: now - 30 * 24 * HOUR, reason: { shown: 15, opened: 12, days: 21 }, status: "following", storiesPerDay: 1, weak: 0, ...more });
+
+/**
+ * Weeks of reading by somebody who cares about `topic`, the topic counts of their
+ * sources, which write it as #`tag`, and the outlets they bring: { key: [value, revision] }.
+ */
+export function weeksOfReading({ topic, tag, now, days = 60 }) {
+  const DAY = 24 * HOUR;
+  const log = [];
+  for (let d = days; d > 0; d--) {
+    for (let i = 0; i < 20; i++) {
+      const zone = i === 0 ? "lead" : i < 7 ? "top" : i === 7 || i === 14 ? "sectionLead" : "row";
+      const loved = i === 9 && d % 2 === 0;
+      const at = now - d * DAY + i * 1000;
+      const open = loved ? d % 6 !== 0 : (d * 7 + i * 3) % 23 === 0;
+      log.push({ id: `${d}-${i}`, at, zone, outlet: `outlet${(d + i) % 10}.example`, topics: [loved ? topic : `topic${(d * 5 + i) % 60}`], ...(open ? { opened: at + 500 } : {}) });
+    }
+  }
+  const counts = { n: 1000, df: { [topic]: 12 }, outlets: {}, languages: {}, by: { [topic]: { "outlet1.example": 5, "outlet2.example": 4, "outlet3.example": 3 } }, spelled: { [topic]: { [topic]: 12 } }, hashtags: { [topic]: { [tag]: 9 } }, day: Math.floor(now / DAY) };
+  for (let i = 0; i < 60; i++) Object.assign(counts.df, { [`topic${i}`]: 10 });
+  return {
+    hashtagEvidence: [log, REV.hashtagEvidence],
+    cooccurrence: [counts, REV.cooccurrence],
+    hashtagPool: [{ rubrics: {}, outlets: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`news${i}.example`, 3])), perDay: 60 }, REV.hashtagPool],
+  };
+}
+
 /**
  * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
  * for `news*.example`, a picture for every `pictures.example` address (404 for those
- * in `broken`). `set()` changes it while a check runs; `delayMs` makes it slow.
+ * in `broken`). Hashtags: `followed` (names) is what the account follows, `tagPosts` what
+ * a tag's timeline has; everybody but account 1 is a stranger. `set()` changes it while a
+ * check runs; `delayMs` makes it slow.
  */
 export function server(opts = {}) {
-  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, ...opts };
+  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, followed: [], tagPosts: [], ...opts };
   const requests = [];
+  const posts = [];
   const route = async (req) => {
     const u = new URL(req.url);
     if (u.host === "pictures.example") {
@@ -153,6 +185,7 @@ export function server(opts = {}) {
     }
     if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 404, body: "" };
     requests.push(req.url);
+    if (req.method === "POST") posts.push(u.pathname);
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
     if (state.apiStatus !== 200) return { status: state.apiStatus, body: { error: "stubbed" }, headers: state.headers };
     if (u.pathname === "/api/v1/accounts/verify_credentials") return { status: 200, body: { id: "1", acct: "sam", display_name: "Sam", url: "", followers_count: 0, following_count: state.following } };
@@ -161,6 +194,16 @@ export function server(opts = {}) {
     if (u.pathname === "/oauth/authorize") return { status: 302, body: "", headers: { Location: `${u.searchParams.get("redirect_uri")}?code=abc&state=${u.searchParams.get("state")}` } };
     if (u.pathname === "/oauth/token") return { status: 200, body: { access_token: "x", scope: "read" } };
     if (u.pathname === "/api/v1/lists") return { status: 200, body: state.lists };
+    const tag = /^\/api\/v1\/tags\/([^/]+)(?:\/(follow|unfollow))?$/.exec(u.pathname);
+    const describe = (name) => ({ id: "9", name, url: "", following: state.followed.includes(name), history: Array.from({ length: 7 }, (_, i) => ({ day: String(i), uses: "5", accounts: "3" })) });
+    if (tag) {
+      const name = decodeURIComponent(tag[1]);
+      if (tag[2]) state.followed = [...state.followed.filter((t) => t !== name), ...(tag[2] === "follow" ? [name] : [])];
+      return { status: 200, body: describe(name) };
+    }
+    if (u.pathname === "/api/v1/followed_tags") return { status: 200, body: state.followed.map(describe) };
+    if (u.pathname.startsWith("/api/v1/timelines/tag/")) return { status: 200, body: state.tagPosts };
+    if (u.pathname === "/api/v1/accounts/relationships") return { status: 200, body: u.searchParams.getAll("id[]").map((id) => ({ id, following: id === "1", requested: false })) };
     if (u.pathname === "/api/v1/timelines/home") {
       const since = u.searchParams.get("since_id");
       const max = u.searchParams.get("max_id");
@@ -170,7 +213,7 @@ export function server(opts = {}) {
     }
     return { status: 404, body: { error: "not stubbed" } };
   };
-  return { route, requests, set: (next) => Object.assign(state, next) };
+  return { route, requests, posts, state, set: (next) => Object.assign(state, next) };
 }
 
 /**
@@ -205,6 +248,7 @@ export function seedScript({ items = null, lastFetchAt = null, cache = {}, profi
     const s = window.__fedi.storage;
     await s.set("SECRET", "instance", ${JSON.stringify(INSTANCE)}, 1);
     await s.set("SECRET", "accessToken", "x", 1);
+    await s.set("SECRET", "tokenScopes", ["read", "write:follows", "write:lists"], 1);
     for (const [k, [v, rev]] of Object.entries(${JSON.stringify(entries)})) await s.set("CACHE", k, v, rev);
     for (const [k, [v, rev]] of Object.entries(${JSON.stringify(profile)})) await s.set("PROFILE", k, v, rev);
     return "seeded";

@@ -22,7 +22,8 @@
  *   warmPage    with a seeded session + news pool (refresh not due), a new tab
  *               composes an edition, further tabs paint the same one from storage
  *               and make no network request (the seeded stories have no pictures;
- *               those are the browser's to cache)
+ *               those are the browser's to cache) — with following hashtags switched on,
+ *               two followed, weeks of reading noted and the daily look at them due
  *   dueRefresh  with the refresh due, a new tab does contact the instance (the
  *               refresh protocol, nothing else) — the positive control for warmPage
  *   hostAccess  withdrawing "access your data for all websites" shows a message
@@ -49,7 +50,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
 import { VIDEOS, VIDEO_HOSTS, seedItems } from "./video-wall.mjs";
-import { INSTANCE, MINUTE, REV, pool } from "./front-page.fixtures.mjs";
+import { HOUR, INSTANCE, MINUTE, REV, hashtagState, managedTag, pool, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -150,15 +151,19 @@ const openNewTab = async () => {
 /** Seed the extension's storage the way the app writes it (StorageFacade wrappers). */
 const seed = async ({ count, due, wall = null, keepEdition = false }) => {
   const items = wall ? [...wall] : pool(count).map((i) => ({ ...i, imageUrl: null }));
-  const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" } };
+  const local = { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" }, tokenScopes: { rev: 1, value: ["read", "write:follows"] } };
+  const now = Date.now();
+  const stored = (entries) => Object.fromEntries(Object.entries(entries).map(([k, [value, rev]]) => [k, { rev, value }]));
+  const profile = stored({ hashtagFollow: [hashtagState({ tags: [managedTag("raumfahrt", now), managedTag("schach", now)], nextEvalAt: now - HOUR }), REV.hashtagFollow] });
   const cache = {
+    ...stored(weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now })),
     ...(keepEdition ? {} : { wallItems: { rev: REV.wallItems, value: items }, edition: null }),
     lastFetchAt: { rev: 1, value: Date.now() - (due ? 11 * MINUTE : 0) },
   };
   return page(
-    `const [local, cache] = arguments;
-     return browser.storage.local.set(local).then(() => new Promise((resolve, reject) => {
-       const req = indexedDB.open("fedi-news-cache", 1);
+    `const [local, cache, profile] = arguments;
+     const put = (name, cache) => new Promise((resolve, reject) => {
+       const req = indexedDB.open(name, 1);
        req.onupgradeneeded = () => req.result.createObjectStore("kv");
        req.onerror = () => reject(String(req.error));
        req.onsuccess = () => {
@@ -168,8 +173,9 @@ const seed = async ({ count, due, wall = null, keepEdition = false }) => {
          tx.oncomplete = () => { db.close(); resolve("seeded"); };
          tx.onerror = () => reject(String(tx.error));
        };
-     }));`,
-    [local, cache],
+     });
+     return browser.storage.local.set(local).then(() => put("fedi-news-profile", profile)).then(() => put("fedi-news-cache", cache));`,
+    [local, cache, profile],
   );
 };
 

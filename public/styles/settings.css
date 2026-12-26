@@ -26,12 +26,15 @@
 .places .btn { min-height: 2.75rem; padding-inline: 1rem; font-size: var(--t-s); font-weight: 400; }
 
 .names { margin-top: .25rem; }
-.names li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 3rem; padding-block: .25rem; line-height: 1.35; }
+.names li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); min-height: 3rem; padding-block: .25rem; line-height: 1.35; }
 .names li > span { flex: 1 1 7rem; min-width: 0; overflow-wrap: anywhere; }
 .names small { display: block; color: var(--muted); font-size: var(--t-s); }
 .names .btn--text { flex: none; margin-right: -.75rem; font-size: var(--t-s); }
 
 .names__none { color: var(--muted); }
+.names__do { display: flex; flex-wrap: wrap; margin-inline: -.75rem; }
+.names__do .btn--text { margin-right: 0; }
+.names li:has(> .names__do) > span { flex-basis: 12rem; }
 .names__all { margin-top: var(--s2); }
 .hashtags > * + * { margin-top: 1.75rem; }
 .sets__note:empty { display: none; }

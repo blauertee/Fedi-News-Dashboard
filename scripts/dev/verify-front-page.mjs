@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { MINUTE, REV, TOPICS, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
+import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, pool, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -50,6 +50,8 @@ const Q = {
   inner: (url) => `[...document.querySelectorAll('.view:not([hidden]) .story[data-url="${url}"] :is(.title, .acts, .also__btn)')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }).join(' ')`,
   overflow: "document.documentElement.scrollWidth - document.documentElement.clientWidth",
   boxes: "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story:not([hidden]), .view:not([hidden]) .stub')].map((s) => { const r = s.getBoundingClientRect(); return [s.dataset.url ?? 'stub', [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join()]; }))",
+  /** Where the stories stand on the screen. */
+  seen: "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.url, [r.x, r.y, r.width, r.height].map(Math.round).join()]; }))",
   /** What sticks out of the window it is in, or is wider than its own box. */
   cut: `(() => {
     const box = [...document.querySelectorAll("dialog[open]")].pop() ?? document.querySelector("#app");
@@ -660,7 +662,12 @@ const scenarios = {
         check("…and what was chosen is still there", (await s.until(rows, (r) => r[1].includes(names[0])))[1].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
         await s.ev("(() => { const i = document.querySelector('#setup-helper'); i.value = 'Anna'; i.dispatchEvent(new Event('change')); return 0; })()");
         await next();
-        check("no optional features here: the step isn't shown", (await s.ev(step)) === "simpleMode");
+        check("the optional features: following topics is off, and is switched on here", (await s.ev(step)) === "extras" && (await s.ev("document.querySelector('#setup-hashtags').checked")) === false);
+        await s.shot("extras");
+        await s.click("#setup-hashtags");
+        await s.until("window.__fedi.storage.get('PROFILE', 'hashtagFollow', 1).then((h) => h?.enabled === true)", Boolean);
+        await next();
+        check("…then the last step", (await s.ev(step)) === "simpleMode");
         await s.shot("finish");
         await s.click("[data-step=textSize] .act");
         check("a finished step can be opened again", (await s.ev(step)) === "textSize");
@@ -678,7 +685,7 @@ const scenarios = {
         await s.click("#settings-for-helper");
         await s.click("#settings-tab-simple");
         await s.click("#settings-setup");
-        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 6).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
+        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 7).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
         await s.click("#setup-later");
         check("\"Continue later\": back to the news", (await s.until("!document.querySelector('#setup') && document.querySelector('#front-page').offsetParent !== null", Boolean)) === true);
         reportErrors(s);
@@ -923,7 +930,7 @@ const scenarios = {
 
   /** What arrives by itself, on every width: the stories on the screen stay where they are. */
   async arrivals() {
-    const seen = "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.url, [r.x, r.y, r.width, r.height].map(Math.round).join()]; }))";
+    const { seen } = Q;
     for (const [width, height] of [[390, 844], [911, 700], [1093, 520], [1366, 650]]) {
       for (const [where, y] of [["at the top", 0], ["further down", 700]]) {
         const s = await session("arrivals", { width, height, seed: ready() });
@@ -1076,6 +1083,194 @@ const scenarios = {
       check("simple mode: the menu's button has no word", (await s.ev("[...document.querySelectorAll('.view:not([hidden]) .act__word')].filter((e) => e.offsetParent !== null).length")) === 0);
       reportErrors(s);
     } finally { s.close(); }
+  },
+
+  /** Topics followed automatically: from the switch to the block on the overview, and every way back. */
+  async hashtags() {
+    const T = DE.hashtags;
+    const state = `window.__fedi.storage.get('PROFILE', 'hashtagFollow', ${REV.hashtagFollow})`;
+    const visible = (sel) => `(document.querySelector(${JSON.stringify(sel)})?.offsetParent ?? null) !== null`;
+    const settings = async (s) => {
+      await s.click("#settings-btn");
+      await s.until(visible("#settings-tab-topics"), Boolean);
+      await s.click("#settings-tab-topics");
+    };
+    const list = "[...document.querySelectorAll('#settings-hashtag-list li')].map((l) => l.querySelector('span')?.innerText ?? l.innerText)";
+    /** Close the dialog, and wait for the step back in the history that goes with it. */
+    const closed = async (s) => {
+      await s.key("Escape");
+      await s.until(Q.dialog, (d) => d === null);
+      await sleep(400);
+    };
+    const button = (label) => `#settings-hashtag-list [aria-label=${JSON.stringify(label)}]`;
+    /** Strangers' posts with the tag: on outlets the user's sources bring, except the last. */
+    const strangers = (from, n) => Array.from({ length: n }, (_, i) => {
+      const post = rawStatus(from + i, 2 + i, EVENING);
+      const unknown = i === n - 1;
+      return { ...post, language: "de", tags: [{ name: "raumfahrt" }], account: { ...post.account, id: String(50 + i), acct: `fremd${i}@far.example`, created_at: "2020-01-01T00:00:00.000Z" }, card: { ...post.card, title: `Raumfahrt ${post.card.title}`, ...(unknown ? { url: "https://unbekannt.example/s/1" } : {}) } };
+    });
+    for (const [width, height, simple] of [[1366, 768, false], [390, 844, true]]) {
+      const fake = server({ timeline: [], tagPosts: strangers(8000, 12) });
+      const reading = weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now: EVENING });
+      const s = await session("hashtags", { width, height, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { simpleMode: [simple, 1] } }), route: fake.route });
+      const tag = `[${width}${simple ? ", simple mode" : ""}]`;
+      try {
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        check(`${tag} off: nothing is noted, nothing asked`, (await s.ev(state)) === null && (await s.ev("window.__fedi.storage.list('CACHE', 'hashtag')")).length === 0 && fake.requests.length === 0, fake.requests);
+        if (simple) {
+          await s.click("#settings-btn");
+          await s.until(Q.dialog, Boolean);
+          check(`${tag} the switch is not in the short settings`, !(await s.ev(visible("#settings-hashtags"))));
+          await s.click("#settings-for-helper");
+          await s.click("#settings-tab-topics");
+        } else await settings(s);
+        check(`${tag} …it is off, with a sentence on what it does`, (await s.ev("document.querySelector('#settings-hashtags').checked")) === false && (await s.ev("document.querySelector('#settings-page-topics').innerText")).includes(T.hint));
+        await s.shot("off");
+        await s.click("#settings-hashtags");
+        await s.until("document.querySelector('#settings-hashtags')?.checked && !document.querySelector('#settings-hashtags').disabled", Boolean);
+        check(`${tag} switched on: nothing followed yet, and why that takes time`, (await s.ev(list)).join() === T.none && (await s.ev(`${state}.then((h) => [h.enabled, h.accountId, h.tags.length].join())`)) === "true,1,0" && fake.posts.length === 0, await s.ev(list));
+        await s.shot("on");
+        await closed(s);
+
+        // What is looked at is noted: the stories on the screen, not the ones below or in other views.
+        await s.ev("(() => { const e = window.__fedi.config.hashtagFollow; e.evidence.flushMs = 50; e.evidence.dwellMs = 150; e.notice.seenMs = 700; scrollTo(0, 0); return 0; })()");
+        await s.click("#tab-germany");
+        const zones = "window.__fedi.storage.get('CACHE', 'hashtagEvidence', 1).then((l) => (l ?? []).map((x) => x.zone))";
+        const noted = await s.until(zones, (z) => z.includes("sectionLead") && z.includes("row"));
+        const onScreen = await s.ev("[...document.querySelectorAll('.story')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= r.height / 2; }).length");
+        const all = await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories).length");
+        check(`${tag} what was on the screen is noted, by its place — and only that`, noted.includes("sectionLead") && noted.length <= onScreen + 8 && noted.length < all / 2, [noted, onScreen, all]);
+        await s.click(".view:not([hidden]) .lead .title a");
+        const opened = await s.until("window.__fedi.storage.get('CACHE', 'hashtagEvidence', 1).then((l) => l.filter((x) => x.opened).map((x) => x.zone).join())", Boolean);
+        check(`${tag} …and what was opened`, opened === "sectionLead", opened);
+
+        // Weeks later (its own clock would take them), a refresh.
+        await s.ev(`Promise.all(${JSON.stringify(Object.entries(reading))}.map(([k, [v, rev]]) => window.__fedi.storage.set("CACHE", k, v, rev))).then(() => 1)`);
+        await s.click("#tab-overview");
+        await s.until("[...document.images].every((i) => i.loading === 'lazy' || i.complete)", Boolean);
+        await sleep(800);
+        const boxes = JSON.stringify(await s.ev(Q.seen));
+        const before = fake.requests.length;
+        fake.set({ timeline: [rawStatus(7900, 0, EVENING)] });
+        await s.click(".update .btn");
+        await s.until(`${state}.then((h) => h.notice?.kind ?? null)`, Boolean, 20_000);
+        await sleep(500);
+        check(`${tag} the hashtag of what is read a lot is followed`, fake.state.followed.join() === "raumfahrt" && fake.posts.join() === "/api/v1/tags/raumfahrt/follow", [fake.posts, await s.ev(state)]);
+        const asked = fake.requests.slice(before).filter((r) => /tag|verify/.test(r));
+        check(`${tag} …for five requests, inside the refresh`, asked.length === 5, asked);
+        check(`${tag} …while the page is looked at nothing moves, and nothing is said yet`, JSON.stringify(await s.ev(Q.seen)) === boxes && (await s.ev(Q.notice)) === null, [await s.ev(Q.notice), boxes.slice(0, 120), JSON.stringify(await s.ev(Q.seen)).slice(0, 120)]);
+        await s.click("#tab-world");
+        const said = await s.until(Q.notice, Boolean);
+        check(`${tag} with the next view: said in one line, with the way back`, said === "Neu abonniert: #raumfahrt – weil Sie oft darüber lesen." && (await s.ev("document.querySelector('.notice__action').textContent")) === T.undo, said);
+        await s.shot("notice");
+        check(`${tag} …seen, so no other tab says it again`, (await s.until(`${state}.then((h) => h.notice)`, (n) => n === null)) === null && (await s.ev(Q.notice)) === said);
+        const world = JSON.stringify(await s.ev(Q.boxes));
+        if (simple) {
+          await s.click("#tab-sport");
+          check(`${tag} …and gone with the next step`, (await s.ev(Q.notice)) === null);
+        } else {
+          await s.click(".notice__action");
+          await s.until(`${state}.then((h) => h.tags.length)`, (n) => n === 0);
+          check(`${tag} "Undo" unfollows it`, fake.state.followed.length === 0 && fake.posts.at(-1) === "/api/v1/tags/raumfahrt/unfollow", fake.posts);
+          check(`${tag} …says so, and moves no story`, (await s.until("document.querySelector('.toast').innerText", Boolean)).includes("#raumfahrt ist nicht mehr abonniert.") && JSON.stringify(await s.ev(Q.boxes)) === world);
+        }
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+      const tag = `[${width}]`;
+      // Followed for a while: two of its stories come in with the next refresh, and one of nobody's.
+      const own = Array.from({ length: 12 }, (_, k) => rawStatus(8100 + k, k, EVENING));
+      const fake = server({ timeline: [...own, ...strangers(8200, 4)], followed: ["raumfahrt", "garten"] });
+      const { hashtagPool } = weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now: EVENING });
+      const hashtagFollow = [hashtagState({ tags: [managedTag("raumfahrt", EVENING), managedTag("schach", EVENING)], manual: ["garten"], nextEvalAt: EVENING + 24 * HOUR }), REV.hashtagFollow];
+      const s = await session("hashtags-block", { width, height, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, cache: { hashtagPool }, profile: { hashtagFollow } }), route: fake.route });
+      try {
+        await s.until(Q.state, (v) => v === DE.update.upToDate);
+        await s.click(".update .btn");
+        await s.until(Q.update, (u) => u.state === "new", 30_000);
+        await s.click(".update .btn");
+        await s.until(Q.notice, Boolean);
+        const block = "(() => { const b = document.querySelector('[aria-labelledby=title-topics]'); return b && { title: b.querySelector('h2').textContent, metas: [...b.querySelectorAll('.meta')].map((m) => m.innerText), via: [...b.querySelectorAll('.meta__via')].map((m) => m.innerText), pictures: b.querySelectorAll('img').length, before: [...b.parentElement.children].indexOf(b) < [...b.parentElement.children].findIndex((e) => e.matches('.contents')) }; })()";
+        const seen = await s.ev(block);
+        check(`${tag} "On your topics": at most two of one hashtag, each says where it comes from`, seen?.title === DE.overview.yourTopics && seen.via.length === 2 && seen.via.every((v) => v === "über #raumfahrt") && seen.metas.every((m) => m.endsWith("über #raumfahrt")) && seen.pictures === 0 && seen.before, seen);
+        const via = await s.ev("window.__fedi.page().blocks.map((b) => [b.kind, b.stories.filter((x) => x.viaTag).length])");
+        check(`${tag} …and nowhere else`, via.every(([kind, n]) => (kind === "topics" ? n === 2 : n === 0)), via);
+        check(`${tag} …nothing from a website nobody the user follows has brought`, !(await s.ev("JSON.stringify(window.__fedi.page())")).includes("unbekannt.example"));
+        check(`${tag} …no sideways scrolling, every control at least 44 px`, (await s.ev(Q.overflow)) <= 0 && (await s.ev(Q.small)).length === 0, await s.ev(Q.small));
+        await s.ev("document.querySelector('[aria-labelledby=title-topics]').scrollIntoView({ block: 'center' })");
+        await s.shot("block");
+        await s.click("[aria-labelledby=title-topics] [aria-haspopup=menu]");
+        await s.click(".menu [data-action=why]");
+        await s.until(Q.dialog, Boolean);
+        check(`${tag} "Why am I seeing this?": the hashtag, no stranger's post`, (await s.ev("document.querySelector('.why li').textContent")).includes("#raumfahrt") && (await s.ev("document.querySelector('.why__post')")) === null);
+        await closed(s);
+
+        await settings(s);
+        const rows = await s.ev(list);
+        check(`${tag} the settings: each hashtag with its reason, and all at once`, rows[0].replace(/\s+/g, " ") === "#raumfahrt 12 von 15 Meldungen gelesen in 3 Wochen" && rows[1].startsWith("#schach") && rows[2] === T.stopAll && rows.length === 3, rows);
+        check(`${tag} …fits`, (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.small)).length === 0, [await s.ev(Q.cut), await s.ev(Q.small)]);
+        const narrowest = await s.ev("Math.min(...[...document.querySelectorAll('#settings-hashtag-list li > span')].map((e) => e.getBoundingClientRect().width))");
+        check(`${tag} …with room for the names`, narrowest >= 110, narrowest);
+        await s.shot("settings");
+        await s.click(button("#schach nie abonnieren"));
+        const never = await s.until(list, (r) => r.some((x) => x.includes(T.neverNote)));
+        check(`${tag} "Never": unfollowed, and remembered with a way back`, never.length === 2 && fake.posts.includes("/api/v1/tags/schach/unfollow"), [never, fake.posts]);
+        await s.click(button("#schach wieder erlauben"));
+        await s.until(list, (r) => r.length === 1);
+        await s.click("#settings-hashtags");
+        await s.until(`${state}.then((h) => !h.enabled && h.tags.length === 0)`, Boolean);
+        check(`${tag} switched off: what the app followed is gone, what the user follows stays`, fake.state.followed.join() === "garten", fake.state.followed);
+        await s.until("window.__fedi.storage.list('CACHE', 'hashtagEvidence')", (k) => k.length === 0);
+        check(`${tag} …and so is what was noted`, (await s.ev("window.__fedi.storage.list('CACHE', 'hashtagEvidence')")).length === 0);
+        await closed(s);
+        check(`${tag} the edition on the page stays as it is`, (await s.ev(block)) !== null);
+        fake.set({ timeline: Array.from({ length: 12 }, (_, k) => rawStatus(8300 + k, 0, EVENING)) });
+        await s.click(".update .btn");
+        await s.until(Q.update, (u) => u.state === "new", 30_000);
+        const was = await s.ev("window.__fedi.page().id");
+        await s.click(".update .btn");
+        await s.until("window.__fedi.page()?.id ?? null", (id) => id !== null && id !== was);
+        check(`${tag} …the next one does without them`, (await s.ev(block)) === null, await s.ev(block));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    // Signing out: kept with the settings, unfollowed with them.
+    for (const keep of [true, false]) {
+      const fake = server({ followed: ["raumfahrt", "garten"] });
+      const hashtagFollow = [hashtagState({ tags: [managedTag("raumfahrt", EVENING)], manual: ["garten"], nextEvalAt: EVENING + 24 * HOUR }), REV.hashtagFollow];
+      const s = await session("hashtags-out", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { hashtagFollow } }), route: fake.route });
+      try {
+        await s.click("#settings-btn");
+        await s.until(visible("#settings-tab-account"), Boolean);
+        await s.click("#settings-tab-account");
+        await s.click("#settings-logout");
+        await s.until(Q.dialog, (d) => /logout/.test(d ?? ""));
+        await s.click(keep ? "#logout-keep" : "#logout-delete");
+        await leaving(s.send);
+        await s.click("#logout-confirm");
+        await started(s.send);
+        await s.until("!!document.querySelector('#login-title')", Boolean);
+        const stored = await s.ev(state);
+        check(`signed out, settings ${keep ? "kept: the hashtag stays, with the record of it" : "deleted: it is unfollowed first, the user's own isn't"}`, fake.state.followed.join() === (keep ? "raumfahrt,garten" : "garten") && (keep ? stored?.tags.length === 1 : stored === null), [fake.state.followed, stored]);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    // Signed in before the app could follow: said where it is switched on.
+    {
+      const s = await session("hashtags-permission", { seed: `${ready()}.then((r) => window.__fedi.storage.set("SECRET", "tokenScopes", ["read"], 1).then(() => r))` });
+      try {
+        await settings(s);
+        await s.click("#settings-hashtags");
+        const allow = await s.until("document.querySelector('#settings-hashtags-allow')?.textContent ?? null", Boolean);
+        check("without the permission to follow: said, with the button that asks for it", allow === DE.discover.permissionButton && (await s.ev("document.querySelector('.hashtags__problem').innerText")).includes(T.problem.permission), allow);
+        await s.shot("permission");
+        reportErrors(s);
+      } finally { s.close(); }
+    }
   },
 
   /** Settings: simple mode, looks, sources, hidden websites; saved stories; a rebuild; signing out. */
