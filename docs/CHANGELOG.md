@@ -3,7 +3,7 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Next
+## 0.9.3
 
 **New**
 
@@ -23,13 +23,22 @@ In plain words, for whoever uses the page or looks after it. How things work and
 
 - **The story at the top** is the one most news sources report, not simply the latest.
 - **Old articles don't pass for news.** If somebody shares an article from last year, it counts as
-  that old, not as new, as long as its page says when it was published.
+  that old and shows that date, as long as its page says when it was published.
 - **Every section has its big picture** as long as one of its stories may have it, also if that story's outlet
   is on the page often already.
 - **Outlets that post shortened links** are recognized as news sources like the others.
 - **After the first sign-in** the page says that earlier stories are still being added, and
   then offers the full edition. Before, it claimed to be up to date.
 - Reports of one event under different headlines are found to be the same story more often.
+
+**When you update from 0.9.2**
+
+- The news and the current edition are fetched anew once. Interests, saved stories, sources and
+  settings stay.
+- With an account that follows people as well as outlets there are fewer stories than before: about
+  a quarter less on the two days it was tried with, nearly all of it no news. On the first day the page still knows little
+  about your sources; a story that only came as a boost may be missing although it is news. *What
+  isn't shown* names it, and making its outlet a main source brings it back.
 
 ## 0.9.2
 

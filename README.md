@@ -500,7 +500,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.2",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.3",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```

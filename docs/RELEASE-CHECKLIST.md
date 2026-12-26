@@ -1,6 +1,6 @@
 # Before publishing — a checklist
 
-What nobody but the owner can do or see: signing, a real account, a real Windows
+What only whoever publishes it can do or see: signing, a real account, a real Windows
 computer. Everything that a fake server and a headless browser can show is covered by
 `npm test` and `scripts/dev/` ([DEBUG.md](DEBUG.md#browser-checks-without-an-instance)).
 
@@ -54,6 +54,10 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] Settings → *News* → *Shared posts (boosts)* → *Everything*, close → blogs and videos turn up as
       well, and what still doesn't are encyclopedias, shops and archives. *None of it* → nothing that nobody
       you follow published. Back to *Only from news sources*.
+- [ ] There, an article from last month or last year that somebody shared today → far down, with its own date,
+      not today's time; never at the top.
+- [ ] Every section has a large picture at its top. If one hasn't: switch on *Explain the ranking*
+      and note what its stories say below their numbers ("no newsroom", "warning").
 - [ ] Right after the first sign-in, on such an account: while the day is still loading the bar says
       "Earlier stories are still being added", never "Up to date"; a minute or two later, "Show the full
       edition".
