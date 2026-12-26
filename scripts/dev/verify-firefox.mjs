@@ -50,7 +50,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchFirefox, sleep } from "./marionette.mjs";
-import { VIDEOS, VIDEO_HOSTS, seedItems } from "./video-wall.mjs";
+import { VIDEOS, VIDEO_HOSTS, seedItems, seedSources } from "./video-wall.mjs";
 import { HOUR, INSTANCE, MINUTE, REV, hashtagState, managedTag, pool, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -166,6 +166,7 @@ const seed = async ({ count, due, wall = null, keepEdition = false }) => {
   const cache = {
     ...stored({ weather: [{ subject: "52,7.6", value: forecast, fetchedAt: now, triedAt: now, failed: false }, REV.weather] }),
     ...stored(weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now })),
+    ...(wall ? { sourceBook: { rev: REV.sourceBook, value: seedSources(INSTANCE) } } : {}),
     ...(keepEdition ? {} : { wallItems: { rev: REV.wallItems, value: items }, edition: null }),
     lastFetchAt: { rev: 1, value: Date.now() - (due ? 11 * MINUTE : 0) },
   };

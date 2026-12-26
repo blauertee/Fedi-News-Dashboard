@@ -37,7 +37,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, evaluate, sleep, stubNetwork } from "./cdp.mjs";
-import { VIDEOS, VIDEO_HOSTS, seedItems } from "./video-wall.mjs";
+import { VIDEOS, VIDEO_HOSTS, seedItems, seedSources } from "./video-wall.mjs";
 import { INSTANCE, REV } from "./front-page.fixtures.mjs";
 import { resolverCases, pageCases } from "../video.fixtures.mjs";
 
@@ -78,6 +78,7 @@ const devSeed = (items, extra = "") => `(async () => {
   await s.set("SECRET", "instance", "${INSTANCE}", 1);
   await s.set("SECRET", "accessToken", "x", 1);
   await s.set("CACHE", "wallItems", ${JSON.stringify(items)}, ${REV.wallItems});
+  await s.set("CACHE", "sourceBook", ${JSON.stringify(seedSources(INSTANCE))}, ${REV.sourceBook});
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   ${extra}
   return "seeded";
@@ -696,6 +697,7 @@ const scenarios = {
           req.onsuccess = () => {
             const tx = req.result.transaction("kv", "readwrite");
             tx.objectStore("kv").put({ rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }, "wallItems");
+            tx.objectStore("kv").put({ rev: ${REV.sourceBook}, value: ${JSON.stringify(seedSources(INSTANCE))} }, "sourceBook");
             tx.objectStore("kv").put({ rev: 1, value: Date.now() }, "lastFetchAt");
             tx.oncomplete = () => { req.result.close(); resolve(); };
           };

@@ -1077,7 +1077,7 @@ const scenarios = {
             for (const page of ["news", "sources", "topics", "extras", "simple", "account"]) {
               await s.click(`#settings-tab-${page}`);
               await look(`settings-${page}`);
-              if (width === 1366) check(`[${tag}] settings-${page}: on one screen`, (await s.ev(`(() => { const p = document.querySelector("#settings-page-${page}"); return p.scrollHeight - p.clientHeight; })()`)) <= 0);
+              if (width === 1366) check(`[${tag}] settings-${page}: on one screen`, (await s.ev(`(() => { const p = document.querySelector("#settings-page-${page}"); return p.scrollHeight - p.clientHeight; })()`)) <= 0, await s.ev(`document.querySelector("#settings-page-${page}").scrollHeight - document.querySelector("#settings-page-${page}").clientHeight`));
             }
           });
           await window_("pick", ["#settings-btn", "#settings-tab-sources", "#settings-primary"]);

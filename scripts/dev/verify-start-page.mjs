@@ -336,13 +336,14 @@ try {
     const { src } = VIDEOS.article.video; // half a minute
     const top = Array.from({ length: 12 }, (_, i) => ({ ...story(i), imageUrl: null }));
     const youtube = { kind: "iframe", src: "https://www.youtube-nocookie.com/embed/zgWVsSY8yRk?autoplay=1&rel=0", poster: null, width: 200, height: 113, durationSec: 0, provider: "YouTube", rule: "youtube" };
+    const earlier = new Date(Date.now() - 12 * 3_600_000).toISOString(); // too old for the overview
     await seed({
       items: [
-        item("https://v1.example/1", "Erstes Video", 0.9, { kind: "video", outletDomain: "v1.example", popularity: 0, video: file(src) }),
+        item("https://v1.example/1", "Erstes Video", 0.9, { kind: "video", outletDomain: "v1.example", popularity: 0, sourcePostCreatedAt: earlier, video: file(src) }),
         ...top.map((i) => ({ ...i, popularity: 1 })),
-        item("https://v2.example/2", "Zweites Video", 0.7, { kind: "video", outletDomain: "v2.example", popularity: 0, video: file(src) }),
-        item("https://v3.example/3", "Drittes Video", 0.6, { kind: "video", outletDomain: "v3.example", popularity: 0, video: youtube }),
-        item("https://v4.example/4", "Viertes Video", 0.5, { kind: "video", outletDomain: "v4.example", popularity: 0, video: file(src) }),
+        item("https://v2.example/2", "Zweites Video", 0.7, { kind: "video", outletDomain: "v2.example", popularity: 0, sourcePostCreatedAt: earlier, video: file(src) }),
+        item("https://v3.example/3", "Drittes Video", 0.6, { kind: "video", outletDomain: "v3.example", popularity: 0, sourcePostCreatedAt: earlier, video: youtube }),
+        item("https://v4.example/4", "Viertes Video", 0.5, { kind: "video", outletDomain: "v4.example", popularity: 0, sourcePostCreatedAt: earlier, video: file(src) }),
       ],
     });
     await openDashboard();

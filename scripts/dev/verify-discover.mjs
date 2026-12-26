@@ -103,7 +103,9 @@ function rawStatus(id, accountId) {
       title: `Meldung ${id} von Quelle ${accountId}`,
       description: "Kurze Zusammenfassung.",
       image: null,
-      provider_name: "",
+      provider_name: "Zeitung",
+      author_name: "Eine Redaktion",
+      published_at: new Date().toISOString(),
     },
     tags: [],
     reblog: null,
@@ -180,7 +182,7 @@ function makeRoute(opts = {}) {
       const id = Number(statuses[1]);
       return { status: 200, body: [0, 1, 2].map((k) => rawStatus(id * 10 + k, id)) };
     }
-    return { status: 404, body: { error: "not stubbed" } };
+    return { status: u.host === INSTANCE ? 404 : 503, body: { error: "not stubbed" } }; // an article that is gone is none
   };
   return { route, wire };
 }

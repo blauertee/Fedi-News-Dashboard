@@ -177,6 +177,14 @@ export const VIDEOS = {
   },
 };
 
+/** What makes the account that posts them all an outlet's own (`sourceBook`): only newsrooms' videos are shown. */
+export function seedSources(instance) {
+  const at = Date.now();
+  const today = Math.floor(at / 86_400_000);
+  const site = { at, news: 3, article: 0, page: 0, stories: 3, by: { a: today }, days: [today], sections: {} };
+  return { sites: { "videos.example": site }, accounts: { [`videos@${instance}`]: { at, links: 3, to: { "videos.example": 3 } } } };
+}
+
 /**
  * All of them: the playable items above (in that rank order), a video nothing
  * can play (Dailymotion — opens on the site), and articles that matter more, so
@@ -186,7 +194,8 @@ export const VIDEOS = {
 export function seedItems(instance, articles = 14) {
   const now = Date.now();
   const base = (i) => ({
-    sharers: { [String(9000 + i)]: { favourites: 5, reblogs: 1, at: now, followed: true } },
+    sharers: { [String(9000 + i)]: { favourites: 5, reblogs: 1, at: now, acct: `videos@${instance}`, followed: true } },
+    claim: "news",
     sourcePostCreatedAt: new Date(now - i * 60_000).toISOString(),
     description: "A short description of the story that appears beneath the headline.",
     tags: ["news"],
