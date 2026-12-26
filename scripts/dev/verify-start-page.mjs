@@ -152,7 +152,7 @@ const report = {
 const cached = (subject, value) => ({ rev: 2, value: { subject, value, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } });
 const file = (src) => ({ kind: "file", src, poster: null, width: 0, height: 0, durationSec: 151, provider: "tagesschau", rule: "file" });
 const item = (url, title, score, over = {}) => ({
-  canonicalUrl: url, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date().toISOString(), kind: "article", title,
+  canonicalUrl: url, postUrl: null, sharers: {}, claim: "news", sourcePostCreatedAt: new Date().toISOString(), kind: "article", title,
   description: "", imageUrl: null, outletDomain: "news.example", tags: [], topics: [], engagement: { favourites: 0, reblogs: 0 },
   popularity: 0.5, score, interestSignal: 0, gatingTopic: null, read: false, ...over,
 });

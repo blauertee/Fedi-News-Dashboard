@@ -93,7 +93,7 @@ const post = (id, minutesAgo) => {
 };
 const page = (id) => {
   const { language, tags } = storyOf(id);
-  const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`, articleSection: ["Politik", "Wirtschaft", "Sport"][id % 3], keywords: tags };
+  const ld = { "@context": "https://schema.org", "@type": "NewsArticle", datePublished: "2026-12-25T09:00:00Z", headline: `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`, articleSection: ["Politik", "Wirtschaft", "Sport"][id % 3], keywords: tags };
   const links = Array.from({ length: 400 }, (_, i) => `<li class="teaser teaser--small"><a href="/${name(i, 1)}-${i}"><span>${name(i, 2)}</span> ${name(i, 3)} ${name(i, 4)}</a></li>`).join("");
   return `<!doctype html><html lang="${language}"><head><title>${ld.headline}</title><style>${".a{color:red}".repeat(4000)}</style></head><body><ul>${links}</ul><script type="application/ld+json">${JSON.stringify(ld)}</script></body></html>`;
 };

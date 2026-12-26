@@ -22,7 +22,8 @@
   const mk = (i, kind, topics, title) => ({
     canonicalUrl: "https://news.example/a" + i,
     postUrl: "https://social.example/@n/" + i,
-    sharers: { [String(i)]: { favourites: i, reblogs: 1, at: Date.now() } },
+    sharers: { [String(i)]: { favourites: i, reblogs: 1, at: Date.now(), followed: true } },
+    claim: "news",
     sourcePostCreatedAt: now,
     kind,
     title,

@@ -186,7 +186,7 @@ export const VIDEOS = {
 export function seedItems(instance, articles = 14) {
   const now = Date.now();
   const base = (i) => ({
-    sharers: { [String(9000 + i)]: { favourites: 5, reblogs: 1, at: now } },
+    sharers: { [String(9000 + i)]: { favourites: 5, reblogs: 1, at: now, followed: true } },
     sourcePostCreatedAt: new Date(now - i * 60_000).toISOString(),
     description: "A short description of the story that appears beneath the headline.",
     tags: ["news"],

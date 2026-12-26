@@ -307,7 +307,7 @@ try {
   const tA = Date.now(); // once seeded a refresh is due: the alarm may come any time
   addStatuses(9001, 9008);
   const stale = Date.now() - 2 * 3600_000;
-  const oldItems = Array.from({ length: 6 }, (_, i) => ({ ...item(i, { ageMin: 60 + i }), sharers: {}, imageUrl: null, popularity: 0.1, score: 0.01 }));
+  const oldItems = Array.from({ length: 6 }, (_, i) => ({ ...item(i, { ageMin: 60 + i }), sharers: {}, claim: "news", imageUrl: null, popularity: 0.1, score: 0.01 }));
   await page(
     `return browser.storage.local.set({ instance: { rev: 1, value: arguments[0] }, accessToken: { rev: 1, value: "stub-token" } }).then(() => "ok")`,
     [INSTANCE],
