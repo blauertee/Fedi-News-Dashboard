@@ -50,6 +50,9 @@ export const SATIRE_SOURCES = { key: "satireSources", rev: 1 } as const;
 /** The town for the weather glance, a `WeatherPlace` with coarse coordinates
  *  (`startpage/StartPagePrefs`); absent = weather is off. */
 export const WEATHER_PLACE = { key: "weatherPlace", rev: 1 } as const;
+/** The region the user is at home in, a `HomeRegion` (`region/RegionService`): the town typed, the
+ *  Land or canton it is in, the country. Absent: there is no regional section. */
+export const HOME_REGION = { key: "homeRegion", rev: 1 } as const;
 /** "Open articles in reader view", a boolean (`startpage/StartPagePrefs`). Only
  *  Firefox on a computer acts on it, but it is the person's choice: exported. */
 export const READER_VIEW = { key: "readerView", rev: 1 } as const;

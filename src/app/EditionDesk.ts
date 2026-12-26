@@ -7,6 +7,7 @@ import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
 import type { NewsItem } from "../domain/models.js";
 import { primarySources } from "./OutletListStore.js";
+import { settleSections } from "./HomeDesk.js";
 import { compose, composeWithReport, newTrace, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
 import { pageOf, type EditionPage } from "../ui/editionPage.js";
 import { BoostLog } from "../explain/BoostLog.js";
@@ -136,6 +137,7 @@ export class EditionDesk {
     ]);
     pool.markRead(read.map((r) => r.url));
     const items = [...pool.currentItems]; // more may arrive meanwhile
+    const home = await settleSections(storage, items);
     // Matched among themselves: an article the page leaves out would otherwise keep two others apart.
     const isShown = (item: NewsItem): boolean => !languages.hides(item) && gate.problem(item) === null;
     const stories = await this.storiesIn(pool.currentItems, isShown, main);
@@ -145,6 +147,7 @@ export class EditionDesk {
       leadRank: outletRank(main),
       context: {
         now,
+        country: home.country,
         primarySources: new Set(main),
         excluded: (item) => {
           if (steering.excludes(item)) return steering.exclusionOf(item);

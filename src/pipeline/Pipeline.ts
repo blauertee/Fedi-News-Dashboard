@@ -19,6 +19,8 @@ import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } 
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
+import type { EntityIndex } from "../topics/EntityIndex.js";
+import type { RegionMarker } from "../region/RegionService.js";
 import { SourceBook } from "../sources/SourceBook.js";
 import { cardClaim, claimOf, noNewsPage } from "../sources/pageClaim.js";
 import { noNewsKind } from "../sources/sourceKind.js";
@@ -39,6 +41,8 @@ export interface PipelineStages {
   filter: ContentFilter;
   enricher: MetadataEnricher;
   tagger: TopicTagger;
+  /** Notes what a story says of the user's region (`region/RegionService`); null without one. */
+  region?: (dictionary: EntityIndex) => Promise<RegionMarker | null>;
   ranker: Ranker;
   baselines: OutletBaselineStore;
   hierarchy: TopicHierarchy;
@@ -133,6 +137,7 @@ interface RunState {
   lists: OutletLists;
   languages: ReadonlySet<string> | null;
   book: SourceBook;
+  region: RegionMarker | null;
   gate: StoryGate | null;
   dedup: Deduplicator;
   /** Who represents a URL in this run: the candidate, later its finished item. */
@@ -350,6 +355,7 @@ export class Pipeline {
       lists,
       languages: (await this.stages.storyLanguages?.()) ?? null,
       book,
+      region: (await this.stages.region?.(this.stages.tagger.dictionary)) ?? null,
       gate,
       dedup,
       owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
@@ -430,7 +436,8 @@ export class Pipeline {
       const words = { title: item.title, description: item.description, ...spoken(languageOf(c, item)) };
       const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run, this.isLeftOut(item, run));
       const own: NewsItem = { ...item, ...words, topics };
-      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists, run.book);
+      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists, this.stages.tagger.dictionary, run.book);
+      run.region?.mark(own);
       run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);
       return { item: own };
@@ -440,7 +447,8 @@ export class Pipeline {
       if (item.viaTag) return this.prune(item, "other-language");
       const known: NewsItem = { ...item, ...spoken(expected), ...declared(null, card) };
       known.topics = this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(known, item.canonicalUrl));
-      classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists);
+      classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists, this.stages.tagger.dictionary);
+      run.region?.mark(known);
       run.owners.set(known.canonicalUrl, known);
       debug.sample("language", { url: item.canonicalUrl, title: item.title, lang: expected.lang, page: "not read" });
       return { item: known };
@@ -531,7 +539,8 @@ export class Pipeline {
       topics,
     };
     if (video) enriched.video = video;
-    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists, run.book);
+    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists, this.stages.tagger.dictionary, run.book);
+    run.region?.mark(enriched);
     run.owners.set(enriched.canonicalUrl, enriched);
     debug.sample("item", enriched);
     return { item: enriched };

@@ -64,6 +64,8 @@ export interface EditionPage {
   /** The lead story's address, or null when none qualified. */
   lead: string | null;
   blocks: PageBlock[];
+  /** `Edition.country`: what its `national` section is called. */
+  country?: string;
 }
 
 /** The page of `edition`, its stories copied from the `pool` it was composed from. */
@@ -90,8 +92,8 @@ export function pageOf(
       stories,
     };
   });
-  const { id, composedAt, daypart, lead } = edition;
-  return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0) };
+  const { id, composedAt, daypart, lead, country } = edition;
+  return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0), ...(country ? { country } : {}) };
 }
 
 function snapshot(

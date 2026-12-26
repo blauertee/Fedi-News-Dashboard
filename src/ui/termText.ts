@@ -1,3 +1,4 @@
+import { viewName } from "./viewNames.js";
 import type { Said, Saying } from "../domain/terms.js";
 import { format, formatDecimal, formatList, formatNumber, formatPercent, formatSpan, getStrings } from "../lang/Strings.js";
 import { topicLabel } from "../topics/topicNames.js";
@@ -17,7 +18,7 @@ export function said(value: Said, narrow = false): string {
   if ("points" in value) return formatDecimal(value.points, 1);
   if ("share" in value) return formatPercent(value.share);
   if ("span" in value) return formatSpan(value.span, narrow ? getStrings().ranking.readout.units : undefined);
-  if ("sections" in value) return formatList(value.sections.map((id) => getStrings().view.names[id]));
+  if ("sections" in value) return formatList(value.sections.map((id) => viewName(id)));
   return topicLabel(value.topic);
 }
 

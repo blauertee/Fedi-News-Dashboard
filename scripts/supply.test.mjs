@@ -255,7 +255,7 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   await w.cold();
   const by = (needle) => w.items().find((i) => i.canonicalUrl.includes(needle));
   check("fixtures: 11 of 15 posts are stories", w.items().length === 11, w.items().map((i) => i.canonicalUrl));
-  for (const [outlet, needle, section] of [["RNZ", "www.rnz.de/region/", "region"], ["HZ (short link)", "www.hz.de/lokales/giengen", "region"], ["HZ sport", "www.hz.de/sport/", "sport"], ["taz", "taz.de/!6238508", undefined], ["Ars Technica", "arstechnica.com/gadgets", "science"], ["EJZ", "www.ejz.de/blaulicht", "region"], ["SWR3", "www.swr3.de/aktuell/verkehr", "economy"], ["nd", "nd-aktuell.de/artikel/1204799", undefined], ["t-online without its card", "t-online.de/nachrichten/ausland", "world"]]) {
+  for (const [outlet, needle, section] of [["RNZ", "www.rnz.de/region/", undefined], ["HZ (short link)", "www.hz.de/lokales/giengen", undefined], ["HZ sport", "www.hz.de/sport/", "sport"], ["taz", "taz.de/!6238508", undefined], ["Ars Technica", "arstechnica.com/gadgets", "science"], ["EJZ", "www.ejz.de/blaulicht", "national"], ["SWR3", "www.swr3.de/aktuell/verkehr", "economy"], ["nd", "nd-aktuell.de/artikel/1204799", undefined], ["t-online without its card", "t-online.de/nachrichten/ausland", "world"]]) {
     check(`fixtures: ${outlet} is there`, by(needle) !== undefined);
     check(`fixtures: ${outlet} in its section`, by(needle)?.section === section, by(needle)?.section);
   }

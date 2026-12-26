@@ -82,33 +82,33 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
 // ---- from an edition to its views -----------------------------------------------------
 {
   const p = page([
-    { kind: "briefing", lead: url("b"), stories: [story("a", { imageUrl: null, section: "world" }), story("b", { section: "germany" }), story("c", { section: "world" })] },
+    { kind: "briefing", lead: url("b"), stories: [story("a", { imageUrl: null, section: "world" }), story("b", { section: "national" }), story("c", { section: "world" })] },
     { kind: "continuity", stories: [story("f", { follows: "Earlier" })] },
-    { kind: "section", section: "germany", lead: url("g2"), stories: [story("g1", { imageUrl: null }), story("g2"), story("g3")] },
+    { kind: "section", section: "national", lead: url("g2"), stories: [story("g1", { imageUrl: null }), story("g2"), story("g3")] },
     { kind: "section", section: "world", lead: url("w2"), stories: [story("w1", { flags: { satire: true } }), story("w2"), story("w3")] },
     { kind: "videos", stories: [story("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: { ...VIDEO, durationSec: 7200 } }), story("v3", { video: VIDEO })] },
     { kind: "section", section: "sport", lead: null, stories: [story("s1", { imageUrl: null }), story("s2", { imageUrl: null })] },
     { kind: "more", stories: [story("m1", { flags: { satire: true } }), story("m2")] },
   ], { lead: "https://news.example/b" });
   const views = M.frontViews(p);
-  check("views: overview, sections, videos, the rest — whatever order the blocks have", views.map((v) => v.id).join() === "overview,germany,world,sport,videos,more", views.map((v) => v.id));
-  const [overview, germany, world, sport, videos, more] = views;
+  check("views: overview, sections, videos, the rest — whatever order the blocks have", views.map((v) => v.id).join() === "overview,national,world,sport,videos,more", views.map((v) => v.id));
+  const [overview, national, world, sport, videos, more] = views;
   check("overview: the composer's choice stands out, the others follow in order", overview.lead.url.endsWith("/b") && ids(overview.stories) === "a,c" && ids(overview.followUps) === "f");
-  check("section: its larger story is the composer's choice, too", germany.lead.url.endsWith("/g2") && ids(germany.stories) === "g1,g3");
+  check("section: its larger story is the composer's choice, too", national.lead.url.endsWith("/g2") && ids(national.stories) === "g1,g3");
   check("section: …wherever it stands,", world.lead.url.endsWith("/w2") && ids(world.stories) === "w1,w3");
   check("section: where no story may stand out, none does", sport.lead === null && ids(sport.stories) === "s1,s2");
-  check("section: every story of it, once", germany.stories.length + 1 === 3 && M.storiesIn(world).length === 3);
+  check("section: every story of it, once", national.stories.length + 1 === 3 && M.storiesIn(world).length === 3);
   check("videos: those on the overview are listed too", (() => { const v = M.frontViews(page([{ kind: "briefing", stories: [story("t", { kind: "video", video: { kind: "file", src: "https://x.example/a.mp4", poster: null, durationSec: 9 } })] }, { kind: "videos", stories: [story("u", { kind: "video" })] }])); return ids(v[1].already) === "t"; })());
-  check("section: its top stories are listed as already read about on the overview", ids(world.already) === "a,c" && ids(germany.already) === "b" && sport.already.length === 0);
+  check("section: its top stories are listed as already read about on the overview", ids(world.already) === "a,c" && ids(national.already) === "b" && sport.already.length === 0);
   check("the rest has no larger story", more.lead === null && more.stories.length === 2);
-  check("contents line: the first headline; not a joke's, if there is another", M.firstTitle(germany) === "Title g2" && M.firstTitle(more) === "Title m2" && M.firstTitle({ ...more, stories: [more.stories[1]] }) === "Title m1");
-  check("the way on: from view to view, ending after the last", M.nextView(views, "germany").id === "world" && M.nextView(views, "videos").id === "more" && M.nextView(views, "more") === null && M.nextView(views, "culture") === null);
+  check("contents line: the first headline; not a joke's, if there is another", M.firstTitle(national) === "Title g2" && M.firstTitle(more) === "Title m2" && M.firstTitle({ ...more, stories: [more.stories[1]] }) === "Title m1");
+  check("the way on: from view to view, ending after the last", M.nextView(views, "national").id === "world" && M.nextView(views, "videos").id === "more" && M.nextView(views, "more") === null && M.nextView(views, "culture") === null);
   check("watch all: the short ones, in page order", ids(M.queueOf(videos)) === "v1,v3");
 
   const settled = new Set(["g1", "g2"].map((i) => `https://news.example/${i}`));
-  check("finished: only when every story is read or sent away", !M.isFinished(germany, settled) && M.isFinished(germany, new Set([...settled, "https://news.example/g3"])));
+  check("finished: only when every story is read or sent away", !M.isFinished(national, settled) && M.isFinished(national, new Set([...settled, "https://news.example/g3"])));
   check("finished overview: follow-ups count too", !M.isFinished(overview, new Set(["a", "b", "c"].map((i) => `https://news.example/${i}`))));
-  check("first open view", M.firstOpen(views, new Set(["germany"])).id === "world" && M.firstOpen(views, new Set(["germany", "world", "sport", "videos", "more"])) === null);
+  check("first open view", M.firstOpen(views, new Set(["national"])).id === "world" && M.firstOpen(views, new Set(["national", "world", "sport", "videos", "more"])) === null);
 
   const noLead = M.frontViews(page([{ kind: "briefing", lead: url("y"), stories: [story("x", { imageUrl: null }), story("y")] }]));
   check("no story fit to lead the edition: the overview's big story is the composer's second best", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
@@ -312,7 +312,7 @@ function item(id, over = {}) {
   const realNow = Date.now;
   Date.now = () => NOW;
   const storage = memStorage();
-  const sections = ["germany", "world", "economy", "culture"];
+  const sections = ["national", "world", "economy", "culture"];
   const pool = new NewsPool(Array.from({ length: 60 }, (_, i) => item(`p${i}`, { outletDomain: `o${i % 12}.example`, section: sections[i % 4], popularity: (i % 10) / 10, ageH: 1 + (i % 9) })));
   const editions = new EditionStore(storage);
   const history = new ReadHistoryStore(storage);

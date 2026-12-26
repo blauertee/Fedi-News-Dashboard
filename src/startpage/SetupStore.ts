@@ -13,8 +13,8 @@ export const SETUP_STEPS = [
   "languages",
   "sharedPosts",
   "primarySources",
-  "regionalOutlets",
   "town",
+  "region",
   "textSize",
   "helperName",
   "extras",
@@ -45,7 +45,7 @@ export interface SetupProgress {
 }
 
 /** Steps that belong to the signed-in account: open again after signing out. */
-const ACCOUNT_STEPS: readonly SetupStep[] = ["signedIn", "sources", "primarySources", "regionalOutlets"];
+const ACCOUNT_STEPS: readonly SetupStep[] = ["signedIn", "sources", "primarySources"];
 
 /**
  * Which setup steps are done on this device, so the checklist can show progress

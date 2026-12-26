@@ -1,3 +1,4 @@
+import { viewTab } from "./viewNames.js";
 import type { PastEditionInfo } from "../app/EditionStore.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
@@ -242,11 +243,11 @@ export class Masthead {
     const s = getStrings().view;
     this.tabOf = new Map(
       views.map(({ id }) => {
-        const tab = button("tab", s.tabs[id], () => this.actions.onView(id));
+        const tab = button("tab", viewTab(id), () => this.actions.onView(id));
         tab.id = `tab-${id}`;
         tab.setAttribute("role", "tab");
         tab.setAttribute("aria-controls", `view-${id}`);
-        tab.dataset["label"] = s.tabs[id];
+        tab.dataset["label"] = viewTab(id);
         return [id, tab];
       }),
     );
@@ -282,7 +283,7 @@ export class Masthead {
     for (const [id, tab] of this.tabOf) {
       const done = finished.has(id);
       tab.classList.toggle("is-finished", done);
-      if (done) tab.setAttribute("aria-label", format(s.finishedName, { name: s.tabs[id] }));
+      if (done) tab.setAttribute("aria-label", format(s.finishedName, { name: viewTab(id) }));
       else tab.removeAttribute("aria-label");
     }
   }

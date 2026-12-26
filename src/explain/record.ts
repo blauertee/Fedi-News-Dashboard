@@ -60,6 +60,8 @@ export interface ExplainedArticle {
   publishedAt?: number;
   postUrl?: string;
   section?: SectionId;
+  /** Why it counts as from the user's region, if it does. */
+  regional?: NewsItem["regional"];
   flags?: StoryFlags;
   lang?: string;
   viaTag?: string;
@@ -84,7 +86,7 @@ export interface ExplainedArticle {
   story?: ExplainedStory;
 }
 
-export interface ExplainedStory extends Pick<TracedStory, "by" | "checks" | "whatIf"> {
+export interface ExplainedStory extends Pick<TracedStory, "by" | "checks" | "sectionChecks" | "whatIf"> {
   /** The other articles, and what this one was preferred for. */
   others: string[];
   preferredFor?: Preference;
@@ -145,6 +147,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
     return {
       by: traced.by,
       checks: traced.checks,
+      ...(traced.sectionChecks ? { sectionChecks: traced.sectionChecks } : {}),
       whatIf: traced.whatIf,
       others: others.map((m) => m.canonicalUrl),
       ...(next ? { preferredFor: preference(first!, next, leadRank).by } : {}),
@@ -172,6 +175,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
       ...(publishedAt < postedAt ? { publishedAt } : {}),
       ...(item.postUrl ? { postUrl: item.postUrl } : {}),
       ...(item.section ? { section: item.section } : {}),
+      ...(item.regional ? { regional: item.regional } : {}),
       ...(item.flags ? { flags: item.flags } : {}),
       ...(item.lang ? { lang: item.lang } : {}),
       ...(item.viaTag ? { viaTag: item.viaTag } : {}),

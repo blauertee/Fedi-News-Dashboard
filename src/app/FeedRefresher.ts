@@ -19,6 +19,7 @@ import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { loadOutletLists } from "./OutletListStore.js";
 import { StoryLanguageStore } from "./StoryLanguageStore.js";
+import { openRegionMarker } from "../region/RegionService.js";
 import { SourceBook } from "../sources/SourceBook.js";
 import { loadStoryGate } from "./loadStoryGate.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
@@ -107,6 +108,7 @@ export class FeedRefresher {
       outletLists: () => loadOutletLists(this.platform.storage),
       storyLanguages: () => new StoryLanguageStore(this.platform.storage).load(),
       sources: () => SourceBook.open(this.platform.storage),
+      region: (dictionary) => openRegionMarker(this.platform.storage, () => dictionary),
       gate: (book) => loadStoryGate(this.platform.storage, book),
     });
   }

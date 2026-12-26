@@ -8,8 +8,12 @@ import type {
 import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
 import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
 import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
+import { DEFAULT_REGION, type RegionConfig } from "./regionConfig.js";
 import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
-import type { SectionId } from "../domain/models.js";
+import type { SectionId, StoryForm } from "../domain/models.js";
+
+/** Sections a page's labels can name. Which story is from the user's region is another question (`pipeline/regionMarks`). */
+export type LabelledSection = Exclude<SectionId, "region">;
 import { deepMerge } from "../util/merge.js";
 
 /**
@@ -410,16 +414,21 @@ export interface EditionConfig {
   };
   /** Which story may lead the page. */
   lead: {
-    /** Only stories of these sections. */
+    /** Only stories of these sections … */
     eligibleSections: SectionId[];
+    /** … and never of these, however many report them. */
+    barredSections: SectionId[];
+    /** On the overview a lead may be this old (ms). */
     maxAgeMs: number;
     /** A section's big story may be this old (ms). */
     sectionMaxAgeMs: number;
-    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. A lead comes from one of them if any qualifies. */
+    /** A section's big story must be reported by `clusterMinOutlets` newsrooms or be worth this much importance; else the section is a plain list. */
+    sectionMinImportance: number;
+    /** Forms of article that report no event (`storyFlagger.forms`) and are never a big story. */
+    barredForms: StoryForm[];
+    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. */
     primarySourceBonus: number;
-    /** A story covered by several outlets leads if it is within this much importance of the best one. */
-    clusterPreferMargin: number;
-    /** "Several outlets": at least this many. */
+    /** The story most newsrooms report leads, from this many on; below, importance decides. */
     clusterMinOutlets: number;
     /** Reported by this many newsrooms, a story may lead whatever its section, or without one. */
     anySectionMinOutlets: number;
@@ -751,33 +760,36 @@ export interface AppConfig {
      */
     sectionClassifier: {
       /** Labels (page sections, breadcrumbs, URL directories) of each section. */
-      aliases: Record<SectionId, string[]>;
+      aliases: Record<LabelledSection, string[]>;
       /** Labels that cover domestic and foreign politics alike; settled by the hints below. */
       politicsLabels: string[];
       /**
-       * Labels for everything between crime, accidents and society ("Panorama"):
-       * `culture`, unless the headline is about a place abroad — or the outlet is
-       * a regional one.
+       * Labels of crime, courts, accidents, disasters, weather: news, of the country it happened in
+       * — by the places the story names, else the outlet's own.
        */
+      newsLabels: string[];
+      /** Labels for whatever fits nowhere else ("Panorama"): the story's own words decide. */
       mixedLabels: string[];
-      /** Countries and world regions: as a label or tag they mean `world`. */
-      foreignPlaces: string[];
-      /** German states, cities and districts: as a label they mean `region`. */
-      germanRegions: string[];
-      /** Words in tags/headline that make a "Politik" story foreign, besides `foreignPlaces`. */
-      worldHints: string[];
-      /** Words in tags/headline that make it domestic, besides `germanRegions`. */
-      germanyHints: string[];
+      /** Labels of an outlet's own area ("Lokales"): no section, but at home for the outlet; with a region set, `pipeline/regionMarks` asks for them, too. */
+      localLabels: string[];
+      /** Words in tags and headline for a country's own institutions: those of the outlet's country. */
+      institutions: string[];
+      /** Root topics (`domain/taxonomy`) of culture and everyday life: they bring a story of a mixed bag to `culture` … */
+      everydayRoots: string[];
+      /** … unless one of these is among its topics, too. */
+      graveRoots: string[];
       /** Tags and headline words that name a section when the page and the outlet don't. */
-      tagHints: Record<SectionId, string[]>;
-      /** Top-level domains of outlets from other countries: their domestic news is `world`. */
-      foreignTlds: string[];
+      tagHints: Partial<Record<LabelledSection, string[]>>;
+      /** Two-letter domains that say nothing about a country, as everybody uses them. Any other is its ISO 3166 code … */
+      genericTlds: string[];
+      /** … but for these. */
+      tldCountries: Record<string, string>;
       /** Labels outlets also put on stories about something else … */
       contestedSections: SectionId[];
       /** … which this many keywords of one other section, and none of its own, show. */
       contestingKeywords: number;
     };
-    /** pipeline/stages/StoryFlagger.ts — opinion, satire, paywalled, live. RegExp sources are matched case-insensitively. */
+    /** pipeline/stages/StoryFlagger.ts — opinion, satire, paywalled, live, and the form of an article. RegExp sources are matched case-insensitively. */
     storyFlagger: {
       /** JSON-LD @types of opinion pieces. */
       opinionLdTypes: string[];
@@ -790,6 +802,12 @@ export interface AppConfig {
       liveLabels: string[];
       /** Headlines of live blogs, tickers and recurring formats. */
       liveTitlePatterns: string[];
+      /**
+       * What tells an article that reports no event of its own: labels and directories as above, and
+       * patterns for headline, teaser and address. Not here: JSON-LD's ReportageNewsArticle — large
+       * outlets put it on everything they publish.
+       */
+      forms: Record<StoryForm, { labels: string[]; titlePatterns: string[]; teaserPatterns: string[]; urlPatterns: string[] }>;
       /** Outlets whose pages declare every story closed (`isAccessibleForFree: false`), free ones included. */
       paywallClaimIgnoredHosts: string[];
       /** A publisher's own mark for subscriber stories in its page source, by host. */
@@ -805,8 +823,6 @@ export interface AppConfig {
      * The user's own lists (app/OutletListStore.ts, PROFILE) add to them.
      */
     outlets: {
-      /** Regional outlets: their stories without a section of their own are `region`. */
-      regional: string[];
       /** The section of an outlet's stories that name none. */
       sections: Record<string, SectionId>;
       /** How outlets are called, by domain, where their own pages say it badly (pipeline/outletName.ts). */
@@ -1121,6 +1137,15 @@ export interface AppConfig {
   };
   /** startpage/* */
   startPage: StartPageConfig;
+  /** app/HomeDesk.ts — the user's country, where neither region nor weather say it. */
+  home: {
+    /** Outlets with a country's address it takes to tell … */
+    minOutlets: number;
+    /** … and the share of them one country needs. */
+    minShare: number;
+  };
+  /** region/* — the user's own region (typed in regionConfig.ts). */
+  region: RegionConfig;
   /** The background refresh cycle (app/RefreshScheduler.ts, StatsUpdater.ts, PendingCardStore.ts). */
   refresh: {
     /** app/RefreshScheduler.ts */
@@ -1370,30 +1395,28 @@ export const DEFAULT_CONFIG: AppConfig = {
     // The full word lists are in public/config.json; these keep the in-code fallback usable.
     sectionClassifier: {
       aliases: {
-        germany: ["inland", "innenpolitik", "deutschland"],
+        national: ["inland", "innenpolitik"],
         world: ["ausland", "international", "welt", "world"],
-        region: ["region", "regional", "lokales", "local"],
         economy: ["wirtschaft", "finanzen", "business"],
         science: ["wissen", "wissenschaft", "gesundheit", "digital", "science", "technology"],
         culture: ["kultur", "culture"],
         sport: ["sport", "fussball", "sports"],
       },
       politicsLabels: ["politik", "politics"],
+      newsLabels: ["kriminalitaet", "justiz", "blaulicht", "wetter"],
       mixedLabels: ["panorama", "gesellschaft"],
-      foreignPlaces: ["usa", "ukraine", "russland", "israel", "china"],
-      germanRegions: ["bayern", "berlin", "hamburg"],
-      worldHints: ["us", "trump", "putin", "eu", "nato"],
-      germanyHints: ["bundestag", "bundesregierung", "bundeskanzler", "deutschland"],
+      localLabels: ["region", "regional", "lokales", "local"],
+      institutions: ["bundestag", "bundesregierung", "bundeskanzler"],
+      everydayRoots: ["culture", "entertainment", "society"],
+      graveRoots: ["justice", "disaster", "conflict"],
       tagHints: {
-        germany: ["bundestag"],
-        world: ["nato"],
-        region: [],
         economy: ["wirtschaft"],
         science: ["wissenschaft"],
         culture: ["kultur"],
         sport: ["sport", "bundesliga"],
       },
-      foreignTlds: ["at", "ch"],
+      genericTlds: ["com", "eu", "io", "me", "tv"],
+      tldCountries: { uk: "GB" },
       contestedSections: ["economy"],
       contestingKeywords: 2,
     },
@@ -1425,6 +1448,32 @@ export const DEFAULT_CONFIG: AppConfig = {
         "\\bdie lage (?:am (?:morgen|mittag|abend|wochenende)|zum (?:morgen|abend))\\b",
         "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am (?:morgen|mittag|abend)|vom tage?|des tages)|der tag im überblick)\\b",
       ],
+      forms: {
+        interview: {
+          labels: ["interview", "interviews", "im-gespraech", "nachgefragt"],
+          titlePatterns: ["^interview\\b", "\\binterview\\s*(?::|\\||$)", "\\bim (?:interview|gespräch)\\s*(?::|\\||$)", "^(?!(?:streit|kritik|debatte|empörung|reaktion|warnung|sorge|entsetzen|trauer|ärger)\\w*\\s)[^:„“\"»«]{4,60}\\s(?:über|zu|zur|zum)\\s[^:]{3,60}:\\s*[„“\"»‘'].+[“”\"«’']\\s*$", "^[„“\"»‘'][^“”\"«’']+[”“\"«’']:\\s.+\\son\\s"],
+          teaserPatterns: ["(?:^|[.!?]\\s+)(?:im interview\\b|ein (?:interview|gespräch) (?:über|mit)\\b|im gespräch (?:erklärt|erzählt|spricht|mit)\\b)", "(?:^|[.!?]\\s+)in an interview\\b"],
+          urlPatterns: ["[/.-]interview-mit-"],
+        },
+        feature: {
+          labels: ["reportage", "reportagen", "reportage-und-recherche", "portraet", "portraets", "portrait", "portraits", "feature", "features", "longread", "longreads"],
+          titlePatterns: ["(?:^|:\\s)wenn\\s", "\\bunterwegs mit\\b", "\\bein besuch (?:in|im|bei)\\b", "^portr(?:ä|ai)t\\b"],
+          teaserPatterns: ["\\bunsere? reporter\\w*\\b", "\\bunterwegs mit\\b"],
+          urlPatterns: [],
+        },
+        appeal: {
+          labels: ["petition", "petitionen", "spenden", "spendenaufruf", "in-eigener-sache"],
+          titlePatterns: ["\\boffener brief\\b", "\\bopen letter\\b", "\\bspenden(?:ziel|aufruf)\\b", "^uns fehlen\\b", "\\bsupport us\\b", "\\b(?:unterstütz|hilf)\\w* uns\\b"],
+          teaserPatterns: ["\\boffene[nr] brief\\b", "\\bspendenziel\\b"],
+          urlPatterns: ["/offener-brief-"],
+        },
+        digest: {
+          labels: ["marktberichte", "marktbericht", "presseschau", "pressestimmen", "newsletter", "podcast", "podcasts"],
+          titlePatterns: ["^(?:marktbericht|presseschau|pressestimmen|wochenrückblick|jahresrückblick|monatsrückblick|dossier)\\b", "\\bbriefing:", "^der (?:große )?überblick\\b", "^(?:week|year) in review\\b"],
+          teaserPatterns: ["^dossier\\b"],
+          urlPatterns: [],
+        },
+      },
       paywallClaimIgnoredHosts: ["spiegel.de"],
       paywallPageMarkers: [{ host: "spiegel.de", pattern: "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true",}],
       paywallUrlPatterns: [
@@ -1435,7 +1484,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       paywallPostPatterns: ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"],
     },
     outlets: {
-      regional: [],
       sections: {},
       names: {},
       satire: ["der-postillon.com", "titanic-magazin.de", "theonion.com"],
@@ -1832,11 +1880,13 @@ export const DEFAULT_CONFIG: AppConfig = {
         sharerWeight: 0.1,
       },
       lead: {
-        eligibleSections: ["germany", "world", "economy", "region"],
-        maxAgeMs: 12 * 60 * 60 * 1000,
+        eligibleSections: ["national", "world", "economy", "region"],
+        barredSections: ["sport"],
+        maxAgeMs: 8 * 60 * 60 * 1000,
         sectionMaxAgeMs: 24 * 60 * 60 * 1000,
+        sectionMinImportance: 0.75,
+        barredForms: ["interview", "feature", "appeal", "digest"],
         primarySourceBonus: 0.3,
-        clusterPreferMargin: 0.1,
         clusterMinOutlets: 2,
         anySectionMinOutlets: 3,
         formatPatterns: [
@@ -1859,7 +1909,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         perTagMax: 2,
       },
       section: {
-        order: ["germany", "world", "region", "economy", "science", "culture", "sport"],
+        order: ["national", "world", "region", "economy", "science", "culture", "sport"],
         max: 7,
         rowSize: 3,
         expandSize: 3,
@@ -1965,6 +2015,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         { term: "importance.primary" },
         { term: "checks.newsroom" },
         { term: "checks.unwarned" },
+        { term: "checks.event" },
         { term: "measure.age", as: "freshness" },
       ],
       lead: [
@@ -1981,9 +2032,9 @@ export const DEFAULT_CONFIG: AppConfig = {
         { term: "importance.primary" },
         { term: "checks.newsroom" },
         { term: "checks.unwarned" },
+        { term: "checks.event" },
         { term: "lead.lead" },
         { term: "lead.leadCovered" },
-        { term: "lead.leadPrimary" },
         { term: "lead.sectionLead" },
         { term: "lead.leadNone" },
         { term: "remarks.fewPosts" },
@@ -2009,6 +2060,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     maxSpellings: 8,
     flushDebounceMs: 2000,
   },
+  home: { minOutlets: 3, minShare: 0.6 },
+  region: DEFAULT_REGION,
   startPage: {
     weather: {
       forecastUrl: "https://api.open-meteo.com/v1/forecast",

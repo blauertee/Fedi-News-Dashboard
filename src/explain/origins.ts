@@ -1,10 +1,9 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import type { NewsItem } from "../domain/models.js";
+import type { NewsItem, SectionId } from "../domain/models.js";
 import type { SectionSource } from "../pipeline/stages/SectionClassifier.js";
 import { sectionOf } from "../pipeline/stages/StoryClassifier.js";
 import { languageOfStory } from "../pipeline/storyLanguage.js";
 import { openTopicLinker } from "../topics/TopicLinker.js";
-import { loadOutletLists } from "../app/OutletListStore.js";
 
 /**
  * Where a story's topics, section and language come from. The pipeline doesn't keep that, and it
@@ -20,11 +19,14 @@ export interface StoryOrigins {
   languageByWords: boolean;
 }
 
+/** One country's affairs are national for some and the world for others. */
+const isSame = (filed: SectionId, placed: SectionId | undefined): boolean => filed === placed || [filed, placed].every((s) => s === "national" || s === "world");
+
 export type OriginatedItem = Pick<NewsItem, "canonicalUrl" | "title" | "description" | "tags" | "topics" | "outletDomain" | "sharers" | "section" | "lang">;
 
 /** Reads the packaged dictionary and storage, never the network. */
 export async function originsOf(storage: StorageFacade, item: OriginatedItem): Promise<StoryOrigins> {
-  const [linker, lists] = await Promise.all([openTopicLinker(storage), loadOutletLists(storage)]);
+  const linker = await openTopicLinker(storage);
   const { canonicalUrl: url, title, description, tags, outletDomain: outlet, lang = null } = item;
   const topics: StoryOrigins["topics"] = new Map();
   // The page's language was known for some tags and not for others.
@@ -39,10 +41,10 @@ export async function originsOf(storage: StorageFacade, item: OriginatedItem): P
     const known = topics.get(linker.relink(id));
     if (known && !topics.has(id)) topics.set(id, known);
   }
-  const section = sectionOf(item, { url, page: null }, lists);
+  const section = sectionOf(item, { url, page: null }, linker.dictionary);
   return {
     topics,
-    section: section && section.section === item.section ? section.source : null,
+    section: section?.section && isSame(section.section, item.section) ? section.source : null,
     languageByWords: lang !== null && languageOfStory({ title, description, url }).lang === lang,
   };
 }

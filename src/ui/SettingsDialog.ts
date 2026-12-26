@@ -16,6 +16,8 @@ import { sharedPostsRow, type SharedPostsActions } from "./SharedPostsSettings.j
 import type { SharedPosts } from "../sources/gate.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
+import type { HomeRegion } from "../region/region.js";
+import { regionPicker, regionText, type RegionActions } from "./regionPicker.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
 import { createLogger } from "../util/log.js";
 
@@ -51,7 +53,9 @@ export interface SettingsValues {
   outlets: OutletChoice[];
   /** Outlet ids, most preferred first. */
   primary: string[];
+  /** Outlets that count as from the region whatever their stories say. */
   regional: string[];
+  region: HomeRegion | null;
   /** Domains the user hides. */
   hidden: OutletChoice[];
   /** The hashtags the app follows by itself, and whether it does. */
@@ -66,7 +70,7 @@ export interface SignedInAccount {
 }
 
 /** What the settings and the setup checklist can both change. */
-export interface SettingsActions extends WeatherActions, HashtagActions, LanguageActions, SharedPostsActions {
+export interface SettingsActions extends WeatherActions, RegionActions, HashtagActions, LanguageActions, SharedPostsActions {
   load(): Promise<SettingsValues>;
   /** Costs a request, so it is asked only when a view shows it. */
   loadAccount(): Promise<SignedInAccount>;
@@ -364,41 +368,73 @@ export class SettingsDialog {
     count.id = "settings-followed";
     return [
       count,
-      this.outletRow("primary", v),
-      this.outletRow("regional", v),
+      this.primaryRow(v),
+      this.regionRow(v),
       leftOutRow(v.leftOut, (title, content) => this.openPicker(title, content)),
       this.hiddenSites(v),
     ];
   }
 
-  /** The chosen outlets, and the button to a window with all of them to tick. */
-  private outletRow(kind: "primary" | "regional", v: SettingsValues): HTMLElement {
-    const s = getStrings().settings;
-    const known = new Map(v.outlets.map((o) => [o.id, o.name]));
-    const chosen = el("p", "set__value");
+  /** The region set, and the button to a window with the search for it — and, once there is one, the outlets that are from there. */
+  private regionRow(v: SettingsValues): HTMLElement {
+    const s = getStrings();
+    const value = el("p", "set__value");
     const sync = (): void => {
-      chosen.textContent = v[kind].map((id) => known.get(id) ?? id).join(", ") || s.chosenNone;
+      value.textContent = v.region ? regionText(v.region) : s.settings.chosenNone;
     };
     sync();
-    const choose = button("btn btn--soft", s.choose, () => this.pick(kind, v, sync));
-    choose.id = `settings-${kind}`;
-    choose.setAttribute("aria-label", format(s.chooseLabel, { name: s[kind] }));
-    const row = settingRow(s[kind], kind === "primary" ? s.primaryHint : s.regionalHint, choose);
-    row.firstElementChild!.append(chosen);
+    const choose = button("btn btn--soft", s.settings.choose, () => {
+      const outlets = el("div", "region-outlets");
+      const show = (): void => {
+        outlets.hidden = v.region === null;
+      };
+      outlets.append(
+        el("h3", "", s.settings.regional),
+        el("p", "hint", s.settings.regionalHint),
+        outletChecks("regional", v, (ids) => {
+          v.regional = ids;
+          void this.opts.onRegional(ids).then(() => this.say(s.settings.saved));
+        }),
+      );
+      show();
+      const picker = regionPicker("settings", v.region, v.weather.place?.name ?? "", this.opts, (now) => {
+        v.region = now;
+        sync();
+        show();
+      });
+      this.openPicker(s.region.title, [el("p", "hint", s.region.hint), picker, outlets]);
+    });
+    choose.id = "settings-region";
+    choose.setAttribute("aria-label", format(s.settings.chooseLabel, { name: s.region.title }));
+    const row = settingRow(s.region.title, s.region.rowHint, choose);
+    row.firstElementChild!.append(value);
     return row;
   }
 
-  private pick(kind: "primary" | "regional", v: SettingsValues, onChange: () => void): void {
+  /** The chosen main sources, and the button to a window with all outlets to tick. */
+  private primaryRow(v: SettingsValues): HTMLElement {
     const s = getStrings();
-    const save = kind === "primary" ? (ids: string[]) => this.opts.onPrimary(ids) : (ids: string[]) => this.opts.onRegional(ids);
-    this.openPicker(kind === "primary" ? s.pick.primaryTitle : s.pick.regionalTitle, [
-      el("p", "hint", kind === "primary" ? s.settings.primaryHint : s.settings.regionalHint),
-      outletChecks(kind, v, (ids) => {
-        v[kind] = ids;
-        onChange();
-        void save(ids).then(() => this.say(s.settings.saved));
-      }),
-    ]);
+    const known = new Map(v.outlets.map((o) => [o.id, o.name]));
+    const chosen = el("p", "set__value");
+    const sync = (): void => {
+      chosen.textContent = v.primary.map((id) => known.get(id) ?? id).join(", ") || s.settings.chosenNone;
+    };
+    sync();
+    const choose = button("btn btn--soft", s.settings.choose, () =>
+      this.openPicker(s.pick.primaryTitle, [
+        el("p", "hint", s.settings.primaryHint),
+        outletChecks("primary", v, (ids) => {
+          v.primary = ids;
+          sync();
+          void this.opts.onPrimary(ids).then(() => this.say(s.settings.saved));
+        }),
+      ]),
+    );
+    choose.id = "settings-primary";
+    choose.setAttribute("aria-label", format(s.settings.chooseLabel, { name: s.settings.primary }));
+    const row = settingRow(s.settings.primary, s.settings.primaryHint, choose);
+    row.firstElementChild!.append(chosen);
+    return row;
   }
 
   private openPicker(title: string, content: HTMLElement[]): void {

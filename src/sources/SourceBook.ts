@@ -12,8 +12,8 @@ import { domainOf, hostMatches } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 
 const KEY = "sourceBook";
-/** Bump when the SourceNotes shape changes (see AGENTS.md). Rev 2: where every followed account's links lead. */
-const REVISION = 2;
+/** Bump when the SourceNotes shape changes (see AGENTS.md). Rev 2: where every followed account's links lead. Rev 3: the section `national`. */
+const REVISION = 3;
 
 /** What the followed accounts have shown about one site. Counts fade; see `faded`. */
 interface SiteNotes {

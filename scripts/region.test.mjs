@@ -1,0 +1,298 @@
+/**
+ * The user's region and country (docs/ARCHITECTURE.md, "Where the user is at home"): finding the
+ * region of a village, fetching its places from Wikidata — and what happens when that fails —, which
+ * stories are from there, and what the sections are for somebody without a region. Runs in Node
+ * against public/dist with the shipped config and dictionary, no network (`npm test` builds first).
+ */
+import { readFileSync } from "node:fs";
+
+const B = "../public/dist";
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+globalThis.__APP_CONFIG__ = JSON.parse(read("public/config.json"));
+globalThis.__APP_TOPICS__ = read("public/topics/topics.txt");
+const { log } = await import(`${B}/util/log.js`);
+log.settings.minLevel = 7;
+const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
+await loadConfig();
+const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { HOME_REGION, WEATHER_PLACE } = await import(`${B}/platform/storage/keys.js`);
+const { parseRegions, RegionFinder } = await import(`${B}/region/RegionFinder.js`);
+const { GazetteerClient, parseRows } = await import(`${B}/region/GazetteerClient.js`);
+const { RegionService } = await import(`${B}/region/RegionService.js`);
+const { RegionPlaces, nearMark, regionalStories } = await import(`${B}/region/regionMatcher.js`);
+const { isHomeRegion } = await import(`${B}/region/region.js`);
+const { settleSections, countryOfOutlets } = await import(`${B}/app/HomeDesk.js`);
+const { countryByName, countryName, countryOfLocale } = await import(`${B}/lang/countries.js`);
+const { regionalOutlets } = await import(`${B}/app/OutletListStore.js`);
+const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
+const { EntityIndex } = await import(`${B}/topics/EntityIndex.js`);
+const dictionary = EntityIndex.parse(globalThis.__APP_TOPICS__);
+
+let passed = 0;
+const failures = [];
+function check(name, cond, detail) {
+  if (cond) passed++;
+  else failures.push(detail === undefined ? name : `${name} — ${JSON.stringify(detail)}`);
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const HOUR = 3_600_000;
+
+function memBackend() {
+  const m = new Map();
+  const key = (t, k) => `${t}\u0001${k}`;
+  return {
+    m,
+    async get(t, k) { const v = m.get(key(t, k)); return v === undefined ? null : structuredClone(v); },
+    async set(t, k, v) { m.set(key(t, k), structuredClone(v)); },
+    async delete(t, k) { m.delete(key(t, k)); },
+    async replaceProfile(entries, keep) {
+      for (const k of [...m.keys()]) if (k.startsWith(key("PROFILE", "")) && !keep.some((x) => key("PROFILE", x) === k)) m.delete(k);
+      for (const [k, v] of entries) m.set(key("PROFILE", k), structuredClone(v));
+    },
+    async list(t, prefix = "") { return [...m.keys()].filter((k) => k.startsWith(key(t, prefix))).map((k) => k.slice(t.length + 1)); },
+  };
+}
+
+check("config.json and the defaults agree on region and home", same(getConfig().region, DEFAULT_CONFIG.region) && same(getConfig().home, DEFAULT_CONFIG.home));
+
+// ---- a village is enough ------------------------------------------------------------------------------
+
+const answer = {
+  results: [
+    { id: 1, name: "Alpbach", feature_code: "PPLA3", country_code: "AT", admin1_id: 2763586, admin1: "Tirol", admin2: "Politischer Bezirk Kufstein", admin3: "Alpbach", country: "Österreich", latitude: 47.4, longitude: 11.9 },
+    { id: 2, name: "Alpbach", feature_code: "STM", country_code: "AT", admin1_id: 2763586, admin1: "Tirol", country: "Österreich" },
+    { id: 3, name: "Alpbach", feature_code: "PPL", country_code: "CH", admin1_id: 2661551, admin1: "Kanton Bern", admin2: "Interlaken-Oberhasli", country: "Schweiz" },
+    { id: 4, name: "Alpbach", feature_code: "PPL", country_code: "AT", country: "Österreich" },
+    { id: 5, name: "Alp‮bach", feature_code: "PPL", country_code: "xx9", admin1_id: "7", admin1: "?" },
+  ],
+};
+{
+  const found = parseRegions(answer);
+  check("a village: the Land or canton it is in, by number", found.length === 2 && same(found[0], { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586, detail: "Österreich" }), found);
+  check("…of two countries, told apart", found[1].detail === "Interlaken-Oberhasli, Schweiz" && found[1].country === "CH", found[1]);
+  check("nothing found is no error; nonsense is", parseRegions({}).length === 0 && (() => { try { parseRegions(null); return false; } catch { return true; } })());
+  for (const bad of [null, {}, { place: "A", name: "B", country: "de", id: 1 }, { place: "A", name: "B", country: "DE", id: 1.5 }, { place: "A", name: "B", country: "DE", id: 1, more: 1 }, { place: "", name: "B", country: "DE", id: 1 }]) check(`refused: ${JSON.stringify(bad)}`, !isHomeRegion(bad));
+}
+
+// ---- Wikidata ---------------------------------------------------------------------------------------------
+
+const Q = (n) => `<http://www.wikidata.org/entity/Q${n}>`;
+const table = (head, rows) => `${head}\n${rows.map((r) => r.join("\t")).join("\n")}\n`;
+/** A service that knows one made-up region, and may be in trouble. */
+function wikidata({ fail = () => null } = {}) {
+  const asked = [];
+  const net = {
+    async scrape({ url, body = "", method, headers }) {
+      if (method !== "POST") return { ok: true, status: 200, headers: {}, json: async () => answer, text: async () => "" };
+      const query = new URLSearchParams(body).get("query");
+      const kind = /P1566/.test(query) ? "region" : /VALUES/.test(query) ? "namesakes" : /P150\*/.test(query) ? "subdivisions" : "places";
+      asked.push({ kind, query, url, headers });
+      const trouble = fail(kind, asked.filter((a) => a.kind === kind).length);
+      if (trouble instanceof Error) throw trouble;
+      if (typeof trouble === "number") return { ok: false, status: trouble, headers: {}, text: async () => "" };
+      const places = [[Q(501), '"Alpbach"@de'], [Q(502), '"Innerwald"@de'], [Q(503), '"Wald"@de'], [Q(504), '"Kirchberg in Tirol"@de'], [Q(505), '"Oberhof"@de'], [Q(1735), '"Innsbruck"@de'], [Q(1735), '"Innsbruck"@en'], [Q(506), '"Sankt \\"Anton\\""@mul']];
+      const text = {
+        region: table("?r\t?name", [[Q(42880), '"Tirol"@de'], [Q(42880), '"Tyrol"@en']]),
+        places: table("?p\t?name", places),
+        subdivisions: table("?p\t?name", places.slice(0, 2)),
+        namesakes: table("?name\t?d", [['"Wald"@de', Q(900)], ['"Oberhof"@de', Q(901)], ['"Innsbruck"@de', Q(1735)], ['"Alpbach"@de', Q(501)]]),
+      }[kind];
+      return { ok: true, status: 200, headers: {}, text: async () => (trouble === "half" ? `${text}java.util.concurrent.TimeoutException\n\tat x` : text) };
+    },
+  };
+  return { net, asked };
+}
+getConfig().region.gazetteer.retryAfterMs = 0;
+{
+  const { net, asked } = wikidata();
+  const g = await new GazetteerClient(net).fetch(2763586);
+  const of = (name) => g.names.find((n) => n[0] === name);
+  check("three questions: which region, what is in it, what else has these names", same(asked.map((a) => a.kind), ["region", "places", "namesakes"]));
+  check("the region with its names, then its places", g.region === 42880 && of("Tyrol")[1] === 42880 && of("Alpbach")[1] === 501, g);
+  check("a name another place, a surname or a word has as well is doubtful", of("Wald")[2] === 1 && of("Oberhof")[2] === 1 && of("Alpbach")[2] === 0 && of("Innsbruck")[2] === 0, g.names);
+  check("…quotes in a name survive", of('Sankt "Anton"') !== undefined);
+  check("all it says is the region's number", asked[0].query.includes('"2763586"') && !asked.slice(1).some((a) => a.query.includes("2763586")) && !JSON.stringify(asked[0]).includes("Alpbach"));
+  check("half an answer is none, whatever its status says", (() => { try { parseRows('?a\n"x"@de\njava.lang.Error', ["text"]); return false; } catch { return true; } })() && (() => { try { parseRows("<html>", ["text"]); return false; } catch { return true; } })());
+}
+{
+  const slow = wikidata({ fail: (kind) => (kind === "places" ? "half" : null) });
+  const g = await new GazetteerClient(slow.net).fetch(1);
+  check("too much for the service: by the region's subdivisions instead", same(slow.asked.map((a) => a.kind), ["region", "places", "subdivisions", "namesakes"]) && g.names.length === 4, slow.asked.map((a) => a.kind));
+  const busy = wikidata({ fail: (kind, n) => (kind === "namesakes" && n === 1 ? 502 : null) });
+  await new GazetteerClient(busy.net).fetch(1);
+  check("busy for a moment: asked once more", busy.asked.filter((a) => a.kind === "namesakes").length === 2);
+  const enough = wikidata({ fail: () => 429 });
+  const err = await new GazetteerClient(enough.net).fetch(1).catch((e) => e);
+  check("too many requests: not one more", err.kind === "rateLimited" && enough.asked.length === 1, [err.kind, enough.asked.length]);
+}
+
+// ---- set, kept, cleared -------------------------------------------------------------------------------------
+
+const tirol = { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 };
+function world({ fail, consent = true } = {}) {
+  const backend = memBackend();
+  const storage = new StorageFacade(backend);
+  const service = wikidata({ fail });
+  const clock = { now: Date.parse("2026-12-22T18:00:00Z") };
+  const region = new RegionService({ storage, consent: { granted: async () => consent, request: async () => consent }, finder: new RegionFinder(service.net), places: new GazetteerClient(service.net), now: () => clock.now });
+  return { backend, storage, region, clock, asked: service.asked };
+}
+{
+  const w = world();
+  check("none at first, and nothing asked in the refresh cycle", (await w.region.region()) === null && !(await w.region.refreshIfDue()) && w.asked.length === 0);
+  const found = await w.region.search(" Alpbach ", "de");
+  check("the search answers with the regions", found.length === 2);
+  check("one letter is no search", (await w.region.search("A", "de")).length === 0);
+  check("chosen: kept, its places fetched", (await w.region.choose(found[0])) && same(await w.region.region(), tirol) && w.asked.length === 3);
+  const asked = w.asked.length;
+  await w.region.refreshIfDue();
+  await w.region.choose({ ...tirol, place: "Kufstein" });
+  check("…once: not in the next refresh, nor for the next village", w.asked.length === asked);
+  w.clock.now += getConfig().region.gazetteer.ttlMs + HOUR;
+  check("…and again after half a year", (await w.region.refreshIfDue()) && w.asked.length === asked + 3);
+
+  const file = await new ProfileTransfer(w.storage).exportFile();
+  const other = world();
+  const plan = new ProfileTransfer(other.storage).parse(file.text);
+  await new ProfileTransfer(other.storage).apply(plan.plan);
+  check("it moves with the settings file, its places are fetched there", same(await other.region.region(), { ...tirol, place: "Kufstein" }) && !file.text.includes("Innerwald") && (await other.region.refreshIfDue()));
+  const hostile = JSON.parse(file.text);
+  hostile.entries[HOME_REGION.key].value.name = "<img>\n";
+  check("…a damaged one is refused", !new ProfileTransfer(other.storage).parse(JSON.stringify(hostile)).ok);
+
+  await w.region.clear();
+  check("cleared: nothing about it is left", (await w.region.region()) === null && ![...w.backend.m.keys()].some((k) => /egion/.test(k)), [...w.backend.m.keys()]);
+}
+{
+  const refused = world({ consent: false });
+  check("the browser's consent refused: nothing is sent", (await refused.region.search("Alpbach", "de")) === null);
+  let broken = true;
+  const w = world({ fail: () => (broken ? 503 : null) });
+  check("the service is down: the region holds, its places come later", !(await w.region.choose(tirol)) && same(await w.region.region(), tirol));
+  const asked = w.asked.length;
+  await w.region.refreshIfDue();
+  check("…not asked for at once", w.asked.length === asked);
+  broken = false;
+  w.clock.now += getConfig().region.gazetteer.negativeTtlMs + 1;
+  check("…but after a while", await w.region.refreshIfDue());
+}
+
+// ---- which stories are from there -------------------------------------------------------------------------------
+
+const gazetteer = await new GazetteerClient(wikidata().net).fetch(2763586);
+const places = new RegionPlaces(gazetteer, dictionary);
+let serial = 0;
+const story = (title, { url = `https://blatt.example/news/${++serial}-x`, tags = [], description = "", section, country, lang = "de" } = {}) => ({
+  canonicalUrl: url, title, description, tags, lang, outletDomain: new URL(url).hostname, sharers: {},
+  ...(section || country ? { filed: { ...(section ? { section } : {}), ...(country ? { country } : {}) } } : {}),
+});
+const marked = (item) => Object.assign(item, { near: nearMark(item, places, "t") });
+const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s) => s === "t", isMarked).get(item.canonicalUrl) ?? null;
+{
+  const yes = [
+    ["the region itself", story("Neue Bahn durch Tirol geplant")],
+    ["…in English", story("New railway for Tyrol", { lang: "en" })],
+    ["a village nobody else has", story("Alpbach bekommt eine Schule")],
+    ["…in the genitive", story("Alpbachs Schule wird größer")],
+    ["a town everybody knows", story("Innsbruck feiert")],
+    ["…and what is its own", story("Innsbrucker Rathaus gesperrt")],
+    ["…before a hyphen", story("Innsbruck-Wahl: drei Bewerber")],
+    ["a name shared with others, beside another place", story("Brand in Oberhof", { tags: ["Alpbach"] })],
+    ["a folder of the address", story("Schule wird größer", { url: "https://blatt.example/alpbach/schule-x" })],
+    ["two tags", story("Schule wird größer", { tags: ["Alpbach", "Innsbruck"] })],
+    ["a tag the teaser names, too", story("Schule wird größer", { tags: ["Alpbach"], description: "In Alpbach wird gebaut." })],
+    ["whatever its page files it under", story("Oper in Innsbruck eröffnet", { section: "culture" })],
+  ];
+  for (const [name, item] of yes) check(`from there: ${name}`, why(item) !== null, item.near);
+  const no = [
+    ["a village that is a word", story("Der Wald leidet unter der Hitze")],
+    ["…or has a namesake elsewhere", story("Rodeln in Oberhof")],
+    ["a single tag", story("Minister tritt zurück", { tags: ["Innsbruck"] })],
+    ["a people that sounds like it", story("Alpen: viel Schnee")],
+    ["written small", story("ein alpbach im gebirge")],
+    ["sport: a town is a team there", story("Innsbruck schlägt Salzburg", { section: "sport" })],
+    ["what its page files under abroad", story("Außenminister treffen sich in Innsbruck", { section: "world" })],
+    ["a longer name with the region's in it", story("Osttirol-Haus in Tirolersdorf")],
+  ];
+  for (const [name, item] of no) check(`not from there: ${name}`, why(item) === null, [item.near, why(item)]);
+  check("the reason names the place and where it stands", same(why(yes[2][1]), { by: "title", place: "Alpbach" }) && same(why(yes[8][1]), { by: "address", place: "alpbach" }));
+  const land = new RegionPlaces({ region: 1202, names: [["Sachsen", 1202, 0]] }, dictionary);
+  check("Sachsen-Anhalt isn't Sachsen", nearMark(story("Sachsen-Anhalt spart"), land, "t").place === undefined && nearMark(story("Sachsen spart"), land, "t").place === "Sachsen");
+  check("…a town of the dictionary is in its Land, without a list of places", nearMark(story("Leipzig baut"), new RegionPlaces({ region: 1202, names: [["Leipzig", 2079, 0]] }, dictionary), "t").sure === true);
+  const wort = new RegionPlaces({ region: 1, names: [["Wört", 7, 0]] }, dictionary);
+  check("Wört is no Wort", nearMark(story("Das letzte Wort"), wort, "t").place === undefined && nearMark(story("Fest in Wört"), wort, "t").place === "Wört");
+}
+
+// An outlet's own area.
+{
+  const local = (host, titles, folder = "lokales") => titles.map((t, i) => marked(story(t, { url: `https://${host}/${folder}/${i}-x` })));
+  const names = ["Alpbach", "Innerwald", "Kirchberg in Tirol", "Oberhof"];
+  const paper = local("bote.example", [...names.map((n) => `Fest in ${n}`), "Neue Bänke für den Park", "Der Wald braucht Regen"]);
+  const found = (items, isMarked) => regionalStories(items, (s) => s === "t", isMarked ?? (() => false));
+  const own = found(paper);
+  check("a paper whose local pages name many places of the region is from there: its local pages count", own.size === 6 && same(own.get(paper[4].canonicalUrl), { by: "outlet" }), [...own.values()]);
+  const far = local("fern.example", ["Fest in Oberhof", "Markt in Oberhof", "Unfall in Oberhof", "Schule in Oberhof", "Neue Bänke für den Park"]);
+  check("one village with a namesake makes no paper of the region, however often it is named", found(far).size === 0);
+  const wide = [...local("sender.example", ["a1", "a2", "a3"], "regional/tirol"), ...local("sender.example", ["b1", "b2", "b3"], "regional/salzburg"), ...local("sender.example", ["b4", "b5"], "regional/bayern"), ...local("sender.example", ["Neue Bänke"], "regional")];
+  check("a broadcaster with a page for every Land isn't, only its page for this one", same([...found(wide).keys()].map((u) => u.split("/")[4]), ["tirol", "tirol", "tirol"]), [...found(wide).keys()]);
+  const chosen = local("neu.example", ["Neue Bänke für den Park"]);
+  const plain = marked(story("Chor sucht Stimmen", { url: "https://neu.example/a/x-y" }));
+  const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "economy" }));
+  check("the helper's word holds from the first story: local pages, and those without a section", found([...chosen, plain, filed], (i) => i.outletDomain === "neu.example").size === 2);
+}
+
+// ---- the sections, for whoever reads them ------------------------------------------------------------------------
+
+{
+  const w = world();
+  const day = () => [
+    story("Bahn durch Tirol gesperrt", { section: "national", country: "AT" }), story("Bundestag stimmt zu", { section: "national", country: "DE" }), story("Gipfel endet", { section: "world" }),
+    story("Oper in Innsbruck", { section: "culture" }), story("Neue Bänke für den Park", { url: "https://bote.example/lokales/1-x" }),
+  ];
+  const sections = (items) => items.map((i) => i.section ?? null);
+  await w.storage.set("PROFILE", WEATHER_PLACE.key, { name: "Linz", region: "Oberösterreich, Österreich", lat: 48.3, lon: 14.3 }, WEATHER_PLACE.rev);
+  let items = day();
+  let home = await settleSections(w.storage, items);
+  check("no region set: no regional section; stories stand where they belong otherwise", home.region === null && same(sections(items), ["national", "world", "world", "culture", null]), sections(items));
+  check("…home by the town the weather is for", home.country === "AT");
+  await regionalOutlets(w.storage).add("bote.example");
+  await settleSections(w.storage, (items = day()));
+  check("…not even for an outlet marked as regional", !sections(items).includes("region"));
+
+  await w.region.choose(tirol);
+  home = await settleSections(w.storage, items);
+  check("with a region: what is from there, of any section", home.country === "AT" && same(sections(items), ["region", "world", "world", "region", "region"]), sections(items));
+  check("…and why", items[0].regional.place === "Tirol" && items[4].regional.by === "outlet" && items[1].regional === undefined);
+  const before = JSON.stringify(items);
+  await settleSections(w.storage, items);
+  check("asked again, nothing changes", JSON.stringify(items) === before);
+  await w.region.clear();
+  await settleSections(w.storage, items);
+  check("cleared: everything as before", same(sections(items), ["national", "world", "world", "culture", null]) && items.every((i) => i.regional === undefined));
+
+  const cold = world({ fail: () => 503 });
+  await cold.region.choose(tirol);
+  await settleSections(cold.storage, (items = day()));
+  check("without the names of its places the region still has its own", items[0].section === "region", sections(items));
+}
+
+// ---- the country ---------------------------------------------------------------------------------------------------
+
+{
+  const of = (...domains) => countryOfOutlets(domains.map((outletDomain) => ({ outletDomain })));
+  check("most outlets are from there", of("a.at", "b.at", "c.de", "d.com", "e.at", "a.at") === "AT");
+  check("…too few, or divided: no telling", of("a.at", "b.com") === null && of("a.at", "b.at", "c.de", "d.de") === null && of("a.tv", "b.io", "c.com") === null);
+  check("British addresses end on something else", of("a.co.uk", "b.co.uk", "c.org.uk") === "GB");
+  check("a language says a country, by itself or by where it is mostly spoken", countryOfLocale(["de-AT", "en"]) === "AT" && countryOfLocale(["de"]) === "DE" && countryOfLocale(["x!"]) === null);
+  check("a country by its name in either language", countryByName("Österreich") === "AT" && countryByName("Switzerland") === "CH" && countryByName("Tirol") === null);
+  check("…and called by it", countryName("CH", "de-DE") === "Schweiz" && countryName("AT", "en-US") === "Austria");
+}
+
+// ---- report ---------------------------------------------------------------------------------------------------------
+
+if (failures.length) {
+  console.error(`region tests: ${failures.length} FAILED, ${passed} passed`);
+  for (const f of failures) console.error("  ✗ " + f);
+  process.exit(1);
+}
+console.log(`region tests: ${passed} checks passed`);
