@@ -158,12 +158,18 @@ for (const [lang, w] of [
 
 // ---- outlet names --------------------------------------------------------------------------
 {
-  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null]];
+  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null]];
   for (const [provider, want] of cases) check(`outlet name: ${provider.slice(0, 40)}`, outletNameFrom(provider) === want, outletNameFrom(provider));
   check("name of a domain", nameOfDomain("spiegel.de") === "Spiegel" && nameOfDomain("faz.net") === "FAZ" && nameOfDomain("news.bbc.co.uk") === "BBC");
   const item = (outletDomain, outletName) => ({ outletDomain, ...(outletName ? { outletName } : {}) });
   const nameOf = outletNames([item("a.example", "A Paper"), item("a.example", "A Paper"), item("a.example", "Breaking"), item("a.example")]);
   check("one name per outlet: what most of its posts say", nameOf(item("a.example")) === "A Paper" && nameOf(item("a.example", "Breaking")) === "A Paper");
+  // Videos posted on one server by different accounts, and an article of the same server.
+  const clip = (id, outletName) => ({ canonicalUrl: `https://social.example/@${id}/1`, postUrl: `https://social.example/@${id}/1`, ...item("social.example", outletName) });
+  const page = { canonicalUrl: "https://social.example/about", postUrl: "https://social.example/@a/2", ...item("social.example", "Social") };
+  const clips = [clip("a", "Radio Nord"), clip("b", "Jazz Club"), clip("c", "Jazz Club"), clip("d")];
+  const named = outletNames([...clips, page]);
+  check("a post that is the story goes by its own account, not by its server's others", clips.map(named).join() === "Radio Nord,Jazz Club,Jazz Club,Social" && named(page) === "Social", clips.map(named));
   check("configured names win, for subdomains too", nameOf(item("taz.de", "TAZ Verlags- und Vertriebs GmbH")) === "taz" && nameOf(item("sport.tagesschau.de")) === "tagesschau" && nameOf(item("nottaz.de")) !== "taz");
 }
 

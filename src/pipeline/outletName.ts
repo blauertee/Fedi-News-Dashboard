@@ -1,6 +1,6 @@
 import type { NewsItem } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
-import { stripBidiControls } from "../util/url.js";
+import { canonicalUrl, stripBidiControls } from "../util/url.js";
 
 /** Second-level registries under which outlets register: `bbc.co.uk` is "BBC", not "Co". */
 const REGISTRY = /\.(?:co|com|org|net|gov|ac|gv|or)\.[a-z]{2}$/;
@@ -16,8 +16,8 @@ const HOST = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}$/u;
  */
 export function outletNameFrom(provider: string): string | null {
   const { outletNameMaxChars } = getConfig().ui.story;
-  // Display names carry custom emoji (":verified:") and pictographs.
-  const plain = stripBidiControls(provider).replace(/:\w+:/g, "").replace(/\p{Extended_Pictographic}/gu, "");
+  // Display names carry custom emoji (":verified:"), pictographs and flags.
+  const plain = stripBidiControls(provider).replace(/:\w+:/g, "").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}]/gu, "");
   const [first = ""] = plain.split(/\s[|–—·-]\s/);
   const name = first.replace(/\s+/g, " ").trim();
   if (!/\p{L}/u.test(name) || name.length > outletNameMaxChars || COMPANY.test(name)) return null;
@@ -42,24 +42,35 @@ function mainLabel(host: string): string {
   return bare.split(".").at(-1) || host;
 }
 
+/** What naming an item takes: its website, and what tells a post that is itself the story. */
+type NamedItem = Pick<NewsItem, "outletDomain"> & Partial<Pick<NewsItem, "outletName" | "canonicalUrl" | "postUrl">>;
+
+function isOwnPost({ canonicalUrl: url, postUrl }: NamedItem): boolean {
+  return url !== undefined && !!postUrl && canonicalUrl(postUrl) === url;
+}
+
 /**
  * The name to show for each item of `pool`: the configured one
  * (`pipeline.outlets.names`), else what most of its website's items call it (a post
  * without a preview card names no outlet), else one made from the address — so an
- * outlet has one name on the page.
+ * outlet has one name on the page. A post that is itself the story goes by its own
+ * account's name: its "website" is a server, where everybody else is somebody else.
  */
-export function outletNames(pool: readonly NewsItem[]): (item: Pick<NewsItem, "outletDomain">) => string {
+export function outletNames(pool: readonly NewsItem[]): (item: NamedItem) => string {
   const counts = new Map<string, Map<string, number>>();
-  for (const { outletDomain, outletName } of pool) {
-    if (!outletName) continue;
+  for (const item of pool) {
+    const { outletDomain, outletName } = item;
+    if (!outletName || isOwnPost(item)) continue;
     const names = counts.get(outletDomain) ?? new Map<string, number>();
     names.set(outletName, (names.get(outletName) ?? 0) + 1);
     counts.set(outletDomain, names);
   }
   const { names } = getConfig().pipeline.outlets;
-  return ({ outletDomain }) => {
+  return (item) => {
+    const { outletDomain } = item;
     const listed = parentsOf(outletDomain).map((d) => names[d]).find((n) => n !== undefined);
     if (listed) return listed;
+    if (isOwnPost(item)) return item.outletName ?? nameOfDomain(outletDomain);
     const [best] = [...(counts.get(outletDomain) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     return best?.[0] ?? nameOfDomain(outletDomain);
   };
