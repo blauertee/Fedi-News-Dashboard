@@ -258,7 +258,8 @@ try {
 
   const [composed, blocked] = [[], []];
   for (let i = 0; i < most; i++) {
-    const news = Array.from({ length: 8 }, (_, k) => item(2000 + 10 * i + k, { ageMin: 0, outletDomain: `new${i}-${k}.example`, section:["germany", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95 }, NOW + 60_000 * i));
+    // Each time a little more important than the last: on a fast machine they are all equally new.
+    const news = Array.from({ length: 8 }, (_, k) => item(2000 + 10 * i + k, { ageMin: 0, outletDomain: `new${i}-${k}.example`, section:["germany", "world", "economy", "culture"][k % 4], popularity: 0.95 + i / 1000, score: 0.95 + i / 1000 }, NOW + 60_000 * i));
     await ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(news)}, updated: [] }); 0`);
     await until("!!document.querySelector('.update[data-state=new] .btn')");
     await settled();
