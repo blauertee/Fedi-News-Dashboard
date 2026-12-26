@@ -213,6 +213,78 @@
     "today": "Today",
     "yesterday": "Yesterday"
   },
+  "weather": {
+    "title": "Weather for {place}",
+    "open": "{summary}. Show the weather for {place}",
+    "feelsLike": "Feels like {temperature}",
+    "localTime": "It is {time} there now.",
+    "partsLabel": "The next hours",
+    "daysLabel": "The coming days",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "part": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "partTomorrow": {
+      "morning": "Tomorrow morning",
+      "afternoon": "Tomorrow afternoon",
+      "evening": "Tomorrow evening",
+      "night": "Tomorrow night"
+    },
+    "rainChance": "Rain or snow: {chance}",
+    "high": "High {temperature}",
+    "low": "Low {temperature}",
+    "condition": {
+      "clear": "Sunny",
+      "clearNight": "Clear",
+      "partlyCloudy": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "drizzle": "Drizzle",
+      "rain": "Rain",
+      "showers": "Showers",
+      "snow": "Snow",
+      "freezingRain": "Freezing rain",
+      "thunderstorm": "Thunderstorm"
+    },
+    "when": {
+      "morning": "this morning",
+      "afternoon": "this afternoon",
+      "evening": "this evening",
+      "night": "tonight"
+    },
+    "whenTomorrow": {
+      "morning": "tomorrow morning",
+      "afternoon": "tomorrow afternoon",
+      "evening": "tomorrow evening",
+      "night": "tomorrow night"
+    },
+    "outlook": {
+      "freezingRain": "Freezing rain is possible {when}. It may be slippery then.",
+      "thunderstorm": "Thunderstorms are possible {when}.",
+      "gusts": "It will be stormy {when}, with gusts of up to {speed}.",
+      "rain": "Rain is likely {when}.",
+      "snow": "Snow is likely {when}.",
+      "rainEnds": "The rain should stop {when}.",
+      "snowEnds": "The snow should stop {when}.",
+      "frost": "Frost is expected {when}.",
+      "staysRainy": "The rain will continue for now.",
+      "staysSnowy": "The snow will continue for now.",
+      "staysDry": "It will stay dry for now.",
+      "colder": "It will get much colder by {weekday}.",
+      "warmer": "It will get much warmer by {weekday}.",
+      "colderTomorrow": "It will be much colder tomorrow.",
+      "warmerTomorrow": "It will be much warmer tomorrow."
+    },
+    "asOf": "As of {time}",
+    "asOfDay": "As of {weekday}, {time}",
+    "old": "This forecast is no longer new. The next one will come as soon as the weather service answers.",
+    "partial": "More details will come with the next update.",
+    "changeTown": "Change town"
+  },
   "notice": {
     "forHelper": "For the helper"
   },

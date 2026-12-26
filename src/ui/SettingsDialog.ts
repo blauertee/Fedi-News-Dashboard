@@ -90,7 +90,7 @@ export interface SettingsDialogOptions extends SettingsActions {
   transferSection?: HTMLElement;
 }
 
-export type SettingsFocus = "hours" | "hidden";
+export type SettingsFocus = "hours" | "hidden" | "town";
 
 const PAGES = ["display", "news", "sources", "topics", "extras", "simple", "account"] as const;
 type PageId = (typeof PAGES)[number];
@@ -98,6 +98,7 @@ type PageId = (typeof PAGES)[number];
 const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
   hours: { page: "news", target: "#settings-hours" },
   hidden: { page: "sources", target: "#settings-hidden" },
+  town: { page: "extras", target: "#settings-town" },
 };
 
 /**

@@ -310,6 +310,7 @@ export class App {
       onOpenSources: () => this.session?.discover.open(),
       onOpenInterests: () => void this.session?.interests.open(),
       onOpenSettings: () => this.session?.settings.open(),
+      onChangeTown: () => this.session?.settings.open("town"),
     });
     blocked.clear(); // from here on the list the user can change counts
     const interests = new InterestsDialog(this.root, {

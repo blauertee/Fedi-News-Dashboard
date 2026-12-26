@@ -14,9 +14,11 @@
 .beside > *::before { content: ""; width: 0; height: 100%; }
 .beside__weather { height: 1.71875rem; line-height: 1.71875rem; }
 .beside__state { height: 1.4rem; line-height: 1.4; }
-/* The weather leads to where it comes from; 44 px high without taking the room. */
+/* The weather opens the view behind it; 44 px high without taking the room. */
 .beside .beside__weather { height: 2.75rem; line-height: 2.75rem; margin-block: -.5rem; }
-.beside__weather a:hover { text-decoration: underline; text-underline-offset: .18em; }
+.beside__weather button { min-height: 2.75rem; white-space: nowrap; }
+.beside__weather button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .18em; }
+.beside__weather button:focus-visible { outline-offset: -3px; border-radius: var(--r-ctl); }  /* the line cuts off what sticks out */
 .top__do { flex: none; display: flex; align-items: center; margin: 0 -.625rem 0 auto; }
 .top__do .act { font-size: var(--t-m); color: var(--ink); white-space: nowrap; }
 .top__check { display: none; }
