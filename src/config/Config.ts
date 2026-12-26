@@ -1389,7 +1389,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         "^/(?:post|comment)/\\d+/?$",
         "^/(?:c|u)/[^/]+/?$",
       ],
-      ignoredPathPattern: "/(?:spenden?|spendenaktion|donate|donations?|unterstuetzen|abo|abos|abonnement|abonnieren|subscribe|subscriptions?|newsletter|shop|gewinnspiele?|impressum)(?:\\.\\w+)?(?:/|$)|(?:geschenk|jahres|probe|[/-])abo(?:[-./]|$)|gift-subscription",
+      ignoredPathPattern: "/(?:spenden?|spendenaktion|donate|donations?|unterstuetzen|abo|abos|abonnement|abonnieren|subscribe|subscriptions?|newsletter|shop|gewinnspiele?|verlosung(?:en)?|adventskalender|boutique|suscribirse|impressum)(?:\\.\\w+)?(?:/|$)|(?:geschenk|jahres|probe|[/-])abo(?:[-./]|$)|gift-subscription",
       articlePathPattern: "\\d{4,}|[^/-]+-[^/-]+-[^/-]+",
       titleMinChars: 20,
       titleMaxChars: 140,

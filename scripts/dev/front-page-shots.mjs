@@ -15,6 +15,7 @@
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
  *   --read url,…        addresses in the read history   --weather
+ *   --region <file>     the region set, with its places: { home: HomeRegion, places: Gazetteer } (src/region/region.ts)
  *   --book <file>       what is known about the sources (real-pool.mjs --book): without it nothing leads
  *   --prefix name       start of the file names          --full  whole page, not one screen
  */
@@ -81,6 +82,7 @@ await started(send);
 const pool = JSON.parse(readFileSync(poolFile, "utf8"));
 const read = opt("read", "").split(",").filter(Boolean);
 const book = opt("book", null);
+const region = opt("region", null);
 const HOUR = 3_600_000;
 await evaluate(send, `(async () => {
   const s = window.__fedi.storage;
@@ -89,6 +91,11 @@ await evaluate(send, `(async () => {
   await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, ${REV.wallItems});
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
   if (${book !== null}) await s.set("CACHE", "sourceBook", ${book ? readFileSync(book, "utf8") : null}, ${REV.sourceBook});
+  const region = ${region ? readFileSync(region, "utf8") : null};
+  if (region) {
+    await s.set("PROFILE", "homeRegion", region.home, 1);
+    await s.set("CACHE", "regionPlaces", { subject: String(region.home.id), value: region.places, fetchedAt: ${NOW} - ${HOUR}, triedAt: ${NOW}, failed: false }, 1);
+  }
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);
   await s.set("PROFILE", "topics:tree", ${JSON.stringify(TOPICS)}, 3);

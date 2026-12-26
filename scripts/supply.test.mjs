@@ -81,6 +81,8 @@ const STORY = "https://news.de/politik/ein-langer-titel-123456";
     ["a site's front page", a("https://news.de/"), null],
     ["social networks and stores", `${a("https://www.instagram.com/p/abc-def-1")} ${a("https://apps.apple.com/de/app/x-y-z/id1")}`, null],
     ["donation appeal", a("https://news.de/spenden"), null],
+    ["a prize draw", a("https://news.de/Verlosung/!vn62"), null],
+    ["an outlet's calendar", a("https://news.de/adventskalender"), null],
     ["shop", a("https://shop.example/shop/kalender/ein-kalender-2027/"), null],
     ["gift subscription", a("https://news.de/de/news-geschenkabo-jahresabo-monatsabo"), null],
     ["an article about donating is an article", a("https://news.de/inland/weihnachten-richtig-spenden-100.html"), "https://news.de/inland/weihnachten-richtig-spenden-100.html"],
