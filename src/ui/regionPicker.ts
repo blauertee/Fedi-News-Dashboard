@@ -14,6 +14,10 @@ export interface RegionActions {
   /** False: saved, but the names of its places aren't here yet. */
   chooseRegion(match: HomeRegion): Promise<boolean>;
   clearRegion(): Promise<void>;
+  /** The browser's consent is missing: after a settings file was loaded, or withdrawn. */
+  regionNeedsConsent(): Promise<boolean>;
+  /** Straight from the click. */
+  allowRegion(): Promise<boolean>;
 }
 
 /**
@@ -45,6 +49,20 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     const list = el("ul", "names");
     list.append(li);
     now.append(list);
+    void actions.regionNeedsConsent().then((isMissing) => {
+      if (!isMissing || !now.contains(list)) return;
+      const allow = button("btn btn--soft", s.allow, () => {
+        // Straight into the request (user-gesture rule).
+        const answer = actions.allowRegion();
+        note.textContent = s.fetching;
+        void answer.then((ok) => {
+          note.textContent = ok ? "" : s.notAllowed;
+          return reload();
+        });
+      });
+      allow.id = `${prefix}-region-allow`;
+      now.append(el("p", "hint", s.needsConsent), allow);
+    });
   };
   const reload = async (): Promise<void> => {
     const region = await actions.region();

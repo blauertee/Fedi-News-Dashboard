@@ -165,6 +165,12 @@ export class SettingsController {
         await regionChanged(true);
         return complete === true;
       },
+      regionNeedsConsent: () => region.needsConsent(),
+      allowRegion: async () => {
+        const allowed = await region.allow();
+        if (allowed) await regionChanged(true);
+        return allowed;
+      },
       clearRegion: async () => {
         await this.write(region.clear());
         await regionChanged(false);

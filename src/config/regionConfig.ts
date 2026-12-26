@@ -15,6 +15,8 @@ export interface RegionConfig {
     endpoint: string;
     /** The service itself gives up after a minute. */
     timeoutMs: number;
+    /** For all questions about a region together; must stay well under `refresh.scheduler.taskTimeoutMs`. */
+    maxRunMs: number;
     /** A longer answer is cut, and then counts as none. */
     maxBytes: number;
     /** Tries per query while the service is busy, and the pause between them (ms). */
@@ -59,6 +61,7 @@ export const DEFAULT_REGION: RegionConfig = {
   gazetteer: {
     endpoint: "https://query.wikidata.org/sparql",
     timeoutMs: 65_000,
+    maxRunMs: 150_000,
     maxBytes: 4_000_000,
     attempts: 2,
     retryAfterMs: 5_000,

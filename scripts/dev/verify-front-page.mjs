@@ -1683,6 +1683,7 @@ const scenarios = {
       await s.shot("section");
       await reload(s.send);
       await s.until(Q.tabs, (t) => t.length > 0);
+      check("opened again: the section is there, and nobody was asked", (await s.ev(Q.tabs)).includes("region") && fake.regionAsked.length === 4, fake.regionAsked);
       await s.click("#settings-btn");
       await s.until(Q.dialog, Boolean);
       await s.click("#settings-tab-sources");

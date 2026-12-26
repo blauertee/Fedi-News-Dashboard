@@ -672,6 +672,7 @@ export class App {
         if (await this.hasSavedPool()) return this.syncFromCache(); // another tab loaded it while we waited
         // Beside the news and shown as soon as it is there: after an update there may be no weather either.
         startPage = services.refresh().then(() => front.renderWeather());
+        void services.refreshRegion();
         for await (const event of refresher.stream({ delta: false })) {
           if (event.type === "settled" && event.item) pool.appendItems([event.item]);
         }

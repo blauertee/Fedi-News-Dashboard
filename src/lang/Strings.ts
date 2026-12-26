@@ -1355,6 +1355,10 @@ export interface Strings {
     noMatch: string;
     failed: string;
     declined: string;
+    /** A region is set, but the browser's consent to ask for its places is missing. */
+    needsConsent: string;
+    allow: string;
+    notAllowed: string;
     fetching: string;
     savedLater: string;
     /** `{place}` `{region}` */

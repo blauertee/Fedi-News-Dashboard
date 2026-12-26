@@ -28,6 +28,8 @@ export interface StartPageServices {
    * Never throws. With nothing switched on it makes no request at all.
    */
   refresh(signal?: AbortSignal): Promise<void>;
+  /** The names of the region's places, if they are missing or half a year old. Apart, as that may take minutes; never throws. */
+  refreshRegion(signal?: AbortSignal): Promise<void>;
 }
 
 /** The one place the weather provider is chosen. */
@@ -44,7 +46,10 @@ export function createStartPageServices(deps: StartPageDeps): StartPageServices 
     region,
     async refresh(signal) {
       // An unreadable store must not fail the news refresh either.
-      await Promise.all([weather.refreshIfDue(signal), region.refreshIfDue(signal)].map((r) => r.catch(() => undefined)));
+      await weather.refreshIfDue(signal).catch(() => undefined);
+    },
+    async refreshRegion(signal) {
+      await region.refreshIfDue(signal).catch(() => undefined);
     },
   };
 }

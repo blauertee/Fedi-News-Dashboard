@@ -1483,6 +1483,7 @@
     "gazetteer": {
       "endpoint": "https://query.wikidata.org/sparql",
       "timeoutMs": 65000,
+      "maxRunMs": 150000,
       "maxBytes": 4000000,
       "attempts": 2,
       "retryAfterMs": 5000,

@@ -31,7 +31,8 @@ export interface RegionMarker {
  * The user's region: none until the helper has typed a town and confirmed what was found
  * (`search`, `choose`). Then the names of its places are fetched once and kept in CACHE; they are
  * fetched again only inside a refresh cycle, when they are missing — a settings file was
- * loaded, the service was busy — or old. Without them the topic dictionary's towns still count.
+ * loaded, the service was busy — or old — and, like the weather, only with the browser's consent.
+ * Without them the topic dictionary's towns still count.
  */
 export class RegionService {
   private readonly cache: DueCache<Gazetteer>;
@@ -64,12 +65,24 @@ export class RegionService {
     return this.deps.finder.search(name, language);
   }
 
+  /** A region is set, but not the consent to ask for its places: a loaded settings file brings only the former, and it can be withdrawn. */
+  async needsConsent(): Promise<boolean> {
+    return (await this.region()) !== null && !(await this.deps.consent.granted());
+  }
+
+  /** Ask for it again, straight from a click. True: given, and its places are being fetched if they are missing. */
+  async allow(): Promise<boolean> {
+    if (!(await this.deps.consent.request())) return false;
+    await this.refreshIfDue();
+    return true;
+  }
+
   /** The helper confirmed a match. False: it holds, but its places couldn't be fetched yet; the refresh cycle keeps trying. */
   async choose({ place, name, country, id }: HomeRegion): Promise<boolean> {
     const before = await this.region();
     await this.deps.storage.set("PROFILE", HOME_REGION.key, { place, name, country, id } satisfies HomeRegion, HOME_REGION.rev);
-    // Another village of the same region: its places are here already.
-    if (before?.id !== id) await this.cache.clear();
+    // Another village of the same region: its places are here already — or it is time to ask again, as this is a click.
+    if (before?.id !== id || !(await this.cache.read(String(id)))) await this.cache.clear();
     await this.refreshIfDue();
     return (await this.cache.read(String(id))) !== null;
   }
@@ -84,13 +97,13 @@ export class RegionService {
   async refreshIfDue(signal?: AbortSignal): Promise<boolean> {
     const { ttlMs, negativeTtlMs } = getConfig().region.gazetteer;
     const region = await this.region();
-    if (!region || signal?.aborted) return false;
+    if (!region || signal?.aborted || !(await this.deps.consent.granted())) return false;
     const subject = String(region.id);
     if (!(await this.cache.isDue(subject, ttlMs, negativeTtlMs))) return false;
     let found: Gazetteer | null = null;
     let reached = true;
     try {
-      found = await this.deps.places.fetch(region.id);
+      found = await this.deps.places.fetch(region.id, signal);
     } catch (err) {
       reached = toAppError(err).kind !== "network";
       log.warn("the region's places couldn't be fetched", String(err));

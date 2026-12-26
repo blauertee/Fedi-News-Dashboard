@@ -487,9 +487,12 @@ ambiguous word or a place elsewhere. That is 130 names (3 KB) for a small Land, 
 3 to 7 requests and 2 to 40 seconds, up to a minute for Bavaria. They are kept in CACHE for half a
 year. The query service was reached 45 times in half an hour for nine regions and refused once
 (502); large regions come near its limit of 60 seconds, and then it sends half an answer with "200 OK". So
-every row is checked, a broken answer counts as none, and the second try goes by the official
-subdivisions (P150), which is quicker and finds 88 to 100 % of the same. If all fails the region holds
-with what the dictionary has, and the refresh cycle asks again after an hour.
+every row is checked, a broken or empty answer counts as none, and the second try goes by the official
+subdivisions (P150), which is quicker and finds 88 to 100 % of the same. All questions together get two
+and a half minutes (`region.gazetteer.maxRunMs`). If all fails the region holds with what the dictionary
+has, and a refresh cycle asks again after an hour. That cycle waits for the answer only at its very end,
+when the news are stored and the other tabs told, so a slow service never makes them late. As the number of the region says
+roughly where somebody lives, Firefox's consent for the location is needed for it, too (`RegionService.needsConsent`).
 
 *Is a story from there?* (`region/regionMatcher`; pure.) A name counts if it is written like one and
 means the place: what the dictionary takes the word for goes first (Sachsen-Anhalt isn't Sachsen),
@@ -517,7 +520,7 @@ would somebody living there look for under this heading?
 | Berlin (a city) | 169, 36 of them regional | right 83 %, found 83 % | right 82 %, found 86 % |
 | Baden-Württemberg (large; with local papers) | 216, 142 | 64 %, **5 %** | 95 %, **97 %** |
 | Saxony (smaller; one local site) | 105, 45 | 95 %, 93 % | 95 %, 93 % |
-| North Rhine-Westphalia, looked at after the rules were made | 90 of the 121 found, 28 others | | 94 %; none missed among the others |
+| North Rhine-Westphalia, looked at after the rules were made | 90 of the 119 found, 29 others | | 94 %; none missed among the others |
 | Bavaria, the same | all 82 found, 70 others | | 98 %, 98 % |
 
 The first three made the rules, so they flatter them. The last two were to check them, and found two

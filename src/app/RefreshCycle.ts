@@ -44,9 +44,10 @@ export interface RefreshCycleDeps {
   /**
    * The start page's share of the cycle: the weather, if switched
    * on and due (`startpage/services.ts`). Runs alongside the news, never throws,
-   * and is done before the other tabs are told.
+   * and is done before the other tabs are told. The region's places are waited for only at
+   * the very end: a slow service must hold up neither the news nor the other tabs.
    */
-  startPage?: { refresh(signal?: AbortSignal): Promise<void> };
+  startPage?: { refresh(signal?: AbortSignal): Promise<void>; refreshRegion?(signal?: AbortSignal): Promise<void> };
   /**
    * The daily look at which hashtags to follow (`hashtags/HashtagController`), if
    * switched on. Last of all, when everything else is stored and announced; never throws.
@@ -106,11 +107,14 @@ export async function runRefreshCycle(
   opts: RefreshCycleOptions = {},
 ): Promise<RefreshCycleResult> {
   const startPage = deps.startPage?.refresh(opts.signal) ?? Promise.resolve();
+  const region = deps.startPage?.refreshRegion?.(opts.signal);
   try {
     return await refreshNews(deps, pool, opts, startPage);
   } finally {
     // Also when the news failed: the forecast doesn't depend on the instance.
     await startPage;
+    // Or the browser may stop the background before the answer is there.
+    await region;
   }
 }
 

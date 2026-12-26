@@ -17,6 +17,9 @@ await loadConfig();
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { HOME_REGION, WEATHER_PLACE } = await import(`${B}/platform/storage/keys.js`);
 const { parseRegions, RegionFinder } = await import(`${B}/region/RegionFinder.js`);
+const { NetworkError } = await import(`${B}/platform/net/NetErrors.js`);
+const { runRefreshCycle } = await import(`${B}/app/RefreshCycle.js`);
+const { createStartPageServices } = await import(`${B}/startpage/services.js`);
 const { GazetteerClient, parseRows } = await import(`${B}/region/GazetteerClient.js`);
 const { RegionService } = await import(`${B}/region/RegionService.js`);
 const { RegionPlaces, nearMark, regionalStories } = await import(`${B}/region/regionMatcher.js`);
@@ -82,13 +85,14 @@ const table = (head, rows) => `${head}\n${rows.map((r) => r.join("\t")).join("\n
 function wikidata({ fail = () => null } = {}) {
   const asked = [];
   const net = {
-    async scrape({ url, body = "", method, headers }) {
+    async scrape({ url, body = "", method, headers, timeoutMs, maxBytes, signal }) {
       if (method !== "POST") return { ok: true, status: 200, headers: {}, json: async () => answer, text: async () => "" };
       const query = new URLSearchParams(body).get("query");
       const kind = /P1566/.test(query) ? "region" : /VALUES/.test(query) ? "namesakes" : /P150\*/.test(query) ? "subdivisions" : "places";
-      asked.push({ kind, query, url, headers });
+      asked.push({ kind, query, url, headers, timeoutMs, signal });
       const trouble = fail(kind, asked.filter((a) => a.kind === kind).length);
       if (trouble instanceof Error) throw trouble;
+      if (trouble === "silent") { await new Promise((r) => setTimeout(r, timeoutMs)); throw new NetworkError("no answer in time", "timeout"); }
       if (typeof trouble === "number") return { ok: false, status: trouble, headers: {}, text: async () => "" };
       const places = [[Q(501), '"Alpbach"@de'], [Q(502), '"Innerwald"@de'], [Q(503), '"Wald"@de'], [Q(504), '"Kirchberg in Tirol"@de'], [Q(505), '"Oberhof"@de'], [Q(1735), '"Innsbruck"@de'], [Q(1735), '"Innsbruck"@en'], [Q(506), '"Sankt \\"Anton\\""@mul']];
       const text = {
@@ -97,6 +101,9 @@ function wikidata({ fail = () => null } = {}) {
         subdivisions: table("?p\t?name", places.slice(0, 2)),
         namesakes: table("?name\t?d", [['"Wald"@de', Q(900)], ['"Oberhof"@de', Q(901)], ['"Innsbruck"@de', Q(1735)], ['"Alpbach"@de', Q(501)]]),
       }[kind];
+      if (trouble === "empty") return { ok: true, status: 200, headers: {}, text: async () => `${text.split("\n")[0]}\n` };
+      // Longer than allowed: the reader stops there, in the middle of a row.
+      if (trouble === "endless") return { ok: true, status: 200, headers: {}, text: async () => (text + `${Q(1)}\t"x"@de\n`.repeat(maxBytes / 20)).slice(0, maxBytes) };
       return { ok: true, status: 200, headers: {}, text: async () => (trouble === "half" ? `${text}java.util.concurrent.TimeoutException\n\tat x` : text) };
     },
   };
@@ -125,6 +132,29 @@ getConfig().region.gazetteer.retryAfterMs = 0;
   const err = await new GazetteerClient(enough.net).fetch(1).catch((e) => e);
   check("too many requests: not one more", err.kind === "rateLimited" && enough.asked.length === 1, [err.kind, enough.asked.length]);
 }
+{
+  // The ways a public service fails, one by one: the first question too much for it, the quicker one answers.
+  const g = getConfig().region.gazetteer;
+  const usual = { timeoutMs: g.timeoutMs, maxRunMs: g.maxRunMs, maxBytes: g.maxBytes };
+  Object.assign(g, { timeoutMs: 20, maxRunMs: 10_000, maxBytes: 20_000 });
+  for (const [name, trouble] of [["no answer in time", "silent"], ["502", 502], ["an answer too long to be read to its end", "endless"], ["an empty one", "empty"]]) {
+    const w = wikidata({ fail: (kind) => (kind === "places" ? trouble : null) });
+    const found = await new GazetteerClient(w.net).fetch(1);
+    check(`${name}: asked the quicker way, once`, same(w.asked.map((a) => a.kind), ["region", "places", "subdivisions", "namesakes"]) && found.names.some((n) => n[0] === "Alpbach"), w.asked.map((a) => a.kind));
+  }
+  const none = wikidata({ fail: (kind) => (/places|subdivisions/.test(kind) ? "empty" : null) });
+  check("a region with nothing in it either way: its own name is what there is", same((await new GazetteerClient(none.net).fetch(1)).names.map((n) => n[0]), ["Tirol", "Tyrol"]) && none.asked.length === 3, none.asked.length);
+  const nowhere = wikidata({ fail: () => "empty" });
+  check("a number nobody knows is a failure, not an empty region", (await new GazetteerClient(nowhere.net).fetch(1).catch((e) => e.kind)) === "notFound" && nowhere.asked.length === 1);
+
+  Object.assign(g, { timeoutMs: 60, maxRunMs: 100 });
+  const deaf = wikidata({ fail: (kind) => (kind === "region" ? null : "silent") });
+  const at = Date.now();
+  const late = await new GazetteerClient(deaf.net).fetch(1).catch((e) => e);
+  check("no answer at all: given up when the time for all questions is over, however many are left", late.kind === "timeout" && Date.now() - at < 160 && deaf.asked.length === 3 && deaf.asked.at(-1).timeoutMs < 60, [late.kind, Date.now() - at, deaf.asked.map((a) => a.timeoutMs)]);
+  Object.assign(g, usual);
+  check("…which is well before a refresh is called off", g.maxRunMs + getConfig().net.deadlineGraceMs < getConfig().refresh.scheduler.taskTimeoutMs - 20_000);
+}
 
 // ---- set, kept, cleared -------------------------------------------------------------------------------------
 
@@ -134,7 +164,7 @@ function world({ fail, consent = true } = {}) {
   const storage = new StorageFacade(backend);
   const service = wikidata({ fail });
   const clock = { now: Date.parse("2026-12-22T18:00:00Z") };
-  const region = new RegionService({ storage, consent: { granted: async () => consent, request: async () => consent }, finder: new RegionFinder(service.net), places: new GazetteerClient(service.net), now: () => clock.now });
+  const region = new RegionService({ storage, consent: { granted: async () => (typeof consent === "function" ? consent() : consent), request: async () => (typeof consent === "function" ? consent() : consent) }, finder: new RegionFinder(service.net), places: new GazetteerClient(service.net), now: () => clock.now });
   return { backend, storage, region, clock, asked: service.asked };
 }
 {
@@ -175,6 +205,60 @@ function world({ fail, consent = true } = {}) {
   broken = false;
   w.clock.now += getConfig().region.gazetteer.negativeTtlMs + 1;
   check("…but after a while", await w.region.refreshIfDue());
+}
+{
+  // Whatever goes wrong, once an hour is enough, and the region holds.
+  const hour = getConfig().region.gazetteer.negativeTtlMs;
+  check("asked again after an hour", hour === HOUR);
+  const g = getConfig().region.gazetteer;
+  const usual = { timeoutMs: g.timeoutMs, maxRunMs: g.maxRunMs, maxBytes: g.maxBytes };
+  Object.assign(g, { timeoutMs: 5, maxRunMs: 40, maxBytes: 20_000 });
+  for (const trouble of ["silent", 502, 429, "endless", "half"]) {
+    const w = world({ fail: () => trouble });
+    await w.region.choose(tirol);
+    const asked = w.asked.length;
+    for (let i = 1; i <= 3; i++) { w.clock.now += hour / 4; await w.region.refreshIfDue(); }
+    const quiet = w.asked.length === asked;
+    w.clock.now += hour / 4 + 1;
+    await w.region.refreshIfDue();
+    check(`${trouble}: not asked again within the hour, then once`, quiet && w.asked.length > asked && same(await w.region.region(), tirol), [asked, w.asked.length]);
+  }
+  Object.assign(g, usual);
+  let broken = true;
+  const click = world({ fail: () => (broken ? 502 : null) });
+  await click.region.choose(tirol);
+  broken = false;
+  check("chosen once more: asked at once, as it is a click", await click.region.choose(tirol));
+
+  // Firefox's consent: a settings file doesn't bring it along, and it can be taken back.
+  let consent = false;
+  const moved = world({ consent: () => consent });
+  await moved.storage.set("PROFILE", HOME_REGION.key, tirol, HOME_REGION.rev);
+  check("without the browser's consent nobody is asked", !(await moved.region.refreshIfDue()) && moved.asked.length === 0 && (await moved.region.needsConsent()));
+  check("…refused again: still nobody", !(await moved.region.allow()) && moved.asked.length === 0);
+  consent = true;
+  check("…given: the places are fetched", (await moved.region.allow()) && moved.asked.length === 3 && !(await moved.region.needsConsent()));
+}
+{
+  // The refresh of the news goes on while Wikidata is thinking.
+  const backend = memBackend(), storage = new StorageFacade(backend);
+  await storage.set("PROFILE", HOME_REGION.key, tirol, HOME_REGION.rev);
+  let answers;
+  const thinking = new Promise((r) => (answers = r)), order = [], service = wikidata();
+  const net = { scrape: async (req) => { order.push("asked"); await thinking; return service.net.scrape(req); } };
+  const yes = { granted: async () => true, request: async () => true };
+  const deps = {
+    refresher: { refresh: async () => ({ newItems: [], knownStatuses: new Map() }), commitCursor: async () => {}, needsBackfill: async () => false },
+    statsUpdater: { update: async () => [] }, wallCache: { save: async () => {}, saveLastFetch: async () => order.push("stored") }, channel: { post: () => order.push("told") },
+    startPage: createStartPageServices({ net, storage, locationConsent: yes }),
+  };
+  const run = runRefreshCycle(deps, { currentItems: [], knownUrls: () => new Set(), applyUpdates() {}, appendItems() {}, pruneExpired() {} });
+  await new Promise((r) => setTimeout(r, 30));
+  const before = [...order];
+  answers();
+  await run;
+  check("a slow service holds up neither the news nor the other tabs", same([...before].sort(), ["asked", "stored", "told"]), before);
+  check("…and the cycle ends with the places there", (await storage.get("CACHE", "regionPlaces", 1))?.value?.region === 42880);
 }
 
 // ---- which stories are from there -------------------------------------------------------------------------------

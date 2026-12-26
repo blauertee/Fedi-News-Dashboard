@@ -259,7 +259,8 @@ Settings → *Sources* → *Your region*. Then two services are asked, once:
 - **Wikidata** (`query.wikidata.org`, run by the Wikimedia Foundation) is asked for the names of
   the places in that region, when you confirm it. It learns **which region** was asked for — the
   number of a state or canton with hundreds of thousands of people —, your IP address and the
-  app's name. **Not your town**, nothing about your account, your sources or what you read.
+  app's name. **Not your town**, nothing about your account, your sources or what you read. In Firefox
+  this needs the same permission for the location; without it, or once it is withdrawn, nothing is asked.
 
 The names are kept on this device and used there: whether a story is from your region is
 decided by comparing words, and nobody is asked about any story. They are fetched again after half a
