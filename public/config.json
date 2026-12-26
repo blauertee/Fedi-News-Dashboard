@@ -949,6 +949,7 @@
       "url": "./topics/topics.txt",
       "sliceMs": 12
     },
+    "places": { "politicalRoots": ["politics", "conflict"], "maxNameWords": 4, "minStem": 5 },
     "inText": {
       "enabled": true,
       "maxTopics": 5,

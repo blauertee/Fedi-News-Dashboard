@@ -49,11 +49,11 @@ export class TopicLinker {
   private readonly learnedById = new Map<TopicId, TopicEntity>();
 
   constructor(
-    private readonly index: EntityIndex,
+    readonly dictionary: EntityIndex,
     private readonly learned: ReadonlyMap<string, TopicEntity> = new Map(),
     private readonly splits: TopicSplits = {},
   ) {
-    for (const e of learned.values()) this.learnedById.set(e.id, index.get(e.id) ?? e);
+    for (const e of learned.values()) this.learnedById.set(e.id, dictionary.get(e.id) ?? e);
   }
 
   /** The topic a tag stands for, or null when it is none. */
@@ -64,7 +64,7 @@ export class TopicLinker {
     const key = foldKey(spelling);
     const own = foldKey(text);
     if (outlet && (namesOutlet(own, outlet) || namesOutlet(key, outlet))) return null;
-    const entity = this.index.find(text, language) ?? this.learned.get(key);
+    const entity = this.dictionary.find(text, language) ?? this.learned.get(key);
     if (entity && !this.isSplit(key, entity.id) && !this.isSplit(own, entity.id)) return { id: entity.id, spelling, entity };
     return { id: key, spelling };
   }
@@ -84,7 +84,7 @@ export class TopicLinker {
    * tags: not the outlet itself, and no spelling the user took out of a topic.
    */
   inText(text: StoryText, { outlet }: TagContext = {}): SpottedTopic[] {
-    return spotTopics(this.index, text).filter(({ id, spelling }) => {
+    return spotTopics(this.dictionary, text).filter(({ id, spelling }) => {
       const key = foldKey(spelling);
       return !(outlet && namesOutlet(key, outlet)) && !this.isSplit(key, id);
     });
@@ -92,17 +92,17 @@ export class TopicLinker {
 
   /** Whether the topic says what a story is about: a known one, neither a root nor a word like "Mensch". */
   isTelling(id: TopicId): boolean {
-    return isTelling(this.index, id);
+    return isTelling(this.dictionary, id);
   }
 
   /** The known topic with this Wikidata number. */
   byQid(qid: string): TopicEntity | undefined {
-    return this.index.byQid(qid);
+    return this.dictionary.byQid(qid);
   }
 
   /** Everything the dictionary knows. */
   entities(): Iterable<TopicEntity> {
-    return this.index.entities();
+    return this.dictionary.entities();
   }
 
   /** Whether the user took this spelling out of some topic: then it is meant to stand for itself. */
@@ -112,7 +112,7 @@ export class TopicLinker {
 
   /** What is known about a topic; undefined for one that only stands for itself. */
   entity(id: TopicId): TopicEntity | undefined {
-    return this.index.get(id) ?? this.learnedById.get(id);
+    return this.dictionary.get(id) ?? this.learnedById.get(id);
   }
 
   /**

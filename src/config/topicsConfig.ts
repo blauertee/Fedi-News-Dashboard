@@ -39,6 +39,15 @@ export interface TopicsConfig {
     /** It is taken apart in slices of this (ms). */
     sliceMs: number;
   };
+  /** topics/placeNames.ts: names of places, and what belongs to a country. */
+  places: {
+    /** Root topics whose people and institutions tell which country's politics a story is about. */
+    politicalRoots: string[];
+    /** Words of the longest name looked for. */
+    maxNameWords: number;
+    /** A genitive s is only cut from a name that keeps this many letters. */
+    minStem: number;
+  };
   /** topics/TopicSpotter.ts: topics read out of a story's own words, when its tags name none. */
   inText: {
     enabled: boolean;
@@ -164,6 +173,7 @@ export const DEFAULT_TOPICS: TopicsConfig = {
     minStem: 5,
   },
   dictionary: { url: "./topics/topics.txt", sliceMs: 12 },
+  places: { politicalRoots: ["politics", "conflict"], maxNameWords: 4, minStem: 5 },
   inText: {
     enabled: true,
     maxTopics: 5,

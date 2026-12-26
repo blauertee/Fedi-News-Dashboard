@@ -22,6 +22,10 @@ export class TagNormalizer {
     return this.linker;
   }
 
+  get dictionary(): EntityIndex {
+    return this.linker.dictionary;
+  }
+
   /** The topics of a tag set with their spellings; no repeats, order kept. */
   links(rawTags: readonly string[], context?: TagContext): TopicLink[] {
     return this.linker.linkAll(rawTags, context);
