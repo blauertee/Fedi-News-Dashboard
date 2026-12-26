@@ -14,11 +14,12 @@ const log = createLogger("edition");
 
 const EDITION_KEY = "edition";
 /** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`.
- *  Rev 5: composed of stories that say their language (the pool's rev 10): one from before can't be held against the languages chosen. */
-const EDITION_REVISION = 5;
+ *  Rev 5: composed of stories that say their language (the pool's rev 10): one from before can't be held against the languages chosen.
+ *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). */
+const EDITION_REVISION = 6;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. */
-const PAST_REVISION = 4;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. */
+const PAST_REVISION = 5;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
@@ -31,8 +32,8 @@ const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
 /** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
 const EXPLANATIONS_KEY = "editionExplanations";
-/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. */
-const EXPLANATIONS_REVISION = 1;
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. */
+const EXPLANATIONS_REVISION = 2;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {

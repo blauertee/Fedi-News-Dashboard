@@ -28,12 +28,17 @@ storage on Android), never sent anywhere:
   added; and for the last 3,000 posts of your timeline, by their number, which account boosted
   them. It is deleted when you switch it off or sign out, and is not part of the settings file;
 - the stories you saved, your main and regional sources, the languages stories may be in,
-  text size and look;
+  what to do with stories that were only boosted, text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
   the name of the person who helps with the page, and which setup steps are done;
 - the news themselves: the pool of stories, the current edition and the last few, the
   stories you read lately or sent away, where you were on the page, refresh cursors and
-  per-website statistics used for ranking.
+  per-website statistics used for ranking;
+- notes on which websites are news sources: how many of the accounts you follow shared a
+  website's stories and on which days (each account as a short scrambled code, not by name),
+  what its pages say they are, and to which few websites the accounts you follow link most —
+  those accounts by their address. Worked out on your device from the posts it reads anyway, faded
+  after weeks, never in a saved file, deleted when you sign out.
 
 Signing out deletes the token, the editions and the list of what you read; you
 choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
@@ -113,7 +118,8 @@ site allows it).
   Mastodon account. Pictures are ordinary image loads, handled under your
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
-  extension never looks at the websites you visit. If you limit the page to certain
+  extension never looks at the websites you visit. Pages of encyclopedias, shops, petition
+  platforms, archives and social networks aren't fetched. If you limit the page to certain
   languages (Settings → News → Languages of stories), the pages of stories that are clearly
   in another language aren't fetched: about half of those. The others have to be opened to
   find out, or because their link preview names a language you chose. The choice itself

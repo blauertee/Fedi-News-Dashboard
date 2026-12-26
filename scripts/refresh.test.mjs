@@ -96,7 +96,7 @@ class FakeInstance {
     if (u.host !== INSTANCE) {
       this.counts.scrape++;
       this.log.push({ kind: "scrape", url: req.url });
-      return resp(404, "not found");
+      return resp(503, "down");
     }
     if (u.pathname === "/api/v1/timelines/home") {
       this.counts.timeline++;

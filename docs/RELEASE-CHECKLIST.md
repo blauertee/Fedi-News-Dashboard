@@ -42,6 +42,21 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] There, *See them* → the stories left out, with their language. Look for German ones among
       them: each is a mistake worth noting, with its address. Choose *All languages* once →
       they are back in the next edition.
+- [ ] With an account that follows **people as well as outlets** — a personal one, a few hundred
+      follows: go through every tab of an edition → news only. No encyclopedia, shop, petition
+      or music video; the videos are those of outlets; nothing with a content warning shows its
+      picture. The story at the top is one an evening news programme would have, too.
+      Whatever isn't news is worth noting, with its address and who shared it.
+- [ ] With an account that follows **only outlets**, "Find news sources" never opened on that
+      device: every outlet it follows is on the page within a day, also those whose website
+      can't be read (zeit.de). Settings → *Sources* → *What isn't shown* → *Look*: no outlet
+      stands there as "Not shown at the moment".
+- [ ] Settings → *News* → *Shared posts (boosts)* → *Everything*, close → blogs and videos turn up as
+      well, and what still doesn't are encyclopedias, shops and archives. *None of it* → nothing that nobody
+      you follow published. Back to *Only from news sources*.
+- [ ] Right after the first sign-in, on such an account: while the day is still loading the bar says
+      "Earlier stories are still being added", never "Up to date"; a minute or two later, "Show the full
+      edition".
 - [ ] A story from an outlet that doesn't tag (for example derstandard.at or Deutschlandfunk) with
       a well-known name in the headline → its menu, *More like this* → the message names that
       topic, and *Interests* lists it.

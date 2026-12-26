@@ -28,6 +28,9 @@
       "one": "{count} neue Meldung",
       "other": "{count} neue Meldungen"
     },
+    "filling": "Ältere Meldungen kommen noch dazu",
+    "showComplete": "Vollständige Ausgabe zeigen",
+    "showCompleteShort": "Vollständige Ausgabe",
     "newEditionNote": {
       "one": "Neue Ausgabe von {time} Uhr · {count} neue Meldung",
       "other": "Neue Ausgabe von {time} Uhr · {count} neue Meldungen"
@@ -240,11 +243,11 @@
       "rank": "{rank} von {of}"
     },
     "placeWhy": {
+      "leadPrimary": "Das große Bild bekommt die wichtigste Meldung Ihrer Leitquellen, sobald eine von ihnen alle Bedingungen dafür erfüllt.",
       "lead": "Das große Bild im Überblick bekommt die wichtigste Meldung, die alle Bedingungen dafür erfüllt.",
       "leadCovered": "Mehrere Medien berichten darüber. Darum bekam sie das große Bild, obwohl eine andere Meldung knapp wichtiger war.",
-      "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die erste mit Bild.",
-      "sectionLead": "Das große Bild eines Bereichs bekommt die erste Meldung seiner Reihe, die ein Bild hat.",
-      "sectionLeadPlain": "Keine Meldung dieses Bereichs hatte ein Bild. Darum steht oben die erste.",
+      "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die wichtigste im Überblick, die eines haben darf.",
+      "sectionLead": "Das große Bild eines Bereichs bekommt seine wichtigste Meldung, die ein Bild hat und hinter der eine Redaktion steht. Meldungen Ihrer Leitquellen gehen vor. Ihre Interessen zählen erst für die Reihe darunter.",
       "videoLead": "Oben steht das erste Video der Reihe.",
       "followUp": "Sie führt eine Meldung fort, die Sie gelesen haben.",
       "topics": "Sie kam nur über einen abonnierten Hashtag. Solche Meldungen stehen immer für sich."
@@ -258,12 +261,16 @@
       "personal": "persönliche Wertung"
     },
     "uses": {
-      "top": "Nach ihr richten sich der Überblick und sein großes Bild.",
-      "below": "Nach ihr richten sich die Bereiche, „Zum Anschauen“ und „Weitere Meldungen“ – nicht der Überblick.",
+      "top": "Nach ihr richten sich der Überblick und die großen Bilder der Bereiche.",
+      "below": "Nach ihr richten sich die Reihen der Bereiche, „Zum Anschauen“ und „Weitere Meldungen“ – nicht der Überblick und nicht die großen Bilder.",
       "both": "Nach ihr richtet sich die ganze Seite.",
       "neither": "Nach ihr richtet sich zurzeit nichts auf der Seite."
     },
     "omitted": {
+      "noStory": "Die Seite ist kein Nachrichtenartikel",
+      "unknownVideo": "Video, das nicht von einer Nachrichtenquelle kommt",
+      "unknownSource": "Nur geteilt, und keine bekannte Nachrichtenquelle",
+      "boosted": "Nur geteilt, und geteilte Beiträge sind abgestellt",
       "expired": "Zu alt",
       "hidden": "Durch Ihre Interessen ausgeblendet",
       "excluded": "Ausgeschlossen",
@@ -287,7 +294,7 @@
       "readAt": "Stand {time}",
       "direct": "kam direkt in Ihre Timeline",
       "boostedBy": "zu Ihnen gebracht hat sie {accounts} durch Teilen",
-      "boostIncluded": "Dass jemand die Meldung geteilt und so zu Ihnen gebracht hat, ist in der Zahl „geteilt“ schon enthalten.",
+      "boostIncluded": "Der eine Boost, der die Meldung zu Ihnen gebracht hat, ist in der Zahl „geteilt“ enthalten. Bei den Punkten zählt er nicht mit, wenn sie nur durch Teilen zu Ihnen kam.",
       "arrivalUnknown": "Ob sie zu Ihnen kam, weil jemand sie geteilt hat, ist nicht bekannt. Aufgezeichnet wird das erst, seit dieser Schalter an ist.",
       "more": {
         "one": "Dazu {count} weiterer Beitrag",
@@ -307,6 +314,8 @@
       },
       "legendLabel": "Was die Zahlen an den Bildern bedeuten",
       "short": {
+        "unwarned": "Warnhinweis",
+        "newsroom": "keine Redaktion",
         "importance": "W {value}",
         "personal": "P {value}",
         "rank": "#{value}",
@@ -321,6 +330,10 @@
         "primary": "Leitquelle"
       },
       "long": {
+        "sectionLead": "wichtigste ihres Bereichs",
+        "leadPrimary": "wichtigste einer Leitquelle",
+        "unwarned": "mit Warnhinweis",
+        "newsroom": "keine bekannte Redaktion",
         "importance": "Wichtigkeit {value}",
         "personal": "Wertung mit Alter {value}",
         "rank": "Rang {value} von {of}",
@@ -331,11 +344,11 @@
         "dislike": "Abneigung {value}",
         "age": "{value} alt",
         "freshness": "Alter {value}",
-        "coverage": "{value} Medien berichten",
+        "coverage": "{value} Redaktionen berichten",
         "primary": "Leitquelle",
         "lead": "erste, die alle Bedingungen erfüllt",
         "leadCovered": "vorgezogen, weil mehrere berichten",
-        "leadNone": "erste mit Bild, keine erfüllte alles",
+        "leadNone": "wichtigste mit Bild, keine erfüllte alles",
         "fewPosts": "Quelle kaum bekannt"
       },
       "legend": {
@@ -351,6 +364,9 @@
       }
     },
     "terms": {
+      "freshFor": "Ohne Abzug für das Alter",
+      "noReactions": "Noch keine Reaktionen",
+      "delivering": "Der Boost, der sie brachte",
       "favourites": "Favoriten",
       "boosts": "Geteilt",
       "points": "Punkte dieser Meldung",
@@ -368,7 +384,7 @@
       "noDislike": "Abschlag für Abneigung",
       "hashtagCap": "Höchstwert für Meldungen über Hashtags",
       "base": "Grundwert",
-      "coverage": "Berichtende Medien",
+      "coverage": "Berichtende Redaktionen",
       "sharers": "Beiträge dazu",
       "primary": "Leitquelle",
       "noPrimary": "Leitquelle",
@@ -379,6 +395,9 @@
       "subtotal": "Zwischensumme"
     },
     "how": {
+      "freshFor": "so lange verliert keine Meldung. Darüber hinaus vergangen: {over}",
+      "noReactions": "Das sagt noch nichts über eine Meldung. Darum bekommen alle ohne Reaktionen den gleichen Wert, gleich von welcher Quelle",
+      "delivering": "zählt nicht: Ohne ihn wäre die Meldung gar nicht hier",
       "boosts": "{weight} × {boosts}",
       "points": "im Logarithmus {log}, damit einzelne Ausreißer nicht alles bestimmen",
       "usualForOutlet": "Bekannte Meldungen: {count}. Im Logarithmus {mean} ± {sd}",
@@ -406,7 +425,7 @@
       "lessThanUsual": "Das ist weniger als üblich.",
       "asUsual": "Das ist ganz üblich.",
       "moreThanUsual": "Das ist mehr als üblich.",
-      "fewPosts": "Von dieser Quelle sind zu wenige Meldungen bekannt für einen eigenen Maßstab: {count}. Gemessen wird sie darum vor allem an dem, was bei allen Quellen zusammen üblich ist. Eine Quelle, bei der viel üblich ist, verliert mit null Punkten mehr.",
+      "fewPosts": "Von dieser Quelle sind zu wenige Meldungen bekannt für einen eigenen Maßstab: {count}. Gemessen wird sie darum vor allem an dem, was bei allen Quellen zusammen üblich ist.",
       "comparisonMoved": "Gerechnet wurde mit {value}, dem Wert vom letzten Abruf. Die Vergleichswerte haben sich danach noch etwas verschoben."
     },
     "whatIf": {
@@ -415,7 +434,7 @@
       "mostPopular": "mit der größtmöglichen Beliebtheit"
     },
     "notAsked": {
-      "newsroom": "Nicht geprüft wird, ob hinter der Quelle eine Redaktion steht."
+      "articleDate": "Nicht geprüft wird, ob ein Artikel älter ist als der Beitrag dazu. Das Alter zählt ab dem Beitrag."
     },
     "interests": {
       "noTopics": "Zu dieser Meldung ist kein Thema bekannt.",
@@ -440,6 +459,8 @@
       "importance": "Wichtigkeit"
     },
     "checks": {
+      "unwarned": "Ohne Warnhinweis am Bild",
+      "newsroom": "Von einer Redaktion",
       "title": "Bedingungen für das große Bild im Überblick",
       "yes": "Ja",
       "no": "Nein",
@@ -447,7 +468,7 @@
       "single": "Keine wiederkehrende Sendung, kein Podcast, kein Newsletter",
       "plain": "Keine Meinung, keine Satire, ohne Abo lesbar",
       "steady": "Kein Liveblog",
-      "section": "Bereich: {sections}",
+      "section": "Bereich: {sections}. Oder mindestens so viele Redaktionen berichten: {count}",
       "picture": "Hat ein Bild",
       "fresh": "Höchstens {age} alt"
     },
@@ -458,6 +479,7 @@
       "best": "Als Nummer {step} in den Überblick gesetzt, mit {value} nach Abzug für Quellen und Bereiche, die dort schon standen.",
       "relaxed": "Es gab zu wenige Meldungen, darum wurde dafür eine Grenze gelockert.",
       "barred": {
+        "newsroom": "In den Überblick kam sie nicht: Hinter ihrer Quelle ist keine Redaktion bekannt, und andere Meldungen gab es genug.",
         "plain": "Meinung, Satire und Abo-Inhalte kommen nie in den Überblick.",
         "single": "Wiederkehrende Sendungen, Podcasts und Newsletter kommen nie in den Überblick.",
         "outlet": "In den Überblick kam sie nicht: Dort stand schon genug von dieser Quelle.",
@@ -693,7 +715,9 @@
     "allHidden": "Alle Meldungen betreffen Themen oder stammen von Webseiten, die Sie ausgeblendet haben.",
     "showHidden": "Ausgeblendete Webseiten ansehen",
     "otherLanguages": "Alle neuen Meldungen sind in Sprachen, die für diese Seite nicht ausgewählt sind.",
-    "showLanguages": "Sprachen auswählen"
+    "showLanguages": "Sprachen auswählen",
+    "noNewsSources": "Was gerade da ist, stammt nicht von Nachrichtenquellen oder wurde nur weitergegeben.",
+    "showShared": "Einstellung für geteilte Beiträge"
   },
   "login": {
     "title": "Mit Mastodon anmelden",
@@ -739,7 +763,7 @@
     },
     "saved": "Gespeichert.",
     "feedSource": "Nachrichten von",
-    "feedSourceHint": "Von allen, denen Sie folgen, oder nur aus einer Ihrer Mastodon-Listen. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "feedSourceHint": "Oder nur aus einer Ihrer Mastodon-Listen. Gilt, sobald Sie dieses Fenster schließen.",
     "feedHome": "Allen, denen ich folge",
     "feedList": "Liste: {title}",
     "languages": "Sprachen der Meldungen",
@@ -757,8 +781,25 @@
     },
     "languagesLook": "Ansehen",
     "languagesLookLabel": "Ausgeblendete Meldungen in anderen Sprachen ansehen",
+    "shared": "Geteilte Beiträge (Boosts)",
+    "sharedShort": "Meldungen, die jemand nur weitergegeben hat.",
+    "sharedHint": "Meldungen, die keine Ihrer Quellen selbst veröffentlicht hat: Jemand, dem Sie folgen, hat sie nur weitergegeben. Die Seite wird neu aufgebaut, wenn Sie die Einstellungen schließen.",
+    "sharedNews": "Nur von Nachrichtenquellen",
+    "sharedNewsHint": "Zeigt Artikel von Redaktionen, aber keine privaten Webseiten und Videos. Für die meisten das Richtige.",
+    "sharedNone": "Nichts davon",
+    "sharedNoneHint": "Zeigt nur, was Ihre Quellen selbst veröffentlichen. Passt, wenn Sie vor allem Medien folgen.",
+    "sharedAll": "Alles",
+    "sharedAllHint": "Zeigt auch private Webseiten, Blogs und Videos. Darunter ist vieles, was keine Nachricht ist.",
+    "leftOut": "Was nicht erscheint",
+    "leftOutCount": {
+      "one": "{count} Meldung ausgeblendet",
+      "other": "{count} Meldungen ausgeblendet"
+    },
+    "leftOutNone": "Zurzeit nichts",
+    "leftOutLook": "Ansehen",
+    "leftOutLookLabel": "Ansehen, wessen Meldungen nicht erscheinen",
     "span": "Wie weit zurück",
-    "spanHint": "Eine neue Ausgabe berücksichtigt Meldungen aus diesem Zeitraum. Die Seite wird neu aufgebaut, wenn Sie dieses Fenster schließen.",
+    "spanHint": "Meldungen aus diesem Zeitraum. Gilt, sobald Sie dieses Fenster schließen.",
     "spanHours": {
       "one": "{count} Stunde",
       "other": "{count} Stunden"
@@ -808,6 +849,13 @@
     "hiddenStoriesText": "Diese Meldungen stehen nicht auf der Seite, weil sie in einer anderen Sprache sind oder weil sich ihre Sprache nicht erkennen ließ.",
     "hiddenStoryFrom": "{outlet} · {language}",
     "languageUnknown": "Sprache unklar",
+    "leftOutText": "Diese Konten und Webseiten fehlen ganz oder teilweise auf der Seite. Fehlt etwas zu Unrecht: Unter „Nachrichten“ zeigt „Geteilte Beiträge“ mit der Auswahl „Alles“ auch diese Meldungen.",
+    "leftOutAll": {
+      "one": "Erscheint derzeit nicht ({count} Meldung).",
+      "other": "Erscheint derzeit nicht ({count} Meldungen)."
+    },
+    "leftOutSome": "Ausgeblendet: {hidden} von {all}.",
+    "leftOutNoArticles": "Erscheint derzeit nicht. Was dieses Konto verlinkt, sind keine Artikel, oder sie sind nicht mehr da.",
     "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
     "done": "Fertig"
   },
@@ -824,6 +872,7 @@
     "steps": {
       "sources": "Nachrichtenquellen",
       "languages": "Sprachen der Meldungen",
+      "sharedPosts": "Geteilte Beiträge",
       "primarySources": "Leitquellen",
       "regionalOutlets": "Regionale Quellen",
       "town": "Wetter",
@@ -834,6 +883,7 @@
     },
     "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
     "languagesText": "In welchen Sprachen sollen Meldungen erscheinen? Meldungen in anderen Sprachen zeigt die Seite dann nicht, auch wenn jemand sie weiterempfiehlt.",
+    "sharedText": "Was soll die Seite mit Meldungen machen, die keine Ihrer Quellen veröffentlicht, sondern nur jemand weitergegeben hat?",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
     "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",

@@ -4,19 +4,26 @@
  * account followed them all — for looking at editions of real content
  * (edition-stats.mjs prints one, front-page-shots.mjs shows it in the page).
  *
- *   npm run build && node scripts/dev/real-pool.mjs <cacheDir> <pool.json> [now] [account,…]
+ *   npm run build && node scripts/dev/real-pool.mjs [--gate] [--listed=<list.json>] <cacheDir> <pool.json> [now] [account,…]
  *
  * <cacheDir> holds `api/*.json` ({ acct, statuses }: raw
  * `/api/v1/accounts/:id/statuses` answers) and `pages/*.json` ({ url, finalUrl,
  * status, html }) — what scripts/dev/topics/collect.mjs fetches. `now` (ISO time, default: the newest post) is when the pool is
  * looked at: later posts don't exist yet. The accounts default to the German
- * outlets in the cache.
+ * outlets in the cache ("all": every account in it).
+ *
+ * `--gate` says for each account what of its own posts the page would leave out, and why
+ * (src/sources/gate.ts): an account set up to follow only outlets, on its first day. No
+ * outlet should lose more than a few. `--listed`: the same with "Find news sources" opened
+ * once; the file holds the accounts it lists ([[acct, …], …]).
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MiniDOMParser } from "../minidom.mjs";
 
-const [dir, out, at, accounts] = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const option = (name) => process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+const [dir, out, at, accounts] = args;
 if (!dir || !out) {
   console.error("usage: node scripts/dev/real-pool.mjs <cacheDir> <pool.json> [now] [account,…]");
   process.exit(1);
@@ -26,7 +33,7 @@ const GERMAN = [
   "tazgetroete", "tonline", "heiseonline", "netzpolitik_feed", "KSTA", "FR", "RNZonline", "lz", "derpostillon", "3sat",
 ];
 const wanted = new Set((accounts ? accounts.split(",") : GERMAN).map((a) => a.toLowerCase()));
-const files = readdirSync(join(dir, "api")).filter((f) => f.endsWith(".json") && !f.endsWith(".acct.json") && wanted.has(f.split("@")[0].toLowerCase()));
+const files = readdirSync(join(dir, "api")).filter((f) => f.endsWith(".json") && !f.endsWith(".acct.json") && (accounts === "all" || wanted.has(f.split("@")[0].toLowerCase())));
 const all = files.flatMap((f) => {
   const { acct, host = acct.split("@")[1], statuses } = JSON.parse(readFileSync(join(dir, "api", f), "utf8"));
   const full = (a) => ({ ...a, acct: a.acct.includes("@") ? a.acct : `${a.acct}@${host}` });
@@ -90,6 +97,19 @@ await storage.set("SECRET", "accessToken", "x", 1);
 const net = new NetFacade(backend, storage, { apiConcurrency: 6, scrapeConcurrency: 12, scrapePerHost: 6, userAgent: "test", apiTimeoutMs: 60_000, deadlineGraceMs: 1000 });
 const settings = new SettingsStore(storage);
 await settings.load();
+if (option("listed")) {
+  // The catalogue names an outlet's website; here that is where its account's links lead.
+  const { siteOf, isCarrier } = await import(`${B}/sources/sourceKind.js`);
+  const listed = new Set(JSON.parse(readFileSync(option("listed").split("=")[1], "utf8")).map(([acct]) => acct.toLowerCase()));
+  const website = (acct) => {
+    const n = new Map();
+    for (const s of all) if (s.account.acct === acct && s.card) { const site = siteOf(new URL(s.card.url).hostname); if (!isCarrier(site)) n.set(site, (n.get(site) ?? 0) + 1); }
+    return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+  const value = [...new Set(all.map((s) => s.account.acct))].filter((a) => listed.has(a.toLowerCase())).map((acct) => ({ acct, name: acct, kind: "outlet", satire: false, website: website(acct) ? `https://${website(acct)}/` : null }));
+  await storage.set("CACHE", "discover:wikidata:de:de", { at: NOW, value }, 2);
+  console.log(`${value.length} accounts in the catalogue`);
+}
 const refresher = new FeedRefresher({ net, storage }, settings, new TopicStore(storage), "home.example");
 const wallCache = new WallCacheStore(storage);
 const pool = new NewsPool();
@@ -102,3 +122,29 @@ writeFileSync(out, JSON.stringify(pool.currentItems));
 const finals = new Set([...pages.values()].filter((p) => p.status < 300).flatMap((p) => [canonicalUrl(p.url), canonicalUrl(p.finalUrl)]));
 const read = pool.currentItems.filter((i) => finals.has(i.canonicalUrl)).length;
 console.log(`${pool.currentItems.length} stories at ${new Date(NOW).toLocaleString()} from ${files.length} accounts, ${read} with their page read -> ${out}`);
+
+if (option("gate")) {
+  const { loadStoryGate, loadSources } = await import(`${B}/app/loadStoryGate.js`);
+  const { siteOf } = await import(`${B}/sources/sourceKind.js`);
+  const [gate, sources] = [await loadStoryGate(storage), await loadSources(storage)];
+  const rows = new Map();
+  // Posts with a link in the same time span: what didn't even get into the pool.
+  const oldest = Math.min(...pool.currentItems.map((i) => Date.parse(i.sourcePostCreatedAt)));
+  const linking = (acct) => timeline.filter((s) => s.account.acct.toLowerCase() === acct && Date.parse(s.created_at) >= oldest && (s.card || />https?:\/\/|class="invisible"/.test(s.content))).length;
+  for (const i of pool.currentItems) {
+    for (const acct of new Set(Object.values(i.sharers).filter((s) => s.followed).map((s) => s.acct))) {
+      const row = rows.get(acct) ?? rows.set(acct, { shown: 0, why: new Map(), sites: new Map() }).get(acct);
+      const why = gate.problem(i);
+      if (why) row.why.set(why, [...(row.why.get(why) ?? []), i]);
+      else row.shown++;
+      row.sites.set(siteOf(i.outletDomain), (row.sites.get(siteOf(i.outletDomain)) ?? 0) + 1);
+    }
+  }
+  const hidden = (r) => [...r.why.values()].reduce((n, l) => n + l.length, 0);
+  console.log(`left out: ${pool.currentItems.filter((i) => gate.problem(i)).length} of ${pool.currentItems.length}`);
+  for (const [acct, r] of [...rows].sort((a, b) => hidden(b[1]) - hidden(a[1]))) {
+    const [site] = [...r.sites].sort((a, b) => b[1] - a[1])[0];
+    console.log(`${acct.padEnd(38)} posts with a link ${String(linking(acct)).padStart(3)}  shown ${String(r.shown).padStart(3)}  left out ${String(hidden(r)).padStart(3)}  ${site} is ${sources.site(site)}${sources.voiceOf(acct) ? ", its account" : ""}`);
+    for (const [why, list] of r.why) console.log(`    ${why} ${list.length}: ${list.slice(0, 4).map((i) => `${i.outletDomain} "${i.title.slice(0, 60)}"`).join(" · ")}`);
+  }
+}

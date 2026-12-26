@@ -36,6 +36,7 @@ const { StorySteering } = await import(`${B}/app/StorySteering.js`);
 const { StoryLanguageStore } = await import(`${B}/app/StoryLanguageStore.js`);
 const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { EditionDesk } = await import(`${B}/app/EditionDesk.js`);
+const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
 const { NewsPool } = await import(`${B}/app/NewsPool.js`);
 const { patiently } = await import(`${B}/app/patiently.js`);
 const { AppError, HttpError, NetworkError, RateLimitedError } = await import(`${B}/platform/net/NetErrors.js`);
@@ -71,6 +72,7 @@ const story = (id, over = {}) => ({
 });
 const VIDEO = { kind: "file", src: "https://v.example/a.mp4", poster: null, width: 0, height: 0, durationSec: 90, provider: "", rule: "file" };
 const page = (blocks, over = {}) => ({ id: "e1", composedAt: NOW, daypart: "evening", lead: null, blocks, ...over });
+const url = (id) => `https://news.example/${id}`;
 const ids = (list) => list.map((s) => s.url.split("/").pop()).join();
 
 check("config.json and DEFAULT_CONFIG agree on the page's own slices",
@@ -80,21 +82,21 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
 // ---- from an edition to its views -----------------------------------------------------
 {
   const p = page([
-    { kind: "briefing", stories: [story("a", { imageUrl: null, section: "world" }), story("b", { section: "germany" }), story("c", { section: "world" })] },
+    { kind: "briefing", lead: url("b"), stories: [story("a", { imageUrl: null, section: "world" }), story("b", { section: "germany" }), story("c", { section: "world" })] },
     { kind: "continuity", stories: [story("f", { follows: "Earlier" })] },
-    { kind: "section", section: "germany", stories: [story("g1", { imageUrl: null }), story("g2"), story("g3")] },
-    { kind: "section", section: "world", stories: [story("w1", { flags: { satire: true } }), story("w2"), story("w3")] },
+    { kind: "section", section: "germany", lead: url("g2"), stories: [story("g1", { imageUrl: null }), story("g2"), story("g3")] },
+    { kind: "section", section: "world", lead: url("w2"), stories: [story("w1", { flags: { satire: true } }), story("w2"), story("w3")] },
     { kind: "videos", stories: [story("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: { ...VIDEO, durationSec: 7200 } }), story("v3", { video: VIDEO })] },
-    { kind: "section", section: "sport", stories: [story("s1", { imageUrl: null }), story("s2", { imageUrl: null })] },
+    { kind: "section", section: "sport", lead: null, stories: [story("s1", { imageUrl: null }), story("s2", { imageUrl: null })] },
     { kind: "more", stories: [story("m1", { flags: { satire: true } }), story("m2")] },
   ], { lead: "https://news.example/b" });
   const views = M.frontViews(p);
   check("views: overview, sections, videos, the rest — whatever order the blocks have", views.map((v) => v.id).join() === "overview,germany,world,sport,videos,more", views.map((v) => v.id));
   const [overview, germany, world, sport, videos, more] = views;
-  check("overview: the edition's lead stands out, the others follow in order", overview.lead.url.endsWith("/b") && ids(overview.stories) === "a,c" && ids(overview.followUps) === "f");
-  check("section: its larger story is one with a picture", germany.lead.url.endsWith("/g2") && ids(germany.stories) === "g1,g3");
-  check("section: …and no satire", world.lead.url.endsWith("/w2") && ids(world.stories) === "w1,w3");
-  check("section: without any picture the first leads", sport.lead.url.endsWith("/s1"));
+  check("overview: the composer's choice stands out, the others follow in order", overview.lead.url.endsWith("/b") && ids(overview.stories) === "a,c" && ids(overview.followUps) === "f");
+  check("section: its larger story is the composer's choice, too", germany.lead.url.endsWith("/g2") && ids(germany.stories) === "g1,g3");
+  check("section: …wherever it stands,", world.lead.url.endsWith("/w2") && ids(world.stories) === "w1,w3");
+  check("section: where no story may stand out, none does", sport.lead === null && ids(sport.stories) === "s1,s2");
   check("section: every story of it, once", germany.stories.length + 1 === 3 && M.storiesIn(world).length === 3);
   check("videos: those on the overview are listed too", (() => { const v = M.frontViews(page([{ kind: "briefing", stories: [story("t", { kind: "video", video: { kind: "file", src: "https://x.example/a.mp4", poster: null, durationSec: 9 } })] }, { kind: "videos", stories: [story("u", { kind: "video" })] }])); return ids(v[1].already) === "t"; })());
   check("section: its top stories are listed as already read about on the overview", ids(world.already) === "a,c" && ids(germany.already) === "b" && sport.already.length === 0);
@@ -108,23 +110,19 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("finished overview: follow-ups count too", !M.isFinished(overview, new Set(["a", "b", "c"].map((i) => `https://news.example/${i}`))));
   check("first open view", M.firstOpen(views, new Set(["germany"])).id === "world" && M.firstOpen(views, new Set(["germany", "world", "sport", "videos", "more"])) === null);
 
-  const noLead = M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null }), story("y")] }]));
-  check("no story fit to lead: one with a picture stands at the top all the same", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
+  const noLead = M.frontViews(page([{ kind: "briefing", lead: url("y"), stories: [story("x", { imageUrl: null }), story("y")] }]));
+  check("no story fit to lead the edition: the overview's big story is the composer's second best", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
   check("nothing with a picture: no larger story", M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null })] }]))[0].lead === null);
   check("the rest: satire comes last", ids(M.storiesIn(M.frontViews(page([{ kind: "more", stories: [story("joke", { flags: { satire: true } }), story("a"), story("b")] }]))[0])) === "a,b,joke");
   for (const flag of ["satire", "opinion", "paywalled", "live"]) {
     const odd = (id, over = {}) => story(id, { flags: { [flag]: true }, ...over });
-    const plain = [story("p1", { imageUrl: null }), story("p2", { imageUrl: null })];
+    // In the overview and the sections the composer sees to it (scripts/sources.test.mjs).
     const views = M.frontViews(page([
-      { kind: "briefing", stories: [odd("o1"), odd("o2"), story("o3")] },
-      { kind: "section", section: "germany", stories: [odd("g1"), odd("g2"), odd("g3"), odd("g4"), story("g5")] },
-      { kind: "section", section: "world", stories: [odd("w1"), ...plain] },
-      { kind: "section", section: "sport", stories: [odd("s1"), odd("s2")] },
       { kind: "videos", stories: [odd("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: VIDEO })] },
       { kind: "more", stories: [odd("m1"), story("m2")] },
     ]));
     const leads = Object.fromEntries(views.map((v) => [v.id, v.lead ? ids([v.lead]) : null]));
-    check(`${flag}: leads no view — not without a picture elsewhere, not where there is nothing else`, same(leads, { overview: "o3", germany: "g5", world: "p1", sport: null, videos: "v2", more: null }), leads);
+    check(`${flag}: doesn't stand at the top of the videos or of the rest`, same(leads, { videos: "v2", more: null }), leads);
     check(`${flag}: nor opens "More news"`, ids(M.storiesIn(views.at(-1))) === "m2,m1");
   }
   check("an empty edition has no views", M.frontViews(page([])).length === 0);
@@ -160,12 +158,18 @@ for (const [lang, w] of [
 
 // ---- outlet names --------------------------------------------------------------------------
 {
-  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null]];
+  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null]];
   for (const [provider, want] of cases) check(`outlet name: ${provider.slice(0, 40)}`, outletNameFrom(provider) === want, outletNameFrom(provider));
   check("name of a domain", nameOfDomain("spiegel.de") === "Spiegel" && nameOfDomain("faz.net") === "FAZ" && nameOfDomain("news.bbc.co.uk") === "BBC");
   const item = (outletDomain, outletName) => ({ outletDomain, ...(outletName ? { outletName } : {}) });
   const nameOf = outletNames([item("a.example", "A Paper"), item("a.example", "A Paper"), item("a.example", "Breaking"), item("a.example")]);
   check("one name per outlet: what most of its posts say", nameOf(item("a.example")) === "A Paper" && nameOf(item("a.example", "Breaking")) === "A Paper");
+  // Videos posted on one server by different accounts, and an article of the same server.
+  const clip = (id, outletName) => ({ canonicalUrl: `https://social.example/@${id}/1`, postUrl: `https://social.example/@${id}/1`, ...item("social.example", outletName) });
+  const page = { canonicalUrl: "https://social.example/about", postUrl: "https://social.example/@a/2", ...item("social.example", "Social") };
+  const clips = [clip("a", "Radio Nord"), clip("b", "Jazz Club"), clip("c", "Jazz Club"), clip("d")];
+  const named = outletNames([...clips, page]);
+  check("a post that is the story goes by its own account, not by its server's others", clips.map(named).join() === "Radio Nord,Jazz Club,Jazz Club,Social" && named(page) === "Social", clips.map(named));
   check("configured names win, for subdomains too", nameOf(item("taz.de", "TAZ Verlags- und Vertriebs GmbH")) === "taz" && nameOf(item("sport.tagesschau.de")) === "tagesschau" && nameOf(item("nottaz.de")) !== "taz");
 }
 
@@ -175,7 +179,7 @@ function item(id, over = {}) {
   const { ageH = 1, ...rest } = over;
   const outletDomain = rest.outletDomain ?? `o${++made}.example`;
   return {
-    canonicalUrl: `https://${outletDomain}/${id}`, postUrl: `https://home.example/@o/${id}`, sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0, acct: "outlet@home.example" } },
+    claim: "news", canonicalUrl: `https://${outletDomain}/${id}`, postUrl: `https://home.example/@o/${id}`, sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0, acct: "outlet@home.example", followed: true } },
     sourcePostCreatedAt: new Date(NOW - ageH * HOUR).toISOString(), kind: "article", title: `Title ${id}`, description: "Teaser", imageUrl: "https://i.example/p.jpg", outletDomain,
     tags: [], topics: ["politics"], engagement: { favourites: 1, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, ...rest,
   };
@@ -312,7 +316,7 @@ function item(id, over = {}) {
   const history = new ReadHistoryStore(storage);
   const steering = new StorySteering({ learner: new InterestLearner(new TopicStore(storage), new CooccurrenceStore(storage)), blockedOutlets: new BlockedOutletStore(storage), dismissedStories: new DismissedStore(storage), onDismissed() {} });
   let now = NOW;
-  const desk = new EditionDesk({ storage, pool, editions, history, steering, languages: new StoryLanguageStore(storage), now: () => now });
+  const desk = new EditionDesk({ storage, pool, editions, history, steering, languages: new StoryLanguageStore(storage), sources: new PageGate(storage), now: () => now });
   await primarySources(storage).replace(["o5.example"]);
   const first = await desk.compose(null);
   check("desk: composed and stored", same(await editions.load(), first) && storiesOf(first.page).length > 20);

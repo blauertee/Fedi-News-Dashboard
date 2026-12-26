@@ -28,6 +28,14 @@ export function domainOf(raw: string): string {
   }
 }
 
+/** Second-level registries under which sites register: `bbc.co.uk`, not `co.uk`. */
+export const SECOND_LEVEL_REGISTRY = /\.(?:co|com|org|net|gov|ac|gv|or)\.[a-z]{2}$/;
+
+/** The part of a host name somebody registered: `sport.tagesschau.de` → `tagesschau.de`. */
+export function registrableDomain(host: string): string {
+  return host.split(".").slice(SECOND_LEVEL_REGISTRY.test(host) ? -3 : -2).join(".");
+}
+
 /**
  * Whether `raw`'s host is one of `hosts` or a subdomain of one
  * (`m.youtube.com` matches `youtube.com`; `notyoutube.com` and

@@ -102,7 +102,7 @@ async function world() {
   const backend = {
     async request(req) {
       const u = new URL(req.url);
-      if (u.host !== INSTANCE) return resp(404, "");
+      if (u.host !== INSTANCE) return resp(503, "");
       if (w.hold) await w.hold;
       w.requests.push(u);
       const since = u.searchParams.get("since_id");

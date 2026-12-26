@@ -61,6 +61,20 @@ outlier (decent absolute engagement that is unusual for its outlet) still surfac
 share the `SIGMA_MIN` variance floor so a low-variance outlet or pool can't produce a runaway
 z-score.
 
+**The outlet has to be known.** `p_rel` has its share of the blend only once the outlet's buffer
+holds `BASELINE_MIN` posts; below that the share grows with their number, and `p_abs` takes
+the rest. On a personal timeline most outlets turn up a few times a day: their "own" baseline
+was the pool's, and their stories were judged twice by the same yardstick.
+
+**No reaction yet is no verdict.** Minutes after publication every story stands at zero. By
+`p_rel` a zero from an outlet that is usually loud was a flop, the same zero from an unknown
+website perfectly normal — so the unknown website led. With `E = 0`, `p = p_abs`: the same for
+everybody.
+
+**The boost that brought it doesn't count.** A story that is only in the timeline because
+somebody boosted it has at least that one boost, or it wouldn't be there; a followed outlet's
+own post starts at none. That boost is subtracted (`pipeline/sharers.countedEngagement`).
+
 **Why the sigmoid.** We need popularity on the same bounded scale as the interest terms so the
 final score is comparable and can't be dominated by one runaway component. `z` is ~N(0,1) per
 outlet, so `σ(z)` lands the broad middle near 0.5, saturates the virals toward 1, and sinks the
@@ -344,6 +358,7 @@ testable rather than baked in:
 | `SHRINKAGE_K` | `ranking` | 8 | Pooled-baseline weight (pseudo-samples) |
 | `SIGMA_MIN` | `ranking` | 0.5 | Variance floor (log-space) |
 | `W_ABS` | `ranking` | 0.5 | Absolute-popularity weight (relativity ↔ virality) |
+| `BASELINE_MIN` | `ranking` | 8 | Posts from which an outlet's own baseline has its full say |
 | `BETA` (β) | `ranking` | 1 | Max boost — interest vs popularity dial |
 | `CONVEXITY` (γ) | `ranking` | 2 | Boost curve exponent, applied to the affinity |
 | `SPECIFICITY_REF` | `ranking` | 0.02 | Corpus fraction that counts as fully specific |
@@ -407,8 +422,54 @@ recomputing it in the UI would hand the view layer the topic tree, breaking the
 one-directional layering.
 
 **Where the score counts.** The sections, videos and "More news" of an edition are ordered
-by it, decayed with age. The top block is not: it goes by importance
-([ARCHITECTURE.md](ARCHITECTURE.md#editions)), so everybody's overview has the big story.
+by it, decayed with age. The top block is not, nor is the one large story of a section: they go by
+importance, so everybody's overview has the big story.
+
+### Importance — which story leads
+
+```
+importance = (1 + 0.3·p_max + 0.5·ln(newsrooms) + 0.1·ln(1 + sharers) + 0.3 if a primary source)
+             · e^(−max(0, age − 6 h) / 16 h)
+```
+
+(`editionLogic.importance`; weights in `ui.edition.briefing` and `.lead`.) The story with the
+highest importance leads, among those that may (`mayLead`, `pickLead`): from a newsroom, with a picture
+and without a warning, no opinion, satire, live blog or recurring format, not older than twelve
+hours, and from an eligible section *or* reported by three newsrooms, whatever section they
+put it in. If a primary source has such a story, one of theirs leads.
+
+Until 0.9.1 the age counted from the first minute, and with the pool of a personal timeline
+that decided everything: something published ten minutes ago beat what every newsroom had been
+reporting since the morning. The lead of a new edition was regularly its newest story, often
+from a website nobody knew, whose zero reactions were "normal for this outlet" (§1). What
+each part is for:
+
+- **Six hours without loss.** A morning edition is about the night and the morning. Within
+  that time the other terms decide; after it a story fades, by half in eleven hours.
+- **Newsrooms, not articles.** Coverage is the best sign of importance there is, so it has
+  the largest weight. It counts different sites that are newsrooms
+  ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)): an archived copy, a blog that comments, a
+  second host of the same house add nothing.
+- **Popularity and sharers stay small.** They are what the user's server has heard of (§1), and
+  minutes after publication they are noise.
+- **A primary source's story leads if one may** — that is what the user chose them for.
+
+How it was found: the pools of two real days, a holiday and a working day, composed for
+every hour of the waking day with the counts as they were then, and each lead judged by
+hand. A term was kept only if it did no harm on *either* day; bonuses for well-known sources, patterns for
+headlines that are talk and a slower fading didn't pass and aren't there. Judged by the author of the rule, on the same pools ("wrong":
+no lead for a front page; "right": the story of the hour):
+
+| | wrong / acceptable / right | |
+|---|---|---|
+| | holiday, 19 hours | working day, 19 hours |
+| Until 0.9.1 | 5 / 11 / 3 | 4 / 5 / 5, 5 not judged |
+| Newsrooms only, six hours without loss | 1 / 9 / 9 | 2 / 6 / 11 |
+| …and coverage 0.5, three newsrooms from any section | 1 / 7 / 11 | 0 / 2 / 17 |
+
+Two days are few, and whoever makes a rule grades it kindly. Known weaknesses: with little going on, a
+light story or an interview may lead; the age is that of the *post*, so an old article shared
+again counts as new.
 
 ---
 
@@ -433,14 +494,14 @@ To change a rule, change what its function returns, and give new keys their word
 
 | What | Function | Words |
 |---|---|---|
-| Points of the reactions | `Ranker.engagementTerms` | `ranking.terms`, `ranking.how` |
+| Points of the reactions | `Ranker.engagementTerms` (of `sharers.reactionsOf`) | `ranking.terms`, `ranking.how` |
 | Popularity; what to know about it | `Ranker.popularityTerms`; `explainPopularity` (remarks) | …, `ranking.remarks` |
 | Personal score | `Ranker.scoreTerms`; per topic `TopicScorer` with a `terms` list | |
 | Importance; the same with age, below the top block | `importanceTerms`; `personalTerms` (`ui/editionLogic`) | |
-| Conditions for the lead | `LEAD_RULES`; what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
+| Conditions for the lead | `LEAD_RULES` (its first part, `BIG_STORY_RULES`, holds for a section's big picture, too); what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
 | By what a part of the page goes | `TOP`, `BELOW` | `ranking.orders`, `ranking.measures` |
 | The big picture of a view | `FrontView.leadWhy` (`ui/frontPageModel`), `CompositionTrace.lead.why` | `ranking.placeWhy` |
-| Why a story isn't there | `Omission`, `TopBar` | `ranking.omitted`, `ranking.selection.barred` |
+| Why a story isn't there | `Omission` (with what the gate says, `sources/gate`), `TopBar` | `ranking.omitted`, `ranking.selection.barred` |
 | "For comparison" | `TracedStory.whatIf` (`traceStories`) | `ranking.whatIf` |
 
 **The read-out on the pictures** answers "why is this here?" at a glance. The line above the
@@ -448,13 +509,14 @@ stories explains its signs (German in brackets):
 
 | Sign | Is | From |
 |---|---|---|
-| `I` (`W`) or `S` (`P`) | the measure the story's place goes by: importance in the overview, the personal score in the sections and for hashtag stories | `measure` |
+| `I` (`W`) or `S` (`P`) | the measure the story's place goes by: importance in the overview, and the big pictures of the sections, the personal score in their rows and for hashtag stories | `measure` |
 | `#` | its rank by that measure among all stories up for selection | `rank` |
 | `★` `⟲` | favourites and boosts, as counted when the edition was made | `points.favourites`, `points.boosts` |
 | `P` (`B`) | popularity | `popularity` |
 | `T` (`I`) | what your topics add; `–` nothing; with `×`, what a disliked one costs | `score.interest`, `score.dislike` |
 | `2.7 h` | its age when the edition was made, counted from the post | `measure.age` |
-| `2 outlets`, `Main source` | said if it is so | `importance.coverage`, `importance.primary` |
+| `2 outlets`, `Main source` | said if it is so: how many newsrooms report it | `importance.coverage`, `importance.primary` |
+| `no newsroom`, `warning` | why it can't be a big picture, if it is that | `checks.newsroom`, `checks.unwarned` |
 | `×0.84` | what the age leaves of the measure | `measure.age` |
 | `≈` | worked out afterwards: the edition was made with the switch off | |
 
@@ -470,44 +532,41 @@ the picture and takes no room, so no story is laid out differently for it; one w
 picture has it as a line of its own.
 
 **One example** (pinned by the same test: real headlines of 21 December 2026, 17:05, with
-made-up reactions). The big picture of the overview is *"IG Metall will zum Jahresanfang zu
-Warnstreiks bei VW aufrufen"* — without a single favourite or boost. Why?
+made-up reactions, all outlets newsrooms). The big picture of the overview is *"VW-Tarifrunde
+eskaliert: IG Metall droht mit Warnstreiks nach Jahreswechsel"* — without a single favourite
+or boost. Why?
 
 | Group | It says | Meaning |
 |---|---|---|
-| Popularity | points 0 · against this outlet 0.39 · against all 0.36 · **0.37** | Zero is only a little under what this outlet usually gets: most posts of the day have nothing yet. So a zero costs little, and it isn't popularity that carries the story. |
-| Importance | base 1 · popularity 0.3 × 0.37 = 0.11 · three outlets 0.25 × ln 3 = 0.27 · three posts 0.1 × ln 4 = 0.14 · main source 0 | Three outlets report it. |
-| | × 0.97 for its 30 minutes = **1.48** | Hardly any loss for age. |
-| Conditions | all seven "Yes" | 29 of the 57 stories could have led. |
-| For comparison | three hours older: **1.23** | Then it would only be level with the next story. |
-| Just after it | a story with popularity 0.80, but one outlet, an hour old: **1.23** | From nothing to the greatest popularity is worth 0.3 at most. |
+| Popularity | points 0 · no reactions yet **0.36** | Half an hour old, it has none yet. That is no verdict: every story without any gets the same, whatever its outlet. |
+| Importance | base 1 · popularity 0.3 × 0.36 = 0.11 · three newsrooms 0.5 × ln 3 = 0.55 · three posts 0.1 × ln 4 = 0.14 · main source 0 | Three newsrooms report it. |
+| | × 1.00 for its 30 minutes = **1.79** | No story loses anything in its first six hours. |
+| Conditions | all nine "Yes" | 30 of the 57 stories could have led. |
+| For comparison | three hours older: **1.79** | It would stand there at eight in the evening as well. |
+| Just after it | popularity 0.90, two newsrooms, over five hours old: **1.73** | From nothing to the greatest popularity is worth 0.3 at most, a second newsroom 0.35. |
 
-**Four things the panel makes visible**, as they are behind most surprising leads:
+**What the panel makes visible**, as it is behind most surprising leads:
 
-1. *Freshness outweighs popularity*: the factor for age, next to what the same story would
-   come to `explain.olderMs` older, and with the greatest possible popularity.
-2. *A small outlet's zero costs little*: how many posts of the outlet are known, how much of
-   the yardstick is its own (`n / (n + SHRINKAGE_K)`) and how much everybody's; with too few
-   posts a sentence says so.
-3. *The boost that brings a story counts as a reaction*: who boosted it into the timeline.
-   The pipeline forgets that, so while the switch is on `explain/BoostLog` notes it on the way
-   in; for posts from before the panel says that it isn't known.
-4. *Nothing asks whether the source is a newsroom*: said below the conditions, as long as none
-   of them does.
+1. *How many newsrooms report a story* counts most, and only newsrooms do: a story in five
+   blogs has no coverage.
+2. *Age*: nothing for six hours, then half in eleven. "What if" shows the same story older,
+   and with the greatest possible popularity.
+3. *The boost that brings a story* is among its boosts, and taken off its points again. Who
+   boosted it the pipeline forgets; while the switch is on `explain/BoostLog` notes it on the
+   way in, and for posts from before the panel says that it isn't known.
+4. *Whether a newsroom stands behind the source* is the first condition. A story without one is
+   marked on its picture. What the gate left out altogether is in the table of the edition, with the reason.
+5. *What isn't asked*: whether an article is older than the post about it.
 
 **So popularity decides little at the top, on purpose** (§1, "counts depend on the home
-server"; `popularityWeight`). Its whole range is worth about **four hours of age**:
-importance halves every 11.1 hours (`recencyTauMs` 16 h · ln 2). A main source counts for
-as much as that whole range (`primarySourceBonus` 0.3). A new story has no reactions yet,
-and a new one is what the overview is after. The weak spot that follows: on a quiet day,
-when nothing is reported twice and no main source is chosen, "newest story of an eligible
-section with a picture" is nearly the whole rule. In 36 editions made of the same real
-headlines (with reactions made up, 30 to 90 % of the posts never getting any) a story without
-reactions led 7 to 29.
+server"; `popularityWeight`). Its whole range is worth about **four hours of age** past the
+first six: importance halves every 11.1 hours (`recencyTauMs` 16 h · ln 2). A main source
+counts for as much as that whole range (`primarySourceBonus` 0.3), and leads whenever it has
+a story that may.
 
-**In a section** the big picture has nothing to do with importance: it is the first story
-with a picture among the first `frontPage.leadCandidates` of the row (failing that, further
-down), and the row goes by the personal score, halving every 16.6 hours.
+**In a section** the big picture goes by importance as well, under the same conditions but the
+one about sections, and up to a day old; the row below it goes by the personal score, halving
+every 16.6 hours.
 
 **Is it time dependent?** Yes, but only from one edition to the next. All numbers are worked
 out when the edition is made and stand still while it is shown. "Then and now" sets them

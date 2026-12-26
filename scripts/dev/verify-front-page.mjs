@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, pool, pressStatus, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
+import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, name, pool, pressStatus, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -115,6 +115,9 @@ function reportErrors(s) {
   const real = s.errors.filter((e) => !/\.invalid|\.example|ERR_|Failed to load resource|net::/.test(e));
   check("no page exceptions", real.length === 0, real.slice(0, 2).join(" | "));
 }
+
+/** Page script: every state the update control goes through, in `__states`. */
+const STATES = "globalThis.__states = []; new MutationObserver(() => { const now = document.querySelector('.update')?.dataset.state; if (now && __states.at(-1) !== now) __states.push(now); }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] })";
 
 /** Shared by many: the first of the new stories is the one a new edition leads with. */
 const MANY = Object.fromEntries(Array.from({ length: 4000 }, (_, k) => [String(7000 + k), { favourites: 9, reblogs: 9, at: EVENING, acct: `s${k}@social.invalid` }]));
@@ -768,6 +771,11 @@ const scenarios = {
         await s.ev("document.querySelector('.is-open .check input[value=en]').click()"); // the made-up posts are English
         await next();
         check("…confirmed, it does", JSON.stringify(await s.until(stored, Boolean)) === '["de","en"]' && (await s.ev(rows))[1] === "languages:done Deutsch und Englisch", await s.ev(rows));
+        check("next: what is only boosted, with what holds ticked", (await s.ev(step)) === "sharedPosts" && (await s.ev("document.querySelector('input[name=setup-shared]:checked').value")) === "news");
+        await s.shot("shared");
+        await s.click("input[name=setup-shared][value=none]");
+        await next();
+        check("…confirmed, it does", (await s.until("window.__fedi.storage.get('PROFILE', 'sharedPosts', 1)", Boolean)) === "none" && (await s.ev(rows))[2] === `sharedPosts:done ${DE.settings.sharedNone}`, await s.ev(rows));
         check("next: the main sources, with the keyboard at their heading", (await s.ev(step)) === "primarySources" && (await s.ev("document.activeElement.textContent")) === DE.setup.steps.primarySources);
         await s.until("document.querySelectorAll('.is-open .check').length", (n) => n > 0, 30_000);
         check("…the outlets come as the news arrive", (await s.ev("document.querySelectorAll('.is-open .check').length")) > 0);
@@ -775,9 +783,9 @@ const scenarios = {
         const names = await s.ev("[...document.querySelectorAll('.is-open .check')].slice(0, 2).map((c) => { c.querySelector('input').click(); return c.textContent; })");
         await next();
         await s.click(".is-open .step-row__do .btn--text");
-        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[3] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
+        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[4] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
         await next();
-        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[4].startsWith("town:skipped"));
+        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[5].startsWith("town:skipped"));
         await s.click("input[name=setup-size][value=large]");
         check("the text size changes at once", (await s.ev("getComputedStyle(document.documentElement).fontSize")) === "18px");
         await s.shot("textSize");
@@ -785,7 +793,7 @@ const scenarios = {
         await s.until(`${state}.then((v) => v.steps.town)`, Boolean);
         await reload(s.send);
         check("opened again in the middle: the first open step", (await s.until(step, Boolean)) === "helperName", await s.ev(rows));
-        check("…and what was chosen is still there", (await s.until(rows, (r) => r[2].includes(names[0])))[2].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
+        check("…and what was chosen is still there", (await s.until(rows, (r) => r[3].includes(names[0])))[3].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
         await s.ev("(() => { const i = document.querySelector('#setup-helper'); i.value = 'Anna'; i.dispatchEvent(new Event('change')); return 0; })()");
         await next();
         check("the optional features: following topics is off, and is switched on here", (await s.ev(step)) === "extras" && (await s.ev("document.querySelector('#setup-hashtags').checked")) === false);
@@ -811,7 +819,7 @@ const scenarios = {
         await s.click("#settings-for-helper");
         await s.click("#settings-tab-simple");
         await s.click("#settings-setup");
-        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 8).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
+        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 9).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
         await s.click("#setup-later");
         check("\"Continue later\": back to the news", (await s.until("!document.querySelector('#setup') && document.querySelector('#front-page').offsetParent !== null", Boolean)) === true);
         reportErrors(s);
@@ -938,6 +946,107 @@ const scenarios = {
     } finally { s.close(); }
   },
 
+  /** A personal timeline: outlets, and people who pass on whatever they like. */
+  async personal() {
+    const person = (n) => ({ id: String(700 + n), acct: `mensch${n}`, display_name: `Mensch ${n}`, url: "", followers_count: 9, note: "", fields: [] });
+    const paper = (n) => ({ id: String(600 + n), acct: `news${n}`, display_name: `Paper ${n}`, url: "", followers_count: 9000, note: `<a href="https://news${n}.example/">Web</a>`, fields: [] });
+    const papers = Array.from({ length: 63 }, (_, i) => ({ ...rawStatus(9000 - 2 * i, 2 + i * 9, EVENING), account: paper((9000 - 2 * i) % 9), language: "de" }));
+    let at = 9001;
+    /** Somebody followed boosts a stranger's post, a minute old: newer and livelier than any outlet's. */
+    const boost = (url, card = {}, over = {}) => {
+      const id = (at -= 2);
+      const post = rawStatus(id, 1, EVENING);
+      const original = { ...post, id: String(id + 100_000), favourites_count: 900, reblogs_count: 400, language: "de", account: { ...person(90), acct: "fremd@far.invalid" }, card: { ...post.card, url, title: `Geteilt ${id}: ${url.split("/")[2]}`, provider_name: "", ...card }, ...over };
+      return { ...post, uri: `https://social.invalid/b/${id}`, account: person(id % 5), card: null, content: "", reblog: original };
+    };
+    const film = (id) => ["https://www.youtube.com/watch?v=" + id, { type: "video", html: `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`, provider_name: "YouTube" }];
+    const boosts = [
+      boost("https://ein-wiki.example/wiki/Fackelzug"), boost("https://lexikon.example/artikel/Fackelzug"), boost("https://laden.example/products/lampe"),
+      ...["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"].map((id) => boost(...film(id))),
+      boost(...film("ddddddddddd"), { sensitive: true, spoiler_text: "Musik, NS-Symbole" }),
+      boost("https://blog.example/notiz"), boost("https://news5.example/s/88005"),
+    ];
+    const clips = Array.from({ length: 3 }, (_, i) => ({ ...rawStatus(8700 - i, 20 + i, EVENING), account: paper(3), language: "de", card: null, content: `<p>Aus Musterstadt: ${name(i, 5)} zeigt ${name(i, 6)}, was ${name(i, 7)} plant</p>`, media_attachments: [{ id: String(i), type: "video", url: `https://pictures.example/beitrag${i}.mp4`, preview_url: `https://pictures.example/beitrag${i}.png`, remote_url: null, meta: { original: { width: 640, height: 360, duration: 90 } } }] }));
+    const article = '<meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-25T09:00:00Z">';
+    const pages = { "lexikon.example": `${article}<meta name="generator" content="MediaWiki 1.43">`, "blog.example": article, "www.youtube.com": '<meta property="og:type" content="video.other">' };
+    const fake = server({ timeline: [...papers, ...boosts, ...clips] });
+    const asked = [];
+    const route = (req) => {
+      const { hostname } = new URL(req.url);
+      if (!(hostname in pages)) return fake.route(req);
+      asked.push(req.url);
+      return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html lang="de"><head>${pages[hostname]}</head><body></body></html>` };
+    };
+    const everywhere = async (s) => {
+      const found = {};
+      for (const tab of await s.ev(Q.tabs)) {
+        await s.click(`#tab-${tab}`);
+        await s.until(Q.tab, (t) => t === tab);
+        found[tab] = await s.ev("[...document.querySelectorAll('.view:not([hidden]) [data-url]')].map((e) => e.dataset.url)");
+      }
+      await s.click("#tab-overview");
+      return found;
+    };
+    const from = (views, re) => [...new Set(Object.values(views).flat())].filter((u) => re.test(new URL(u).hostname));
+    const NO_NEWS = /wiki|lexikon|laden|youtube|blog/;
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+      const s = await session("personal", { width, height, route, seed: seedScript() });
+      const tag = `[${width}]`;
+      const choose = async (choice) => {
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await s.click("#settings-tab-news");
+        await s.click("#settings-shared");
+        await s.until(Q.dialog, (d) => /pick/.test(d ?? ""));
+        await s.click(`input[name=settings-shared][value=${choice}]`);
+        await s.until("window.__fedi.storage.get('PROFILE', 'sharedPosts', 1)", (v) => v === choice);
+        const before = await s.ev("window.__fedi.page().id");
+        if (choice === "none") {
+          for (const [what, q] of [["fits", Q.cut], ["every control at least 44 px", Q.small]]) check(`${tag} the setting: ${what}`, (await s.ev(q)).length === 0, (await s.ev(q)).slice(0, 4));
+          await s.shot("setting");
+        }
+        await s.click("#pick-done");
+        check(`${tag} …and it says what is chosen`, (await s.ev("document.querySelector('.set:has(#settings-shared) .set__value').textContent")) === { none: DE.settings.sharedNone, all: DE.settings.sharedAll }[choice]);
+        await s.key("Escape");
+        await s.until("window.__fedi.page()?.id ?? null", (id) => id !== null && id !== before);
+        return everywhere(s);
+      };
+      try {
+        await s.until(Q.order, (o) => o.length > 0, 40_000);
+        await s.until(`window.__fedi.storage.get('CACHE', 'wallItems', ${REV.wallItems}).then((w) => w?.length ?? 0)`, (n) => n >= 70, 30_000);
+        const views = await everywhere(s);
+        check(`${tag} no wiki, shop, blog or platform video in any view`, from(views, /./).length > 30 && from(views, NO_NEWS).length === 0, from(views, NO_NEWS));
+        check(`${tag} …what a newsroom published and somebody boosted is there`, JSON.stringify(await s.ev("window.__fedi.page()")).includes("news5.example/s/88005"));
+        const lead = await s.ev("window.__fedi.page().lead");
+        check(`${tag} an outlet's story leads`, /^https:\/\/news\d\.example\//.test(lead ?? "") && (await s.ev("document.querySelector('.view:not([hidden]) .lead').dataset.url")) === lead, lead);
+        check(`${tag} the videos are the outlet's own`, views.videos?.length >= 2 && views.videos.every((u) => /\/86\d\d$|\/8700$/.test(u)) && (await s.ev("window.__fedi.page().blocks.find((b) => b.kind === 'videos').stories.every((v) => /Musterstadt/.test(v.title))")), views.videos);
+        await s.shot("overview");
+
+        for (const b of ["#settings-btn", "#settings-tab-sources"]) { await s.click(b); await sleep(300); }
+        const said = await s.ev("document.querySelector('.set:has(#settings-left-out) .set__value').textContent");
+        await s.click("#settings-left-out");
+        await s.until(Q.dialog, (d) => /pick/.test(d ?? ""));
+        const missing = await s.ev("[...document.querySelectorAll('#pick-dialog .names li')].map((l) => l.textContent)");
+        check(`${tag} the settings say whose stories are missing, and why`, said === "5 Meldungen ausgeblendet" && missing.length === 2 && missing[0].startsWith("youtube.comErscheint derzeit nicht (4 Meldungen). Video") && missing[1].startsWith("blog.exampleErscheint derzeit nicht (1 Meldung). Nur geteilt"), [said, missing]);
+        for (const [what, q] of [["fits", Q.cut], ["every control at least 44 px", Q.small]]) check(`${tag} …${what}`, (await s.ev(q)).length === 0, (await s.ev(q)).slice(0, 4));
+        await s.shot("left-out");
+        await s.click("#pick-done");
+        await s.key("Escape");
+        await s.until(Q.dialog, (d) => d === null);
+
+        const none = await choose("none");
+        check(`${tag} "${DE.settings.sharedNone}": only what the sources published themselves`, from(none, /^news/).length > 20 && from(none, NO_NEWS).length === 0 && !JSON.stringify(await s.ev("window.__fedi.page()")).includes("88005"));
+        const pagesAsked = asked.length;
+        const all = await choose("all");
+        check(`${tag} "${DE.settings.sharedAll}": the blog and the videos too, but no wiki and no shop`, from(all, /^blog/).length === 1 && from(all, /youtube/).length >= 3 && from(all, /wiki|lexikon|laden/).length === 0, from(all, NO_NEWS));
+        const warned = await s.ev("(() => { for (const b of window.__fedi.page().blocks) for (const v of [...b.stories, ...b.overflow]) if (v.url.includes('ddddddddddd')) return { kind: b.kind, lead: b.lead === v.url, imageUrl: v.imageUrl, poster: v.video?.poster ?? null }; return null; })()");
+        check(`${tag} …the one with a warning without its picture, neither large nor among the videos`, warned !== null && warned.kind !== "videos" && !warned.lead && !warned.imageUrl && !warned.poster, warned);
+        check(`${tag} …and nothing had to be fetched again`, asked.length === pagesAsked, asked.slice(pagesAsked));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+  },
+
   /** Every window, in both languages and at the three widths: nothing cut off, nothing too small to hit. */
   async windows() {
     for (const lang of ["de-DE", "en-US"]) {
@@ -980,7 +1089,7 @@ const scenarios = {
             for (const page of ["news", "sources", "topics", "extras", "simple", "account"]) {
               await s.click(`#settings-tab-${page}`);
               await look(`settings-${page}`);
-              if (width === 1366) check(`[${tag}] settings-${page}: on one screen`, (await s.ev(`(() => { const p = document.querySelector("#settings-page-${page}"); return p.scrollHeight - p.clientHeight; })()`)) <= 0);
+              if (width === 1366) check(`[${tag}] settings-${page}: on one screen`, (await s.ev(`(() => { const p = document.querySelector("#settings-page-${page}"); return p.scrollHeight - p.clientHeight; })()`)) <= 0, await s.ev(`document.querySelector("#settings-page-${page}").scrollHeight - document.querySelector("#settings-page-${page}").clientHeight`));
             }
           });
           await window_("pick", ["#settings-btn", "#settings-tab-sources", "#settings-primary"]);
@@ -988,6 +1097,7 @@ const scenarios = {
             await s.click("input[name=settings-languages][value=some]");
             await look("languages-some");
           });
+          await window_("shared", ["#settings-btn", "#settings-tab-news", "#settings-shared"]);
           await window_("logout", ["#settings-btn", "#settings-tab-account", "#settings-logout"]);
           reportErrors(s);
         } finally { s.close(); }
@@ -1009,6 +1119,29 @@ const scenarios = {
         check("the whole day follows by itself", all === 160, all);
         check("…without being announced as news", (await s.until(Q.update, (u) => u.state === "current")).state === "current", await s.ev(Q.update));
         check("timeline pages stay within the bounds", fake.requests.filter((r) => r.includes("timelines")).length <= 14);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+      // Many posts a day, a slow server: the first edition can't wait for all of them.
+      const tag = `[${width}]`;
+      const fake = server({ timeline: Array.from({ length: 640 }, (_, i) => rawStatus(9000 - i, 1 + i * 2, EVENING)), delayMs: 2000 });
+      const s = await session("first-long", { width, height, seed: seedScript(), route: fake.route, before: STATES });
+      try {
+        const early = await s.until(Q.update, (u) => u.state === "filling", 40_000);
+        const shown = await s.ev(Q.order);
+        check(`${tag} a busy feed: the first edition says that older news are still coming`, early.state === "filling" && (await s.ev(Q.state)) === DE.update.filling && shown.length > 0, [early, await s.ev(Q.state)]);
+        await s.shot("filling");
+        const whole = await s.until(Q.update, (u) => u.state === "complete", 60_000);
+        check(`${tag} …when they are there, the whole edition is offered; nothing has moved`, whole.label === DE.update.showComplete && JSON.stringify(await s.ev(Q.order)) === JSON.stringify(shown), whole);
+        const said = await s.ev("window.__states");
+        check(`${tag} …and until then nobody claimed to be up to date`, !said.includes("current") && !said.includes("none"), said);
+        await s.shot("complete");
+        const small = await s.ev(Q.small);
+        check(`${tag} …fits, and is big enough to hit`, small.length === 0 && (await s.ev(Q.overflow)) <= 0, small);
+        await s.ev("[...document.querySelectorAll('.update .btn, .top button')].find((b) => b.offsetParent && b.textContent.includes('Vollständige')).click()");
+        await s.until(Q.update, (u) => u.state === "current");
+        check(`${tag} …and takes the first one's place, not a place after it`, (await s.ev(Q.update)).state === "current" && (await s.ev(`window.__fedi.storage.get('CACHE', 'pastEditions', ${REV.pastEditions}).then((p) => p?.length ?? 0)`)) === 0, await s.ev(Q.update));
         reportErrors(s);
       } finally { s.close(); }
     }
@@ -1300,7 +1433,7 @@ const scenarios = {
       await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
       await s.click(".menu [data-action=less]");
       await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
       for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
         await s.click(button);
         await sleep(300);
@@ -1413,9 +1546,9 @@ const scenarios = {
       // Followed for a while: two of its stories come in with the next refresh, and one of nobody's.
       const own = Array.from({ length: 12 }, (_, k) => rawStatus(8100 + k, k, EVENING));
       const fake = server({ timeline: [...own, ...strangers(8200, 4)], followed: ["raumfahrt", "garten"] });
-      const { hashtagPool } = weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now: EVENING });
+      const { sourceBook } = weeksOfReading({ topic: "Raumfahrt", tag: "raumfahrt", now: EVENING });
       const hashtagFollow = [hashtagState({ tags: [managedTag("raumfahrt", EVENING), managedTag("schach", EVENING)], manual: ["garten"], nextEvalAt: EVENING + 24 * HOUR }), REV.hashtagFollow];
-      const s = await session("hashtags-block", { width, height, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, cache: { hashtagPool }, profile: { hashtagFollow } }), route: fake.route });
+      const s = await session("hashtags-block", { width, height, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, cache: { sourceBook }, profile: { hashtagFollow } }), route: fake.route });
       try {
         await s.until(Q.state, (v) => v === DE.update.upToDate);
         await s.click(".update .btn");

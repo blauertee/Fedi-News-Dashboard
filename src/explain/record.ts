@@ -5,6 +5,7 @@ import type { Arrival, Arrivals } from "./BoostLog.js";
 import type { CompositionTrace, Edition, Measure, Omission, Relaxation, TopBar, TopStep, TracedStory } from "../ui/editionLogic.js";
 import { NOT_ASKED } from "../ui/editionLogic.js";
 import { Ranker, type Baselines } from "../pipeline/stages/Ranker.js";
+import { reactionsOf } from "../pipeline/sharers.js";
 import { preference, type Preference } from "../pipeline/StoryClusterer.js";
 import { outletNames } from "../pipeline/outletName.js";
 import { getConfig } from "../config/Config.js";
@@ -88,6 +89,8 @@ export interface ExplainedStory extends Pick<TracedStory, "by" | "checks" | "wha
   rank?: Record<Measure, number>;
   /** The block it stands in (`EditionBlock.key`). */
   block?: string;
+  /** It is that block's big story. */
+  lead?: true;
   /** How it came into the top block, and as which number — or why not. */
   top?: Omit<TopStep, "url"> & { step: number };
   barred?: TopBar;
@@ -127,7 +130,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
   const byTag = (url: string): boolean => stories.get(url)!.lead.viaTag !== undefined;
   const importance = ranks(trace.order.importance.filter(takesPart), byTag);
   const personal = ranks(trace.order.personal.filter(takesPart), byTag);
-  const blocks = new Map(edition.blocks.flatMap((b) => [...b.stories, ...b.overflow].map((s) => [s.leadUrl, { key: b.key, story: s }] as const)));
+  const blocks = new Map(edition.blocks.flatMap((b) => [...b.stories, ...b.overflow].map((s) => [s.leadUrl, { key: b.key, story: s, isLead: b.lead === s.leadUrl }] as const)));
   const steps = new Map(trace.steps.map(({ url, ...step }, i) => [url, { ...step, step: i + 1 }]));
 
   const storyOf = (traced: TracedStory): ExplainedStory => {
@@ -144,6 +147,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
       ...(next ? { preferredFor: preference(first!, next, leadRank).by } : {}),
       ...(importance.has(url) ? { rank: { importance: importance.get(url)!, personal: personal.get(url)! } } : {}),
       ...(placed ? { block: placed.key } : {}),
+      ...(placed?.isLead ? { lead: true as const } : {}),
       ...(top ? { top } : {}),
       ...(barred ? { barred } : {}),
       ...(placed?.story.follows !== undefined ? { follows: placed.story.follows } : {}),
@@ -172,7 +176,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
       postCount: Object.keys(item.sharers).length,
       popularity: item.popularity,
       score: item.score,
-      points: ranker.engagementTerms(item.engagement),
+      points: ranker.engagementTerms(reactionsOf(item)),
       popularityBy: ranker.explainPopularity(item, baselines),
       ...(interest ? interestOf(item, interest, ranker, explain.maxTopics) : {}),
       ...(omitted ? { omitted } : {}),

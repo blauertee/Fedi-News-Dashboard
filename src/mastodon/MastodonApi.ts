@@ -135,10 +135,10 @@ export class MastodonApi {
   /**
    * Resolve the original an Announce (boost) points at. On the home timeline
    * Mastodon already embeds the boosted status under `reblog`, so no extra
-   * fetch is needed — we just unwrap it.
+   * fetch is needed — we just unwrap it, noting who boosted it.
    */
   async resolveAnnounce(status: MastodonStatus): Promise<MastodonStatus> {
-    return status.reblog ?? status;
+    return status.reblog ? { ...status.reblog, boostedBy: status.account } : status;
   }
 
   // --- following (Discover) ---------------------------------------------
@@ -359,6 +359,8 @@ interface RawAccount {
   followers_count: number;
   created_at?: string;
   limited?: boolean;
+  note?: string;
+  fields?: { value: string }[] | null;
 }
 
 interface RawTag {
@@ -386,6 +388,9 @@ interface RawCard {
   height?: number | null;
   /** Mastodon 4.0+. */
   language?: string | null;
+  /** Mastodon 4.3+. */
+  published_at?: string | null;
+  author_name?: string | null;
 }
 
 interface RawMedia {
@@ -422,6 +427,7 @@ interface RawStatus {
 
 /** `instance` completes the address of its own accounts, which it sends without a domain. */
 function mapAccount(a: RawAccount, instance: string): Account {
+  const sites = linkedSites([a.note ?? "", ...(a.fields ?? []).map((f) => f.value)].join(" "));
   return {
     id: a.id,
     acct: acctKey(a.acct, instance),
@@ -430,7 +436,15 @@ function mapAccount(a: RawAccount, instance: string): Account {
     followersCount: a.followers_count,
     ...(a.created_at ? { createdAt: a.created_at } : {}),
     ...(a.limited ? { limited: true } : {}),
+    ...(sites.length > 0 ? { sites } : {}),
   };
+}
+
+/** The hosts a profile's text links to; mentions and hashtags aside. */
+function linkedSites(html: string): string[] {
+  const { maxProfileSites } = getConfig().mastodon;
+  const links = [...html.matchAll(/<a\b[^>]*\bhref="https?:\/\/([^"/?#]+)[^>]*>/gi)].filter(([tag]) => !/\b(?:mention|hashtag)\b/.test(tag));
+  return [...new Set(links.map((m) => m[1]!.toLowerCase().replace(/^www\./, "")))].slice(0, maxProfileSites);
 }
 
 function mapCard(c: RawCard): PreviewCard {
@@ -446,6 +460,8 @@ function mapCard(c: RawCard): PreviewCard {
     width: num(c.width),
     height: num(c.height),
     language: c.language ?? null,
+    publishedAt: c.published_at ?? null,
+    authorName: c.author_name ?? "",
   };
 }
 

@@ -1,4 +1,4 @@
-import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachment } from "../domain/models.js";
+import type { NewsItem, MastodonStatus, SharerStats, PreviewCard, MediaAttachment, PageClaim } from "../domain/models.js";
 import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
@@ -15,9 +15,14 @@ import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusText } from "./statusLinks.js";
+import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
 import { outletNameFrom } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
+import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
+import { SourceBook } from "../sources/SourceBook.js";
+import { cardClaim, claimOf, noNewsPage } from "../sources/pageClaim.js";
+import { noNewsKind } from "../sources/sourceKind.js";
+import type { StoryGate } from "../sources/gate.js";
 import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
 import { prepareDetector } from "./languageDetector.js";
 import { breath, inSlices, type Steps } from "../util/breath.js";
@@ -44,6 +49,10 @@ export interface PipelineStages {
   outletLists: () => Promise<OutletLists>;
   /** The languages stories may be in (`app/StoryLanguageStore`), read once per run; null: all. */
   storyLanguages?: () => Promise<ReadonlySet<string> | null>;
+  /** The evidence about sources, which every run adds to; without, a run starts from none and keeps none. */
+  sources?: () => Promise<SourceBook>;
+  /** What of the pool the page leaves out, by what `sources` holds at the moment (`app/loadStoryGate`). */
+  gate?: (book: SourceBook) => Promise<StoryGate>;
 }
 
 /**
@@ -122,6 +131,8 @@ interface RunState {
   blocked: ReadonlySet<string>;
   lists: OutletLists;
   languages: ReadonlySet<string> | null;
+  book: SourceBook;
+  gate: StoryGate | null;
   dedup: Deduplicator;
   /** Who represents a URL in this run: the candidate, later its finished item. */
   owners: Map<string, NewsItem>;
@@ -155,6 +166,7 @@ export class Pipeline {
     const blocked = await this.stages.blockedOutlets.getBlocked();
     const lists = await this.stages.outletLists();
     await this.stages.tagger.prepare();
+    const book = (await this.stages.sources?.()) ?? SourceBook.empty(now);
     await prepareDetector();
     let seen = 0;
 
@@ -162,9 +174,11 @@ export class Pipeline {
       seen++;
       debug.sample("status", status);
       if (status.card) debug.sample("card", status.card);
+      book.posted(status);
       // A post already counted on a story — whatever its link looks like.
       const knownAs = opts.knownStatuses?.get(status.id);
       if (knownAs !== undefined) {
+        if (status.card) book.brought(status, knownAs, false);
         yield { type: "known", url: knownAs, status };
         continue;
       }
@@ -173,14 +187,20 @@ export class Pipeline {
       const url = dedup.add(status, link);
       if (!url) continue;
       if (blocked.has(domainOf(url))) continue;
+      const linked = status.card !== null || link !== null;
+      // An encyclopedia, a shop, a petition …: no news, whoever shares it.
+      const kindOfSite = linked ? noNewsKind(url) : null;
+      if (kindOfSite !== null) {
+        log.debug("no news site", { url, kind: kindOfSite });
+        debug.sample("pruned", { url, title: status.card?.title ?? "", reason: kindOfSite });
+        continue;
+      }
+      if (linked) book.brought(status, url, !byUrl.has(url) && !opts.knownUrls?.has(url));
       const sharers = sharersByUrl.get(url) ?? sharersByUrl.set(url, {}).get(url)!;
       // First sight wins, matching the Deduplicator's once-per-id counting.
-      sharers[status.id] ??= {
-        favourites: status.favouritesCount,
-        reblogs: status.reblogsCount,
-        at: now,
-        acct: status.account.acct,
-      };
+      const counted = sharers[status.id];
+      if (!counted) sharers[status.id] = sharerStats(status, now);
+      else if (isFollowed(status)) counted.followed = true;
 
       // Already in the pool: hand the status to the StatsUpdater (the sole
       // updater of known stories) instead of folding/enriching it here.
@@ -233,11 +253,13 @@ export class Pipeline {
       const own = !card ? statusText(status.content) : null;
       const whole = !card?.title?.trim() && !link && text ? truncate(text, titleMaxChars) : "";
       const ownTitle = own?.title || whole;
-      const ownDescription = own?.title || link
-        ? truncate(own?.teaser ?? "", maxDesc)
-        : ownTitle && ownTitle.length >= text.length
-          ? ""
-          : truncate(text, maxDesc);
+      const ownDescription = card
+        ? truncate(statusTeaser(status), maxDesc)
+        : own?.title || link
+          ? truncate(own?.teaser ?? "", maxDesc)
+          : ownTitle && ownTitle.length >= text.length
+            ? ""
+            : truncate(text, maxDesc);
       // A post without any link (a native video) is its account's own story.
       const outletName = outletNameFrom(card?.providerName ?? (link ? "" : status.account.displayName));
       const picture = link ? attachments.find((m) => m.type === "image") : undefined;
@@ -285,6 +307,7 @@ export class Pipeline {
     for (const c of candidates) {
       c.item.engagement = dedup.engagementFor(c.item.canonicalUrl);
       c.item.sharers = sharersByUrl.get(c.item.canonicalUrl) ?? {};
+      if (isMarkedSensitive(c.statuses)) c.item.sensitive = true;
     }
     log.info("candidates gathered", { seen, candidates: candidates.length });
 
@@ -292,15 +315,19 @@ export class Pipeline {
     // log-engagement into its outlet's ring buffer (keyed by URL, first sight)
     // and z-score each against the freshly-updated baseline.
     const { ranker, baselines, hierarchy, topicScorer } = this.stages;
+    const gate = (await this.stages.gate?.(book)) ?? null;
     // A shortened link's outlet is unknown until its page is opened (`settleUrl`
     // records it then); until that it is judged against the pool. And a stranger's post
-    // says nothing about how popular the outlet's own usually are.
+    // says nothing about how popular the outlet's own usually are — nor does a clip that
+    // won't be shown about how popular news is.
+    const measures = (c: Candidate): boolean =>
+      !c.shortened && !c.item.viaTag && !(c.item.kind === "video" && gate !== null && gate.problem(c.item) !== null);
     const snapshot = await baselines.record(
-      candidates.filter((c) => !c.shortened && !c.item.viaTag).map(({ item }) => this.baselineSample(item)),
+      candidates.filter(measures).map(({ item }) => this.baselineSample(item)),
       { insertNew: true },
     );
     for (const { item } of candidates) {
-      item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
+      item.popularity = ranker.popularity(snapshot, item.outletDomain, reactionsOf(item));
     }
     sampleEngagement(candidates.map((c) => c.item));
 
@@ -321,6 +348,8 @@ export class Pipeline {
       blocked,
       lists,
       languages: (await this.stages.storyLanguages?.()) ?? null,
+      book,
+      gate,
       dedup,
       owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
     };
@@ -343,6 +372,7 @@ export class Pipeline {
     // the harvested page tags back into the tree for next session — once more
     // if some of them turned out to be topics Wikipedia knows.
     await this.stages.tagger.flush();
+    await book.close();
     await hierarchy.recompute();
     if (await this.stages.lookup?.learn()) await hierarchy.recompute();
   }
@@ -371,7 +401,7 @@ export class Pipeline {
    * story we already have.
    *
    * A fetch failure keeps a *card* item with its card-only data + hashtag topics
-   * (we can't disprove it). A *link-only* item has to be presentable by itself
+   * (we can't disprove it), unless the page is gone (404, 410). A *link-only* item has to be presentable by itself
    * then: a headline-like line in the post, and a URL that looks like an article
    * (`linkOnlyPresentable`). Videos pass through (already confirmed cheaply).
    *
@@ -388,15 +418,18 @@ export class Pipeline {
    */
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
-    const { videoHosts } = getConfig().pipeline.contentFilter;
+    const { videoHosts, postTitlePattern } = getConfig().pipeline.contentFilter;
+    // Somebody's post elsewhere in the Fediverse: its page passes for an article or a video.
+    if (card && new RegExp(postTitlePattern, "u").test(item.title)) return this.prune(item, "fediverse-post");
     const plays = item.video && [item.video, ...(item.video.fallbacks ?? [])].some((v) => v.kind === "iframe");
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
-      if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
+      // Not even a clip is worth a place without a word on what it shows.
+      if (!statusTitle(c)) return this.prune(item, "no-title");
       const words = { title: item.title, description: item.description, ...spoken(languageOf(c, item)) };
-      const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run);
+      const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run, this.isLeftOut(item, run));
       const own: NewsItem = { ...item, ...words, topics };
-      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
+      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists, run.book);
       run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);
       return { item: own };
@@ -404,7 +437,7 @@ export class Pipeline {
     const expected = run.languages && languageOf(c, item); // with any language, there is no need to know before the page is read
     if (expected && isForeign(c, expected, run.languages)) {
       if (item.viaTag) return this.prune(item, "other-language");
-      const known: NewsItem = { ...item, ...spoken(expected) };
+      const known: NewsItem = { ...item, ...spoken(expected), ...declared(null, card) };
       known.topics = this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(known, item.canonicalUrl));
       classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(known.canonicalUrl, known);
@@ -427,15 +460,21 @@ export class Pipeline {
       // Without its page nothing vouches for what a stranger linked to.
       if (item.viaTag) return this.prune(item, "unconfirmed-stranger");
     }
+    // Where the link ends, or what the page is made with, may show what the post didn't.
+    const noNews = noNewsKind(finalUrl) ?? (meta && item.kind === "article" ? noNewsPage(meta) : null);
+    const isNoArticle = meta !== null && item.kind === "article" && meta.contentKind === null;
+    // What a site publishes besides articles says something about the site, too.
+    if (meta && !item.viaTag) run.book.read(c.shortened ? finalUrl : item.canonicalUrl, noNews !== null || isNoArticle ? "page" : claimOf(meta));
+    if (noNews !== null) return this.prune(item, noNews);
 
     await breath(); // pages arrive several at a time, and each has been taken apart already
     if (meta) debug.sample("meta", { url: item.canonicalUrl, ...meta });
 
-    if (meta && item.kind === "article" && meta.contentKind === null) {
-      return this.prune(item, "not-article");
-    }
+    if (isNoArticle) return this.prune(item, "not-article");
+    // A card may outlive its page: the link would lead nowhere.
+    if (gone) return this.prune(item, "gone");
     if (c.linkOnly) {
-      if (!meta && (gone || !linkOnlyPresentable(c, finalUrl))) return this.prune(item, "unconfirmed-link");
+      if (!meta && !linkOnlyPresentable(c, finalUrl)) return this.prune(item, "unconfirmed-link");
       if (meta && !meta.title?.trim() && !statusTitle(c)) return this.prune(item, "no-title");
     }
     // Shortened although it has a card: a server that didn't follow the link names no outlet either.
@@ -446,12 +485,14 @@ export class Pipeline {
       if (settled) return settled;
     }
 
+    const said = declared(meta, card);
+    const leftOut = this.isLeftOut({ ...item, ...said, kind: meta?.contentKind ?? item.kind }, run);
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
     const told = { title: meta?.title?.trim() || item.title, description: meta?.description?.trim() || item.description };
     const words = { ...told, ...spoken(languageOf(c, { ...told, canonicalUrl: finalUrl }, meta)) };
     // Without the page there is nothing to count: hashtags and the post's words alone aren't recorded.
     const topics = meta
-      ? await this.topicsOf(c, words, rawTags, { outlet: item.outletDomain, language: meta.language ?? null }, finalUrl, run)
+      ? await this.topicsOf(c, words, rawTags, { outlet: item.outletDomain, language: meta.language ?? null }, finalUrl, run, leftOut)
       : this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(words, finalUrl));
 
     // The page may know a better (or the only) playable source: its own mp4,
@@ -476,13 +517,14 @@ export class Pipeline {
     const enriched: NewsItem = {
       ...item,
       ...words,
+      ...said,
       kind,
       imageUrl: image ?? video?.poster ?? null,
       tags: rawTags,
       topics,
     };
     if (video) enriched.video = video;
-    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists);
+    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists, run.book);
     run.owners.set(enriched.canonicalUrl, enriched);
     debug.sample("item", enriched);
     return { item: enriched };
@@ -510,6 +552,7 @@ export class Pipeline {
     const owner = run.owners.get(url);
     if (owner) {
       Object.assign(owner.sharers, item.sharers);
+      if (item.sensitive && isBoostedOnly(owner)) owner.sensitive = true;
       run.dedup.merge(item.canonicalUrl, url);
       owner.engagement = run.dedup.engagementFor(url);
       return { item: null };
@@ -522,20 +565,21 @@ export class Pipeline {
     item.outletDomain = domainOf(url);
     const { baselines, ranker } = this.stages;
     const snapshot = await baselines.record([{ ...this.baselineSample(item), was }], { insertNew: true });
-    item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
+    item.popularity = ranker.popularity(snapshot, item.outletDomain, reactionsOf(item));
     return null;
   }
 
   /**
    * A story's topics, counted — unless a followed hashtag brought it: the statistics
    * describe the user's own sources, and would otherwise feed on themselves. Nor is a
-   * story counted that the page won't show because of its language: its topics would
-   * turn up among the interests, although nothing on the page is ever about them.
+   * story counted that the page won't show, because of its language or its source
+   * (`leftOut`): its topics would turn up among the interests, although nothing on the
+   * page is ever about them.
    */
-  private async topicsOf({ item, hashtags }: Candidate, words: StoryWords, rawTags: string[], context: TagContext, url: string, run: RunState): Promise<TopicId[]> {
+  private async topicsOf({ item, hashtags }: Candidate, words: StoryWords, rawTags: string[], context: TagContext, url: string, run: RunState, leftOut: boolean): Promise<TopicId[]> {
     const { tagger } = this.stages;
     const text = taggedText(words, url);
-    const counts = !item.viaTag && !isOtherLanguage(words, run.languages);
+    const counts = !item.viaTag && !leftOut && !isOtherLanguage(words, run.languages);
     return counts ? tagger.tag(rawTags, context, hashtags, text) : tagger.normalize(rawTags, context, text);
   }
 
@@ -543,8 +587,13 @@ export class Pipeline {
     return {
       domain: item.outletDomain,
       url: item.canonicalUrl,
-      value: this.stages.ranker.logEngagement(item.engagement),
+      value: this.stages.ranker.logEngagement(reactionsOf(item)),
     };
+  }
+
+  /** Whether the page would leave the story out because of where it comes from, as far as is known now. */
+  private isLeftOut(item: NewsItem, { gate }: RunState): boolean {
+    return gate !== null && gate.problem(item) !== null;
   }
 
   private prune(item: NewsItem, reason: string): Enriched {
@@ -588,6 +637,12 @@ function isForeign(c: Candidate, { lang, sure }: StoryLanguage, allowed: Readonl
   if (allowed === null || !sure || lang === null || allowed.has(lang)) return false;
   if (!c.card?.title.trim() || c.linkOnly || c.shortened) return false;
   return ![languageCode(c.card.language), languageOfUrl(c.item.canonicalUrl)].some((l) => l !== null && allowed.has(l));
+}
+
+/** What the page declares about itself — or, unread, what the user's server had noted on the card. */
+function declared(meta: PageMetadata | null, card: PreviewCard | null): { claim?: PageClaim } {
+  const claim = meta ? claimOf(meta) : cardClaim(card);
+  return claim ? { claim } : {};
 }
 
 /** An address without its query. */

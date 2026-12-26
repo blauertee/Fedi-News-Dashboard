@@ -43,7 +43,8 @@ const { HashtagStore } = await import(`${B}/hashtags/HashtagStore.js`);
 const { INITIAL_HASHTAG_STATE } = await import(`${B}/hashtags/state.js`);
 const { broadReasons, poolView, tagKey, rubricsOf, brandKeys } = await import(`${B}/hashtags/specificity.js`);
 const { topicsNow, byTag } = await import(`${B}/hashtags/topicSource.js`);
-const { PoolMemory, recognisedOutlets } = await import(`${B}/hashtags/PoolMemory.js`);
+const { PageGate, recognisedOutlets } = await import(`${B}/app/loadStoryGate.js`);
+const { SourceBook } = await import(`${B}/sources/SourceBook.js`);
 const { bringsStories } = await import(`${B}/hashtags/state.js`);
 const { isHashtag } = await import(`${B}/hashtags/specificity.js`);
 const { SatireSources } = await import(`${B}/app/OutletListStore.js`);
@@ -299,7 +300,7 @@ class FakeServer {
     const method = req.method ?? "GET";
     if (u.host !== INSTANCE) {
       this.requests.push(`PAGE ${u.host}`);
-      const html = `<html><head><title>Page ${u.pathname}</title><meta property="og:type" content="article"><meta property="og:title" content="Page ${u.pathname}"></head><body></body></html>`;
+      const html = `<html><head><title>Page ${u.pathname}</title><meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-25T09:00:00Z"><meta property="og:title" content="Page ${u.pathname}"></head><body></body></html>`;
       return this.brokenPages?.has(u.host) ? json(500, {}) : { status: 200, ok: true, headers: {}, text: async () => html, json: async () => ({}) };
     }
     const path = decodeURIComponent(u.pathname);
@@ -368,8 +369,13 @@ function world() {
 
 const managed = (tag, more = {}) => ({ tag, name: tag, since: NOW - 5 * DAY, reason: { shown: 15, opened: 12, days: 21 }, status: "following", storiesPerDay: 1, weak: 0, ...more });
 
-/** What a user's own sources have brought on two days: enough to recognise the outlet. */
-const familiar = (w, ...domains) => w.storage.set("CACHE", "hashtagPool", { rubrics: {}, outlets: Object.fromEntries(domains.map((d) => [d, 2])), perDay: 60 }, 1);
+/** What the user's own sources have brought more than once, with pages that declare news: enough to recognise the outlets (`sources/standing`). */
+const familiar = (w, ...domains) => {
+  const at = Date.now();
+  const today = Math.floor(at / DAY);
+  const site = { at, news: 3, article: 0, page: 0, stories: 3, by: { a: today, b: today }, days: [today - 1, today], sections: {} };
+  return w.storage.set("CACHE", "sourceBook", { sites: Object.fromEntries(domains.map((d) => [d, site])), accounts: {} }, 2);
+};
 
 /** A world whose user has long liked `Raumfahrt`, whose server has enough of it. */
 async function user({ tag = "raumfahrt", topic = "Raumfahrt", switchOn = true } = {}) {
@@ -386,7 +392,7 @@ async function user({ tag = "raumfahrt", topic = "Raumfahrt", switchOn = true } 
   await familiar(w, "tagesschau.de");
   w.server.uses[tag] = 9;
   w.server.tagPosts[tag] = Array.from({ length: 40 }, (_, i) => post({ by: String(100 + (i % 20)), url: i % 5 === 0 ? `https://www.tagesschau.de/raum/${i}` : null, tags: [tag] }));
-  w.items = Array.from({ length: 60 }, (_, i) => ({ canonicalUrl: `https://o${i % 7}.de/politik/${i}`, outletDomain: `o${i % 7}.de`, sourcePostCreatedAt: new Date(NOW - DAY / 2).toISOString() }));
+  w.items = Array.from({ length: 60 }, (_, i) => ({ canonicalUrl: `https://o${i % 7}.de/politik/${i}`, outletDomain: `o${i % 7}.de`, sourcePostCreatedAt: new Date(NOW - DAY / 2).toISOString(), kind: "article", claim: "news", sharers: { [`p${i}`]: { favourites: 0, reblogs: 0, at: 0, acct: "a@home.example", followed: true } } }));
   if (switchOn) await w.controller().setEnabled(true);
   w.server.requests = [];
   return w;
@@ -451,7 +457,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
 {
   // The first days: no outlet has been seen twice, then a few, then all of them.
   const w = await user();
-  await w.storage.delete("CACHE", "hashtagPool");
+  await w.storage.delete("CACHE", "sourceBook");
   await w.controller().evaluate(w.items);
   check("no familiar outlet yet: no hashtag is judged by that", !w.server.requests.some((r) => r.includes("/tags/")) && (await w.storage.list("CACHE", "hashtagProbes")).length === 0, w.server.requests);
   await familiar(w, "spiegel.de");
@@ -616,7 +622,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   r.server.fail = (p) => (/tags\/raumfahrt$/.test(p) ? json(429, {}) : null);
   await r.controller().evaluate(r.items);
   const rs = await r.state();
-  check("rate limited: stops at once, tries later", writes(r).length === 0 && rs.nextEvalAt > r.clock.now && rs.nextEvalAt < r.clock.now + DAY, rs);
+  check("rate limited: stops at once, tries later", writes(r).length === 0 && rs.nextEvalAt > r.clock.now && rs.nextEvalAt < Math.max(r.clock.now, Date.now()) + DAY, rs); // the server's pause goes by the real clock
 }
 
 {
@@ -756,7 +762,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   const p = (o) => post({ at, ...o });
   const good = p({ by: "50", url: "https://www.tagesschau.de/raum/gut", tags: T });
   const both = [p({ by: "51", url: "https://www.tagesschau.de/raum/beide", tags: T }), p({ by: "10", url: "https://www.tagesschau.de/raum/beide", tags: [] })];
-  const boosted = { ...p({ by: "10", url: null }), card: null, reblog: p({ by: "52", url: "https://unbekannt.example/geteilt", tags: T }) };
+  const boosted = { ...p({ by: "10", url: null }), card: null, reblog: p({ by: "52", url: "https://fremd.example/geteilt", tags: T }) };
   w.server.timeline = [
     good, ...both, boosted,
     p({ by: "11", url: "https://klein.example/eigene-quelle", tags: T }), // followed account: untouched, whatever its domain
@@ -787,7 +793,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   check("one request asks about all unknown accounts", w.server.requests.filter((r) => r.includes("relationships")).length === 1);
   check("ranking: averagely popular, never at the very top", via.popularity === cfg.gate.neutralPopularity && via.score <= cfg.gate.maxScore);
   const { df } = await new CooccurrenceStore(w.storage).snapshot();
-  check("what a tag brings doesn't count into the topic statistics", (df.Raumfahrt ?? 0) === 4, df);
+  check("neither what a tag brings nor what was boosted from a site nobody knows counts into the topic statistics", (df.Raumfahrt ?? 0) === 3, df);
   check("…and the hashtags of the user's own sources do", Object.keys((await new CooccurrenceStore(w.storage).snapshot()).hashtags.Raumfahrt ?? {}).join() === "raumfahrt");
 
   // Next refresh: accounts are remembered; the per-tag room is limited.
@@ -818,7 +824,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   w.server.fail = (path) => (path.endsWith("relationships") ? json(500, {}) : null);
   w.server.timeline = [p({ by: "77", url: "https://unbekannt.example/y", tags: T }), p({ by: "10", url: "https://www.tagesschau.de/z", tags: T })];
   const fourth = await new FeedRefresher(w.platform, w.settings, topics, INSTANCE).refresh(new Set());
-  check("in doubt a stranger is a stranger", fourth.newItems.length === 1 && fourth.newItems[0].viaTag === "Raumfahrt");
+  check("in doubt a stranger is a stranger", fourth.newItems.length === 1 && fourth.newItems[0].viaTag === "Raumfahrt", fourth.newItems.map((i) => [i.canonicalUrl, i.viaTag, i.sharers]));
 }
 
 {
@@ -832,21 +838,28 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
 
 {
   const w = world();
-  const items = (...urls) => urls.map((u) => ({ canonicalUrl: u, outletDomain: new URL(u).hostname.replace(/^www\./, ""), sourcePostCreatedAt: new Date(NOW).toISOString() }));
-  const memory = new PoolMemory(w.storage);
-  const de = new Set(["de"]);
-  const known = async () => [...(await recognisedOutlets(w.storage, await memory.load(), de))].sort().join();
-  await memory.learn(items("https://www.zeit.de/a", "https://blog.example/einmal"), NOW);
-  await memory.learn(items("https://www.zeit.de/a"), NOW + 3_600_000);
-  check("an outlet seen on one day is no familiar one", (await known()) === "");
-  await memory.learn([...items("https://www.zeit.de/b"), { ...items("https://fremd.example/x")[0], viaTag: "KI" }], NOW + DAY);
-  await memory.learn([{ ...items("https://fremd.example/y")[0], viaTag: "KI" }], NOW + 2 * DAY);
-  check("the outlets the followed accounts bring are; what a hashtag brought never becomes one", (await known()) === "zeit.de", await known());
+  const known = async () => [...(await recognisedOutlets(w.storage))].sort().join();
+  const by = (acct, more = {}) => ({ account: { id: acct, acct: `${acct}@a.example`, displayName: acct }, card: null, content: "", ...more });
+  /** A run of the pipeline on one day: who brought what, and what the pages said. */
+  const day = async (at, ...posts) => {
+    const book = await SourceBook.open(w.storage, at);
+    for (const [status, url, claim = "news"] of posts) {
+      book.brought(status, url, true);
+      if (!status.viaTag) book.read(url, claim);
+    }
+    await book.close();
+  };
+  const at = Date.now() - 3 * DAY;
+  await day(at, [by("anna"), "https://www.zeit.de/a"], [by("anna"), "https://blog.example/einmal", "article"]);
+  check("an outlet seen once is no familiar one", (await known()) === "");
+  await day(at + DAY, [by("bert"), "https://www.zeit.de/b"], [by("bert"), "https://blog.example/nochmal", "article"], [by("fremd", { viaTag: "KI" }), "https://fremd.example/x"]);
+  await day(at + 2 * DAY, [by("fremd", { viaTag: "KI" }), "https://fremd.example/y"]);
+  check("the outlets the followed accounts bring again and again are, if their pages declare news; what a hashtag brought never becomes one", (await known()) === "zeit.de", await known());
   const candidate = (website, more = {}) => ({ acct: "a@b.example", name: "x", kind: "outlet", satire: false, website, ...more });
-  await w.storage.set("CACHE", "discover:wikidata:de:de", { at: NOW - 400 * DAY, value: [candidate("https://www.taz.de/"), candidate("https://witz.example/", { satire: true }), candidate("https://person.example/", { kind: "person" }), candidate(null)] }, 2);
-  await w.storage.set("CACHE", "discover:wikidata:en:de", { at: NOW, value: [candidate("https://english.example/")] }, 2);
+  await w.storage.set("CACHE", "discover:wikidata:de:de", { at: NOW - 400 * DAY, value: [candidate("https://www.taz.de/"), candidate("https://witz.example/"), candidate("https://person.example/", { kind: "person" }), candidate(null)] }, 2);
   w.server.requests = [];
-  check("…and what \"Find news sources\" has found before, in the user's language", (await known()) === "taz.de,zeit.de", await known());
+  await new SatireSources(w.storage).add("witz.example");
+  check("…and what \"Find news sources\" has found before, without satire and people", (await known()) === "taz.de,zeit.de", await known());
   check("…without asking anybody", w.server.requests.length === 0);
   await new SatireSources(w.storage).add("zeit.de");
   check("satire never is", (await known()) === "taz.de", await known());
@@ -892,7 +905,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
 
 {
   const story = (n, more = {}) => ({
-    canonicalUrl: `https://o${n % 9}.de/${n}`, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date(NOW - 3_600_000 - n * 1000).toISOString(),
+    claim: "news", canonicalUrl: `https://o${n % 9}.de/${n}`, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date(NOW - 3_600_000 - n * 1000).toISOString(),
     kind: "article", title: `Story ${n}`, description: "", imageUrl: "https://o.de/x.jpg", outletDomain: `o${n % 9}.de`, tags: [], topics: [],
     engagement: { favourites: 0, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false,
     section: ["germany", "world", "economy", "sport"][n % 4], ...more,
@@ -926,7 +939,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   const w = world();
   await w.patch((s) => void s.tags.push(managed("raumfahrt"), managed("bahn", { status: "leaving" })));
   const pool = { currentItems: [...own, ...via], markRead() {} };
-  const desk = new EditionDesk({ storage: w.storage, pool, editions: new EditionStore(w.storage), history: { list: async () => [] }, steering: { load: async () => {}, excludes: () => false }, languages: new StoryLanguageStore(w.storage), now: () => NOW });
+  const desk = new EditionDesk({ storage: w.storage, pool, editions: new EditionStore(w.storage), history: { list: async () => [] }, steering: { load: async () => {}, excludes: () => false }, languages: new StoryLanguageStore(w.storage), sources: new PageGate(w.storage), now: () => NOW });
   const made = await desk.compose(null);
   check("only hashtags still followed bring stories", made.page.blocks.find((b) => b.kind === "topics").stories.every((s) => s.viaTag === "Raumfahrt"), made.page.blocks.find((b) => b.kind === "topics"));
   check("…that is what the state says", bringsStories(await w.state(), "raumfahrt") && !bringsStories(await w.state(), "bahn") && !bringsStories(await w.state(), "rente"));

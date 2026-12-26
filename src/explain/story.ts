@@ -34,14 +34,15 @@ export function placesOf(page: EditionPage): Map<string, StoryPlace> {
   return places;
 }
 
-/** By which measure a block's stories were chosen and ordered. */
-export function measureOf(record: EditionExplanation, block: string | undefined): Measure {
-  return block === "briefing" || block === "continuity" ? record.measures.top : record.measures.below;
+/** By which measure a block's stories were chosen and ordered; `isLead`: its big story, which goes by that of the overview. */
+export function measureOf(record: EditionExplanation, block: string | undefined, isLead = false): Measure {
+  return isLead || block === "briefing" || block === "continuity" ? record.measures.top : record.measures.below;
 }
 
 /** The measure a story's place on the page goes by, wherever an edition worked out later would put it. */
 export function measureAt(record: EditionExplanation, { view, role }: StoryPlace): Measure {
-  return view === "overview" && role !== "topics" ? record.measures.top : record.measures.below;
+  const isBig = role === "lead" && view !== "videos";
+  return isBig || (view === "overview" && role !== "topics") ? record.measures.top : record.measures.below;
 }
 
 export interface Rival {
@@ -57,7 +58,7 @@ export interface Rival {
  */
 export function rivals(record: EditionExplanation, article: ExplainedArticle): { measure: Measure; list: Rival[] } {
   const block = article.story?.block;
-  const measure = measureOf(record, block);
+  const measure = measureOf(record, block, article.story?.lead);
   const isTop = (key: string | undefined): boolean => key === "briefing" || key === "continuity";
   const sameField = (a: ExplainedArticle): boolean => {
     if (Boolean(a.viaTag) !== Boolean(article.viaTag)) return false;

@@ -11,6 +11,7 @@ export const SETUP_STEPS = [
   "signedIn",
   "sources",
   "languages",
+  "sharedPosts",
   "primarySources",
   "regionalOutlets",
   "town",

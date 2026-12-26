@@ -1,6 +1,6 @@
 import type { SectionId } from "../domain/models.js";
 import { editionDay, type Daypart } from "./editionLogic.js";
-import type { EditionPage, StorySnapshot } from "./editionPage.js";
+import type { EditionPage, PageBlock, StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
@@ -36,41 +36,34 @@ export function frontViews(page: EditionPage): FrontView[] {
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, ...sectionLead(b.stories))),
+    ...sections.map((b) => view(b.section!, b.stories, leadOf(b), "sectionLead")),
     // The first video carries the buttons that start them, so there is always one.
     ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null, "videoLead"),
     // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
     ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
-  const lead = top.find((s) => s.url === page.lead);
-  const overview = view("overview", top, lead ?? pictured(top), lead ? "lead" : "leadNone");
+  const briefing = page.blocks.find((b) => b.kind === "briefing");
+  const overview = view("overview", top, briefing ? leadOf(briefing) : null, page.lead === null ? "leadNone" : "lead");
   const followUps = of("continuity");
   return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps, topics: of("topics") }, ...inner];
+}
+
+/** The story the composer chose to stand out. */
+function leadOf({ lead, stories }: PageBlock): StorySnapshot | null {
+  return stories.find((s) => s.url === lead) ?? null;
 }
 
 function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null = null): FrontView[] {
   return stories.length === 0 ? [] : [view(id, stories, lead, why)];
 }
 
-/** A section's larger story, and why that one. */
-function sectionLead(stories: StorySnapshot[]): [StorySnapshot | null, string] {
-  const { leadCandidates } = getConfig().ui.frontPage;
-  const lead = pictured(stories.slice(0, leadCandidates)) ?? pictured(stories);
-  return lead ? [lead, "sectionLead"] : [stories.find(mayLead) ?? null, "sectionLeadPlain"];
-}
-
 function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null): FrontView {
   return { id, lead, leadWhy: lead && why, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
 }
 
-/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view. */
+/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (in the others the composer sees to that). */
 function mayLead({ flags }: StorySnapshot): boolean {
   return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
-}
-
-/** The first story with a picture that may lead. */
-function pictured(stories: StorySnapshot[]): StorySnapshot | null {
-  return stories.find((s) => s.imageUrl !== null && mayLead(s)) ?? null;
 }
 
 /** Every story of a view that is drawn in it, in order. */

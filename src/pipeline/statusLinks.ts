@@ -59,6 +59,16 @@ export function articleLink(status: MastodonStatus): string | null {
   return null;
 }
 
+/** Whether an address is that of a profile or a post on some server of the Fediverse. */
+export function isFediversePath(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    return getConfig().pipeline.statusLinks.fediversePathPatterns.some((p) => new RegExp(p, "i").test(pathname));
+  } catch {
+    return false;
+  }
+}
+
 /** Whether an address is on the public internet, by its host name (see `isPublicHost`). */
 export function isPublicUrl(url: string): boolean {
   const host = hostOf(url);
@@ -67,10 +77,16 @@ export function isPublicUrl(url: string): boolean {
 
 /** Whether the post links anywhere but to people and hashtags (a card may still come). */
 export function hasPlainLink(status: MastodonStatus): boolean {
-  return anchors(status.content).some(
+  return plainLink(status) !== null;
+}
+
+/** The first address a post links to that is no person and no hashtag — article or not. */
+export function plainLink(status: MastodonStatus): string | null {
+  const found = anchors(status.content).find(
     ({ href, classes, rel }) =>
       httpUrl(href) !== null && !classes.includes("mention") && !classes.includes("hashtag") && !rel.includes("tag"),
   );
+  return found ? httpUrl(found.href) : null;
 }
 
 /** Whether a post links to one of the outlet's own appeals: donations, subscriptions, shop. */
@@ -130,6 +146,16 @@ export function statusText(content: string): StatusText {
 }
 
 /**
+ * A post's text as a teaser for the story it shares: without link addresses, trailing
+ * hashtags and the people it is addressed to. "" for a reply, which talks to somebody
+ * and not about the story.
+ */
+export function statusTeaser(status: Pick<MastodonStatus, "content" | "isReply">): string {
+  if (status.isReply) return "";
+  return textLines(status.content, /^\s*(?:@[\p{L}\p{N}_.@-]+[\s,:]*)+/u).join(" ");
+}
+
+/**
  * Whether a URL looks like one article rather than a landing page — a longer
  * number or a slug of several words in its path. Asked only when the page itself
  * couldn't be read.
@@ -160,8 +186,8 @@ function anchors(content: string): Anchor[] {
   return out;
 }
 
-/** The text of a post by line: block ends and `<br>` break lines, quoted posts and link addresses go. */
-function textLines(content: string): string[] {
+/** The text of a post by line: block ends and `<br>` break lines, quoted posts and link addresses go, and what `without` matches. */
+function textLines(content: string, without: RegExp | string = ""): string[] {
   return bounded(content)
     .replace(/<p\b[^>]*\bclass\s*=\s*["'][^"']*\bquote-inline\b[^>]*>[\s\S]*?<\/p\s*>/gi, "\n")
     .replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|blockquote)\s*>/gi, "\n")
@@ -169,6 +195,7 @@ function textLines(content: string): string[] {
     .split("\n")
     .map((line) =>
       decodeEntities(line)
+        .replace(without, "")
         .replace(/https?:\/\/\S+/gi, " ")
         .replace(/\s+/g, " ")
         // Trailing hashtags are labels; one inside a sentence is a word of it.

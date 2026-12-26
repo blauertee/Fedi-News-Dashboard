@@ -8,6 +8,7 @@ import type {
 import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
 import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
 import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
+import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
 import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -158,6 +159,9 @@ export interface StoryClustererKnobs {
    * help here: some outlets stuff them.
    */
   minSharedTitle: number;
+  /** …or just one, if the items are at least this similar and share at least this many rare facts. */
+  oneFactSimilarity: number;
+  oneFactRare: number;
   /** Rare facts both items must share. */
   minSharedRare: number;
   /**
@@ -390,14 +394,16 @@ export interface EditionConfig {
     outletPenalty: number;
     /** Importance a candidate loses per story already picked from its section. */
     sectionPenalty: number;
-    /** Importance decays by e^(−age/τ); τ in ms. */
+    /** A story loses no importance in its first hours (ms): what matters at noon was often reported in the morning. */
+    freshMs: number;
+    /** From then on importance decays by e^(−(age − freshMs)/τ); τ in ms. */
     recencyTauMs: number;
     /**
      * Weight of popularity (0..1), against a base of 1 every story has: what
      * Mastodon users like is a hint, not a measure of importance.
      */
     popularityWeight: number;
-    /** Weight of ln(outlets covering the story). */
+    /** Weight of ln(newsrooms covering the story). */
     coverageWeight: number;
     /** Weight of ln(1 + posts that shared it). */
     sharerWeight: number;
@@ -407,12 +413,16 @@ export interface EditionConfig {
     /** Only stories of these sections. */
     eligibleSections: SectionId[];
     maxAgeMs: number;
-    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. */
+    /** A section's big story may be this old (ms). */
+    sectionMaxAgeMs: number;
+    /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. A lead comes from one of them if any qualifies. */
     primarySourceBonus: number;
     /** A story covered by several outlets leads if it is within this much importance of the best one. */
     clusterPreferMargin: number;
     /** "Several outlets": at least this many. */
     clusterMinOutlets: number;
+    /** Reported by this many newsrooms, a story may lead whatever its section, or without one. */
+    anySectionMinOutlets: number;
     /** Titles of recurring formats (live blogs, podcasts): never in the top block. RegExp sources, case-insensitive. */
     formatPatterns: string[];
   };
@@ -621,6 +631,8 @@ export interface AppConfig {
   mastodon: {
     /** `limit` for timeline page fetches. */
     timelinePageLimit: number;
+    /** Websites taken from an account's profile (`sources/SourceBook`). */
+    maxProfileSites: number;
   };
   pipeline: {
     /** pipeline/stages/TimelineSource.ts */
@@ -647,6 +659,11 @@ export interface AppConfig {
        * without a `video` card. Matched on the host, never as a substring.
        */
       videoHosts: string[];
+      /**
+       * How servers title the preview of a single Fediverse post: "Name (@user@host)".
+       * A card with such a title is a post, whatever its page says it is.
+       */
+      postTitlePattern: string;
     };
     /** pipeline/VideoResolver.ts — what the page's own player may load. */
     videoResolver: {
@@ -816,6 +833,8 @@ export interface AppConfig {
     };
     /** pipeline/languageDetector.ts + pipeline/storyLanguage.ts (typed in languageConfig.ts). */
     language: LanguageConfig;
+    /** sources/* — who is a newsroom, and what is no news at all (typed in sourcesConfig.ts). */
+    sources: SourcesConfig;
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
@@ -888,8 +907,6 @@ export interface AppConfig {
       queueMaxSeconds: number;
       /** "Nothing new" stays this long (ms). */
       noneNewMs: number;
-      /** A section's larger story is looked for among its first this many: far down it wouldn't be the section's best (ui/frontPageModel.ts). */
-      leadCandidates: number;
     };
     /** ui/VideoPlayerDialog.ts */
     videoPlayer: {
@@ -1150,7 +1167,11 @@ export interface AppConfig {
     poolBackfill: {
       /** Timeline pages per step; each step's stories are saved and shown before the next. */
       pagesPerStep: number;
-      /** Timeline pages one run may fetch; what is missing then follows with the next refresh. */
+      /**
+       * Timeline pages one run may fetch; what is missing then follows with the next
+       * refresh. A Mastodon server keeps 800 posts of a home timeline, 20 pages: with
+       * as many, one run reaches the end of any.
+       */
       maxPagesPerRun: number;
       /** No new step starts this long after the run began (must stay well under `scheduler.taskTimeoutMs`). */
       maxRunMs: number;
@@ -1244,6 +1265,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   mastodon: {
     timelinePageLimit: 40,
+    maxProfileSites: 8,
   },
   pipeline: {
     timelineSource: {
@@ -1253,6 +1275,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     contentFilter: {
       videoHosts: ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"],
+      postTitlePattern: "\\(@[^\\s()@]+@[^\\s()@]+\\)$",
     },
     videoResolver: {
       embedRules: [
@@ -1425,6 +1448,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       windowMs: 24 * 60 * 60 * 1000,
       sameOutletWindowMs: 20 * 60 * 60 * 1000,
       minSharedTitle: 2,
+      oneFactSimilarity: 0.4,
+      oneFactRare: 5,
       minSharedRare: 1,
       nameWords: 3,
       rareMaxItems: 30,
@@ -1631,10 +1656,12 @@ export const DEFAULT_CONFIG: AppConfig = {
       threshold: 0.25,
     },
     language: DEFAULT_LANGUAGE,
+    sources: DEFAULT_SOURCES,
   },
   ranking: {
     K_BOOST: 2,
     BASELINE_WINDOW: 50,
+    BASELINE_MIN: 8,
     SHRINKAGE_K: 8,
     SIGMA_MIN: 0.5,
     BETA: 1,
@@ -1753,7 +1780,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       restoreMs: 30 * 60 * 1000,
       queueMaxSeconds: 15 * 60,
       noneNewMs: 60_000,
-      leadCandidates: 3,
     },
     videoPlayer: {
       loadTimeoutMs: 20_000,
@@ -1799,17 +1825,20 @@ export const DEFAULT_CONFIG: AppConfig = {
         minDistinctSections: 3,
         outletPenalty: 0.1,
         sectionPenalty: 0.05,
+        freshMs: 6 * 60 * 60 * 1000,
         recencyTauMs: 16 * 60 * 60 * 1000,
         popularityWeight: 0.3,
-        coverageWeight: 0.25,
+        coverageWeight: 0.5,
         sharerWeight: 0.1,
       },
       lead: {
         eligibleSections: ["germany", "world", "economy", "region"],
         maxAgeMs: 12 * 60 * 60 * 1000,
+        sectionMaxAgeMs: 24 * 60 * 60 * 1000,
         primarySourceBonus: 0.3,
         clusterPreferMargin: 0.1,
         clusterMinOutlets: 2,
+        anySectionMinOutlets: 3,
         formatPatterns: [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",
@@ -1883,7 +1912,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     trackingParams: ["utm_", "at_", "fbclid", "gclid", "wt_mc", "ref", "dmcid", "c_src", "c_src2"],
     shortenerHosts: [
       "dlvr.it", "bit.ly", "t1p.de", "ebx.sh", "trib.al", "spr.ly", "ow.ly", "buff.ly",
-      "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it",
+      "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it", "ift.tt", "share.google",
     ],
     truncateMinBreakFraction: 0.6,
   },
@@ -1934,6 +1963,8 @@ export const DEFAULT_CONFIG: AppConfig = {
         { term: "measure.age", show: "age" },
         { term: "importance.coverage", show: "count", zero: "skip" },
         { term: "importance.primary" },
+        { term: "checks.newsroom" },
+        { term: "checks.unwarned" },
         { term: "measure.age", as: "freshness" },
       ],
       lead: [
@@ -1948,8 +1979,12 @@ export const DEFAULT_CONFIG: AppConfig = {
         { term: "measure.age", as: "freshness" },
         { term: "importance.coverage", show: "count", zero: "skip" },
         { term: "importance.primary" },
+        { term: "checks.newsroom" },
+        { term: "checks.unwarned" },
         { term: "lead.lead" },
         { term: "lead.leadCovered" },
+        { term: "lead.leadPrimary" },
+        { term: "lead.sectionLead" },
         { term: "lead.leadNone" },
         { term: "remarks.fewPosts" },
       ],
@@ -2028,7 +2063,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     poolBackfill: {
       pagesPerStep: 2,
-      maxPagesPerRun: 12,
+      maxPagesPerRun: 20,
       maxRunMs: 100_000,
     },
     pendingCards: {

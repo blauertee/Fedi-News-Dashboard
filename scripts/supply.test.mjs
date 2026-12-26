@@ -304,6 +304,55 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   check("a picture without a link is no story", w.items().length === 4, w.items().map((i) => i.canonicalUrl));
 }
 
+{
+  // Preview cards that promise more than their page keeps.
+  const titled = (id, url, title) => {
+    const s = raw(id, { card: url, image: false });
+    return { ...s, card: { ...s.card, title } };
+  };
+  const w = await world([
+    titled(1, "https://film.example/film/ein-film-von-gestern", "Ein Film von gestern"),
+    titled(2, "https://film.example/film/ein-film-von-heute", "Ein Film von heute"),
+    titled(3, "https://gts.example/@berta/statuses/01ABC", "Berta (@berta@gts.example)"),
+    titled(4, "https://zeitung.example/politik/ein-tag-im-parlament", "Ein Tag im Parlament (Teil 2)"),
+  ]);
+  w.sites.set("https://film.example/film/ein-film-von-gestern", () => answer(404, "gone"));
+  w.sites.set("https://film.example/film/ein-film-von-heute", () => answer(503, "down"));
+  w.sites.set("https://zeitung.example/politik/ein-tag-im-parlament", () => answer(200, '<html><head><meta property="og:type" content="news.article"></head></html>'));
+  await w.cold();
+  const titles = w.items().map((i) => i.title);
+  check("a card whose page is gone: left out; one whose page is only down stays", !titles.includes("Ein Film von gestern") && titles.includes("Ein Film von heute"), titles);
+  check("a card of somebody's post is no article, whatever its page says", !titles.some((t) => t.startsWith("Berta")) && !w.requests.scrape.some((u) => u.includes("gts.example")), titles);
+  check("og:type news.article is an article", titles.includes("Ein Tag im Parlament (Teil 2)"), titles);
+}
+
+{
+  // A card without a description: what the post itself adds, as a teaser.
+  const bare = (id, content, over = {}) => {
+    const s = raw(id, { content, card: `https://k${id}.de/x/mit-einer-karte`, image: false });
+    return { ...s, card: { ...s.card, description: "" }, ...over };
+  };
+  const clip = (id, content) => ({
+    ...raw(id, { content, image: false }),
+    media_attachments: [{ type: "video", url: `https://media.example/${id}.mp4`, preview_url: "https://media.example/still.jpg", remote_url: null, meta: { original: { width: 640, height: 360, duration: 30 } } }],
+  });
+  const w = await world([
+    bare(1, `<p>Lesenswert zum Thema Bahn.</p>${link("https://k1.de/x/mit-einer-karte?a=1")}<p><a class="hashtag" href="https://home.example/tags/bahn">#Bahn</a></p>`),
+    bare(2, `<p>@anna @ben@social.example Das hier passt gut dazu</p>`),
+    bare(3, `<p>@anna Daran musste ich bei deinem Beitrag denken</p>`, { in_reply_to_id: "77" }),
+    clip(4, "<p></p>"),
+    clip(5, "<p>Ein Zug fährt durch den Schnee</p>"),
+  ]);
+  for (const n of [1, 2, 3]) w.sites.set(`https://k${n}.de/x/mit-einer-karte`, () => answer(503, "down"));
+  await w.cold();
+  const teaser = (n) => w.items().find((i) => i.outletDomain === `k${n}.de`)?.description;
+  check("a post as teaser: without its link and hashtags", teaser(1) === "Lesenswert zum Thema Bahn.", teaser(1));
+  check("…and without the people it is addressed to", teaser(2) === "Das hier passt gut dazu", teaser(2));
+  check("a reply is no teaser", teaser(3) === "", teaser(3));
+  const clips = w.items().filter((i) => i.kind === "video").map((i) => i.title);
+  check("a clip without a word is no story: nothing to head it with", clips.join() === "Ein Zug fährt durch den Schnee", clips);
+}
+
 // ---- the same story twice -----------------------------------------------------
 
 {

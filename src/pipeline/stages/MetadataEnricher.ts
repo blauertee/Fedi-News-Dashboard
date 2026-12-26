@@ -24,6 +24,7 @@ type EnricherConfig = {
   mentionCap: number;
   sectionMetaNames: string[];
   headlineMaxChars: number;
+  dateMetaNames: string[];
 };
 
 let cachedSource: AppConfig["pipeline"]["metadataEnricher"] | null = null;
@@ -43,6 +44,7 @@ function enricherConfig(): EnricherConfig {
       mentionCap: src.mentionCap,
       sectionMetaNames: src.sectionMetaNames,
       headlineMaxChars: src.headlineMaxChars,
+      dateMetaNames: getConfig().pipeline.sources.claim.dateMetaNames,
     };
   }
   return cached;
@@ -70,6 +72,17 @@ export interface PageMetadata {
   metaSections: string[];
   /** The article node's JSON-LD types (`["OpinionNewsArticle"]`). */
   ldTypes: string[];
+  /** The types of the page's outermost JSON-LD nodes, and of what they say they are about. */
+  pageTypes: string[];
+  /** `og:type`, lower case. */
+  ogType?: string;
+  /** The software that made the page, as it calls itself. */
+  generator?: string;
+  /** Whether it says when it was published, in JSON-LD or `<meta>`; `hasMetaDate`: in the latter. */
+  isDated: boolean;
+  hasMetaDate: boolean;
+  /** The JSON-LD type of the article's publisher ("Organization", "Person"). */
+  publisherType?: string;
   /**
    * Whether the page says it can be read without paying
    * (`article:content_tier`, else JSON-LD `isAccessibleForFree`); absent when
@@ -253,6 +266,9 @@ export function parsePage(doc: Document): PageMetadata {
     breadcrumb: [],
     metaSections: [],
     ldTypes: [],
+    pageTypes: [],
+    isDated: false,
+    hasMetaDate: false,
   };
   const language = /^[a-z]{2}(?=-|$)/i.exec(doc.documentElement?.lang ?? "")?.[0].toLowerCase();
   if (language) out.language = language;
@@ -264,8 +280,16 @@ export function parsePage(doc: Document): PageMetadata {
   const addAll = (xs: string[]): void => xs.forEach(add);
 
   // --- JSON-LD: pool every node from every block, resolve @id references. ---
-  const { nodes, index } = collectLdNodes(doc);
+  const { nodes, index, blocks } = collectLdNodes(doc);
   const primary = nodes.find((n) => hasType(n, E.articleTypes)) ?? nodes.find((n) => hasType(n, E.videoTypes));
+  out.pageTypes = [...new Set(outermost(blocks).flatMap(ldTypes))];
+  const metaDates = E.dateMetaNames.flatMap((name) => metaAny(doc, name) ?? []);
+  out.hasMetaDate = metaDates.length > 0;
+  out.isDated = out.hasMetaDate || asString(primary?.["datePublished"] ?? primary?.["uploadDate"]) !== undefined;
+  const ogType = ogContent(doc, "og:type")?.toLowerCase();
+  if (ogType) out.ogType = ogType;
+  const generator = metaName(doc, "generator");
+  if (generator) out.generator = generator;
 
   if (primary) {
     // JSON-LD isn't HTML, yet some pages write it as if it were ("&quot;", "<em>MDR</em>").
@@ -277,6 +301,9 @@ export function parsePage(doc: Document): PageMetadata {
     out.section ??= sections[0];
     out.ldSections = sections;
     out.ldTypes = ldTypes(primary);
+    const [publisher] = [primary["publisher"]].flat();
+    const publisherType = ldTypes(resolveNode(publisher, index) ?? {})[0];
+    if (publisherType) out.publisherType = publisherType;
     addAll(sections);
     addAll(keywordTokens(primary["keywords"]));
     addAll(entityNames(primary["about"], index));
@@ -457,8 +484,18 @@ function quantity(v: unknown): number {
   return dimension(v);
 }
 
+/** The nodes a page's JSON-LD blocks consist of — not what is nested in them, except the main entity of a page. */
+function outermost(blocks: readonly unknown[]): LdNode[] {
+  const isNode = (v: unknown): v is LdNode => !!v && typeof v === "object" && !Array.isArray(v);
+  return blocks
+    .flat()
+    .flatMap((b) => (isNode(b) && Array.isArray(b["@graph"]) ? b["@graph"] : [b]))
+    .filter(isNode)
+    .flatMap((n) => [n, ...[n["mainEntity"]].flat().filter(isNode)]);
+}
+
 /** Parse every ld+json block, deep-collect all object nodes, index by @id. */
-function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, LdNode> } {
+function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, LdNode>; blocks: unknown[] } {
   const blocks: unknown[] = [];
   for (const block of doc.querySelectorAll<HTMLScriptElement>(
     'script[type="application/ld+json"]',
@@ -469,7 +506,7 @@ function collectLdNodes(doc: Document): { nodes: LdNode[]; index: Map<string, Ld
       continue;
     }
   }
-  return poolNodes(blocks);
+  return { ...poolNodes(blocks), blocks };
 }
 
 /** Deep-collect every object node of parsed JSON-LD data, indexed by @id. */
@@ -698,10 +735,10 @@ function metaAll(doc: Document, selector: string): HTMLMetaElement[] {
   return Array.from(doc.querySelectorAll<HTMLMetaElement>(selector));
 }
 
-/** Content kind from `og:type` (`article`, or any `video.*`). */
+/** Content kind from `og:type` (`article`, as some write it `news.article`, or any `video.*`). */
 function ogKind(doc: Document): ContentKind | null {
   const type = ogContent(doc, "og:type")?.toLowerCase();
-  if (type === "article") return "article";
+  if (type === "article" || type === "news.article") return "article";
   if (type?.startsWith("video")) return "video";
   return null;
 }

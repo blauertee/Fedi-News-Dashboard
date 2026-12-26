@@ -6,7 +6,7 @@
 .sets__nav button:hover { background: var(--fill); }
 .sets__nav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sets__page { overflow-y: auto; padding: .5rem var(--s6) var(--s6) 1.25rem; }
-.sets__page > * + * { margin-top: 1.75rem; }
+.sets__page > * + * { margin-top: 1.625rem; }
 
 /* One setting: what it is on the left, its control on the right */
 .set { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; column-gap: var(--s6); align-items: start; }
@@ -54,6 +54,9 @@
 .check input:checked { border-color: var(--accent); background: var(--accent); }
 .check input:checked::after { content: ""; width: .4375rem; height: .8125rem; margin-top: -.1875rem; border: solid var(--on-accent); border-width: 0 .1875rem .1875rem 0; transform: rotate(45deg); }
 .check small { display: block; color: var(--muted); font-size: var(--t-s); }
+.checks--one, .step-row__body .checks--one { grid-template-columns: minmax(0, 1fr); }
+.check input[type="radio"] { border-radius: 50%; }
+.check input[type="radio"]:checked::after { width: .625rem; height: .625rem; margin: 0; border: 0; border-radius: 50%; background: var(--on-accent); transform: none; }
 .check:has(:disabled:not(:checked)) { color: var(--muted); }
 .check:has(:disabled), .check input:disabled { cursor: default; }
 .check:has(:disabled):hover { background: none; }

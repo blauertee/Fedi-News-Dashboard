@@ -344,7 +344,7 @@ for (const c of classifyCases) {
       source: { async *fetch() { yield status; } },
       dedup: { add: (s, link) => s.card?.url ?? link ?? s.url, engagementFor: () => ({ favourites: 0, reblogs: 0 }) },
       filter: new ContentFilter(),
-      enricher: { enrich: async (u) => (fetched.push(u), { meta: { ldSections: [], breadcrumb: [], metaSections: [], ldTypes: [], ...meta }, finalUrl: u }) },
+      enricher: { enrich: async (u) => (fetched.push(u), { meta: { ldSections: [], breadcrumb: [], metaSections: [], ldTypes: [], pageTypes: [], isDated: true, hasMetaDate: true, ...meta }, finalUrl: u }) },
       tagger: { prepare: async () => {}, normalize: (t) => t, tag: async (t) => t, flush: async () => {} },
       ranker: { logEngagement: () => 0, popularity: () => 0.5, applyScore: () => {} },
       baselines: { record: async () => ({}) },

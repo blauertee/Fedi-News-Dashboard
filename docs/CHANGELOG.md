@@ -3,6 +3,29 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Next
+
+**New**
+
+- **News, not everything people share.** With an account that follows people as well as
+  outlets, the page showed encyclopedia articles, shops, blogs and music videos among the news.
+  It now works out from what your own sources post which websites are news sources, and what
+  somebody merely passed on (a boost) appears only if a news source published it. *Settings →
+  News → Shared posts (boosts)* changes that to nothing at all, or everything.
+- **What isn't shown, and why.** *Settings → Sources → What isn't shown* lists the accounts and
+  websites whose stories are left out, those first of which nothing appears at all. What the
+  accounts you follow post themselves is always there, unless it is a shop, an encyclopedia or
+  the like, or a private video.
+- **Pictures behind a warning stay hidden.** If a post marks its picture as sensitive or has a
+  content warning, the page shows the story without the picture, and never large.
+
+**Better**
+
+- **The story at the top** is the one most news sources report, not simply the latest.
+- **After the first sign-in** the page says that earlier stories are still being added, and
+  then offers the full edition. Before, it claimed to be up to date.
+- Reports of one event under different headlines are found to be the same story more often.
+
 ## 0.9.2
 
 **New**

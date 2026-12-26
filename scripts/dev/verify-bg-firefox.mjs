@@ -127,7 +127,7 @@ const status = (id) => ({
   url: `https://${INSTANCE}/@n/${id}`,
   created_at: new Date(Date.now() - (10_000 - id % 1000) * 1000).toISOString().replace(/\d\d\d\dZ$/, "000Z"),
   content: "<p>news</p>",
-  favourites_count: 3 + (id % 5),
+  favourites_count: id > 9008 ? 40 : 3 + (id % 5), // the later ones matter enough to be offered
   reblogs_count: 1,
   card: {
     type: "link",
@@ -182,7 +182,7 @@ const answer = async (req, res) => {
         `<!doctype html><html><head><meta property="og:type" content="article">
          <meta property="og:title" content="Fresh story ${am[1]}: ${name(am[1], 0)} moves to ${name(am[1], 1)}">
          <meta property="og:description" content="${name(am[1], 2)} and ${name(am[1], 3)} have agreed on ${name(am[1], 4)}.">
-         <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", articleSection: ["Ausland", "Wirtschaft", "Sport"][am[1] % 3] })}</script>
+         <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "NewsArticle", datePublished: new Date().toISOString(), articleSection: ["Ausland", "Wirtschaft", "Sport"][am[1] % 3] })}</script>
          <title>Fresh story ${am[1]}: ${name(am[1], 0)} moves to ${name(am[1], 1)}</title></head><body><p>Body</p></body></html>`,
       );
     }
@@ -307,7 +307,7 @@ try {
   const tA = Date.now(); // once seeded a refresh is due: the alarm may come any time
   addStatuses(9001, 9008);
   const stale = Date.now() - 2 * 3600_000;
-  const oldItems = Array.from({ length: 6 }, (_, i) => ({ ...item(i, { ageMin: 60 + i }), sharers: {}, imageUrl: null, popularity: 0.1, score: 0.01 }));
+  const oldItems = Array.from({ length: 6 }, (_, i) => ({ ...item(i, { ageMin: 60 + i }), sharers: {}, claim: "news", imageUrl: null, popularity: 0.1, score: 0.01 }));
   await page(
     `return browser.storage.local.set({ instance: { rev: 1, value: arguments[0] }, accessToken: { rev: 1, value: "stub-token" } }).then(() => "ok")`,
     [INSTANCE],

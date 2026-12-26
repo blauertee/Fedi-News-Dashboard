@@ -17,6 +17,10 @@ export type UpdateState =
   /** The user asked, and there is nothing. */
   | { kind: "none" }
   | { kind: "new"; count: number }
+  /** The first edition had to be made of the last few hours; the rest of the day is still coming. */
+  | { kind: "filling" }
+  /** …and is there now: the edition that has it all can be shown. */
+  | { kind: "complete" }
   /** No statement: a past edition is shown, or a message says what is wrong. */
   | { kind: "silent" };
 
@@ -293,28 +297,35 @@ export class Masthead {
   private drawUpdate(state: UpdateState): void {
     const s = getStrings().update;
     const hadFocus = this.update.contains(document.activeElement);
-    this.bar.classList.toggle("bar--new", state.kind === "new");
-    this.top.classList.toggle("top--new", state.kind === "new");
-    this.update.className = `update${state.kind === "new" ? "" : " update--quiet"}`;
+    const offer =
+      state.kind === "new"
+        ? { long: plural(s.showNew, state.count), short: plural(s.showNewShort, state.count) }
+        : state.kind === "complete"
+          ? { long: s.showComplete, short: s.showCompleteShort }
+          : null;
+    this.bar.classList.toggle("bar--new", offer !== null);
+    this.top.classList.toggle("top--new", offer !== null);
+    this.update.className = `update${offer ? "" : " update--quiet"}`;
     this.update.dataset["state"] = state.kind;
     // Beside a bar its room is kept: without, the line above the stories could become lower.
-    const isOver = state.kind === "silent" || state.kind === "new";
+    const isOver = state.kind === "silent" || offer !== null;
     this.topCheck.hidden = isOver && this.bar.hidden;
     this.topCheck.classList.toggle("is-over", isOver);
     this.topCheck.disabled = state.kind === "checking";
     this.topCheck.textContent = state.kind === "checking" ? s.checking : s.check;
     const nothing = format(s.noneNew, { time: formatTime(this.shown?.composedAt ?? Date.now()) });
     // While it is being looked into, what was said last still holds.
-    const said = state.kind === "current" || state.kind === "none" ? s.upToDate : state.kind === "checking" ? this.state.textContent : "";
+    const said =
+      state.kind === "current" || state.kind === "none" ? s.upToDate : state.kind === "filling" ? s.filling : state.kind === "checking" ? this.state.textContent : "";
     if (this.state.textContent !== said) this.state.replaceChildren(el("span", "", said ?? ""));
-    this.topNew.hidden = state.kind !== "new" || !this.bar.hidden;
-    if (state.kind === "new") this.topNew.textContent = plural(s.showNew, state.count);
+    this.topNew.hidden = offer === null || !this.bar.hidden;
+    if (offer) this.topNew.textContent = offer.long;
 
     if (state.kind === "silent") return this.update.replaceChildren();
-    if (state.kind === "new") {
+    if (offer) {
       const show = button("btn", "", () => this.actions.onShowNew());
-      show.setAttribute("aria-label", plural(s.showNew, state.count));
-      show.append(el("span", "update__long", plural(s.showNew, state.count)), el("span", "update__short", plural(s.showNewShort, state.count)));
+      show.setAttribute("aria-label", offer.long);
+      show.append(el("span", "update__long", offer.long), el("span", "update__short", offer.short));
       this.update.replaceChildren(show);
       if (hadFocus) show.focus({ preventScroll: true });
       return;

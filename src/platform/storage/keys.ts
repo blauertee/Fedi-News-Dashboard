@@ -64,6 +64,8 @@ export const APPEARANCE = { key: "appearance", rev: 1 } as const;
 /** Languages stories may be in, a `string[]` of primary subtags; empty or absent:
  *  all of them (`app/StoryLanguageStore`). */
 export const STORY_LANGUAGES = { key: "storyLanguages", rev: 1 } as const;
+/** What to do with stories that were only boosted, a `SharedPosts` (`app/SharedPostsStore`). */
+export const SHARED_POSTS_CHOICE = { key: "sharedPosts", rev: 1 } as const;
 /** "Explain the ranking", a boolean (`app/ExplainSwitch`). A tool for looking into this
  *  device's page, and it stores more while it is on: it stays here, never exported. */
 export const EXPLAIN_RANKING = { key: "explainRanking", rev: 1 } as const;

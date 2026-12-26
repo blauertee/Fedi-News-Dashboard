@@ -580,6 +580,9 @@ REFRESH (every ~10 min, one tab at a time): since_id delta → append new items,
 
 ### Filtering (articles & videos only)
 
+This is about what *is* an article; whether it is news, and from whom, is decided by
+[Whose stories](docs/ARCHITECTURE.md#whose-stories).
+
 Most raw posts are discarded here, so the news pool is far smaller than the fetched
 volume. Cheapest signal
 first; discard anything matching none:

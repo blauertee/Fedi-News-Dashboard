@@ -9,7 +9,9 @@ import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
 import { TopicScorer, type TopicScoreFn } from "../topics/TopicScorer.js";
 import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
+import { reactionsOf, isBoostedOnly, isWarned, sharerStats } from "../pipeline/sharers.js";
 import { loadOutletLists } from "./OutletListStore.js";
+import { SourceBook } from "../sources/SourceBook.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -94,7 +96,7 @@ export class StatsUpdater {
     for (const item of existing) {
       const table: Record<string, SharerStats> = { ...item.sharers };
       for (const s of knownStatuses.get(item.canonicalUrl) ?? []) {
-        table[s.id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
+        table[s.id] = sharerStats(s, now, table[s.id]);
         freshIds.add(s.id);
         changed.add(item.canonicalUrl);
       }
@@ -113,7 +115,8 @@ export class StatsUpdater {
         try {
           const s = await api.status(id);
           const table = sharers.get(item.canonicalUrl)!;
-          table[id] = { favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
+          // Asked for by its id, a post doesn't tell how it got here: only its counts are news.
+          table[id] = { ...table[id], favourites: s.favouritesCount, reblogs: s.reblogsCount, at: now, acct: s.account.acct };
           changed.add(item.canonicalUrl);
           refetched++;
         } catch (err) {
@@ -153,18 +156,20 @@ export class StatsUpdater {
       .map((n) => ({
         domain: n.outletDomain,
         url: n.canonicalUrl,
-        value: ranker.logEngagement(n.engagement),
+        value: ranker.logEngagement(reactionsOf(n)),
       }));
     const snapshot = await baselines.record(samples, { insertNew: false });
 
     // Re-score everything against the updated baseline + current topic tree.
     const topicScore = await this.topicScorer().snapshot();
-    const lists = await loadOutletLists(this.platform.storage);
+    const [lists, book] = await Promise.all([loadOutletLists(this.platform.storage), SourceBook.open(this.platform.storage)]);
     for (const n of next) {
       // Now shared by somebody the user follows: no longer "via" a hashtag.
       if (n.viaTag && knownStatuses.get(n.canonicalUrl)?.some((s) => !s.viaTag)) delete n.viaTag;
-      applyOutletLists(n, lists);
-      n.popularity = ranker.popularity(snapshot, n.outletDomain, n.engagement);
+      // A warning that comes later counts too, unless a followed account posted it without one.
+      if (isBoostedOnly(n) && knownStatuses.get(n.canonicalUrl)?.some(isWarned)) n.sensitive = true;
+      applyOutletLists(n, lists, book);
+      n.popularity = ranker.popularity(snapshot, n.outletDomain, reactionsOf(n));
       ranker.applyScore(n, topicScore);
     }
 

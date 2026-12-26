@@ -10,6 +10,10 @@ import { checkList, choice, optionOf, selectBox, setChoice, settingRow, textFiel
 import { HashtagSettings, type HashtagActions } from "./HashtagSettings.js";
 import type { HashtagState } from "../hashtags/state.js";
 import { languageRow, type LanguageActions, type LanguageValues } from "./LanguageSettings.js";
+import { leftOutRow } from "./LeftOutSettings.js";
+import type { LeftOut } from "../sources/leftOut.js";
+import { sharedPostsRow, type SharedPostsActions } from "./SharedPostsSettings.js";
+import type { SharedPosts } from "../sources/gate.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
@@ -39,6 +43,10 @@ export interface SettingsValues {
   explainRanking: boolean;
   /** Which languages stories may be in, and which there are. */
   languages: LanguageValues;
+  /** What becomes of stories the followed accounts merely boosted. */
+  sharedPosts: SharedPosts;
+  /** Whose stories the page leaves out because of where they come from. */
+  leftOut: LeftOut[];
   /** Outlets seen in the news, by name. */
   outlets: OutletChoice[];
   /** Outlet ids, most preferred first. */
@@ -58,7 +66,7 @@ export interface SignedInAccount {
 }
 
 /** What the settings and the setup checklist can both change. */
-export interface SettingsActions extends WeatherActions, HashtagActions, LanguageActions {
+export interface SettingsActions extends WeatherActions, HashtagActions, LanguageActions, SharedPostsActions {
   load(): Promise<SettingsValues>;
   /** Costs a request, so it is asked only when a view shows it. */
   loadAccount(): Promise<SignedInAccount>;
@@ -98,7 +106,7 @@ export interface SettingsDialogOptions extends SettingsActions {
   transferSection?: HTMLElement;
 }
 
-export type SettingsFocus = "hours" | "hidden" | "languages" | "town";
+export type SettingsFocus = "hours" | "hidden" | "languages" | "shared" | "town";
 
 const PAGES = ["display", "news", "sources", "topics", "extras", "simple", "account"] as const;
 type PageId = (typeof PAGES)[number];
@@ -107,6 +115,7 @@ const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
   hours: { page: "news", target: "#settings-hours" },
   hidden: { page: "sources", target: "#settings-hidden" },
   languages: { page: "news", target: "#settings-story-languages" },
+  shared: { page: "news", target: "#settings-shared" },
   town: { page: "extras", target: "#settings-town" },
 };
 
@@ -114,7 +123,7 @@ const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
  * Settings, in two windows. The short one is all there is in simple mode: text
  * size, light or dark, whom to ask — and the way to the other, "For the helper".
  * That one has everything, in a few short pages. Every change takes effect at
- * once; a changed source, time span or language of stories when the window closes.
+ * once; a changed source, time span, language of stories or rule for boosts when the window closes.
  */
 export class SettingsDialog {
   private readonly short: DialogParts;
@@ -308,9 +317,12 @@ export class SettingsDialog {
       String(v.refreshMinutes),
       (value) => this.opts.onRefreshMinutes(Number(value)),
     );
+    const openWindow = (title: string, content: HTMLElement[]): void => this.openPicker(title, content);
+    const saved = (): void => this.say(s.saved);
     return [
       settingRow(s.feedSource, s.feedSourceHint, source),
-      languageRow(v.languages, this.opts, (title, content) => this.openPicker(title, content), () => this.say(s.saved)),
+      sharedPostsRow(v, this.opts, openWindow, saved),
+      languageRow(v.languages, this.opts, openWindow, saved),
       settingRow(s.span, s.spanHint, hours),
       settingRow(s.refresh, s.refreshHint, minutes),
       ...(v.backgroundRefresh === undefined
@@ -354,6 +366,7 @@ export class SettingsDialog {
       count,
       this.outletRow("primary", v),
       this.outletRow("regional", v),
+      leftOutRow(v.leftOut, (title, content) => this.openPicker(title, content)),
       this.hiddenSites(v),
     ];
   }

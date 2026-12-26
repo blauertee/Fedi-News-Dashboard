@@ -16,7 +16,7 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 10, weather: 3, lastFetchAt: 1, edition: 5, pastEditions: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 1, cooccurrence: 4 };
+export const REV = { wallItems: 11, weather: 3, lastFetchAt: 1, edition: 6, pastEditions: 5, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 2, cooccurrence: 4 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -38,7 +38,7 @@ export function item(i, over = {}, now = Date.now()) {
   return {
     canonicalUrl: `https://${outletDomain}/story-${i}`,
     postUrl: `https://${INSTANCE}/@o${o}/${5000 + i}`,
-    sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: now, acct: `o${o}@${INSTANCE}` } },
+    sharers: { [String(5000 + i)]: { favourites: i % 7, reblogs: 1, at: now, acct: `o${o}@${INSTANCE}`, followed: true } },
     sourcePostCreatedAt: new Date(now - ageMin * MINUTE).toISOString(),
     kind: "article",
     title: `Meldung ${i}: ${WORDS[i % WORDS.length]} in ${name(i, 0)} wird nach ${name(i, 1)} verlegt`,
@@ -51,6 +51,7 @@ export function item(i, over = {}, now = Date.now()) {
     popularity: 0.9 - (i % 40) / 60, score: 0.9 - (i % 40) / 60,
     interestSignal: 0, gatingTopic: null, read: false,
     section: SECTIONS[i % SECTIONS.length],
+    claim: "news",
     ...rest,
   };
 }
@@ -70,6 +71,8 @@ export function pool(count = 60, now = Date.now()) {
   return items;
 }
 
+/** What makes a page's data a newsroom's (src/sources/pageClaim.ts). */
+const PUBLISHED = { datePublished: "2026-12-25T09:00:00Z", publisher: { "@type": "Organization", name: "Paper" } };
 const freshTitle = (id) => `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`;
 
 /** A raw post as the server sends it, linking an article on news.example. */
@@ -161,7 +164,8 @@ export const managedTag = (name, now, more = {}) => ({ tag: name.toLowerCase(), 
 
 /**
  * Weeks of reading by somebody who cares about `topic`, the topic counts of their
- * sources, which write it as #`tag`, and the outlets they bring: { key: [value, revision] }.
+ * sources, which write it as #`tag`, and what is known about the outlets they bring:
+ * { key: [value, revision] }.
  */
 export function weeksOfReading({ topic, tag, now, days = 60 }) {
   const DAY = 24 * HOUR;
@@ -177,10 +181,13 @@ export function weeksOfReading({ topic, tag, now, days = 60 }) {
   }
   const counts = { n: 1000, df: { [topic]: 12 }, outlets: {}, languages: {}, by: { [topic]: { "outlet1.example": 5, "outlet2.example": 4, "outlet3.example": 3 } }, spelled: { [topic]: { [topic]: 12 } }, hashtags: { [topic]: { [tag]: 9 } }, day: Math.floor(now / DAY) };
   for (let i = 0; i < 60; i++) Object.assign(counts.df, { [`topic${i}`]: 10 });
+  const today = Math.floor(now / DAY);
+  const site = { at: now, news: 3, article: 0, page: 0, stories: 3, by: { a: today, b: today }, days: [today - 1, today], sections: {} };
   return {
     hashtagEvidence: [log, REV.hashtagEvidence],
     cooccurrence: [counts, REV.cooccurrence],
-    hashtagPool: [{ rubrics: {}, outlets: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`news${i}.example`, 3])), perDay: 60 }, REV.hashtagPool],
+    hashtagPool: [{ rubrics: {}, perDay: 60 }, REV.hashtagPool],
+    sourceBook: [{ sites: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`news${i}.example`, site])), accounts: {} }, REV.sourceBook],
   };
 }
 
@@ -209,7 +216,7 @@ export function server(opts = {}) {
     if (/^news\d\.example$/.test(u.host)) {
       const id = u.pathname.split("/").pop();
       const section = { 0: "Politik/Ausland", 1: "Wirtschaft", 2: "Sport" }[id % 3];
-      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), articleSection: section, keywords: "politics" };
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: freshTitle(id), ...PUBLISHED, articleSection: section, keywords: "politics" };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html><head><title>${freshTitle(id)}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
     if (u.host === "api.open-meteo.com" && state.forecast) return { status: 200, body: state.forecast };
@@ -223,10 +230,10 @@ export function server(opts = {}) {
       articles.push(req.url);
       const id = Number(u.pathname.split("/").pop());
       const [title, teaser] = sentences(press[1], id);
-      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
+      const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, ...PUBLISHED, inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html lang="${press[1]}"><head><title>${title}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
-    if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 404, body: "" };
+    if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 503, body: "" };
     requests.push(req.url);
     if (req.method === "POST") posts.push(u.pathname);
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));

@@ -3,6 +3,7 @@ import type { RankingKnobs } from "../../config/settings.js";
 import type { BaselineSnapshot } from "../OutletBaselineStore.js";
 import type { InterestResponse, TopicScoreFn } from "../../topics/TopicScorer.js";
 import { breakdown, type Breakdown, type Remark, type Said, type Saying, type Term } from "../../domain/terms.js";
+import { reactionsOf, type Reactions } from "../sharers.js";
 import { OutletBaseline } from "../OutletBaseline.js";
 import { getConfig } from "../../config/Config.js";
 
@@ -27,21 +28,23 @@ type InterestAnswer = Pick<InterestResponse, "boost01" | "gate"> & Partial<Pick<
 export class Ranker {
   constructor(private readonly knobs: RankingKnobs) {}
 
-  engagementScore(engagement: Engagement): number {
+  engagementScore(engagement: Reactions): number {
     return this.engagementTerms(engagement).value;
   }
 
-  /** What a story's reactions count for: the points `E`. */
-  engagementTerms(engagement: Engagement): Breakdown {
+  /** What a story's reactions count for: the points `E`. The boost that brought it here is taken off (`reactionsOf`). */
+  engagementTerms(engagement: Reactions): Breakdown {
     const { K_BOOST } = this.knobs;
+    const { delivering = 0 } = engagement;
     return breakdown([
       { key: "favourites", op: "start", value: engagement.favourites, shown: { count: engagement.favourites } },
       { key: "boosts", op: "add", value: K_BOOST * engagement.reblogs, shown: { count: K_BOOST * engagement.reblogs }, with: { weight: { count: K_BOOST }, boosts: { count: engagement.reblogs } } },
+      ...(delivering > 0 ? [{ key: "delivering", op: "add" as const, value: -K_BOOST * delivering, shown: { count: -K_BOOST * delivering } }] : []),
     ]);
   }
 
   /** The value folded into (and compared against) the baseline: log-engagement. */
-  logEngagement(engagement: Engagement): number {
+  logEngagement(engagement: Reactions): number {
     return Math.log1p(this.engagementScore(engagement));
   }
 
@@ -58,41 +61,50 @@ export class Ranker {
    * genuinely viral item keeps a floor and isn't buried. Both z-scores share the
    * `SIGMA_MIN` variance floor. With no data anywhere, popularity is neutral
    * (0.5) so ordering defers to interest until a baseline forms.
+   *
+   * An outlet's own baseline has its full say only from `BASELINE_MIN` posts on; until
+   * then the absolute term makes up for it. And a story nobody has reacted to is as
+   * popular as every other such story: that an outlet is usually louder, or has never
+   * been seen, tells nothing about it.
    */
-  popularity(snapshot: Baselines, domain: string, engagement: Engagement): number {
+  popularity(snapshot: Baselines, domain: string, engagement: Reactions): number {
     return this.popularityTerms(snapshot, domain, engagement).value;
   }
 
   /** `popularity` as its terms (`p` is their total), after the figures they rest on. */
-  popularityTerms(snapshot: Baselines, domain: string, engagement: Engagement): Breakdown {
+  popularityTerms(snapshot: Baselines, domain: string, engagement: Reactions): Breakdown {
     const outlet = snapshot.outlet(domain);
     const pooled = snapshot.pooled();
     if (outlet.count === 0 && pooled.count === 0) return breakdown([{ key: "nothingToCompare", op: "start", value: 0.5 }]);
-    const { SHRINKAGE_K: k, SIGMA_MIN, W_ABS } = this.knobs;
+    const { SHRINKAGE_K: k, SIGMA_MIN, W_ABS, BASELINE_MIN } = this.knobs;
     const x = this.logEngagement(engagement);
     const usual = OutletBaseline.blend(outlet, pooled, k, SIGMA_MIN);
     const rel = sigmoid((x - usual.mean) / usual.sd);
     // Absolute term: z against the pooled baseline only (ignores outlet history).
     const absSd = Math.max(Math.sqrt(Math.max(pooled.variance, 0)), SIGMA_MIN);
     const abs = sigmoid((x - pooled.mean) / absSd);
-    const w = Math.max(0, W_ABS);
     const info = (key: string, value: number, shown: Said, saying: Saying): Term => ({ key, op: "info", value, shown, with: saying });
+    const points = info("points", x, { points: Math.expm1(x) }, { log: x });
+    const usualForAll = info("usualForAll", pooled.mean, { points: Math.expm1(pooled.mean) }, { count: { count: pooled.count }, mean: pooled.mean, sd: Math.sqrt(pooled.variance) });
+    if (x === 0) return breakdown([points, usualForAll, { key: "noReactions", op: "start", value: abs }]);
     const own = outlet.count / Math.max(1, outlet.count + k);
+    // The outlet's own yardstick has its full say only once there are posts enough for one.
+    const w = (1 - Math.max(0, W_ABS)) * Math.min(1, outlet.count / BASELINE_MIN);
     return breakdown([
-      info("points", x, { points: Math.expm1(x) }, { log: x }),
+      points,
       info("usualForOutlet", outlet.mean, outlet.count > 0 ? { points: Math.expm1(outlet.mean) } : "–", { count: { count: outlet.count }, mean: outlet.mean, sd: Math.sqrt(outlet.variance) }),
-      info("usualForAll", pooled.mean, { points: Math.expm1(pooled.mean) }, { count: { count: pooled.count }, mean: pooled.mean, sd: Math.sqrt(pooled.variance) }),
+      usualForAll,
       info("ownShare", own, { share: own }, { count: { count: outlet.count }, others: { count: k }, rest: { share: 1 - own } }),
       info("comparedWith", usual.mean, { points: Math.expm1(usual.mean) }, { mean: usual.mean, sd: usual.sd }),
-      { key: "againstOutlet", op: "start", value: (1 - w) * rel, with: { share: { share: 1 - w }, value: rel } },
-      ...(w > 0 ? [{ key: "againstAll", op: "add" as const, value: w * abs, with: { share: { share: w }, value: abs } }] : []),
+      { key: "againstOutlet", op: "start", value: w * rel, with: { share: { share: w }, value: rel } },
+      ...(w < 1 ? [{ key: "againstAll", op: "add" as const, value: (1 - w) * abs, with: { share: { share: 1 - w }, value: abs } }] : []),
     ]);
   }
 
   /** What an item's popularity came from, with what there is to say about it; only for showing it. */
-  explainPopularity(item: Pick<NewsItem, "outletDomain" | "engagement" | "popularity" | "viaTag">, snapshot: Baselines): Breakdown & { remarks: Remark[] } {
+  explainPopularity(item: Pick<NewsItem, "outletDomain" | "engagement" | "sharers" | "popularity" | "viaTag">, snapshot: Baselines): Breakdown & { remarks: Remark[] } {
     if (item.viaTag) return { ...breakdown([{ key: "strangers", op: "start", value: getConfig().hashtagFollow.gate.neutralPopularity }]), remarks: [] };
-    const made = this.popularityTerms(snapshot, item.outletDomain, item.engagement);
+    const made = this.popularityTerms(snapshot, item.outletDomain, reactionsOf(item));
     const { count } = snapshot.outlet(item.outletDomain);
     const rel = made.terms.find((t) => t.key === "againstOutlet")?.with?.["value"];
     const { usualFrom, usualTo } = getConfig().explain;

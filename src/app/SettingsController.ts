@@ -3,6 +3,10 @@ import type { SettingsStore } from "./SettingsStore.js";
 import type { BlockedOutletStore } from "./BlockedOutletStore.js";
 import type { StorySteering } from "./StorySteering.js";
 import type { StoryLanguageStore } from "./StoryLanguageStore.js";
+import type { PageGate } from "./loadStoryGate.js";
+import { SharedPostsStore } from "./SharedPostsStore.js";
+import { SourceBook } from "../sources/SourceBook.js";
+import { leftOut } from "../sources/leftOut.js";
 import type { NewsItem } from "../domain/models.js";
 import type { MastodonList } from "../mastodon/MastodonApi.js";
 import type { StartPageServices } from "../startpage/services.js";
@@ -33,6 +37,7 @@ export interface SettingsDeps {
   blockedOutlets: BlockedOutletStore;
   steering: StorySteering;
   languages: StoryLanguageStore;
+  sources: PageGate;
   instance: string;
   /** The news as they are now: where the outlets to choose from are taken from. */
   items(): readonly NewsItem[];
@@ -45,7 +50,7 @@ export interface SettingsDeps {
   onInterval(): void;
   /** The feed source or the time span changed: the pool must be rebuilt. */
   onRebuild(): void;
-  /** The languages of stories changed (stored): the current edition may show what it no longer should. */
+  /** The languages of stories or the rule for boosts changed (stored): the current edition may show what it no longer should. */
   onOutdated(): Promise<void>;
   /** …and nobody is choosing any more: time for another one. */
   onRenew(): void;
@@ -137,6 +142,11 @@ export class SettingsController {
         await this.write(deps.languages.save(allowed).then(() => deps.onOutdated()));
         await mark("languages");
       },
+      onSharedPosts: async (choice) => {
+        this.renew = true;
+        await this.write(new SharedPostsStore(storage).save(choice).then(() => deps.onOutdated()));
+        await mark("sharedPosts");
+      },
       onPrimary: outletList("primary"),
       onRegional: outletList("regional"),
       onOpenSources: () => deps.onOpenSources(),
@@ -197,7 +207,7 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, explainRanking] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
@@ -208,7 +218,9 @@ export class SettingsController {
       blockedOutlets.getBlocked(),
       this.deps.hashtags.controller.state(),
       languages.load(),
+      this.deps.sources.load(),
       this.explain.isOn(),
+      SourceBook.open(storage),
     ]);
     return {
       appearance,
@@ -222,7 +234,10 @@ export class SettingsController {
       weather,
       explainRanking,
       languages: { allowed: allowed && [...allowed], stories: this.stories(items) },
-      outlets: outletsIn(items),
+      sharedPosts: gate.mode,
+      leftOut: leftOut(items.filter((i) => !isItemExpired(i)), gate, book.linking(settings.feedKnobs.MIN_TIME_WINDOW_MS)),
+      // Main and regional sources to choose from: newsrooms, not every website somebody once boosted.
+      outlets: outletsIn(items.filter((i) => gate.problem(i) === null)),
       primary,
       regional,
       hashtags,
@@ -234,7 +249,7 @@ export class SettingsController {
   private stories(items: readonly NewsItem[]): LanguageStory[] {
     const nameOf = outletNames(items);
     return items
-      .filter((i) => !isItemExpired(i) && !this.deps.steering.excludes(i))
+      .filter((i) => !isItemExpired(i) && !this.deps.steering.excludes(i) && !this.deps.sources.hides(i))
       .sort((a, b) => Date.parse(b.sourcePostCreatedAt) - Date.parse(a.sourcePostCreatedAt))
       .map((i) => ({ title: i.title, outlet: nameOf(i), lang: i.lang ?? null }));
   }

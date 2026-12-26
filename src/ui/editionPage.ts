@@ -50,6 +50,8 @@ export interface StorySnapshot {
 export interface PageBlock {
   kind: BlockKind;
   section?: SectionId;
+  /** The big story of the view, by address; null when none may stand out (`EditionBlock.lead`). */
+  lead?: string | null;
   /** Every story of the block, in page order. */
   stories: StorySnapshot[];
 }
@@ -80,7 +82,12 @@ export function pageOf(
       })
       .slice(0, room);
     room -= stories.length;
-    return { kind: block.kind, ...(block.section ? { section: block.section } : {}), stories };
+    return {
+      kind: block.kind,
+      ...(block.section ? { section: block.section } : {}),
+      ...(block.lead !== undefined ? { lead: block.lead } : {}),
+      stories,
+    };
   });
   const { id, composedAt, daypart, lead } = edition;
   return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0) };
@@ -111,12 +118,13 @@ function snapshot(
     description: item.description.slice(0, teaserMaxChars),
     outlet: nameOf(item),
     outletDomain: item.outletDomain,
-    imageUrl: short(item.imageUrl) ?? short(item.video?.poster ?? null),
+    // Whoever shared it put a warning on the picture: it isn't drawn, large or small.
+    imageUrl: item.sensitive ? null : (short(item.imageUrl) ?? short(item.video?.poster ?? null)),
     publishedAt: item.sourcePostCreatedAt,
     kind: item.kind,
     ...(item.section ? { section: item.section } : {}),
     ...(item.flags ? { flags: item.flags } : {}),
-    ...(item.video ? { video: item.video } : {}),
+    ...(item.video ? { video: item.sensitive ? { ...item.video, poster: null } : item.video } : {}),
     postUrl: short(item.postUrl),
     ...postedBy(item),
     topics: item.topics,

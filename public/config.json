@@ -21,7 +21,8 @@
     "registrationReuseMs": 3600000
   },
   "mastodon": {
-    "timelinePageLimit": 40
+    "timelinePageLimit": 40,
+    "maxProfileSites": 8
   },
   "pipeline": {
     "timelineSource": {
@@ -30,7 +31,8 @@
       "olderPagesPerClick": 2
     },
     "contentFilter": {
-      "videoHosts": ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"]
+      "videoHosts": ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"],
+      "postTitlePattern": "\\(@[^\\s()@]+@[^\\s()@]+\\)$"
     },
     "videoResolver": {
       "embedRules": [
@@ -478,6 +480,98 @@
       ],
       "maxListEntries": 500
     },
+    "sources": {
+      "sharedPosts": "news",
+      "noNewsHosts": {
+        "encyclopedia": [
+          "wikipedia.org", "wikimedia.org", "wikidata.org", "wiktionary.org", "wikibooks.org",
+          "wikiquote.org", "fandom.com"
+        ],
+        "archive": [
+          "archive.is", "archive.ph", "archive.today", "archive.li", "archive.fo", "archive.md",
+          "archive.vn", "web.archive.org", "archive.org", "ghostarchive.org"
+        ],
+        "shop": ["amazon.com", "amazon.de", "amazon.co.uk", "amzn.to", "ebay.com", "ebay.de", "etsy.com"],
+        "campaign": [
+          "change.org", "openpetition.de", "openpetition.eu", "avaaz.org", "weact.campact.de",
+          "gofundme.com", "chuffed.org", "betterplace.org", "startnext.com", "kickstarter.com"
+        ],
+        "fiction": ["archiveofourown.org", "fanfiction.net", "wattpad.com", "fanfiktion.de"],
+        "code": ["github.com", "gitlab.com", "codeberg.org", "sourceforge.net"],
+        "document": ["docs.google.com", "drive.google.com", "forms.gle", "dropbox.com"],
+        "event": ["eventbrite.com", "eventbrite.de", "meetup.com", "pretix.eu"],
+        "appeal": ["patreon.com", "ko-fi.com", "liberapay.com", "paypal.com", "steadyhq.com"],
+        "social": [
+          "bsky.app", "x.com", "twitter.com", "facebook.com", "instagram.com", "tiktok.com",
+          "threads.net", "threads.com", "reddit.com", "linkedin.com", "pinterest.com", "t.me"
+        ]
+      },
+      "noNewsAddresses": {
+        "encyclopedia": "^[^/]+/wiki/.",
+        "shop": "^(?:shop|store)\\.|^[^/]+/(?:products?|cart|warenkorb)/.",
+        "campaign": "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?(?:petition(?:s|en)?|urgent-actions?)/",
+        "event": "^[^/]+/(?:termine?|veranstaltung(?:en)?|kalender|events?|calendar|tickets?)/.",
+        "appeal": "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|/(?:newsletter|anmeldung|sign-?up|register)/?$"
+      },
+      "noNewsPages": {
+        "encyclopediaGenerators": "^(?:mediawiki|dokuwiki)\\b",
+        "ogTypes": [
+          "product", "product.item", "product.group", "book", "books.book", "profile", "game", "place",
+          "music.song", "music.album", "video.movie", "video.tv_show"
+        ],
+        "ldTypes": [
+          "Product", "ProductGroup", "Book", "Recipe", "ProfilePage", "FAQPage", "QAPage",
+          "CollectionPage", "Event", "MusicEvent", "SoftwareApplication", "JobPosting", "Course",
+          "Movie", "TVSeries"
+        ]
+      },
+      "archivedOriginalPattern": "^https?://[^/]+/(?:web/)?(?:\\d{4,14}[a-z_]*/)?(https?://.+)$",
+      "carrierHosts": [
+        "youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly", "twitch.tv",
+        "mixcloud.com", "soundcloud.com", "spotify.com", "spreaker.com", "flipboard.com", "msn.com",
+        "news.google.com", "presseportal.de"
+      ],
+      "hostingHosts": [
+        "substack.com", "medium.com", "wordpress.com", "blogspot.com", "tumblr.com", "ghost.io",
+        "github.io", "noblogs.org", "blogger.com", "wixsite.com", "beehiiv.com", "steady.page"
+      ],
+      "claim": {
+        "newsLdTypes": [
+          "NewsArticle", "ReportageNewsArticle", "AnalysisNewsArticle", "BackgroundNewsArticle",
+          "OpinionNewsArticle", "ReviewNewsArticle", "AskPublicNewsArticle", "LiveBlogPosting"
+        ],
+        "dateMetaNames": [
+          "article:published_time", "og:article:published_time", "date", "pub_date", "pubdate",
+          "publish-date", "publishedDate", "dc.date", "DC.date", "DC.date.issued", "parsely-pub-date",
+          "sailthru.date"
+        ]
+      },
+      "standing": {
+        "voiceMinShare": 0.5,
+        "voiceMinLinks": 0.9,
+        "devotedMinShare": 0.9,
+        "devotedMinLinks": 9,
+        "devotedMinDays": 2,
+        "devotedMinArticles": 0.6,
+        "shortNameChars": 3,
+        "minAccounts": 3,
+        "minStories": 1.5,
+        "trustedAccounts": 2,
+        "trustedDays": 2,
+        "minArticleShare": 0.5,
+        "usualSectionShare": 0.9,
+        "usualSectionMinStories": 7.5
+      },
+      "book": {
+        "halfLifeMs": 2592000000,
+        "keepMs": 5184000000,
+        "maxSites": 1500,
+        "maxAccounts": 1000,
+        "maxPerEntry": 12,
+        "sitesPerAccount": 4,
+        "linkingMin": 2.5
+      }
+    },
     "storyClusterer": {
       "threshold": 0.2,
       "sameOutletThreshold": 0.75,
@@ -485,6 +579,8 @@
       "windowMs": 86400000,
       "sameOutletWindowMs": 72000000,
       "minSharedTitle": 2,
+      "oneFactSimilarity": 0.4,
+      "oneFactRare": 5,
       "minSharedRare": 1,
       "nameWords": 3,
       "rareMaxItems": 30,
@@ -787,6 +883,7 @@
   "ranking": {
     "K_BOOST": 2,
     "BASELINE_WINDOW": 50,
+    "BASELINE_MIN": 8,
     "SHRINKAGE_K": 8,
     "SIGMA_MIN": 0.5,
     "BETA": 1,
@@ -874,7 +971,8 @@
       "minStem": 4,
       "neverAfterHyphen": ["person", "product", "work"],
       "teamRoots": ["sports"],
-      "teaserKinds": ["person"]
+      "teaserKinds": ["person"],
+      "needSupport": ["Haushund", "Hauskatze"]
     },
     "statistics": {
       "halfLifeDays": 21,
@@ -1113,14 +1211,6 @@
       "minLanguageShare": 0.4
     },
     "gate": {
-      "excludedDomains": [
-        "youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "bsky.app", "x.com",
-        "twitter.com", "facebook.com", "instagram.com", "tiktok.com", "threads.net", "reddit.com",
-        "medium.com", "substack.com", "msn.com", "share.google", "news.google.com", "archive.is",
-        "archive.ph", "wikipedia.org", "github.com", "presseportal.de"
-      ],
-      "minDaysForOutlet": 2,
-      "maxOutlets": 400,
       "maxHashtags": 12,
       "minAccountAgeMs": 2592000000,
       "maxInPool": 8,
@@ -1199,8 +1289,7 @@
       "settleMs": 500,
       "restoreMs": 1800000,
       "queueMaxSeconds": 900,
-      "noneNewMs": 60000,
-      "leadCandidates": 3
+      "noneNewMs": 60000
     },
     "videoPlayer": {
       "loadTimeoutMs": 20000,
@@ -1246,17 +1335,20 @@
         "minDistinctSections": 3,
         "outletPenalty": 0.1,
         "sectionPenalty": 0.05,
+        "freshMs": 21600000,
         "recencyTauMs": 57600000,
         "popularityWeight": 0.3,
-        "coverageWeight": 0.25,
+        "coverageWeight": 0.5,
         "sharerWeight": 0.1
       },
       "lead": {
         "eligibleSections": ["germany", "world", "economy", "region"],
         "maxAgeMs": 43200000,
+        "sectionMaxAgeMs": 86400000,
         "primarySourceBonus": 0.3,
         "clusterPreferMargin": 0.1,
         "clusterMinOutlets": 2,
+        "anySectionMinOutlets": 3,
         "formatPatterns": [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",
@@ -1328,7 +1420,7 @@
   },
   "url": {
     "trackingParams": ["utm_", "at_", "fbclid", "gclid", "wt_mc", "ref", "dmcid", "c_src", "c_src2"],
-    "shortenerHosts": ["dlvr.it", "bit.ly", "t1p.de", "ebx.sh", "trib.al", "spr.ly", "ow.ly", "buff.ly", "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it"],
+    "shortenerHosts": ["dlvr.it", "bit.ly", "t1p.de", "ebx.sh", "trib.al", "spr.ly", "ow.ly", "buff.ly", "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it", "ift.tt", "share.google"],
     "truncateMinBreakFraction": 0.6
   },
   "cache": {
@@ -1378,6 +1470,8 @@
         { "term": "measure.age", "show": "age" },
         { "term": "importance.coverage", "show": "count", "zero": "skip" },
         { "term": "importance.primary" },
+        { "term": "checks.newsroom" },
+        { "term": "checks.unwarned" },
         { "term": "measure.age", "as": "freshness" }
       ],
       "lead": [
@@ -1392,8 +1486,12 @@
         { "term": "measure.age", "as": "freshness" },
         { "term": "importance.coverage", "show": "count", "zero": "skip" },
         { "term": "importance.primary" },
+        { "term": "checks.newsroom" },
+        { "term": "checks.unwarned" },
         { "term": "lead.lead" },
         { "term": "lead.leadCovered" },
+        { "term": "lead.leadPrimary" },
+        { "term": "lead.sectionLead" },
         { "term": "lead.leadNone" },
         { "term": "remarks.fewPosts" }
       ]
@@ -1472,7 +1570,7 @@
     },
     "poolBackfill": {
       "pagesPerStep": 2,
-      "maxPagesPerRun": 12,
+      "maxPagesPerRun": 20,
       "maxRunMs": 100000
     },
     "pendingCards": {

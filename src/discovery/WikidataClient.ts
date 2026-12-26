@@ -30,11 +30,14 @@ const HUMAN = "Q5";
 type Binding = Record<string, { value: string } | undefined>;
 
 /** Where a language's candidate list is stored: one for each language of the interface, as the names differ. */
-const candidatesKey = (language: string, uiLanguage: string): string => `discover:wikidata:${language}:${uiLanguage}`;
+const CANDIDATES_PREFIX = "discover:wikidata:";
+const candidatesKey = (language: string, uiLanguage: string): string => `${CANDIDATES_PREFIX}${language}:${uiLanguage}`;
 
-/** What earlier searches found for a language, however long ago — from storage only, nothing is asked for. */
-export async function cachedOutlets(storage: StorageFacade, language: string): Promise<OutletCandidate[]> {
-  const keys = await storage.list("CACHE", candidatesKey(language, ""));
+/** What earlier searches found for a language (or for any), however long ago — from storage only, nothing is asked for. */
+export async function cachedOutlets(storage: StorageFacade, language?: string): Promise<OutletCandidate[]> {
+  const prefix = language === undefined ? CANDIDATES_PREFIX : candidatesKey(language, "");
+  // Reading a key with another revision would clear it: none but these, whatever a backend lists.
+  const keys = (await storage.list("CACHE", prefix)).filter((key) => key.startsWith(prefix));
   const lists = await Promise.all(keys.map((key) => new TtlCache<OutletCandidate[]>(storage, key, CANDIDATES_REV).getStale()));
   return lists.flatMap((list) => list ?? []);
 }

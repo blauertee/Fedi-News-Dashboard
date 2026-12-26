@@ -15,6 +15,7 @@ import { ReadHistoryStore } from "./ReadHistoryStore.js";
 import { SavedStore } from "./SavedStore.js";
 import { StorySteering, type Undo } from "./StorySteering.js";
 import { StoryLanguageStore } from "./StoryLanguageStore.js";
+import { PageGate } from "./loadStoryGate.js";
 import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
 import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
 import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
@@ -100,6 +101,8 @@ export class FrontPageController {
   readonly editions: EditionStore;
   readonly steering: StorySteering;
   readonly languages: StoryLanguageStore;
+  /** Which stories are left out because of where they come from. */
+  readonly sources: PageGate;
   readonly saved: SavedStore;
   readonly history: ReadHistoryStore;
   readonly player: VideoPlayerDialog;
@@ -138,6 +141,8 @@ export class FrontPageController {
   private busy = false;
   /** The settings asked for a new edition while one was being dealt with. */
   private renewLater = false;
+  /** Whether the pool covered the whole time span when it was last looked at; only a provisional edition asks. */
+  private isFilled = false;
   /**
    * A new edition was due, the news for it couldn't be fetched, and the page has the
    * last one (`edition`) back up, `since` (`performance.now()`). `refreshedAt`: the
@@ -156,6 +161,7 @@ export class FrontPageController {
     this.saved = new SavedStore(storage);
     this.history = new ReadHistoryStore(storage);
     this.languages = new StoryLanguageStore(storage);
+    this.sources = new PageGate(storage);
     this.steering = new StorySteering({
       learner: deps.learner,
       blockedOutlets: deps.blockedOutlets,
@@ -167,7 +173,7 @@ export class FrontPageController {
     });
     const { pool } = deps;
     this.explain = new ExplainSwitch(storage);
-    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, rescore: (items) => deps.rescore(items), explain: this.explain });
+    this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, languages: this.languages, sources: this.sources, rescore: (items) => deps.rescore(items), explain: this.explain });
     this.player = new VideoPlayerDialog(root, {
       embeds: platform.embeds,
       onOpenExternal: (url) => platform.opener.open(url),
@@ -550,9 +556,12 @@ export class FrontPageController {
 
   // ---- anything new? -------------------------------------------------------------------------
 
-  /** A first load has filled the pool: replace a provisional edition if nobody is looking. */
-  poolFilled(): void {
-    if (document.hidden) void attempt("complete the first edition", this.reconsider());
+  /**
+   * A first load has filled the pool: replace a provisional edition if nobody is looking
+   * (`isCovered`: something else is in front of it). Else the bar offers it.
+   */
+  poolFilled(isCovered = false): void {
+    if (document.hidden || isCovered) void attempt("complete the first edition", this.reconsider());
     this.poolChanged();
   }
 
@@ -582,6 +591,7 @@ export class FrontPageController {
       if (this.page.shown === null && this.deps.pool.currentItems.length > 0) await this.compose("replace");
       return;
     }
+    if (current.provisional) this.isFilled = await this.deps.isPoolFull();
     const least = this.asked || this.canMakeUp ? 1 : getConfig().ui.edition.minNewForLine;
     // Most openings: nothing has come since. That is quick to see, a dry run isn't.
     if (!this.desk.hasArrivals(current, 1)) return this.say({ kind: this.asked ? "none" : "current" });
@@ -608,6 +618,8 @@ export class FrontPageController {
     if (this.checking) return;
     // Without a connection or a sign-in there is nothing to press here: the message says what is the matter.
     if (state.kind !== "new" && this.isCutOff) return this.page.setUpdate({ kind: "silent" });
+    // Made of the last few hours, it isn't up to date, whether anything new has come or not.
+    if (state.kind !== "new" && this.current?.provisional) return this.page.setUpdate({ kind: this.isFilled ? "complete" : "filling" });
     this.page.setUpdate(state.kind === "current" && !this.isUpToDate ? { kind: "idle" } : state);
   }
 

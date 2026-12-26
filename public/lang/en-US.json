@@ -28,6 +28,9 @@
       "one": "{count} new story",
       "other": "{count} new stories"
     },
+    "filling": "Earlier stories are still being added",
+    "showComplete": "Show the full edition",
+    "showCompleteShort": "Full edition",
     "newEditionNote": {
       "one": "New edition, {time} · {count} new story",
       "other": "New edition, {time} · {count} new stories"
@@ -240,11 +243,11 @@
       "rank": "{rank} of {of}"
     },
     "placeWhy": {
+      "leadPrimary": "The big picture goes to the most important story of your main sources as soon as one of theirs meets all conditions for it.",
       "lead": "The big picture of the overview goes to the most important story that meets all conditions for it.",
       "leadCovered": "Several outlets report on it. That is why it got the big picture although another story was slightly more important.",
-      "leadNone": "No story met all conditions for the big picture, so the first one with a picture stands there.",
-      "sectionLead": "The big picture of a section goes to the first story in its row that has a picture.",
-      "sectionLeadPlain": "No story of this section had a picture, so the first one stands at the top.",
+      "leadNone": "No story met all conditions for the big picture, so the most important one of the overview that may have one stands there.",
+      "sectionLead": "The big picture of a section goes to its most important story that has a picture and a newsroom behind it. Your main sources come first. Your interests only count for the row below.",
       "videoLead": "The first video of the row stands at the top.",
       "followUp": "It continues a story you have read.",
       "topics": "Only a followed hashtag brought it. Such stories always stand apart."
@@ -258,12 +261,16 @@
       "personal": "personal score"
     },
     "uses": {
-      "top": "The overview and its big picture go by it.",
-      "below": "The sections, “Worth watching” and “More news” go by it, not the overview.",
+      "top": "The overview and the big pictures of the sections go by it.",
+      "below": "The rows of the sections, “Worth watching” and “More news” go by it, not the overview and not the big pictures.",
       "both": "The whole page goes by it.",
       "neither": "Nothing on the page goes by it at the moment."
     },
     "omitted": {
+      "noStory": "The page isn't a news article",
+      "unknownVideo": "A video that isn't a news source's",
+      "unknownSource": "Only boosted, and not from a known news source",
+      "boosted": "Only boosted, and shared posts are switched off",
       "expired": "Too old",
       "hidden": "Hidden by your interests",
       "excluded": "Excluded",
@@ -287,7 +294,7 @@
       "readAt": "as of {time}",
       "direct": "came into your timeline directly",
       "boostedBy": "brought to you by a boost from {accounts}",
-      "boostIncluded": "The boost that brought the story to you is already part of the number of boosts.",
+      "boostIncluded": "The one boost that brought the story to you is part of the number of boosts. It isn't among the points if the story only came to you by being shared.",
       "arrivalUnknown": "Whether somebody's boost brought it to you isn't recorded. That is noted only since this switch is on.",
       "more": {
         "one": "And {count} more post",
@@ -307,6 +314,8 @@
       },
       "legendLabel": "What the numbers on the pictures mean",
       "short": {
+        "unwarned": "warning",
+        "newsroom": "no newsroom",
         "importance": "I {value}",
         "personal": "S {value}",
         "rank": "#{value}",
@@ -321,6 +330,10 @@
         "primary": "Main source"
       },
       "long": {
+        "sectionLead": "most important of its section",
+        "leadPrimary": "main source's most important",
+        "unwarned": "with a warning",
+        "newsroom": "no known newsroom",
         "importance": "Importance {value}",
         "personal": "Score with age {value}",
         "rank": "Rank {value} of {of}",
@@ -331,11 +344,11 @@
         "dislike": "Dislike {value}",
         "age": "{value} old",
         "freshness": "Age {value}",
-        "coverage": "{value} outlets report",
+        "coverage": "{value} newsrooms report",
         "primary": "Main source",
         "lead": "first to meet all conditions",
         "leadCovered": "preferred: several report on it",
-        "leadNone": "first with a picture; none met all",
+        "leadNone": "most important with a picture; none met all",
         "fewPosts": "Outlet hardly known"
       },
       "legend": {
@@ -351,6 +364,9 @@
       }
     },
     "terms": {
+      "freshFor": "No loss for age during",
+      "noReactions": "No reactions yet",
+      "delivering": "The boost that brought it",
       "favourites": "Favorites",
       "boosts": "Boosts",
       "points": "Points of this story",
@@ -368,7 +384,7 @@
       "noDislike": "Reduction for a dislike",
       "hashtagCap": "Highest value via hashtags",
       "base": "Base",
-      "coverage": "Outlets reporting",
+      "coverage": "Newsrooms reporting",
       "sharers": "Posts about it",
       "primary": "Main source",
       "noPrimary": "Main source",
@@ -379,6 +395,9 @@
       "subtotal": "Subtotal"
     },
     "how": {
+      "freshFor": "no story loses anything in that time. Past it by {over}",
+      "noReactions": "That says nothing about a story yet, so all without reactions get the same value, whatever their source",
+      "delivering": "doesn't count: without it the story wouldn't be here",
       "boosts": "{weight} × {boosts}",
       "points": "{log} as a logarithm, so that a few outliers don't decide everything",
       "usualForOutlet": "Known stories: {count}. As a logarithm {mean} ± {sd}",
@@ -406,7 +425,7 @@
       "lessThanUsual": "That is less than usual.",
       "asUsual": "That is quite usual.",
       "moreThanUsual": "That is more than usual.",
-      "fewPosts": "Too few stories of this outlet are known for a yardstick of its own: {count}. It is therefore judged mostly by what is usual for all outlets together. An outlet that usually gets a lot loses more with no points.",
+      "fewPosts": "Too few stories of this outlet are known for a yardstick of its own: {count}. It is therefore judged mostly by what is usual for all outlets together.",
       "comparisonMoved": "The selection used {value}, worked out at the last refresh. The figures it is compared with have moved a little since."
     },
     "whatIf": {
@@ -415,7 +434,7 @@
       "mostPopular": "with the greatest possible popularity"
     },
     "notAsked": {
-      "newsroom": "Whether the source is a newsroom isn't asked."
+      "articleDate": "Whether an article is older than the post about it isn't asked. Its age counts from the post."
     },
     "interests": {
       "noTopics": "No topic is known for this story.",
@@ -440,6 +459,8 @@
       "importance": "Importance"
     },
     "checks": {
+      "unwarned": "No warning on its picture",
+      "newsroom": "From a newsroom",
       "title": "Conditions for the big picture of the overview",
       "yes": "Yes",
       "no": "No",
@@ -447,7 +468,7 @@
       "single": "No recurring program, podcast or newsletter",
       "plain": "No opinion, no satire, no subscription needed",
       "steady": "No live blog",
-      "section": "Section: {sections}",
+      "section": "Section: {sections}. Or at least this many newsrooms report it: {count}",
       "picture": "Has a picture",
       "fresh": "At most {age} old"
     },
@@ -458,6 +479,7 @@
       "best": "Put into the overview as number {step}, with {value} after deductions for outlets and sections already there.",
       "relaxed": "There were too few stories, so a limit was loosened for it.",
       "barred": {
+        "newsroom": "It didn't enter the overview: no newsroom is known behind its source, and there were enough other stories.",
         "plain": "Opinion, satire and paywalled stories never enter the overview.",
         "single": "Recurring programs, podcasts and newsletters never enter the overview.",
         "outlet": "It didn't enter the overview: there was enough from this outlet already.",
@@ -693,7 +715,9 @@
     "allHidden": "All stories are about topics or from websites you chose to hide.",
     "showHidden": "See hidden websites",
     "otherLanguages": "All new stories are in languages that weren't chosen for this page.",
-    "showLanguages": "Choose languages"
+    "showLanguages": "Choose languages",
+    "noNewsSources": "What is here right now doesn't come from news sources, or was only passed on.",
+    "showShared": "Setting for shared posts"
   },
   "login": {
     "title": "Sign in with Mastodon",
@@ -739,7 +763,7 @@
     },
     "saved": "Saved.",
     "feedSource": "Show news from",
-    "feedSourceHint": "Everyone you follow, or just one of your Mastodon lists. The page is rebuilt when you close this window.",
+    "feedSourceHint": "Or just one of your Mastodon lists. Applies when you close this window.",
     "feedHome": "Everyone I follow",
     "feedList": "List: {title}",
     "languages": "Languages of stories",
@@ -757,8 +781,25 @@
     },
     "languagesLook": "See them",
     "languagesLookLabel": "See the hidden stories in other languages",
+    "shared": "Shared posts (boosts)",
+    "sharedShort": "Stories somebody merely passed on.",
+    "sharedHint": "Stories none of your sources posted themselves: somebody you follow merely passed them on. The page is rebuilt when you close the settings.",
+    "sharedNews": "Only from news sources",
+    "sharedNewsHint": "Shows articles by newsrooms, but no private websites and videos. The right choice for most people.",
+    "sharedNone": "None of it",
+    "sharedNoneHint": "Shows only what your sources post themselves. Fits if you mostly follow news outlets.",
+    "sharedAll": "Everything",
+    "sharedAllHint": "Also shows private websites, blogs and videos. Much of that isn't news.",
+    "leftOut": "What isn't shown",
+    "leftOutCount": {
+      "one": "{count} story left out",
+      "other": "{count} stories left out"
+    },
+    "leftOutNone": "Nothing at the moment",
+    "leftOutLook": "Look",
+    "leftOutLookLabel": "See whose stories aren't shown",
     "span": "How far back",
-    "spanHint": "A new edition considers stories from this period. The page is rebuilt when you close this window.",
+    "spanHint": "Stories from this period. Applies when you close this window.",
     "spanHours": {
       "one": "{count} hour",
       "other": "{count} hours"
@@ -808,6 +849,13 @@
     "hiddenStoriesText": "These stories aren't on the page because they are in another language, or because their language couldn't be determined.",
     "hiddenStoryFrom": "{outlet} · {language}",
     "languageUnknown": "language unclear",
+    "leftOutText": "These accounts and websites are missing from the page, altogether or in part. If something is missing by mistake: under “News”, “Shared posts” set to “Everything” shows these stories, too.",
+    "leftOutAll": {
+      "one": "Not shown at the moment ({count} story).",
+      "other": "Not shown at the moment ({count} stories)."
+    },
+    "leftOutSome": "Left out: {hidden} of {all}.",
+    "leftOutNoArticles": "Not shown at the moment. What this account links to are no articles, or they are gone.",
     "empty": "Once there are stories, you can choose sources here.",
     "done": "Done"
   },
@@ -824,6 +872,7 @@
     "steps": {
       "sources": "News sources",
       "languages": "Languages of stories",
+      "sharedPosts": "Shared posts",
       "primarySources": "Main sources",
       "regionalOutlets": "Regional sources",
       "town": "Weather",
@@ -834,6 +883,7 @@
     },
     "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty sources make for a full edition.",
     "languagesText": "Which languages should stories be in? The page doesn't show stories in other languages then, even if somebody recommends them.",
+    "sharedText": "What should the page do with stories that none of your sources posted, but somebody merely passed on?",
     "primaryText": "Which one to three outlets should come first in the overview?",
     "regionalText": "Which sources report from the area? Their stories get a section of their own.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",

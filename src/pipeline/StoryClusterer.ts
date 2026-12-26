@@ -530,7 +530,8 @@ function limitsFor(a: Doc, b: Doc, cfg: StoryClustererKnobs): { threshold: numbe
  *   one fact, however many words it has, and never enough by itself);
  * - `score` reaches the threshold.
  *
- * For near-copies (`certainThreshold`) headlines in mostly the same words, or one
+ * One fact in both titles will do where the teasers share many rare ones
+ * (`oneFactSimilarity`, `oneFactRare`). For near-copies (`certainThreshold`) headlines in mostly the same words, or one
  * containing the other, will do instead of several facts: an identical headline
  * is a single run of words. Alike teasers under different headlines won't.
  */
@@ -554,7 +555,9 @@ function compare(a: Doc, b: Doc, cfg: StoryClustererKnobs): { mismatch: Mismatch
   const score = certain ? alike : scoreOf(a, b, alike, rare, apart, cfg);
   const copied =
     certain && (sameWording(a, b) >= cfg.sameWordingShare || inTitles.length === Math.min(a.title.size, b.title.size));
-  if (!copied && facts(inTitles, a, b, cfg) < cfg.minSharedTitle) return no("title", score);
+  // Two newsrooms may headline one event differently; then the teasers have to agree on nearly all of it.
+  const sameTeaser = alike >= cfg.oneFactSimilarity && rare >= cfg.oneFactRare;
+  if (!copied && facts(inTitles, a, b, cfg) < (sameTeaser ? 1 : cfg.minSharedTitle)) return no("title", score);
   return score < threshold ? no("score", score) : { mismatch: null, score };
 }
 

@@ -32,6 +32,7 @@ const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
 const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
 const { NewsPool } = await import(`${B}/app/NewsPool.js`);
 const { EditionDesk } = await import(`${B}/app/EditionDesk.js`);
+const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
 const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 const { storiesOf } = await import(`${B}/ui/editionPage.js`);
@@ -245,7 +246,7 @@ const SECTIONS = getConfig().ui.edition.section.order;
 const item = (id, over = {}) => {
   const outletDomain = over.outletDomain ?? `o${id}.example`;
   return {
-    canonicalUrl: `https://${outletDomain}/${id}`, postUrl: null, sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0, acct: "a@b" } }, sourcePostCreatedAt: new Date(NOW - (over.ageH ?? 1) * HOUR).toISOString(), kind: "article",
+    claim: "news", canonicalUrl: `https://${outletDomain}/${id}`, postUrl: null, sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0, acct: "a@b", followed: true } }, sourcePostCreatedAt: new Date(NOW - (over.ageH ?? 1) * HOUR).toISOString(), kind: "article",
     title: `Title ${id}`, description: "", imageUrl: "https://i.example/p.jpg", tags: [], topics: [], engagement: { favourites: 1, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, ...over, outletDomain,
   };
 };
@@ -271,7 +272,7 @@ async function deskWith(items, languages, read = []) {
   const pool = new NewsPool(items);
   const editions = new EditionStore(storage);
   const clock = { now: NOW };
-  const desk = new EditionDesk({ storage, pool, editions, history: { list: async () => read }, steering: { load: async () => {}, excludes: () => false }, languages: store, now: () => clock.now });
+  const desk = new EditionDesk({ storage, pool, editions, history: { list: async () => read }, steering: { load: async () => {}, excludes: () => false }, languages: store, sources: new PageGate(storage), now: () => clock.now });
   return { storage, store, pool, editions, desk, clock };
 }
 const langOf = new Map(mixed.map((i) => [i.canonicalUrl, i.lang]));

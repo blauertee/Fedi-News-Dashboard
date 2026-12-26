@@ -57,6 +57,11 @@ export interface Strings {
     showNew: Plural;
     /** `{count}` */
     showNewShort: Plural;
+    /** The very first edition: the rest of the day is still being fetched. */
+    filling: string;
+    /** …and is there: the button to the edition with all of it, and its short form. */
+    showComplete: string;
+    showCompleteShort: string;
     /** `{time}` `{count}` */
     newEditionNote: Plural;
   };
@@ -317,9 +322,9 @@ export interface Strings {
     placeWhy: {
       lead: string;
       leadCovered: string;
+      leadPrimary: string;
       leadNone: string;
       sectionLead: string;
-      sectionLeadPlain: string;
       videoLead: string;
       followUp: string;
       topics: string;
@@ -355,6 +360,10 @@ export interface Strings {
       tagRepeat: string;
       tagFlagged: string;
       tagAlone: string;
+      boosted: string;
+      unknownSource: string;
+      unknownVideo: string;
+      noStory: string;
     };
     attention: {
       stranger: string;
@@ -409,6 +418,8 @@ export interface Strings {
         /** `{value}` */
         coverage: string;
         primary: string;
+        newsroom: string;
+        unwarned: string;
       };
       long: {
         /** `{value}` */
@@ -434,8 +445,12 @@ export interface Strings {
         /** `{value}` */
         coverage: string;
         primary: string;
+        newsroom: string;
+        unwarned: string;
         lead: string;
         leadCovered: string;
+        leadPrimary: string;
+        sectionLead: string;
         leadNone: string;
         fewPosts: string;
       };
@@ -454,6 +469,7 @@ export interface Strings {
     terms: {
       favourites: string;
       boosts: string;
+      delivering: string;
       points: string;
       usualForOutlet: string;
       usualForAll: string;
@@ -462,6 +478,7 @@ export interface Strings {
       againstOutlet: string;
       againstAll: string;
       nothingToCompare: string;
+      noReactions: string;
       strangers: string;
       popularity: string;
       interest: string;
@@ -473,6 +490,7 @@ export interface Strings {
       sharers: string;
       primary: string;
       noPrimary: string;
+      freshFor: string;
       age: string;
       bestPopularity: string;
       score: string;
@@ -497,6 +515,10 @@ export interface Strings {
       /** `{share}` `{value}` */
       againstAll: string;
       nothingToCompare: string;
+      delivering: string;
+      noReactions: string;
+      /** `{over}` */
+      freshFor: string;
       strangers: string;
       /** `{weight}` `{value}` */
       popularity: string;
@@ -535,7 +557,7 @@ export interface Strings {
       mostPopular: string;
     };
     notAsked: {
-      newsroom: string;
+      articleDate: string;
     };
     interests: {
       noTopics: string;
@@ -574,7 +596,9 @@ export interface Strings {
       single: string;
       plain: string;
       steady: string;
-      /** `{sections}` */
+      newsroom: string;
+      unwarned: string;
+      /** `{sections}` `{count}` */
       section: string;
       picture: string;
       /** `{age}` */
@@ -590,6 +614,7 @@ export interface Strings {
       best: string;
       relaxed: string;
       barred: {
+        newsroom: string;
         plain: string;
         single: string;
         outlet: string;
@@ -856,6 +881,9 @@ export interface Strings {
     showHidden: string;
     otherLanguages: string;
     showLanguages: string;
+    /** Every story was left out by `settings.shared`. */
+    noNewsSources: string;
+    showShared: string;
   };
   /** ui/FediLogin.ts + App.beginLogin status */
   login: {
@@ -926,6 +954,22 @@ export interface Strings {
     languagesHidden: Plural;
     languagesLook: string;
     languagesLookLabel: string;
+    /** What becomes of stories nobody the user follows posted, but somebody boosted. Three choices, each with a sentence. */
+    shared: string;
+    sharedShort: string;
+    sharedHint: string;
+    sharedNews: string;
+    sharedNewsHint: string;
+    sharedNone: string;
+    sharedNoneHint: string;
+    sharedAll: string;
+    sharedAllHint: string;
+    /** Whose stories the page leaves out because of where they come from (page "Sources"). */
+    leftOut: string;
+    leftOutCount: Plural;
+    leftOutNone: string;
+    leftOutLook: string;
+    leftOutLookLabel: string;
     span: string;
     spanHint: string;
     /** `{count}` */
@@ -978,6 +1022,11 @@ export interface Strings {
     /** `{outlet}` `{language}` */
     hiddenStoryFrom: string;
     languageUnknown: string;
+    leftOutText: string;
+    leftOutAll: Plural;
+    /** `{hidden}` `{all}` */
+    leftOutSome: string;
+    leftOutNoArticles: string;
     empty: string;
     done: string;
   };
@@ -996,6 +1045,7 @@ export interface Strings {
     steps: {
       sources: string;
       languages: string;
+      sharedPosts: string;
       primarySources: string;
       regionalOutlets: string;
       town: string;
@@ -1006,6 +1056,7 @@ export interface Strings {
     };
     sourcesText: string;
     languagesText: string;
+    sharedText: string;
     primaryText: string;
     regionalText: string;
     textSizeText: string;

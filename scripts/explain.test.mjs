@@ -30,6 +30,8 @@ const { legendEntries, partText, readoutFacts } = await import(`${B}/ui/StoryRea
 const { BoostLog } = await import(`${B}/explain/BoostLog.js`);
 const { total } = await import(`${B}/domain/terms.js`);
 const { originsOf } = await import(`${B}/explain/origins.js`);
+const { reactionsOf } = await import(`${B}/pipeline/sharers.js`);
+const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
 const { Ranker } = await import(`${B}/pipeline/stages/Ranker.js`);
 const { BaselineSnapshot, OutletBaselineStore } = await import(`${B}/pipeline/OutletBaselineStore.js`);
 const { storyMatcher, preference } = await import(`${B}/pipeline/StoryClusterer.js`);
@@ -124,6 +126,7 @@ function madeUp(n, outlets, seed) {
       imageUrl: r() < 0.85 ? "https://i.example/p.jpg" : null, read: r() < 0.06,
       ...(r() < 0.08 ? { title: "tagesschau in 100 Sekunden" } : {}),
       ...(r() < 0.1 ? { kind: "video", video: VIDEO } : {}),
+      ...(i % 17 === 5 ? { sensitive: true } : {}),
       ...(r() < 0.06 ? { viaTag: ["Eins", "Zwei", "Drei"][Math.floor(r() * 3)] } : {}),
       topics: ["politics", "sport", "museum", "raumfahrt", "promis", "wetter"].filter(() => r() < 0.3),
     });
@@ -147,7 +150,7 @@ function realNews(now, seed) {
 async function scored(pool, seed = 1) {
   const { storage, ...rest } = memory();
   const baselines = await new OutletBaselineStore(storage).record(
-    pool.filter((i) => !i.viaTag).map((i) => ({ domain: i.outletDomain, url: i.canonicalUrl, value: Math.log1p(i.engagement.favourites + 2 * i.engagement.reblogs) })), { insertNew: true });
+    pool.filter((i) => !i.viaTag).map((i) => ({ domain: i.outletDomain, url: i.canonicalUrl, value: new Ranker(getConfig().ranking).logEngagement(reactionsOf(i)) })), { insertNew: true });
   const topics = new TopicStore(storage);
   const counts = new CooccurrenceStore(storage);
   for (const i of pool) await counts.observe(i.topics);
@@ -160,7 +163,7 @@ async function scored(pool, seed = 1) {
   const ranker = new Ranker(getConfig().ranking);
   const interest = await new TopicScorer(new TopicHierarchy(topics, counts, getConfig().topics), counts).snapshot();
   for (const i of pool) {
-    i.popularity = ranker.popularity(baselines, i.outletDomain, i.engagement);
+    i.popularity = ranker.popularity(baselines, i.outletDomain, reactionsOf(i));
     ranker.applyScore(i, interest);
   }
   return { pool, baselines, interest, storage, seed, ...rest };
@@ -178,7 +181,7 @@ function contextOf({ pool, now }) {
   return {
     main,
     ctx: {
-      now, primarySources: new Set(main), cluster: stories.cluster, sameStory: stories.sameStory,
+      now, primarySources: new Set(main), standingOf: (i) => (["o1.example", "o4.example"].includes(i.outletDomain) ? "unknown" : "trusted"), cluster: stories.cluster, sameStory: stories.sameStory,
       excluded: (i) => (i.canonicalUrl.endsWith("7") ? "dismissed" : i.outletDomain === "o3.example" ? "blocked" : null),
       followUpOf: (i) => (i.canonicalUrl.length % 13 === 0 ? "Something read" : null),
     },
@@ -234,7 +237,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     const it = byUrl.get(a.url);
     if (!adds(a.popularityBy) || a.popularityBy.value !== it.popularity || a.popularity !== it.popularity) bad.popularity++;
     if (!adds(a.scoreBy) || a.scoreBy.value !== it.score || a.score !== it.score || term(a.scoreBy, "popularity") !== it.popularity) bad.score++;
-    if (!adds(a.points) || a.points.value !== ranker.engagementScore(it.engagement)) bad.points++;
+    if (!adds(a.points) || a.points.value !== ranker.engagementScore(reactionsOf(it))) bad.points++;
     const topics = a.topics.filter((t) => typeof t !== "string");
     const { CONVEXITY, BETA } = getConfig().ranking;
     if (term(a.scoreBy, "interest") !== BETA * Math.max(0, ...topics.map((t) => t.contribution))) bad.boost++;
@@ -248,7 +251,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     if (!adds(importance) || importance.value !== E.importance(members, ctx)) bad.importance++;
     if (!adds(personal) || term(personal, "score", "bestScore") !== Math.max(...members.map((m) => m.score))) bad.personal++;
     const [older, popular] = ["older", "mostPopular"].map((k) => story.whatIf.find((w) => w.key === k).value);
-    if (older !== E.importance(members, { ...ctx, now: ctx.now + getConfig().explain.olderMs }) || older >= importance.value || popular < importance.value) bad.whatIf++;
+    if (older !== E.importance(members, { ...ctx, now: ctx.now + getConfig().explain.olderMs }) || older > importance.value || popular < importance.value) bad.whatIf++;
   }
   check(`${name}: every number is exactly the total of its terms, and the one that was used`, Object.values(bad).every((n) => n === 0), bad);
 
@@ -265,11 +268,13 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   check(`${name}: whoever meets every condition is who could have led`, could.length === report.leadEligible && record.lead.eligible === could.length, [could.length, report.leadEligible]);
   if (could.length > 0) {
     const value = (a) => a.story.by.importance.value;
-    const best = could.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const byMain = could.filter((a) => a.story.by.importance.terms.some((t) => t.key === "primary"));
+    const most = (list) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const best = most(byMain.length > 0 ? byMain : could);
     const lead = stands.get(edition.lead);
-    const outlets = new Set([lead.url, ...lead.story.others].map((u) => byUrl.get(u).outletDomain)).size;
-    check(`${name}: the lead is the most important of them, or widely reported and nearly so`,
-      value(lead) === value(best) ? record.lead.why === "lead" : record.lead.why === "leadCovered" && outlets >= K.lead.clusterMinOutlets && value(lead) >= value(best) - K.lead.clusterPreferMargin);
+    const outlets = lead.story.by.importance.terms.find((t) => t.key === "coverage").with.count.count;
+    check(`${name}: the lead is the most important of them — of the main sources' if there are any —, or widely reported and nearly so`,
+      value(lead) === value(best) ? record.lead.why === (value(best) === value(most(could)) ? "lead" : "leadPrimary") : record.lead.why === "leadCovered" && outlets >= K.lead.clusterMinOutlets && value(lead) >= value(best) - K.lead.clusterPreferMargin);
   } else check(`${name}: nobody could: no lead`, edition.lead === null);
 
   const own = [...stands.values()].filter((a) => a.story.rank && !a.viaTag);
@@ -300,6 +305,8 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const url = "https://ostar.example/star";
   const cases = {
     unread: { read: true },
+    newsroom: { standing: "unknown" },
+    unwarned: { sensitive: true },
     plain: { flags: { opinion: true } },
     single: { title: "tagesschau in 100 Sekunden" },
     steady: { flags: { live: true } },
@@ -312,7 +319,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     // As important as it gets, so that only the condition can cost it the lead.
     const many = Object.fromEntries(Array.from({ length: 9e3 }, (_, i) => [i, { favourites: 0, reblogs: 0, at: 0, acct: "" }]));
     const pool = [item("star", { ...star, sharers: many, ...over }), plain, item("x", { ageH: 9 })];
-    const edition = E.compose(pool, null, { now: NOW }, trace);
+    const edition = E.compose(pool, null, { now: NOW, standingOf: (i) => i.standing ?? "probable" }, trace);
     const record = explainEdition({ edition, trace, items: pool, interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 });
     return { lead: edition.lead, checks: record.articles.find((a) => a.url === url).story.checks };
   };
@@ -345,7 +352,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const cluster = () => [{ leadUrl: pair[0].canonicalUrl, memberUrls: [pair[1].canonicalUrl] }];
   expect("expired", why([...base, item("old", { ageH: 40 })])("old"));
   expect("hidden", why([...base, item("h", { interestSignal: -1 })])("h"));
-  for (const reason of ["dismissed", "blocked", "language", "tagGone"]) expect(reason, why([...base, item("e")], { excluded: (i) => (i.canonicalUrl.endsWith("/e") ? reason : null) })("e"));
+  for (const reason of ["dismissed", "blocked", "language", "tagGone", "boosted", "unknownSource", "unknownVideo", "noStory"]) expect(reason, why([...base, item("e")], { excluded: (i) => (i.canonicalUrl.endsWith("/e") ? reason : null) })("e"));
   expect("excluded", why([...base, item("e")], { excluded: (i) => i.canonicalUrl.endsWith("/e") })("e"));
   expect("read", why([...base, item("r", { read: true })])("r"));
   expect("read", why([...base, pair[0], { ...pair[1], read: true }], { cluster })("one"), pair[1].canonicalUrl);
@@ -384,7 +391,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const ranker = new Ranker(getConfig().ranking);
   const zero = item("zero", { outletDomain: "quiet.example", section: "germany", ageH: 0.5, fav: 0 });
   const viral = item("viral", { outletDomain: "loud.example", section: "germany", ageH: 5, fav: 300, boosts: 200 });
-  for (const i of [zero, viral]) i.popularity = i.score = ranker.popularity(baselines, i.outletDomain, i.engagement);
+  for (const i of [zero, viral]) i.popularity = i.score = ranker.popularity(baselines, i.outletDomain, reactionsOf(i));
   const trace = E.newTrace();
   const edition = E.compose([zero, viral], null, { now: NOW }, trace);
   const record = explainEdition({ edition, trace, items: [zero, viral], interest: null, baselines, leadRank: () => 0 });
@@ -392,15 +399,19 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const of = (b, key) => b.terms.find((t) => t.key === key);
   const age = (x) => of(x.story.by.importance, "age").value;
   const pop = (x) => of(x.story.by.importance, "popularity").value;
-  check("a story without a single like leads over a viral one that is older", edition.lead === zero.canonicalUrl);
-  const [own, all] = ["againstOutlet", "againstAll"].map((k) => of(a.popularityBy, k).with.value);
-  check("…because nothing is quite usual for its outlet, though little compared with all", own > 0.3 && own < 0.5 && all < 0.3 && a.popularityBy.remarks.map((r) => r.key).join() === "asUsual", a.popularityBy);
-  check("…its popularity is far lower, and counts for less", a.popularity < 0.4 && b.popularity > 0.9 && pop(a) < pop(b));
-  check("…but age counts for more", age(a) > age(b) && a.story.by.importance.value > b.story.by.importance.value);
-  check("…three hours older it would be behind", a.story.whatIf[0].key === "older" && a.story.whatIf[0].value < a.story.by.importance.value * 0.9);
+  check("a story everybody likes leads over one half an hour old that nobody has reacted to", edition.lead === viral.canonicalUrl);
+  check("…within the first hours neither loses anything for its age", age(a) === 1 && age(b) === 1 && pop(a) < pop(b));
+  check("…no reactions yet: the value every such story gets, whatever is usual for its outlet", of(a.popularityBy, "noReactions").value === a.popularity && a.popularity === ranker.popularity(baselines, "loud.example", { favourites: 0, reblogs: 0 }) && a.popularityBy.remarks.length === 0, a.popularityBy);
+  check("…three hours older it would still be where it is", a.story.whatIf[0].key === "older" && a.story.whatIf[0].value === a.story.by.importance.value);
   // The whole range of popularity against hours: the balance the docs state.
   const alone = (popularity, ageH) => E.importance([item("p", { popularity, ageH })], { now: NOW });
-  check("from the least to the greatest popularity is worth about four hours", alone(1, 3.9) > alone(0, 0) && alone(1, 4.1) < alone(0, 0), [alone(1, 4), alone(0, 0)]);
+  const free = K.briefing.freshMs / HOUR;
+  check("from the least to the greatest popularity is worth about four hours past the first six", alone(1, free + 3.9) > alone(0, 0) && alone(1, free + 4.1) < alone(0, 0) && alone(0, free) === alone(0, 0), [alone(1, free + 4), alone(0, 0)]);
+  // The boost that brought it.
+  const brought = item("brought", { fav: 0, boosts: 1 });
+  const own = item("own", { fav: 0, boosts: 1, sharers: { s: { favourites: 0, reblogs: 1, at: NOW, acct: "o@o.example", followed: true } } });
+  const points = (i) => ranker.engagementTerms(reactionsOf(i));
+  check("the boost that brought a story is told, and taken off; a followed account's own post keeps all", points(brought).value === 0 && points(brought).terms.at(-1).key === "delivering" && points(own).value === 2 && points(own).terms.length === 2);
 }
 
 {
@@ -418,9 +429,9 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     return { ...item(`d${i}`), canonicalUrl: h.url, title: h.title, description: h.teaser ?? "", tags: h.tags ?? [], outletDomain: h.outlet, sourcePostCreatedAt: h.at, engagement, sharers: { [i]: { ...engagement, at: now, acct: `x@${h.outlet}` } }, ...(section ? { section } : {}) };
   });
   const buffers = {};
-  for (const i of items) (buffers[i.outletDomain] ??= { u: [], x: [] }).x.push(ranker.logEngagement(i.engagement));
+  for (const i of items) (buffers[i.outletDomain] ??= { u: [], x: [] }).x.push(ranker.logEngagement(reactionsOf(i)));
   const baselines = new BaselineSnapshot(buffers);
-  for (const i of items) i.popularity = i.score = ranker.popularity(baselines, i.outletDomain, i.engagement);
+  for (const i of items) i.popularity = i.score = ranker.popularity(baselines, i.outletDomain, reactionsOf(i));
   const matcher = storyMatcher(items);
   const trace = E.newTrace();
   const edition = E.compose(items, null, { now, cluster: matcher.cluster, sameStory: matcher.sameStory }, trace);
@@ -431,10 +442,11 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const [, next] = rivals(record, article).list;
   const told = [
     article.title.slice(0, 9), article.favourites, article.reblogs,
-    ...[of(article.popularityBy, "againstOutlet").with.value, of(article.popularityBy, "againstAll").with.value, article.popularity, of(i, "bestPopularity").value, of(i, "coverage").value, of(i, "sharers").value, of(i, "age").value, i.value, article.story.whatIf[0].value, next.article.popularity, next.value].map((n) => n.toFixed(2)),
+    ...[of(article.popularityBy, "noReactions")?.value ?? -1, article.popularity, of(i, "bestPopularity").value, of(i, "coverage").value, of(i, "sharers").value, of(i, "age").value, i.value, article.story.whatIf[0].value, next.article.popularity, next.value].map((n) => n.toFixed(2)),
     of(i, "age").with.age.span / 60_000, record.ranked, record.lead.eligible,
   ];
-  check("the documented example is what comes out", same(told, ["IG Metall", 0, 0, "0.39", "0.36", "0.37", "0.11", "0.27", "0.14", "0.97", "1.48", "1.23", "0.80", "1.23", 30, 57, 29]), told);
+  if (process.env.VERBOSE) console.log(JSON.stringify([article, next.article].map((a) => [a.title, a.favourites, a.reblogs, a.popularity, a.story.by.importance, a.story.others.length]), null, 1));
+  check("the documented example is what comes out", same(told, ["VW-Tarifr", 0, 0, "0.36", "0.36", "0.11", "0.55", "0.14", "1.00", "1.79", "1.79", "0.90", "1.73", 30, 57, 30]), told);
 }
 
 // ---- the desk, with the switch off and on ------------------------------------------------------------------------------------
@@ -442,7 +454,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
 const KEY = "CACHE|editionExplanations";
 async function desk(on, seed = 21) {
   const { m, reads, writes, storage } = memory();
-  const items = madeUp(150, 9, seed).map((i) => ({ ...i, lang: i.canonicalUrl.length % 5 === 0 ? "en" : "de" }));
+  const items = madeUp(150, 9, seed).map((i) => ({ ...i, claim: "news", lang: i.canonicalUrl.length % 5 === 0 ? "en" : "de" }));
   await storage.set("CACHE", "x", 1, 1);
   const base = await scored(items);
   for (const [k, v] of base.m) if (!m.has(k)) m.set(k, structuredClone(v));
@@ -457,7 +469,7 @@ async function desk(on, seed = 21) {
   const editions = new EditionStore(storage);
   const pool = new NewsPool(items);
   const clock = { now: NOW };
-  const made = new EditionDesk({ storage, pool, editions, history: new ReadHistoryStore(storage), steering, languages: new StoryLanguageStore(storage), rescore: (l) => stats.rescore(l), explain: switcher, now: () => clock.now });
+  const made = new EditionDesk({ storage, pool, editions, history: new ReadHistoryStore(storage), steering, languages: new StoryLanguageStore(storage), sources: new PageGate(storage), rescore: (l) => stats.rescore(l), explain: switcher, now: () => clock.now });
   return { m, reads, writes, storage, pool, editions, switcher, clock, steering, desk: made };
 }
 {
@@ -490,7 +502,7 @@ async function desk(on, seed = 21) {
   check("now: worked out without storing or changing anything", on.writes.length === 0 && JSON.stringify([...on.m]) === before && JSON.stringify(on.pool.currentItems) === pool, on.writes);
   const ageOf = (a) => a.story.by.importance.terms.find((t) => t.key === "age").with.age.span;
   const [then, later] = [record, now.explanation].map((e) => e.articles.find((x) => x.url === b.edition.lead));
-  check("now: importance has gone down with time", later.story.by.importance.value < then.story.by.importance.value && ageOf(later) === ageOf(then) + 3 * HOUR);
+  check("now: three hours older, and no more important for it", later.story.by.importance.value <= then.story.by.importance.value && ageOf(later) === ageOf(then) + 3 * HOUR);
   const next = await on.desk.compose(b);
   check("now: what it said is what the next edition is", next.edition.lead === now.page.lead && same(next.page.blocks, now.page.blocks) && next.edition.id === now.explanation.id);
   check("the edition before keeps its explanation", (await on.editions.loadExplanation(b.edition.id)) !== null && (await on.editions.loadExplanation(next.edition.id)) !== null);
@@ -571,7 +583,7 @@ async function desk(on, seed = 21) {
   check("boosts, on: the same goes on", same((await gate.admit(page)).map((e) => e.id), out.map((e) => e.id)));
   const log = await new BoostLog(storage).load();
   check("boosts: who boosted a post, and what came by itself", same(log, { 1: { boostedBy: ["friend@a.example", "other@d.example"] }, 91: { direct: true, boostedBy: ["friend@a.example"] } }), log);
-  const essay = item("essay", { section: "world", fav: 0, boosts: 1, ageH: 0.05, sharers: { 1: { favourites: 0, reblogs: 1, at: NOW, acct: "essay@b.example" } } });
+  const essay = item("essay", { section: "world", fav: 1, boosts: 1, ageH: 0.05, sharers: { 1: { favourites: 1, reblogs: 1, at: NOW, acct: "essay@b.example" } } });
   const plain = item("plain", { section: "world", boosts: 2 });
   const trace = E.newTrace();
   const edition = E.compose([essay, plain], null, { now: NOW }, trace);
@@ -599,7 +611,8 @@ async function desk(on, seed = 21) {
     for (const [url, place] of placesOf(pageOf(edition, pool, outletNames(pool)))) {
       const a = record.articles.find((x) => x.url === url);
       const { parts } = readoutOf(record, a, place, true);
-      const measure = place.view === "overview" && place.role !== "topics" ? "importance" : "personal";
+      // The big picture of a section goes to its most important story, too.
+      const measure = (place.view === "overview" && place.role !== "topics") || (place.role === "lead" && place.view !== "videos") ? "importance" : "personal";
       measures.add(`${measure} ${place.role}`);
       const value = (key) => parts.find((p) => p.key === key)?.with.value;
       const outlets = a.story.by.importance.terms.find((t) => t.key === "coverage")?.with.count.count ?? 1;
@@ -643,7 +656,7 @@ async function desk(on, seed = 21) {
   check("…a story of a hashtag is counted among those", at({ view: "overview", role: "topics" }, { viaTag: "T" }).parts.find((p) => p.key === "rank").with.of.count === 3);
   check("…interests that couldn't be read are left out, not made up", !short(at(row, { scoreBy: undefined })).includes("I "));
   const facts = plain(readoutFacts(at(lead)));
-  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Medien berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
+  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Redaktionen berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
   const anew = at(row, {}, false);
   check("worked out afterwards: marked, and said", anew.isRecomputed && !at(row).isRecomputed && readoutFacts(anew).startsWith("neu berechnet, Wichtigkeit"));
   check("nothing known about a story: no numbers", readoutOf(record, undefined, row, false).parts.length === 0 && readoutFacts(readoutOf(record, undefined, row, false)) === read("public/lang/de-DE.json").ranking.gone);
@@ -694,7 +707,7 @@ async function desk(on, seed = 21) {
     check(`${tag}: every term, check and remark that came up has its words`, missing.length === 0, missing);
     check(`${tag}: …as has what isn't asked`, E.NOT_ASKED.every((k) => words.notAsked[k]));
   }
-  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 7, [...keys.terms]);
+  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 9, [...keys.terms]);
 }
 
 // ---- where topics, section and language come from -----------------------------------------------------------------------------------------

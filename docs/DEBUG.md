@@ -132,8 +132,12 @@ boosts of the new stories. On a small home server most are 0 or 1 — see "A cav
 in [SCORING.md](SCORING.md).
 
 `pruned` names its `reason`: `not-article`, `unconfirmed-link` (a post without a
-card whose page couldn't be read and whose text isn't enough), `no-title`,
-`blocked-outlet`.
+card whose page couldn't be read and whose text isn't enough), `gone` (404 or 410),
+`fediverse-post` (a preview card of somebody's post elsewhere), `no-title`,
+`blocked-outlet`, and for pages that are never news their kind (`encyclopedia`, `archive`,
+`shop`, … — `pipeline.sources`) or what they declared (`product`, `Event`). What stays in the
+pool but off the page ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)) isn't here: look at
+`claim` and `sharers` on the `item` channel, and at the stored `sourceBook`.
 
 The `video` channel shows what the video resolver made of each item: `{url,
 stage:"card", video}` when the card or attachments already give a playable
@@ -229,7 +233,8 @@ editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a 
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
 down; offline), `woken` (the page is there before the network: for a moment, for longer, used
 meanwhile, in a tab left open), `updated` (the first start after an update has discarded pool,
-edition and forecast), `languages` (a timeline in several, only some chosen), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
+edition and forecast), `languages` (a timeline in several, only some chosen),
+`personal` (people boosting whatever they like among outlets' posts), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
 sizes, German and English: no sideways scrolling, every control at least 44 px),
 `first` (first load, failing load, no news, a deleted list), `tabs`, `settings`, `queue`, `signIn`,
 `setup` (from the first sign-in to simple mode, and again from the settings), `windows`
@@ -257,6 +262,8 @@ make extension
 node --experimental-websocket scripts/dev/front-page-perf.mjs [pool.json] [--throttle 4] [--runs 5]
 ```
 
+- `real-pool.mjs --gate` — what the gate would leave out of an account that follows only outlets, per account
+  and with the reason ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)); to be run after every change there.
 - `real-pool.mjs` and `front-page-shots.mjs` — for looking at the page with real content:
   the first makes a pool from cached answers of outlets' servers (through the real
   pipeline, no request), the second photographs the page with it at a chosen time of

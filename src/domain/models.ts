@@ -61,6 +61,9 @@ export interface PreviewCard {
   height: number;
   /** What the linked page declares its language to be, as the user's server read it. */
   language?: string | null;
+  /** The date of publication and the author, where the page declares them (Mastodon 4.3+). */
+  publishedAt?: string | null;
+  authorName?: string;
 }
 
 /** Minimal slice of a Mastodon status used by the pipeline. */
@@ -80,6 +83,8 @@ export interface MastodonStatus {
   hashtags: string[];
   /** Set when the status is an Announce (boost); the resolved original. */
   reblog: MastodonStatus | null;
+  /** On such an original, once resolved: the followed account that boosted it. Absent on its author's own post. */
+  boostedBy?: Account;
   mediaAttachments: MediaAttachment[];
   account: Account;
   /** BCP-47 language the author set, if any — often wrong; for a boost it is the original post's. */
@@ -153,6 +158,8 @@ export interface Account {
   createdAt?: string;
   /** The user's server has silenced the account. */
   limited?: boolean;
+  /** The websites its profile links to (hosts without `www.`). */
+  sites?: string[];
 }
 
 /** Summary stats derived from an engagement ring buffer (see `OutletBaseline`). */
@@ -189,7 +196,12 @@ export interface SharerStats extends Engagement {
    * outlet identity (`pipeline/outletIdentity`).
    */
   acct: string;
+  /** Posted by an account the user follows — not merely boosted by one, nor brought by a hashtag. */
+  followed?: true;
 }
+
+/** What a page declares itself to be: a newsroom's story, a dated article, or no story at all (`sources/pageClaim`). */
+export type PageClaim = "news" | "article" | "page";
 
 /**
  * A story of the news pool. Card fields come first, enrichment (topics, tags,
@@ -231,6 +243,14 @@ export interface NewsItem {
    *  argmin). Null when not gated. */
   gatingTopic: TopicId | null;
   read: boolean;
+  /**
+   * What the page declares itself to be, or what the preview card says the user's
+   * server read there. Absent when neither could be read: then only the source's
+   * standing vouches for the story (`sources/standing`).
+   */
+  claim?: PageClaim;
+  /** Whoever shared it marked its picture as sensitive or put a warning before it: it is shown without. */
+  sensitive?: true;
   /**
    * A video this item can play in the page's own player. Video stories carry one
    * whenever the source is playable; an article whose page embeds a video may

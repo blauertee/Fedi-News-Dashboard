@@ -330,6 +330,7 @@ export class App {
       blockedOutlets: this.blockedOutlets,
       steering: front.steering,
       languages: front.languages,
+      sources: front.sources,
       instance,
       items: () => pool.currentItems,
       loadLists: () => api.lists(),
@@ -499,6 +500,10 @@ export class App {
     if (session.pool.currentItems.length > 0 && session.pool.currentItems.every((i) => session.front.languages.hides(i))) {
       const showLanguages = { label: s.empty.showLanguages, helper: true, onClick: () => session.settings.open("languages") };
       return { title: s.empty.title, text: s.empty.otherLanguages, actions: [showLanguages] };
+    }
+    if (session.pool.currentItems.length > 0 && session.pool.currentItems.every((i) => session.front.languages.hides(i) || session.front.sources.hides(i))) {
+      const showShared = { label: s.empty.showShared, helper: true, onClick: () => session.settings.open("shared") };
+      return { title: s.empty.title, text: s.empty.noNewsSources, actions: [findSources, showShared] };
     }
     const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
     const lookBack = { label: s.empty.lookBack, helper: true, onClick: () => void this.lookBack() };
@@ -711,7 +716,7 @@ export class App {
    * fails or the tab is closed the next refresh continues.
    */
   private async completePool(): Promise<void> {
-    const { pool, front } = this.session!;
+    const { pool, front, setup } = this.session!;
     try {
       await this.platform.locks.run(REFRESH_LOCK, () =>
         withDeadline(getConfig().refresh.scheduler.taskTimeoutMs, async (signal) => {
@@ -719,7 +724,7 @@ export class App {
           await fillPool(this.cycleDeps(), pool, { signal });
         }),
       );
-      front.poolFilled();
+      front.poolFilled(setup.isShown);
     } catch (err) {
       log.warn("completing the time span failed", err);
     }
