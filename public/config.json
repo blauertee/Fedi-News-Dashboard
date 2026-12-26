@@ -1035,6 +1035,7 @@
       "requestBudget": 10,
       "maxProbes": 3,
       "probeCacheMs": 1209600000,
+      "probeOutletGrowth": 1.5,
       "maxCachedProbes": 100,
       "sampleSize": 40,
       "followedPageLimit": 200,

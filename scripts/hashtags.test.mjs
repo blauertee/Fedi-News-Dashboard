@@ -446,6 +446,24 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
 }
 
 {
+  // The first days: no outlet has been seen twice, then a few, then all of them.
+  const w = await user();
+  await w.storage.delete("CACHE", "hashtagPool");
+  await w.controller().evaluate(w.items);
+  check("no familiar outlet yet: no hashtag is judged by that", !w.server.requests.some((r) => r.includes("/tags/")) && (await w.storage.list("CACHE", "hashtagProbes")).length === 0, w.server.requests);
+  await familiar(w, "spiegel.de");
+  w.clock.now += DAY;
+  w.server.requests = [];
+  const today = () => w.items.map((i) => ({ ...i, sourcePostCreatedAt: new Date(w.clock.now - DAY / 2).toISOString() }));
+  await w.controller().evaluate(today());
+  check("one that brings nothing from it isn't followed", w.server.requests.some((r) => r.includes("/tags/")) && writes(w).length === 0, w.server.requests);
+  await familiar(w, "spiegel.de", "tagesschau.de");
+  w.clock.now += DAY;
+  await w.controller().evaluate(today());
+  check("…and is looked at again once more outlets are familiar, not two weeks later", w.server.followedTags.has("raumfahrt"), w.server.requests);
+}
+
+{
   const w = await user();
   for (const id of ["Klimawandel", "Schach"]) await w.patch((s) => void s.tags.push(managed(tagKey(id), { name: id })));
   for (const name of ["Klimawandel", "Schach"]) w.server.followedTags.set(tagKey(name), name);
@@ -605,12 +623,19 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   await w.controller().signingOut(true);
   let s = await w.state();
   check("signing out and keeping the settings: the tags stay, and so does the record of them", w.server.followedTags.size === 1 && s.enabled && s.tags.length === 1 && w.server.requests.length === 0, s);
-  w.clock.now += DAY + 1;
   await w.controller().evaluate(w.items); // signed in again, to the same account
   s = await w.state();
   check("…so that everything goes on as before", s.enabled && s.tags[0]?.status === "following" && writes(w).length === 0, s);
   await w.controller().signingOut(false);
   check("signing out and deleting the settings unfollows them", w.server.followedTags.size === 0 && (await w.state()).tags.length === 0, await w.state());
+
+  // Somebody else signs in on this device, and there is nothing to follow or to look after.
+  const other = await user();
+  await other.storage.set("CACHE", "hashtagEvidence", [], 1);
+  await other.controller().signingOut(true);
+  other.server.me = "2";
+  await other.controller().evaluate(other.items);
+  check("the settings kept, but another account: off with the first refresh, not with the first candidate", !(await other.state()).enabled && writes(other).length === 0, await other.state());
 
   const u = await user();
   u.server.followedTags.set("garten", "Garten");
@@ -809,7 +834,8 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   const de = new Set(["de"]);
   const known = async () => [...(await recognisedOutlets(w.storage, await memory.load(), de))].sort().join();
   await memory.learn(items("https://www.zeit.de/a", "https://blog.example/einmal"), NOW);
-  check("an outlet seen once is no familiar one", (await known()) === "");
+  await memory.learn(items("https://www.zeit.de/a"), NOW + 3_600_000);
+  check("an outlet seen on one day is no familiar one", (await known()) === "");
   await memory.learn([...items("https://www.zeit.de/b"), { ...items("https://fremd.example/x")[0], viaTag: "KI" }], NOW + DAY);
   await memory.learn([{ ...items("https://fremd.example/y")[0], viaTag: "KI" }], NOW + 2 * DAY);
   check("the outlets the followed accounts bring are; what a hashtag brought never becomes one", (await known()) === "zeit.de", await known());

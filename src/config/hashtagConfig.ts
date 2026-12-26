@@ -176,9 +176,11 @@ export interface HashtagFollowConfig {
     minFollowGapMs: number;
     /** API requests per evaluation. */
     requestBudget: number;
-    /** Candidates looked up per evaluation (two requests each), and how long an answer holds. */
+    /** Candidates looked up per evaluation (two requests each), and how long an answer holds… */
     maxProbes: number;
     probeCacheMs: number;
+    /** …unless this many times as many outlets are familiar by now: then the tag may bring more. */
+    probeOutletGrowth: number;
     maxCachedProbes: number;
     sampleSize: number;
     followedPageLimit: number;
@@ -309,6 +311,7 @@ export const DEFAULT_HASHTAGS: HashtagFollowConfig = {
     requestBudget: 10,
     maxProbes: 3,
     probeCacheMs: 14 * DAY_MS,
+    probeOutletGrowth: 1.5,
     maxCachedProbes: 100,
     sampleSize: 40,
     followedPageLimit: 200,

@@ -3,6 +3,7 @@ import type { NewsItem } from "../domain/models.js";
 import { cachedOutlets } from "../discovery/WikidataClient.js";
 import { SatireSources } from "../app/OutletListStore.js";
 import { normalizeOutletId } from "../pipeline/outletIdentity.js";
+import { dayOf } from "./evidence.js";
 import { rubricsOf } from "./specificity.js";
 import { getConfig } from "../config/Config.js";
 
@@ -15,8 +16,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface PoolFacts {
   /** URL section name -> outlets that use it. */
   rubrics: Record<string, string[]>;
-  /** Domain -> evaluations in which a followed account had a story from it. */
+  /** Domain -> days on which a followed account had a story from it when it was looked at. */
   outlets: Record<string, number>;
+  /** The day of the last look (`evidence.dayOf`). */
+  day?: number;
   /** Stories of the last 24 hours at the last look. */
   perDay: number;
 }
@@ -49,10 +52,16 @@ export class PoolMemory {
       }
     }
     const outlets = new Map(Object.entries(facts.outlets));
-    for (const domain of new Set(own.map((i) => i.outletDomain))) outlets.set(domain, (outlets.get(domain) ?? 0) + 1);
+    const day = dayOf(now);
+    // Looked at again on the same day (a failed evaluation is repeated): new ones only.
+    const again = facts.day === day;
+    for (const domain of new Set(own.map((i) => i.outletDomain))) {
+      if (!again || !outlets.has(domain)) outlets.set(domain, (outlets.get(domain) ?? 0) + 1);
+    }
     const next: PoolFacts = {
       rubrics: top(rubrics, specificity.maxRubrics, (o) => o.length),
       outlets: top(outlets, gate.maxOutlets, (n) => n),
+      day,
       perDay: own.filter((i) => now - Date.parse(i.sourcePostCreatedAt) < DAY_MS).length,
     };
     await this.storage.set("CACHE", KEY, next, REVISION);

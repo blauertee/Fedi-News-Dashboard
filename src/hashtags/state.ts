@@ -53,6 +53,8 @@ export interface HashtagState {
   enabled: boolean;
   /** Whose account this is about; null as long as the server hasn't said. */
   accountId: string | null;
+  /** Signed out since: the next evaluation has to ask who is signed in now, whatever else there is to do. */
+  signedOut: boolean;
   tags: ManagedTag[];
   /** Tags the user follows on Mastodon themselves, as last read: never touched. */
   manual: string[];
@@ -74,6 +76,7 @@ export interface HashtagState {
 export const INITIAL_HASHTAG_STATE: HashtagState = {
   enabled: false,
   accountId: null,
+  signedOut: false,
   tags: [],
   manual: [],
   cooldown: {},

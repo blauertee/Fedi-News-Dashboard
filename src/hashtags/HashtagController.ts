@@ -30,6 +30,8 @@ const PROBES_REV = 1;
 /** What the server said about a tag, remembered so it isn't asked every day. */
 interface Probe {
   at: number;
+  /** How many outlets a story could come from then. */
+  outlets: number;
   name: string;
   supply: Supply;
   /** The user follows it already. */
@@ -107,7 +109,7 @@ export class HashtagController {
       if (me) {
         await this.change((s) => {
           if (s.accountId !== null && s.accountId !== me.id) endAccount(s); // the record is another account's
-          Object.assign(s, { enabled: true, accountId: me.id });
+          Object.assign(s, { enabled: true, accountId: me.id, signedOut: false });
         });
       }
       return;
@@ -176,7 +178,11 @@ export class HashtagController {
     if (!before.enabled && before.tags.length === 0) return;
     if (keepsSettings) {
       // Never learned whose account it was: then the consent must not pass to the next one.
-      if (before.accountId === null) await this.change((s) => endAccount(s));
+      await this.change((s) => {
+        if (s.accountId === null) return endAccount(s);
+        s.signedOut = true;
+        s.nextEvalAt = 0;
+      });
       return;
     }
     await this.change((s) => leaveAll(s));
@@ -251,7 +257,7 @@ export class HashtagController {
     let candidates = !state.enabled || problem ? [] : screen(input);
     this.trace("screen", candidates.slice(0, config.evaluation.maxCachedProbes));
     const asks = candidates.some((c) => c.verdict === "probe");
-    if (!asks && state.tags.length === 0 && state.orphans.length === 0) return this.finish(now);
+    if (!asks && !state.signedOut && state.tags.length === 0 && state.orphans.length === 0) return this.finish(now);
 
     // From here on the server is needed. Whose account is it? A renewed sign-in
     // can end up on another one, and neither consent nor record carries over.
@@ -323,11 +329,15 @@ export class HashtagController {
       knobs: gate,
       known: new Set(items.map((i) => i.canonicalUrl)),
     };
+    // Nobody is familiar yet: every tag would seem to bring nothing.
+    if (rules.outlets.size === 0) return [];
+    const isRecent = (p: Probe): boolean =>
+      input.now - p.at < evaluation.probeCacheMs && rules.outlets.size <= p.outlets * evaluation.probeOutletGrowth;
     const admissions: Admission[] = [];
     let asked = 0;
     for (const c of candidates) {
       const cached = Object.hasOwn(probes, c.tag) ? probes[c.tag] : undefined;
-      let probe = reuse && cached && input.now - cached.at < evaluation.probeCacheMs ? cached : undefined;
+      let probe = reuse && cached && isRecent(cached) ? cached : undefined;
       if (probe && (probe.following || probe.supply.reasons.length > 0)) continue; // looked at lately, no
       if (asked >= evaluation.maxProbes || budget.remaining < 3) break; // keep one for the follow itself
       budget.take(2);
@@ -344,6 +354,7 @@ export class HashtagController {
       throwIfAborted(signal);
       probe = {
         at: input.now,
+        outlets: rules.outlets.size,
         name: tagKey(info.name) === c.tag ? info.name : written,
         supply: assessSupply(info, sample, rules, knobs, c.explicit),
         following: info.following === true,
@@ -525,6 +536,7 @@ export function reconcile(
   now: number,
 ): void {
   s.accountId = accountId;
+  s.signedOut = false;
   const there = new Set(followed.names.map(tagKey));
   const known = new Map(followed.names.map((name) => [tagKey(name), name]));
   for (const o of s.orphans.filter((x) => x.accountId === accountId)) {
@@ -568,7 +580,7 @@ function endAccount(s: HashtagState): void {
   const orphans = accountId === null ? [] : tags.map((t) => ({ accountId, tag: t.name }));
   const kept = [...s.orphans, ...orphans].slice(-getConfig().hashtagFollow.control.maxOrphans);
   Object.assign(s, {
-    enabled: false, accountId: null, tags: [], manual: [], cooldown: {}, never, topics,
+    enabled: false, accountId: null, signedOut: false, tags: [], manual: [], cooldown: {}, never, topics,
     notice: null, nextEvalAt: 0, lastFollowAt: 0, problem: null, orphans: kept,
   } satisfies HashtagState);
 }
