@@ -795,6 +795,8 @@ const scenarios = {
       try {
         const title = await s.until("document.querySelector('.empty__title')?.textContent ?? null", Boolean, 30_000);
         check("a feed without news explains itself", title === DE.empty.title && (await s.ev("[...document.querySelectorAll('.empty .btn')].map((b) => b.textContent)")).includes(DE.empty.findSources), title);
+        // Discover opens by itself in this tab, once, and asks whom the user follows: that is not the next tab's doing.
+        for (let i = 0; i < 50 && !fake.requests.some((r) => r.includes("/following")); i++) await sleep(100);
         const before = fake.requests.length;
         await s.ev("window.__fedi.storage.set('CACHE', 'discover:offered', true, 1)");
         await reload(s.send);
