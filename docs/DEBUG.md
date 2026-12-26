@@ -392,6 +392,10 @@ make extension
 node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures page hostile play extension]
 ```
 
+`shifted-clock.mjs` runs every node suite with the wall clock moved, from two days back to
+400 days ahead: a suite that fixes "now" while something in its path reads the real clock
+passes today and fails some day. Not part of `npm test` (it takes five times as long).
+
 The seeds write the stores directly, so they mirror the storage keys/revisions
 (`REV` in `front-page.fixtures.mjs`, `seed.js`) — bump them there when a revision
 changes (AGENTS.md Rule 4).

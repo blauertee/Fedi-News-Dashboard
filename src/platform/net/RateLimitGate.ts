@@ -52,6 +52,11 @@ export class RateLimitGate {
     return until > this.now() ? until : 0;
   }
 
+  /** When to come back after a 429: as `blockedUntil`, and now by the gate's own clock if nothing is known. */
+  retryAt(host: string): number {
+    return this.blockedUntil(host) || this.now();
+  }
+
   /** Fold a response's status + rate-limit headers into the host's state. */
   observe(host: string, res: Pick<NetResponse, "status" | "headers">): void {
     const { minRemaining, defaultBackoffMs, maxBackoffMs } = getConfig().net.rateLimit;

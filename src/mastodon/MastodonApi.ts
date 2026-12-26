@@ -334,7 +334,7 @@ export class MastodonApi {
   /** Throw the typed error for a non-2xx answer. */
   private fail(res: NetResponse, what: string): never {
     if (res.status === 429) {
-      throw new RateLimitedError(this.instance, this.net.rateLimits.blockedUntil(this.instance) || Date.now());
+      throw new RateLimitedError(this.instance, this.net.rateLimits.retryAt(this.instance));
     }
     throw new HttpError(`${what} failed: HTTP ${res.status}`, res.status);
   }

@@ -245,7 +245,7 @@ export class HashtagController {
     if (problem === "permission") return this.finish(now);
 
     // Each of these takes a slow computer a moment: the page may react in between.
-    const at = await loadTopics(storage, state);
+    const at = await loadTopics(storage, state, this.now);
     await breath();
     const seen = byTag(await this.evidence.load(), at.keyOf);
     await breath();

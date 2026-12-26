@@ -183,10 +183,10 @@ export class LearnedLinks {
 }
 
 /** A linker with everything known right now. Reads the packaged dictionary and storage, never the network. */
-export async function openTopicLinker(storage: StorageFacade): Promise<TopicLinker> {
+export async function openTopicLinker(storage: StorageFacade, now: () => number = Date.now): Promise<TopicLinker> {
   const [index, learned, splits] = await Promise.all([
     sharedDictionary(),
-    new LearnedLinks(storage).all(),
+    new LearnedLinks(storage, now).all(),
     new TopicSplitStore(storage).all(),
   ]);
   return new TopicLinker(index, learned, splits);

@@ -188,10 +188,10 @@ export function byTag(log: readonly (Omit<ShownStory, "tags"> & { topics: TopicI
 }
 
 /** Read it all from storage and the packaged dictionary, never from the network — in a few shorter steps. */
-export async function loadTopics(storage: StorageFacade, known: Known): Promise<TopicsNow> {
-  const data = await new CooccurrenceStore(storage).snapshot(); // a copy of our own
+export async function loadTopics(storage: StorageFacade, known: Known, now: () => number): Promise<TopicsNow> {
+  const data = await new CooccurrenceStore(storage, now).snapshot(); // a copy of our own
   const tree = await new TopicStore(storage).getTree();
-  const linker = await openTopicLinker(storage);
+  const linker = await openTopicLinker(storage, now);
   await breath();
   const steps = workingOut(tree, data, (id) => linker.relink(id), known, conceptNames(linker));
   return inSlices(steps, getConfig().hashtagFollow.evaluation.sliceMs);
