@@ -109,7 +109,10 @@ site allows it).
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
   extension never looks at the websites you visit. If you limit the page to certain
-  languages, most pages in other languages aren't fetched at all.
+  languages (Settings → News → Languages of stories), the pages of stories that are clearly
+  in another language aren't fetched: about half of those. The others have to be opened to
+  find out, or because their link preview names a language you chose. The choice itself
+  is stored on your device and sent to nobody.
 - In Firefox the background refresh (above) reads these pages too, so a site can
   see such a request while no news tab is open. Pictures and videos are never
   loaded in the background.
@@ -220,7 +223,7 @@ The weather is **off** until someone enters a town in the setup or in Settings. 
   hour (temperature, what it feels like, chance of rain, clouds and rain, gusts,
   daylight) and by day (highest and lowest temperature, chance of rain, clouds and rain).
 - **Clicking the weather contacts nobody.** The view it opens is part of the
-  extension and shows the forecast fetched last. Open-Meteo doesn't learn that, or
+  extension and shows the forecast fetched last, whatever its age. Open-Meteo doesn't learn that, or
   how often, you look at it. Only the credit "Weather data: Open-Meteo" is a link: it
   opens that website in a tab, without your town in the address.
 - Official severe-weather warnings are **not** part of it: the service has none, and

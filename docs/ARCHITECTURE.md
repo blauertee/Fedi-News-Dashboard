@@ -371,6 +371,9 @@ same items (`NewsPool` just carries them).
   (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
   are there to keep such stories out of the top block and from standing at the top of any
   view (`mayLead` in `ui/frontPageModel`; a live format may be in the top block).
+  `paywalled` goes by what the page declares. spiegel.de declares every one of its articles
+  not free, so that claim is ignored (`paywallClaimIgnoredHosts`) and only the mark its pages
+  carry for subscriber stories counts; without its page a Spiegel story passes for free.
 - **Outlet identity** — `outletDomain` (host without `www.`) and
   `sharers[id].acct` (`user@instance` of the account that posted it, for a boost
   the original author). `outletIdentity(item)` gives both, `matchesOutlet(identity,
@@ -821,15 +824,17 @@ weather, `ui/SettingsDialog` and
 - **Never a request at page open.** The page reads storage only. The network is
   used in two places: `services.refresh()` inside the refresh cycle
   (`runRefreshCycle({ startPage })`, so tab and Firefox background alike, once per
-  due time for all tabs), and explicit clicks in the settings or the setup. After a first load —
-  which used the network anyway — it runs once outside the cycle. It never
+  due time for all tabs), and explicit clicks in the settings or the setup. A first load, which is
+  no cycle, runs it beside the news. It never
   throws, runs even when the news failed, and does nothing while nothing is
   switched on. Other tabs re-read storage on `refreshed` or `startPage` messages.
 - **Weather.** Off until a town is confirmed. The place search is one request per
   click; stored and sent afterwards are the name (stored only) and coordinates
   rounded to `startPage.weather.gridDegrees`. A report holds 72 hours and eight
   days, so `glanceOf` shows the *current* hour and day from an older report
-  without asking again. **Open-Meteo** was chosen over Bright Sky (DWD): place
+  without asking again. An answer that fails is not asked for again for
+  `negativeCacheTtlMs` — unless there was no connection at all, which says nothing about the
+  service. **Open-Meteo** was chosen over Bright Sky (DWD): place
   search, daily values and probabilities from one operator in ~6 KB, not only for
   Germany; its price is *non-commercial use only* and the attribution link
   (CC BY 4.0) that must stand next to the data. Another provider is a class behind

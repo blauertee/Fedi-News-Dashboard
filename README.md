@@ -36,7 +36,7 @@ implementations, not a fork.
 > **Installing it for someone:** [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md)
 > walks through getting the Firefox extension signed by Mozilla (`make ext-sign`)
 > and installing it as the new-tab and home page on another person's PC. What the app sends where:
-> [docs/PRIVACY.md](docs/PRIVACY.md).
+> [docs/PRIVACY.md](docs/PRIVACY.md). What each version brought: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
 
@@ -500,7 +500,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.0",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.1",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -827,6 +827,10 @@ The news pool keeps itself fresh — and the page still.
   next view, so no story moves; only "offline" and "signed out" show at once, if the page
   is at its very top. A first load that failed is tried again by itself, and as soon as
   the connection is back.
+- **Awake before the network.** After a night's sleep the computer shows the page before it is
+  online. A page waiting for its morning edition asks again for a few seconds; if that isn't
+  enough, yesterday's edition says that news are being fetched, and the new one replaces it by
+  itself, once — unless somebody has begun to use the page: then the button offers it.
 - **Hang-proof lock holder.** A refresh, or a run that fetches older stories, holding the lock is
   bounded by `refresh.scheduler.taskTimeoutMs`
   ([`withDeadline`](src/platform/sync/Deadline.ts)): past it the run is abandoned —
@@ -953,7 +957,8 @@ The extension *is* the browser's new-tab page, so it does a start page's jobs to
 
 - **Weather** — off until a town is chosen; Open-Meteo (non-commercial use,
   CC BY 4.0), rounded coordinates, fetched with the news at most every two hours. A click
-  on it shows the coming hours and days on the page itself, from what was fetched last.
+  on it shows the coming hours and days on the page itself, from what was fetched last:
+  that asks nobody. With little room at the top it gets shorter, down to its symbol.
 - **Reader view** — in Firefox on a computer, articles open in the browser's reader
   view (on by default), falling back to the normal page where the reader has
   nothing to show; closing the tab returns to the page.
@@ -1292,8 +1297,8 @@ No instance at hand? `scripts/dev/verify-front-page.mjs` drives the dev page in 
 Chrome with a made-up news pool and a **stubbed network** (a fake instance and news
 pages answered over CDP) and checks the front page end to end — the same edition on
 every opening, no change while it is looked at, the update button, views and Back,
-that nothing a click does moves another story, the keyboard, the morning after,
-offline and signed out, missing pictures, a timeline in several languages, the setup checklist, and every view and window
+that nothing a click does moves another story, the keyboard, the morning after, also
+before the network is back, the first start after an update, offline and signed out, missing pictures, a timeline in several languages, the setup checklist, and every view and window
 at three widths in two languages (see
 [docs/DEBUG.md](docs/DEBUG.md#browser-checks-without-an-instance)).
 `scripts/dev/verify-i18n.mjs` does the same for languages: German and English
@@ -1318,7 +1323,7 @@ German at 1280px and 390px, every provider playing) and the Chrome extension bui
 Firefox: no request with the weather in place, reader view and its fallbacks, setup
 through Settings with Firefox's consent prompt, and the queue.
 `scripts/dev/verify-weather.mjs` checks the weather view on the dev page: opening and closing,
-no request, every window, text size and theme.
+no request, every window, text size and theme, and that the weather in the top line is always there to be clicked.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
 `scripts/dev/front-page-perf.mjs` measures the extension page with a throttled CPU, and
