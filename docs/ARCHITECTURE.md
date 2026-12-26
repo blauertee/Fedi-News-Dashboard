@@ -186,6 +186,7 @@ src/                        TypeScript only — compiled to native ES modules
   explain/                  "Explain the ranking" (docs/SCORING.md §8): reads what the ranking returns, changes nothing
     record.ts               What an edition was composed from: the composer's trace and the ranking's lists of terms (pure)
     story.ts                Where a story stands, and among whom (pure)
+    readout.ts              The few numbers on its picture, chosen by `explain.readout` in the config (pure)
     BoostLog.ts             CACHE: who boosted a post into the timeline; noted only while the switch is on
     origins.ts              Where a story's topics, section and language come from, asked again of what is kept
   ui/                       View layer (DOM only; no network/storage)
@@ -197,6 +198,7 @@ src/                        TypeScript only — compiled to native ES modules
     editionPage.ts          An edition with copies of its stories: what is stored and drawn
     Masthead.ts             Date, list of editions, weather, tabs, update control
     StoryCard.ts            One story: lead, row, text only; menu, stub with Undo
+    StoryReadout.ts         Its key numbers on the picture, and the line that explains them; termText.ts: words for terms
     Notice.ts               The one place for messages; never moves a story
     Toast.ts                The answer to an action, with Undo
     dialog.ts               The common window; in it: SavedDialog.ts (saved, recently read), WhyDialog.ts, …
@@ -741,7 +743,8 @@ every story — the steps into the top block, why one has no place. It never ask
 anything, so the edition is the same without. `EditionDesk` passes one only while the switch is
 on, `explain/record` puts it together with the counts, topics and baselines, and
 `EditionStore` keeps the last few beside the editions they belong to. A failure there costs
-the page nothing.
+the page nothing. The numbers on the pictures are ready before a page is drawn
+(`FrontPageController.readouts` → `PageState`), so nothing appears on it later.
 
 **When** (`decideEdition`, only for a page being opened, hidden or shown again):
 `keep`, `compose`, or — if a new edition is due but the last refresh is older than

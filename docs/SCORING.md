@@ -414,9 +414,10 @@ by it, decayed with age. The top block is not: it goes by importance
 
 ## 8. Reading the ranking explanation
 
-**Settings → Display → Explain the ranking** (off by default, `ExplainSwitch`) puts a
-button "Rank" on every story. It opens "Why am I seeing this?" with every number below the
-sentences; "Ranking of this edition" (from there, or from the settings) is a table of *all*
+**Settings → Display → Explain the ranking** (off by default, `ExplainSwitch`) puts every
+story's key numbers on its picture. A click on them opens "Why am I seeing this?" with every
+number below the sentences; "Ranking of this edition" (from there, from the line above the
+stories, or from the settings) is a table of *all*
 articles that were up for selection, those that didn't make it with the reason. This is a
 part of the product, for whoever wants to know — not the developers' hook ([DEBUG.md](DEBUG.md)).
 
@@ -441,6 +442,32 @@ To change a rule, change what its function returns, and give new keys their word
 | The big picture of a view | `FrontView.leadWhy` (`ui/frontPageModel`), `CompositionTrace.lead.why` | `ranking.placeWhy` |
 | Why a story isn't there | `Omission`, `TopBar` | `ranking.omitted`, `ranking.selection.barred` |
 | "For comparison" | `TracedStory.whatIf` (`traceStories`) | `ranking.whatIf` |
+
+**The read-out on the pictures** answers "why is this here?" at a glance. The line above the
+stories explains its signs (German in brackets):
+
+| Sign | Is | From |
+|---|---|---|
+| `I` (`W`) or `S` (`P`) | the measure the story's place goes by: importance in the overview, the personal score in the sections and for hashtag stories | `measure` |
+| `#` | its rank by that measure among all stories up for selection | `rank` |
+| `★` `⟲` | favourites and boosts, as counted when the edition was made | `points.favourites`, `points.boosts` |
+| `P` (`B`) | popularity | `popularity` |
+| `T` (`I`) | what your topics add; `–` nothing; with `×`, what a disliked one costs | `score.interest`, `score.dislike` |
+| `2.7 h` | its age when the edition was made, counted from the post | `measure.age` |
+| `2 outlets`, `Main source` | said if it is so | `importance.coverage`, `importance.primary` |
+| `×0.84` | what the age leaves of the measure | `measure.age` |
+| `≈` | worked out afterwards: the edition was made with the switch off | |
+
+It is chosen from the lists above and works out nothing (`explain/readout`): which terms, in
+which order, is `explain.readout.small`, and `.lead` for a view's large picture, which has room for
+words and says why it is the large one. **A new term gets there by an entry in both lists**,
+`{ "term": "importance.standing" }`: the list and the key; `show` for something the term says about
+itself instead of its value, `zero` for what a 0 looks like, `as` for other words. Its words are
+`ranking.readout.short`, `.long` and, if it needs explaining, `.legend`; without any it goes by its
+key. The most telling come first, because a small picture shows only as many lines as it has
+room for; the rest is a click away, and a screen reader hears all of it. The read-out lies on
+the picture and takes no room, so no story is laid out differently for it; one without a
+picture has it as a line of its own.
 
 **One example** (pinned by the same test: real headlines of 21 December 2026, 17:05, with
 made-up reactions). The big picture of the overview is *"IG Metall will zum Jahresanfang zu
