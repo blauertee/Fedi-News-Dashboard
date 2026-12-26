@@ -1029,6 +1029,7 @@
     },
     "evaluation": {
       "periodMs": 86400000,
+      "sliceMs": 12,
       "retryMs": 7200000,
       "unsupportedRetryMs": 2592000000,
       "minFollowGapMs": 259200000,

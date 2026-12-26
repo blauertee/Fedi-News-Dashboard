@@ -10,7 +10,7 @@ import { TopicStore } from "../topics/TopicStore.js";
 import { isHashtag, tagKey, type PoolTopic } from "./specificity.js";
 import type { HashtagState } from "./state.js";
 import { getConfig } from "../config/Config.js";
-import { breath } from "../util/breath.js";
+import { atOnce, breath, inSlices, type Steps } from "../util/breath.js";
 
 /**
  * **The only place where followed hashtags touch the topic layer.** Topics are
@@ -63,13 +63,18 @@ type Known = Pick<HashtagState, "tags" | "never" | "manual" | "cooldown" | "topi
  * `dictionary`: the names of the concepts known anyway, for telling an umbrella term
  * (Klimaschutz, Klimapolitik, … under Klima) before the pool has shown it.
  */
-export function topicsNow(
+export function topicsNow(...of: Parameters<typeof workingOut>): TopicsNow {
+  return atOnce(workingOut(...of));
+}
+
+/** The same, topic by topic: thousands of them take a slow computer a while. */
+function* workingOut(
   tree: TopicTree,
   data: Pick<CoData, "n" | "df" | "by" | "spelled" | "hashtags">,
   relink: (id: TopicId) => TopicId,
   known: Known,
   dictionary: Iterable<{ id: TopicId; name: string }> = [],
-): TopicsNow {
+): Steps<TopicsNow> {
   // Counts and tree by today's ids: two ids of what is one topic now are added up.
   const today = new Map<TopicId, TopicId>();
   const idNow = (id: TopicId): TopicId => today.get(id) ?? today.set(id, relink(id)).get(id)!;
@@ -78,11 +83,15 @@ export function topicsNow(
     const now = idNow(id);
     return gathered.get(now) ?? gathered.set(now, { df: 0, by: {}, spelled: {}, hashtags: {} }).get(now)!;
   };
-  for (const [id, c] of Object.entries(data.df)) at(id).df += c;
+  for (const [id, c] of Object.entries(data.df)) {
+    at(id).df += c;
+    yield;
+  }
   for (const part of ["by", "spelled", "hashtags"] as const) {
     for (const [id, counts] of Object.entries(data[part])) {
       const into = at(id)[part];
       for (const [k, c] of Object.entries(counts)) into[k] = (Object.hasOwn(into, k) ? into[k]! : 0) + c;
+      yield;
     }
   }
   for (const id of [...Object.keys(tree), ...SEED_TOPIC_ROOTS]) at(id);
@@ -92,6 +101,7 @@ export function topicsNow(
   const topics = new Map<string, PoolTopic>();
   const spellings = new Map<string, string>();
   for (const [id, g] of [...gathered].sort((a, b) => b[1].df - a[1].df || (a[0] < b[0] ? -1 : 1))) {
+    yield;
     const own = Object.entries(known.topics).filter(([tag, of]) => rank.has(tag) && idNow(of) === id).map(([tag]) => tag);
     const hashtag = hashtagFor(g.hashtags, own, rank);
     const key = hashtag === null ? tagKey(id) : tagKey(hashtag);
@@ -117,6 +127,7 @@ export function topicsNow(
   for (const { id, name } of dictionary) {
     const folded = tagKey(name);
     if (!spellings.has(folded)) spellings.set(folded, keys.get(id) ?? tagKey(id));
+    yield;
   }
   return {
     topics: topicView(tree, keyOf),
@@ -182,7 +193,8 @@ export async function loadTopics(storage: StorageFacade, known: Known): Promise<
   const tree = await new TopicStore(storage).getTree();
   const linker = await openTopicLinker(storage);
   await breath();
-  return topicsNow(tree, data, (id) => linker.relink(id), known, conceptNames(linker));
+  const steps = workingOut(tree, data, (id) => linker.relink(id), known, conceptNames(linker));
+  return inSlices(steps, getConfig().hashtagFollow.evaluation.sliceMs);
 }
 
 /** The dictionary's concepts by their German names, as compounds are a German matter; people's names build on nothing. */

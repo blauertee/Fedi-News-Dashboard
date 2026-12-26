@@ -13,11 +13,11 @@ import { deliveryOf, userLanguages } from "./TagGate.js";
 import { poolView, tagKey } from "./specificity.js";
 import { byTag, loadTopics } from "./topicSource.js";
 import { assessSupply, type Supply } from "./supply.js";
-import { admit, plan, reasonOf, review, screen, type Admission, type DecisionInput } from "./decide.js";
+import { admit, plan, reasonOf, review, screening, type Admission, type Candidate, type DecisionInput } from "./decide.js";
 import type { TagNotice, HashtagProblem, HashtagState, LeaveReason, ManagedTag, TagReason } from "./state.js";
 import { getConfig } from "../config/Config.js";
 import { attempt } from "../util/attempt.js";
-import { breath } from "../util/breath.js";
+import { breath, inSlices } from "../util/breath.js";
 import { createLogger } from "../util/log.js";
 import { debug } from "../util/debug.js";
 
@@ -254,7 +254,8 @@ export class HashtagController {
       config,
     };
     await breath();
-    let candidates = !state.enabled || problem ? [] : screen(input);
+    const { sliceMs } = config.evaluation;
+    let candidates = !state.enabled || problem ? [] : await inSlices(screening(input), sliceMs);
     this.trace("screen", candidates.slice(0, config.evaluation.maxCachedProbes));
     const asks = candidates.some((c) => c.verdict === "probe");
     if (!asks && !state.signedOut && state.tags.length === 0 && state.orphans.length === 0) return this.finish(now);
@@ -293,7 +294,7 @@ export class HashtagController {
     });
     this.trace("review", reviews.map(({ tag, ...r }) => ({ tag: tag.tag, ...r })));
 
-    candidates = problem ? [] : screen(current).filter((c) => c.verdict === "probe");
+    candidates = problem ? [] : (await inSlices(screening(current), sliceMs)).filter((c) => c.verdict === "probe");
     const wantsOne =
       !reviews.some((r) => r.leave) &&
       now - state.lastFollowAt >= config.evaluation.minFollowGapMs;
@@ -310,7 +311,7 @@ export class HashtagController {
 
   /** Ask the server about the best candidates (two requests each), as far as the answers aren't known. */
   private async probe(
-    candidates: DecisionCandidates,
+    candidates: readonly Candidate[],
     input: DecisionInput,
     facts: PoolFacts,
     items: readonly NewsItem[],
@@ -520,8 +521,6 @@ export class HashtagController {
     debug.sample("hashtags", { stage, value });
   }
 }
-
-type DecisionCandidates = ReturnType<typeof screen>;
 
 /**
  * Bring the record in line with what the account really follows. A managed tag

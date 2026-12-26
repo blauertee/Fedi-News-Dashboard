@@ -4,6 +4,7 @@ import { broadReasons, type BroadReason, type PoolView } from "./specificity.js"
 import type { TopicView } from "./topicSource.js";
 import type { Supply, SupplyReason } from "./supply.js";
 import type { HashtagState, LeaveReason, ManagedTag, TagReason } from "./state.js";
+import { atOnce, type Steps } from "../util/breath.js";
 
 /**
  * Which tag to follow next and which to give up (docs/HASHTAG-FOLLOW.md). Pure:
@@ -57,6 +58,11 @@ export interface DecisionInput {
 
 /** Judge every topic by the user's behaviour and their own pool. Best first. */
 export function screen(input: DecisionInput): Candidate[] {
+  return atOnce(screening(input));
+}
+
+/** The same, topic by topic: with a full diary it takes a slow computer a while. */
+export function* screening(input: DecisionInput): Steps<Candidate[]> {
   const { model, topics, config, state, now, pool } = input;
   const explicit = new Set([...topics].filter(([, t]) => t.explicit).map(([key]) => key));
   const managed = new Set(state.tags.map((t) => t.tag));
@@ -87,6 +93,7 @@ export function screen(input: DecisionInput): Candidate[] {
       // Explicit wishes first; then the surer interest, rarer tags ahead.
       priority: (asked ? 1e6 : 0) + (evidence?.liftLow ?? 0) * Math.log((pool.n + 1) / (dfOf(tag, input) + 1)),
     });
+    yield;
   }
   out.sort((a, b) => b.priority - a.priority || (a.tag < b.tag ? -1 : 1));
   return preferNarrow(out, input);

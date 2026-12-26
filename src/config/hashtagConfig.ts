@@ -170,6 +170,8 @@ export interface HashtagFollowConfig {
   /** hashtags/HashtagController.ts — when it runs and what it may ask. */
   evaluation: {
     periodMs: number;
+    /** Working through the topics pauses after this long (ms) to let the browser react. */
+    sliceMs: number;
     retryMs: number;
     /** Ask a server without hashtag following again after this. */
     unsupportedRetryMs: number;
@@ -305,6 +307,7 @@ export const DEFAULT_HASHTAGS: HashtagFollowConfig = {
   },
   evaluation: {
     periodMs: DAY_MS,
+    sliceMs: 12,
     retryMs: 2 * 60 * 60 * 1000,
     unsupportedRetryMs: 30 * DAY_MS,
     minFollowGapMs: 3 * DAY_MS,
