@@ -461,7 +461,7 @@ try {
   check("the tab is back at the sign-in", await waitFor(() => page("return !!document.querySelector('#login-title')"), 4000));
   await waitFor(() => stub.inFlight === 0, 20_000);
   await sleep(4000);
-  const after = anyReqs(tF).map((l) => l.path).filter((p) => p !== "/oauth/revoke" && p !== "/api/v1/lists"); // the tab's own
+  const after = anyReqs(tF).map((l) => l.path).filter((p) => p !== "/oauth/revoke" && p !== "/api/v1/lists" && !p.endsWith("/verify_credentials")); // the tab's own, for its settings
   check("…the background asks for nothing after its request in flight", after.length === 1, after.join(" "));
   const left = await page(`
     const keys = (db) => new Promise((resolve) => {

@@ -110,6 +110,26 @@ function crc(data) {
 }
 const PICTURE = picture();
 
+/** Two seconds of silence as a WAV file: every browser plays it in a `<video>`, which is all the player's logic needs. */
+function clip(seconds = 2, rate = 8000) {
+  const data = Buffer.alloc(seconds * rate, 0x80);
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20); // PCM
+  head.writeUInt16LE(1, 22); // mono
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate, 28);
+  head.writeUInt16LE(1, 32);
+  head.writeUInt16LE(8, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]).toString("base64");
+}
+const CLIP = clip();
+
 /**
  * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
  * for `news*.example`, a picture for every `pictures.example` address (404 for those
@@ -122,6 +142,7 @@ export function server(opts = {}) {
     const u = new URL(req.url);
     if (u.host === "pictures.example") {
       if (state.broken.includes(u.pathname)) return { status: 404, body: "" };
+      if (u.pathname.endsWith(".mp4")) return { status: 200, headers: { "Content-Type": "audio/wav" }, body64: CLIP };
       return { status: 200, headers: { "Content-Type": "image/png" }, body64: PICTURE };
     }
     if (/^news\d\.example$/.test(u.host)) {

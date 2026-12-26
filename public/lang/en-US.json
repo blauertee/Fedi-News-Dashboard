@@ -377,19 +377,19 @@
     "openOnSite": "Watch on {site}",
     "viewPost": "View post",
     "next": "Next video",
-    "slowTitle": "The video is still loading…",
-    "slowText": "You can wait, or watch it on {site}.",
     "failedTitle": "This video can't be played here",
     "failedText": "You can watch it on {site} instead.",
     "playAll": "Watch all, one after another",
     "queuePosition": "Video {number} of {total}",
-    "queueUpNext": "Coming up: {title}",
     "queueStop": "Stop",
     "fullscreen": "Full screen",
     "watch": "Watch the video",
     "upNext": "Next: {title}",
     "last": "This is the last video.",
-    "minutes": "{duration} min"
+    "minutes": "{duration} min",
+    "queueGapTitle": "Coming up",
+    "queueNow": "Watch now",
+    "queueDone": "Those were all the videos."
   },
   "errors": {
     "auth": "Your sign-in to {instance} has expired.",

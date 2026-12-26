@@ -326,8 +326,8 @@ try {
     await openDashboard();
     await click("#tab-videos");
     const state = () => page(`const d = document.querySelector('dialog.video-dialog'); const n = document.querySelector('.video-dialog__next');
-      return { open: d.open, title: document.querySelector('.video-dialog__title').textContent, phase: document.querySelector('.video-dialog__queue').hidden ? null : document.querySelector('.video-dialog__queue').dataset.phase,
-        line: document.querySelector('.video-dialog__queue-text').textContent, next: !n.hidden, primary: n.classList.contains('btn--main') }`);
+      return { open: d.open, title: document.querySelector('.video-dialog__title').textContent, phase: document.querySelector('.video-dialog__queue').dataset.phase,
+        line: document.querySelector('.video-dialog__queue').textContent, gap: document.querySelector('.video-dialog__gap').innerText.replace(/\\s+/g, ' '), focus: document.activeElement.className, next: !n.hidden, primary: n.classList.contains('btn--main') }`);
     const toEnd = async () => {
       await waitFor(async () => (await video())?.t > 0.2, 15000);
       await page("const v = document.querySelector('video.video-dialog__media'); v.currentTime = v.duration - 0.4;");
@@ -338,7 +338,7 @@ try {
     await toEnd();
     q = await waitFor(async () => ((await state()).phase === "announcing" ? state() : null), 15000);
     const announcedAt = Date.now();
-    check("at its end the next one is announced", q?.line === "Gleich kommt: Zweites Video" && q.title === "Erstes Video", JSON.stringify(q));
+    check("at its end the next one is announced, 'Stop' in reach", q?.gap === "Gleich kommt Zweites Video Stopp Jetzt ansehen" && q.title === "Erstes Video" && q.focus.includes("queue-stop"), JSON.stringify(q));
     await shot("queue-announce");
     q = await waitFor(async () => ((await state()).title === "Zweites Video" ? state() : null), 9000);
     const gap = Date.now() - announcedAt;
@@ -352,10 +352,10 @@ try {
     q = await waitFor(async () => ((await state()).title === "Viertes Video" ? state() : null));
     check("'next' plays the last one", q?.line === "Video 4 von 4", JSON.stringify(q));
     await toEnd();
-    await waitFor(async () => (await state()).phase === null, 10000);
+    await waitFor(async () => (await state()).phase === "idle", 10000);
     await sleep(config.ui.videoPlayer.queueGapMs + 1500);
     q = await state();
-    check("after the last one it is over, and nothing starts again", q.title === "Viertes Video" && q.phase === null, JSON.stringify(q));
+    check("after the last one it is over, and nothing starts again", q.title === "Viertes Video" && q.phase === "idle" && q.line === L.video.queueDone, JSON.stringify(q));
     await click(".video-dialog__close");
     await click(".watch__all");
     await toEnd();
@@ -363,7 +363,7 @@ try {
     await click(".video-dialog__queue-stop");
     await sleep(config.ui.videoPlayer.queueGapMs + 1000);
     q = await state();
-    check("Stop during the announcement: the player stays, nothing follows", q.open && q.title === "Erstes Video" && q.phase === null, JSON.stringify(q));
+    check("Stop during the announcement: the player stays, nothing follows", q.open && q.title === "Erstes Video" && q.phase === "idle" && q.gap === "", JSON.stringify(q));
     await click(".video-dialog__close");
   }
 

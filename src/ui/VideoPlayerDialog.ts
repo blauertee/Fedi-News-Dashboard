@@ -45,20 +45,19 @@ export interface VideoPlayerOptions {
  *   re-checked right before it loads, with the configured `allow`, `sandbox`
  *   and `referrerpolicy`. A player that needs a Referer first gets the target's
  *   preparation (`EmbedSupport.prepare` — the extension's tab-scoped rule).
- * - **Never a dead black box.** A spinner over the poster until the player has
- *   loaded. No load within `ui.videoPlayer.loadTimeoutMs` puts a bar with a
- *   button to the site above it, but the player goes on loading, in view and
- *   usable, and the bar goes once it is ready: on a weak computer it may just
- *   be slow. An error removes the player and says it "can't be played here",
- *   with the same button — nothing ever plays behind that message. Because a
- *   cross-origin frame can't report a refused embed (X-Frame-Options) or a
- *   player-side error, "Video not playing? Watch on …" stays visible under
- *   every video.
+ * - **Never a dead black box.** A word over the poster until the player has
+ *   loaded. No load within `ui.videoPlayer.loadTimeoutMs` offers the site in the
+ *   line below, but the player goes on loading, in view and usable: on a weak
+ *   computer it may just be slow. An error removes the player and says it "can't
+ *   be played here", with the same button — nothing ever plays behind that
+ *   message. Because a cross-origin frame can't report a refused embed
+ *   (X-Frame-Options) or a player-side error, "Video not playing? Watch on …"
+ *   stays below a provider's player also once that has loaded.
  * - **Watch all** (`openQueue`) plays a fixed list in order — the only case in
  *   which a video starts without its own click, because the user asked for
  *   the whole list. The rules live in `watchQueue.ts`; this class feeds it what
- *   happens and shows its state: the next title with a Stop button before each
- *   step, or a prominent "Next video" where a video's end can't be known, it
+ *   happens and shows its state: between two videos the next title in place of
+ *   the picture, with "Stop" and "Watch now", or a prominent "Next video" where a video's end can't be known, it
  *   failed, or it is taking long to load.
  * - **Closing** — "Close", Esc, the browser's Back — stops
  *   playback and removes the iframe/video completely (and the Referer rule),
@@ -78,11 +77,17 @@ export class VideoPlayerDialog {
   private readonly nextTitle: HTMLElement;
   private readonly nextButton: HTMLButtonElement;
   private readonly saveButton: HTMLButtonElement;
-  /** The queue's line under the picture: what comes next, and Stop. */
-  private readonly upNext: HTMLElement;
-  private readonly upNextText: HTMLElement;
+  /** "Video 2 of 5" under the picture, or that this was the last one. */
+  private readonly queueLine: HTMLElement;
+  /** The way to the site, next to it. */
+  private readonly help: HTMLElement;
+  /** Between two videos: what comes, instead of the picture. */
+  private readonly gap: HTMLElement;
+  private readonly gapTitle: HTMLElement;
   private readonly stopButton: HTMLButtonElement;
   private queue: QueueState = IDLE;
+  /** The queue has just played to its end. */
+  private queueDone = false;
   private queueTimer: ReturnType<typeof setTimeout> | null = null;
   private item: NewsItem | null = null;
   private media: HTMLIFrameElement | HTMLVideoElement | null = null;
@@ -109,21 +114,25 @@ export class VideoPlayerDialog {
     this.statusText = el("p", "video-dialog__status-text");
     this.statusAction = button("btn btn--main video-dialog__status-action", "", () => this.leaveTo(this.item?.canonicalUrl));
     this.status.append(this.statusTitle, this.statusText, this.statusAction);
-    this.stage.append(this.status);
+    this.gap = el("div", "video-dialog__gap");
+    this.gap.hidden = true;
+    this.gapTitle = el("h3", "video-dialog__gap-title");
+    this.gapTitle.setAttribute("role", "status");
+    this.stopButton = button("btn btn--main btn--big video-dialog__queue-stop", s.queueStop, () => this.advance({ type: "stop" }));
+    const answers = el("div", "video-dialog__gap-actions");
+    answers.append(this.stopButton, button("btn btn--big video-dialog__queue-now", s.queueNow, () => this.advance({ type: "next" })));
+    this.gap.append(el("p", "", s.queueGapTitle), this.gapTitle, answers);
+    this.stage.append(this.status, this.gap);
 
     // The line under the picture is always there, so the picture never moves:
     // the queue's announcements, and the way to the site.
     const below = el("div", "video-dialog__below");
-    this.upNext = el("div", "video-dialog__queue");
-    this.upNext.hidden = true;
-    this.upNextText = el("p", "video-dialog__queue-text");
-    this.upNextText.setAttribute("role", "status");
-    this.stopButton = button("btn btn--main video-dialog__queue-stop", s.queueStop, () => this.advance({ type: "stop" }));
-    this.upNext.append(this.upNextText, this.stopButton);
-    const help = el("p", "video-dialog__help");
+    this.queueLine = el("p", "video-dialog__queue");
+    this.queueLine.setAttribute("role", "status");
+    this.help = el("p", "video-dialog__help");
     this.siteButton = button("btn video-dialog__site", "", () => this.leaveTo(this.item?.canonicalUrl));
-    help.append(el("span", "video-dialog__help-label", s.notPlaying), this.siteButton);
-    below.append(this.upNext, help);
+    this.help.append(el("span", "video-dialog__help-label", s.notPlaying), this.siteButton);
+    below.append(this.queueLine, this.help);
 
     const side = el("div", "video-dialog__side");
     const close = button("btn btn--main btn--big video-dialog__close", "", () => this.close());
@@ -242,6 +251,7 @@ export class VideoPlayerDialog {
     const before = this.queue;
     const after = (this.queue = queueStep(before, event));
     if (after === before) return;
+    this.queueDone = event.type === "ended" && after.phase === "idle";
     if (this.queueTimer) clearTimeout(this.queueTimer);
     this.queueTimer = null;
     if (after.phase === "announcing") {
@@ -260,23 +270,44 @@ export class VideoPlayerDialog {
     this.renderQueue();
   }
 
-  /** The queue's line under the player, and the "Next video" button. */
+  /** Where the queue is: the line under the picture, what comes next, and the "Next video" button. */
   private renderQueue(): void {
     const s = getStrings().video;
     const q = this.queue;
     const next = upNextOf(q);
-    this.upNext.hidden = q.phase === "idle";
-    this.upNext.dataset["phase"] = q.phase;
-    if (q.phase !== "idle") {
-      const position = format(s.queuePosition, { number: q.index + 1, total: q.items.length });
-      this.upNextText.textContent =
-        q.phase === "announcing" && next ? format(s.queueUpNext, { title: next.title }) : position;
+    const position = q.phase === "idle" ? "" : format(s.queuePosition, { number: q.index + 1, total: q.items.length });
+    this.queueLine.textContent = this.queueDone ? s.queueDone : position;
+    this.queueLine.dataset["phase"] = q.phase;
+    const between = q.phase === "announcing" && next !== null;
+    if (between !== !this.gap.hidden) {
+      const hadFocus = this.gap.contains(document.activeElement);
+      this.gapTitle.textContent = between ? next.title : "";
+      this.gap.hidden = !between;
+      if (between) this.stopButton.focus();
+      else if (hadFocus) this.dialog.querySelector<HTMLElement>(".video-dialog__close")?.focus();
     }
+    this.syncHelp();
     const target = next ?? (q.phase === "idle" && this.item ? (this.opts.nextAfter?.(this.item) ?? null) : null);
     this.nextButton.hidden = target === null;
     this.nextTitle.textContent = target ? format(s.upNext, { title: target.title }) : s.last;
     // The only way on when the end of this video can't be known.
     this.nextButton.classList.toggle("btn--main", next !== null && q.phase === "playing" && q.manual);
+  }
+
+  /**
+   * The way to the site is offered when a video takes long, and stays below a
+   * provider's player, whose troubles nobody can see from here. A file tells: once
+   * it plays there is nothing to offer. (Failed, the button is in the picture.)
+   */
+  private syncHelp(): void {
+    const state = this.stage.dataset["state"];
+    const plays = state === "playing" && this.item?.video?.kind !== "file";
+    this.help.hidden = this.queue.phase === "announcing" || !(state === "slow" || plays);
+  }
+
+  private setState(state: "idle" | "loading" | "slow" | "playing" | "failed"): void {
+    this.stage.dataset["state"] = state;
+    this.syncHelp();
   }
 
   /** Whether a mouse event hit the backdrop: the dialog element, outside its box. */
@@ -443,7 +474,7 @@ export class VideoPlayerDialog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.dropMedia();
-    this.stage.dataset["state"] = "idle";
+    this.setState("idle");
     void this.opts.embeds.release();
   }
 
@@ -465,14 +496,14 @@ export class VideoPlayerDialog {
     this.timer = setTimeout(() => {
       if (session === this.session && this.stage.dataset["state"] === "loading") {
         log.info("player is taking long", { url: this.item?.canonicalUrl });
-        this.offerSite("slow");
+        this.setState("slow");
         this.advance({ type: "slow" });
       }
     }, getConfig().ui.videoPlayer.loadTimeoutMs);
   }
 
   private showLoading(): void {
-    this.stage.dataset["state"] = "loading";
+    this.setState("loading");
     this.statusTitle.textContent = getStrings().video.loading;
     this.statusText.textContent = "";
     this.statusAction.hidden = true;
@@ -481,7 +512,7 @@ export class VideoPlayerDialog {
   private loaded(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.stage.dataset["state"] = "playing";
+    this.setState("playing");
     this.advance({ type: "loaded" });
   }
 
@@ -491,20 +522,15 @@ export class VideoPlayerDialog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.dropMedia();
-    this.offerSite("failed");
-    void this.opts.embeds.release();
-    this.advance({ type: "failed" });
-  }
-
-  /** The way to the site: in a bar while the player is still loading, or instead of it. */
-  private offerSite(state: "slow" | "failed"): void {
     const s = getStrings().video;
     const site = this.siteName();
-    this.stage.dataset["state"] = state;
-    this.statusTitle.textContent = state === "slow" ? s.slowTitle : s.failedTitle;
-    this.statusText.textContent = format(state === "slow" ? s.slowText : s.failedText, { site });
+    this.setState("failed");
+    this.statusTitle.textContent = s.failedTitle;
+    this.statusText.textContent = format(s.failedText, { site });
     this.statusAction.textContent = format(s.openOnSite, { site });
     this.statusAction.hidden = false;
+    void this.opts.embeds.release();
+    this.advance({ type: "failed" });
   }
 
   private renderInfo(item: NewsItem, video: VideoInfo): void {

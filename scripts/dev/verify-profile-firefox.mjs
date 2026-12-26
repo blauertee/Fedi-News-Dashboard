@@ -168,17 +168,18 @@ try {
        .registerFactory(Services.uuid.generateUUID(), "", "@mozilla.org/filepicker;1", factory);`,
     [join(downloads, files?.[0] ?? "")],
   );
+  await page("window.__mark = 1; return 1");
   await click("#settings-import");
   check("the confirmation opens", await until(() => page("return document.querySelector('#transfer-confirm').open")), await message());
   await click("#transfer-confirm-replace");
   check("the page says it worked", (await until(async () => (await message()) === L.importDone, 5000)) === true, await message());
   // The page reloads itself after a moment, then starts.
-  await until(() => page("return document.querySelector('#transfer-confirm-replace') === null || !document.querySelector('#settings-transfer-message')?.textContent"), 15_000).catch(() => {});
+  await until(() => page("return window.__mark === undefined"), 15_000).catch(() => {});
   await until(() => page("return document.querySelectorAll('.story').length > 0"), 15_000);
   await sleep(1000);
   check("the interests are back", JSON.stringify((await read("topics:tree"))?.tech) === JSON.stringify(TREE.tech), JSON.stringify((await read("topics:tree"))?.tech));
   check("the hidden websites are back", JSON.stringify(await read("blockedOutlets")) === '["tabloid.example"]');
-  check("this tab was reloaded", (await page("return document.querySelector('#transfer-confirm-replace') === null")) === true);
+  check("this tab was reloaded", (await page("return window.__mark === undefined")) === true);
   await m.send("WebDriver:SwitchToWindow", { handle: other });
   check("the other tab was reloaded too", (await page("return performance.now()")) < 20_000 && (await page("return performance.getEntriesByType('navigation')[0].type")) === "reload");
   await m.send("WebDriver:SwitchToWindow", { handle: main });

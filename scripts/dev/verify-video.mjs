@@ -215,7 +215,7 @@ async function until(fn, want, ms = 10000) {
 
 const Q = {
   stories: "document.querySelectorAll('.view:not([hidden]) .story').length",
-  titles: "[...document.querySelectorAll('.view:not([hidden]) .story .title')].map((t) => t.textContent)",
+  titles: "[...document.querySelectorAll('.view:not([hidden]) .story .title')].map((t) => t.textContent.replaceAll('\u00a0', ' '))",
   length: (url) => `document.querySelector('.view:not([hidden]) .story[data-url="${url}"] .title a')?.getAttribute('aria-label') ?? null`,
   dialogOpen: "Boolean(document.querySelector('dialog.video-dialog[open]'))",
   media: "(() => { const m = document.querySelector('.video-dialog__media'); return m ? { tag: m.localName, src: m.getAttribute('src'), sandbox: m.getAttribute('sandbox'), allow: m.getAttribute('allow'), referrerpolicy: m.getAttribute('referrerpolicy'), fullscreen: m.hasAttribute('allowfullscreen') } : null; })()",
@@ -360,6 +360,8 @@ const scenarios = {
           check(`${tag} …sandbox / allow / referrerpolicy / allowfullscreen from config`,
             media?.sandbox === vp.iframeSandbox && media?.allow === vp.iframeAllow && media?.referrerpolicy === vp.referrerPolicy && media?.fullscreen, JSON.stringify(media));
           check(`${tag} title under the player`, (await s.ev(Q.dialogTitle)) === VIDEOS.youtube.title);
+          // Offered as soon as the provider's player stands there: it couldn't say if it failed.
+          await until(() => s.ev(Q.stage), (state) => state === "playing" || state === "slow", 15_000);
           const buttons = await s.ev(Q.dialogButtons);
           const site = L.video.openOnSite.replace("{site}", "YouTube");
           check(`${tag} "${L.video.notPlaying}" + "${site}" + "${L.video.next}" + "${L.video.close}"`,
@@ -418,8 +420,8 @@ const scenarios = {
           check(`${tag} a native video plays in a <video> with controls`, nativeMedia?.tag === "video" && nativeMedia.src === VIDEOS.native.video.src);
           const fits = await s.ev("(() => { const d = document.querySelector('.video-dialog').getBoundingClientRect(); const st = document.querySelector('.video-dialog__stage').getBoundingClientRect(); return st.height <= innerHeight && d.width <= innerWidth && st.width / st.height < 0.7; })()");
           check(`${tag} …portrait stage, inside the viewport`, fits);
-          const helpOnScreen = await s.ev("(() => { const b = document.querySelector('.video-dialog__site').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()");
-          check(`${tag} …"${L.video.notPlaying}" and its button stay on screen without scrolling`, helpOnScreen);
+          const closeOnScreen = await s.ev("(() => { const b = document.querySelector('.video-dialog__close').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })()");
+          check(`${tag} …"${L.video.close}" stays on screen without scrolling`, closeOnScreen);
           await sleep(1500);
           await s.shot("player-portrait");
           await s.key("Escape");
@@ -555,16 +557,16 @@ const scenarios = {
         });
         window.__lateState = () => {
           const stage = root.querySelector(".video-dialog__stage");
-          const bar = stage.querySelector(".video-dialog__status");
+          const texts = [stage.querySelector(".video-dialog__status"), root.querySelector(".video-dialog__help")].flatMap((box) => [...box.querySelectorAll("p, span, button")]);
           const r = stage.getBoundingClientRect();
           const [x, y] = [r.left + r.width / 2, r.bottom - r.height * 0.25];
           return {
             state: stage.dataset.state, media: stage.querySelectorAll("iframe, video").length,
-            offer: [...bar.querySelectorAll("p, button")].filter((e) => e.offsetParent).map((e) => e.textContent).join(" "),
+            offer: texts.filter((e) => e.offsetParent && e.textContent).map((e) => e.textContent).join(" "),
             // What a click in the lower part of the stage reaches.
-            hit: document.elementFromPoint(x, y)?.localName, bar: bar.offsetHeight / stage.offsetHeight,
+            hit: document.elementFromPoint(x, y)?.localName,
             title: root.querySelector(".video-dialog__title").textContent,
-            queue: root.querySelector(".video-dialog__queue").hidden ? null : root.querySelector(".video-dialog__queue").dataset.phase,
+            queue: root.querySelector(".video-dialog__queue").dataset.phase,
             next: root.querySelector(".video-dialog__next.btn--main:not([hidden])") !== null,
           };
         };
@@ -572,15 +574,16 @@ const scenarios = {
       })()`);
       const lateState = () => s.ev("window.__lateState()");
       const V = lang("en-US").video;
-      const offer = [V.slowTitle, V.slowText, V.openOnSite].join(" ").replaceAll("{site}", evil.video.provider);
+      const way = `${V.notPlaying} ${V.openOnSite.replace("{site}", evil.video.provider)}`;
+      const offer = `${V.loading} ${way}`;
       const waiting = await until(lateState, (x) => x.state === "slow", 900);
       check("not ready in time: offers the site prominently", waiting.state === "slow" && waiting.media === 0 && waiting.offer === offer, JSON.stringify(waiting));
       const shown = await until(lateState, (x) => x.media === 1, 3000);
-      check("…and still starts the player, in view and in reach under the offer", shown.state === "slow" && shown.media === 1 && shown.hit === "iframe" && shown.offer === offer, JSON.stringify(shown));
+      check("…and still starts the player, in view and in reach, the offer below it", shown.state === "slow" && shown.media === 1 && shown.hit === "iframe" && shown.offer === offer, JSON.stringify(shown));
       await sleep(500);
       await s.shot("slow");
       const ready = await until(lateState, (x) => x.state === "playing", SLOW_MS + 5000);
-      check("…once it is ready the offer goes and the player stays", ready.state === "playing" && ready.media === 1 && ready.offer === "" && ready.hit === "iframe", JSON.stringify(ready));
+      check("…once it is ready the word goes; the way to the site stays under a provider's player", ready.state === "playing" && ready.media === 1 && ready.offer === way && ready.hit === "iframe", JSON.stringify(ready));
       await s.ev(`window.__late.close(); window.__ready = false; window.__late.open(${JSON.stringify(slow)})`);
       const refused = await until(lateState, (x) => x.state === "failed", 4000);
       check("a player that fails after the timeout: the message, and nothing behind it", refused.state === "failed" && refused.media === 0 && refused.offer.startsWith(V.failedTitle), JSON.stringify(refused));
@@ -591,7 +594,7 @@ const scenarios = {
       const file = { ...rest[1], canonicalUrl: `https://${SLOW}/clip`, title: "Slow clip", video: { kind: "file", src: `https://${SLOW}/clip.mp4`, poster: null, width: 0, height: 0, durationSec: 0, provider: "", rule: "file" } };
       await s.ev(`window.__late.close(); window.__ready = true; window.__late.openQueue(${JSON.stringify([file, { ...slow, title: "After it" }])})`);
       const stuck = await until(lateState, (x) => x.state === "slow", 2000);
-      check("queue: a clip that loads slowly offers its site and the next video", stuck.title === "Slow clip" && stuck.queue === "playing" && stuck.next && stuck.offer.startsWith(V.slowTitle), JSON.stringify(stuck));
+      check("queue: a clip that loads slowly offers its site and the next video", stuck.title === "Slow clip" && stuck.queue === "playing" && stuck.next && stuck.offer.startsWith(offer.split(V.openOnSite.split("{site}")[0])[0].trim()), JSON.stringify(stuck));
       const gone = await until(lateState, (x) => x.state === "failed", SLOW_MS + 4000);
       await sleep(config.ui.videoPlayer.queueGapMs + 500);
       const waits = await lateState();

@@ -377,19 +377,19 @@
     "openOnSite": "Auf {site} ansehen",
     "viewPost": "Beitrag öffnen",
     "next": "Nächstes Video",
-    "slowTitle": "Das Video lädt noch …",
-    "slowText": "Sie können warten oder es auf {site} ansehen.",
     "failedTitle": "Dieses Video kann hier nicht abgespielt werden",
     "failedText": "Sie können es stattdessen auf {site} ansehen.",
     "playAll": "Alle nacheinander ansehen",
     "queuePosition": "Video {number} von {total}",
-    "queueUpNext": "Gleich kommt: {title}",
     "queueStop": "Stopp",
     "fullscreen": "Vollbild",
     "watch": "Video ansehen",
     "upNext": "Als Nächstes: {title}",
     "last": "Das ist das letzte Video.",
-    "minutes": "{duration} Min."
+    "minutes": "{duration} Min.",
+    "queueGapTitle": "Gleich kommt",
+    "queueNow": "Jetzt ansehen",
+    "queueDone": "Das waren alle Videos."
   },
   "errors": {
     "auth": "Ihre Anmeldung bei {instance} ist abgelaufen.",

@@ -11,24 +11,22 @@
 .video-dialog__stage:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
 .video-dialog__media { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: #000; }
 
-/* Loading: a word over the still (Chrome's own ring and controls wait until there is something to control). Failed: instead of the player. Slow: a bar above it, the player stays usable. */
-.video-dialog__status { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: var(--s3); padding: var(--s5); background: var(--p-fill); text-align: center; }
-.video-dialog__stage[data-state="loading"] .video-dialog__status { display: grid; inset: 50% auto auto 50%; width: max-content; max-width: 90%; translate: -50% -50%; padding: .625rem 1.25rem; border-radius: var(--r-pic); background: #1a1d21; }
+/* Loading: a word over the still (Chrome's own ring and controls wait until there is something to control). Slow: the word moves up, the player is usable. Failed, and between two videos: instead of the picture. */
+:is(.video-dialog__status, .video-dialog__gap) { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: var(--s3); padding: var(--s5); background: var(--p-fill); text-align: center; }
+.video-dialog__stage:is([data-state="loading"], [data-state="slow"]) .video-dialog__status { display: grid; inset: 50% auto auto 50%; width: max-content; max-width: 90%; translate: -50% -50%; padding: .625rem 1.25rem; border-radius: var(--r-pic); background: #1a1d21; }
 .video-dialog__stage[data-state="loading"] .video-dialog__media::-webkit-media-controls { display: none !important; }
 .video-dialog__stage[data-state="failed"] .video-dialog__status { display: grid; }
-.video-dialog__stage[data-state="slow"] .video-dialog__status { display: grid; bottom: auto; gap: .375rem; padding: .625rem 1rem .75rem; }
+.video-dialog__stage[data-state="slow"] .video-dialog__status { top: 1rem; translate: -50% 0; pointer-events: none; }
+.video-dialog__gap:not([hidden]) { display: grid; }
+.video-dialog__gap > p { color: var(--p-muted); }
+.video-dialog__gap-title { max-width: 32rem; font-size: var(--t-end); line-height: 1.25; }
+.video-dialog__gap-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin-top: var(--s3); }
 .video-dialog__stage[data-state="failed"] .video-dialog__status-title { font-size: var(--t-end); font-weight: 600; line-height: 1.25; }
 .video-dialog__status-text { color: var(--p-muted); }
 .video-dialog__status-text:empty { display: none; }
 
-.video-dialog__below { grid-column: 1; justify-self: end; display: flex; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; width: 100%; min-height: var(--below); color: var(--p-muted); font-size: var(--t-s); }
+.video-dialog__below { grid-column: 1; justify-self: end; display: flex; align-items: center; justify-content: space-between; gap: .25rem 1.5rem; width: min(100%, (100vh - var(--below) - 3rem) * 1.7778); min-height: var(--below); color: var(--p-muted); font-size: var(--t-s); }
 .video-dialog__help { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; margin-left: auto; }
-.video-dialog__queue { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-.video-dialog__queue-text { min-width: 0; }
-.video-dialog__queue[data-phase="announcing"] .video-dialog__queue-text { color: var(--p-ink); font-size: var(--t-m); font-weight: 600; }
-/* While the next video is announced, Stop is what matters: the way to the site makes room. */
-.video-dialog__queue[data-phase="announcing"] + .video-dialog__help { display: none; }
-.video-dialog__queue[data-phase="announcing"] { flex: 1; justify-content: space-between; }
 
 .video-dialog__side { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; }
 .video-dialog__title { margin-top: var(--s4); font-size: var(--t-h); line-height: 1.3; }
@@ -37,6 +35,7 @@
 .video-dialog__next-title { color: var(--p-muted); font-size: var(--t-s); line-height: 1.4; }
 .video-dialog .btn { background: var(--p-fill); color: var(--p-ink); }
 .video-dialog .btn:hover { background: var(--p-fill-2); }
+.video-dialog__gap .btn { background: var(--p-fill-2); }
 .video-dialog .btn--main { background: var(--p-ink); color: #15181c; }
 .video-dialog .btn--main:hover { background: #fff; }
 .video-dialog .btn--big { min-height: 3.5rem; font-size: var(--t-l); }
@@ -49,9 +48,8 @@
   .video-dialog__side { display: contents; }
   .video-dialog__close { order: -1; margin-bottom: var(--s4); }
   .video-dialog__stage { flex: none; align-self: center; width: min(100% + 2rem, (100vh - 14rem) * var(--video-aspect)); margin-inline: -1rem; border-radius: 0; }
-  .video-dialog__stage[data-state="failed"] .video-dialog__status-title { font-size: var(--t-l); }
-  .video-dialog__stage[data-state="slow"] .video-dialog__status-text { display: none; }
-  .video-dialog__below { flex: none; flex-wrap: wrap; margin-block: var(--s2); }
+  .video-dialog__stage[data-state="failed"] .video-dialog__status-title, .video-dialog__gap-title { font-size: var(--t-l); }
+  .video-dialog__below { flex: none; flex-wrap: wrap; width: 100%; margin-block: var(--s2); }
   .video-dialog__title, .video-dialog__meta, .video-dialog__actions { order: 1; }
   .video-dialog__help { margin-left: 0; }
   .video-dialog__title { margin-top: var(--s2); }

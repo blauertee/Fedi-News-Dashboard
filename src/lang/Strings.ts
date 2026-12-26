@@ -467,16 +467,12 @@ export interface Strings {
     /** `{duration}` — "3:26 min" */
     minutes: string;
     loading: string;
-    /** Label in front of the "watch on the site" button, always shown under the player. */
+    /** Label in front of the "watch on the site" button under the picture. */
     notPlaying: string;
     /** `{site}` — the provider (YouTube, PeerTube, …) or the outlet's domain. */
     openOnSite: string;
     viewPost: string;
     next: string;
-    /** Shown above the player when it takes long to load (it goes on loading). */
-    slowTitle: string;
-    /** `{site}` */
-    slowText: string;
     /** Shown instead of the player when it couldn't load. */
     failedTitle: string;
     /** `{site}` */
@@ -485,9 +481,11 @@ export interface Strings {
     playAll: string;
     /** `{number}` of `{total}` */
     queuePosition: string;
-    /** `{title}` — announced for a few seconds before it starts */
-    queueUpNext: string;
+    /** Over the next title, between two videos. */
+    queueGapTitle: string;
     queueStop: string;
+    queueNow: string;
+    queueDone: string;
   };
   /** ui/statusText.ts — failures, by error kind (platform/net/NetErrors.ts). */
   errors: {

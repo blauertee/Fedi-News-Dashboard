@@ -67,7 +67,7 @@ const Q = {
 };
 
 async function session(name, { width = 1366, height = 768, lang = "de-DE", now = EVENING, seed, route = server().route, before = "", theme } = {}) {
-  const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${lang}`, `--accept-lang=${lang}`], quiet: true });
+  const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${lang}`, `--accept-lang=${lang}`, "--autoplay-policy=no-user-gesture-required"], quiet: true }); // a scripted click is no gesture
   const { send } = browser;
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
   if (theme) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
@@ -545,6 +545,45 @@ const scenarios = {
           } finally { s.close(); }
         }
       }
+    }
+  },
+
+  /** "Watch all, one after another": what stands between two videos, Stop, and the end. */
+  async queue() {
+    for (const [width, height] of [[1366, 650], [390, 844]]) {
+      const s = await session("queue", { width, height, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING }) });
+      const V = DE.video;
+      const now = "(() => { const d = document.querySelector('.video-dialog'); const seen = (sel) => { const e = d.querySelector(sel); return e && e.offsetParent ? e.innerText.replace(/\\s+/g, ' ').trim() : null; }; return { open: d.open, title: seen('.video-dialog__title'), line: d.querySelector('.video-dialog__queue').textContent, gap: seen('.video-dialog__gap'), help: seen('.video-dialog__help'), focus: document.activeElement.className, state: d.querySelector('.video-dialog__stage').dataset.state }; })()";
+      try {
+        await s.click("#tab-videos");
+        await s.click(".watch__all");
+        const first = await s.until(now, (v) => v.state === "playing");
+        check(`[${width}] the first video plays, and where it stands in the row`, first.line === "Video 1 von 3" && first.gap === null && first.help === null, first);
+        const between = await s.until(now, (v) => v.gap !== null);
+        check(`[${width}] at its end: what comes next, "Stop" under the finger, and "Watch now"`, between.gap?.startsWith(V.queueGapTitle) && between.gap.endsWith(`${V.queueStop} ${V.queueNow}`) && between.focus.includes("queue-stop") && between.title === first.title, between);
+        const cut = await s.ev("[...document.querySelectorAll('.video-dialog__gap *')].filter((e) => { const r = e.getBoundingClientRect(), b = document.querySelector('.video-dialog__stage').getBoundingClientRect(); return r.top < b.top || r.bottom > b.bottom || r.right > b.right || r.left < b.left; }).length");
+        check(`[${width}] …all of it on the picture`, cut === 0, cut);
+        await s.shot("between");
+        await s.click(".video-dialog__queue-now");
+        const second = await s.until(now, (v) => v.state === "playing" && v.gap === null);
+        check(`[${width}] "Watch now" goes on at once`, second.line === "Video 2 von 3" && between.gap.includes(second.title), second);
+        await s.until(now, (v) => v.gap !== null);
+        await s.click(".video-dialog__queue-stop");
+        await sleep(6000);
+        const stopped = await s.ev(now);
+        check(`[${width}] "Stop": the player stays, nothing follows`, stopped.open && stopped.gap === null && stopped.title === second.title && stopped.line === "", stopped);
+        await s.key("Escape");
+        await sleep(300);
+        await s.click(".watch__all");
+        for (let i = 0; i < 2; i++) {
+          await s.until(now, (v) => v.gap !== null);
+          await s.click(".video-dialog__queue-now");
+        }
+        const end = await s.until(now, (v) => v.line === V.queueDone);
+        check(`[${width}] after the last one: that was all`, end.open && end.line === V.queueDone && end.gap === null, end);
+        await s.shot("done");
+        reportErrors(s);
+      } finally { s.close(); }
     }
   },
 
