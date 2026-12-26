@@ -40,10 +40,10 @@
 .sets__note:empty { display: none; }
 .set__message { grid-column: 1 / -1; }
 .set__message--error { color: var(--alert); }
-.weather-picker { width: 100%; }
-.weather-picker > .hint { margin-top: var(--s2); }
-.weather-picker > .hint:empty { display: none; }
-.weather-now .names { margin-block: 0 var(--s2); }
+.weather-picker, .region-picker { width: 100%; }
+:is(.weather-picker, .region-picker) > .hint { margin-top: var(--s2); }
+:is(.weather-picker, .region-picker) > .hint:empty { display: none; }
+:is(.weather-now, .region-now) .names { margin-block: 0 var(--s2); }
 .btns { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 /* Choosing outlets: large check rows */

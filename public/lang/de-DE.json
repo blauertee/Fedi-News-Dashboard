@@ -94,7 +94,7 @@
     "tabsLabel": "Bereiche dieser Ausgabe",
     "names": {
       "overview": "Überblick",
-      "germany": "Deutschland",
+      "national": "{country}",
       "world": "Welt",
       "region": "Aus der Region",
       "economy": "Wirtschaft & Geld",
@@ -106,7 +106,7 @@
     },
     "tabs": {
       "overview": "Überblick",
-      "germany": "Deutschland",
+      "national": "{country}",
       "world": "Welt",
       "region": "Region",
       "economy": "Wirtschaft",
@@ -122,7 +122,7 @@
     "contents": "In dieser Ausgabe",
     "alreadyInOverview": "Schon im Überblick",
     "goTo": {
-      "germany": "Weiter zu Deutschland",
+      "national": "Weiter: {country}",
       "world": "Weiter in die Welt",
       "region": "Weiter in die Region",
       "economy": "Weiter zu Wirtschaft & Geld",
@@ -133,7 +133,7 @@
       "more": "Weiter zu den übrigen Meldungen"
     },
     "endOf": {
-      "germany": "Das war Deutschland.",
+      "national": "Das war: {country}.",
       "world": "Das war die Welt.",
       "region": "Das war Ihre Region.",
       "economy": "Das war Wirtschaft & Geld.",
@@ -243,11 +243,10 @@
       "rank": "{rank} von {of}"
     },
     "placeWhy": {
-      "leadPrimary": "Das große Bild bekommt die wichtigste Meldung Ihrer Leitquellen, sobald eine von ihnen alle Bedingungen dafür erfüllt.",
-      "lead": "Das große Bild im Überblick bekommt die wichtigste Meldung, die alle Bedingungen dafür erfüllt.",
-      "leadCovered": "Mehrere Medien berichten darüber. Darum bekam sie das große Bild, obwohl eine andere Meldung knapp wichtiger war.",
+      "lead": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Berichtet über keine Meldung, die alle Bedingungen dafür erfüllt, mehr als eine, entscheidet die Wichtigkeit.",
+      "leadCovered": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Unter den Meldungen, die alle Bedingungen dafür erfüllen, ist es diese.",
       "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die wichtigste im Überblick, die eines haben darf.",
-      "sectionLead": "Das große Bild eines Bereichs bekommt seine wichtigste aktuelle Meldung, die ein Bild hat und hinter der eine Redaktion steht, notfalls eine ältere. Meldungen Ihrer Leitquellen gehen vor. Eine Quelle, die schon alle ihre Plätze auf der Seite hat, bekommt es nur, wenn keine andere eine solche Meldung hat. Ihre Interessen zählen erst für die Reihe darunter.",
+      "sectionLead": "Das große Bild eines Bereichs bekommt, worüber die meisten Redaktionen berichten; bei Gleichstand entscheidet die Wichtigkeit. Ist keine Meldung stark genug, hat der Bereich kein großes Bild. Ihre Interessen zählen erst für die Reihe darunter.",
       "videoLead": "Oben steht das erste Video der Reihe.",
       "followUp": "Sie führt eine Meldung fort, die Sie gelesen haben.",
       "topics": "Sie kam nur über einen abonnierten Hashtag. Solche Meldungen stehen immer für sich."
@@ -316,6 +315,7 @@
       },
       "legendLabel": "Was die Zahlen an den Bildern bedeuten",
       "short": {
+        "event": "kein Ereignis",
         "unwarned": "Warnhinweis",
         "newsroom": "keine Redaktion",
         "importance": "W {value}",
@@ -332,8 +332,8 @@
         "primary": "Leitquelle"
       },
       "long": {
-        "sectionLead": "wichtigste ihres Bereichs",
-        "leadPrimary": "wichtigste einer Leitquelle",
+        "event": "kein Bericht über ein Ereignis",
+        "sectionLead": "stärkste ihres Bereichs",
         "unwarned": "mit Warnhinweis",
         "newsroom": "keine bekannte Redaktion",
         "importance": "Wichtigkeit {value}",
@@ -348,8 +348,8 @@
         "freshness": "Alter {value}",
         "coverage": "{value} Redaktionen berichten",
         "primary": "Leitquelle",
-        "lead": "erste, die alle Bedingungen erfüllt",
-        "leadCovered": "vorgezogen, weil mehrere berichten",
+        "lead": "wichtigste, die alle Bedingungen erfüllt",
+        "leadCovered": "die meisten Redaktionen berichten",
         "leadNone": "wichtigste mit Bild, keine erfüllte alles",
         "fewPosts": "Quelle kaum bekannt"
       },
@@ -461,6 +461,11 @@
       "importance": "Wichtigkeit"
     },
     "checks": {
+      "event": "Bericht über ein Ereignis: kein Interview, keine Reportage, kein Aufruf, keine Übersicht",
+      "barred": "Nicht aus dem Bereich {sections}",
+      "sectionTitle": "Außerdem für das große Bild des Bereichs",
+      "recent": "Höchstens {age} alt",
+      "strong": "Mindestens so viele Redaktionen berichten: {count}. Oder eine Wichtigkeit von mindestens {least}",
       "unwarned": "Ohne Warnhinweis am Bild",
       "newsroom": "Von einer Redaktion",
       "title": "Bedingungen für das große Bild im Überblick",
@@ -530,11 +535,17 @@
       "sectionBy": {
         "url": "erkennbar an der Adresse des Artikels",
         "politics": "Politik; im Inland oder Ausland nach Schlagwörtern und Überschrift",
-        "mixed": "Vermischtes, nach der Überschrift zugeordnet",
+        "news": "Kriminalität, Unfälle, Wetter; im Inland oder Ausland nach den genannten Orten",
+        "mixed": "Vermischtes, nach Schlagwörtern und Überschrift zugeordnet",
         "keywords": "nach den Schlagwörtern, entgegen der Rubrik",
         "outlet": "für diese Quelle so festgelegt",
-        "regional": "regionale Quelle",
         "tags": "nach Schlagwörtern und Überschrift"
+      },
+      "regionBy": {
+        "title": "Die Überschrift nennt „{place}“, einen Ort Ihrer Region",
+        "address": "In der Adresse des Artikels steht „{place}“, ein Ort Ihrer Region",
+        "tags": "Unter den Schlagwörtern ist „{place}“, ein Ort Ihrer Region",
+        "outlet": "eine lokale Meldung eines Mediums aus Ihrer Region"
       },
       "language": "Sprache",
       "languageUnknown": "nicht erkannt",
@@ -542,6 +553,12 @@
       "languagePage": "nach den Angaben von Artikelseite oder Beitrag",
       "flags": "Art",
       "live": "Liveblog oder wiederkehrende Sendung",
+      "form": {
+        "interview": "Interview",
+        "feature": "Reportage oder Porträt",
+        "appeal": "Aufruf oder offener Brief",
+        "digest": "Übersicht oder regelmäßige Rubrik"
+      },
       "outlet": "Quelle",
       "article": "Adresse",
       "openArticle": "Artikel öffnen",
@@ -823,9 +840,9 @@
     },
     "findSources": "Nachrichtenquellen finden",
     "primary": "Leitquellen",
-    "primaryHint": "Ein bis drei Medien, deren Meldungen im Überblick Vorrang haben.",
-    "regional": "Regionale Quellen",
-    "regionalHint": "Ihre Meldungen stehen unter „Aus der Region“.",
+    "primaryHint": "Ein bis drei Medien, deren Meldungen im Überblick einen Vorsprung haben.",
+    "regional": "Medien aus Ihrer Region",
+    "regionalHint": "Was diese Medien unter „Lokales“ oder ohne Rubrik melden, zählt immer zur Region. Zeitungen, die viel aus der Region berichten, erkennt die Seite von selbst.",
     "choose": "Auswählen",
     "chooseLabel": "{name} auswählen",
     "chosenNone": "Noch keine",
@@ -847,7 +864,6 @@
   },
   "pick": {
     "primaryTitle": "Leitquellen auswählen",
-    "regionalTitle": "Regionale Quellen auswählen",
     "hiddenStoriesTitle": "In anderen Sprachen",
     "hiddenStoriesText": "Diese Meldungen stehen nicht auf der Seite, weil sie in einer anderen Sprache sind oder weil sich ihre Sprache nicht erkennen ließ.",
     "hiddenStoryFrom": "{outlet} · {language}",
@@ -877,8 +893,8 @@
       "languages": "Sprachen der Meldungen",
       "sharedPosts": "Geteilte Beiträge",
       "primarySources": "Leitquellen",
-      "regionalOutlets": "Regionale Quellen",
       "town": "Wetter",
+      "region": "Ihre Region",
       "textSize": "Schriftgröße",
       "helperName": "Hilfe",
       "extras": "Zusätzliches",
@@ -887,8 +903,8 @@
     "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig Quellen ist jede Ausgabe gut gefüllt.",
     "languagesText": "In welchen Sprachen sollen Meldungen erscheinen? Meldungen in anderen Sprachen zeigt die Seite dann nicht, auch wenn jemand sie weiterempfiehlt.",
     "sharedText": "Was soll die Seite mit Meldungen machen, die keine Ihrer Quellen veröffentlicht, sondern nur jemand weitergegeben hat?",
-    "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
-    "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
+    "primaryText": "Welche ein bis drei Medien sollen im Überblick einen Vorsprung haben?",
+    "regionText": "Möchten Sie einen eigenen Bereich mit Meldungen aus der Gegend? Dann geben Sie den Wohnort ein, ein Dorf genügt. Ohne Ort gibt es diesen Bereich nicht.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",
     "helperText": "Wer hilft, wenn etwas nicht mehr geht? Der Name steht dann auf der Seite. Ein Vorname genügt.",
     "helperLabel": "Vorname",
@@ -1100,6 +1116,25 @@
     "addInvalid": "Bitte geben Sie eine Adresse wie @name@server.social ein.",
     "sourceNote": "Quellen aus Wikidata, der freien Wissensdatenbank, und von Servern, die die Medienhäuser selbst betreiben. Die mit den meisten Followern zuerst, Satire zuletzt. In Wikidata kann jeder etwas ändern: Achten Sie auf die Adresse unter dem Namen.",
     "sourceLink": "Mehr über diese Daten"
+  },
+  "region": {
+    "title": "Ihre Region",
+    "rowHint": "Für Meldungen aus der Gegend. Ein Dorf genügt.",
+    "hint": "Aus, bis Sie einen Ort auswählen. Ein Dorf genügt: Die Seite findet heraus, in welchem Bundesland oder Kanton es liegt, und sammelt Meldungen von dort unter „Aus der Region“. Der Ortsname wird einmal bei Open-Meteo.com nachgeschlagen; die Ortsnamen der Region kommen von Wikidata.",
+    "townLabel": "Ort oder Dorf",
+    "search": "Suchen",
+    "searching": "Wird gesucht …",
+    "choose": "Welcher Ort ist es?",
+    "noMatch": "Kein Ort mit diesem Namen gefunden.",
+    "failed": "Die Ortssuche ist gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.",
+    "declined": "Ohne diese Erlaubnis kann der Ort nicht nachgeschlagen werden.",
+    "fetching": "Die Ortsnamen der Region werden geholt. Das kann eine Minute dauern.",
+    "savedLater": "Gespeichert. Die Ortsnamen der Region kommen nach, sobald der Dienst antwortet.",
+    "match": "{place} (Region: {region})",
+    "matchDetail": "{place}, {detail} (Region: {region})",
+    "current": "{region} ({place})",
+    "clear": "Entfernen",
+    "cleared": "Entfernt. Den Bereich „Aus der Region“ gibt es nicht mehr."
   },
   "startPage": {
     "saved": "Gespeichert.",

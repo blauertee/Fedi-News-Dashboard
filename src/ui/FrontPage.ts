@@ -1,3 +1,4 @@
+import { setViewCountry, viewEnd, viewGoTo, viewName } from "./viewNames.js";
 import type { Place } from "../app/EditionStore.js";
 import type { Daypart } from "./editionLogic.js";
 import { titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
@@ -261,6 +262,7 @@ export class FrontPage {
     this.saved = new Set(state.saved);
     this.away = new Set(state.dismissed);
     this.broken = new Set(state.broken);
+    setViewCountry(page.country);
     this.views = frontViews(page);
     const place = state.place?.edition === page.id ? state.place : null;
     this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
@@ -422,7 +424,7 @@ export class FrontPage {
     section.setAttribute("role", "tabpanel");
     section.setAttribute("aria-labelledby", `tab-${v.id}`);
     section.tabIndex = -1;
-    section.append(el("h1", "vh", s.view.names[v.id]));
+    section.append(el("h1", "vh", viewName(v.id)));
     const watching = v.id === "videos";
     if (v.lead) section.append(this.card(v.lead, "lead", watching));
     if (v.stories.length > 0) section.append(this.grid(v.stories, "item", watching));
@@ -493,7 +495,7 @@ export class FrontPage {
     for (const v of this.views.slice(1)) {
       const line = button("contents__line", "", () => this.go(v.id, true));
       const state = el("span", "contents__state", s.finished);
-      line.append(el("b", "", s.names[v.id]), el("span", "contents__first", firstTitle(v)), state);
+      line.append(el("b", "", viewName(v.id)), el("span", "contents__first", firstTitle(v)), state);
       const li = el("li", "");
       li.dataset["view"] = v.id;
       li.append(line);
@@ -532,10 +534,10 @@ export class FrontPage {
     const end = el("footer", "end");
     const next = nextView(this.views, v.id);
     if (next && v.id !== "overview") {
-      const go = button("btn btn--l", s.view.goTo[next.id as InnerViewId], () => this.next(next.id));
+      const go = button("btn btn--l", viewGoTo(next.id as InnerViewId), () => this.next(next.id));
       go.append(icon("right"));
       end.append(
-        el("h2", "end__title", s.view.endOf[v.id]),
+        el("h2", "end__title", viewEnd(v.id)),
         el("p", "", format(s.view.upNext, { title: firstTitle(next) })),
         go,
         button("btn btn--text", s.view.backToOverview, () => this.go("overview", true)),
@@ -621,7 +623,7 @@ export class FrontPage {
     const overview = this.viewById("overview");
     const open = firstOpen(this.views, this.finished);
     if (!overview || !open || !this.finished.has("overview")) return null;
-    return { label: getStrings().view.goTo[open.id as InnerViewId], go: () => this.next(open.id) };
+    return { label: viewGoTo(open.id as InnerViewId), go: () => this.next(open.id) };
   }
 
   /** Note the place in the current history entry, before something else becomes current. */

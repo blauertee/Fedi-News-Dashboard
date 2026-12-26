@@ -1,0 +1,38 @@
+import { getConfig } from "../config/Config.js";
+
+/**
+ * Countries by the browser's own data (`Intl`, from the Unicode CLDR): what they are called, and
+ * which one a language says. No list of countries is kept here.
+ */
+
+/** What a country is called in `locale`; the code if the browser doesn't know. */
+export function countryName(code: string, locale: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** The country with this name in one of the app's languages ("Österreich", "Austria"), or null. */
+export function countryByName(name: string): string | null {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  const names = getConfig().i18n.supportedLocales.map((l) => new Intl.DisplayNames([l], { type: "region", fallback: "none" }));
+  const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+  for (const a of letters) for (const b of letters) if (names.some((n) => n.of(a + b)?.toLowerCase() === wanted)) return a + b;
+  return null;
+}
+
+/** The country of the first of these languages: the one it names (`de-AT`), else where it is mostly spoken (`de` → DE). */
+export function countryOfLocale(tags: readonly string[]): string | null {
+  for (const tag of tags) {
+    try {
+      const { region } = new Intl.Locale(tag).maximize();
+      if (region && /^[A-Z]{2}$/.test(region)) return region;
+    } catch {
+      continue; // not a language tag
+    }
+  }
+  return null;
+}

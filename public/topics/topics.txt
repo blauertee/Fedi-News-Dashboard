@@ -3376,3 +3376,697 @@ world	16502	s		Welt	World	international	ausland,internationales,welt,weltgescheh
 +	en	australian=Australien,australians=Australien,austrian=Österreich,belgian=Belgien,brazilian=Brasilien,british=Vereinigtes Königreich,canadian=Kanada,chinese=Volksrepublik China,cuban=Kuba,czech=Tschechien,danish=Dänemark,dutch=Niederlande,egyptian=Ägypten,finnish=Finnland,french=Frankreich,german=Deutschland,greek=Griechenland,hungarian=Ungarn,indian=Indien,iranian=Iran,iraqi=Irak,irish=Irland,israeli=Israel,italian=Italien,japanese=Japan,lebanese=Libanon,mexican=Mexiko,norwegian=Norwegen,pakistani=Pakistan,palestinian=Palästina (Staat),polish=Polen,russian=Russland,russians=Russland,scottish=Schottland,serbian=Serbien,spanish=Spanien,swedish=Schweden,swiss=Schweiz,syrian=Syrien,turkish=Türkei,ukrainian=Ukraine,ukrainians=Ukraine,venezuelan=Venezuela
 !	de	abandon,aborigines,aeronautes,albania,alkohole,alpenes,alpens,amazonen,america,ammann,ammon,androide,animal,apples,apprentice,arbeiter,aserbaidschaner,asia,assetmanagement,asteroids,atlantic,atlantiker,avalanche,bailen,ballons,bamberger,banks,beer,belau,berliner,berne,bio,biru,bishop,blastomer,botany,boy,brandenburger,brander,bridge,brucken,bucheres,butan,cambs,canada,cancer,car,cars,chanting,chess,chilenen,christes,church,civilwar,collegefootball,commerce,commodores,coop,crotale,data,death,defacement,dell,designer,deutzen,domenica,dox,dramatiker,drone,durres,dwd,ebusiness,economy,ehr,emigranten,emirates,endangeredspecies,energy,englander,english,environment,ering,essener,europaer,everydaylife,exchange,f2000,fairytale,fall,family,fb,federweisser,firework,fla,flood,foreignpolicy,forest,frankfurter,freedomofinformationact,friendship,fsm,fun,funeral,furthen,game,garbage,gefahrten,getaway,graduation,greisen,grenade,grenzkriege,grisons,grue,guinee,guyanas,hail,hamburger,handeln,harten,hausern,havana,heavymetal,hemispheres,holiday,honey,hooker,hope,house,humanes,hunt,hunting,hvac,il,ill,impflingen,indian,infant,internationale,italiener,jahrestage,japaner,jordan,justice,kameruner,kasseler,katzen,kaudi,kauen,kd,kidnap,kids,kosov,kreis,kriege,krieger,krimineller,krypton,labor,lae,lafere,legends,leika,liban,libya,louvres,love,loveletter,luge,luzerne,madagascar,madame,magazine,main,mariner,marines,mathematiker,mauern,media,medwedew,men,midnightmass,mining,moldauer,moldava,mom,monopoly,mormonen,moscow,mother,mountain,music,musiker,mutters,nationalsecurity,naturalhistorymuseum,nature,nauruer,netware,newyorker,nh,ninelives,nk,nl,novel,oberhausen,obituary,ocean,oms,opencode,opera,os,osterreicher,otan,painkiller,palestine,pariser,parken,parliament,peoplesparty,person,petrol,physiker,poem,police,politiker,pollution,pornography,predators,prem,prisonerofwar,pta,publisher,rain,rappin,ratingen,reading,rechte,revolt,rheine,rituals,river,rocket,rok,romanen,romanes,romann,romans,rpi,rubio,saar,sailor,saintpetersburg,santa,satcom,satellite,schmeisser,schweizer,science,scuba,sea,securityservice,septeme,servies,signals,sklavinen,snow,space,spies,spione,spore,sprinter,sprite,star,steel,stock,stubbe,stubben,stvincent,sugar,suicide,suriya,syria,techniker,telegram,theholybible,thenewworld,thesecondworldwar,theus,tierradelfuego,tinder,tongan,tourism,trading,train,translation,transporter,turkey,tx,union,unterhausen,vienna,vr,wall,war,wedding,wetteren,wine,woman,worldcup,worship,wrestling,za
 !	en	2bundesliga,3liga,adaptation,aei,airforce,akku,alter,amariusqueadmare,amazons,amerika,amnesty,analgesia,android18,antigua,arrow,atlantics,auslander,autobahn,b2b,ballon,basutoland,batterie,bbchd,bbcradio,bbcsport,benzin,berg,bernes,bigg,billard,block,bluemovie,bookworm,borderes,boule,bowling,brand,brownout,bsw,buch,budgetdeficits,bukhan,bullseye,bund,cartoonist,cdl,cdu,cinnamon,cloud,coe,compressednaturalgas,consultant,corona,country,courtes,cryptolocker,damask,dancemusic,darkweb,derp,desh,deutschereichsbahn,developer,digital,distributor,doeg,doubleheader,downsizing,dr,dram,drogen,dz,eastwood,ecmascript,eire,ekd,emirates,emsland,entrepreneur,eringes,essenes,fdp,fido,frenchrepublics,friends,gdpr,geld,gemeinde,geneve,genitalpiercing,germanrepublics,gestation,gesundheit,gnq,golfclub,gru,hack,hacking,heavymetals,heil,hellenicrepublics,hemisphere,herodes,hibernia,hijacking,hofbrau,hollywood,hollywoodland,hospitality,hrvatska,humanes,igm,inflationtargeting,irezumi,island,it,iwf,japons,jesus,jonathandavis,jordanes,jordans,jude,jugend,juz,kamerun,karneval,katar,kenia,kfw,ki,kickstarter,kino,kita,koln,kraftwerk,krieg,kuba,kulturkampf,labour,lae,lego,lesen,lgbtq,lifesciences,litva,lotr,luftwaffe,macos10,mail,manchestercity,mann,marine,medias,mehring,metal,midea,minorplanet,missingpersons,mode,mohs,moldau,mond,mord,movingpictures,mull,musk,mutter,mv,nabu,navales,netze,neuer,neuseeland,notebook,nyasaland,obsession,oes,oko,opensourcesoftware,ot,otg,oura,papalstates,parsons,pentagon,pentathlon,playstation,pointofview,polizei,predator,primary,projecthailmary,pudu,qtip,qurban,radio,raspberry,rating,regen,richter,rki,rob,rockandroll,rom,roman,rumania,rust,santaclaws,santopadre,schmuck,schnauzer,secondaryschool,senior,sex,sexualpartner,sexworker,sh,shelly,shortwave,show,signal,starship,stern,stocks,taiwanese,talk,tasr,taxi,teenager,theblues,theland,thora,tier,tod,tora,tracking,trapdoor,twitches,tylopoda,ubereats,vae,veryimportantperson,wahl,wahlen,wald,welt,wetter,windycity,winters,wissen,woltersdorf,worlds,wusu,zuri
+=	*	15,18,46,48,49,458,538,1065,7184,7804,7817,12585,23522,35942,37470,42262,48214,123759,151991,243630,664609
+=	AD	!228
+=	AE	!878,1519
+=	AF	!889,42418
+=	AG	!781
+=	AL	!222
+=	AL+MK	23906221
+=	AM	!399,199500,7035479
+=	AM+RU	1978750
+=	AO	!916
+=	AR	!414,1486,17515
+=	AR+CL	82601
+=	AR+IT	52395487
+=	AT	!40,352,1735,1741,37985,41358,41967,42880,43325,45345,78506,254165,1729478,111821161
+=	AT+DE	3375,157087,561431,110819215
+=	AT+RU	96971766
+=	AU	!408,3130,335697
+=	AZ	!227,9248
+=	BA	!225
+=	BB	!244
+=	BD	!902
+=	BE	!31,8880,9005,507198,2072384
+=	BF	!965
+=	BG	!219
+=	BH	!398
+=	BI	!967
+=	BJ	!962
+=	BN	!921
+=	BO	!750
+=	BR	!155
+=	BR+IT	10283057
+=	BS	!778
+=	BT	!917
+=	BW	!963
+=	BY	!184
+=	BZ	!242
+=	CA	!16,340,248534,719308,85764357
+=	CA+US	155223,1215892
+=	CD	!974,3838,29032770
+=	CF	!929
+=	CF+SV	131723
+=	CG	!971
+=	CH	!39,70,71,72,78,834,4191,7178,11917,11925,11943,12146,12172,20748,33699,36847,36916,36921,36930,36932,36966,68965,69344,83835,136398,160746,189671,206692,214086,382934,385258,440285,543650,609037,662592,668549,675245,680727,688557,688754,1486902,3158203,23707652,23817773,125376751
+=	CH+FR	602
+=	CH+SG	342813
+=	CI	!1008
+=	CL	!298,635105
+=	CM	!1009
+=	CN	!148,956,14799,15031,16959,47097,1636958,2608329,18301787,29904317,48938223
+=	CO	!739
+=	CR	!800
+=	CU	!241,1563,46809,185156
+=	CV	!1011
+=	CY	!229
+=	CZ	!213,1085,320784
+=	CZ+DE	1644
+=	DE	64,!183,246,365,567,980,985,1022,1040,1055,1194,1196,1197,1198,1199,1200,1201,1202,1205,1206,1208,1209,1295,1670,1711,1715,1718,1726,1731,1733,1794,1954,2066,2079,2090,2518,2530,2538,2749,2795,2833,2865,2899,2936,2978,3005,3033,3075,3126,3798,3907,3923,3936,3952,3964,4024,4126,4176,4190,4204,5913,6047,6178,6463,7027,8046,8191,8901,9322,9396,10184,10185,10189,10421,10429,10458,10465,10485,10547,10551,10554,10555,10559,10562,12052,12062,13124,15789,16045,16064,21159,23138,24879,25125,25129,25223,29325,36008,36386,40993,41420,43930,44340,44612,44620,48989,49653,49762,49763,49764,49766,49768,50664,51976,54096,55044,56010,56013,56025,56026,56030,56039,60772,62919,69355,71534,72845,76265,76539,76546,76658,77193,77405,82595,82881,83106,85783,86294,87159,89578,99683,100237,104770,106548,106658,107365,107726,107989,113639,113880,118885,132551,141971,145620,146138,149731,151250,151893,152802,153406,153460,153468,153539,154191,154797,155210,155228,155718,156019,156203,157617,157741,158085,158948,161423,161544,161833,162222,164458,167221,169276,170111,177368,180647,182470,190742,201275,203806,218427,220055,222183,257906,262669,264938,265286,265570,269138,278637,279045,279832,308928,310525,312653,313827,314080,314931,317215,320501,322598,325859,326068,327389,328480,447523,450394,458242,468553,487292,488513,491637,495745,496300,502654,502698,503661,508107,516755,516804,526042,529586,532151,533617,536433,542252,547577,550767,551068,556844,565507,566257,570250,572535,573615,574736,586581,587325,590940,595622,622449,628778,632642,643857,649352,652569,658270,679041,679913,683292,684093,685753,687323,694821,697698,698095,698370,704577,706242,708725,760524,764739,819094,819697,850130,878690,879599,883125,883512,893758,896356,896395,896771,897009,969340,1007356,1045606,1045616,1079331,1223484,1286099,1347135,1361675,1373882,1374181,1387541,1403304,1409067,1429720,1429922,1478016,1523684,1532763,1577817,1603750,1633044,1648540,1663918,1664790,1670311,1671053,1672757,1691142,1696501,1710769,1711171,1712132,1721361,1740167,1743632,1745235,1795766,1795880,1802405,1803690,1804253,1806261,1897161,1899065,1904043,1912720,1920785,1928299,1944756,1954950,1959983,1966870,2176243,2207521,2217840,2285066,2394176,2421125,2429104,2545686,2592191,2643014,3139325,6721203,9169094,11812551,13384978,14640027,14949131,15391841,15644599,15812163,15867843,17461453,18029935,18176756,18715441,19880896,20827583,22338623,22895244,23059462,23563613,23564376,23565388,23565831,23565989,23661873,26271666,27975838,28032204,28123965,29527194,40846468,40895143,42841188,47474455,47526159,51533030,55517281,55521824,57418847,57420643,57630167,58042513,60613098,61081837,63891859,64073803,67320996,76909065,86523823,86998011,97015989,97177896,106201320,106581430,106901329,108465294,108754671,108770087,108881806,110889137,112166664,112192788,112428905,113293132,114797166,115017431,117470325,123121346,124081707,125923611,130382488,131161985,132732361,139796196,141333722,142417892,142423526,142954096
+=	DE+GB	96072055
+=	DE+IT	43773
+=	DE+SE	105152782
+=	DE+TR	12839,1033657,40997659,108802005
+=	DJ	!977
+=	DK	!35,1063455,6728508
+=	DM	!784
+=	DO	!786
+=	DZ	!262
+=	EC	!736,378158
+=	EE	!191,1770,102158
+=	EG	!79
+=	ER	!986
+=	ES	!29,1492,3908,5705,5720,5756,5777,5783,5823,8692,8745,8757,8851,10400,11959,12246,43093,50009,93366,138198,185088,324867,463141,539149,885433,1193361,1572959,1779601,8199698,13634065,92621937
+=	ES+FR	47588
+=	ET	!115
+=	FI	!33,1757,62299,316211,503143,847492,979846,990573,1418075,6029546,16299227
+=	FJ	!712
+=	FK	!9648
+=	FM	!702
+=	FR	90,!142,329,1479,2038,2311,4956,5829,6397,6441,6602,12543,12927,19675,42810,46135,51549,64436,120254,154037,191485,203645,205150,262710,290817,295393,477986,545516,556149,613786,619342,648828,673327,721491,1617042,2942097,2974817,3018298,3052772,3082595,3579995,19359012,20012759,27978402,30339198,30388733,30729111,33103460,62077623,64281962,85851607,108943604,119718658
+=	FR+GB	2450848
+=	GA	!1000
+=	GB	21,22,25,26,84,!145,350,892,2808,9448,9531,9616,9630,9685,18125,18656,18744,22905,23077,23092,23106,23109,23112,23115,23154,23183,23220,23240,23276,23346,24826,32059,34660,38119,42970,43274,50602,79848,122141,126269,130191,130311,130879,152239,216373,262314,269909,489097,503375,969725,1425428,1470929,1609779,2439560,4035313,7888194
+=	GB+PL	58085
+=	GB+US	230744
+=	GD	!769
+=	GE	!230
+=	GF	!3769
+=	GH	!117
+=	GL	!223
+=	GM	!1005
+=	GN	!1006
+=	GP	!17012
+=	GQ	!983
+=	GR	!41,502897
+=	GT	!774
+=	GW	!1007
+=	GY	!734,5052882
+=	HK	!8646
+=	HN	!783
+=	HR	!224
+=	HT	!790
+=	HU	!28
+=	ID	!252
+=	IE	!27,1761,170614,204632,97579029
+=	IL	!801,33935,43723,58967,133396,184733,216393,430776,569975,577902,796885,1325369,6449319
+=	IL+PS	1218,2420712
+=	IN	!668
+=	IN+US	7426870
+=	IQ	!796
+=	IR	!794,3616,17070845
+=	IS	!189
+=	IT	!38,220,13616,15804,45568,107338,178516,433534,451791,653941,952929,41799931
+=	IT+US	131411648
+=	JM	!766
+=	JO	!810,3805
+=	JO+PS	200678
+=	JP	!17,362,8093,12382,41187,62621,170931,273125,1717983,1757215
+=	KE	!114
+=	KG	!813
+=	KH	!424
+=	KI	!710
+=	KM	!970
+=	KN	!763
+=	KP	!423,18808,36389,56226,326804
+=	KR	!884,20716,20718,370719,4035237
+=	KW	!817
+=	KZ	!232
+=	LA	!819
+=	LB	!822,3820,41053
+=	LC	!760
+=	LI	!347
+=	LK	!854
+=	LR	!1014
+=	LS	!1013
+=	LT	!37,4115712
+=	LU	!32
+=	LV	!211
+=	LY	!1016
+=	LY+US	2298768
+=	MA	!1028
+=	MC	!235
+=	MD	!217
+=	ME	!236
+=	MG	!1019
+=	MH	!709
+=	MK	!221
+=	ML	!912,43937,650100
+=	MM	!836,3462649,4783799
+=	MN	!711
+=	MQ	!17054
+=	MR	!1025
+=	MT	!233
+=	MU	!1027
+=	MV	!826
+=	MW	!1020
+=	MX	!96,1489,57269,124739,318508,5771800
+=	MY	!833
+=	MZ	!1029
+=	NA	!1030
+=	NE	!1032
+=	NG	!1033
+=	NI	!811
+=	NL	55,!29999,57792
+=	NO	!20,7718,25231,25923,221119
+=	NP	!837
+=	NR	!697
+=	NZ	!664,4465
+=	OM	!842
+=	PA	!804
+=	PE	!419
+=	PG	!691
+=	PH	!928
+=	PK	!843
+=	PL	!36,946,1792,101530,828869,11767619,17704749
+=	PS	5776,39760,214178,!219060,1015472
+=	PT	!45,11571
+=	PT+TL	311440
+=	PW	!695
+=	PY	!733
+=	QA	!846
+=	RE	!17070
+=	RO	!218,19660,11163124
+=	RS	!403,3711,55630,222031,1264138,2884580,6860678,142535452
+=	RU	!159,649,656,898,914,1829,3159,5281,5422,7747,15288,23530,34453,36073,102762,115782,133274,138908,152503,155863,4048611,4082839,4359688
+=	RU+UA	7835,128499,157065,2652980,15838823
+=	RU+US	13424289
+=	RW	!1037
+=	SA	!851
+=	SB	!685
+=	SC	!1042
+=	SD	!1049,46733
+=	SE	!34,27808141
+=	SG	!334
+=	SI	!215
+=	SI+US	432473
+=	SK	!214,1780,57606,1502209,2437491
+=	SL	!1044
+=	SM	!238
+=	SN	!1041
+=	SO	!1045
+=	SR	!730
+=	SS	!958
+=	ST	!1039
+=	SV	!792
+=	SY	!858,3766
+=	SZ	!1050
+=	TD	!657
+=	TG	!945
+=	TH	!869
+=	TJ	!863
+=	TL	!574
+=	TM	!874
+=	TN	!948
+=	TO	!678
+=	TR	!43,406,110126,343879,59313241
+=	TT	!754
+=	TV	!672
+=	TW	!865,152864,699848
+=	TW+US	305177
+=	TZ	!924
+=	UA	!212,1899,31919,33581,33613,43070,48256,156732,157835,163271,170666,171334,176296,181386,207105,521105,605714,615811,648653,829317,889555,1000446,1729457,2012050,3874799,4032735,4153473,4277416,4314832,12086588,28701441,30961764,54964679,55108371,79415297,95736217,102331238,109336893,115393851,116689865,124101558
+=	UG	!1036
+=	UG+US	28034971
+=	US	!30,60,65,66,76,95,99,207,248,312,380,724,759,771,797,812,816,829,866,1124,1136,1204,1297,1345,1400,1408,1439,1527,1546,2001,2283,2680,3884,5092,6294,8027,8333,8652,9684,11208,11211,11220,11223,11231,11260,11268,11690,11975,13974,15330,19020,22686,23548,23633,29468,29545,29552,30873,34006,35476,35525,36091,36159,36215,37230,41076,41506,42025,43203,43432,47213,48259,48340,48525,58024,60025,66096,81965,82330,93187,100026,103578,121194,128831,128896,147077,163820,166032,167447,181114,182477,186068,188540,193701,207703,208305,209330,211374,212235,213660,217059,229671,259011,324546,335357,344341,362236,380900,434706,478214,483959,486269,524757,594712,624023,646089,740308,744149,756373,780442,786713,786878,907311,991584,1006644,1051256,1197548,1215884,1262898,1852025,2426031,2904131,3033860,3713655,4034010,4555537,4740856,4778915,4974474,5455414,6039802,6367550,7172014,7407093,7455653,7624104,7815724,7892566,13628723,15281614,16146870,16189572,19867977,21708200,24055477,25161472,27866035,28027517,28230873,28935729,54958752,63243883,78194383,103335665,108485435,108907426,109511106,116758847,127324768,134719046,141613344
+=	UY	!77
+=	UZ	!265
+=	VA	!237,19546
+=	VC	!757
+=	VE	!717,8440,58132,799556,15081116
+=	VN	!881
+=	VU	!686
+=	WS	!683
+=	XK	!1246
+=	YE	!805
+=	YT	!17063
+=	ZA	!258
+=	ZM	!953
+=	ZW	!954
+@	AD	encamp,escaldesengordany,santjuliadeloria
+@	AE	dubai	adschman,alʿain,schardscha	ajman,alain,emirateofabudhabi,emirateofajman,emirateofdubai,emirateoffujairah,emirateofrasalkhaimah,emirateofsharjah,emirateofummalquwain,sharjah
+@	AF	ghazni,herat,kabul,kandahar	badachschan,badghis,bamiyan,daikondi,dschalalabad,dschuzdschan,faryab,ghor,kapisa,kunar,kundus,masarescharif,nangarhar,nimrus,nuristan,paktia,paktika,pandschschir,parwan,samangan,tachar,urusgan,wardak,zabul	badakhshanprovince,badghisprovince,baghlanprovince,balkhprovince,bamyanprovince,daikundiprovince,farahprovince,faryabprovince,ghazniprovince,ghorprovince,helmandprovince,heratprovince,jalalabad,juzjanprovince,kabulprovince,kandaharprovince,kapisaprovince,khostprovince,kunarprovince,kunduz,kunduzprovince,laghmanprovince,logarprovince,maidanwardakprovince,mazarisharif,nangarharprovince,nimruzprovince,nuristanprovince,paktiaprovince,paktikaprovince,panjshirprovince,parwanprovince,samanganprovince,sarepolprovince,takharprovince,uruzganprovince,zabulprovince
+@	AG	barbuda
+@	AI	anguilla
+@	AL	tirana	qarkberat,qarkdibra,qarkdurres,qarkelbasan,qarkfier,qarkgjirokastra,qarkkorca,qarkkukes,qarklezha,qarkshkodra,qarktirana,qarkvlora	beratcounty,dibercounty,durres,durrescounty,elbasancounty,fiercounty,gjirokastercounty,korcecounty,kukescounty,lezhecounty,shkodercounty,tiranacounty,vlorecounty
+@	AM		aragazotn,gegharkunik,jerewan,kotajk,schirak,sjunik,tawusch,wajozdsor	aragatsotnprovince,araratprovince,armavirprovince,gegharkunikprovince,kotaykprovince,loriprovince,shirakprovince,syunikprovince,tavushprovince,vayotsdzorprovince,yerevan
+@	AN		niederlandischeantillen	netherlandsantilles
+@	AO	benguela,huambo,lobito,luanda,lubango,mbanzakongo,mocamedes	provinzbengo,provinzcabinda,provinzcuanzasul,provinzluanda,provinzmoxico	bengoprovince,cabindaprovince,cuanzasulprovince,luandaprovince,moxicoprovince
+@	AQ		antarktika	antarctica
+@	AR	bahiablanca,bariloche,mardelplata,sanmigueldetucuman,sansalvadordejujuy,santiagodelestero	posadas,provinzbuenosaires,provinzcatamarca,provinzchaco,provinzchubut,provinzcorrientes,provinzentrerios,provinzformosa,provinzjujuy,provinzlapampa,provinzlarioja,provinzmendoza,provinzmisiones,provinzneuquen,provinzrionegro,provinzsalta,provinzsanjuan,provinzsanluis,provinzsantafe,provinzsantiagodelestero,provinztucuman,resistencia,riogallegos	buenosairesprovince,catamarcaprovince,chacoprovince,chubutprovince,corrientes,corrientesprovince,entreriosprovince,formosaprovince,jujuyprovince,lapampaprovince,laplata,mendozaprovince,misionesprovince,neuquen,neuquenprovince,rionegroprovince,rosario,salta,saltaprovince,sanluisprovince,santafeprovince,santiagodelesteroprovince,tucumanprovince
+@	AS		amerikanischsamoa	americansamoa
+@	AT	burgenland,graz,linz,salzburg,vorarlberg	klagenfurtamworthersee,niederosterreich	klagenfurt,loweraustria
+@	AU	adelaide,australiancapitalterritory,ballarat,bendigo,brisbane,cairns,canberra,geelong,hobart,melbourne,newsouthwales,northernterritory,perth,queensland,southaustralia,townsville,westernaustralia,wollongong	tasmanien	tasmania
+@	AW	aruba
+@	AX	aland
+@	AZ		autonomerepubliknachitschewan,gəncə,mingəcevir,sirvan,sumqayıt,səki,xankəndi	absherondistrict,lankaran,mingachevir,nakhchivanautonomousrepublic,stepanakert,sumgait
+@	BA	banjaluka,mostar,republikasrpska,sarajevo,tuzla	brckodistrikt,foderationbosnienundherzegowina	brckodistrict,federationofbosniaandherzegovina
+@	BD	chittagong,dhaka,khulna,rajshahi,sylhet		chittagongdivision,dhakadivision
+@	BE	anderlecht,charleroi,namur	antwerpen,brugge,flamischeregion,gent,lowen,luttich,provinzantwerpen,provinzflamischbrabant,provinzhennegau,provinzluttich,provinzluxemburg,provinznamur,provinzostflandern,provinzwallonischbrabant,provinzwestflandern,regionbrusselhauptstadt,stadtbrussel,wallonischeregion	antwerp,antwerpprovince,bruges,cityofbrussels,eastflanders,flemishbrabant,flemishregion,ghent,hainautprovince,leuven,liege,liegeprovince,namurprovince,wallonia,walloonbrabant,westflanders
+@	BF	bobodioulasso,ouagadougou
+@	BG	burgas,sofia	oblastblagoewgrad,oblastburgas,oblastchaskowo,oblastdobritsch,oblastgabrowo,oblastjambol,oblastkardschali,oblastkjustendil,oblastlowetsch,oblastmontana,oblastpasardschik,oblastpernik,oblastplewen,oblastplowdiw,oblastrasgrad,oblastrusse,oblastschumen,oblastsilistra,oblastsliwen,oblastsmoljan,oblastsofia,oblaststarasagora,oblasttargowischte,oblastwarna,oblastwelikotarnowo,oblastwidin,oblastwraza,plowdiw,starasagora,warna	blagoevgradprovince,burgasprovince,dobrichprovince,gabrovoprovince,haskovoprovince,kardzhaliprovince,kyustendilprovince,lovechprovince,montanaprovince,pazardzhikprovince,pernikprovince,plevenprovince,plovdiv,plovdivprovince,razgradprovince,ruseprovince,shumenprovince,silistraprovince,slivenprovince,smolyanprovince,sofiaprovince,starazagora,starazagoraprovince,targovishteprovince,varnaprovince,velikotarnovoprovince,vidinprovince,vratsaprovince,yambolprovince
+@	BH	manama
+@	BI	bujumbura,gitega
+@	BJ	cotonou,portonovo
+@	BL			saintbarthelemy
+@	BM	bermuda
+@	BO	cochabamba,lapaz,oruro,potosi,santacruzdelasierra,sucre	departamentobeni,departamentochuquisaca,departamentocochabamba,departamentooruro,departamentopando,departamentopotosi,departamentosantacruz,departamentotarija	benidepartment,chuquisacadepartment,cochabambadepartment,orurodepartment,pandodepartment,potosidepartment,santacruzdepartment,tarijadepartment
+@	BQ	sinteustatius	karibischeniederlande	caribbeannetherlands
+@	BR	alagoas,amapa,aracaju,bahia,belohorizonte,blumenau,brasilia,campinas,campogrande,catalao,caxiasdosul,ceara,coronelfabriciano,cuiaba,curitiba,espiritosanto,florianopolis,goiania,goias,guarulhos,juizdefora,londrina,macapa,manaus,maranhao,matogrosso,matogrossodosul,minasgerais,mogidascruzes,niteroi,olinda,osasco,para,paraiba,pernambuco,petropolis,piaui,portoalegre,portovelho,recife,ribeiraopreto,riodejaneiro,riograndedonorte,riograndedosul,rondonia,roraima,saobernardodocampo,saopaulo,sergipe,sorocaba,teresina,tocantins	distritofederaldobrasil,joaopessoa,palmas,parana,riobranco,santacatarina,santos,saoluis,vitoria	belem,joinville
+@	BT	thimphu
+@	BV		bouvetinsel	bouvetisland
+@	BW	francistown,gaborone
+@	BY	minsk,pinsk	babrujsk,baranawitschy,baryssau,breszkajawoblasz,homel,homelskajawoblasz,hrodna,hrodsenskajawoblasz,mahiljou,mahiljouskajawoblasz,minskajawoblasz,orscha,wizebsk,wizebskajawoblasz	babruysk,baranavichy,barysaw,brestregion,gomel,gomelregion,grodno,grodnoregion,minskregion,mogilev,mogilevregion,orsha,vitebsk,vitebskregion
+@	CA	alberta,britishcolumbia,burnaby,calgary,edmonton,gatineau,kelowna,longueuil,manitoba,mississauga,newbrunswick,novascotia,nunavut,ontario,oshawa,ottawa,princeedwardisland,quebec,saskatchewan,saskatoon,sherbrooke,toronto,troisrivieres,vancouver,winnipeg	neufundlandundlabrador,nordwestterritorien	brampton,newfoundlandandlabrador,northwestterritories,quebeccity,thunderbay,yukon
+@	CC		kokosinseln	cocoskeelingislands
+@	CD	bukavu,goma,kananga,kisangani,lubumbashi,matadi,mbujimayi
+@	CF	bangui
+@	CG	brazzaville,pointenoire
+@	CH	lausanne,winterthur	kantonaargau,kantonappenzellausserrhoden,kantonappenzellinnerrhoden,kantonbern,kantonfreiburg,kantonglarus,kantonjura,kantonluzern,kantonneuenburg,kantonnidwalden,kantonobwalden,kantonschaffhausen,kantonschwyz,kantonsolothurn,kantonstgallen,kantontessin,kantonthurgau,kantonuri,kantonwaadt,kantonzug	aargau,appenzellausserrhoden,appenzellinnerrhoden,cantonofbern,cantonoffribourg,cantonofglarus,cantonofjura,cantonoflucerne,cantonofneuchatel,cantonofschaffhausen,cantonofschwyz,cantonofsolothurn,cantonofstgallen,cantonofuri,cantonofzug,nidwalden,obwalden,thurgau,ticino,vaud
+@	CI	abidjan,bouake,yamoussoukro
+@	CK		cookinseln	cookislands
+@	CL	antofagasta,arica,chillan,copiapo,iquique,puertomontt,puntaarenas,rancagua,sanpedrodelapaz,talca,talcahuano,temuco,valdivia,valparaiso,villaalemana,vinadelmar	metropolregionsantiago,regiondeantofagasta,regiondearicayparinacota,regiondeatacama,regiondeaysen,regiondecoquimbo,regiondelaaraucania,regiondelbiobio,regiondellibertadorgeneralbernardoohiggins,regiondelmaule,regiondeloslagos,regiondelosrios,regiondemagallanesydelaantarticachilena,regiondetarapaca,regiondevalparaiso,santiagodechile	antofagastaregion,araucaniaregion,aricayparinacotaregion,atacamaregion,aysenregion,biobioregion,coquimboregion,loslagosregion,losriosregion,magallanesregion,mauleregion,ohigginsregion,santiago,santiagometropolitanregion,tarapacaregion,valparaisoregion
+@	CM	douala,yaounde
+@	CN	anhui,baoding,baotou,changchun,changsha,changzhou,chaozhou,chengdu,chongqing,dalian,dandong,datong,dongguan,foshan,fujian,fushun,fuzhou,gansu,guangdong,guangxi,guangzhou,guilin,guiyang,haikou,hainan,handan,hangzhou,harbin,hebei,hefei,heilongjiang,henan,hohhot,hubei,huizhou,hunan,jiangmen,jiangsu,jiangxi,jilin,jinan,kaifeng,kowloon,kunming,lanzhou,liaoning,lijiang,liuzhou,luoyang,nanchang,nanjing,nanning,ningbo,ningxia,qingdao,qinghai,qiqihar,quanzhou,shaanxi,shandong,shanghai,shantou,shanxi,shenyang,shenzhen,shijiazhuang,sichuan,taiyuan,tangshan,tianjin,turpan,wenzhou,wuhan,wuxi,xiamen,xian,xining,xinjiang,xuzhou,yangzhou,yantai,yinchuan,yunnan,zhejiang,zhengzhou,zhongshan,zhuhai	autonomesgebiettibet,inneremongolei,lhasa	anshan,anyang,innermongolia,jilincity,kashgar,sanya,suzhou,tibetautonomousregion
+@	CO	barranquilla,bogota,bucaramanga,cali,cucuta,ibague,manizales,medellin,pasto,popayan,santamarta,valledupar	departamentodeamazonas,departamentodeantioquia,departamentodearauca,departamentodebolivar,departamentodeboyaca,departamentodecaldas,departamentodecasanare,departamentodecordoba,departamentodecundinamarca,departamentodeguainia,departamentodelatlantico,departamentodelcaqueta,departamentodelcauca,departamentodelcesar,departamentodelchoco,departamentodelguaviare,departamentodelhuila,departamentodelmagdalena,departamentodelmeta,departamentodelquindio,departamentodenarino,departamentodenortedesantander,departamentodeputumayo,departamentoderisaralda,departamentodesantander,departamentodesucre,laguajira,tolima,valledelcauca	antioquiadepartment,araucadepartment,atlanticodepartment,bolivardepartment,boyacadepartment,caldasdepartment,caquetadepartment,casanaredepartment,caucadepartment,cesardepartment,chocodepartment,cordobadepartment,cundinamarcadepartment,guainiadepartment,guaviaredepartment,huiladepartment,laguajiradepartment,magdalenadepartment,metadepartment,narinodepartment,nortedesantanderdepartment,putumayodepartment,quindiodepartment,risaraldadepartment,sanandresandprovidencia,santanderdepartment,sucredepartment,tolimadepartment,valledelcaucadepartment
+@	CP		clippertoninsel	clippertonisland
+@	CQ	sark
+@	CU	camaguey,holguin,isladelajuventud,matanzas,pinardelrio,santiagodecuba		cienfuegos
+@	CV	praia
+@	CW	curacao,willemstad
+@	CX			christmasisland
+@	CY	limassol	zypern
+@	CZ	liberec,ostrava	brunn,jihoceskykraj,jihomoravskykraj,karlovarskykraj,krajvysocina,kralovehradeckykraj,libereckykraj,moravskoslezskykraj,olmutz,olomouckykraj,pardubickykraj,pilsen,plzenskykraj,stredoceskykraj,usteckykraj,zlinskykraj	brno,centralbohemianregion,hradeckraloveregion,karlovyvaryregion,liberecregion,moraviansilesianregion,olomouc,olomoucregion,pardubiceregion,plzen,plzenregion,southbohemianregion,southmoravianregion,ustinadlabemregion,vysocinaregion,zlinregion
+@	DD		ostberlin	eastberlin
+@	DE	aachen,bergischgladbach,bielefeld,bochum,bonn,bottrop,braunschweig,bremerhaven,darmstadt,duisburg,erfurt,gelsenkirchen,hagen,heidelberg,heilbronn,ingolstadt,jena,kaiserslautern,kiel,koblenz,krefeld,leverkusen,lubeck,mainz,mannheim,moers,monchengladbach,neuss,offenbachammain,osnabruck,paderborn,pforzheim,recklinghausen,remscheid,reutlingen,rostock,saarbrucken,salzgitter,siegen,solingen,trier,ulm,wiesbaden,wolfsburg,wuppertal,wurzburg	hamm,herne,ludwigshafenamrhein,munster,ruhrgebiet	ludwigshafen,oberhausen,ruhr
+@	DG	diegogarcia
+@	DJ			djibouticity
+@	DK	aalborg,aarhus,odense	kopenhagen,regionhovedstaden,regionmidtjylland,regionnordjylland,regionsjaelland,regionsyddanmark	capitalregionofdenmark,centraldenmarkregion,copenhagen,northjutlandregion,regionofsoutherndenmark,regionzealand
+@	DO	santodomingo
+@	DZ	annaba,bejaia,blida,oran,setif,skikda,tlemcen	algier,batna,constantine,provinzadrar	adrarprovince,algiers
+@	EC	guayaquil,quito,riobamba
+@	EE	kohtlajarve,sillamae	kreisharju,kreishiiu,kreisidaviru,kreisjarva,kreisjogeva,kreislaane,kreislaaneviru,kreisparnu,kreispolva,kreisrapla,kreissaare,kreistartu,kreisvalga,kreisviljandi,kreisvoru	harjucounty,hiiucounty,idavirucounty,jarvacounty,jogevacounty,laanecounty,laanevirucounty,parnucounty,polvacounty,raplacounty,saarecounty,tartucounty,valgacounty,viljandicounty,vorucounty
+@	EG	alexandria,asyut,hurghada,ismailia,luxor,portsaid,tanta,zagazig	alfayyum,assuan,damiette,gizeh,gouvernementaliskandariyya,gouvernementalqahira,kairo,sues	alexandriagovernorate,aswan,cairo,cairogovernorate,damietta,faiyum,giza,suez
+@	EH		westsahara	westernsahara
+@	ER	asmara
+@	ES	alava,alcobendas,badajoz,badalona,barakaldo,gipuzkoa,leganes,lhospitaletdellobregat,madrid,melilla,mostoles,sabadell,sancristobaldelalaguna,terrassa	aragonien,asturien,autonomegemeinschaftbaskenland,castellodelaplana,kanarischeinseln,kantabrien,kastilienlamancha,kastilienundleon,navarra,palma,provinzacoruna,provinzalbacete,provinzalicante,provinzalmeria,provinzavila,provinzbadajoz,provinzbarcelona,provinzburgos,provinzcaceres,provinzcadiz,provinzcastello,provinzciudadreal,provinzcordoba,provinzcuenca,provinzgirona,provinzgranada,provinzguadalajara,provinzhuelva,provinzhuesca,provinzjaen,provinzlaspalmas,provinzleon,provinzlleida,provinzlugo,provinzmalaga,provinzourense,provinzpalencia,provinzpontevedra,provinzsalamanca,provinzsantacruzdetenerife,provinzsaragossa,provinzsegovia,provinzsevilla,provinzsoria,provinztarragona,provinzteruel,provinztoledo,provinzvalencia,provinzvalladolid,provinzzamora	aragon,asturias,canaryislands,cantabria,castellondelaplana,castileandleon,castillalamancha,larioja,navarre,palmademallorca,provinceofacoruna,provinceofalbacete,provinceofalicante,provinceofalmeria,provinceofavila,provinceofbadajoz,provinceofbarcelona,provinceofburgos,provinceofcaceres,provinceofcadiz,provinceofcastellon,provinceofciudadreal,provinceofcuenca,provinceofgirona,provinceofgranada,provinceofguadalajara,provinceofhuelva,provinceofhuesca,provinceoflaspalmas,provinceofleon,provinceoflleida,provinceoflugo,provinceofmalaga,provinceofourense,provinceofpalencia,provinceofpontevedra,provinceofsalamanca,provinceofsantacruzdetenerife,provinceofsegovia,provinceofseville,provinceofsoria,provinceoftarragona,provinceofteruel,provinceoftoledo,provinceofvalencia,provinceofvalladolid,provinceofzamora,provinceofzaragoza,regionofmurcia
+@	ET	diredawa,harar,oromia	addisabeba,amhara,mekele	addisababa,afarregion,amhararegion,gondar,mekelle,somaliregion,tigrayregion
+@	FI	espoo,jyvaskyla,kainuu,kantahame,kuopio,kymenlaakso,lahti,oulu,paijathame,pirkanmaa,satakunta,tampere,turku,uusimaa,vantaa	mittelfinnland,mittelosterbotten,nordkarelien,nordosterbotten,nordsavo,osterbotten,sudkarelien,sudosterbotten,sudsavo,varsinaissuomi	centralfinland,centralostrobothnia,northkarelia,northostrobothnia,northsavo,southkarelia,southostrobothnia,southsavo,southwestfinland
+@	FO		faroer	faroeislands
+@	FR	aixenprovence,angers,annecy,auvergnerhonealpes,besancon,boulognebillancourt,bourgognefranchecomte,caen,centrevaldeloire,clermontferrand,dijon,grandest,grenoble,hautsdefrance,iledefrance,lemans,lille,limoges,lyon,marseille,metz,nimes,nouvelleaquitaine,orleans,paysdelaloire,perpignan,provencealpescotedazur,reims,rouen,saintetienne,territoiredebelfort,toulouse,tours,villeurbanne	bretagne,departementain,departementaisne,departementallier,departementalpesdehauteprovence,departementalpesmaritimes,departementardeche,departementardennes,departementariege,departementaube,departementaude,departementaveyron,departementbasrhin,departementbouchesdurhone,departementcalvados,departementcantal,departementcharente,departementcharentemaritime,departementcher,departementcorreze,departementcorsedusud,departementcotedor,departementcotesdarmor,departementcreuse,departementdeuxsevres,departementdordogne,departementdoubs,departementdrome,departementduloiretcher,departementessonne,departementeure,departementeureetloir,departementfinistere,departementgard,departementgers,departementgironde,departementhautecorse,departementhautegaronne,departementhauteloire,departementhautemarne,departementhautesalpes,departementhautesaone,departementhautesavoie,departementhautespyrenees,departementhautevienne,departementhautrhin,departementherault,departementilleetvilaine,departementindre,departementindreetloire,departementisere,departementjura,departementlandes,departementloire,departementloireatlantique,departementloiret,departementlot,departementlotetgaronne,departementlozere,departementmaineetloire,departementmanche,departementmarne,departementmayenne,departementmeurtheetmoselle,departementmeuse,departementmorbihan,departementmoselle,departementnievre,departementnord,departementoise,departementorne,departementpasdecalais,departementpuydedome,departementpyreneesatlantiques,departementpyreneesorientales,departementrhone,departementsaoneetloire,departementsarthe,departementsavoie,departementseineetmarne,departementseinemaritime,departementseinesaintdenis,departementsomme,departementtarn,departementtarnetgaronne,departementvaldemarne,departementvaldoise,departementvar,departementvaucluse,departementvendee,departementvienne,departementvosges,departementyonne,departementyvelines,korsika,lothringen,mulhausen,nancy,nizza,normandie	ain,aisne,allier,alpesdehauteprovence,alpesmaritimes,ardeche,aube,aude,aveyron,basrhin,bouchesdurhone,cantal,charente,charentemaritime,correze,corsedusud,corsica,cotedor,cotesdarmor,creuse,deuxsevres,dordogne,doubs,drome,essonne,eure,eureetloir,finistere,gard,gers,gironde,hautecorse,hautegaronne,hauteloire,hautemarne,hautesalpes,hautesaone,hautesavoie,hautespyrenees,hautevienne,hautrhin,herault,illeetvilaine,indre,indreetloire,isere,loireatlantique,loiret,loiretcher,lorraine,lotetgaronne,lozere,maineetloire,manche,mayenne,meurtheetmoselle,morbihan,mulhouse,nice,nievre,oise,orne,pasdecalais,puydedome,pyreneesatlantiques,pyreneesorientales,saoneetloire,sarthe,savoie,seineetmarne,seinemaritime,seinesaintdenis,tarnetgaronne,valdemarne,valdoise,vaucluse,vendee,yonne,yvelines
+@	GA	libreville,portgentil
+@	GB	aberdeen,aberdeenshire,argyllandbute,belfast,birmingham,blackburn,blackpool,bournemouth,brighton,brightonandhove,cardiff,chelmsford,cheltenham,cheshire,cityoflondon,cityofwestminster,colchester,coventry,cumbria,doncaster,dundee,eastbourne,edinburgh,exeter,fife,glasgow,gloucester,greaterlondon,herefordshire,hertfordshire,huddersfield,ipswich,isleofwight,kingstonuponhull,leeds,leicester,londonboroughofhammersmithandfulham,luton,maidstone,middlesbrough,miltonkeynes,northampton,northumberland,nottingham,orkney,oxford,oxfordshire,pembrokeshire,perthandkinross,peterborough,plymouth,poole,portsmouth,royalboroughofgreenwich,royalboroughofkensingtonandchelsea,rutland,sheffield,slough,somerset,southendonsea,stokeontrent,suffolk,sunderland,swansea,swindon,warrington,warwickshire,westsussex,worcestershire,york	ausserehebriden,preston,scillyinseln,shetlandinseln,worcester	bolton,derby,islesofscilly,outerhebrides,shetland
+@	GE	batumi	adscharien,gurien,imeretien,innerkartlien,kachetien,kutaissi,mingrelienundoberswanetien,mzchetamtianeti,niederkartlien,ratschaletschchumiundniederswanetien,rustawi,samzchedschawachetien,tiflis	adjara,guria,imereti,kakheti,kutaisi,kvemokartli,mtskhetamtianeti,rachalechkhumiandkvemosvaneti,rustavi,samegrelozemosvaneti,samtskhejavakheti,shidakartli,tbilisi
+@	GG	bailiwickofguernsey
+@	GH	accra,kumasi
+@	GI	gibraltar
+@	GM	banjul
+@	GN	conakry
+@	GQ	malabo
+@	GR	patras,thessaloniki,zakynthos	arkadien,athen,iraklio,kykladen,larisa,mittelgriechenland,nordlicheagais,ostmakedonienundthrakien,piraus,rhodos,sudlicheagais,westgriechenland,westmakedonien,zentralmakedonien	athens,boeotia,centralmacedonia,cyclades,easternmacedoniaandthrace,heraklion,larissa,northaegean,piraeus,rhodes,southaegean,thessalyperiphery,westerngreece,westernmacedonia
+@	GS		sudgeorgienunddiesudlichensandwichinseln	southgeorgiaandthesouthsandwichislands
+@	GT	quetzaltenango	guatemalastadt	guatemalacity
+@	GU	guam
+@	GW	bissau
+@	HM		heardundmcdonaldinseln	heardislandandmcdonaldislands
+@	HN	sanpedrosula,tegucigalpa
+@	HR	rijeka,zagreb	gespanschaftbjelovarbilogora,gespanschaftbrodposavina,gespanschaftdubrovnikneretva,gespanschaftistrien,gespanschaftkarlovac,gespanschaftlikasenj,gespanschaftprimorjegorskikotar,gespanschaftsibenikknin,gespanschaftsplitdalmatien,gespanschaftvarazdin,gespanschaftzadar,gespanschaftzagreb,split	bjelovarbilogoracounty,brodposavinacounty,dubrovnikneretvacounty,istriacounty,karlovaccounty,likasenjcounty,primorjegorskikotarcounty,sibenikknincounty,splitdalmatiacounty,varazdincounty,zadarcounty,zagrebcounty
+@	HT	portauprince
+@	HU	bekescsaba,budapest,debrecen,dunaujvaros,erd,gyor,hodmezovasarhely,kaposvar,kecskemet,miskolc,nagykanizsa,nyiregyhaza,pecs,salgotarjan,sopron,szeged,szekesfehervar,szekszard,szolnok,szombathely,tatabanya,veszprem,zalaegerszeg	komitatbacskiskun,komitatbaranya,komitatbekes,komitatborsodabaujzemplen,komitatcsongradcsanad,komitatfejer,komitatgyormosonsopron,komitathajdubihar,komitatheves,komitatjasznagykunszolnok,komitatkomaromesztergom,komitatnograd,komitatpest,komitatsomogy,komitatszabolcsszatmarbereg,komitattolna,komitatvas,komitatveszprem,komitatzala	bacskiskuncounty,baranyacounty,bekescounty,borsodabaujzemplencounty,csongradcsanadcounty,eger,fejercounty,gyormosonsoproncounty,hajdubiharcounty,hevescounty,jasznagykunszolnokcounty,komaromesztergomcounty,nogradcounty,pestcounty,somogycounty,szabolcsszatmarberegcounty,tolnacounty,vascounty,veszpremcounty,zalacounty
+@	ID	aceh,bandaaceh,bandung,banjarmasin,banten,bekasi,bogor,denpasar,depok,gorontalo,jakarta,jayapura,kalimantan,kupang,makassar,malang,manado,medan,palembang,palu,pekanbaru,pontianak,riau,samarinda,semarang,serang,surabaya,surakarta,tangerang,yogyakarta	bangkabelitung,jawabarat,jawatengah,jawatimur,kalimantanbarat,kalimantanselatan,kalimantantengah,kalimantantimur,kalimantanutara,kepulauanriau,maluku,malukuutara,nusatenggarabarat,nusatenggaratimur,papuabarat,sulawesibarat,sulawesiselatan,sulawesitengah,sulawesitenggara,sulawesiutara,sumatrabarat,sumatraselatan,sumatrautara,westneuguinea	bali,bangkabelitungislands,batam,bengkulu,centraljava,centralkalimantan,centralsulawesi,eastjava,eastkalimantan,eastnusatenggara,jambi,lampung,northkalimantan,northmaluku,northsulawesi,northsumatra,padang,riauislands,southeastsulawesi,southkalimantan,southsulawesi,southsumatra,specialregionofyogyakarta,westernnewguinea,westjava,westkalimantan,westnusatenggara,westsulawesi,westsumatra
+@	IE	connacht,countycarlow,countycavan,countyclare,countycork,countydonegal,countydublin,countygalway,countykerry,countykildare,countykilkenny,countylaois,countyleitrim,countylimerick,countylongford,countylouth,countymayo,countymeath,countymonaghan,countyoffaly,countyroscommon,countysligo,countytipperary,countywaterford,countywestmeath,countywexford,countywicklow,leinster	cork,provinzulster	ulster
+@	IL	haifa,ramatgan	aschdod,aschkelon,batjam,bezirkhaifa,bezirkjerusalem,bezirktelaviv,beʾerscheva,cholon,netanja,petachtikwa,rischonlezion	ashdod,ashkelon,batyam,beersheba,haifadistrict,holon,jerusalemdistrict,netanya,petahtikva,rishonlezion,telavivdistrict
+@	IM	isleofman
+@	IN	agartala,agra,ahmedabad,ahmednagar,aizawl,ajmer,aligarh,alwar,ambala,amravati,amritsar,andhrapradesh,arunachalpradesh,asansol,assam,bareilly,bengaluru,bhilai,bhopal,bhubaneswar,bihar,bikaner,chandigarh,chennai,chhattisgarh,coimbatore,cuttack,dehradun,delhi,dispur,faridabad,gandhinagar,gangtok,ghaziabad,goa,gorakhpur,gujarat,guntur,guwahati,gwalior,haryana,himachalpradesh,imphal,indore,jabalpur,jaipur,jalandhar,jammu,jamnagar,jamshedpur,jhansi,jharkhand,jodhpur,junagadh,kanchipuram,kanpur,karnataka,kerala,kolkata,kollam,kozhikode,ladakh,lakshadweep,lucknow,ludhiana,madhyapradesh,madurai,maharashtra,mangaluru,manipur,meerut,meghalaya,mizoram,moradabad,mumbai,nagaland,nagpur,nashik,navimumbai,nellore,noida,odisha,patiala,patna,pimprichinchwad,portblair,prayagraj,pune,raipur,rajasthan,rajkot,ranchi,saharanpur,shillong,shimla,sikkim,solapur,srinagar,surat,tamilnadu,telangana,thane,thanjavur,thiruvananthapuram,thrissur,tiruchirappalli,tirupati,tripura,udaipur,ujjain,uttarakhand,uttarpradesh,vadodara,varanasi,vijayawada,visakhapatnam,warangal	andamanenundnikobaren,belagavi,dadraundnagarhaveli,dadraundnagarhaveliunddamanunddiu,gurugram,mysuru,neudelhi,shiliguri,westbengalen	andamanandnicobarislands,aurangabad,belgaum,bhagalpur,dadraandnagarhavelianddamananddiu,dadraandnagarhavelidistrict,darjeeling,gurgaon,hyderabad,kochi,mysore,newdelhi,siliguri,westbengal
+@	IO		britischesterritoriumimindischenozean	britishindianoceanterritory
+@	IQ	babylon,basra,erbil,kufa,ramadi,samarra,tikrit	alanbar,autonomeregionkurdistan,babil,bagdad,kerbela,mossul,nadschaf,nasiriya,seleukeiaktesiphon,sulaimaniyya	alanbargovernorate,babylongovernorate,baghdad,basragovernorate,ctesiphon,duhokgovernorate,erbilgovernorate,karbala,kurdistanregion,mosul,najaf,najafgovernorate,nasiriyah,saladingovernorate,sulaymaniyah
+@	IR	ahvaz,amol,bandarabbas,bukan,gorgan,hamadan,isfahan,qazvin,saqqez,urmia,yazd,zahedan	abadan,birdschand,bodschnurd,buschehr,chorramabad,chuzestan,dschahrom,fars,ghom,gilan,hormozgan,karadsch,kermanschah,kohgiluyeundboyerahmad,luristan,markazi,maschhad,mazandaran,nischapur,nordchorasan,ostaserbaidschan,qaemschahr,rascht,razavichorasan,sanandadsch,schahrekord,schiras,sistanundbelutschistan,sudchorasan,tabris,tschaharmahalundbachtiyari,westaserbaidschan,yasudsch,zandschan	alborzprovince,ardabil,ardabilprovince,birjand,bojnord,bushehr,bushehrprovince,chaharmahalandbakhtiariprovince,eastazerbaijanprovince,farsprovince,gilanprovince,golestanprovince,hamadanprovince,hormozganprovince,ilamprovince,isfahanprovince,jahrom,karaj,kashan,kerman,kermanprovince,kermanshah,kermanshahprovince,khorramabad,khuzestanprovince,kohgiluyehandboyerahmadprovince,kurdistanprovince,lorestanprovince,markaziprovince,mashhad,mazandaranprovince,nishapur,northkhorasanprovince,qaemshahr,qazvinprovince,qom,qomprovince,rasht,razavikhorasanprovince,sanandaj,semnanprovince,shahrekord,shiraz,sistanandbaluchestanprovince,southkhorasanprovince,tabriz,tehranprovince,westazerbaijanprovince,yasuj,yazdprovince,zanjanprovince
+@	IS	akureyri,garðabaer,hafnarfjorður,kopavogur,reykjavik,vestmannaeyjar	austurland,hofuðborgarsvaeðið,suðurland,suðurnes,vestfirðir	westfjords
+@	IT	ancona,bergamo,catania,emiliaromagna,ferrara,foggia,forli,giuglianoincampania,livorno,messina,modena,molise,monza,novara,padua,palermo,parma,pescara,piacenza,ravenna,reggiocalabria,rimini,salerno,sassari,terni,trentino,turin,verona,vicenza	abruzzen,aostatal,apulien,autonomeregionsardinien,autonomeregionsizilien,basilikata,bozen,florenz,friauljulischvenetien,genua,kalabrien,kampanien,latium,ligurien,lombardei,mailand,marken,neapel,piemont,provinzalessandria,provinzancona,provinzarezzo,provinzascolipiceno,provinzasti,provinzavellino,provinzbarlettaandriatrani,provinzbelluno,provinzbenevento,provinzbergamo,provinzbiella,provinzbrescia,provinzbrindisi,provinzcampobasso,provinzcaserta,provinzcatanzaro,provinzchieti,provinzcomo,provinzcosenza,provinzcremona,provinzcrotone,provinzcuneo,provinzfermo,provinzferrara,provinzfoggia,provinzforlicesena,provinzfrosinone,provinzgrosseto,provinzimperia,provinzisernia,provinzlaquila,provinzlaspezia,provinzlatina,provinzlecce,provinzlecco,provinzlivorno,provinzlodi,provinzlucca,provinzmacerata,provinzmantua,provinzmassacarrara,provinzmatera,provinzmediocampidano,provinzmodena,provinzmonzaundbrianza,provinznovara,provinznuoro,provinzoristano,provinzpadua,provinzparma,provinzpavia,provinzperugia,provinzpesaroundurbino,provinzpescara,provinzpiacenza,provinzpisa,provinzpistoia,provinzpotenza,provinzprato,provinzravenna,provinzreggioemilia,provinzrieti,provinzrimini,provinzrovigo,provinzsalerno,provinzsassari,provinzsavona,provinzsiena,provinzsondrio,provinztarent,provinzteramo,provinzterni,provinztreviso,provinzvarese,provinzverbanocusioossola,provinzvercelli,provinzverona,provinzvibovalentia,provinzvicenza,provinzviterbo,reggionellemilia,sudtirol,syrakus,tarent,toskana,trentinosudtirol,triest,umbrien,venedig,venetien	abruzzo,aostavalley,apulia,basilicata,bolzano,calabria,campania,florence,friuliveneziagiulia,genoa,lazio,liguria,lombardy,marche,milan,naples,piedmont,prato,provinceofalessandria,provinceofancona,provinceofarezzo,provinceofascolipiceno,provinceofasti,provinceofavellino,provinceofbarlettaandriatrani,provinceofbelluno,provinceofbenevento,provinceofbergamo,provinceofbiella,provinceofbrescia,provinceofbrindisi,provinceofcampobasso,provinceofcaserta,provinceofcatanzaro,provinceofchieti,provinceofcomo,provinceofcosenza,provinceofcremona,provinceofcrotone,provinceofcuneo,provinceoffermo,provinceofferrara,provinceoffoggia,provinceofforlicesena,provinceoffrosinone,provinceofgrosseto,provinceofimperia,provinceofisernia,provinceoflaquila,provinceoflaspezia,provinceoflatina,provinceoflecce,provinceoflecco,provinceoflivorno,provinceoflodi,provinceoflucca,provinceofmacerata,provinceofmantua,provinceofmassacarrara,provinceofmatera,provinceofmediocampidano,provinceofmodena,provinceofmonzaandbrianza,provinceofnovara,provinceofnuoro,provinceoforistano,provinceofpadua,provinceofparma,provinceofpavia,provinceofperugia,provinceofpesaroandurbino,provinceofpescara,provinceofpiacenza,provinceofpisa,provinceofpistoia,provinceofpotenza,provinceofprato,provinceofravenna,provinceofreggioemilia,provinceofrieti,provinceofrimini,provinceofrovigo,provinceofsalerno,provinceofsassari,provinceofsavona,provinceofsiena,provinceofsondrio,provinceoftaranto,provinceofteramo,provinceofterni,provinceoftreviso,provinceofvarese,provinceofverbanocusioossola,provinceofvercelli,provinceofverona,provinceofvibovalentia,provinceofvicenza,provinceofviterbo,reggioemilia,sardinia,sicily,southtyrol,taranto,trieste,tuscany,umbria,veneto,venice
+@	JE	jersey
+@	JO	irbid,zarqa		aqaba
+@	JP	amagasaki,aomori,asahikawa,beppu,fukuoka,funabashi,gifu,hachinohe,hachioji,hakodate,hamamatsu,himeji,hiroshima,kagoshima,kamakura,kanazawa,kitakyushu,kobe,kofu,kumamoto,kurume,kyoto,maebashi,matsue,matsuyama,morioka,nagasaki,nagoya,naha,nishinomiya,okayama,osaka,otsu,sagamihara,sakai,sapporo,sendai,shimonoseki,takamatsu,takasaki,toshima,toyohashi,utsunomiya,yokohama,yokosuka	chiba,fukui,fukuyama,kochi,matsumoto,mito,musashino,nagano,nara,niigata,oita,okazaki,prafekturaichi,prafekturakita,prafekturaomori,prafekturchiba,prafekturehime,prafekturfukui,prafekturfukuoka,prafekturfukushima,prafekturgifu,prafekturgunma,prafekturhiroshima,prafekturhyogo,prafekturibaraki,prafekturishikawa,prafekturiwate,prafekturkagawa,prafekturkagoshima,prafekturkanagawa,prafekturkochi,prafekturkumamoto,prafekturkyoto,prafekturmie,prafekturmiyagi,prafekturmiyazaki,prafekturnagano,prafekturnagasaki,prafekturnara,prafekturniigata,prafekturoita,prafekturokayama,prafekturokinawa,prafekturosaka,prafektursaga,prafektursaitama,prafekturshiga,prafekturshimane,prafekturshizuoka,prafekturtochigi,prafekturtokio,prafekturtokushima,prafekturtottori,prafekturtoyama,prafekturwakayama,prafekturyamagata,prafekturyamaguchi,prafekturyamanashi,saitama,shizuoka,tokushima,tottori,toyama,wakayama,yamaguchi	aichiprefecture,akitaprefecture,aomoriprefecture,chibaprefecture,ehimeprefecture,fukuiprefecture,fukuokaprefecture,fukushimaprefecture,gifuprefecture,gunmaprefecture,hiroshimaprefecture,hyogoprefecture,ibarakiprefecture,ishikawaprefecture,iwateprefecture,kagawaprefecture,kagoshimaprefecture,kanagawaprefecture,kochiprefecture,kumamotoprefecture,kyotoprefecture,mieprefecture,miyagiprefecture,miyazakiprefecture,naganoprefecture,nagasakiprefecture,naraprefecture,niigataprefecture,oitaprefecture,okayamaprefecture,okinawaprefecture,osakaprefecture,sagaprefecture,saitamaprefecture,shigaprefecture,shimaneprefecture,shizuokaprefecture,tochigiprefecture,tokushimaprefecture,tokyo,tottoriprefecture,toyamaprefecture,uji,wakayamaprefecture,yamagataprefecture,yamaguchiprefecture,yamanashiprefecture
+@	KE	kisumu,mombasa,nairobi,nakuru
+@	KG		bischkek,oblusnaryn,oblusosch,oblustschui,oblusyssykkol,osch	bishkek,chuyregion,issykkulregion,narynregion,osh,oshregion
+@	KH	battambang,phnompenh		siemreap
+@	KI		gilbertinseln	gilbertislands
+@	KN	nevis
+@	KP	chongjin,hamhung,kaesong,nampo,rason,wonsan
+@	KR	andong,ansan,busan,changwon,daegu,daejeon,gwangju,gyeongju,incheon,jeonju,seongnam,seoul,suwon,ulsan	chungcheongbukdo,chungcheongnamdo,gangwondo,gyeonggido,gyeongsangbukdo,gyeongsangnamdo,jejudo,jeonbukdo	gyeonggiprovince,jejuprovince,northchungcheongprovince,northgyeongsangprovince,northjeollaprovince,sejongcity,southchungcheongprovince,southgyeongsangprovince
+@	KW			kuwaitcity
+@	KY	caymanislands
+@	KZ	almaty,astana,atyrau,oskemen	aqtau,aqtobe,nordkasachstan,ostkasachstan,pawlodar,petropawl,qaraghandy,qostanai,qysylorda,schymkent,semei,taldyqorghan,turkistan,westkasachstan	akmolaregion,aktau,aktobe,aktoberegion,almatyregion,atyrauregion,eastkazakhstanregion,jambylregion,karaganda,karagandaregion,kostanay,kostanayregion,kyzylorda,kyzylordaregion,mangystauregion,northkazakhstanregion,pavlodar,pavlodarregion,petropavl,semey,shymkent,taldykorgan,taraz,turkistanregion,westkazakhstanregion
+@	LA	pakse,vientiane
+@	LB	sidon,zahle	tyros
+@	LI	balzers,schaan,triesenberg,vaduz
+@	LK	colombo,kandy	srijayewardenepurakotte	srijayawardenepurakotte
+@	LR	monrovia
+@	LS	maseru
+@	LT	klaipeda,siauliai,vilnius	bezirkalytus,bezirkkaunas,bezirkklaipeda,bezirkmarijampole,bezirkpanevezys,bezirksiauliai,bezirktaurage,bezirktelsiai,bezirkutena,bezirkvilnius	alytuscounty,kaunascounty,klaipedacounty,marijampolecounty,panevezyscounty,siauliaicounty,tauragecounty,telsiaicounty,utenacounty,vilniuscounty
+@	LU			luxembourgcity
+@	LV	daugavpils,jekabpils,jelgava,jurmala,liepaja,rezekne,riga,valmiera,ventspils
+@	LY	misrata,tobruk	albaida,bengasi,tripolis	benghazi
+@	MA	agadir,casablanca,eljadida,kenitra,meknes,oujda,rabat,sale,tetouan	elaaiun,fes,marrakesch,tanger	laayoune,marrakesh,tangier
+@	MC	monacoville,montecarlo
+@	MD	chisinau,tiraspol	gagausien	gagauzia
+@	ME	podgorica
+@	MF			collectivityofsaintmartin
+@	MG	antananarivo,toamasina
+@	MH	majuro
+@	MK	kumanovo,skopje
+@	ML	bamako
+@	MM	mandalay,naypyidaw	chinstaat,kachinstaat,kayahstaat,kayinstaat,rakhaingstaat,rangun,shanstaat	chinstate,kachinstate,kayahstate,kayinstate,rakhinestate,shanstate,yangon
+@	MN	erdenet,ulaanbaatar	bajanolgiiaimag	bayanolgiiprovince
+@	MO	macau
+@	MP		nordlichemarianen	northernmarianaislands
+@	MR	nouadhibou,nouakchott
+@	MS	montserrat
+@	MT	birkirkara,mdina,sliema,valletta
+@	MU	portlouis		rodrigues
+@	MV	male
+@	MW	lilongwe		blantyre
+@	MX	acapulco,bajacaliforniasur,cancun,chetumal,chiapas,chilpancingo,ciudadjuarez,coahuila,cuernavaca,culiacan,hermosillo,jalisco,mexicali,michoacan,monterrey,morelia,morelos,nayarit,nuevoleon,oaxaca,saltillo,sinaloa,tamaulipas,tenochtitlan,tepic,torreon,tuxtlagutierrez,villahermosa,xalapa,zapopan	heroicapuebladezaragoza,oaxacadejuarez,pachucadesoto,santiagodequeretaro,tolucadelerdo,victoriadedurango	aguascalientes,bajacalifornia,campeche,chihuahuacity,colima,durango,guadalajara,guanajuato,guerrero,oaxacacity,pachuca,puebla,queretaro,quintanaroo,sanluispotosi,sonora,stateofmexico,tabasco,tlaxcala,toluca,veracruz,yucatan,zacatecas
+@	MY	alorsetar,ipoh,johor,johorbahru,kedah,kelantan,kotabharu,kotakinabalu,kualalumpur,kuantan,kuching,labuan,negerisembilan,pahang,penang,perak,perlis,putrajaya,sabah,sarawak,selangor,shahalam,terengganu	malakka	malacca,malaccacity
+@	MZ	maputo
+@	NA	walvisbay,windhoek
+@	NC		neukaledonien	newcaledonia
+@	NE	niamey
+@	NF		norfolkinsel	norfolkisland
+@	NG	abeokuta,abuja,benincity,ibadan,jos,lagos,maiduguri,portharcourt	abia,akwaibom,anambra,bauchi,bayelsa,borno,ekiti,imo,jigawa,kano,kebbi,kwara,nassarawa,ondo,rivers,taraba,yobe,zamfara	abiastate,adamawastate,akwaibomstate,anambrastate,bauchistate,bayelsastate,benuestate,bornostate,crossriverstate,deltastate,edostate,ekitistate,enugustate,gombestate,imostate,jigawastate,kaduna,kadunastate,kanostate,katsinastate,kebbistate,kogistate,kwarastate,lagosstate,nasarawastate,nigerstate,ogunstate,ondostate,osunstate,oyostate,plateaustate,riversstate,sokotostate,tarabastate,yobestate,zamfarastate
+@	NL	bonaire	provinzdrenthe,provinzflevoland,provinzfriesland,provinzgelderland,provinzgroningen,provinznoordbrabant,provinznoordholland,provinzoverijssel,provinzutrecht,provinzzeeland,provinzzuidholland	drenthe,flevoland,friesland,gelderland,northbrabant,northholland,overijssel,southholland,zeeland
+@	NO	akershus,buskerud,janmayen,moreogromsdal,nordland,oslo,ostfold,rogaland,telemark,troms,trondelag,trondheim,vestfold		bergen,finnmark
+@	NP	kathmandu,pokhara
+@	NR			yaren
+@	NU	niue
+@	NZ	auckland,christchurch,dunedin,tauranga,wellington	chathaminseln	chathamislands,northisland,southisland
+@	OM		maskat,salala	muscat,salalah
+@	PA		panamastadt	panamacity
+@	PE	arequipa,cajamarca,callao,chiclayo,cusco,iquitos,lima,puno,tacna	regionamazonas,regionarequipa,regionloreto	departmentofarequipa,departmentofloreto,piura
+@	PF		franzosischpolynesien	frenchpolynesia
+@	PG	portmoresby		autonomousregionofbougainville
+@	PH	bohol,caloocan,cebucity,davaocity,manila,metromanila,palawan,quezoncity,tacloban,zamboangacity	baguiocity,provinzcebu	baguio,cebu
+@	PK	abbottabad,bahawalpur,faisalabad,gilgitbaltistan,gujranwala,islamabad,khyberpakhtunkhwa,lahore,multan,quetta,rawalpindi,sialkot,sindh	asadkaschmir,karatschi,peschawar	azadkashmir,karachi,peshawar
+@	PL	bialystok,bielskobiala,bydgoszcz,bytom,chorzow,czestochowa,dabrowagornicza,elblag,gdynia,gliwice,gorzowwielkopolski,katowice,kielce,koszalin,lodz,lublin,olsztyn,opole,plock,radom,rudaslaska,rybnik,rzeszow,sosnowiec,tarnow,torun,tychy,walbrzych,wloclawek,zabrze,zielonagora	breslau,krakau,posen,stettin,warschau,woiwodschaftermlandmasuren,woiwodschaftgrosspolen,woiwodschaftheiligkreuz,woiwodschaftkarpatenvorland,woiwodschaftkleinpolen,woiwodschaftkujawienpommern,woiwodschaftlebus,woiwodschaftlodz,woiwodschaftlublin,woiwodschaftmasowien,woiwodschaftniederschlesien,woiwodschaftopole,woiwodschaftpodlachien,woiwodschaftpommern,woiwodschaftschlesien,woiwodschaftwestpommern	greaterpolandvoivodeship,krakow,kuyavianpomeranianvoivodeship,lesserpolandvoivodeship,lodzvoivodeship,lowersilesianvoivodeship,lublinvoivodeship,lubuszvoivodeship,masovianvoivodeship,opolevoivodeship,podkarpackievoivodeship,podlaskievoivodeship,pomeranianvoivodeship,poznan,silesianvoivodeship,swietokrzyskievoivodeship,szczecin,warmianmasurianvoivodeship,warsaw,westpomeranianvoivodeship,wroclaw
+@	PM		saintpierreundmiquelon	saintpierreandmiquelon
+@	PN		pitcairninseln	pitcairnislands
+@	PR	puertorico
+@	PS	hebron,rafah	ostjerusalem	eastjerusalem,gazacity
+@	PT	porto	autonomeregionmadeira,azoren,lissabon	azores,lisbon,madeira
+@	PY	asuncion,ciudaddeleste
+@	QA	doha
+@	RO	bacau,baiamare,braila,brasov,buzau,clujnapoca,constanta,craiova,galati,iasi,oradea,pitesti,ploiesti,suceava,targumures,timisoara	hermannstadt,kreisalba,kreisarad,kreisarges,kreisbacau,kreisbihor,kreisbistritanasaud,kreisbotosani,kreisbraila,kreisbrasov,kreisbuzau,kreiscalarasi,kreiscarasseverin,kreiscluj,kreisconstanta,kreiscovasna,kreisdambovita,kreisdolj,kreisgalati,kreisgiurgiu,kreisgorj,kreisharghita,kreishunedoara,kreisialomita,kreisiasi,kreisilfov,kreismaramures,kreismehedinti,kreismures,kreisneamt,kreisolt,kreisprahova,kreissalaj,kreissatumare,kreissibiu,kreissuceava,kreisteleorman,kreistimis,kreistulcea,kreisvalcea,kreisvaslui,kreisvrancea	albacounty,aradcounty,argescounty,bacaucounty,bihorcounty,bistritanasaudcounty,botosanicounty,brailacounty,brasovcounty,buzaucounty,calarasicounty,carasseverincounty,clujcounty,constantacounty,covasnacounty,dambovitacounty,doljcounty,galaticounty,giurgiucounty,gorjcounty,harghitacounty,hunedoaracounty,ialomitacounty,iasicounty,ilfovcounty,maramurescounty,mehedinticounty,murescounty,neamtcounty,oltcounty,prahovacounty,salajcounty,satumarecounty,sibiu,sibiucounty,suceavacounty,teleormancounty,timiscounty,tulceacounty,valceacounty,vasluicounty,vranceacounty
+@	RS	kragujevac,nis,subotica,vojvodina
+@	RU	angarsk,barnaul,belgorod,bratsk,dagestan,derbent,elektrostal,elista,irkutsk,kaluga,kolomna,kostroma,krasnodar,magnitogorsk,mariel,miass,murmansk,murom,neftekamsk,noginsk,norilsk,obninsk,orenburg,orsk,podolsk,rybinsk,samara,saransk,smolensk,staryoskol,sterlitamak,surgut,taganrog,tatarstan,tomsk,ulanude	adygeja,almetjewsk,archangelsk,arsamas,astrachan,autonomerkreisderjamalnenzen,autonomerkreisdernenzen,autonomerkreisdertschuktschen,balakowo,balaschicha,baschkortostan,bataisk,beresniki,bijsk,blagoweschtschensk,brjansk,burjatien,chabarowsk,chakassien,chantymansijsk,chassawjurt,chimki,dserschinsk,grosny,inguschetien,ischewsk,iwanowo,jakutsk,jaroslawl,jekaterinburg,joschkarola,judischeautonomeoblast,juschnosachalinsk,kabardinobalkarien,kalmuckien,kamenskuralski,kamyschin,karatschaitscherkessien,kasan,kaspijsk,kemerowo,kirow,kislowodsk,komsomolskamamur,koroljow,kowrow,krasnogorsk,krasnojarsk,kysyl,lipezk,ljuberzy,machatschkala,maikop,mordwinien,mytischtschi,nabereschnyjetschelny,nachodka,naltschik,nasran,nischnekamsk,nischnewartowsk,nischninowgorod,nischnitagil,nordossetienalanien,nowokusnezk,noworossijsk,nowosibirsk,nowotscheboksarsk,nowotscherkassk,oblastamur,oblastarchangelsk,oblastastrachan,oblastbelgorod,oblastbrjansk,oblastirkutsk,oblastiwanowo,oblastjaroslawl,oblastkaliningrad,oblastkaluga,oblastkemerowo,oblastkirow,oblastkostroma,oblastkurgan,oblastkursk,oblastleningrad,oblastlipezk,oblastmagadan,oblastmoskau,oblastmurmansk,oblastnischninowgorod,oblastnowgorod,oblastnowosibirsk,oblastomsk,oblastorenburg,oblastorjol,oblastpensa,oblastpskow,oblastrjasan,oblastrostow,oblastsachalin,oblastsamara,oblastsaratow,oblastsmolensk,oblastswerdlowsk,oblasttambow,oblasttjumen,oblasttomsk,oblasttscheljabinsk,oblasttula,oblasttwer,oblastuljanowsk,oblastwladimir,oblastwolgograd,oblastwologda,oblastworonesch,odinzowo,orechowosujewo,orjol,pensa,petropawlowskkamtschatski,petrosawodsk,pjatigorsk,pskow,regionaltai,regionchabarowsk,regionkamtschatka,regionkrasnodar,regionkrasnojarsk,regionperm,regionprimorje,regionstawropol,regiontransbaikalien,republikaltai,republikkarelien,republikkomi,rjasan,rostowamdon,rubzowsk,sacha,saratow,schachty,schtscholkowo,schukowski,serpuchow,sewerodwinsk,slatoust,sotschi,stawropol,syktywkar,sysran,tambow,tjumen,toljatti,tscheboksary,tscheljabinsk,tscherepowez,tscherkessk,tschetschenien,tschita,tschuwaschien,tula,tuwa,twer,uljanowsk,ussurijsk,welikinowgorod,wladikawkas,wladiwostok,wolgodonsk,wologda,wolschski,woronesch	abakan,adygea,almetyevsk,altaikrai,altairepublic,amuroblast,arkhangelsk,arkhangelskoblast,arzamas,astrakhan,astrakhanoblast,balakovo,balashikha,bashkortostan,bataysk,belgorodoblast,berezniki,biysk,blagoveshchensk,bryansk,bryanskoblast,buryatia,cheboksary,chechnya,chelyabinsk,chelyabinskoblast,cherepovets,cherkessk,chukotkaautonomousokrug,chuvashia,grozny,ingushetia,irkutskoblast,ivanovo,ivanovooblast,izhevsk,jewishautonomousoblast,kabardinobalkaria,kaliningradoblast,kalmykia,kalugaoblast,kamchatkakrai,kamenskuralsky,kamyshin,karachaycherkessia,kaspiysk,kazan,kemerovo,kemerovooblast,khabarovsk,khabarovskkrai,khakassia,khantymansiautonomousokrug,khantymansiysk,khasavyurt,khimki,kirovoblast,kislovodsk,komirepublic,komsomolskonamur,kostromaoblast,kovrov,krasnodarkrai,krasnoyarsk,krasnoyarskkrai,kurganoblast,kurskoblast,kyzyl,leningradoblast,lipetsk,lipetskoblast,lyubertsy,magadanoblast,makhachkala,maykop,mordovia,moscowoblast,murmanskoblast,mytishchi,naberezhnyechelny,nakhodka,nalchik,nazran,nenetsautonomousokrug,nizhnekamsk,nizhnevartovsk,nizhnynovgorod,nizhnynovgorodoblast,nizhnytagil,northossetiaalania,novgorodoblast,novocheboksarsk,novocherkassk,novokuznetsk,novorossiysk,novosibirsk,novosibirskoblast,odintsovo,omskoblast,orekhovozuyevo,orenburgoblast,oryol,oryoloblast,penza,penzaoblast,permkrai,petropavlovskkamchatsky,petrozavodsk,primorskykrai,pskov,pskovoblast,pyatigorsk,republicofkarelia,rostovoblast,rostovondon,rubtsovsk,ryazan,ryazanoblast,sakhalinoblast,sakharepublic,samaraoblast,saratov,saratovoblast,serpukhov,severodvinsk,shakhty,shchyolkovo,smolenskoblast,sochi,stavropol,stavropolkrai,sverdlovskoblast,syktyvkar,syzran,tambov,tambovoblast,tolyatti,tomskoblast,tulaoblast,tuva,tver,tveroblast,tyumen,tyumenoblast,ufa,ulyanovsk,ulyanovskoblast,ussuriysk,velikynovgorod,vladikavkaz,vladimiroblast,vladivostok,volgodonsk,volgogradoblast,vologda,vologdaoblast,voronezh,voronezhoblast,yakutsk,yamalonenetsautonomousokrug,yaroslavl,yaroslavloblast,yekaterinburg,yoshkarola,yuzhnosakhalinsk,zabaykalskykrai,zlatoust
+@	RW	kigali
+@	SA	abha,dammam,medina,taif	buraida,dschidda,mekka,provinzalqasim,provinzaschscharqiyya,provinzasir,provinzmedina,provinzmekka,provinzriad,provinztabuk,riad	alqassimprovince,asir,jeddah,mecca,meccaprovince,riyadh,riyadhprovince,tabukprovince
+@	SB	honiara
+@	SD	omdurman	bursudan,khartum	khartoum,portsudan
+@	SE	helsingborg,jonkoping,linkoping,lund,malmo,orebro,stockholm,uppsala,vasteras	blekingelan,dalarnaslan,gavleborgslan,goteborg,gotlandslan,hallandslan,jamtlandslan,jonkopingslan,kalmarlan,kronobergslan,norrbottenslan,orebrolan,ostergotlandslan,skanelan,sodermanlandslan,stockholmslan,uppsalalan,varmlandslan,vasterbottenslan,vasternorrlandslan,vastmanlandslan,vastragotalandslan	blekingecounty,dalarnacounty,gavleborgcounty,gothenburg,gotlandcounty,hallandcounty,jamtlandcounty,jonkopingcounty,kalmarcounty,kronobergcounty,norrbottencounty,orebrocounty,ostergotlandcounty,skanecounty,sodermanlandcounty,stockholmcounty,uppsalacounty,varmlandcounty,vasterbottencounty,vasternorrlandcounty,vastmanlandcounty,vastragotalandcounty
+@	SI	ljubljana,maribor
+@	SK	kosice	banskobystrickykraj,bratislavskykraj,kosickykraj,nitrianskykraj,presovskykraj,trencianskykraj,trnavskykraj,zilinskykraj	banskabystricaregion,bratislavaregion,kosiceregion,nitraregion,presovregion,trencinregion,trnavaregion,zilinaregion
+@	SL	freetown
+@	SM	borgomaggiore	stadtsanmarino	cityofsanmarino
+@	SN	dakar
+@	SO		mogadischu	mogadishu
+@	SR	paramaribo
+@	SS	juba
+@	SU		sowjetunion	sovietunion
+@	SV	sansalvador
+@	SX	sintmaarten
+@	SY	aleppo,deirezzor,homs,idlib,latakia	alhasaka,arraqqa,darʿa,gouvernementaleppo,gouvernementhoms,gouvernementidlib,qamischli	aleppogovernorate,daraa,hama,hasakah,homsgovernorate,idlibgovernorate,qamishli,raqqa
+@	SZ	lobamba
+@	TC		turksundcaicosinseln	turksandcaicosislands
+@	TD	moundou,ndjamena
+@	TF		franzosischesudundantarktisgebiete	frenchsouthernandantarcticlands
+@	TG	lome
+@	TH	bangkok,chiangmai,nakhonratchasima,pattaya		chiangmaiprovince,chiangraiprovince,chonburiprovince,krabiprovince,phuketprovince
+@	TJ		bergbadachschan,bochtar,chudschand,duschanbe	bokhtar,dushanbe,gornobadakhshan,khujand
+@	TK	tokelau
+@	TL	dili
+@	TM	dasoguz,turkmenabat	ahalwelayaty,asgabat,balkanwelayaty,dasoguzwelayaty,lebapwelayaty,marywelayaty	ahalregion,ashgabat,balkanregion,dasoguzregion,lebapregion,maryregion
+@	TN	bizerte,tunis
+@	TR	adana,adapazarı,adıyaman,afyonkarahisar,agrı,akhisar,aksaray,alanya,amasya,ankara,antakya,antalya,aydın,balıkesir,bingol,bodrum,bolu,bursa,ceyhan,corlu,corum,denizli,diyarbakır,duzce,edirne,elazıg,erzincan,erzurum,eskisehir,fethiye,gaziantep,gebze,giresun,igdır,iskenderun,isparta,izmir,izmit,kadıkoy,kahramanmaras,karabuk,kastamonu,kayseri,kilis,konya,kusadası,kutahya,kırsehir,kırıkkale,malatya,manisa,mardin,mersin,mus,nevsehir,nigde,osmaniye,rize,samsun,siirt,sivas,tekirdag,tokat,trabzon,yalova,yozgat,zonguldak	altınordu,sakarya,sanlıurfa	adanaprovince,adıyamanprovince,afyonkarahisarprovince,agrıprovince,aksarayprovince,amasyaprovince,ankaraprovince,antalyaprovince,ardahanprovince,artvinprovince,aydınprovince,balıkesirprovince,bartınprovince,batmanprovince,bayburtprovince,bilecikprovince,bingolprovince,bitlisprovince,boluprovince,burdurprovince,bursaprovince,canakkale,canakkaleprovince,cankırıprovince,corumprovince,denizliprovince,diyarbakırprovince,duzceprovince,edirneprovince,elazıgprovince,erzincanprovince,erzurumprovince,eskisehirprovince,gaziantepprovince,giresunprovince,gumushaneprovince,hakkariprovince,hatayprovince,igdırprovince,ispartaprovince,istanbulprovince,izmirprovince,kahramanmarasprovince,karabukprovince,karaman,karamanprovince,karsprovince,kastamonuprovince,kayseriprovince,kilisprovince,kocaeliprovince,konyaprovince,kutahyaprovince,kırklareliprovince,kırsehirprovince,kırıkkaleprovince,malatyaprovince,manisaprovince,mardinprovince,mersinprovince,muglaprovince,musprovince,nevsehirprovince,nigdeprovince,ordu,orduprovince,osmaniyeprovince,rizeprovince,sakaryaprovince,samsunprovince,sanlıurfaprovince,siirtprovince,sinopprovince,sivasprovince,sırnakprovince,tekirdagprovince,tokatprovince,trabzonprovince,tunceliprovince,urfa,usakprovince,vanprovince,yalovaprovince,yozgatprovince,zonguldakprovince
+@	TT	portofspain,tobago
+@	TV	funafuti
+@	TW	kaohsiung,taichung,tainan	neutaipeh,taipeh	newtaipeicity,taipei
+@	TZ	arusha,dodoma,morogoro,mwanza	daressalam	daressalaam,zanzibarcity
+@	UA	mariupol,melitopol,simferopol,sumy,ternopil	altschewsk,autonomerepublikkrim,berdjansk,bilazerkwa,browary,charkiw,chmelnyzkyj,czernowitz,horliwka,kamjanske,krementschuk,kropywnyzkyj,krywyjrih,luzk,lwiw,makijiwka,mykolajiw,oblastchmelnyzkyj,oblastdnipropetrowsk,oblastiwanofrankiwsk,oblastkiew,oblastkirowohrad,oblastluhansk,oblastlwiw,oblastmykolajiw,oblastodessa,oblastpoltawa,oblastriwne,oblastschytomyr,oblastsumy,oblastternopil,oblasttranskarpatien,oblasttscherkassy,oblasttschernihiw,oblasttscherniwzi,oblastwinnyzja,oblastwolyn,odessa,poltawa,riwne,schytomyr,sewastopol,tscherkassy,tschernihiw,uschhorod,winnyzja	alchevsk,autonomousrepublicofcrimea,berdiansk,bilatserkva,brovary,cherkasy,cherkasyoblast,chernihiv,chernihivoblast,chernivtsi,chernivtsioblast,dnipropetrovskoblast,horlivka,ivanofrankivskoblast,kamianske,kharkiv,khmelnytskyi,khmelnytskyioblast,kirovohradoblast,kremenchuk,kropyvnytskyi,kryvyirih,kyivoblast,luhanskoblast,lutsk,lviv,lvivoblast,makiivka,mykolaiv,mykolaivoblast,odesa,odesaoblast,poltava,poltavaoblast,rivne,rivneoblast,sevastopol,sumyoblast,ternopiloblast,uzhhorod,vinnytsia,vinnytsiaoblast,volynoblast,zakarpattiaoblast,zhytomyr,zhytomyroblast
+@	UG	kampala
+@	UM	johnstonatoll	bakerinsel,howlandinsel,jarvisinsel,kingmanriff,kleinereamerikanischeuberseeinseln,midwayinseln,navassa,wake	bakerisland,howlandisland,jarvisisland,kingmanreef,midwayatoll,navassaisland,palmyraatoll,unitedstatesminoroutlyingislands,wakeisland
+@	US	alabama,arkansas,atlanta,boston,brooklyn,cincinnati,cleveland,colorado,connecticut,dallas,delaware,denver,detroit,harlem,hawaii,honolulu,houston,idaho,indiana,indianapolis,kansas,kentucky,lasvegas,louisiana,manhattan,maryland,michigan,milwaukee,missouri,montana,nebraska,nevada,newmexico,neworleans,northcarolina,northdakota,ohio,oklahoma,oklahomacity,oregon,pittsburgh,queens,rhodeisland,saltlakecity,sanantonio,sandiego,sanfrancisco,sanfranciscobayarea,seattle,southcarolina,southdakota,statenisland,stlouis,tennessee,vermont,virginia,westvirginia,wisconsin,wyoming	akron,albuquerque,anaheim,anchorage,annarbor,arvada,austin,bakersfield,batonrouge,berkeley,boise,bronx,buffalo,capecoral,chulavista,coloradosprings,costamesa,dearborn,desmoines,elcajon,elkgrove,fargo,fortcollins,fortlauderdale,fortwayne,fortworth,fresno,georgia,greenbay,hialeah,huntingtonbeach,inglewood,jerseycity,lansing,lascruces,littlerock,miamigardens,modesto,morenovalley,naperville,nashville,newportnews,northlasvegas,oakland,omaha,overlandpark,oxnard,palmdale,pompanobeach,portstlucie,providence,provo,ranchocucamonga,sacramento,santaclarita,scottsdale,shreveport,simivalley,siouxfalls,spokane,tacoma,tallahassee,tampa,temecula,thousandoaks,topeka,torrance,tucson,tulsa,victorville,virginiabeach,visalia,waco,westcovina,westpalmbeach,westvalleycity,wichitafalls,winstonsalem,yonkers	mississippi,thebronx
+@	UY	montevideo
+@	UZ	karakalpakstan,namangan,nukus,qarshi,shahrisabz	andijon,buxoro,fargʻona,qoʻqon,samarqand,taschkent,termiz,urganch,viloyatandijon,viloyatbuxoro,viloyatfargʻona,viloyatjizzax,viloyatnamangan,viloyatnavoiy,viloyatsamarqand,viloyattaschkent,viloyatxorazm,xiva	andijan,andijanregion,bukhara,bukhararegion,fergana,ferganaregion,jizzakhregion,khiva,khorazmregion,kokand,namanganregion,navoiyregion,samarkand,samarkandregion,tashkent,tashkentregion,termez,urgench
+@	VE	anzoategui,aragua,barquisimeto,carabobo,caracas,ciudadbolivar,deltaamacuro,falcon,guarico,maracaibo,monagas,nuevaesparta,tachira,yaracuy,zulia	cojedes,portuguesa	apure
+@	VG		britischejungferninseln	britishvirginislands
+@	VI		amerikanischejungferninseln	unitedstatesvirginislands
+@	VN	cantho,haiphong,hanoi,hue,phuquoc	bienhoa,camau,hochiminhstadt,hoian,nhatrang,phanthiet,vungtau,đalat,đanang,đonghoi	dalat,danang,hochiminhcity
+@	WF		wallisundfutuna	wallisandfutuna
+@	XK	pristina,prizren
+@	YE	aden,sanaa	alhudaida,taʿizz	hodeidah,taiz
+@	YU		jugoslawien	yugoslavia
+@	ZA	bloemfontein,durban,gauteng,gqeberha,johannesburg,kwazulunatal,mpumalanga,pretoria,soweto	kapstadt,kugompocity,ostkap,westkap	capetown,easterncape,limpopo,northerncape,westerncape
+@	ZM	lusaka
+@	ZW	bulawayo,harare
+&	AD	joseplluisserranopentinat,xavierespotzamora	democratesperandorra,partitliberaldandorra,partitsocialdemocrata	democratsforandorra,liberalsofandorra
+&	AE		muhammadbinraschidalmaktum,muhammadbinzayidalnahyan	mohamedbinzayedalnahyan,mohammedbinrashidalmaktoum
+&	AF		dschamiatiislami,hibatullahachundsada,mohammedhassanachund,nationaleislamischebewegungafghanistans	hasanakhund,hezbewahdat,hibatullahakhundzada,hizbiislamiafghanistan,jamiatiislamiafghanistan,nationalislamicmovementofafghanistan
+&	AG	gastonbrowne
+&	AI			corarichardsonhodge
+&	AL	bajrambegaj,edirama	partiademokratikeeshqiperise,partiaelirise,partiarepublikaneshqiptare,partiasocialdemokrateeshqiperise,partiasocialisteeshqiperise,pdsh,psdsh	democraticpartyofalbania,freedompartyofalbania,republicanpartyofalbania,socialdemocraticpartyofalbania,socialistpartyofalbania
+&	AM		armenischekommunistischepartei,armenischerevolutionarefoderation,armenischernationalkongress,bluhendesarmenien,landdesrechts,republikanischeparteiarmeniens,wahagnchatschaturjan	arf,armeniancommunistparty,armeniannationalcongress,armenianrevolutionaryfederation,orinatsyerkir,prosperousarmenia,republicanpartyofarmenia,vahagnkhachaturyan
+&	AO	fnla,joaolourenco,mpla,unita	frentenacionaldelibertacaodeangola,movimentopopulardelibertacaodeangola,uniaonacionalparaaindependenciatotaldeangola	nationalliberationfrontofangola
+&	AR	fora	federacionobreraregionalargentina,kommunistischeparteiargentiniens,partidojusticialista,partidolibertario,propuestarepublicana,unioncivicaradical	argentineregionalworkersfederation,communistpartyofargentina,justicialistparty,pro,radicalcivicunion,republicanproposal,ucr
+&	AS			pulanikolaopula
+&	AT	alexandervanderbellen,christianstocker,fpo,kpo,neos,ovp,slp,spo	bundniszukunftosterreich,bzo,bzoe,diegrunendiegrunealternative,freiheitlicheparteiosterreichs,kommunistischeparteiosterreichs,kpdo,kpoe,neosdasneueosterreichundliberalesforum,osterreichischevolkspartei,sdap,sdapdo,sdapo,sozialdemokratischeparteiosterreichs,sozialistischelinkspartei,spoe	allianceforthefutureofaustria,austrianpeoplesparty,communistpartyofaustria,cpa,freedompartyofaustria,socialdemocraticpartyofaustria
+&	AU	australiandemocrats,australiangreens,australianlaborparty,countryliberalparty,liberalpartyofaustralia,nationalpartyofaustralia	liberalnationalparty,paulinehansonsonenation	alp,clp,liberalnationalpartyofqueensland,lnp,onenation,phon
+&	AW			mikeeman
+&	AX	katrinsjogren
+&	AZ		ilhaməliyev,musavatpartiyası,parteineuesaserbaidschan,volksfrontaserbaidschans,əliəsədov	aliasadov,azerbaijanipopularfrontparty,ilhamaliyev,nap,newazerbaijanparty,pfpa
+&	BA	borjanakristo,denisbecirovic,zeljkacvijanovic,zeljkokomsic	hrvatskademokratskazajednicabosneihercegovine,partijademokratskogprogresa,saveznezavisnihsocijaldemokrata,socijaldemokratskapartijabosneihercegovine,srpskademokratskastranka,strankademokratskeakcije,strankazabosnuihercegovinu	allianceofindependentsocialdemocrats,croatiandemocraticunionofbosniaandherzegovina,partyforbosniaandherzegovina,partyofdemocraticaction,partyofdemocraticprogress,sda,socialdemocraticpartyofbosniaandherzegovina
+&	BB	barbadoslabourparty,sandramason	miaamormottley	blp,miamottley
+&	BD	bangladeshjamaateislami,bangladeshnationalistparty,mohammedshahabuddin,tariquerahman		communistpartyofbangladesh
+&	BE	bartdewever,defi,lesengages,prodg,vlaamsbelang,vld	christendemocratischenvlaams,christlichsozialepartei,democratefederalisteindependant,mouvementreformateur,nieuwvlaamsealliantie,parteiderarbeitbelgiens	christiandemocraticandflemish,csp,fdf,newflemishalliance,philippeofbelgium,ptb,pvda,reformistmovement,workerspartyofbelgium
+&	BF	ibrahimtraore	apollinairedetambela,congrespourlademocratieetleprogres	apollinairejkyelemdetambela,congressfordemocracyandprogress
+&	BG	gerb,итн	bewegungfurrechteundfreiheiten,bulgarischerbauernvolksbund,bulgarischesozialistischepartei,demokratenfureinstarkesbulgarien,esgibteinsolchesvolk,ilijanajotowa,nationalebewegungfurstabilitatundfortschritt,ndsv,ndsw,ndws,progressivesbulgarien,rumenradew,unionderdemokratischenkrafte,wirsetzendenwandelfort	bulgarianagrariannationalunion,bulgariansocialistparty,communistpartyofbulgaria,democratsforastrongbulgaria,dsb,ilianaiotova,itn,movementforrightsandfreedoms,nationalmovementforstabilityandprogress,progressivebulgaria,rumenradev,thereissuchapeople,wecontinuethechange
+&	BH		hamadbinisaalchalifa,salmanbinhamadbinisaalchalifa	hamadbinisaalkhalifa,salmanbinhamadalkhalifa
+&	BI	evaristendayishimiye,gervaisndirakobuca
+&	BJ	lionelzinsou,pascalkoupaki,patricetalon,romualdwadagni
+&	BN	hassanalbolkiah
+&	BO	mas	movimientonacionalistarevolucionario,rodrigopazpereira	movimientoalsocialismo,revolutionarynationalistmovement,rodrigopaz
+&	BR	luizinacioluladasilva,mdb,pcdob,pdt,psdb,psol	partidocomunistabrasileiro,partidocomunistadobrasil,partidodasocialdemocraciabrasileira,partidodemocraticotrabalhista,partidodostrabalhadores,partidosocialismoeliberdade,partidosocialistabrasileiro,pmdb	braziliancommunistparty,braziliandemocraticmovement,braziliansocialdemocracyparty,braziliansocialistparty,communistpartyofbrazil,psb,socialismandlibertyparty
+&	BT	drukphuensumtshogpa,jigmekhesarnamgyelwangchuck,tsheringtobgay
+&	BW	botswanademocraticparty,dumaboko		bdp
+&	BY		aljaksandrlukaschenka,aljaksandrturtschyn,kommunistischeparteivonbelarus	alexanderlukashenko,alexanderturchin,belarusianopposition,communistpartyofbelarus
+&	BZ	johnnybriceno
+&	CA	blocquebecois,ndp,partiquebecois	cpc,gruneparteikanadas,kommunistischeparteikanadas,konservativeparteikanadas,liberaleparteikanadas,neuedemokratischepartei,partiliberalduquebec,volksparteikanadas	communistpartyofcanada,conservativepartyofcanada,gpc,greenpartyofcanada,liberalpartyofcanada,lpc,newdemocraticparty,peoplespartyofcanada,plc,plq,ppc,qlp,quebecliberalparty
+&	CD	sylvestreilunga	mouvementdeliberationducongo,partidupeuplepourlareconstructionetlademocratie	movementfortheliberationofthecongo,peoplespartyforreconstructionanddemocracy,udps,unionfordemocracyandsocialprogress
+&	CF	faustinarchangetouadera,felixmoloua
+&	CG	anatolecollinetmakosso,denissassounguesso	particongolaisdutravail	congolesepartyoflabour,pct
+&	CH	evp,glp	diemitte,edu,eidgenossischdemokratischeunion,evangelischevolkspartei,fdpdieliberalen,gruneschweiz,grunliberalepartei,parteiderarbeitderschweiz,pda,pdas,psdl,sozialdemokratischeparteiderschweiz,sps	evangelicalpeoplespartyofswitzerland,federaldemocraticunionofswitzerland,gps,greenliberalpartyofswitzerland,greenpartyofswitzerland,pes,pld,plr,pss,socialdemocraticpartyofswitzerland,swisspartyoflabour
+&	CI	alassaneouattara,robertbeugremambe	partidemocratiquedecotedivoire	democraticpartyofivorycoastafricandemocraticrally,pdci
+&	CL	joseantoniokast,pcch,udi	partidocomunistadechile,partidodemocratacristianodechile,partidoporlademocracia,partidosocialistadechile,renovacionnacional,uniondemocrataindependiente	communistpartyofchile,independentdemocraticunion,ppd,socialistpartyofchile
+&	CM	paulbiya	josephdionngute,rassemblementdemocratiquedupeuplecamerounais	cameroonpeoplesdemocraticmovement,cpdm,josephngute,rdpc
+&	CN	leagueofsocialdemocrats,liqiang	chinesischevereinigungzurforderungderdemokratie,demokratischeligachinas,demokratischeparteichinas,demokratischeparteiderbauernundarbeiterchinas,demokratischeselbstbestimmungsligataiwans,demokratischestaatsaufbaugesellschaftchinas,gesellschaftdes3september,kommunistischeparteichinas,kpch,revolutionareskomiteederkuomintang	ccp,chinaassociationforpromotingdemocracy,chinademocraticleague,chinanationaldemocraticconstructionassociation,chinazhigongparty,chinesecommunistparty,chinesepeasantsandworkersdemocraticparty,cndca,cpc,democracypartyofchina,dpc,jiusansociety,lsd,revolutionarycommitteeofthechinesekuomintang,taiwandemocraticselfgovernmentleague
+&	CO		abelardodelaespriellaotero,partidocomunistacolombiano,partidoconservadorcolombiano,partidoliberalcolombiano	abelardodelaespriella,colombiancommunistparty,colombianconservativeparty,colombianliberalparty
+&	CR	pln	laurafernandezdelgado,partidoaccionciudadana,partidoliberacionnacional	laurafernandez
+&	CU	cub,manuelmarrerocruz,migueldiazcanel,pcc	kommunistischeparteikubas	communistpartyofcuba
+&	CV	josemarianeves,mpd,paicv	movimentoparaademocracia,partidoafricanodaindependenciadecaboverde	africanpartyfortheindependenceofcapeverde,franciscocarvalho
+&	CW	gilmarpisas
+&	CY	akel,disy,edek	anorthotikokommaergazomenoulaou,diko,dimokratikokomma,dimokratikossynagermos,enomenidimokrates,kinimaikologonsynergasiapoliton,kinimasosialdimokraton,nikoschristodoulidis	democraticrally,edeksocialistparty,movementofecologistscitizenscooperation,nikoschristodoulides,progressivepartyofworkingpeople,uniteddemocrats
+&	CZ	andrejbabis,ano2011,cssd,kscm,ods,petrpavel,top09	ceskapiratskastrana,ceskoslovenskastrananarodnesocialisticka,cps,csl,komunistickastranacechamoravy,krestanskaademokratickaunieceskoslovenskastranalidova,obcanskademokratickastrana,socialnidemokracie,starostoveanezavisli,svobodaaprimademokracie	ano,civicdemocraticparty,communistpartyofbohemiaandmoravia,csns,czechnationalsocialparty,czechpirateparty,freedomanddirectdemocracy,mayorsandindependents,stan
+&	DD	dsu,egonkrenz,erichhonecker,hansmodrow,horstsindermann,lothardemaiziere,manfredgerlach,ottogrotewohl,sabinebergmannpohl,walterulbricht,wilhelmpieck,willistoph	deutschesozialeunion
+&	DE	alfa,diepartei,lkr,mlpd,parteimenschklimatierschutz,pdl,pdv,rep,ssw	bundnissozialegerechtigkeitundwirtschaftlichevernunft,christlichdemokratischeuniondeutschlands,deriiiweg,deutschekommunistischepartei,deutschezentrumspartei,dierepublikaner,dkp,dzp,heimat,lausitzerallianz,marxistischleninistischeparteideutschlands,odp,okologischdemokratischepartei,parteidervernunft,piraten,piratenparteideutschland,sudschleswigscherwahlerverband,wirburger,zentrum	bavariaparty,ecologicaldemocraticparty,germancommunistparty,lusatianalliance,marxistleninistpartyofgermany,partyofreason,piratepartygermany,southschleswigvotersassociation
+&	DJ	abdoulkaderkamilmohamed,dileitamohameddileita,ismailomarguelleh
+&	DK		danmarkskommunistiskeparti,danskfolkeparti,detkonservativefolkeparti,enhedslistenderodgronne,folkebevaegelsenmodeu,liberalalliance,nyeborgerlige,radikalevenstre,socialistiskfolkeparti	communistpartyofdenmark,danishpeoplesparty,danishsocialliberalparty,denmarkdemocrats,peoplesmovementagainsttheeu
+&	DM	rooseveltskerrit,sylvanieburton
+&	DO	luisabinader
+&	DZ	abdelmadjidtebboune,sifighrieb	bewegungfurdieselbstbestimmungderkabylei,nationaledemokratischesammlung	democraticnationalrally,fln,mak,movementfortheselfdeterminationofkabylia
+&	EC	danielnoboa	movimientomover	mover,pais
+&	EE	ekre,kristenmichal,ullemadise	eesti200,eestikonservatiivnerahvaerakond,eestimaarohelised,eestimaauhendatudvasakpartei,estnischereformpartei,estnischezentrumspartei,sotsiaaldemokraatlikerakond	conservativepeoplespartyofestonia,eer,estonia200,estoniancentreparty,estoniangreens,estonianreformparty,irl,leftallianceofestonia,sde
+&	EG		abdalfattahassisi,agyptischekommunistischepartei,mustafamadbuli,neuewafdpartei,parteideslichts	abdelfattahelsisi,alnourparty,ecp,egyptiancommunistparty,egyptianwafdparty,mostafamadbouly,muslimbrotherhood
+&	ER	pfdj	isayasafewerki,volksfrontfurdemokratieundgerechtigkeit	isaiasafwerki,peoplesfrontfordemocracyandjustice
+&	ES	barcelonaencomu,cha,chuntaaragonesista,ehbildu,erc,euskoalkartasuna,felipevi,pacma,partidogalego,pce,pcpe,pedrosanchez,vox	candidaturadunitatpopular,coalicioncanaria,esquerrarepublicanadecatalunya,euskoalderdijeltzaleapartidonacionalistavasco,juntspercatalunya,partidoanimalistaconelmedioambiente,partidoaragones,partidocomunistadeespana,partidocomunistadelospueblosdeespana,partitdelssocialistesdecatalunya,uniondelpueblonavarro	animalistpartywiththeenvironment,aragoneseparty,canariancoalition,communistpartyofspain,communistpartyofthepeoplesofspain,navarresepeoplesunion,popularunitycandidacy,psc,republicanleftofcatalonia,socialistspartyofcatalonia
+&	ET	abiyahmed,tayeatskeselassie,tplf	eritreischebefreiungsfront,volksbefreiungsfrontvontigray	eritreanliberationfront,oromoliberationfront,tigraypeoplesliberationfront
+&	FI	ncp	alandischeszentrum,alandszukunft,finnischezentrumspartei,grunerbund,perus,schwedischevolkspartei,sozialdemokratischeparteifinnlands	alandcentre,finnsparty,futureofaland,greenleague,nationalcoalitionparty,rkp,sfp,socialdemocraticpartyoffinland,swedishpeoplespartyoffinland
+&	FJ	sitivenirabuka,wiliamekatonivere
+&	FM	wesleysimina
+&	FO	beinirjohannesen
+&	FR	deboutlafrance,dlr,lutteouvriere,pcf,prg,regionsetpeuplessolidaires,sebastienlecornu	centrenationaldesindependantsetpaysans,cpnt,europademokratieesperanto,generationecologie,lemouvementdelaruralite,lescentristes,mouvementdemocrate,mouvementnationalrepublicain,mouvementrepublicainetcitoyen,nouveaupartianticapitaliste,partibreton,particommunistefrancais,partidegauche,partiradicaldegauche,partiradicalvaloisien,partitoccitan,partitudianazionecorsa,prv,psle,uniondesdemocratesetindependants,unvaniezhdemokratelbreizh	bretondemocraticunion,bretonparty,citizenandrepublicanmovement,dlf,ecologygeneration,ede,frenchcommunistparty,larem,lrem,lrm,nationalcentreofindependentsandpeasants,nationalrepublicanmovement,newanticapitalistparty,npa,occitanparty,partyofthecorsicannation,poc,radicalpartyoftheleft,ruralitymovement,thecentrists,unionofdemocratsandindependents
+&	GA	briceoliguinguema,pdg,raymondndongsima	partidemocratiquegabonais	gabonesedemocraticparty
+&	GB	alliancepartyofnorthernireland,brexitparty,britainfirst,britishnationalparty,communistpartyofbritain,democraticunionistparty,dup,gibraltarsocialdemocrats,greenpartyofenglandandwales,mebyonkernow,plaidcymru,reformuk,restorebritain,scottishliberaldemocrats,scottishnationalparty,scottishsocialistparty,snp,socialistpartyofgreatbritain,traditionalunionistvoice,tuv,ukindependenceparty,ukip,ulsterunionistparty,uup	britishnationalfront,conservativeparty,libdem,liberaldemocrats,scottishconservativeparty,scottishgreenparty,scottishlabourparty,welshconservativeparty,welshlabourparty,yourparty	apni,gpew,gsd,scottishconservatives,scottishgreens,scottishlabour,welshconservatives,welshlabour
+&	GD	dickonmitchell
+&	GE		allianzderpatriotengeorgiens,georgischertraum,iraklikobachidse,kommunistischeparteiabchasiens,micheilqawelaschwili,republikanischeparteigeorgiens,vereintenationalebewegung	allianceofpatriotsofgeorgia,communistpartyofabkhazia,georgiandream,iraklikobakhidze,mikheilkavelashvili,republicanpartyofgeorgia,unitednationalmovement,unm
+&	GF			rodolphealexandre
+&	GG			lindsaydesausmarez
+&	GH	conventionpeoplesparty,nanaakufoaddo,ndc,newpatrioticparty	cpp,johndramanimahama,nationaldemocraticcongress	johnmahama
+&	GI	gibraltarsocialistlabourparty		gemmaariasvasquez,gslp
+&	GM	adamabarrow
+&	GN	bahoury	mamadidoumbouya	mamadydoumbouya
+&	GP			arychalus
+&	GQ	manuelosansuensua,teodoroobiangnguemambasogo	partidodemocraticodeguineaecuatorial	democraticpartyofequatorialguinea,dpeg,pdge
+&	GR	konstantinostasoulas,kyriakosmitsotakis	chrysiavgi,ellinikilysi,enosikendroon,epanastatikosagonas,ikologiprasini,kommunistischeparteigriechenlands,laikosorthodoxossynagermos,neadimokratia,panelliniososialistikokinima,panelliniososialistikokinimakinimaallagis,pasok,synaspismosrizospastikisaristeras	communistpartyofgreece,ecologistgreens,greeksolution,pasokmovementforchange,popularorthodoxrally,revolutionarystruggle,syriza,unionofcentrists
+&	GS			nigelhaywood
+&	GT	bernardoarevalo
+&	GU	louleonguerrero
+&	GW	josemariovaz,manuelserifonhamadjo,ruiduartedebarros,umarosissocoembalo
+&	GY	irfaanali
+&	HK	johnleekachiu
+&	HN	nasryasfura,plh	partidoliberaldehonduras,partidonacionaldehonduras	liberalpartyofhonduras,nationalpartyofhonduras
+&	HR	andrejplenkovic,sdss,zoranmilanovic	hrvatskademokratskazajednica,hrvatskanarodnastrankaliberalnidemokrati,hrvatskastrankaprava,istrischedemokratischeversammlung,kroatischebauernpartei,kroatischesozialliberalepartei,mostnezavisnihlista,samostalnademokratskasrpskastranka,socijaldemokratskapartijahrvatske	croatiandemocraticunion,croatianpartyofrights,croatianpeasantparty,croatianpeoplespartyliberaldemocrats,croatiansocialliberalparty,hdz,hns,hss,independentdemocraticserbparty,istriandemocraticassembly,socialdemocraticpartyofcroatia
+&	HT	alixdidierfilsaime		transitionalpresidentialcouncil
+&	HU	andrasbaka,fkgp,kdnp,momo,mszp,petermagyar,tisza	demokratikuskoalicio,fideszungarischerburgerbund,keresztenydemokrataneppart,lmpmagyarorszagzoldpartja,magyarketfarkukutyapart,magyarmunkaspart,magyarorszagiszocialdemokratapart,magyarszocialistapart,mihazankmozgalom,parbeszedazoldekpartja,tiszteletesszabadsagpart	dialoguethegreensparty,hungariansocialistparty,hungariantwotaileddogparty,hungarianworkersparty,lmp,lmphungarysgreenparty,momentummovement,ourhomelandmovement,socialdemocraticpartyofhungary,tiszaparty
+&	ID	asnlf,nahdlatululama,prabowosubianto	bewegungfreiesaceh,demokratischeparteideskampfesindonesiens,gerechtigkeitsundwohlfahrtspartei,partaikebangkitanbangsa,parteiderbewegunggrossesindonesien	freeacehmovement,gerindraparty,indonesiandemocraticpartyofstruggle,nasdemparty,nationalawakeningparty,pdip,pkb,pks,prosperousjusticeparty
+&	IE	catherineconnolly,fiannafail,finegael,michealmartin,republicansinnfein		rsf
+&	IL	wizo	agudatjisrael,degelhatora,habajithajehudi,hajaminhechadasch,jeschatid,jisraelbeitenu,jitzchakherzog,otzmajehudit,tikwachadascha,vereinigtearabischeliste,womensinternationalzionistorganisation	agudatyisrael,degelhatorah,isaacherzog,otzmayehudit,thejewishhome,womensinternationalzionistorganization,yeshatid,yisraelbeiteinu
+&	IN	aamaadmiparty,aiadmk,allindiaannadravidamunnetrakazhagam,allindiaforwardbloc,allindiamajliseittehadulmuslimeen,bahujansamajparty,bharatiyajanataparty,bharatrashtrasamithi,bijujanatadal,bjp,cjp,communistpartyofindia,communistpartyofindiamarxistleninistliberation,cpi,dravidamunnetrakazhagam,indianunionmuslimleague,jamaateislamihind,jammuandkashmirpeoplesdemocraticparty,jammukashmirnationalconference,jharkhandmuktimorcha,jknc,mizonationalfront,narendramodi,nationalistcongressparty,rashtriyajanatadal,samajwadiparty,samataparty,shiromaniakalidal,shivsena,sikkimdemocraticfront,tamilagavettrikazhagam,telugudesamparty,ulfa,unitedliberationfrontofasom	abhm,akhilbharatiyahindumahasabha,allindiatrinamoolcongress,cockroachjanataparty,draupadimurmu,indischernationalkongress,jih	aap,admk,aimim,aitc,aitmc,ammamakkalmunnetrakazhagam,bjd,brs,bsp,cockroachjantaparty,dmk,droupadimurmu,hindumahasabha,inc,indiannationalcongress,iuml,jdu,rjd,sad,sdf,shs,tmc,trinamoolcongress,trs,tvk,wbsp,westbengalsocialistparty
+&	IQ	nizaramidi,sciri	demokratischeparteikurdistaniran,demokratischeparteikurdistans,irakischekommunistischepartei,islamischedawapartei,mohammedschiaassudani,obersterislamischerratimirak,oriri,patriotischeunionkurdistans,turkmenenfrontdesirak	badrorganization,democraticpartyofiraniankurdistan,dpik,gorranmovement,hdka,hdki,iraqicommunistparty,iraqiturkmenfront,islamicdawaparty,islamicsupremecouncilofiraq,itc,itf,kdp,kdpi,komalapartyofiraniankurdistan,kpik,kszk,kurdistandemocraticparty,mohammedshiaalsudani,patrioticunionofkurdistan,pdki,pkdi,puk
+&	IR	pjak,pmoi,sumka	iranischefreiheitsbewegung,massudpeseschkian,modschtabachamenei,parteifureinfreieslebeninkurdistan	fmi,freedommovementofiran,kurdistanfreelifeparty,lmi,masoudpezeshkian,mek,mki,mko,mojtabakhamenei,paniranistparty,peoplesmojahedinorganizationofiran,pmo,tudehpartyofiran
+&	IS	hallatomasdottir,kristrunfrostadottir	bjortframtið,linksgrunebewegung	leftgreenmovement,socialdemocraticalliance
+&	IT	italiaviva,leganord,lsp,sergiomattarella	fdi,fiammatricolore,forzanuova,italiadeivalori,movimento5stelle,movimentoperleautonomie,partitodellarifondazionecomunista,partitodemocratico,partitoradicale,partitorepubblicanoitaliano,partitosardodazione,radicaliitaliani,sinistraitaliana,stf,sudtirolerfreiheit,sudtirolervolkspartei,unionedicentro,unionvaldotaine	brothersofitaly,communistrefoundationparty,fivestarmovement,idv,italianleft,italianradicals,italianrepublicanparty,italyofvalues,movementforautonomy,psi,sardinianactionparty,southtyroleanfreedom,southtyroleanpeoplesparty,tricolourflame,valdostanunion
+&	JE	lyndonfarnham
+&	JM	andrewholness,jamaicalabourparty,jlp		peoplesnationalparty
+&	JO	jafarhassan	abdullahiibinalhussein	abdullahii
+&	JP	jcp,naruhito,sanaetakaichi	inochinoto,kommunistischeparteijapans,sdp	cdp,cdpj,centristreformalliance,collaborativeparty,constitutionaldemocraticpartyofjapan,democraticpartyforthepeople,dpfp,japanesecommunistparty,japaninnovationparty,ldp,nationalsocialistjapaneseworkersparty,nsjlp,sdpj
+&	KE	kanu,kenyaafricannationalunion,orangedemocraticmovement,williamruto		odm
+&	KG		adylbekkassymalijew,akylbekdschaparow,artjomnowikow,kubatbekboronow,muchammedkalyabylgasijew,sadyrdschaparow,sapardschumakadirowitschissakow,sooronbaidscheenbekow,sozialdemokratischeparteikirgisistans,ulukbekmaripow	adylbekkasymaliev,akylbekjaparov,artemnovikov,kubatbekboronov,mukhammedkalyiabylgaziev,sadyrjaparov,saparisakov,sdpk,socialdemocraticpartyofkyrgyzstan,sooronbayjeenbekov,ulukbekmaripov
+&	KH	hunmanet,norodomsihamoni	kambodschanischevolkspartei	cambodianpeoplesparty,kprp
+&	KI	tanetimaamau
+&	KM	azaliassoumani
+&	KN	terrancedrew	stkittsandnevislabourparty	saintkittsandnevislabourparty,sknlp
+&	KP	ksdp,pakthaesong	chondoistischechongupartei,koreanischesozialdemokratischepartei,parteiderarbeitkoreas	chondoistchonguparty,koreansocialdemocraticparty,workerspartyofkorea,wpk
+&	KR	hanseongsook,leejaemyung	ppp	democraticpartyofkorea,peoplepowerparty
+&	KW		mischalalahmadaldschabirassabah,sabahalkhaledalhamadassabah	mishalalahmadaljaberalsabah,sabahalkhalidalsabah
+&	KY			andreebanks
+&	KZ	aqjol	demokratischpatriotischevolksparteiauyl,nationalesozialdemokratischeparteiasat,olschasbektenow,qassymschomarttoqajew,volksparteikasachstans	kassymjomarttokayev,nationwidesocialdemocraticparty,oljasbektenov,peoplespartyofkazakhstan
+&	LA	lao,sonexaysiphandone,thonglounsisoulith	laotischerevolutionarevolkspartei,lprp,lrvp	laopeoplesrevolutionaryparty
+&	LB	nawafsalam	forceslibanaises,fpb,freiepatriotischebewegung,josephkhalilaoun,libanesischekommunistischepartei,progressivesozialistischepartei	amalmovement,freepatrioticmovement,josephaoun,kataebparty,lebanesecommunistparty,lebaneseforces,progressivesocialistparty
+&	LC		philippierre	philipjpierre
+&	LI	brigittehaas	fbp,fortschrittlicheburgerparteiinliechtenstein,freieliste,hansadamii,vaterlandischeunion	hansadamiiofliechtenstein,progressivecitizensparty
+&	LK	anurakumaradissanayake,hariniamarasuriya,janathavimukthiperamuna,srilankafreedomparty		communistpartyofsrilanka,jvp,slfp
+&	LR	josephboakai
+&	LS	letsieiii,sammatekane
+&	LT	gitanasnauseda,lsdp,lvzs,mindaugassinkevicius	awpl,lietuvoslenkurinkimuakcijakrikscioniskuseimusajunga,lietuvosrespublikosliberalusajudis,lietuvossocialdemokratupartija,lietuvosvalstieciuirzaliujusajunga,lkdp,lrls,tevynessajungalietuvoskrikscionysdemokratai	electoralactionofpolesinlithuaniachristianfamiliesalliance,homelandunion,lithuanianfarmersandgreensunion,lvls,socialdemocraticpartyoflithuania,vnds
+&	LU	csv,lucfrieden	adr,alternativdemokrateschreformpartei,chreschtlechsozialvollekspartei,deigreng,deilenk,demokrateschpartei,guillaumev,kommunisteschparteiletzebuerg,letzebuergersozialisteschaarbechterpartei,lsap,pcs	alternativedemocraticreformparty,christiansocialpeoplesparty,communistpartyofluxembourg,guillaumevofluxembourg,luxembourgsocialistworkersparty
+&	LV	andriskulbergs,edgarsrinkevics,lzp,lzs	latvijaskrievusavieniba,latvijassocialistiskapartija,latvijaszalapartija,latvijaszemniekusavieniba,pctvl,saskanascentrs,socialdemokratiskapartijasaskana	harmonycentre,latvianfarmersunion,latviangreenparty,latvianrussianunion,socialdemocraticpartyharmony,socialistpartyoflatvia
+&	LY	mohamedalmenfi	abdulhamidaldabiba,allianzdernationalenkrafte	abdulhamiddbeibeh,nationalforcesalliance
+&	MA	fatimaezzahraelmansouri		istiqlalparty,mohammedviofmorocco
+&	MC	christophemirmand		albertiiofmonaco
+&	MD	maiasandu,psde,vasiletofan	liberaldemokratischeparteimoldaus,parteiderkommunistenderrepublikmoldau,parteidersozialistenderrepublikmoldau,partidulactiunesisolidaritate,partidulsocialdemocrateuropean,pas,pcrm	europeansocialdemocraticparty,liberaldemocraticpartyofmoldova,partyofactionandsolidarity,partyofcommunistsoftherepublicofmoldova,partyofsocialistsoftherepublicofmoldova,pdm,psrm
+&	ME	jakovmilatovic,milojkospajic	demokratischeparteidersozialistenmontenegros,socijaldemokratskapartijacrnegore	democraticpartyofsocialistsofmontenegro,dps,socialdemocraticpartyofmontenegro
+&	MF			louismussington
+&	MG	mamitianarajaonarison,michaelrandrianirina
+&	MH	hildaheine
+&	MK	gordanasiljanovskadavkova,hristijanmickoski	bashkimidemokratikperintegrim,inneremazedonischerevolutionareorganisationdemokratischeparteifurmazedonischenationaleeinheit,partiademokratikeshqiptare,sdsm,sozialdemokratischeligamazedoniens	democraticpartyofalbanians,democraticunionforintegration,socialdemocraticunionofmacedonia
+&	ML	assimigoita	abdoulayemaiga
+&	MM	myintswe	kommunistischeparteibirmas,myanmarnationalitiesdemocraticalliancearmy,nationaleligafurdemokratie,solidaritatsundentwicklungsparteiderunion	bcp,communistpartyofburma,mndaa,myanmarnationaldemocraticalliancearmy,nationalleaguefordemocracy,nld,unionsolidarityanddevelopmentparty
+&	MN		mongolischevolkspartei,mrvp,njamosorynutschral,uchnaagiinchurelsuch	mongolianpeoplesparty,mpp,nyamosorynuchral,ukhnaagiinkhurelsukh
+&	MO	edmundho,hoiatseng,samhoufai	fernandochuisaion	fernandochui
+&	MP		davidapatang	davidmapatang
+&	MQ			sergeletchimy
+&	MR	mohamedouldghazouani	moctaroulddiay	mokhtaroulddjay
+&	MS	reubenmeade	harrietcross
+&	MT	myriamspiteridebono,robertabela	partitlaburista,partitnazzjonalista	mlp
+&	MU	dharamgokhool,pravindjugnauth
+&	MV	mohamedmuizzu
+&	MW	lazaruschakwera,malawicongressparty,petermutharika
+&	MX	morena,prd,pvem	partidocomunistamexicano,partidodelarevoluciondemocratica,partidodeltrabajo,partidorevolucionarioinstitucional,partidoverdeecologistademexico	ecologistgreenpartyofmexico,institutionalrevolutionaryparty,mexicancommunistparty,pan,partyofthedemocraticrevolution
+&	MY	anwaribrahim,democraticactionparty,malaysianchineseassociation	ibrahimismailvonjohor,partiislamsemalaysia,partikeadilanrakyat,unitedmalaysnationalorganisation	ibrahimiskandarofjohor,malaysianislamicparty,mca,pakatanharapan,pkr,pmip,umno
+&	MZ	danielchapo,frelimo,mariabenvindalevy	frentedelibertacaodemocambique,resistencianacionalmocambicana	mnr,renamo,rnm
+&	NA	elijahngurare,netumbonandindaitwah,swapo
+&	NC			milakulotukumuli
+&	NE	abdourahamanetiani,alilaminezeine	nigrischeparteifurdemokratieundsozialismus	nigerienpartyfordemocracyandsocialism
+&	NG	allprogressivescongress,bolatinubu		apc,pdp
+&	NI	danielortega,fsln	frentesandinistadeliberacionnacional,mlc,partidoliberalconstitucionalista,plc	constitutionalistliberalparty,sandinistanationalliberationfront
+&	NL	robjetten
+&	NO	haakonviii,jonasgahrstore,nkp	frp,kristeligfolkeparti,miljopartietdegronne,norgeskommunistiskeparti,sosialistiskvenstreparti	communistpartyofnorway,krf,mdg,socialistleftparty
+&	NP	nwpp,pushpakamaldahal,ramchandrapaudel	nepalesischekongresspartei,rsp	nepalicongress,nepalworkersandpeasantsparty,rastriyaprajatantraparty,rastriyaswatantraparty
+&	NR	davidadeang
+&	NU	daltontagelagi
+&	NZ	actnewzealand,christopherluxon,greenpartyofaotearoanewzealand,newzealandfirst,newzealandlabourparty,newzealandnationalparty	maoriparty	act,mpoa,nzmp,tepatimaori
+&	OM		haithamibntariq	haithambintariq
+&	PA	joseraulmulino
+&	PE	apra,keikofujimori	alianzapopularrevolucionariaamericana,fuerzapopular,partidocomunistaperuano,perulibre	americanpopularrevolutionaryalliance,freeperu,peruviancommunistparty,popularforce
+&	PF	edouardfritch
+&	PG	jamesmarape
+&	PH		ferdinandmarcosjr,lakascmd,partidodemokratikopilipinolakasngbayan,partidokomunistangpilipinas	bongbongmarcos,communistpartyofthephilippines,nacionalistaparty
+&	PK	asifalizardari,mqm,muttahidamajliseamal,pakistantehreekeinsaf,shehbazsharif,tehreekelabbaikpakistan	laschkaretaiba,pakistanischevolkspartei	anp,awaminationalparty,jamaateislamipakistan,let,pakistanmuslimleaguenawaz,pakistanmuslimleaguequaid,pakistanpeoplesparty,pml,pti,tlp
+&	PL	korwin,kwin,partiarazem,pis,pps	konfederacjakoronypolskiej,konfederacjawolnosciniepodleglosc,ligapolskichrodzin,nationalewiedergeburtpolens,nowanadzieja,partiazieloni,platformaobywatelska,polnischesozialistischepartei,polska2050,polskiestronnictwoludowe,prawoisprawiedliwosc,ruchnarodowy,socjaldemokracjapolska,uniapracy	civicplatform,confederationlibertyandindependence,confederationofthepolishcrown,lawandjustice,leagueofpolishfamilies,nationalrebirthofpoland,polishpeoplesparty,polishsocialistparty,socialdemocracyofpoland
+&	PM			stephaneartano
+&	PR		jenniffergonzalez	jenniffergonzalezcolon
+&	PS	dflp,pflp	demokratischefrontzurbefreiungpalastinas,mahmudabbas,mohammadmustafa,palastinensischebefreiungsfront,palastinensischenationaleinitiative,palastinensischevolkskampffront,palastinensischevolkspartei,volksfrontzurbefreiungpalastinas,volksfrontzurbefreiungpalastinasgeneralkommando	arabliberationfront,democraticfrontfortheliberationofpalestine,mahmoudabbas,palestiniandemocraticunion,palestinianliberationfront,palestiniannationalinitiative,palestinianpeoplesparty,palestinianpopularstrugglefront,popularfrontfortheliberationofpalestine,popularfrontfortheliberationofpalestinegeneralcommand
+&	PT	antoniojoseseguro,luismontenegro	blocodeesquerda,centrodemocraticoesocialpartidopopular,partidocomunistaportugues,partidoecologistaosverdes,partidosocialdemocrata,partidosocialista,pessoasanimaisnatureza,psd	cdspeoplesparty,ecologistpartythegreens,leftbloc,pcp,peopleanimalsnature,portuguesecommunistparty
+&	PW	surangelwhippsjr
+&	PY	pedroalliana	partidoliberalradicalautentico	authenticradicalliberalparty,plra
+&	QA	tamimbinhamadalthani	mohammedbinabdulrahmanalthani	mohammedbinabdulrahmanbinjassimalthani
+&	RE	huguettebello
+&	RO	aur,dfdr,fdgr,lucaniculescu,pnl,prm,udmr,usr	allianzfurdievereinigungderrumanen,demokratischesforumderdeutscheninrumanien,demokratischeunionderungarninrumanien,partidulnationalliberal,partidulnationaltaranesccrestindemocrat,partidulromaniamare,partidulsocialdemocrat,rmdsz,uniuneasalvatiromania	alliancefortheunionofromanians,christiandemocraticnationalpeasantsparty,democraticforumofgermansinromania,democraticunionofhungariansinromania,greaterromaniaparty,pntcd,saveromaniaunion,unpr,urs
+&	RS	aleksandarcupic,srs,đuromacut	demokratskastranka,neuedemokratischeparteiserbiens,serbischefortschrittspartei,serbischeradikalepartei,sozialistischeparteiserbiens,srpskipokretobnove,vajdasagimagyarszovetseg	allianceofvojvodinahungarians,dss,ndss,newdemocraticpartyofserbia,serbianprogressiveparty,serbianradicalparty,serbianrenewalmovement,socialistpartyofserbia,срс
+&	RU	kprf,ldpr	anderesrusslandvonewlimonow,einigesrussland,gerechtesrussland,kommunistenrusslands,kommunistischeparteiderrussischenfoderation,michailwladimirowitschmischustin,neueleute,russischenationaleeinheit,russischeokologischeparteidiegrunen,srrpsh	ajustrussia,communistpartyoftherussianfederation,communistsofrussia,cprf,liberaldemocraticpartyofrussia,mikhailmishustin,partyofgrowth,russianecologicalpartythegreens,russiannationalunity,theotherrussiaofevlimonov,unitedrussia
+&	RW	justinnsengiyumva,paulkagame,rpf	ruandischepatriotischefront	rwandanpatrioticfront
+&	SA		salmanibnabdalaziz	salmanofsaudiarabia
+&	SB	jeremiahmanele,solomonislandslabourparty
+&	SC	patrickherminie		unitedseychelles
+&	SD	abdallahamdok,sudanpeoplesliberationmovementnorth	abdelfattahburhan,bewegungfurgerechtigkeitundgleichheit,sudanesischekommunistischepartei	abdelfattahalburhan,jem,justiceandequalitymovement,sudanesecommunistparty
+&	SE	carlxvigustaf,ulfkristersson	kommunistiskapartiet,miljopartietdegrona,moderatasamlingspartiet,sverigessocialdemokratiskaarbetareparti	moderateparty,swedendemocrats,swedishsocialdemocraticparty
+&	SG	lawrencewong,singaporedemocraticparty,tharmanshanmugaratnam	workerspartyofsingapore	pap,peoplesactionparty
+&	SH	philiprushbrook
+&	SI	janezjansa,natasapircmusar	gibanjesvoboda,liberalnademokracijaslovenije,neuesslowenien,nsi,pozitivnaslovenija,slowenischedemokratischepartei,slowenischenationalepartei,slowenischevolkspartei,socialnidemokrati,zlsd	lds,liberaldemocracyofslovenia,newslovenia,positiveslovenia,sloveniandemocraticparty,sloveniannationalparty,slovenianpeoplesparty
+&	SK	olano,peterpellegrini	hlassocialnademokracia,hnutieslovensko,kdh,kotlebovciludovastrananaseslovensko,krestanskodemokratickehnutie,progresivneslovensko,sdku,slobodaasolidarita,slovenskademokratickaakrestanskauniademokratickastrana,smer,smerodina,smerslovenskasocialnademokracia	christiandemocraticmovement,communistpartyofslovakia,directionsocialdemocracy,freedomandsolidarity,peoplespartyourslovakia,progressiveslovakia,slovakdemocraticandchristianuniondemocraticparty,slovakiamovement,slovaknationalparty,voicesocialdemocracy
+&	SL	juliusmaadabio	davidsengeh	davidmoininasengeh
+&	SM	denisebronzetti,italorighi	partitodemocraticocristianosammarinese	sammarinesechristiandemocraticparty
+&	SN	bassiroudiomayefaye		partyofindependenceandlabour
+&	SO	hamzaabdibarre,hassansheikhmohamud
+&	SR		jennifersimons,nationaledemocratischepartij	jennifergeerlingssimons
+&	SS		salvakiirmayardit,sudanesischevolksbefreiungsbewegung	salvakiir,splm,sudanpeoplesliberationmovement
+&	ST	americoramos,carlosvilanova	mlstp,movimentodelibertacaodesaotomeeprincipe	movementfortheliberationofsaotomeandprincipesocialdemocraticparty
+&	SU		alexeiiwanowitschrykow,alexeinikolajewitschkossygin,anastasmikojan,andreiandrejewitschgromyko,georgimaximilianowitschmalenkow,iwanstepanowitschsilajew,josefstalin,juriwladimirowitschandropow,klimentjefremowitschworoschilow,konstantinustinowitschtschernenko,leonidiljitschbreschnew,michailiwanowitschkalinin,michailsergejewitschgorbatschow,nikitasergejewitschchruschtschow,nikolaialexandrowitschbulganin,nikolaialexandrowitschtichonow,nikolaiiwanowitschryschkow,nikolaimichailowitschschwernik,nikolaiwiktorowitschpodgorny,walentinsergejewitschpawlow,wassiliwassiljewitschkusnezow,wjatscheslawmichailowitschmolotow,wladimiriljitschlenin	alexeikosygin,alexeirykov,anastasmikoyan,andreigromyko,georgymalenkov,ivansilayev,josephstalin,klimentvoroshilov,konstantinchernenko,leonidbrezhnev,mikhailgorbachev,mikhailkalinin,nikitakhrushchev,nikolaibulganin,nikolaipodgorny,nikolairyzhkov,nikolaishvernik,nikolaitikhonov,valentinpavlov,vladimirlenin,vyacheslavmolotov,yuriandropov
+&	SV	nayibbukele	alianzarepublicananacionalista,frentefarabundomartiparalaliberacionnacional	farabundomartinationalliberationfront,nationalistrepublicanalliance
+&	SX	eugeneholiday		lucmercelina
+&	SY	pyd	ahmedalscharaa,demokratischeparteikurdistansyrien,kurdischernationalrat,partiyayekitiyademokrat	ahmedalsharaa,kdps,kurdishnationalcouncil,kurdistandemocraticpartyofsyria,syrianopposition
+&	SZ	mswatiiii	russellmmemodlamini	russelldlamini
+&	TC	washingtonmisick
+&	TD	albertpahimipadacke,idrissdeby	mahamatidrissdebyitno	mahamatdeby
+&	TG	fauregnassingbe,jeanluciensavidetove
+&	TH	paetongtarnshinawatra,vajiralongkorn		bhumjaithaiparty,bjt,palangpracharathparty,pheuthaiparty,ptp
+&	TJ		demokratischevolksparteitadschikistans,emomalijrahmon,islamischeparteiderwiedergeburttadschikistans,kommunistischeparteitadschikistans,qohirrassulsoda	communistpartyoftajikistan,emomalirahmon,irpt,islamicrenaissancepartyoftajikistan,peoplesdemocraticpartyoftajikistan,qohirrasulzoda
+&	TK			alapatitavite
+&	TL	cnrt,joseramoshorta,xananagusmao	congressonacionaldareconstrucaotimorense,ojetil	nationalcongressfortimoresereconstruction
+&	TM	serdarberdimuhamedow	demokratischeparteiturkmenistans,tdp,turkmenistanynsenagatcylarwetelekecilerpartiyasy	democraticpartyofturkmenistan,partyofindustrialistsandentrepreneursofturkmenistan
+&	TN	kaissaied,nidaatounes,sarazaafarani	tunesischearbeiterpartei	democraticforumforlabourandliberties,fdtl
+&	TO	fatafehifakafanua,tupouvi		hrdm,humanrightsanddemocracymovement
+&	TR	akp,chp,emep,hdp,receptayyiperdogan	adaletvekalkınmapartisi,cumhuriyethalkpartisi,dbp,demokrasiveatılımpartisi,demokratikbolgelerpartisi,demokratiksolparti,deva,emekpartisi,halklarındemokratikpartisi,halklarınesitlikvedemokrasipartisi,hedep,iyiparti,marksistleninistkomunistparti,milliyetcihareketpartisi,saadetpartisi,yenidenrefahpartisi,ysp	democracyandprogressparty,democraticregionsparty,dsp,felicityparty,goodparty,jdp,justiceanddevelopmentparty,kurdishhezbollah,mhp,mlkp,nationalistmovementparty,newwelfareparty,peoplesequalityanddemocracyparty,republicanpeoplesparty,rpp,tip
+&	TT	christinekangaloo,kamlapersadbissessar
+&	TV	feletiteo
+&	TW	chojungtai,laichingte,newpowerparty	sozialdemokratischeparteitaiwans,taiwanischesolidaritatsunion,taiwanischestaatsbildungspartei,taiwanischevolkspartei	democraticprogressiveparty,gmd,kmt,taiwanpeoplesparty,taiwansolidarityparty,taiwanstatebuildingparty,tpp,tsp,tsu
+&	TZ	ccm,chamachamapinduzi,samiasuluhuhassan
+&	UA	oun	allukrainischevereinigungswoboda,allukrainischevereinigungvaterland,europaischesolidaritat,kommunistischeparteiderukraine,nationaleskorps,organisationukrainischernationalisten,radikaleparteiolehljaschkos,sluhanarodu	communistpartyofukraine,europeansolidarity,nationalcorps,organisationofukrainiannationalists,peoplesmovementofukraine,radicalpartyofolehliashko,servantofthepeople
+&	UG	nationalresistancemovement,robinahnabbanja,yowerimuseveni		nrm,ugandapeoplescongress
+&	US	americanindependentparty,americaparty,communistpartyusa,cpusa,democraticsocialistsofamerica,gpus,minnesotademocraticfarmerlaborparty,prohibitionparty,reformpartyoftheunitedstatesofamerica,vermontprogressiveparty,youthinternationalparty	constitutionparty,kpdus,kpdusa,kpusa,libertarianparty,nationalsocialistmovement,partidoindependentistapuertorriqueno,partidonuevoprogresista,sozialistischeparteiderusa,yip	aip,dfl,greenpartyoftheunitedstates,partyforsocialismandliberation,pip,psl,puertoricanindependenceparty,socialistpartyusa,spusa,tap
+&	UY	yamanduorsi	partidocomunistadeuruguay	communistpartyofuruguay
+&	UZ	shavkatmirziyoyev	demokratischeparteidernationalenwiedergeburt,demokratischevolksparteiusbekistans,parteineuesusbekistan	milliytiklanish,newuzbekistanparty,peoplesdemocraticpartyofuzbekistan,uzlidep
+&	VA	raffaellapetrini
+&	VC	godwinfriday
+&	VE	copei,psuv	acciondemocratica,partidocomunistadevenezuela,partidosocialistaunidodevenezuela,primerojusticia,voluntadpopular	communistpartyofvenezuela,justicefirst,pcv,popularwill,unitedsocialistpartyofvenezuela
+&	VG	nataliowheatley
+&	VI		albertbryan	albertbryanjr
+&	VN	phamminhchinh,tolam	kommunistischeparteivietnams	communistpartyofvietnam,cpv,srv,vcp,vie,vnm
+&	VU	bobloughman,nikenikevurobaravu,vanuaakupati
+&	WS	humanrightsprotectionparty	naomimataʻafa,saileletuilaʻepamalielegaoi,vaʻaletoasualauviii	fiamenaomimataʻafa,tuilaʻepasaʻilelemalielegaoi,tuimalealiʻifanovaʻaletoʻasualauviii
+&	XK	albinkurti,albulenahaxhiu,lvv	aleancakosovaere,aleancaperardhmerineekosoves,levizjavetevendosje,lidhjademokratikeekosoves,partiademokratikeekosoves	aak,allianceforthefutureofkosovo,democraticleagueofkosovo,democraticpartyofkosovo,newkosovoalliance
+&	YE	rashadalalimi	allgemeinervolkskongress,avk,jemenitischesozialistischepartei	salemsalehbinbraik,yemenisocialistparty
+&	YT			benissaousseni
+&	ZA	africannationalcongress,anc,cope,cyrilramaphosa,economicfreedomfighters,ifp,inkathafreedomparty,pac,southafricancommunistparty	congressofthepeople,democraticalliance,panafricanistcongress,vryheidsfrontplus	cpsa,freedomfrontplus,mkp,panafricanistcongressofazania,sacp,sannc,umkhontowesizweparty
+&	ZM	edgarlungu,hakaindehichilema,movementformultipartydemocracy,unitedpartyfornationaldevelopment		mmd,upnd
+&	ZW	emmersonmnangagwa,movementfordemocraticchangetsvangirai	zimbabweafricannationalunionpatrioticfront
+%	de	afghanistan=AF,afghanistaner=AF,agypt=EG,agypter=EG,alban=AL,albaner=AL,albanisch=AL,algeri=DZ,algerier=DZ,amerikan=US,amerikaner=US,angolan=AO,angolaner=AO,argentini=AR,argentinier=AR,armeni=AM,armenier=AM,aserbaidschan=AZ,aserbaidschaner=AZ,athiopian=ET,athiopianer=ET,australi=AU,australier=AU,bahrain=BH,bahrainer=BH,belaruss=BY,belgi=BE,belgier=BE,bolivian=BO,bolivianer=BO,brasilian=BR,brasilianer=BR,bulgar=BG,chilen=CL,chines=CN,costarican=CR,costaricaner=CR,danisch=DK,deutsch=DE,ecuadoran=EC,ecuadoraner=EC,estnisch=EE,eswatini=SZ,eswatinier=SZ,eswatinisch=SZ,filipina=PH,filipino=PH,franzos=FR,georgi=GE,georgier=GE,gibraltar=GI,gibraltarer=GI,grenad=GD,grenader=GD,griech=GR,griechisch=GR,guatemal=GT,guatemaler=GT,haitian=HT,haitianer=HT,inder=IN,indisch=IN,indonesi=ID,indonesier=ID,iraker=IQ,iraner=IR,iranisch=IR,israel=IL,israeli=IL,israelis=IL,italien=IT,italiener=IT,jamaikan=JM,jamaikaner=JM,japan=JP,japaner=JP,jordani=JO,jordanier=JO,kambodschan=KH,kambodschaner=KH,kanadi=CA,kanadier=CA,kasach=KZ,kasachisch=KZ,kenian=KE,kenianer=KE,kolumbian=CO,kolumbianer=CO,kosovar=XK,kroat=HR,kroatisch=HR,kuban=CU,kubaner=CU,libanes=LB,liechtenstein=LI,liechtensteiner=LI,litau=LT,litauer=LT,litauisch=LT,luxemburg=LU,luxemburger=LU,malier=ML,maltes=MT,malteser=MT,marokkan=MA,marokkaner=MA,mexikan=MX,mexikaner=MX,moldau=MD,moldauer=MD,monegass=MC,mongol=MN,montenegrin=ME,montenegriner=ME,neuseeland=NZ,neuseelander=NZ,neuseelandisch=NZ,nigeri=NE,nigerian=NG,nigerianer=NG,nigerier=NE,nordkorean=KP,nordkoreaner=KP,nordmazedoni=MK,nordmazedonier=MK,norweg=NO,norweger=NO,osterreich=AT,osterreicher=AT,osttimoran=TL,osttimoraner=TL,osttimores=TL,pakistan=PK,pakistaner=PK,paraguayan=PY,paraguayaner=PY,peruan=PE,peruaner=PE,polnisch=PL,portugies=PT,ruman=RO,rumanisch=RO,russlandisch=RU,salvadorian=SV,salvadorianer=SV,sambi=ZM,sambier=ZM,samoan=WS,samoaner=WS,sanmarinesisch=SM,schwed=SE,schweiz=CH,schweizer=CH,senegales=SN,simbabwan=ZW,simbabwaner=ZW,singapur=SG,singapurer=SG,slowak=SK,slowakisch=SK,slowen=SI,spani=ES,spanier=ES,spanisch=ES,sudkorean=KR,sudkoreaner=KR,sudsudanes=SS,syrer=SY,thailand=TH,thailander=TH,tschech=CZ,tunesi=TN,tunesier=TN,turkisch=TR,turkmen=TM,ungar=HU,uruguay=UY,uruguayer=UY,usbekistan=UZ,usbekistaner=UZ,vanuatuan=VU,vanuatuaner=VU,venezuelan=VE,venezuelaner=VE,venezulan=VE,venezulaner=VE,vietnames=VN,zentralafrikan=CF,zentralafrikaner=CF
+%	en	afghan=AF,albanian=AL,algerian=DZ,american=US,andorran=AD,angolan=AO,anguillan=AI,antarctican=AQ,antiguan=AG,argentine=AR,argentinian=AR,armenian=AM,aruban=AW,aussie=AU,australian=AU,austrian=AT,azerbaijani=AZ,azeri=AZ,bahamian=BS,bahraini=BH,bangladeshi=BD,barbadian=BB,barbudan=AG,basotho=LS,batswana=BW,belarusian=BY,belgian=BE,belizean=BZ,beninese=BJ,bermudan=BM,bermudian=BM,bhutanese=BT,bissauguinean=GW,bolivian=BO,bosnian=BA,botswanan=BW,brazilian=BR,briton=GB,bulgarian=BG,burkinabe=BF,burmese=MM,burundian=BI,cambodian=KH,cameroonian=CM,canadian=CA,caymanian=KY,chadian=TD,chamorro=MP,chilean=CL,chinese=CN,colombian=CO,comoran=KM,comorian=KM,croatian=HR,cuban=CU,curacaoan=CW,cypriot=CY,czech=CZ,danish=DK,djiboutian=DJ,dutch=NL,ecuadoran=EC,ecuadorian=EC,egyptian=EG,emaswati=SZ,emirati=AE,emiri=AE,emirian=AE,equatoguinean=GQ,eritrean=ER,estonian=EE,ethiopian=ET,fijian=FJ,filipina=PH,filipino=PH,finnish=FI,futunan=WF,gabonese=GA,gambian=GM,georgian=GE,german=DE,ghanaian=GH,gibraltarian=GI,greek=GR,greenlandic=GL,grenadian=GD,guadeloupean=GP,guamanian=GU,guatemalan=GT,guianese=GF,guineabissauan=GW,guinean=GN,guyanese=GY,haitian=HT,herzegovinian=BA,honduran=HN,hongkonger=HK,hungarian=HU,ikiribati=KI,indian=IN,indonesian=ID,iranian=IR,iraqi=IQ,irish=IE,islander=JE,israeli=IL,italian=IT,ivoirian=CI,ivorian=CI,jamaican=JM,japanese=JP,jerseyman=JE,jerseywoman=JE,jordanian=JO,kazakh=KZ,kazakhstani=KZ,kenyan=KE,kittitian=KN,kosovan=XK,kosovar=XK,kuwaiti=KW,kyrgyz=KG,kyrgyzstani=KG,laotian=LA,latvian=LV,lebanese=LB,liberian=LR,libyan=LY,liechtensteiner=LI,liswati=SZ,lithuanian=LT,luxembourgian=LU,luxembourgish=LU,macedonian=MK,malagasy=MG,malawian=MW,malaysian=MY,maldivian=MV,malian=ML,maltese=MT,marshallese=MH,mauritanian=MR,mauritian=MU,mexican=MX,micronesian=FM,moldavian=MD,moldovan=MD,monacan=MC,monegasque=MC,mongol=MN,mongolian=MN,montenegrin=ME,montserratian=MS,moroccan=MA,mosotho=LS,motswana=BW,mozambican=MZ,myanma=MM,namibian=NA,nauruan=NR,nepalese=NP,nepali=NP,nevisian=KN,nicaraguan=NI,nigerian=NG,nigerien=NE,niuean=NU,nivanuatu=VU,norwegian=NO,omani=OM,pakistani=PK,palauan=PW,palestinian=PS,panamanian=PA,paraguayan=PY,persian=IR,peruvian=PE,philippine=PH,polish=PL,portuguese=PT,qatari=QA,romanian=RO,russian=RU,rwandan=RW,rwandese=RW,saintmartinoi=MF,salvadoran=SV,sammarinese=SM,samoan=WS,santomean=ST,senegalese=SN,serbian=RS,seychelloi=SC,seychelloise=SC,singaporean=SG,slovak=SK,slovene=SI,slovenian=SI,somali=SO,somalian=SO,spaniard=ES,spanish=ES,sudanese=SD,surinamese=SR,swazi=SZ,swedish=SE,syrian=SY,taiwan=TW,taiwanese=TW,tajikistani=TJ,tanzanian=TZ,togolese=TG,tokelauan=TK,tongan=TO,trinidadian=TT,tunisian=TN,turkish=TR,turkmen=TM,turkmenistani=TM,tuvaluan=TV,ugandan=UG,uruguayan=UY,uzbek=UZ,uzbekistani=UZ,vanuatuan=VU,vatican=VA,venezuelan=VE,vietnamese=VN,vincentian=VC,vincy=VC,wallisian=WF,yemeni=YE,zambian=ZM,zimbabwean=ZW

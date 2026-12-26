@@ -1,4 +1,5 @@
 import type { TopicId } from "../../domain/taxonomy.js";
+import type { EntityIndex } from "../../topics/EntityIndex.js";
 import type { TagNormalizer } from "../../topics/TagNormalizer.js";
 import type { TagContext, TopicLink } from "../../topics/TopicLinker.js";
 import type { StoryText } from "../../topics/TopicSpotter.js";
@@ -49,6 +50,11 @@ export class TopicTagger {
     // Settled now: the run goes on counting in the same data.
     const habits = new Set(Object.keys(data.df).filter((id) => isHouseStyle(data, id, (t) => linker.entity(t) !== undefined, knobs)));
     this.houseStyle = (id) => habits.has(id);
+  }
+
+  /** The shipped dictionary as `prepare` read it; empty before. */
+  get dictionary(): EntityIndex {
+    return this.normalizer.dictionary;
   }
 
   /** The topics of a tag set, for instant display (nothing is counted). */

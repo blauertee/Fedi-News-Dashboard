@@ -30,6 +30,12 @@ export interface TopicEntity {
   general?: true;
 }
 
+/** A name that belongs to a country: a place in it, or one of its politics. */
+export interface CountryName {
+  codes: readonly string[];
+  isPlace: boolean;
+}
+
 /** "This spelling is ambiguous in that language": not the same as not knowing it. */
 const OPEN = null;
 
@@ -49,6 +55,12 @@ const OPEN = null;
  * For reading headlines (`TopicSpotter`): a `-` after the kind marks a concept too
  * general for that, a `~` before a key one that only counts as a tag, and the `+`
  * lines hold the adjectives of countries (`russisch=Russland`).
+ *
+ * To tell home from abroad (`placeNames`, docs/TOPICS.md §11): `=` lines give the numbers of the
+ * concepts that belong to a country (ISO 3166 code; `*`: to many; `!`: the country itself), `@` lines the spellings
+ * of further places in it, in both languages, German, English (`&`: its parties and
+ * those who govern it), and `%` lines the words for a
+ * country's people and what is theirs (`deutsch=DE`).
  */
 export class EntityIndex {
   private readonly byId = new Map<TopicId, TopicEntity>();
@@ -60,6 +72,11 @@ export class EntityIndex {
   };
   /** Per language: keys that mean their concept as a tag, but not in a sentence. */
   private readonly tagOnly: Record<string, Set<string>> = { de: new Set(), en: new Set() };
+  /** Wikidata number → the countries it belongs to. */
+  private readonly belongs = new Map<string, readonly string[]>();
+  private readonly countries = new Set<string>();
+  private readonly peoples: Record<string, Map<string, readonly string[]>> = { de: new Map(), en: new Map() };
+  private readonly countryNames: Record<string, Map<string, CountryName>> = { de: new Map(), en: new Map() };
   private readonly adjectives: Record<string, Map<string, TopicId>> = { de: new Map(), en: new Map() };
 
   static parse(text: string): EntityIndex {
@@ -82,6 +99,30 @@ export class EntityIndex {
         for (const pair of (f[2] ?? "").split(",")) {
           const [word, id] = pair.split("=");
           if (word && id) index.adjectives[f[1]!]?.set(word, id);
+        }
+        continue;
+      }
+      if (f[0] === "=") {
+        const codes = f[1]!.split("+");
+        for (const number of (f[2] ?? "").split(",")) {
+          const qid = `Q${number.replace("!", "")}`;
+          index.belongs.set(qid, codes);
+          if (number[0] === "!") index.countries.add(qid);
+        }
+        continue;
+      }
+      if (f[0] === "@" || f[0] === "&") {
+        const codes: CountryName = { codes: [f[1]!], isPlace: f[0] === "@" };
+        const put = (language: string, keys: string | undefined): void => {
+          for (const key of (keys ?? "").split(",")) if (key) index.countryNames[language]!.set(key, codes);
+        };
+        put("de", f[2]), put("en", f[2]), put("de", f[3]), put("en", f[4]);
+        continue;
+      }
+      if (f[0] === "%") {
+        for (const pair of (f[2] ?? "").split(",")) {
+          const [word, code] = pair.split("=");
+          if (word && code) index.peoples[f[1]!]?.set(word, [code]);
         }
         continue;
       }
@@ -138,6 +179,26 @@ export class EntityIndex {
    */
   inText(key: string, language: string): TopicEntity | null | undefined {
     return this.tagOnly[language]?.has(key) ? OPEN : this.byKey[language]?.get(key);
+  }
+
+  /** The countries a concept belongs to (ISO 3166 codes): mostly one, `["*"]` for a continent or the UN, none if that isn't known. */
+  countriesOf(entity: TopicEntity): readonly string[] {
+    return this.belongs.get(entity.qid) ?? [];
+  }
+
+  /** Whether it is a country, or something many countries belong to. */
+  isCountry(entity: TopicEntity): boolean {
+    return this.countries.has(entity.qid) || this.countriesOf(entity)[0] === "*";
+  }
+
+  /** The country of a place, or of a party or somebody who governs, that is no topic of its own, by its key in `language`. */
+  countryByKey(key: string, language: string): CountryName | undefined {
+    return this.countryNames[language]?.get(key);
+  }
+
+  /** The country of a people or of what is theirs, by the word's stem (`placeNames.demonymStem`: "deutsche" → DE). */
+  countryOfPeople(stem: string, language: string): readonly string[] | undefined {
+    return this.peoples[language]?.get(stem);
   }
 
   /** The country an adjective belongs to ("russisch", "israeli"). */

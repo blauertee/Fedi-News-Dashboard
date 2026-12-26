@@ -247,7 +247,7 @@ const item = (id, over = {}) => {
   const outletDomain = over.outletDomain ?? `o${id}.example`;
   return {
     claim: "news", canonicalUrl: `https://${outletDomain}/${id}`, postUrl: null, sharers: { [`s${id}`]: { favourites: 1, reblogs: 0, at: 0, acct: "a@b", followed: true } }, sourcePostCreatedAt: new Date(NOW - (over.ageH ?? 1) * HOUR).toISOString(), kind: "article",
-    title: `Title ${id}`, description: "", imageUrl: "https://i.example/p.jpg", tags: [], topics: [], engagement: { favourites: 1, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, ...over, outletDomain,
+    title: `Title ${id}`, description: "", imageUrl: "https://i.example/p.jpg", tags: [], topics: [], engagement: { favourites: 1, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, ...(over.section ? { filed: { section: over.section } } : {}), ...over, outletDomain,
   };
 };
 const VIDEO = { kind: "file", src: "https://v.example/a.mp4", poster: null, width: 0, height: 0, durationSec: 60, provider: "", rule: "file" };

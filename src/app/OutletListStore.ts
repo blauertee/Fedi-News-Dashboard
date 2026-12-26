@@ -79,7 +79,7 @@ export function isOutletIdList(v: unknown): v is string[] {
 /** The outlets the front page prefers for its lead story, most preferred first. */
 export const primarySources = (storage: StorageFacade): OutletListStore => new OutletListStore(storage, PRIMARY_SOURCES);
 
-/** Outlets marked as regional: their stories without a section of their own are `region`. */
+/** Outlets marked as from the user's region: their local stories, and those without a section, are `region` once one is set (`app/HomeDesk`). */
 export const regionalOutlets = (storage: StorageFacade): OutletListStore => new OutletListStore(storage, REGIONAL_OUTLETS);
 
 /**
@@ -109,14 +109,12 @@ export class SatireSources {
 
 /** The outlet lists a pipeline run needs, read once per run. */
 export interface OutletLists {
-  regional: ReadonlySet<string>;
   satire: ReadonlySet<string>;
 }
 
 /** Read both lists: the configured outlets plus the profile's. */
 export async function loadOutletLists(storage: StorageFacade): Promise<OutletLists> {
-  const [regional, satire] = await Promise.all([regionalOutlets(storage).list(), new SatireSources(storage).ids()]);
-  return { regional: new Set([...getConfig().pipeline.outlets.regional, ...regional]), satire };
+  return { satire: new Set(await new SatireSources(storage).ids()) };
 }
 
 function split(raw: string[]): { valid: string[]; refused: string[] } {

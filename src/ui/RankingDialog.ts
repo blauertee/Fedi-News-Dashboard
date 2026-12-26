@@ -1,3 +1,4 @@
+import { viewName } from "./viewNames.js";
 import type { EditionExplanation, ExplainedArticle } from "../explain/record.js";
 import type { EditionPage } from "./editionPage.js";
 import { placesOf } from "../explain/story.js";
@@ -165,7 +166,7 @@ export class RankingDialog {
       bonus: decimal(bonus),
       score: decimal(article.score),
       importance: decimal(article.story?.by.importance.value ?? null),
-      section: article.section ? view.names[article.section] : list.unknown,
+      section: article.section ? viewName(article.section) : list.unknown,
       place: placed,
     };
     const tr = el("tr", row.order === null ? "" : "is-placed");
@@ -213,7 +214,7 @@ function keyOf(column: Column): (row: Row) => string | number | null {
     case "importance":
       return (r) => r.article.story?.by.importance.value ?? null;
     case "section":
-      return (r) => (r.article.section ? getStrings().view.names[r.article.section] : null);
+      return (r) => (r.article.section ? viewName(r.article.section) : null);
     case "place":
       return (r) => r.order;
   }

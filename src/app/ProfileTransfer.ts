@@ -12,6 +12,7 @@ import {
   PROFILE_EPOCH,
   PROGRESSIVE_KNOBS,
   READER_VIEW,
+  HOME_REGION,
   REGIONAL_OUTLETS,
   RETIRED_PROFILE_KEYS,
   SATIRE_SOURCES,
@@ -34,6 +35,7 @@ import { isLanguageList } from "./StoryLanguageStore.js";
 import { isSharedPosts } from "./SharedPostsStore.js";
 import { isHelperName } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
+import { isHomeRegion } from "../region/region.js";
 import { APP_VERSION } from "./version.js";
 import { createLogger } from "../util/log.js";
 import { MAX_TIMER_MS } from "../util/timer.js";
@@ -136,6 +138,7 @@ function transferRules(): Map<string, TransferRule> {
     [REGIONAL_OUTLETS.key, { rev: REGIONAL_OUTLETS.rev, part: "settings", valid: isOutletIdList }],
     [SATIRE_SOURCES.key, { rev: SATIRE_SOURCES.rev, part: "settings", valid: isOutletIdList }],
     [WEATHER_PLACE.key, { rev: WEATHER_PLACE.rev, part: "settings", valid: isWeatherPlace }],
+    [HOME_REGION.key, { rev: HOME_REGION.rev, part: "settings", valid: isHomeRegion }],
     [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
     [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],

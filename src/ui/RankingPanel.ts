@@ -1,3 +1,4 @@
+import { viewName } from "./viewNames.js";
 import type { EditionExplanation, ExplainedArticle, ExplainedStory } from "../explain/record.js";
 import type { StoryOrigins } from "../explain/origins.js";
 import type { EditionPage } from "./editionPage.js";
@@ -90,7 +91,7 @@ function toTable(actions: RankingPanelActions): HTMLElement {
 /** "Überblick: großes Bild", "Welt: Platz 3 von 9". */
 export function placeText({ view, role, at, of }: StoryPlace): string {
   const { ranking, view: views, overview } = getStrings();
-  const params = { view: views.names[view], at, of };
+  const params = { view: viewName(view), at, of };
   if (role === "lead") return format(ranking.place.lead, params);
   if (role === "row") return format(ranking.place.row, params);
   return format(ranking.place.block, { ...params, block: role === "topics" ? overview.yourTopics : overview.followUps });
@@ -248,13 +249,6 @@ function scoreGroup({ scoreBy }: ExplainedArticle, story: ExplainedStory, record
 
 function importanceGroup(story: ExplainedStory, record: EditionExplanation): HTMLElement {
   const { checks, results, whatIf, notAsked } = getStrings().ranking;
-  const list = el("ul", "checklist");
-  for (const check of story.checks) {
-    const li = el("li", check.ok ? "" : "is-missing");
-    li.append(el("b", "checklist__answer", check.ok ? checks.yes : checks.no), el("span", "", checkText(check)));
-    li.dataset["rule"] = check.key;
-    list.append(li);
-  }
   // Said only as long as no condition asks it after all.
   const open = record.notAsked.filter((key) => !story.checks.some((c) => c.key === key));
   return group(
@@ -264,9 +258,22 @@ function importanceGroup(story: ExplainedStory, record: EditionExplanation): HTM
     el("h4", "rank__sub", whatIf.title),
     facts(...story.whatIf.map((w): Fact => ({ term: told(whatIf, w.key, w.with) || w.key, value: formatDecimal(w.value) }))),
     el("h4", "rank__sub", checks.title),
-    list,
+    checklist(story.checks),
+    ...(story.sectionChecks ? [el("h4", "rank__sub", checks.sectionTitle), checklist(story.sectionChecks)] : []),
     ...open.map((key) => note(word(notAsked, key))),
   );
+}
+
+function checklist(list: readonly Check[]): HTMLElement {
+  const { yes, no } = getStrings().ranking.checks;
+  const ul = el("ul", "checklist");
+  for (const check of list) {
+    const li = el("li", check.ok ? "" : "is-missing");
+    li.append(el("b", "checklist__answer", check.ok ? yes : no), el("span", "", checkText(check)));
+    li.dataset["rule"] = check.key;
+    ul.append(li);
+  }
+  return ul;
 }
 
 /** A condition for the big picture, in words. */
@@ -390,7 +397,7 @@ function factsGroup(article: ExplainedArticle, { outlets }: EditionExplanation, 
   const s = ranking.facts;
   const outlet = outlets[article.outlet]!;
   const { section, lang, flags } = article;
-  const kinds = [flags?.opinion ? words.flag.opinion : "", flags?.satire ? words.flag.satire : "", flags?.paywalled ? words.flag.paywalled : "", flags?.live ? s.live : ""].filter(Boolean);
+  const kinds = [flags?.opinion ? words.flag.opinion : "", flags?.satire ? words.flag.satire : "", flags?.paywalled ? words.flag.paywalled : "", flags?.live ? s.live : "", flags?.form ? s.form[flags.form] : ""].filter(Boolean);
   const source = origins?.section;
   const external = (href: string | null, label: string): HTMLElement | null => (href ? button("btn btn--text", label, () => actions.onOpenExternal(href)) : null);
   const row = el("div", "rank__links");
@@ -408,8 +415,8 @@ function factsGroup(article: ExplainedArticle, { outlets }: EditionExplanation, 
       { term: s.outlet, value: outlet.name === outlet.domain ? outlet.domain : `${outlet.name} (${outlet.domain})` },
       {
         term: s.section,
-        value: section ? view.names[section] : s.sectionNone,
-        how: !section || !origins ? undefined : source && source in s.sectionBy ? s.sectionBy[source as keyof typeof s.sectionBy] : s.sectionPage,
+        value: section ? viewName(section) : s.sectionNone,
+        how: article.regional ? format(s.regionBy[article.regional.by], { place: article.regional.place ?? "" }) : !section || !origins ? undefined : source && source in s.sectionBy ? s.sectionBy[source as keyof typeof s.sectionBy] : s.sectionPage,
       },
       {
         term: s.language,

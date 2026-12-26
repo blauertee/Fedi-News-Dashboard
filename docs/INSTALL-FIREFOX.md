@@ -279,18 +279,22 @@ brings the list back.
    out, and which, is under Settings → *News*.
 3. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
    event, theirs is the article shown, and what they report counts for more on the
-   overview. **Regional sources** ("Regionale Quellen") fill *Your region* ("Aus der Region"). Both are
-   chosen among the outlets in the news of the last day.
+   overview. They are chosen among the outlets in the news of the last day.
 4. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the
    matches. Only a rounded position is stored and sent
    ([PRIVACY.md](PRIVACY.md#5-the-weather-service--only-if-you-choose-a-town)). A click on the
    weather at the top shows the coming hours and days.
-5. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
+5. **Your region** ("Ihre Region"), if a section with news from the area is wanted. Type the town —
+   a village will do, and the weather's stands there already —, **Search**, and pick it: the page shows
+   which state or canton it is in and fetches the names of the places there, which may take a
+   minute ([PRIVACY.md](PRIVACY.md#6-your-region--only-if-you-enter-a-town)). It helps to follow a paper or broadcaster from there. Without a
+   town there is no such section. Later: Settings → *Sources*.
+6. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
    it together on that screen. Light or dark is under Settings → *Display*.
-6. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
+7. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
    messages that tell the person whom to ask when something stops working.
-7. **Extras** ("Zusätzliches"), three switches:
+8. **Extras** ("Zusätzliches"), three switches:
    - **Open articles in reader view** ("Artikel in der Leseansicht öffnen") is already on:
      articles open as large, plain text in Firefox's reader. Show the person **once** that
      closing the tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout**
@@ -305,14 +309,14 @@ brings the list back.
      ("Interessen"). Agree on it with them: it changes something on their account
      ([PRIVACY.md](PRIVACY.md#1-your-mastodon-server--the-one-you-sign-in-to)). What is
      followed, and why, is listed under Settings → *Topics*.
-8. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
+9. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
    top line and leaves text size, appearance and your name in the settings; the rest is
    behind *For the helper* ("Für Helfer"). It is a tidier page, not a lock.
-9. Open a new tab and check: the page and the weather are there straight away. Show the
+10. Open a new tab and check: the page and the weather are there straight away. Show the
    person **"Show n new stories"** ("… neue Meldungen anzeigen") — nothing on the page
    changes until it is pressed or the page is opened after a break — and **Save**
    ("Merken").
-10. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
+11. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
    the above (but not the sign-in), so a new computer is set up by loading it. On the
    new computer Firefox asks for the location permission again: Settings →
    *Reading and weather* → **Allow**.

@@ -121,7 +121,7 @@ const STATES = "globalThis.__states = []; new MutationObserver(() => { const now
 
 /** Shared by many: the first of the new stories is the one a new edition leads with. */
 const MANY = Object.fromEntries(Array.from({ length: 4000 }, (_, k) => [String(7000 + k), { favourites: 9, reblogs: 9, at: EVENING, acct: `s${k}@social.invalid` }]));
-const fresh = (n, from = 900, now = EVENING) => Array.from({ length: n }, (_, k) => item(from + k, { ageMin: 0, title: item(from + k).title.replace("Meldung", "Neue Meldung"), section: ["germany", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95, ...(k === 0 ? { sharers: MANY } : {}) }, now));
+const fresh = (n, from = 900, now = EVENING) => Array.from({ length: n }, (_, k) => item(from + k, { ageMin: 0, title: item(from + k).title.replace("Meldung", "Neue Meldung"), section: ["national", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95, ...(k === 0 ? { sharers: MANY } : {}) }, now));
 const ready = (now = EVENING, count = 60) => seedScript({ items: pool(count, now), lastFetchAt: now });
 
 // ---- scenarios -------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ const scenarios = {
     try {
       const first = await s.ev(Q.order);
       check("an edition is composed from the pool: a larger story and more", first.length === 7, first.length);
-      check("tabs: overview, sections in their order, videos, the rest", (await s.ev(Q.tabs)).join() === "overview,germany,world,region,economy,science,culture,sport,videos,more", await s.ev(Q.tabs));
+      check("tabs: overview, sections in their order, videos, the rest", (await s.ev(Q.tabs)).join() === "overview,national,world,region,economy,science,culture,sport,videos,more", await s.ev(Q.tabs));
       check("nothing new yet, and it says so", (await s.until(Q.state, (v) => v === DE.update.upToDate)) === DE.update.upToDate);
       await s.shot("first");
       const orders = [];
@@ -200,7 +200,7 @@ const scenarios = {
       const all = await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((s) => s.title))");
       check("…without the stories read before", !all.includes(before[0]) && !all.includes(before[2]), [before[0], before[2]]);
       check("…and up to date again", (await s.until(Q.update, (v) => v.state === "current")).state === "current");
-      await s.click("#tab-germany");
+      await s.click("#tab-national");
       check("the line goes with the next step", (await s.ev(Q.notice)) === null);
 
       // The edition before, from its own copies.
@@ -214,7 +214,7 @@ const scenarios = {
       check("…under a banner that says which", (await s.ev(Q.notice)) === "Sie sehen die Ausgabe von heute Abend." && (await s.ev(Q.update)).state === "silent", await s.ev(Q.notice));
       await s.shot("past");
       await s.click(".notice__action");
-      check("…and back, to the view one was on", (await s.until("window.__fedi.page().id", (v) => v === id)) === id && (await s.ev(Q.tab)) === "germany" && (await s.ev(Q.notice)) === null);
+      check("…and back, to the view one was on", (await s.until("window.__fedi.page().id", (v) => v === id)) === id && (await s.ev(Q.tab)) === "national" && (await s.ev(Q.notice)) === null);
       await s.ev("history.back()");
       check("the browser's Back finds the past edition again", (await s.until(Q.order, (o) => o[0] === before[0]))[0] === before[0]);
       await s.ev("history.forward()");
@@ -247,20 +247,20 @@ const scenarios = {
   async places() {
     const s = await session("places", { seed: ready() });
     try {
-      await s.click("#tab-germany");
-      check("a tab shows its view from the top", (await s.ev(Q.tab)) === "germany" && (await s.ev(Q.scroll)) === 0);
-      const germany = await s.ev(Q.order);
-      check("a section shows all of its stories at once", germany.length >= 6 && (await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'germany').stories.length")) === germany.length, germany.length);
+      await s.click("#tab-national");
+      check("a tab shows its view from the top", (await s.ev(Q.tab)) === "national" && (await s.ev(Q.scroll)) === 0);
+      const national = await s.ev(Q.order);
+      check("a section shows all of its stories at once", national.length >= 6 && (await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'national').stories.length")) === national.length, national.length);
       await s.ev("scrollTo(0, 400)");
       await sleep(500);
       await s.ev(`[...document.querySelectorAll(".end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).click()`);
       check("\"Next\" leads on, from the top", (await s.ev(Q.tab)) === "world" && (await s.ev(Q.scroll)) === 0);
-      check("…and marks the section as gone through", (await s.ev("document.querySelector('#tab-germany').classList.contains('is-finished')")) === true);
+      check("…and marks the section as gone through", (await s.ev("document.querySelector('#tab-national').classList.contains('is-finished')")) === true);
       check("…with the view as the place of the keyboard", (await s.ev("document.activeElement.id")) === "view-world");
       await s.ev("scrollTo(0, 250)");
       await sleep(500);
       await s.ev("history.back()");
-      await s.until(Q.tab, (t) => t === "germany");
+      await s.until(Q.tab, (t) => t === "national");
       check("Back: the view before, where it was left", (await s.until(Q.scroll, (y) => y === 400)) === 400, await s.ev(Q.scroll));
       await s.ev("history.forward()");
       await s.until(Q.tab, (t) => t === "world");
@@ -272,7 +272,7 @@ const scenarios = {
       await started(s.send);
       await s.until("!!document.querySelector('.view .story')", Boolean);
       check("a new tab opens at the last view and place", (await s.ev(Q.tab)) === "world" && (await s.until(Q.scroll, (y) => y === 250)) === 250, [await s.ev(Q.tab), await s.ev(Q.scroll)]);
-      check("…and still knows what was gone through", (await s.ev("document.querySelector('#tab-germany').classList.contains('is-finished')")) === true);
+      check("…and still knows what was gone through", (await s.ev("document.querySelector('#tab-national').classList.contains('is-finished')")) === true);
 
       // Half an hour later it is a new visit.
       await s.ev(`localStorage.setItem("clock", Date.now() + ${31 * MINUTE}); window.__fedi.storage.set("CACHE", "lastFetchAt", Date.now() + ${31 * MINUTE}, 1)`);
@@ -287,7 +287,7 @@ const scenarios = {
 
       await s.click("#tab-overview");
       const lines = await s.ev("[...document.querySelectorAll('.contents li')].map((l) => [l.dataset.view, l.querySelector('.contents__first').textContent, l.classList.contains('is-finished')])");
-      check("the contents list every view with its first headline", lines.length === 9 && lines.every(([, t]) => t.length > 0) && lines[0][0] === "germany" && lines[0][2] === true && lines[1][2] === false, lines);
+      check("the contents list every view with its first headline", lines.length === 9 && lines.every(([, t]) => t.length > 0) && lines[0][0] === "national" && lines[0][2] === true && lines[1][2] === false, lines);
       check("its button leads to the first one still open", (await s.ev("document.querySelector('.contents__go').textContent")) === DE.view.goTo.world);
       await s.ev("document.querySelector('.contents li:nth-child(4) button').click()");
       check("the whole line is the way in", (await s.ev(Q.tab)) === "economy");
@@ -401,7 +401,7 @@ const scenarios = {
       check("the tabs are one stop", reached.filter((r) => r.startsWith("tab-")).length === 1, reached.filter((r) => r.startsWith("tab-")));
       await s.ev("document.querySelector('#tab-overview').focus()");
       await s.key("ArrowRight");
-      check("arrow keys move along the tabs", (await s.ev(Q.tab)) === "germany" && (await s.ev("document.activeElement.id")) === "tab-germany");
+      check("arrow keys move along the tabs", (await s.ev(Q.tab)) === "national" && (await s.ev("document.activeElement.id")) === "tab-national");
       await s.key("End");
       check("End: the last one", (await s.ev(Q.tab)) === "more");
       await s.key("ArrowRight");
@@ -669,7 +669,7 @@ const scenarios = {
           try {
             await s.refreshed(fresh(9));
             await s.until(Q.update, (v) => v.state === "new");
-            for (const view of ["overview", "germany", "videos", "more"]) {
+            for (const view of ["overview", "national", "videos", "more"]) {
               await s.click(`#tab-${view}`);
               const over = await s.ev(Q.overflow);
               check(`[${tag}] ${view}: no sideways scrolling`, over <= 0, over);
@@ -783,10 +783,13 @@ const scenarios = {
         await s.shot("primary");
         const names = await s.ev("[...document.querySelectorAll('.is-open .check')].slice(0, 2).map((c) => { c.querySelector('input').click(); return c.textContent; })");
         await next();
-        await s.click(".is-open .step-row__do .btn--text");
-        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[4] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
+        check("then the weather's town", (await s.ev(step)) === "town");
         await next();
-        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[5].startsWith("town:skipped"));
+        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[4].startsWith("town:skipped"));
+        check("the region: a village will do, or nothing at all", (await s.ev(step)) === "region" && (await s.ev("document.querySelector('#setup-region-town').value")) === "");
+        await s.shot("region");
+        await s.click(".is-open .step-row__do .btn--text");
+        check("skipped", (await s.ev(step)) === "textSize" && (await s.ev(rows))[5] === `region:skipped ${DE.setup.skipped}`, await s.ev(rows));
         await s.click("input[name=setup-size][value=large]");
         check("the text size changes at once", (await s.ev("getComputedStyle(document.documentElement).fontSize")) === "18px");
         await s.shot("textSize");
@@ -1094,6 +1097,7 @@ const scenarios = {
             }
           });
           await window_("pick", ["#settings-btn", "#settings-tab-sources", "#settings-primary"]);
+          await window_("region", ["#settings-btn", "#settings-tab-sources", "#settings-region"]);
           await window_("languages", ["#settings-btn", "#settings-tab-news", "#settings-story-languages"], async () => {
             await s.click("input[name=settings-languages][value=some]");
             await look("languages-some");
@@ -1266,7 +1270,7 @@ const scenarios = {
         await s.ev("localStorage.removeItem('offline'); window.dispatchEvent(new Event('online')); 0");
         await s.until(Q.update, (u) => u.state === "new", 20_000);
         check("online again: the message is gone, its room is kept", (await s.ev("getComputedStyle(document.querySelector('.notice')).visibility")) === "hidden");
-        await s.click("#tab-germany");
+        await s.click("#tab-national");
         check("…and no other says that nothing arrives, for it does", (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
         reportErrors(s);
       } finally { s.close(); }
@@ -1369,7 +1373,7 @@ const scenarios = {
         await s.click(".item .save");
         check("a story that can't be kept isn't marked as saved", (await s.until("document.querySelectorAll('.is-saved').length", (n) => n === 0)) === 0 && (await s.until("(() => { const t = document.querySelector('.toast'); return t.hidden ? null : t.textContent; })()", Boolean))?.includes(DE.toast.notKept), await s.ev("document.querySelector('.toast').textContent"));
         await s.click(".update .btn");
-        check("the disk is full: a new edition is shown all the same", (await s.until(Q.order, (o) => o[0] !== before[0]))[0] !== before[0]);
+        check("the disk is full: a new edition is shown all the same", (await s.until(Q.order, (o) => o.join() !== before.join())).join() !== before.join());
         const real = s.errors.filter((e) => /EXC/.test(e));
         check("…without an exception", real.length === 0, real.slice(0, 2));
       } finally { s.close(); }
@@ -1398,16 +1402,16 @@ const scenarios = {
   async hands() {
     const s = await session("hands", { seed: ready() });
     try {
-      await s.click("#tab-germany");
-      await s.ev("document.querySelector('#tab-germany').focus()");
+      await s.click("#tab-national");
+      await s.ev("document.querySelector('#tab-national').focus()");
       await s.key("ArrowDown");
-      check("Down scrolls the page, it doesn't turn it", (await s.ev(Q.tab)) === "germany");
+      check("Down scrolls the page, it doesn't turn it", (await s.ev(Q.tab)) === "national");
       await s.ev("(() => { const a = document.querySelector('.view:not([hidden]) .item .title a'); a.focus(); window.__left = a; return 0; })()");
       await s.ev(`[...document.querySelectorAll(".view:not([hidden]) .end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).focus(); 0`);
       await s.key("Enter");
       await s.until(Q.tab, (t) => t === "world");
       await s.ev("history.back()");
-      await s.until(Q.tab, (t) => t === "germany");
+      await s.until(Q.tab, (t) => t === "national");
       check("after Back the keyboard is where it was", (await s.until("document.activeElement.textContent", (t) => t === DE.view.goTo.world)) === DE.view.goTo.world, await s.ev("document.activeElement.tagName + document.activeElement.id"));
       const at = await s.ev("(() => { scrollTo(0, 0); const a = document.querySelector('.view:not([hidden]) .item .title a'); const r = a.getBoundingClientRect(); return [r.left + 20, r.top + 10]; })()");
       for (const type of ["mousePressed", "mouseReleased"]) await s.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "middle", clickCount: 1 });
@@ -1434,7 +1438,7 @@ const scenarios = {
       await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
       await s.click(".menu [data-action=less]");
       await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', regionalOutlets: 'skipped', town: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', town: 'skipped', region: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
       for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
         await s.click(button);
         await sleep(300);
@@ -1498,7 +1502,7 @@ const scenarios = {
 
         // What is looked at is noted: the stories on the screen, not the ones below or in other views.
         await s.ev("(() => { const e = window.__fedi.config.hashtagFollow; e.evidence.flushMs = 50; e.evidence.dwellMs = 150; e.notice.seenMs = 700; scrollTo(0, 0); return 0; })()");
-        await s.click("#tab-germany");
+        await s.click("#tab-national");
         const zones = "window.__fedi.storage.get('CACHE', 'hashtagEvidence', 1).then((l) => (l ?? []).map((x) => x.zone))";
         const noted = await s.until(zones, (z) => z.includes("sectionLead") && z.includes("row"));
         const onScreen = await s.ev("[...document.querySelectorAll('.story')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= r.height / 2; }).length");
@@ -1635,6 +1639,63 @@ const scenarios = {
         reportErrors(s);
       } finally { s.close(); }
     }
+  },
+
+  /** The user's region: none until a village is typed and confirmed; then a section of its own, and gone again without it. */
+  async region() {
+    // Stories from two of the region's villages, filed under anything; the others name none.
+    const there = ["Alpbach", "Innerwald"];
+    const items = pool(60, EVENING).map((i, k) => {
+      const { near, ...rest } = i;
+      return { ...rest, filed: { section: i.section === "region" ? "economy" : (i.section ?? "world") }, ...(i.section === "region" ? { title: `${there[k % 2]}: ${i.title}`, kind: "article", video: undefined } : {}) };
+    });
+    const fake = server({ regionNames: ["Innerwald"] });
+    const s = await session("region", { route: fake.route, seed: seedScript({ items, lastFetchAt: EVENING, region: false }) });
+    try {
+      await s.until(Q.order, (o) => o.length > 0);
+      const names = "[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.textContent)";
+      check("no region set: no tab for one, and nobody was asked", !(await s.ev(Q.tabs)).includes("region") && fake.regionAsked.length === 0, await s.ev(Q.tabs));
+      check("…home news under the country's own name", (await s.ev(names))[1] === "Deutschland", await s.ev(names));
+      await s.click("#settings-btn");
+      await s.until(Q.dialog, Boolean);
+      await s.click("#settings-tab-sources");
+      await s.click("#settings-region");
+      check("settings: no outlets of a region to choose, without one", await s.ev("document.querySelector('.region-outlets').offsetParent === null"));
+      await s.ev("(() => { document.querySelector('#settings-region-town').value = 'Alpbach'; return 0; })()");
+      await s.click("#settings-region-search");
+      const found = await s.until("[...document.querySelectorAll('.region-picker .places .btn')].map((b) => b.textContent)", (l) => l.length > 0);
+      check("a village: what was found, with its region", found.join() === "Alpbach, Bezirk Kufstein, Österreich (Region: Tirol)", found);
+      await s.shot("found");
+      await s.click(".region-picker .places .btn");
+      check("confirmed: said, with the region it means", (await s.until("document.querySelector('.region-now')?.textContent ?? ''", Boolean)).startsWith("Tirol (Alpbach)") && (await s.until("document.querySelector('#settings-region-note').textContent", (t) => t === DE.startPage.saved)) === DE.startPage.saved);
+      check("…and now there are outlets of the region to choose", await s.ev("document.querySelector('.region-outlets').offsetParent !== null"));
+      check("one search, three questions for its places", fake.regionAsked.join() === "search,places,places,places", fake.regionAsked);
+      check("nothing is cut off or too small", (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.small)).length === 0, [await s.ev(Q.cut), await s.ev(Q.small)]);
+      await s.shot("set");
+      await s.key("Escape");
+      check("the settings say which it is", (await s.until("document.querySelector('#settings-region').closest('.set').textContent", (t) => t.includes("Tirol"))).includes("Tirol (Alpbach)"));
+      await s.key("Escape");
+      const tabs = await s.until(Q.tabs, (t) => t.includes("region"), 30_000);
+      check("closed: a new edition with the section", tabs.includes("region"), tabs);
+      await s.click("#tab-region");
+      const titles = await s.until(Q.order, (o) => o.length > 0);
+      check("…every story of it names one of its places", titles.length >= 3 && titles.every((t) => there.some((p) => t.includes(p))), titles);
+      await s.shot("section");
+      await reload(s.send);
+      await s.until(Q.tabs, (t) => t.length > 0);
+      await s.click("#settings-btn");
+      await s.until(Q.dialog, Boolean);
+      await s.click("#settings-tab-sources");
+      await s.click("#settings-region");
+      await s.click("#settings-region-clear");
+      await s.until("document.querySelector('.region-now')?.textContent ?? 'x'", (t) => t === "");
+      check("removed: nothing about it is kept", (await s.ev("window.__fedi.storage.list('PROFILE')")).every((k) => k !== "homeRegion") && !(await s.ev("window.__fedi.storage.list('CACHE')")).includes("regionPlaces"));
+      await s.key("Escape");
+      await s.key("Escape");
+      check("…and the section is gone", !(await s.until(Q.tabs, (t) => !t.includes("region"), 30_000)).includes("region"));
+      check("asked nobody again", fake.regionAsked.length === 4, fake.regionAsked);
+      reportErrors(s);
+    } finally { s.close(); }
   },
 
   /** Settings: simple mode, looks, sources, hidden websites; saved stories; a rebuild; signing out. */

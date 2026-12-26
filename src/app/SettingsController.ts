@@ -85,16 +85,18 @@ export class SettingsController {
     private readonly deps: SettingsDeps,
   ) {
     const { platform, settings, services } = deps;
-    const { weather, prefs, setup } = services;
+    const { weather, region, prefs, setup } = services;
     const { storage } = platform;
     this.appearance = new AppearanceStore(storage);
     this.explain = new ExplainSwitch(storage);
     const mark = async (step: SetupStep, done = true): Promise<void> => {
       await attempt("note a setup step", setup.mark(step, done ? "done" : "open"));
     };
-    const outletList = (kind: "primary" | "regional") => async (ids: string[]): Promise<void> => {
-      await this.write((kind === "primary" ? primarySources : regionalOutlets)(storage).replace(ids).then(() => undefined));
-      await mark(kind === "primary" ? "primarySources" : "regionalOutlets", ids.length > 0);
+    /** Where stories stand has changed: the edition is made anew when the settings close. */
+    const regionChanged = async (is: boolean): Promise<void> => {
+      this.renew = true;
+      await deps.onOutdated();
+      await mark("region", is);
     };
     this.actions = {
       ...deps.hashtags.actions,
@@ -147,8 +149,26 @@ export class SettingsController {
         await this.write(new SharedPostsStore(storage).save(choice).then(() => deps.onOutdated()));
         await mark("sharedPosts");
       },
-      onPrimary: outletList("primary"),
-      onRegional: outletList("regional"),
+      onPrimary: async (ids) => {
+        await this.write(primarySources(storage).replace(ids));
+        await mark("primarySources", ids.length > 0);
+      },
+      onRegional: async (ids) => {
+        await this.write(regionalOutlets(storage).replace(ids));
+        this.renew = true;
+        await deps.onOutdated();
+      },
+      region: () => region.region(),
+      searchRegion: (query) => region.search(query, getLocale().split("-")[0]!),
+      chooseRegion: async (match) => {
+        const complete = await this.write(region.choose(match));
+        await regionChanged(true);
+        return complete === true;
+      },
+      clearRegion: async () => {
+        await this.write(region.clear());
+        await regionChanged(false);
+      },
       onOpenSources: () => deps.onOpenSources(),
     };
     this.dialog = new SettingsDialog(root, {
@@ -207,12 +227,13 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
       prefs.readerView(),
       this.weather(),
+      services.region.region(),
       primarySources(storage).list(),
       regionalOutlets(storage).list(),
       blockedOutlets.getBlocked(),
@@ -232,6 +253,7 @@ export class SettingsController {
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
       ...(platform.readerView ? { readerView } : {}),
       weather,
+      region,
       explainRanking,
       languages: { allowed: allowed && [...allowed], stories: this.stories(items) },
       sharedPosts: gate.mode,

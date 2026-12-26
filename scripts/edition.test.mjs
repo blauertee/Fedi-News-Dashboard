@@ -231,7 +231,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
 }
 {
   const plain = item("plain", { section: "world", popularity: 0.1, ageH: 6 });
-  const best = (over, c = ctx()) => compose([item("star", { section: "germany", popularity: 0.95, ...over }), plain, item("x", { ageH: 9 })], null, c);
+  const best = (over, c = ctx()) => compose([item("star", { section: "national", popularity: 0.95, ...over }), plain, item("x", { ageH: 9 })], null, c);
   const star = "https://ostar.example/star";
   check("the most important eligible story leads", best({}).lead === star && top(best({}))[0] === star);
   const loses = (name, over, c) => {
@@ -270,7 +270,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("flagged stories stay out of the top block but not off the page", top(flagged).length === 0 && pageUrls(flagged).length === 3);
 }
 
-// Clusters: injected, made safe, preferred for the lead within the margin.
+// Clusters: injected, made safe, first in line for the lead.
 {
   const items = [
     item("solo", { section: "world", popularity: 0.9 }),
@@ -283,18 +283,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const e = compose(items, null, ctx({ cluster }));
   check("a clusterer's unknown and repeated addresses are dropped, nothing is lost",
     pageUrls(e).length === 4 && new Set(pageUrls(e)).size === 4);
-  const pair = (margin) => {
-    const saved = K.lead.clusterPreferMargin;
-    K.lead.clusterPreferMargin = margin;
-    const cov = K.briefing.coverageWeight;
-    K.briefing.coverageWeight = 0;
-    const lead = compose(items, null, ctx({ cluster: () => [{ leadUrl: a, memberUrls: [b] }] })).lead;
-    K.lead.clusterPreferMargin = saved;
-    K.briefing.coverageWeight = cov;
-    return lead;
-  };
-  check("a story several outlets cover leads within the margin", pair(0.3) === a);
-  check("…and not beyond it", pair(0.01) === solo);
+  check("what two newsrooms report leads before what matters more by everything else", compose(items, null, ctx({ cluster: () => [{ leadUrl: a, memberUrls: [b] }] })).lead === a);
   const read = compose([items[0], items[1], { ...items[2], read: true }], null, ctx({ cluster: () => [{ leadUrl: a, memberUrls: [b] }] }));
   check("a cluster with a read article is a read story", !pageUrls(read).includes(a));
 
@@ -347,8 +336,8 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const keys = () => compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section);
   check("section order ignores scores", keys().join() === SECTIONS.join());
   const saved = K.section.order;
-  K.section.order = ["germany", "world"];
-  check("sections the order leaves out follow, always in the same order", keys().join() === "germany,world,culture,economy,region,science,sport", keys().join());
+  K.section.order = ["national", "world"];
+  check("sections the order leaves out follow, always in the same order", keys().join() === "national,world,culture,economy,region,science,sport", keys().join());
   K.section.order = saved;
 }
 
@@ -581,7 +570,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("store: snapshots are bounded", small.length === 1 && small[0].title.length === K.history.titleMaxChars && small[0].imageUrl === null && small[0].video.src === VIDEO.src);
   const size = JSON.stringify(m.get("CACHE/pastEditions")).length;
   check("store: the history stays small", size < 500_000, `${size} bytes`);
-  const place = { edition: e.id, view: "world", y: 420, done: ["germany"] };
+  const place = { edition: e.id, view: "world", y: 420, done: ["national"] };
   await store.savePlace(place);
   check("store: a place belongs to its edition", JSON.stringify(await store.loadPlace(e.id)) === JSON.stringify(place) && (await store.loadPlace("other")) === null);
 

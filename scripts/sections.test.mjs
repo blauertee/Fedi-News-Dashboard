@@ -4,12 +4,17 @@
  * with the shipped `public/config.json` — the word lists there are what is
  * being tested.
  *
+ * Countries, towns, politicians are looked up in the shipped topic dictionary (docs/TOPICS.md §11);
+ * there is no list of them in the config. `national` is home news of whichever country: the cases say
+ * whose, and the last part goes through a day as somebody in Austria or Switzerland sees it.
+ *
  * The accuracy part runs the real page harvester and classifier over
  * `fixtures/supply/articles.json`: 370 stories of 26 German-language outlets and
  * Ars Technica (December 2026), each reduced to its headline, address, section
  * metadata and keywords, and labelled **by hand** from headline and teaser with
  * the section(s) a reader would look for it in (`sections`, the first being the
- * best). `unread` marks pages that answered with a consent page or a refusal;
+ * best). News from a town or Land at home, labelled `region`, may stand under `national`: which
+ * region is the user's nobody has said. `unread` marks pages that answered with a consent page or a refusal;
  * `holdout` stories were fetched and labelled after the word lists were written
  * (88 % right at that point; two kinds of error they showed were then fixed, so
  * they are no longer unseen).
@@ -27,12 +32,14 @@ globalThis.__APP_CONFIG__ = json("../public/config.json");
 const { loadConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 const cfg = await loadConfig();
 const { SECTION_IDS } = await import(`${B}/domain/models.js`);
-const { classifySection, foldLabel, pathLabels } = await import(`${B}/pipeline/stages/SectionClassifier.js`);
+const { classifySection, foldLabel, pathLabels, placedSection } = await import(`${B}/pipeline/stages/SectionClassifier.js`);
 const { flagStory } = await import(`${B}/pipeline/stages/StoryFlagger.js`);
 const { classifyStory, applyOutletLists } = await import(`${B}/pipeline/stages/StoryClassifier.js`);
 const { parsePage, hasPaywallMark } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
 const { normalizeOutletId, matchesOutlet, matchedOutletId, outletIdentity } = await import(`${B}/pipeline/outletIdentity.js`);
 const { primarySources, regionalOutlets, SatireSources, loadOutletLists, isOutletIdList } = await import(`${B}/app/OutletListStore.js`);
+const { EntityIndex } = await import(`${B}/topics/EntityIndex.js`);
+const PLACES = EntityIndex.parse(readFileSync(new URL("../public/topics/topics.txt", import.meta.url), "utf8"));
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 
@@ -48,24 +55,28 @@ function check(name, cond, detail) {
 {
   const c = cfg.pipeline.sectionClassifier;
   for (const [name, table] of [["aliases", c.aliases], ["tagHints", c.tagHints]]) {
-    check(`${name}: one list per section`, Object.keys(table).sort().join() === [...SECTION_IDS].sort().join());
+    check(`${name}: lists of sections, and none for a region`, Object.keys(table).every((id) => SECTION_IDS.includes(id) && id !== "region"));
     const all = Object.values(table).flat();
     check(`${name}: written folded`, all.every((l) => foldLabel(l) === l), all.filter((l) => foldLabel(l) !== l));
     check(`${name}: no label in two sections`, new Set(all).size === all.length, all.filter((l, i) => all.indexOf(l) !== i));
   }
   const labels = new Set(Object.values(c.aliases).flat());
-  check("undecided labels are in no section", [...c.politicsLabels, ...c.mixedLabels].every((l) => !labels.has(l)));
-  for (const list of [c.foreignPlaces, c.germanRegions, c.worldHints, c.germanyHints, c.politicsLabels, c.mixedLabels]) {
-    check("place/hint lists are folded", list.every((l) => foldLabel(l) === l), list.filter((l) => foldLabel(l) !== l));
-  }
-  check("no place is both abroad and German", c.foreignPlaces.every((p) => !c.germanRegions.includes(p)));
+  const narrowing = [c.politicsLabels, c.newsLabels, c.mixedLabels, c.localLabels];
+  check("undecided labels are in no section, and in one list only", narrowing.flat().every((l) => !labels.has(l)) && new Set(narrowing.flat()).size === narrowing.flat().length);
+  for (const list of [...narrowing, c.institutions]) check("label lists are folded", list.every((l) => foldLabel(l) === l), list.filter((l) => foldLabel(l) !== l));
+  // Places come from the dictionary. "Welt", "Region" are rubrics; a name on these lists would be a hand-made map of the world.
+  const named = [...Object.values(c.aliases), ...Object.values(c.tagHints), ...narrowing, c.institutions].flat().filter((l) => {
+    const entity = PLACES.find(l.replace(/-/g, " "), "de");
+    // "Essen" the meal, not the town.
+    return l !== "essen" && entity?.kind === "place" && PLACES.countriesOf(entity).length > 0;
+  });
+  check("no word list names a place", named.length === 0, named);
   const outlets = cfg.pipeline.outlets;
-  for (const key of ["regional", "satire"]) {
-    check(`outlets.${key}: valid ids`, isOutletIdList(outlets[key]), outlets[key].filter((id) => normalizeOutletId(id) !== id));
-  }
+  check("outlets.satire: valid ids", isOutletIdList(outlets.satire), outlets.satire.filter((id) => normalizeOutletId(id) !== id));
+  check("no outlet is called regional by the app", !("regional" in outlets));
   check("outlets.sections: valid ids and sections", Object.entries(outlets.sections).every(([id, s]) => normalizeOutletId(id) === id && SECTION_IDS.includes(s)));
   // The in-code fallback may be shorter, never of another shape.
-  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, k === "sections" || k === "names" ? 0 : shape(v[k])]) : 0);
+  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, ["sections", "names", "tagHints"].includes(k) ? 0 : shape(v[k])]) : 0);
   for (const slice of ["statusLinks", "sectionClassifier", "storyFlagger", "outlets"]) {
     check(`DEFAULT_CONFIG.${slice} has the same keys`, JSON.stringify(shape(cfg.pipeline[slice])) === JSON.stringify(shape(DEFAULT_CONFIG.pipeline[slice])));
   }
@@ -80,7 +91,7 @@ function check(name, cond, detail) {
   check("path labels: broken escapes don't throw", pathLabels("https://x.de/%E0%A4%A/story").length === 1);
   check("path labels: not a URL", pathLabels("nope").length === 0);
 
-  const S = (over) => classifySection({ url: "https://news.de/story-123", ...over });
+  const S = (over) => classifySection({ url: "https://news.de/story-123", language: "de", ...over }, PLACES);
   const cases = [
     ["ld section", { ldSections: ["Wirtschaft"] }, "economy", "ld"],
     ["ld beats breadcrumb, meta and URL", { ldSections: ["Sport"], breadcrumb: ["Kultur"], metaSections: ["Wissen"], url: "https://news.de/wirtschaft/x" }, "sport", "ld"],
@@ -89,7 +100,7 @@ function check(name, cond, detail) {
     ["an unknown label is skipped, not trusted", { ldSections: ["Topposts"], breadcrumb: ["Startseite", "Wirtschaft"] }, "economy", "breadcrumb"],
     ["URL path", { url: "https://news.de/nachrichten/wissen/foo-bar" }, "science", "url"],
     ["the article's own slug is not a label", { url: "https://news.de/sport-und-mehr-im-test" }, null],
-    ["root-most label decides (Inland > Gesellschaft)", { breadcrumb: ["Inland", "Gesellschaft"] }, "germany", "breadcrumb"],
+    ["root-most label decides (Inland > Gesellschaft)", { breadcrumb: ["Inland", "Gesellschaft"] }, "national DE", "breadcrumb"],
     ["root-most label decides (Wirtschaft > Schweiz)", { breadcrumb: ["Wirtschaft", "Schweiz"] }, "economy", "breadcrumb"],
     ["Wirtschaft, but every keyword says culture", { breadcrumb: ["tagesschau.de", "Wirtschaft"], tags: ["Medien", "Serien", "Streaming", "Harry Potter", "London", "tagesschau.de", "Wirtschaft"], title: "Harry Potter kehrt zurück - diesmal als Serie" }, "culture", "keywords"],
     ["…one keyword is not enough", { breadcrumb: ["Wirtschaft"], tags: ["Streaming", "Netflix-Aktie"] }, "economy", "breadcrumb"],
@@ -98,48 +109,69 @@ function check(name, cond, detail) {
     ["other labels are not doubted", { breadcrumb: ["Ausland"], tags: ["Film", "Fernsehen"] }, "world", "breadcrumb"],
     ["compound label", { ldSections: ["Science & Environment"] }, "science", "ld"],
     ["compound label by parts", { ldSections: ["Geld und Haushalt"] }, "economy", "ld"],
-    ["a country is world", { breadcrumb: ["Nachrichten", "Ukraine"] }, "world", "breadcrumb"],
-    ["a German state is region", { url: "https://news.de/bayern/x-y" }, "region", "url"],
-    ["a German city, umlaut or not", { url: "https://ksta.de/koeln/x-y" }, "region", "url"],
+    ["a country's name: news of that country", { breadcrumb: ["Nachrichten", "Ukraine"] }, "national UA", "breadcrumb"],
+    ["…also in a rubric of several words", { breadcrumb: ["Krieg in der Ukraine"] }, "national UA", "breadcrumb"],
+    ["…or in English", { url: "https://news.example/us-news/x-y", language: "en" }, "national US", "url"],
+    ["a continent is world", { breadcrumb: ["Afrika"] }, "world", "breadcrumb"],
+    ["a German state is home news", { url: "https://news.de/bayern/x-y" }, "national DE", "url"],
+    ["a German city, umlaut or not", { url: "https://blatt.de/koeln/x-y" }, "national DE", "url"],
+    ["…one the topics don't know", { url: "https://blatt.de/bielefeld/x-y" }, "national DE", "url"],
+    ["a series called like a town is no town", { breadcrumb: ["Serie", "Dr. Nice"] }, null],
     // "Politik"
     ["Politik > Ausland", { breadcrumb: ["Politik", "Ausland", "USA"] }, "world", "breadcrumb"],
-    ["/politik/deutschland/", { url: "https://news.de/politik/deutschland/x" }, "germany", "url"],
+    ["/politik/deutschland/", { url: "https://news.de/politik/deutschland/x" }, "national DE", "url"],
     ["ld Politik, URL /politik/ausland/", { ldSections: ["Politik"], url: "https://news.de/politik/ausland/x" }, "world", "url"],
-    ["Politik + a German party", { ldSections: ["Politik"], title: "CDU streitet über Rente" }, "germany", "politics"],
-    ["Politik + a place abroad", { ldSections: ["Politik"], title: "Wahl in Frankreich" }, "world", "politics"],
-    ["Politik + a genitive", { ldSections: ["Politik"], title: "Israels neuer Premier" }, "world", "politics"],
-    ["Politik + keywords", { ldSections: ["Politik"], tags: ["Bundestag"] }, "germany", "politics"],
-    ["Politik about both: open", { ldSections: ["Politik"], title: "Merz trifft Trump" }, null],
-    ["Politik about neither: open", { ldSections: ["Politik"], title: "Was nun?" }, null],
+    ["Politik + a German party", { ldSections: ["Politik"], title: "CDU streitet über Rente" }, "national DE", "politics"],
+    ["Politik + a place abroad", { ldSections: ["Politik"], title: "Wahl in Frankreich" }, "national FR", "politics"],
+    ["Politik + a genitive", { ldSections: ["Politik"], title: "Israels neuer Premier" }, "national IL", "politics"],
+    ["Politik + a people", { ldSections: ["Politik"], title: "Russische Truppen ziehen ab" }, "national RU", "politics"],
+    ["Politik + keywords", { ldSections: ["Politik"], tags: ["Bundestag"] }, "national DE", "politics"],
+    ["Politik about both: open", { ldSections: ["Politik"], title: "Merz trifft Trump" }, "open DE", "politics"],
+    ["Politik about neither: open", { ldSections: ["Politik"], title: "Was nun?" }, "open DE", "politics"],
+    ["…without a country's address nothing is known", { ldSections: ["Politik"], title: "Was nun?", url: "https://news.example/x" }, null],
     ["Politik, then Wirtschaft: the politics first", { ldSections: ["Politik", "Wirtschaft"], title: "USA gegen China" }, "world", "politics"],
     ["Politik, then Wirtschaft: undecided falls to it", { ldSections: ["Politik", "Wirtschaft"], title: "Was nun?" }, "economy", "ld"],
     // mixed bags
-    ["Panorama is culture", { breadcrumb: ["Panorama"], title: "Kuh auf der Autobahn" }, "culture", "mixed"],
-    ["Panorama abroad is world", { breadcrumb: ["Panorama"], title: "19 Tote bei Gedränge in Nigeria" }, "world", "mixed"],
-    ["Panorama > Justiz: the clearer label", { breadcrumb: ["Panorama", "Justiz"], title: "Urteil in Nigeria" }, "culture", "breadcrumb"],
-    ["Panorama of a regional outlet", { breadcrumb: ["Panorama"], regional: true }, "region", "regional"],
+    ["Panorama alone says nothing", { breadcrumb: ["Panorama"], title: "Kuh auf der Autobahn" }, null],
+    ["…culture if the story speaks of it", { breadcrumb: ["Panorama"], tags: ["Panorama", "Schauspieler"], title: "Er wurde 96" }, "culture", "mixed"],
+    ["…or of everyday life", { breadcrumb: ["Gesellschaft"], tags: ["Gesellschaft", "Weihnachten"], title: "Was unter dem Baum liegt" }, "culture", "mixed"],
+    ["…its own label among the keywords is no such word", { breadcrumb: ["Gesellschaft"], tags: ["Gesellschaft"], title: "Was nun?" }, null],
+    ["Panorama abroad is that country's news", { breadcrumb: ["Panorama"], title: "19 Tote bei Gedränge in Nigeria" }, "national NG", "mixed"],
+    ["Panorama at home is home news", { breadcrumb: ["Panorama"], title: "Explosion in Hamburg: zwei Verletzte" }, "national DE", "mixed"],
+    ["…crime is no culture, whatever film it is like", { breadcrumb: ["Panorama"], tags: ["Mord", "Film"], title: "Prozess in München beginnt" }, "national DE", "mixed"],
+    // crime, courts, accidents, weather
+    ["Panorama > Justiz: where it happened", { breadcrumb: ["Panorama", "Justiz"], title: "Urteil in Nigeria" }, "national NG", "news"],
+    ["…nowhere said: the outlet's own country", { breadcrumb: ["Panorama", "Justiz"], title: "Vater muss ins Gefängnis" }, "national DE", "news"],
+    ["Kriminalität is home news", { ldSections: ["Kriminalität"], title: "Einbrecher bleibt im Kamin stecken" }, "national DE", "news"],
+    ["the weather, too", { url: "https://news.de/wetter/x-y", title: "Lawinen: zweithöchste Warnstufe" }, "national DE", "news"],
+    ["…but what the page files under culture is culture", { breadcrumb: ["Kultur"], tags: ["Mord"], title: "Der Krimi der Woche" }, "culture", "breadcrumb"],
+    ["…and economy stands beside a court", { ldSections: ["Justiz", "Wirtschaft"], title: "Klage gegen Sparkasse" }, "national DE", "news"],
     // tag bags
     ["a tag bag yields to the breadcrumb", { ldSections: ["Reisen", "USA", "Sport"], breadcrumb: ["Sport", "Reisen"] }, "sport", "breadcrumb"],
     ["…and counts if nothing else does", { ldSections: ["Reisen", "USA"] }, "culture", "ld"],
     // other countries
-    ["Austrian domestic news is world", { url: "https://derstandard.at/inland/x-y" }, "world", "url"],
-    ["Swiss politics is world", { ldSections: ["Politik"], url: "https://watson.ch/x/y", title: "Bundesrat entscheidet" }, "world", "politics"],
+    ["Austrian domestic news", { url: "https://derstandard.at/inland/x-y" }, "national AT", "url"],
+    ["Swiss politics: its Bundesrat isn't the German one", { ldSections: ["Politik"], url: "https://watson.ch/x/y", title: "Bundesrat entscheidet" }, "national CH", "politics"],
+    ["news from abroad in an Austrian paper: which country is noted", { url: "https://derstandard.at/ausland/x-y", title: "Merz sagt Reise ab" }, "world", "url"],
+    ["…if a place says so", { url: "https://derstandard.at/ausland/x-y", title: "Schnee in Bayern" }, "world DE", "url"],
+    ["a domain everybody uses is no country", { url: "https://news.tv/inland/x-y" }, "national", "url"],
     ["an Austrian outlet's economy stays economy", { url: "https://derstandard.at/wirtschaft/x" }, "economy", "url"],
     // outlets
     ["outlet default", { outletSection: "science" }, "science", "outlet"],
     ["a kind of article is no section", { outletSection: "science", url: "https://arstechnica.com/features/2026/12/x-y-z/" }, "science", "outlet"],
     ["nor is a language", { url: "https://news.example/it/notizie/x-y-z" }, null],
     ["a label beats the outlet default", { outletSection: "science", ldSections: ["Kultur"] }, "culture", "ld"],
-    ["regional outlet without a label", { regional: true }, "region", "regional"],
-    ["regional outlet with a label", { regional: true, url: "https://hz.de/sport/x-y" }, "sport", "url"],
-    ["regional outlet, local politics", { regional: true, ldSections: ["Politik"], title: "Stadtrat in Leipzig tagt" }, "region", "politics"],
-    ["regional outlet, national politics", { regional: true, ldSections: ["Politik"], title: "SPD in Berlin berät" }, "germany", "politics"],
-    ["regional outlet, unclear politics: open", { regional: true, ldSections: ["Politik"], title: "Was nun?" }, null],
+    // "Lokales" says no section, and that it is at home, wherever the people in it have gone
+    ["a local page without another sign", { url: "https://blatt.de/lokales/x-y", title: "Neue Bänke für den Park" }, null],
+    ["…is not about where somebody emigrated to", { url: "https://blatt.de/lokales/x-y", title: "Aus dem Dorf in die USA" }, null],
+    ["…its sport is sport", { url: "https://blatt.de/lokales/x-y", tags: ["Handball"] }, "sport", "tags"],
     // tags
     ["tags last", { tags: ["Bundesliga", "Trainer"] }, "sport", "tags"],
     ["headline words count as tags", { title: "Raumfahrt - Chinesische Mission startet 2027" }, "science", "tags"],
-    ["a country beside German politics stays open", { title: "Dobrindt verhandelt mit den USA" }, null],
-    ["…alone it is world", { title: "Wieder Streik in Frankreich" }, "world", "tags"],
+    ["a country beside home politics stays open", { title: "Dobrindt verhandelt mit den USA" }, null],
+    ["…alone it is that country's news", { title: "Wieder Streik in Frankreich" }, "national FR", "tags"],
+    ["a company's country says nothing", { title: "SAP stellt neue Software vor", tags: ["SAP"] }, "science", "tags"],
+    ["a town at home beside a subject is an aside", { title: "Neue Oper für Hamburg", tags: ["Oper"] }, "culture", "tags"],
     ["a tie stays open", { tags: ["Film", "Donald Trump"] }, null],
     ["the outlet beats the tags", { tags: ["Bundesliga"], outletSection: "economy" }, "economy", "outlet"],
     ["nothing known", { title: "Frohe Weihnachten" }, null],
@@ -147,8 +179,17 @@ function check(name, cond, detail) {
   ];
   for (const [name, signals, section, source] of cases) {
     const got = S(signals);
-    check(name, (got?.section ?? null) === section && (section === null || got.source === source), got);
+    const said = got && [got.section ?? "open", got.country].filter(Boolean).join(" ");
+    check(name, said === section && (section === null || got.source === source), got);
   }
+  const at = (home) => (section, country) => placedSection({ ...(section ? { section } : {}), ...(country ? { country } : {}) }, home) ?? null;
+  const [de, ch, nowhere] = [at("DE"), at("CH"), at(null)];
+  check("home news is national at home and the world elsewhere", de("national", "DE") === "national" && ch("national", "DE") === "world" && de("national") === "national");
+  check("a paper's news from abroad may be the user's home", de("world", "DE") === "national" && ch("world", "DE") === "world" && de("world") === "world");
+  check("a place two countries claim is at home in both", at("UA")("national", "RU+UA") === "national" && at("RU")("national", "RU+UA") === "national" && de("national", "RU+UA") === "world");
+  check("open politics of an outlet from abroad is about abroad", de(null, "AT") === "world" && de(null, "DE") === null && de(null) === null);
+  check("other sections stand where they stand", de("sport") === "sport" && ch("culture", "DE") === "culture");
+  check("nobody knows where home is: a paper's home news are", nowhere("national", "DE") === "national" && nowhere("world") === "world");
 }
 
 // An outlet between two sections has none by default: netzpolitik.org writes about technology and about
@@ -157,8 +198,8 @@ function check(name, cond, detail) {
   const lists = await loadOutletLists(new StorageFacade(memBackend()));
   const section = (title) => {
     const url = "https://netzpolitik.org/2026/x-y-z/";
-    const item = { canonicalUrl: url, title, tags: [], outletDomain: "netzpolitik.org", sharers: {} };
-    classifyStory(item, { url, page: parsePage(new MiniDOMParser().parseFromString("<html><head></head></html>")), postText: "" }, lists);
+    const item = { canonicalUrl: url, title, tags: [], outletDomain: "netzpolitik.org", sharers: {}, lang: "de" };
+    classifyStory(item, { url, page: parsePage(new MiniDOMParser().parseFromString("<html><head></head></html>")), postText: "" }, lists, PLACES);
     return item.section;
   };
   for (const title of ["„Hinter der Forderung nach Bürokratieabbau stehen Verteilungskonflikte“", "Innenminister Dobrindt verhandelt mit den USA über Zugriff auf deutsche Polizeidaten"]) {
@@ -184,6 +225,7 @@ function pageOf({ meta = {}, ld = [] }) {
     return { n: 0, classified: 0, right: 0 };
   }
   const wrong = [];
+  const places = { n: 0, right: 0, swapped: [] };
   // Pages that say nothing about sections at all: no JSON-LD section or breadcrumb, no path.
   const silent = /derstandard\.at|deutschlandfunk\.de|nd-aktuell\.de|swr3\.de|fr\.de\/meinung/;
   for (const a of articles) {
@@ -192,32 +234,70 @@ function pageOf({ meta = {}, ld = [] }) {
       canonicalUrl: a.url,
       title: a.title,
       tags: page?.tags ?? [],
+      lang: a.outlet.startsWith("arstechnica") ? "en" : "de",
       outletDomain: new URL(a.url).hostname.replace(/^www\./, ""),
       sharers: { 1: { favourites: 0, reblogs: 0, at: 0, acct: a.outlet.toLowerCase() } },
     };
-    classifyStory(item, { url: a.url, page, postText: "" }, lists);
-    const right = a.sections.includes(item.section);
+    classifyStory(item, { url: a.url, page, postText: "" }, lists, PLACES);
+    const section = placedSection(item.filed ?? {}, "DE");
+    const right = a.sections.includes(section) || (section === "national" && a.sections.includes("region"));
+    if (a.sections[0] === "national" || a.sections[0] === "world") {
+      if (right) places.right++;
+      else if (section === "national" || section === "world") places.swapped.push(a.title);
+      places.n++;
+    }
     for (const [key, applies] of [["all", true], ["readable", !silent.test(a.url) && !a.unread], ["holdout", a.holdout === true]]) {
       if (!applies) continue;
       const t = stats[key];
       t.n++;
-      if (item.section) t.classified++;
+      if (section) t.classified++;
       if (right) t.right++;
     }
-    if (item.section && !right) wrong.push(`${item.section} for ${a.sections[0]}: ${a.title}`);
+    if (section && !right) wrong.push(`${section} for ${a.sections[0]}: ${a.title}`);
   }
   const pct = (a, b) => Math.round((a / b) * 1000) / 10;
   const report = Object.fromEntries(
     Object.entries(stats).map(([k, t]) => [k, { n: t.n, coverage: pct(t.classified, t.n), precision: pct(t.right, t.classified) }]),
   );
-  // Measured: all 84 % classified, 96 % of those right; 93 % classified where pages carry metadata. The
-  // thresholds leave a margin for word-list edits, not for a broken classifier.
+  // Measured: 76 % classified, 97.5 % of those right; the rest are local stories whose region nobody has
+  // set, and mixed bags that say nothing. (With the hand-made lists of places and outlets it was 84 % and
+  // 96.5 %, home and abroad taken for each other twice.) The thresholds leave a margin for word-list
+  // edits, not for a broken classifier.
   check("at least 350 labelled stories", stats.all.n >= 350, stats.all.n);
-  check("≥ 80 % of all stories classified", report.all.coverage >= 80, report);
-  check("≥ 90 % where the page says something", report.readable.coverage >= 90, report);
+  check("≥ 72 % of all stories classified", report.all.coverage >= 72, report);
+  check("≥ 80 % where the page says something", report.readable.coverage >= 80, report);
+  check("home and abroad are never taken for each other", places.swapped.length === 0, places.swapped);
+  check("…and told in ≥ 78 %", places.right / places.n >= 0.78, places);
   check("≥ 92 % of the sections are right", report.all.precision >= 92, wrong);
   check("≥ 90 % right on the holdout", report.holdout.precision >= 90, report);
   console.log("sections:", JSON.stringify(report));
+}
+
+// ---- a day in another country ----------------------------------------------------------
+
+// The same outlets, read from Vienna or Bern: their own country's news is home, Germany's is abroad.
+{
+  const lists = await loadOutletLists(new StorageFacade(memBackend()));
+  const day = [
+    ["https://zeitung.at/inland/x-y", "Nationalrat beschließt Budget", "AT"],
+    ["https://zeitung.at/politik/x-y", "ÖVP und SPÖ streiten über Pensionen", "AT"],
+    ["https://zeitung.at/chronik/x-y", "Lawine in Vorarlberg", "AT"],
+    ["https://zeitung.ch/panorama/x-y", "Unfall in Bern: drei Verletzte", "CH"],
+    ["https://zeitung.ch/politik/x-y", "Bundesrat lehnt Initiative ab", "CH"],
+    ["https://nachrichten.de/inland/x-y", "Bundestag stimmt zu", "DE"],
+    ["https://nachrichten.de/politik/x-y", "CDU und SPD einigen sich", "DE"],
+    ["https://nachrichten.de/panorama/x-y", "Großbrand in Hannover", "DE"],
+    ["https://nachrichten.de/ausland/x-y", "Schnee legt Salzburg lahm", "AT"],
+    ["https://nachrichten.de/ausland/x-y", "Wahl in Frankreich", "FR"],
+  ];
+  for (const [url, title, about] of day) {
+    const item = { canonicalUrl: url, title, tags: [], outletDomain: new URL(url).hostname, sharers: {}, lang: "de" };
+    classifyStory(item, { url, page: null, postText: "" }, lists, PLACES);
+    for (const home of ["AT", "CH", "DE"]) {
+      const got = placedSection(item.filed ?? {}, home);
+      check(`in ${home}: ${title}`, got === (home === about ? "national" : "world"), [got, item.filed]);
+    }
+  }
 }
 
 // ---- flags -------------------------------------------------------------------
@@ -357,16 +437,10 @@ function memBackend() {
   const satire = new SatireSources(storage);
   await satire.add("witz@social.example", "satireblatt.de");
   const lists = await loadOutletLists(storage);
-  check("regional = configured + the user's", lists.regional.has("hz.de") && lists.regional.has("lokalblatt@mastodon.social"));
+  check("regional: the user's own marks, no others", (await regionalOutlets(storage).list()).join() === "lokalblatt@mastodon.social");
   check("satire = configured + learned", lists.satire.has("der-postillon.com") && lists.satire.has("witz@social.example"));
 
   // Lists changed after the story arrived: the next refresh applies them.
-  const late = { outletDomain: "x.de", sharers: { 1: { acct: "lokalblatt@mastodon.social" } } };
-  applyOutletLists(late, lists);
-  check("a later mark gives an unlabelled story its region", late.section === "region");
-  const labelled = { outletDomain: "x.de", section: "sport", sharers: late.sharers };
-  applyOutletLists(labelled, lists);
-  check("…and leaves a labelled one", labelled.section === "sport");
   const joke = { outletDomain: "satireblatt.de", flags: { paywalled: true }, sharers: {} };
   applyOutletLists(joke, lists);
   check("a later satire mark is added to the flags", joke.flags.satire && joke.flags.paywalled);
@@ -378,7 +452,7 @@ function memBackend() {
   check("the profile file with outlet lists loads", plan.ok, plan.problem);
   await new ProfileTransfer(other).apply(plan.plan);
   check("main sources move, in order", (await primarySources(other).list()).join() === "rnz.de,hz.de");
-  check("regional and satire marks move", (await loadOutletLists(other)).regional.has("lokalblatt@mastodon.social") && (await new SatireSources(other).ids()).has("satireblatt.de"));
+  check("regional and satire marks move", (await regionalOutlets(other).list()).includes("lokalblatt@mastodon.social") && (await new SatireSources(other).ids()).has("satireblatt.de"));
   const hostile = JSON.parse(file.text);
   for (const value of [["<img>"], ["HZ.de"], "hz.de", ["hz.de", "hz.de"], [null]]) {
     hostile.entries.primarySources.value = value;

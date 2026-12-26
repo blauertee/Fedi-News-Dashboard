@@ -227,22 +227,14 @@
     },
     "sectionClassifier": {
       "aliases": {
-        "germany": [
-          "inland", "innenpolitik", "deutschland", "bundespolitik", "bundestag", "bundesregierung",
-          "bundeswehr", "germany", "deutschlandpolitik", "parteien", "hauptstadt"
+        "national": [
+          "inland", "innenpolitik", "bundespolitik", "bundestag", "bundesregierung", "bundeswehr",
+          "parteien", "hauptstadt", "domestic", "national"
         ],
         "world": [
-          "ausland", "aussenpolitik", "international", "internationales", "internationale-politik", "welt",
-          "weltpolitik", "weltgeschehen", "eu", "europapolitik", "europaeische-union", "nahost",
-          "konflikte", "krieg-und-konflikte", "krieg-in-der-ukraine", "ukraine-krieg", "krisen", "uno",
-          "nato", "world", "world-news", "foreign-policy", "us-news", "uk-news", "us-canada", "us-politics",
-          "americas", "asia-pacific", "global"
-        ],
-        "region": [
-          "region", "regional", "regionales", "regionen", "lokal", "lokales", "lokalnachrichten",
-          "aus-der-region", "stadt", "stadt-und-land", "landkreis", "landkreise", "kreis", "stadtteile",
-          "umland", "nachbarschaft", "blaulicht", "polizeimeldungen", "polizeibericht", "bundeslaender",
-          "nord", "nordwest", "local"
+          "ausland", "eu-ausland", "aussenpolitik", "international", "internationales",
+          "internationale-politik", "welt", "weltpolitik", "weltgeschehen", "europapolitik", "konflikte",
+          "krieg-und-konflikte", "krisen", "world", "world-news", "foreign-policy", "global"
         ],
         "economy": [
           "wirtschaft", "wirtschaftspolitik", "finanzen", "geld", "geldanlage", "verbraucher",
@@ -260,7 +252,7 @@
           "raumfahrt", "weltraum", "space", "astronomie", "psychologie", "archaeologie", "geschichte",
           "science", "science-environment", "health", "tech", "technology", "gadgets", "ai", "climate",
           "environment", "security", "it-security", "information-technology", "datenschutz",
-          "wissenschaft-technik", "wetter"
+          "wissenschaft-technik"
         ],
         "culture": [
           "kultur", "kunst", "musik", "film", "film-und-serien", "filme", "kino", "serien", "tv",
@@ -269,8 +261,8 @@
           "stil", "mode", "medien", "medien-unterhaltung", "leute", "promi", "promis", "promi-news",
           "prominente", "vip", "royals", "stars", "unterhaltung", "entertainment", "reise", "reisen",
           "familie", "kinder", "partnerschaft", "liebe", "religion", "kirche", "glaube", "essen",
-          "essen-trinken", "kulinarik", "genuss", "rezepte", "feuilleton", "zeitgeist", "kriminalitaet",
-          "justiz", "tatort-und-polizeiruf", "culture", "arts", "entertainment-arts", "books", "music",
+          "essen-trinken", "kulinarik", "genuss", "rezepte", "feuilleton", "zeitgeist",
+          "tatort-und-polizeiruf", "culture", "arts", "entertainment-arts", "books", "music",
           "movies", "television", "media", "travel", "life", "style", "food"
         ],
         "sport": [
@@ -286,82 +278,29 @@
         "politik", "politics", "nachrichten-politik", "deutschland-welt", "deutschland-und-welt",
         "deutschland-und-die-welt"
       ],
+      "newsLabels": [
+        "kriminalitaet", "justiz", "blaulicht", "polizei", "polizeimeldungen", "polizeibericht",
+        "feuerwehr", "faelle-unfaelle", "unfall", "unfaelle", "unglueck", "ungluecke", "katastrophe",
+        "katastrophen", "wetter", "unwetter", "crime", "courts", "accidents", "disasters", "weather"
+      ],
       "mixedLabels": [
         "panorama", "gesellschaft", "leben", "zeitgeschehen", "vermischtes", "aus-aller-welt", "bunt",
-        "menschen", "katastrophe", "katastrophen", "society"
+        "menschen", "society"
       ],
-      "foreignPlaces": [
-        "ausland", "international", "europa", "eu-ausland", "afrika", "asien", "amerika", "nordamerika",
-        "suedamerika", "lateinamerika", "nahost", "naher-osten", "ozeanien", "arktis", "usa",
-        "vereinigte-staaten", "us-politik", "kanada", "mexiko", "kuba", "haiti", "venezuela", "kolumbien",
-        "brasilien", "argentinien", "chile", "peru", "bolivien", "ecuador", "panama", "grossbritannien",
-        "england", "schottland", "irland", "frankreich", "spanien", "portugal", "italien", "vatikan",
-        "griechenland", "zypern", "malta", "oesterreich", "schweiz", "liechtenstein", "luxemburg",
-        "belgien", "niederlande", "daenemark", "schweden", "norwegen", "finnland", "island", "estland",
-        "lettland", "litauen", "baltikum", "polen", "tschechien", "slowakei", "ungarn", "rumaenien",
-        "bulgarien", "slowenien", "kroatien", "bosnien-herzegowina", "bosnien", "serbien", "kosovo",
-        "montenegro", "albanien", "nordmazedonien", "moldau", "ukraine", "belarus", "russland", "georgien",
-        "armenien", "aserbaidschan", "tuerkei", "israel", "gaza", "gazastreifen", "westjordanland",
-        "palaestina", "palaestinensische-gebiete", "libanon", "syrien", "irak", "iran", "jordanien",
-        "saudi-arabien", "jemen", "katar", "kuwait", "oman", "vereinigte-arabische-emirate", "aegypten",
-        "libyen", "tunesien", "algerien", "marokko", "sudan", "suedsudan", "aethiopien", "eritrea",
-        "somalia", "kenia", "uganda", "ruanda", "tansania", "kongo", "demokratische-republik-kongo",
-        "nigeria", "niger", "mali", "senegal", "ghana", "kamerun", "tschad", "angola", "simbabwe",
-        "mosambik", "suedafrika", "madagaskar", "afghanistan", "pakistan", "indien", "bangladesch",
-        "sri-lanka", "nepal", "myanmar", "thailand", "vietnam", "kambodscha", "philippinen", "indonesien",
-        "malaysia", "singapur", "china", "hongkong", "taiwan", "nordkorea", "suedkorea", "japan",
-        "mongolei", "kasachstan", "usbekistan", "australien", "neuseeland", "groenland", "africa", "asia",
-        "europe", "middle-east", "latin-america", "united-states", "united-kingdom", "uk", "britain",
-        "wales", "scotland", "northern-ireland", "ireland", "canada", "mexico", "cuba", "colombia",
-        "brazil", "argentina", "france", "spain", "italy", "greece", "austria", "switzerland", "belgium",
-        "netherlands", "denmark", "sweden", "norway", "finland", "iceland", "poland", "hungary", "romania",
-        "russia", "turkey", "syria", "iraq", "egypt", "libya", "ethiopia", "south-africa", "india",
-        "bangladesh", "south-korea", "north-korea", "australia", "new-zealand"
+      "localLabels": [
+        "region", "regional", "regionales", "regionen", "lokal", "lokales", "lokalnachrichten",
+        "aus-der-region", "stadt", "stadt-und-land", "landkreis", "landkreise", "kreis", "stadtteile",
+        "umland", "nachbarschaft", "bundeslaender", "nord", "nordwest", "local"
       ],
-      "germanRegions": [
-        "baden-wuerttemberg", "bayern", "brandenburg", "hessen", "mecklenburg-vorpommern", "niedersachsen",
-        "nordrhein-westfalen", "nrw", "rheinland-pfalz", "saarland", "sachsen", "sachsen-anhalt",
-        "schleswig-holstein", "thueringen", "berlin", "hamburg", "bremen", "muenchen", "koeln", "frankfurt",
-        "frankfurt-am-main", "stuttgart", "duesseldorf", "leipzig", "dortmund", "dresden", "hannover",
-        "nuernberg", "duisburg", "bochum", "wuppertal", "bielefeld", "bonn", "muenster", "mannheim",
-        "karlsruhe", "augsburg", "wiesbaden", "moenchengladbach", "gelsenkirchen", "aachen", "braunschweig",
-        "kiel", "chemnitz", "halle", "magdeburg", "freiburg", "krefeld", "mainz", "luebeck", "erfurt",
-        "rostock", "kassel", "saarbruecken", "potsdam", "heidelberg", "darmstadt", "regensburg",
-        "wuerzburg", "ulm", "ingolstadt", "heilbronn", "heidenheim", "oberbayern", "niederbayern",
-        "oberpfalz", "franken", "oberfranken", "mittelfranken", "unterfranken", "schwaben",
-        "ostwuerttemberg", "ruhrgebiet", "rheinland"
+      "institutions": [
+        "bundestag", "bundesrat", "bundesregierung", "bundeskanzler", "kanzler", "kanzleramt",
+        "bundespraesident", "bundeswehr", "bundesheer", "nationalrat", "verfassungsschutz", "landtag",
+        "landtagswahl", "landesregierung", "ministerpraesident", "koalition", "buergergeld",
+        "grundsicherung", "mindestlohn", "innenministerium"
       ],
-      "worldHints": [
-        "us", "trump", "trumps", "vance", "rubio", "putin", "putins", "kreml", "moskau", "kiew", "kyjiw",
-        "selenskyj", "netanjahu", "eisenkot", "hamas", "hisbollah", "huthi", "taliban", "nato", "uno", "un",
-        "vereinte-nationen", "eu-kommission", "bruessel", "washington", "weisses-haus", "white-house",
-        "pentagon", "peking", "xi", "macron", "meloni", "orban", "erdogan", "starmer", "palaestinenser",
-        "russische", "russischer", "russischen", "ukrainische", "ukrainischer", "ukrainischen",
-        "israelische", "israelischer", "israelischen", "kongress", "papst", "grenada", "paris", "london"
-      ],
-      "germanyHints": [
-        "deutschland", "deutsche", "deutschen", "deutscher", "bundestag", "bundesrat", "bundesregierung",
-        "bundeskanzler", "kanzler", "kanzleramt", "bundespraesident", "steinmeier", "bundeswehr",
-        "bundesverfassungsgericht", "bundesverfassungsgerichts", "karlsruhe", "verfassungsschutz",
-        "landtag", "landtagswahl", "landesregierung", "ministerpraesident", "koalition", "merz",
-        "klingbeil", "pistorius", "dobrindt", "wadephul", "reiche", "soeder", "weidel", "chrupalla",
-        "gauland", "cdu", "csu", "spd", "afd", "fdp", "bsw", "gruene", "gruenen", "linke", "linkspartei",
-        "union", "buergergeld", "grundsicherung", "mindestlohn", "innenministerium"
-      ],
+      "everydayRoots": ["culture", "entertainment", "society"],
+      "graveRoots": ["justice", "disaster", "conflict"],
       "tagHints": {
-        "germany": [
-          "bundestag", "bundesregierung", "bundeskanzler", "bundeswehr", "bundesrat", "bundespraesident",
-          "friedrich-merz", "lars-klingbeil", "boris-pistorius", "markus-soeder", "frank-walter-steinmeier",
-          "alice-weidel", "cdu", "csu", "spd", "afd", "fdp", "bsw", "gruene", "die-gruenen", "die-linke",
-          "linkspartei", "koalition", "buergergeld", "innenpolitik"
-        ],
-        "world": [
-          "donald-trump", "wladimir-putin", "wolodymyr-selenskyj", "benjamin-netanjahu", "nato", "uno",
-          "un", "vereinte-nationen", "eu", "eu-kommission", "trump", "putin", "selenskyj", "netanjahu",
-          "europaeische-union", "kreml", "hamas", "hisbollah", "nahostkonflikt", "ukraine-krieg",
-          "ukrainekrieg", "gaza-krieg"
-        ],
-        "region": [],
         "economy": [
           "wirtschaft", "wirtschaftspolitik", "boerse", "aktien", "dax", "inflation", "konjunktur", "ezb",
           "zinsen", "arbeitsmarkt", "steuern", "immobilien", "tarifverhandlungen"
@@ -374,7 +313,7 @@
         ],
         "culture": [
           "kultur", "film", "kino", "musik", "literatur", "theater", "kunst", "oper", "museum", "netflix",
-          "serie", "tatort", "promis", "royals", "konzert", "ausstellung", "schauspieler", "hollywood"
+          "serie", "tatort", "promis", "royals", "konzert", "ausstellung", "schauspieler"
         ],
         "sport": [
           "sport", "fussball", "bundesliga", "dfb", "dfb-pokal", "champions-league", "fc-bayern", "bvb",
@@ -383,10 +322,11 @@
           "radsport"
         ]
       },
-      "foreignTlds": [
-        "at", "ch", "li", "lu", "uk", "fr", "it", "es", "nl", "be", "dk", "se", "no", "fi", "pl", "cz",
-        "us", "ca", "au", "ie"
+      "genericTlds": [
+        "ai", "am", "cc", "co", "eu", "fm", "gg", "io", "la", "ly", "me", "nu", "sh", "so", "st", "to",
+        "tv", "vc", "ws"
       ],
+      "tldCountries": { "uk": "GB" },
       "contestedSections": ["economy"],
       "contestingKeywords": 2
     },
@@ -415,6 +355,32 @@
         "\\bdie lage (?:am (?:morgen|mittag|abend|wochenende)|zum (?:morgen|abend))\\b",
         "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am (?:morgen|mittag|abend)|vom tage?|des tages)|der tag im überblick)\\b"
       ],
+      "forms": {
+        "interview": {
+          "labels": ["interview", "interviews", "im-gespraech", "nachgefragt"],
+          "titlePatterns": ["^interview\\b", "\\binterview\\s*(?::|\\||$)", "\\bim (?:interview|gespräch)\\s*(?::|\\||$)", "^(?!(?:streit|kritik|debatte|empörung|reaktion|warnung|sorge|entsetzen|trauer|ärger)\\w*\\s)[^:„“\"»«]{4,60}\\s(?:über|zu|zur|zum)\\s[^:]{3,60}:\\s*[„“\"»‘'].+[“”\"«’']\\s*$", "^[„“\"»‘'][^“”\"«’']+[”“\"«’']:\\s.+\\son\\s"],
+          "teaserPatterns": ["(?:^|[.!?]\\s+)(?:im interview\\b|ein (?:interview|gespräch) (?:über|mit)\\b|im gespräch (?:erklärt|erzählt|spricht|mit)\\b)", "(?:^|[.!?]\\s+)in an interview\\b"],
+          "urlPatterns": ["[/.-]interview-mit-"]
+        },
+        "feature": {
+          "labels": ["reportage", "reportagen", "reportage-und-recherche", "portraet", "portraets", "portrait", "portraits", "feature", "features", "longread", "longreads"],
+          "titlePatterns": ["(?:^|:\\s)wenn\\s", "\\bunterwegs mit\\b", "\\bein besuch (?:in|im|bei)\\b", "^portr(?:ä|ai)t\\b"],
+          "teaserPatterns": ["\\bunsere? reporter\\w*\\b", "\\bunterwegs mit\\b"],
+          "urlPatterns": []
+        },
+        "appeal": {
+          "labels": ["petition", "petitionen", "spenden", "spendenaufruf", "in-eigener-sache"],
+          "titlePatterns": ["\\boffener brief\\b", "\\bopen letter\\b", "\\bspenden(?:ziel|aufruf)\\b", "^uns fehlen\\b", "\\bsupport us\\b", "\\b(?:unterstütz|hilf)\\w* uns\\b"],
+          "teaserPatterns": ["\\boffene[nr] brief\\b", "\\bspendenziel\\b"],
+          "urlPatterns": ["/offener-brief-"]
+        },
+        "digest": {
+          "labels": ["marktberichte", "marktbericht", "presseschau", "pressestimmen", "newsletter", "podcast", "podcasts"],
+          "titlePatterns": ["^(?:marktbericht|presseschau|pressestimmen|wochenrückblick|jahresrückblick|monatsrückblick|dossier)\\b", "\\bbriefing:", "^der (?:große )?überblick\\b", "^(?:week|year) in review\\b"],
+          "teaserPatterns": ["^dossier\\b"],
+          "urlPatterns": []
+        }
+      },
       "paywallClaimIgnoredHosts": ["spiegel.de"],
       "paywallPageMarkers": [{"host": "spiegel.de", "pattern": "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true"}],
       "paywallUrlPatterns": [
@@ -425,18 +391,6 @@
       "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"]
     },
     "outlets": {
-      "regional": [
-        "rnz.de", "hz.de", "swp.de", "ksta.de", "rundschau-online.de", "ejz.de", "l-iz.de", "lvz.de",
-        "haz.de", "stuttgarter-zeitung.de", "stuttgarter-nachrichten.de", "schwaebische.de",
-        "suedkurier.de", "badische-zeitung.de", "bnn.de", "augsburger-allgemeine.de", "merkur.de", "tz.de",
-        "nordbayern.de", "mainpost.de", "abendzeitung-muenchen.de", "pnp.de", "waz.de", "rp-online.de",
-        "wdr.de", "ndr.de", "br.de", "swr.de", "mdr.de", "hessenschau.de", "rbb24.de", "radiobremen.de",
-        "sr.de", "buten-un-binnen.de", "abendblatt.de", "mopo.de", "weser-kurier.de", "kn-online.de",
-        "shz.de", "nordkurier.de", "ostsee-zeitung.de", "noz.de", "berliner-zeitung.de", "morgenpost.de",
-        "maz-online.de", "saechsische.de", "freiepresse.de", "mz.de", "volksstimme.de",
-        "thueringer-allgemeine.de", "rhein-zeitung.de", "saarbruecker-zeitung.de", "echo-online.de",
-        "hna.de"
-      ],
       "sections": {
         "heise.de": "science",
         "golem.de": "science",
@@ -949,6 +903,7 @@
       "url": "./topics/topics.txt",
       "sliceMs": 12
     },
+    "places": { "politicalRoots": ["politics", "conflict"], "maxNameWords": 4, "minStem": 5 },
     "inText": {
       "enabled": true,
       "maxTopics": 5,
@@ -1342,11 +1297,13 @@
         "sharerWeight": 0.1
       },
       "lead": {
-        "eligibleSections": ["germany", "world", "economy", "region"],
-        "maxAgeMs": 43200000,
+        "eligibleSections": ["national", "world", "economy", "region"],
+        "barredSections": ["sport"],
+        "maxAgeMs": 28800000,
         "sectionMaxAgeMs": 86400000,
+        "sectionMinImportance": 0.75,
+        "barredForms": ["interview", "feature", "appeal", "digest"],
         "primarySourceBonus": 0.3,
-        "clusterPreferMargin": 0.1,
         "clusterMinOutlets": 2,
         "anySectionMinOutlets": 3,
         "formatPatterns": [
@@ -1369,7 +1326,7 @@
         "perTagMax": 2
       },
       "section": {
-        "order": ["germany", "world", "region", "economy", "science", "culture", "sport"],
+        "order": ["national", "world", "region", "economy", "science", "culture", "sport"],
         "max": 7,
         "rowSize": 3,
         "expandSize": 3,
@@ -1472,6 +1429,7 @@
         { "term": "importance.primary" },
         { "term": "checks.newsroom" },
         { "term": "checks.unwarned" },
+        { "term": "checks.event" },
         { "term": "measure.age", "as": "freshness" }
       ],
       "lead": [
@@ -1488,9 +1446,9 @@
         { "term": "importance.primary" },
         { "term": "checks.newsroom" },
         { "term": "checks.unwarned" },
+        { "term": "checks.event" },
         { "term": "lead.lead" },
         { "term": "lead.leadCovered" },
-        { "term": "lead.leadPrimary" },
         { "term": "lead.sectionLead" },
         { "term": "lead.leadNone" },
         { "term": "remarks.fewPosts" }
@@ -1515,6 +1473,28 @@
     "pruneToFraction": 0.8,
     "maxSpellings": 8,
     "flushDebounceMs": 2000
+  },
+  "home": { "minOutlets": 3, "minShare": 0.6 },
+  "region": {
+    "geocodingUrl": "https://geocoding-api.open-meteo.com/v1/search",
+    "maxMatches": 8,
+    "searchTimeoutMs": 15000,
+    "maxNameChars": 80,
+    "gazetteer": {
+      "endpoint": "https://query.wikidata.org/sparql",
+      "timeoutMs": 65000,
+      "maxBytes": 4000000,
+      "attempts": 2,
+      "retryAfterMs": 5000,
+      "languages": ["de", "en", "mul"],
+      "minSitelinks": 3,
+      "maxPlaces": 3500,
+      "namesPerRequest": 1500,
+      "doubtfulClasses": ["Q4167410", "Q101352"],
+      "ttlMs": 15552000000,
+      "negativeTtlMs": 3600000
+    },
+    "matching": { "minKeyChars": 3, "homeMinStories": 3, "homeMinPlaces": 8, "uniquePlaceWeight": 3, "homeMinShare": 0.1, "homeOverOthers": 3, "ownSections": ["sport"] }
   },
   "startPage": {
     "weather": {

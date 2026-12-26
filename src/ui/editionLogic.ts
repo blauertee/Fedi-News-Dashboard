@@ -1,4 +1,4 @@
-import type { NewsItem, SectionId, StoryFlags } from "../domain/models.js";
+import type { NewsItem, SectionId, StoryFlags, StoryForm } from "../domain/models.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
 import { matchedOutletId, outletIdentity } from "../pipeline/outletIdentity.js";
 import { atLeast, type Standing } from "../sources/standing.js";
@@ -92,6 +92,8 @@ export interface Edition {
   relaxed: readonly Relaxation[];
   /** Short hashes of every address in the pool at composition: what isn't here is new. */
   known: readonly string[];
+  /** The country whose affairs are `national` here, an ISO 3166 code. */
+  country?: string;
 }
 
 /** Groups items into stories. Items it leaves out become stories of their own. */
@@ -100,6 +102,8 @@ export type Clusterer = (items: readonly NewsItem[]) => Story[];
 /** Everything a composition needs besides the pool. Only `now` is required. */
 export interface EditionContext {
   now: number;
+  /** The country the user is at home in: whose affairs the `national` section holds (`app/HomeDesk`). */
+  country?: string | null;
   /** Blocked outlets, dismissed stories: true, or why. (Hidden topics and expiry are checked here anyway.) */
   excluded?: (item: NewsItem) => boolean | Exclusion | null;
   /** The user's primary sources ("Leitquellen"): outlet ids (`pipeline/outletIdentity`). */
@@ -435,12 +439,12 @@ interface Candidate {
   live: boolean;
   /** A podcast, a quiz, the daily round-up (`lead.formatPatterns`): never in the top block nor a big story. */
   format: boolean;
+  /** An interview, a feature …: no report of an event, hence never a big story. */
+  form: StoryForm | null;
   /** A newsroom stands behind it. */
   newsroom: boolean;
   /** How many report it. */
   newsrooms: number;
-  /** One of them is a main source. */
-  primary: boolean;
   /** Shown without its picture, never as a big story, and not among the videos. */
   sensitive: boolean;
   age: number;
@@ -450,6 +454,10 @@ interface Candidate {
 }
 
 const byImportance = (a: Candidate, b: Candidate): number => b.importance - a.importance || tie(a, b);
+/** Who has the big picture: what most newsrooms report, from two on; among equals, and below that, the most important. Never simply the newest. */
+const byCoverage = (a: Candidate, b: Candidate): number => coverageOf(b) - coverageOf(a) || TOP.order(a, b);
+/** Newsrooms, as far as they count for that. */
+const coverageOf = (c: Candidate): number => (c.newsrooms >= getConfig().ui.edition.lead.clusterMinOutlets ? c.newsrooms : 0);
 const byInterest = (a: Candidate, b: Candidate): number => b.interest - a.interest || tie(a, b);
 /** What each part of the page goes by. */
 const TOP: { measure: Measure; order: typeof byImportance } = { measure: "importance", order: byImportance };
@@ -519,6 +527,8 @@ export interface TracedStory {
   by: Record<Measure, Breakdown>;
   /** Everything it takes to lead the page; it could have if all of them hold. */
   checks: Check[];
+  /** What the big picture of its section takes besides, where the overview asks something else; absent without a section. */
+  sectionChecks?: Check[];
   /** Its importance if one thing were different, by the very same rule. */
   whatIf: { key: string; value: number; with?: Saying }[];
 }
@@ -543,7 +553,7 @@ export interface CompositionTrace {
   /** What the top block, the big story of a section and all the others go by. */
   measures: { top: Measure; below: Measure };
   /** How many could have led; and why the lead does (`ranking.placeWhy`), null without one. */
-  lead: { eligible: number; why: "lead" | "leadCovered" | "leadPrimary" | null };
+  lead: { eligible: number; why: "lead" | "leadCovered" | null };
   steps: TopStep[];
   barred: Map<string, TopBar>;
 }
@@ -607,7 +617,7 @@ export function composeWithReport(
     });
   };
   const { afterSection } = getConfig().ui.edition.videos;
-  add("briefing", { visible: top.picks, overflow: [], lead: top.lead ?? bigStoryOf(top.picks, ctx, Infinity) });
+  add("briefing", { visible: top.picks, overflow: [], lead: top.lead ?? bigStoryOf(top.picks, OVERVIEW_RULES, ctx) });
   add("continuity", { visible: next, overflow: [] });
   // Never alone: a page of nothing but strangers' finds is no edition.
   if (candidates.length > 0) add("topics", { visible: pickTopics(all, [...top.picks, ...next], ctx, trace), overflow: [] });
@@ -628,6 +638,7 @@ export function composeWithReport(
       blocks,
       relaxed: [...top.relaxed, ...page.relaxed],
       known,
+      ...(ctx.country ? { country: ctx.country } : {}),
     },
     report: {
       ...counts,
@@ -693,9 +704,9 @@ function prepare(
       flagged: isFlagged(flags),
       live: flags?.live === true,
       format: isFormat(lead),
+      form: flags?.form ?? null,
       newsroom: isNewsroom(lead, ctx),
       newsrooms: newsroomsOf(members, ctx),
-      primary: primaryOf(members, ctx) !== null,
       sensitive: lead.sensitive === true,
       age,
       importance: importance(members, ctx),
@@ -748,14 +759,19 @@ function traceStories(trace: CompositionTrace, unread: readonly Candidate[], rea
     checks: [
       { key: "unread", ok: !isRead.has(c) },
       { key: "single", ok: !c.format },
-      ...LEAD_RULES.map(({ key, holds, saying }) => ({ key, ok: holds(c, ctx.now), ...(saying ? { with: saying() } : {}) })),
+      ...LEAD_RULES.map((rule) => checked(rule, c, ctx.now)),
     ],
+    ...(c.section === null ? {} : { sectionChecks: SECTION_RULES.filter((r) => !LEAD_RULES.includes(r)).map((rule) => checked(rule, c, ctx.now)) }),
     whatIf: [
       { key: "older", value: importance(c.members, { ...ctx, now: ctx.now + olderMs }), with: { span: { span: olderMs } } },
       { key: "mostPopular", value: importance(c.members.map((m) => ({ ...m, popularity: 1 })), ctx) },
     ],
   }));
   trace.order = { importance: trace.stories.map((s) => s.story.leadUrl), personal: ordered(byInterest).map((c) => c.story.leadUrl) };
+}
+
+function checked({ key, holds, saying }: Rule, c: Candidate, now: number): Check {
+  return { key, ok: holds(c, now), ...(saying ? { with: saying() } : {}) };
 }
 
 /**
@@ -827,13 +843,24 @@ const BIG_STORY_RULES: readonly Rule[] = [
   { key: "newsroom", holds: (c) => c.newsroom },
   { key: "plain", holds: (c) => !c.flagged },
   { key: "steady", holds: (c) => !c.live },
+  { key: "event", holds: (c) => c.form === null || !getConfig().ui.edition.lead.barredForms.includes(c.form) },
   { key: "unwarned", holds: (c) => !c.sensitive },
   { key: "picture", holds: (c) => Boolean(c.lead.imageUrl || c.lead.video?.poster) },
 ];
 
+/** What it takes to stand there on the overview, at the very least: so it always shows its best. */
+const OVERVIEW_RULES: readonly Rule[] = [
+  ...BIG_STORY_RULES,
+  {
+    key: "barred",
+    holds: (c) => c.section === null || !getConfig().ui.edition.lead.barredSections.includes(c.section),
+    saying: () => ({ sections: { sections: getConfig().ui.edition.lead.barredSections } }),
+  },
+];
+
 /** What a story of the top block must be to lead the page (see `ui.edition.lead`). A rule added here holds, and is shown. */
 const LEAD_RULES: readonly Rule[] = [
-  ...BIG_STORY_RULES,
+  ...OVERVIEW_RULES,
   {
     key: "section",
     // What many newsrooms report is a big story, whatever section they put it in, or none.
@@ -846,32 +873,36 @@ const LEAD_RULES: readonly Rule[] = [
     saying: () => ({ age: { span: getConfig().ui.edition.lead.maxAgeMs } }),
   },
 ];
+
+/** What it takes to be the big story of a section. One with nothing strong is a plain list. */
+const SECTION_RULES: readonly Rule[] = [
+  ...BIG_STORY_RULES,
+  {
+    key: "recent",
+    holds: (c, now) => ageOf([c.lead], now) <= getConfig().ui.edition.lead.sectionMaxAgeMs,
+    saying: () => ({ age: { span: getConfig().ui.edition.lead.sectionMaxAgeMs } }),
+  },
+  {
+    key: "strong",
+    holds: (c) => coverageOf(c) > 0 || c.importance >= getConfig().ui.edition.lead.sectionMinImportance,
+    saying: () => ({ count: { count: getConfig().ui.edition.lead.clusterMinOutlets }, least: getConfig().ui.edition.lead.sectionMinImportance }),
+  },
+];
+
 /** What one might expect to be asked, and isn't: said along with the rules. Whoever adds such a rule takes it out here. */
 export const NOT_ASKED: readonly string[] = ["undatedArticle"];
 
-/**
- * The best big story among `candidates`, not older than `maxAgeMs`: one from the user's
- * primary sources if there is any, then by the measure of the top block.
- */
-function bigStoryOf(candidates: readonly Candidate[], ctx: EditionContext, maxAgeMs: number): Candidate | null {
-  const able = candidates
-    .filter((c) => !c.format && BIG_STORY_RULES.every(({ holds }) => holds(c, ctx.now)) && ageOf([c.lead], ctx.now) <= maxAgeMs)
-    .sort(TOP.order);
-  return able.find((c) => c.primary) ?? able[0] ?? null;
+/** The big story among `candidates`, or null when none meets `rules`. */
+function bigStoryOf(candidates: readonly Candidate[], rules: readonly Rule[], ctx: EditionContext): Candidate | null {
+  return candidates.filter((c) => !c.format && rules.every(({ holds }) => holds(c, ctx.now))).sort(byCoverage)[0] ?? null;
 }
 
-/** The best story that may lead the page — one from the user's primary sources if there is any —, and how many could. */
+/** The story that leads the page, and how many could. */
 function pickLead(candidates: readonly Candidate[], ctx: EditionContext, trace?: CompositionTrace): { lead: Candidate | null; eligible: number } {
-  const { lead: knobs } = getConfig().ui.edition;
-  const all = candidates.filter((c) => LEAD_RULES.every(({ holds }) => holds(c, ctx.now))).sort(TOP.order);
-  const eligible = all.some((c) => c.primary) ? all.filter((c) => c.primary) : all;
-  const best = eligible[0] ?? null;
-  const covered = eligible.find((c) => c.newsrooms >= knobs.clusterMinOutlets && c.importance >= best!.importance - knobs.clusterPreferMargin);
-  if (trace) {
-    const why = best === null ? null : covered && covered !== best ? "leadCovered" : best !== all[0] ? "leadPrimary" : "lead";
-    trace.lead = { eligible: all.length, why };
-  }
-  return { lead: covered ?? best, eligible: all.length };
+  const lead = bigStoryOf(candidates, LEAD_RULES, ctx);
+  const eligible = candidates.filter((c) => LEAD_RULES.every(({ holds }) => holds(c, ctx.now))).length;
+  if (trace) trace.lead = { eligible, why: lead === null ? null : coverageOf(lead) > 0 ? "leadCovered" : "lead" };
+  return { lead, eligible };
 }
 
 /**
@@ -1115,7 +1146,7 @@ function layout(
   ctx: EditionContext,
   trace?: CompositionTrace,
 ): Below {
-  const { section: S, videos: V, more: M, lead: leadKnobs } = getConfig().ui.edition;
+  const { section: S, videos: V, more: M } = getConfig().ui.edition;
   /** Stories passed over because of their outlet, though there was room. */
   const capped = trace && new Set<Candidate>();
   const shownPer = new Map<string, number>();
@@ -1191,20 +1222,17 @@ function layout(
   const order = [...groups.keys()]
     .filter((id) => groups.get(id)!.length >= S.minStories)
     .sort((a, b) => place(a) - place(b) || byText(a, b));
-  /** Rather one of an outlet that has all its places already than none, and rather yesterday's than none. */
+  /** An outlet that has all its places already gets one more rather than that there is no picture, or one of a story fewer newsrooms report. */
   const pickBig = (group: readonly Candidate[]): Candidate | null => {
-    const withRoom = group.filter((c) => (shownPer.get(c.outlet) ?? 0) < budget);
-    for (const maxAge of [leadKnobs.sectionMaxAgeMs, getConfig().cache.maxItemAgeMs]) {
-      const big = bigStoryOf(withRoom, ctx, maxAge) ?? bigStoryOf(group, ctx, maxAge);
-      if (big) return big;
-    }
-    return null;
+    const best = bigStoryOf(group, SECTION_RULES, ctx);
+    const withRoom = bigStoryOf(group.filter((c) => (shownPer.get(c.outlet) ?? 0) < budget), SECTION_RULES, ctx);
+    return best && withRoom && coverageOf(withRoom) >= coverageOf(best) ? withRoom : best;
   };
   const sections: Below["sections"] = [];
   let bigStoriesOver = false;
   for (const id of order) {
     if (sections.length >= S.max) break;
-    // The big story is the most important one, whatever the user likes; the others go by their interests.
+    // The big story is the strongest one, whatever the user likes; the others go by their interests.
     const group = groups.get(id)!;
     const big = pickBig(group);
     const ranked = big ? [big, ...group.filter((c) => c !== big)] : group;

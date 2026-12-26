@@ -7,6 +7,7 @@ import { icon } from "./icons.js";
 import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
 import { sharedPostsForm, sharedPostsText } from "./SharedPostsSettings.js";
+import { regionPicker, regionText } from "./regionPicker.js";
 import { placeText, weatherPicker } from "./weatherPicker.js";
 
 export interface SetupViewOptions {
@@ -44,7 +45,7 @@ export class SetupView {
   private shown = false;
   /** The languages of stories as ticked in the checklist; they hold once confirmed with "Next". */
   private languages: string[] | null = null;
-  /** Main and regional sources as they were when it opened. */
+  /** Main sources and region as they were when it opened. */
   private sourcesBefore = "";
 
   constructor(private readonly opts: SetupViewOptions) {
@@ -56,9 +57,9 @@ export class SetupView {
       sources: { body: () => this.sources(), value: () => (this.following === null ? "" : plural(settings.followedCount, this.following)) },
       languages: { body: () => this.storyLanguages(), value: () => languagesText(v().languages.allowed) },
       sharedPosts: { body: () => this.sharedPosts(), value: () => sharedPostsText(v().sharedPosts) },
-      primarySources: { body: () => this.outlets("primary", s.primaryText), value: () => formatNames(v().primary.map(nameOf)) },
-      regionalOutlets: { body: () => this.outlets("regional", s.regionalText), value: () => formatNames(v().regional.map(nameOf)) },
+      primarySources: { body: () => this.primary(), value: () => formatNames(v().primary.map(nameOf)) },
       town: { body: () => this.town(), value: () => (v().weather.state !== "off" && v().weather.place ? placeText(v().weather.place!) : "") },
+      region: { body: () => this.region(), value: () => (v().region ? regionText(v().region!) : "") },
       textSize: {
         body: () => this.textSize(),
         value: () => ({ normal: settings.textSizeNormal, large: settings.textSizeLarge, xlarge: settings.textSizeXLarge })[v().appearance.textSize],
@@ -99,15 +100,15 @@ export class SetupView {
     return this.shown;
   }
 
-  /** Returns whether main or regional sources were chosen meanwhile. */
+  /** Returns whether main sources or a region were chosen meanwhile. */
   hide(): boolean {
     this.shown = false;
     return this.chosenSources !== this.sourcesBefore;
   }
 
   private get chosenSources(): string {
-    const { primary, regional } = this.values!;
-    return JSON.stringify([primary, regional]);
+    const { primary, region } = this.values!;
+    return JSON.stringify([primary, region?.id]);
   }
 
   /** Accounts may have been followed meanwhile. */
@@ -129,7 +130,6 @@ export class SetupView {
     if (before > 0) return; // don't take a list from under somebody ticking
     this.drawRow("languages");
     this.drawRow("primarySources");
-    this.drawRow("regionalOutlets");
   }
 
   // ---- the list ------------------------------------------------------------------------
@@ -236,20 +236,26 @@ export class SetupView {
     return [el("p", "hint", getStrings().setup.sharedText), form, this.next("sharedPosts", null, confirm)];
   }
 
-  private outlets(kind: "primary" | "regional", text: string): HTMLElement[] {
-    const { actions } = this.opts;
+  private primary(): HTMLElement[] {
     const v = this.values!;
-    const list = outletChecks(kind, v, (ids) => {
-      v[kind] = ids;
-      void (kind === "primary" ? actions.onPrimary(ids) : actions.onRegional(ids));
+    const list = outletChecks("primary", v, (ids) => {
+      v.primary = ids;
+      void this.opts.actions.onPrimary(ids);
     });
-    return [el("p", "hint", text), list, this.next(kind === "primary" ? "primarySources" : "regionalOutlets", () => v[kind].length > 0)];
+    return [el("p", "hint", getStrings().setup.primaryText), list, this.next("primarySources", () => v.primary.length > 0)];
   }
 
   private town(): HTMLElement[] {
     const v = this.values!;
     const picker = weatherPicker("setup", v.weather, this.opts.actions, (now) => (v.weather = now));
     return [el("p", "hint", getStrings().startPage.weather.hint), picker, this.next("town", () => v.weather.state !== "off")];
+  }
+
+  /** Asked for once: the town the weather is for stands there already. */
+  private region(): HTMLElement[] {
+    const v = this.values!;
+    const picker = regionPicker("setup", v.region, v.weather.place?.name ?? "", this.opts.actions, (now) => (v.region = now));
+    return [el("p", "hint", getStrings().setup.regionText), picker, this.next("region", () => v.region !== null)];
   }
 
   private textSize(): HTMLElement[] {

@@ -39,7 +39,8 @@ src/                        TypeScript only — compiled to native ES modules
     StoryLanguageStore.ts   The languages stories may be in (PROFILE); null: all
     SharedPostsStore.ts     What to do with stories that were merely boosted (PROFILE)
     loadStoryGate.ts        Brings together what says who is a newsroom; PageGate: what the page leaves out
-    OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, regional, satire (SatireSources)
+    OutletListStore.ts      Lists of outlets by role (PROFILE): main sources, those of the region, satire (SatireSources)
+    HomeDesk.ts             Which section a story is in for this user: whose home news, whose region
     AppearanceStore.ts      Text size, light / dark (PROFILE); applied before the first paint
     SavedStore.ts           Saved stories (PROFILE, in the settings file)
     ReadHistoryStore.ts     What was read lately (CACHE): ticks, "What happened next"
@@ -69,7 +70,7 @@ src/                        TypeScript only — compiled to native ES modules
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
       HostAccess.ts         The revocable "all websites" grant: check / request / onChange
-      DataConsent.ts        Firefox's optional consent to send the weather town's rough position
+      DataConsent.ts        Firefox's optional consent to send a town: its name to the place search, the weather's rough position
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
     open/                   Leaving the app (the v1 reader)
@@ -216,7 +217,8 @@ src/                        TypeScript only — compiled to native ES modules
     overlays.ts             The browser's Back closes the dialog on top
     SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
-    weatherPicker.ts        The town for the weather: search, matches, off
+    weatherPicker.ts        The town for the weather: search, matches, off; regionPicker.ts: the same for the region
+    viewNames.ts            What the views are called; the user's country by its own name
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
@@ -240,11 +242,12 @@ src/                        TypeScript only — compiled to native ES modules
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
-    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts, sourcesConfig.ts  The large slices, with their defaults
+    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts, sourcesConfig.ts, regionConfig.ts  The large slices, with their defaults
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
                             format / plural / Intl number, clock, day, list
     locale.ts               Locale choice: stored choice > browser languages > default
+    countries.ts            Countries by the browser's own data (Intl): their names, the one a language says
   util/
     url.ts                  Canonical URL, domain extraction, HTML escaping
     log.ts                  Logger facade over `tslog` (the one runtime dep)
@@ -270,6 +273,10 @@ scripts/
   hashtags.sim.mjs          Those users; dev/hashtag-sim.mjs prints them at length, hashtags.table.mjs the real tags
   front-page.test.mjs       Views, names and times, stores, exact undo, the desk, follow-ups (npm test)
   edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
+  lead.test.mjs             What leads, and what stands large in a section, on made-up follow lists; forms of article on
+                            labelled public headlines (npm test)
+  region.test.mjs           The user's region and country: a village, Wikidata and its bad days, which stories are from
+                            there, the sections with and without one (npm test)
   explain.test.mjs          The explanation: same editions with and without, exact sums, every reason (npm test)
   cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
@@ -283,7 +290,8 @@ scripts/
   fixtures/startpage/       Real Open-Meteo answers
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
-  sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
+  sections.test.mjs         Sections (accuracy on hand-labelled real stories; the same day read in three countries), flags,
+                            outlet lists (npm test)
   language.test.mjs         The language of stories on 520 hand-labelled ones, which sign counts, pages not opened, no
                             other language in any block or count (npm test)
   sources.test.mjs          Whose stories: addresses, pages, accounts, standings, the gate and its setting through the
@@ -296,10 +304,12 @@ scripts/
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
                             made-up look-alikes: two events in the same words
+  fixtures/lead/            135 public articles, labelled by hand: report, interview, feature, digest
   fixtures/language/        520 real stories with what declares their language, labelled by hand
   fixtures/topics/          Tags of real stories, labelled headlines, hand labels, one real Wikipedia answer
   fixtures/hashtags/        40 real hashtags as mastodon.social answered; hashtags and tags of 2024 real stories
-  dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
+  dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs → places.mjs (which
+                            country what belongs to); curated.mjs by hand
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
                             verify-profile browser checks (all through cdp.mjs's muted launcher);
                             front-page.fixtures.mjs: the made-up pool, fake server and clock they share;
@@ -383,8 +393,9 @@ Beyond title, picture and score, a `NewsItem` says what kind of story it is and
 whose. All of it is set in the pipeline, so a tab and the background produce the
 same items (`NewsPool` just carries them).
 
-- **`section`** — `germany | world | region | economy | science | culture | sport`
-  (`SECTION_IDS` in `domain/models.ts`), or absent. `SectionClassifier` asks, in
+- **`section`** — `national | world | region | economy | science | culture | sport`
+  (`SECTION_IDS` in `domain/models.ts`), or absent: where the story stands *for this user* (next
+  section). It follows from **`filed`**, what the story says of itself. `SectionClassifier` asks, in
   this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
   URL's directories, the outlet's default, and finally tags and headline words;
   the first clear answer wins. One label is doubted: outlets file the business side of
@@ -392,15 +403,22 @@ same items (`NewsPool` just carries them).
   (`contestedSections`). An outlet has a default only if nearly all it writes belongs
   there; netzpolitik.org, half technology and half politics, has none. Beyond the configured
   ones that is learned: a story that says nothing gets the section of nearly all others of its
-  outlet (`SourceBook.usualSection`: 90 % of at least eight). "Politik" is settled by places and institutions in
-  tags and headline, "Panorama" by whether the headline is about somewhere
-  abroad. All words are in `pipeline.sectionClassifier`. No answer beats a wrong
-  one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a section,
-  96 % of those a right one; `sections.test.mjs` holds the line.
-- **`flags`** — `{ opinion?, satire?, paywalled?, live? }`, each only ever `true`
-  (`StoryFlagger`, `pipeline.storyFlagger`). They don't touch the ranking; they
-  are there to keep such stories out of the top block and from standing at the top of any
-  view (`mayLead` in `ui/editionLogic`; a live format may be in the top block).
+  outlet (`SourceBook.usualSection`: 90 % of at least eight).
+  Three kinds of rubric say little by themselves. "Politik" is settled by whom and what tags and
+  headline name. Crime, courts, accidents, disasters and the weather (`newsLabels`) are **news, not
+  culture**: of the country the places named are in, else the outlet's own. And mixed bags such as
+  "Panorama" (`mixedLabels`) go to `culture` only if the story's topics speak of culture or
+  everyday life (`everydayRoots`) and of no crime, disaster or war (`graveRoots`); else a place
+  decides, and without one the story has no section.
+  The word lists in `pipeline.sectionClassifier` hold **rubrics and other vocabulary, no names of places
+  or people**: those are looked up in the topic dictionary ([TOPICS.md](TOPICS.md) §11).
+  No answer beats a wrong one: 76 % of the 370 hand-labelled stories in `fixtures/supply` get a
+  section, 97 % of those a right one; `sections.test.mjs` holds the line.
+- **`flags`** — `{ opinion?, satire?, paywalled?, live?, form? }` (`StoryFlagger`,
+  `pipeline.storyFlagger`), each only there if something says so. They don't touch the ranking;
+  they are there to keep such stories out of the top block and from being a big picture
+  (`BIG_STORY_RULES` in `ui/editionLogic`). A live format, and what has a `form` — an interview, a
+  feature, an appeal, a digest: anything but the report of an event —, may be in the top block.
   `paywalled` goes by what the page declares. spiegel.de declares every one of its articles
   not free, so that claim is ignored (`paywallClaimIgnoredHosts`) and only the mark its pages
   carry for subscriber stories counts; without its page a Spiegel story passes for free.
@@ -417,8 +435,9 @@ same items (`NewsPool` just carries them).
   ids)` compares them with a list: an account id matches exactly, a domain also
   covers its subdomains.
 - **Outlet lists** (`app/OutletListStore`, PROFILE, in the profile file) —
-  `primarySources(storage)` (order = preference), `regionalOutlets(storage)` and
-  `SatireSources`. The last two extend `pipeline.outlets.regional` / `.satire`;
+  `primarySources(storage)` (order = preference), `regionalOutlets(storage)` — the helper's own
+  word for outlets of the user's region; the app names none — and
+  `SatireSources`, which extends `pipeline.outlets.satire`;
   Discover adds an outlet it labels as satire to `SatireSources` when the user
   follows it (its account only — a satire show's website is its broadcaster's).
   The lists are read at the start of every pipeline run, and `StatsUpdater` applies
@@ -429,6 +448,92 @@ same items (`NewsPool` just carries them).
 
 - **`lang`** — the language of headline and teaser (next section); absent when it
   couldn't be determined.
+
+### Where the user is at home
+
+Two sections depend on who is reading: a country's own affairs are home news to some and the
+world to others, and "from the region" means nothing without saying which. A story therefore only
+notes what it says of itself, once, in the pipeline — `filed` (its section, and the country if the
+section rests on one: an Austrian paper's "Inland" is `{ national, AT }`) and `near` (the places of the
+region it names) —, and `HomeDesk.settleSections` works `section` out from that for every edition.
+Moving house, or opening the same news in Vienna and in Berlin, needs no story to be read again.
+
+**The country** is that of the region, if one is set; else of the town the weather is for (the place
+search names it, `Intl` knows its code); else the one most followed outlets are from, by their
+addresses (`home.minShare`); else the one the browser's language says (`de-AT`), or is mostly spoken
+in. The outlets go before the browser, since many people here use an English one. The section and its tab
+bear the country's own name, from `Intl.DisplayNames` (`ui/viewNames`); an edition keeps the
+country it was made for.
+
+**The user's region** is the first-level unit below the country — a Land, a canton, a région — that
+their town is in. **Without one there is no regional section**, no tab, and nobody is asked
+anything: a page's "Regional" says nothing if it is somebody else's region. Such stories stand
+wherever else their labels and places put them, or nowhere.
+
+*Setting it.* The helper types a town or village (setup, or Settings → *Sources* → *Your region*; the
+weather's town stands there already) and confirms what was found. `RegionFinder` asks Open-Meteo's
+place search, which has GeoNames' data: it knows villages without a number of inhabitants, and gives the
+unit *and its GeoNames number*, the same in every language. Wikidata has that number as well (P1566), so
+**no name is ever compared to find the region**, and none is written down in the app. The setting
+(`homeRegion`: town, unit, country, number) is PROFILE and moves with the settings file.
+Weather and region are two settings on purpose: the weather keeps no more than a rounded
+position, may be off, or be for somewhere else.
+
+*Its places.* The topic dictionary knows some 550 places, a handful in each Land; local news is about
+the others. So `GazetteerClient` fetches the region's places once from Wikidata (CC0): whatever lies in
+it, directly or not (P131), has inhabitants (P1082) and an article in three Wikipedias, with its German
+and English names, the best known 3500 at most; then which of these names are also a surname, an
+ambiguous word or a place elsewhere. That is 130 names (3 KB) for a small Land, 3500 (87 KB) for the largest;
+3 to 7 requests and 2 to 40 seconds, up to a minute for Bavaria. They are kept in CACHE for half a
+year. The query service was reached 45 times in half an hour for nine regions and refused once
+(502); large regions come near its limit of 60 seconds, and then it sends half an answer with "200 OK". So
+every row is checked, a broken answer counts as none, and the second try goes by the official
+subdivisions (P150), which is quicker and finds 88 to 100 % of the same. If all fails the region holds
+with what the dictionary has, and the refresh cycle asks again after an hour.
+
+*Is a story from there?* (`region/regionMatcher`; pure.) A name counts if it is written like one and
+means the place: what the dictionary takes the word for goes first (Sachsen-Anhalt isn't Sachsen),
+and a name that is doubtful — "Wald", "Mitte", "Neustadt" — needs a second sign.
+
+| Sign | A story is from the region if |
+|---|---|
+| Headline | it names a place, or its adjective ("Innsbrucker"), that isn't doubtful; or a doubtful one beside another place |
+| Address | a folder is called like a place, under the same condition |
+| Tags | they name two places, or one that the teaser names, too. A single tag isn't enough: papers tag national politics "Berlin" |
+| Outlet | it is from the region *and* the page calls the story local (`localLabels`), whatever the headline says; a doubtful name or a single tag is enough then |
+
+An outlet is from the region if the helper says so (*Outlets from your region*), or **if its own local
+pages show it**: they name well-known towns of the region, or many different places of it
+(`homeMinPlaces`), and hardly any elsewhere. One village won't do, however often it is named: it
+may have a namesake in the next Land, and for a while a paper from the one passed for one from the other. The marks
+are left for the first day, when an outlet has shown little, and for sites whose pages never say
+"local". Sport stays under sport (a town is a team there), and what the page files under "abroad" there.
+
+*Measured* on 2057 German stories of 7½ days (22 outlets), with hand labels: which of them
+would somebody living there look for under this heading?
+
+| Land | labelled | dictionary only | with its places from Wikidata |
+|---|---|---|---|
+| Berlin (a city) | 169, 36 of them regional | right 83 %, found 83 % | right 82 %, found 86 % |
+| Baden-Württemberg (large; with local papers) | 216, 142 | 64 %, **5 %** | 95 %, **97 %** |
+| Saxony (smaller; one local site) | 105, 45 | 95 %, 93 % | 95 %, 93 % |
+| North Rhine-Westphalia, looked at after the rules were made | 90 of the 121 found, 28 others | | 94 %; none missed among the others |
+| Bavaria, the same | all 82 found, 70 others | | 98 %, 98 % |
+
+The first three made the rules, so they flatter them. The last two were to check them, and found two
+faults: a village with a namesake, and a national broadcaster with a page for every Land. Their figures are from
+after that repair, so they aren't quite unseen either. **Known
+mistakes:** the capital, where "Berlin" stands for the federal government or for where the reporter
+sat; the courts in Karlsruhe; a column about a ruling; a district called like a word. **Known gaps:** a
+local story with no place in headline, address or tags from an outlet that isn't known to be from
+there; states abroad whose places Wikidata has only in other languages.
+
+*Coarse or fine?* A Land is large: "from Bavaria" is little to somebody in one of its villages. It
+works because the section fills with what the *followed* sources write, and a local paper writes about its
+district. The next smaller unit (the Landkreis) is in the same chain of P131 and could be a second
+setting; nobody needs it as long as those sources are few.
+
+The reason stands in the explanation of the ranking ("the headline names “…”, a place in your region").
 
 ### Whose stories
 
@@ -464,7 +569,7 @@ says nothing about them.
 
 | Standing | A site has it if |
 |---|---|
-| `trusted` | the user marked it (main source, regional outlet); or its pages declare news *and* a followed account vouches for it, or the Discover catalogue lists it, or two followed accounts brought it on two days |
+| `trusted` | the user marked it (main source, outlet from their region); or its pages declare news *and* a followed account vouches for it, or the Discover catalogue lists it, or two followed accounts brought it on two days |
 | `probable` | the catalogue lists it; or, with two stories seen, one of these: a followed account vouches for it, its pages declare news, three followed accounts brought it. A single story counts as `probable` if its own page claims `news` |
 | `unknown` | nothing speaks for it — or most of its pages declare no dated article at all |
 | `none` | a platform (`carrierHosts`), or one of the kinds above |
@@ -867,11 +972,13 @@ enter. Each story is claimed once, in this order:
 1. `briefing`, the top block: the lead plus the next most important stories.
    `importance` is the same for everyone — how many newsrooms report it first, then sharers
    and popularity as minority terms, a bonus for the user's primary sources, and age only
-   after `briefing.freshMs` ([SCORING.md](SCORING.md) §7). The lead must come from a newsroom,
-   have a picture and no warning on it, come from an eligible section or be reported by
-   `lead.anySectionMinOutlets` newsrooms, be no older than `lead.maxAgeMs` and one story (no
-   live blog or recurring format: `StoryFlags.live`, `lead.formatPatterns`). A primary source's
-   story that may lead does; if none qualifies, `Edition.lead` is null and there is no lead.
+   after `briefing.freshMs` ([SCORING.md](SCORING.md) §7). **The lead is what most newsrooms
+   report**, from two on (`lead.clusterMinOutlets`); among equals, and where nothing has two, the most
+   important. It must come from a newsroom, have a picture and no warning on it, be the report of an
+   event (`StoryFlags.form`) and one story (no live blog or recurring format: `StoryFlags.live`,
+   `lead.formatPatterns`), no older than `lead.maxAgeMs`, never from `lead.barredSections` (sport), and
+   from an eligible section or be reported by `lead.anySectionMinOutlets` newsrooms. If none qualifies,
+   `Edition.lead` is null and the strongest of the block that may stands there.
    Stories of unknown sources are in this block only if there are too few others.
    Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block. A
    greedy pick with penalties and hard caps keeps outlets and sections mixed; a few
@@ -879,11 +986,12 @@ enter. Each story is claimed once, in this order:
 2. `videos`: what plays in the app. A video may also be in the top block; it is
    then not repeated here.
 3. `section`s from `NewsItem.section`, always in the configured order, each with at
-   least `section.minStories` stories. The large one at the top is the most important by the
-   same rule, not older than `lead.sectionMaxAgeMs` and from an outlet that has places left; failing that,
-   one that is older or over its outlet's places (`section.bigStory` in `Edition.relaxed`), so that a
-   section has none only if no story in it may stand out. The others go by the personal score,
-   decayed. A story is in the section most of its newsrooms put it in.
+   least `section.minStories` stories. The large one at the top is chosen by the same rule, not
+   older than `lead.sectionMaxAgeMs` — and only if two newsrooms report it or its importance is at least
+   `lead.sectionMinImportance`: a section with nothing strong is a plain list (`EditionBlock.lead`
+   null). An outlet that has all its places on the page yields to another of equal coverage, but
+   is never the reason that there is no picture (`section.bigStory` in `Edition.relaxed`). The others go by
+   the personal score, decayed. A story is in the section most of its newsrooms put it in.
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.
 5. `more`: stories without a section, then what is left.
@@ -1076,7 +1184,7 @@ weather, `ui/SettingsDialog` and
   `App` offers it after the first sign-in, and a page that opens meanwhile shows it
   again at the first open step. `SetupView` stands in place of the page (`.is-setup`),
   works with the same `SettingsActions` as the settings, and stores every change at
-  once. The page behind it goes on as always; if main or regional sources were chosen
+  once. The page behind it goes on as always; if main sources or a region were chosen
   before anybody saw the first edition, that is made again. `StartPagePrefs.simpleMode`
   leaves Sources, Interests and the helper's settings out of sight.
 

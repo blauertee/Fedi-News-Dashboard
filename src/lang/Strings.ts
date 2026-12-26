@@ -136,7 +136,7 @@ export interface Strings {
     tabsLabel: string;
     names: {
       overview: string;
-      germany: string;
+      national: string;
       world: string;
       region: string;
       economy: string;
@@ -148,7 +148,7 @@ export interface Strings {
     };
     tabs: {
       overview: string;
-      germany: string;
+      national: string;
       world: string;
       region: string;
       economy: string;
@@ -166,7 +166,7 @@ export interface Strings {
     contents: string;
     alreadyInOverview: string;
     goTo: {
-      germany: string;
+      national: string;
       world: string;
       region: string;
       economy: string;
@@ -177,7 +177,7 @@ export interface Strings {
       more: string;
     };
     endOf: {
-      germany: string;
+      national: string;
       world: string;
       region: string;
       economy: string;
@@ -322,7 +322,6 @@ export interface Strings {
     placeWhy: {
       lead: string;
       leadCovered: string;
-      leadPrimary: string;
       leadNone: string;
       sectionLead: string;
       videoLead: string;
@@ -397,6 +396,7 @@ export interface Strings {
       };
       legendLabel: string;
       short: {
+        event: string;
         /** `{value}` */
         importance: string;
         /** `{value}` */
@@ -424,6 +424,7 @@ export interface Strings {
         unwarned: string;
       };
       long: {
+        event: string;
         /** `{value}` */
         importance: string;
         /** `{value}` */
@@ -451,7 +452,6 @@ export interface Strings {
         unwarned: string;
         lead: string;
         leadCovered: string;
-        leadPrimary: string;
         sectionLead: string;
         leadNone: string;
         fewPosts: string;
@@ -591,6 +591,15 @@ export interface Strings {
       importance: string;
     };
     checks: {
+      event: string;
+      /** `{sections}` */
+      barred: string;
+      /** Above what the big picture of a section takes besides. */
+      sectionTitle: string;
+      /** `{age}` */
+      recent: string;
+      /** `{count}` `{least}` */
+      strong: string;
       title: string;
       yes: string;
       no: string;
@@ -668,11 +677,18 @@ export interface Strings {
       sectionBy: {
         url: string;
         politics: string;
+        news: string;
         mixed: string;
         keywords: string;
         outlet: string;
-        regional: string;
         tags: string;
+      };
+      /** Why it counts as from the user's region; `{place}` */
+      regionBy: {
+        title: string;
+        address: string;
+        tags: string;
+        outlet: string;
       };
       language: string;
       languageUnknown: string;
@@ -680,6 +696,12 @@ export interface Strings {
       languagePage: string;
       flags: string;
       live: string;
+      form: {
+        interview: string;
+        feature: string;
+        appeal: string;
+        digest: string;
+      };
       outlet: string;
       article: string;
       openArticle: string;
@@ -1016,10 +1038,9 @@ export interface Strings {
     /** `{instance}` `{account}` */
     logoutHintAs: string;
   };
-  /** The window in which main and regional sources are ticked. */
+  /** The window in which main sources and those of the region are ticked. */
   pick: {
     primaryTitle: string;
-    regionalTitle: string;
     hiddenStoriesTitle: string;
     hiddenStoriesText: string;
     /** `{outlet}` `{language}` */
@@ -1050,8 +1071,8 @@ export interface Strings {
       languages: string;
       sharedPosts: string;
       primarySources: string;
-      regionalOutlets: string;
       town: string;
+      region: string;
       textSize: string;
       helperName: string;
       extras: string;
@@ -1061,7 +1082,7 @@ export interface Strings {
     languagesText: string;
     sharedText: string;
     primaryText: string;
-    regionalText: string;
+    regionText: string;
     textSizeText: string;
     helperText: string;
     helperLabel: string;
@@ -1320,6 +1341,30 @@ export interface Strings {
     addInvalid: string;
     sourceNote: string;
     sourceLink: string;
+  };
+  /** ui/regionPicker.ts — the region the user is at home in. */
+  region: {
+    title: string;
+    /** Beside the button in the settings; `hint` is what the window behind it says. */
+    rowHint: string;
+    hint: string;
+    townLabel: string;
+    search: string;
+    searching: string;
+    choose: string;
+    noMatch: string;
+    failed: string;
+    declined: string;
+    fetching: string;
+    savedLater: string;
+    /** `{place}` `{region}` */
+    match: string;
+    /** `{place}` `{detail}` `{region}` */
+    matchDetail: string;
+    /** `{region}` `{place}` */
+    current: string;
+    clear: string;
+    cleared: string;
   };
   /** The start page's own jobs: startpage/*, ui/StartPageStrip.ts, ui/StartPageSettings.ts, ui/plainStatus.ts. */
   startPage: {

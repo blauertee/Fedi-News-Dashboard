@@ -1,6 +1,8 @@
 import type { SectionId } from "../../domain/models.js";
 import { SECTION_IDS } from "../../domain/models.js";
 import { getConfig, type AppConfig } from "../../config/Config.js";
+import { EntityIndex, type TopicEntity } from "../../topics/EntityIndex.js";
+import { countriesIn, countryOfLabel, EVERYWHERE } from "../../topics/placeNames.js";
 
 /**
  * Everything known about where a story belongs, most authoritative first. The
@@ -17,18 +19,21 @@ export interface SectionSignals {
   metaSections?: readonly string[];
   /** A configured section for this outlet's unlabelled stories (`pipeline.outlets.sections`). */
   outletSection?: SectionId;
-  /** Whether the outlet is a regional one. */
-  regional?: boolean;
   /** The item's raw tags (hashtags + page keywords). */
   tags?: readonly string[];
   title?: string;
+  /** The language of the headline, if known. */
+  language?: string | null;
 }
 
 /** What decided — for the debug tap and the tests. */
-export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "mixed" | "keywords" | "outlet" | "regional" | "tags";
+export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "outlet" | "tags";
 
 export interface SectionResult {
-  section: SectionId;
+  /** Null: only the country is known. */
+  section: SectionId | null;
+  /** The country the story is about, if `section` rests on it: ISO 3166 codes joined by `+`. Whose home that is, `placedSection` asks. */
+  country?: string;
   source: SectionSource;
 }
 
@@ -38,16 +43,16 @@ interface Tables {
   labels: Map<string, SectionId>;
   /** Labels that mean national *and* foreign politics. */
   politics: Set<string>;
+  /** Labels of crime, courts, accidents, weather: news, wherever it happened. */
+  news: Set<string>;
   /** Labels of mixed bags such as "Panorama". */
   mixed: Set<string>;
-  /** Places abroad / German states and cities, as labels. */
-  foreign: Set<string>;
-  regions: Set<string>;
-  /** Words in tags and headlines that settle whether politics is domestic. */
-  worldHints: Set<string>;
-  germanyHints: Set<string>;
+  /** Labels of an outlet's own area ("Lokales"). They name no section. */
+  local: Set<string>;
+  /** Words for a country's own institutions, whichever country it is. */
+  institutions: Set<string>;
   tagHints: Map<string, SectionId>;
-  foreignTlds: Set<string>;
+  genericTlds: Set<string>;
 }
 
 let cachedSource: AppConfig["pipeline"]["sectionClassifier"] | null = null;
@@ -66,23 +71,29 @@ function tables(): Tables {
     cached = {
       labels: index(src.aliases),
       politics: set(src.politicsLabels),
+      news: set(src.newsLabels),
       mixed: set(src.mixedLabels),
-      foreign: set(src.foreignPlaces),
-      regions: set(src.germanRegions),
-      worldHints: set([...src.foreignPlaces, ...src.worldHints]),
-      germanyHints: set(src.germanyHints),
+      local: set(src.localLabels),
+      institutions: set(src.institutions),
       tagHints: index(src.tagHints),
-      foreignTlds: new Set(src.foreignTlds),
+      genericTlds: new Set(src.genericTlds),
     };
   }
   return cached;
 }
 
+const NO_PLACES = EntityIndex.parse("");
+
 /**
  * Which front-page section a story belongs to, or null when nothing says so
  * clearly: a story missing from its section is found elsewhere on the page, one
- * in the wrong section looks broken. Pure; all vocabulary comes from
- * `pipeline.sectionClassifier`.
+ * in the wrong section looks broken. Pure; the vocabulary comes from
+ * `pipeline.sectionClassifier`, what is known of places, people and institutions from the
+ * topic dictionary (`places`, docs/TOPICS.md §11).
+ *
+ * It doesn't know where the user is at home: `national` means a country's own affairs, and
+ * `country` says whose. An Austrian outlet's "Inland" is `national`, AT — at home for one
+ * user, abroad for another (`placedSection`).
  *
  * The sources are asked in order of how directly the publisher states the
  * section — JSON-LD `articleSection`, breadcrumb, meta tags, the URL's path —
@@ -92,33 +103,33 @@ function tables(): Tables {
  * tags rather than a hierarchy (watson.ch): the breadcrumb or URL is asked first,
  * and its first entry only counts if they say nothing.
  *
- * Two kinds of label are only noted while the search goes on for something
+ * Three kinds of label are only noted while the search goes on for something
  * clearer:
  *
  *  - "Politik" says nothing about the country (`/politik/ausland/`, "Politik >
- *    Afrika" do). If nothing clearer turns up, tags and headline decide: places
- *    and people abroad only → `world`; German institutions only → `germany`;
- *    otherwise (none, or both) it stays open for whatever else was named beside
- *    it, or the outlet's default. For a regional outlet, politics that names a German place but no federal
- *    institution is `region`.
- *  - "Panorama", "Gesellschaft" hold whatever fits nowhere else: `culture`,
- *    unless the headline is about somewhere abroad (`world`); at a regional
- *    outlet simply `region`.
+ *    Afrika" do). If nothing clearer turns up, whom and what tags and headline name decides
+ *    (`leanOf`); if that is several countries or none, it stays open for whatever else was named
+ *    beside it, or the outlet's default.
+ *  - "Kriminalität", "Justiz", "Blaulicht", "Wetter" are news, not culture: of the country they
+ *    happened in, by the places named, else the outlet's own.
+ *  - "Panorama", "Gesellschaft" hold whatever fits nowhere else. The story's own words decide: they
+ *    speak of culture or everyday life; or they name a place; or it has no section.
  *
  * And one label is doubted: outlets file the business side of anything under
  * "Wirtschaft" (`contestedSections`), a new film series included. If the story's
  * keywords name another section several times and economy never, that one it is.
- *
- * Domestic news of an outlet from another country (`derstandard.at/inland`) is
- * `world` here.
  */
-export function classifySection(s: SectionSignals): SectionResult | null {
+export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLACES): SectionResult | null {
   const T = tables();
-  const abroad = T.foreignTlds.has(tldOf(s.url));
-  const placed = (section: SectionId): SectionId => (abroad && section === "germany" ? "world" : section);
+  const home = countryOfOutlet(s.url, T);
+  const about = (country: string | null, source: SectionSource): SectionResult =>
+    country === EVERYWHERE ? { section: "world", source } : { section: "national", ...(country ? { country } : {}), source };
 
   let politics = false;
+  let news = false;
   let mixed = false;
+  // "Lokales": at home for the outlet, however far away what the headline names.
+  let local = false;
   // A section that was named, but not clearly enough to stop looking.
   let fallback: SectionResult | null = null;
   const sources: [SectionSource, readonly string[]][] = [
@@ -128,48 +139,66 @@ export function classifySection(s: SectionSignals): SectionResult | null {
     ["url", pathLabels(s.url)],
   ];
   for (const [source, labels] of sources) {
-    const found = readLabels(labels, T);
+    const found = readLabels(labels, s.language ?? null, places, T);
     politics ||= found.politics;
+    news ||= found.news;
     mixed ||= found.mixed;
-    const [section] = found.sections;
-    if (!section) continue;
-    const result = { section: placed(section), source };
-    const isPlace = section === "germany" || section === "world" || section === "region";
+    local ||= labels.some((l) => T.local.has(foldLabel(l)));
+    const [named] = found.sections;
+    if (!named) continue;
+    const { section } = named;
+    const result: SectionResult =
+      section === "national" ? about(named.country ?? home, source) : section === "world" ? { ...worldly(s, home, places, T), source } : { section, source };
+    const isPlace = section === "national" || section === "world";
     const tagBag = source === "ld" && found.sections.length > 1;
-    if (!tagBag && (isPlace || !politics)) {
+    if (!tagBag && (isPlace || !(politics || news))) {
       const said = contestedBy(section, s, sources.flatMap(([, l]) => l), T);
-      return said ? { section: placed(said), source: "keywords" } : result;
+      return said ? { section: said, source: "keywords" } : result;
     }
     fallback ??= result;
   }
 
   if (politics) {
-    if (abroad) return { section: "world", source: "politics" };
-    const lean = politicsLean(s, T);
-    if (lean) return { section: lean, source: "politics" };
+    const lean = leanOf(s, home, places, T, "anything");
+    if (lean !== null) return about(lean, "politics");
   }
+  if (news) return about(leanOf(s, home, places, T, "places") ?? home, "news");
   if (fallback) return fallback;
   if (mixed && !politics) {
-    if (s.regional) return { section: "region", source: "regional" };
-    return { section: leanOf(phrases(s.title ?? ""), T) === "world" ? "world" : "culture", source: "mixed" };
+    if (isEveryday(s, sources.flatMap(([, l]) => l), places, T)) return { section: "culture", source: "mixed" };
+    const lean = local ? null : leanOf(s, home, places, T, "places");
+    if (lean) return about(lean, "mixed");
   }
   if (s.outletSection) return { section: s.outletSection, source: "outlet" };
   // Politics that names both sides or neither stays open: single words of the
-  // headline would only pick one, and at a regional outlet it may be national news.
-  if (politics) return null;
-  if (s.regional) return { section: "region", source: "regional" };
-
-  const byTags = tagSection(s, T);
-  return byTags ? { section: byTags, source: "tags" } : null;
+  // headline would only pick one. That it isn't about home is said all the same.
+  if (politics) return home ? { section: null, country: home, source: "politics" } : null;
+  return tagSection(s, home, places, T, local, about);
 }
 
-/** What a source's labels name: the sections in order of appearance, and "Politik" / "Panorama" labels. */
+/**
+ * Where a story stands for somebody at home in `home` (an ISO 3166 code): a country's own affairs
+ * under `national` if it is theirs, else under `world`.
+ */
+export function placedSection(filed: { section?: SectionId; country?: string }, home: string | null): SectionId | undefined {
+  const { section, country } = filed;
+  const isHome = country !== undefined && home !== null && country.split("+").includes(home);
+  if (section === "national") return country === undefined || home === null || isHome ? "national" : "world";
+  if (section === "world") return isHome ? "national" : "world";
+  // Politics nobody could place, of an outlet from abroad.
+  return section ?? (country !== undefined && home !== null && !isHome ? "world" : undefined);
+}
+
+/** What a source's labels name: the sections in order of appearance, and the labels that only narrow it down. */
 function readLabels(
   labels: readonly string[],
+  language: string | null,
+  places: EntityIndex,
   T: Tables,
-): { sections: SectionId[]; politics: boolean; mixed: boolean } {
-  const sections = new Set<SectionId>();
+): { sections: { section: SectionId; country?: string }[]; politics: boolean; news: boolean; mixed: boolean } {
+  const sections = new Map<string, { section: SectionId; country?: string }>();
   let politics = false;
+  let news = false;
   let mixed = false;
   for (const label of labels) {
     // The whole label if it is known, else its parts ("Geld und Verbraucher").
@@ -177,31 +206,88 @@ function readLabels(
       const key = foldLabel(part);
       if (!key) continue;
       if (T.politics.has(key)) politics = true;
+      else if (T.news.has(key)) news = true;
       else if (T.mixed.has(key)) mixed = true;
       else {
-        const section = T.labels.get(key) ?? (T.foreign.has(key) ? "world" : T.regions.has(key) ? "region" : null);
-        if (!section) continue;
-        sections.add(section);
+        const section = T.labels.get(key);
+        const country = section ? null : countryOfLabel(places, part.replace(/[-_]+/g, " "), language);
+        if (section) sections.set(section, { section });
+        else if (country) sections.set(country.join("+"), country.includes(EVERYWHERE) ? { section: "world" } : { section: "national", country: country.join("+") });
+        else continue;
       }
       if (part === label) break;
     }
   }
-  return { sections: [...sections], politics, mixed };
+  return { sections: [...sections.values()], politics, news, mixed };
 }
 
-/** Domestic, foreign or — at a regional outlet — local politics, from tags and headline; null if unclear. */
-function politicsLean(s: SectionSignals, T: Tables): "germany" | "world" | "region" | null {
-  const words = [...(s.tags ?? []), s.title ?? ""].flatMap(phrases);
-  const lean = leanOf(words, T);
-  if (s.regional && lean === "germany" && !words.some((w) => T.germanyHints.has(w))) return "region";
-  return lean;
+/** News from abroad, as its outlet calls it. If that outlet is from elsewhere, "abroad" may be the user's home: the country is noted. */
+function worldly(s: SectionSignals, home: string | null, places: EntityIndex, T: Tables): Pick<SectionResult, "section" | "country"> {
+  const codes = home === null ? [] : namedCountries(s, places, T, "places").filter((c) => !c.includes(home));
+  return codes.length === 1 && codes[0] !== EVERYWHERE ? { section: "world", country: codes[0]! } : { section: "world" };
 }
 
-/** Which country a set of words is about; null when they name both or neither. */
-function leanOf(words: readonly string[], T: Tables): "germany" | "world" | null {
-  const world = words.some((w) => T.worldHints.has(w));
-  const germany = words.some((w) => T.germanyHints.has(w) || T.regions.has(w));
-  return world === germany ? null : world ? "world" : "germany";
+/**
+ * What may tell the country: whatever belongs to one; places and politics; the same without mere
+ * adjectives ("a Chinese mission" may be about space); places alone.
+ */
+type By = "anything" | "politics" | "names" | "places";
+
+/** The countries tags and headline name, each once (`+` joins those one name belongs to). */
+function namedCountries(s: SectionSignals, places: EntityIndex, T: Tables, by: By): string[] {
+  const language = s.language ?? null;
+  const mentions = [...countriesIn(places, s.title ?? "", language), ...(s.tags ?? []).flatMap((t) => countriesIn(places, capital(t), language))];
+  return [...new Set(mentions.filter((m) => !T.institutions.has(foldLabel(m.spelling)) && (m.isPlace ? !(by === "names" && m.isAdjective) : by === "anything" || (by !== "places" && m.isPolitical))).map((m) => m.codes.join("+")))];
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * The one country a story is about by what tags and headline name — `*` for abroad in
+ * general, `""` for the outlet's own if that isn't known —, or null: none, or home *and* another
+ * ("Merz trifft Trump"). Words for a country's
+ * institutions ("Bundesrat", "Koalition") mean those of the outlet's country.
+ */
+function leanOf(s: SectionSignals, home: string | null, places: EntityIndex, T: Tables, by: By): string | null {
+  const codes = namedCountries(s, places, T, by);
+  const placesOnly = by === "places";
+  const own = [...(s.tags ?? []), s.title ?? ""].flatMap(phrases).some((w) => T.institutions.has(w));
+  if (codes.length === 0) return own && !placesOnly ? (home ?? "") : null;
+  const isHome = (c: string): boolean => home !== null && c.split("+").includes(home);
+  if (own && !placesOnly && !codes.every(isHome)) {
+    // The own government is named, and somebody else's country: both sides, unless the outlet's country isn't known and only one is.
+    return home === null && codes.length === 1 && codes[0] !== EVERYWHERE ? codes[0]! : null;
+  }
+  if (codes.length === 1) return codes[0]!;
+  if (codes.every(isHome)) return home;
+  if (codes.some(isHome)) return null;
+  // Several others: abroad for everybody, unless one of them is the user's home. Where the outlet is at home isn't known without its address.
+  return home === null ? null : EVERYWHERE;
+}
+
+/** Whether tags and headline of a story from a mixed bag speak of culture or everyday life, and not of crime, disaster or war. */
+function isEveryday(given: SectionSignals, labels: readonly string[], places: EntityIndex, T: Tables): boolean {
+  const { everydayRoots, graveRoots } = getConfig().pipeline.sectionClassifier;
+  // The harvester puts the labels among the keywords; "Gesellschaft" alone says nothing.
+  const said = new Set(labels.map(foldLabel));
+  const s = { ...given, tags: (given.tags ?? []).filter((t) => !said.has(foldLabel(t))) };
+  const roots = new Set(topicsOf(s, places).flatMap((e) => rootsOf(places, e)));
+  if (graveRoots.some((r) => roots.has(r))) return false;
+  if (everydayRoots.some((r) => roots.has(r))) return true;
+  const words = [...(s.tags ?? []).map(foldLabel), ...phrases(s.title ?? "")];
+  return words.some((w) => T.tagHints.get(w) === "culture" || (T.labels.get(w) === "culture" && !T.mixed.has(w)));
+}
+
+/** The dictionary's concepts among the tags. */
+function topicsOf(s: SectionSignals, places: EntityIndex): TopicEntity[] {
+  return (s.tags ?? []).flatMap((t) => places.find(t, s.language ?? null) ?? []);
+}
+
+/** A concept and everything it is filed under. */
+function rootsOf(places: EntityIndex, entity: TopicEntity): string[] {
+  const chain: string[] = [];
+  for (let at: TopicEntity | undefined = entity; at && !chain.includes(at.id); at = at.parent ? places.get(at.parent) : undefined) chain.push(at.id);
+  return chain;
 }
 
 /** The section a story's keywords speak for against a doubtful label, or null: the label stands. */
@@ -221,20 +307,39 @@ function contestedBy(section: SectionId, s: SectionSignals, labels: readonly str
 
 /**
  * A section from the item's tags and the words of its headline: the one most of
- * them point to, if no other gets as many. The weakest signal — asked last. The
- * name of a country says nothing beside German politics ("Dobrindt … USA").
+ * them point to, if no other gets as many. The weakest signal — asked last.
  */
-function tagSection(s: SectionSignals, T: Tables): SectionId | null {
+function tagSection(
+  s: SectionSignals,
+  home: string | null,
+  places: EntityIndex,
+  T: Tables,
+  local: boolean,
+  about: (country: string | null, source: SectionSource) => SectionResult,
+): SectionResult | null {
   const votes = new Map<SectionId, number>();
   const words = new Set([...(s.tags ?? []).map(foldLabel), ...phrases(s.title ?? "")]);
-  const domestic = [...words].some((w) => T.germanyHints.has(w));
   for (const key of words) {
-    const section = T.tagHints.get(key) ?? (T.foreign.has(key) && !domestic ? "world" : null);
+    const section = T.tagHints.get(key);
     if (section) votes.set(section, (votes.get(section) ?? 0) + 1);
   }
   const ranked = [...votes].sort((a, b) => b[1] - a[1]);
-  if (!ranked[0] || ranked[1]?.[1] === ranked[0][1]) return null;
-  return ranked[0][0];
+  const lean = local ? null : leanOf(s, home, places, T, "politics");
+  if (!ranked[0]) return lean !== null ? about(lean, "tags") : null;
+  if (ranked[1]?.[1] === ranked[0][1]) return null;
+  // A town at home says nothing beside the subject; a place abroad or home politics is as good a sign as one word.
+  const isAside = leanOf(s, home, places, T, "names") === null || (lean === home && leanOf(s, home, places, T, "places") === lean);
+  return isAside || ranked[0][1] > 1 ? { section: ranked[0][0], source: "tags" } : null;
+}
+
+/**
+ * The country an outlet's address ends on, as an ISO 3166 code, or null: `.com` says
+ * nothing, nor does a country's domain that everybody uses (`genericTlds`: `.tv`, `.io`).
+ */
+export function countryOfOutlet(url: string, T: Tables = tables()): string | null {
+  const tld = tldOf(url);
+  if (tld.length !== 2 || T.genericTlds.has(tld)) return null;
+  return getConfig().pipeline.sectionClassifier.tldCountries[tld] ?? tld.toUpperCase();
 }
 
 /**

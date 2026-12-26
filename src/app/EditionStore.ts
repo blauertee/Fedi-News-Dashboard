@@ -15,11 +15,11 @@ const log = createLogger("edition");
 const EDITION_KEY = "edition";
 /** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`.
  *  Rev 5: composed of stories that say their language (the pool's rev 10): one from before can't be held against the languages chosen.
- *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). */
-const EDITION_REVISION = 6;
+ *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). Rev 7: `country`; the section `national`; `flags.form`. */
+const EDITION_REVISION = 7;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. */
-const PAST_REVISION = 5;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. Rev 6: `country`; the section `national`; `flags.form`. */
+const PAST_REVISION = 6;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
@@ -32,8 +32,8 @@ const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
 /** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
 const EXPLANATIONS_KEY = "editionExplanations";
-/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. */
-const EXPLANATIONS_REVISION = 3;
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. Rev 4: the section `national`, `flags.form`, `regional`, a story's `sectionChecks`. */
+const EXPLANATIONS_REVISION = 4;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {

@@ -94,7 +94,7 @@
     "tabsLabel": "Sections of this edition",
     "names": {
       "overview": "Overview",
-      "germany": "Germany",
+      "national": "{country}",
       "world": "World",
       "region": "Your region",
       "economy": "Business & money",
@@ -106,7 +106,7 @@
     },
     "tabs": {
       "overview": "Overview",
-      "germany": "Germany",
+      "national": "{country}",
       "world": "World",
       "region": "Region",
       "economy": "Business",
@@ -122,7 +122,7 @@
     "contents": "In this edition",
     "alreadyInOverview": "Already in the overview",
     "goTo": {
-      "germany": "On to Germany",
+      "national": "On to: {country}",
       "world": "On to World",
       "region": "On to your region",
       "economy": "On to Business & money",
@@ -133,7 +133,7 @@
       "more": "On to the rest of the news"
     },
     "endOf": {
-      "germany": "That was Germany.",
+      "national": "That was: {country}.",
       "world": "That was World.",
       "region": "That was your region.",
       "economy": "That was Business & money.",
@@ -243,11 +243,10 @@
       "rank": "{rank} of {of}"
     },
     "placeWhy": {
-      "leadPrimary": "The big picture goes to the most important story of your main sources as soon as one of theirs meets all conditions for it.",
-      "lead": "The big picture of the overview goes to the most important story that meets all conditions for it.",
-      "leadCovered": "Several outlets report on it. That is why it got the big picture although another story was slightly more important.",
+      "lead": "The big picture of the overview goes to what most newsrooms report. If no story that meets all conditions for it is reported by more than one, importance decides.",
+      "leadCovered": "The big picture of the overview goes to what most newsrooms report. Among the stories that meet all conditions for it, that is this one.",
       "leadNone": "No story met all conditions for the big picture, so the most important one of the overview that may have one stands there.",
-      "sectionLead": "The big picture of a section goes to its most important recent story that has a picture and a newsroom behind it, if need be to an older one. Your main sources come first. An outlet that has all its places on the page already gets it only if no other has such a story. Your interests only count for the row below.",
+      "sectionLead": "The big picture of a section goes to what most newsrooms report; in a tie importance decides. If no story is strong enough, the section has no big picture. Your interests only count for the row below.",
       "videoLead": "The first video of the row stands at the top.",
       "followUp": "It continues a story you have read.",
       "topics": "Only a followed hashtag brought it. Such stories always stand apart."
@@ -316,6 +315,7 @@
       },
       "legendLabel": "What the numbers on the pictures mean",
       "short": {
+        "event": "no event report",
         "unwarned": "warning",
         "newsroom": "no newsroom",
         "importance": "I {value}",
@@ -332,8 +332,8 @@
         "primary": "Main source"
       },
       "long": {
-        "sectionLead": "most important of its section",
-        "leadPrimary": "main source's most important",
+        "event": "not the report of an event",
+        "sectionLead": "strongest of its section",
         "unwarned": "with a warning",
         "newsroom": "no known newsroom",
         "importance": "Importance {value}",
@@ -348,8 +348,8 @@
         "freshness": "Age {value}",
         "coverage": "{value} newsrooms report",
         "primary": "Main source",
-        "lead": "first to meet all conditions",
-        "leadCovered": "preferred: several report on it",
+        "lead": "most important to meet all conditions",
+        "leadCovered": "reported by most newsrooms",
         "leadNone": "most important with a picture; none met all",
         "fewPosts": "Outlet hardly known"
       },
@@ -461,6 +461,11 @@
       "importance": "Importance"
     },
     "checks": {
+      "event": "The report of an event: no interview, no feature, no appeal, no round-up",
+      "barred": "Not from the section {sections}",
+      "sectionTitle": "Conditions for the big picture of its section, besides",
+      "recent": "At most {age} old",
+      "strong": "At least this many newsrooms report it: {count}. Or an importance of at least {least}",
       "unwarned": "No warning on its picture",
       "newsroom": "From a newsroom",
       "title": "Conditions for the big picture of the overview",
@@ -530,11 +535,17 @@
       "sectionBy": {
         "url": "seen from the article's address",
         "politics": "politics; at home or abroad by tags and headline",
-        "mixed": "miscellaneous, placed by its headline",
+        "news": "crime, accidents, weather; at home or abroad by the places named",
+        "mixed": "miscellaneous, placed by keywords and headline",
         "keywords": "by its tags, against its rubric",
         "outlet": "set so for this outlet",
-        "regional": "regional outlet",
         "tags": "by tags and headline"
+      },
+      "regionBy": {
+        "title": "the headline names “{place}”, a place in your region",
+        "address": "the article's address has “{place}”, a place in your region",
+        "tags": "“{place}”, a place in your region, is among the keywords",
+        "outlet": "a local story of an outlet from your region"
       },
       "language": "Language",
       "languageUnknown": "not recognized",
@@ -542,6 +553,12 @@
       "languagePage": "by what the article's page or the post says",
       "flags": "Kind",
       "live": "Live blog or recurring program",
+      "form": {
+        "interview": "Interview",
+        "feature": "Feature or portrait",
+        "appeal": "Appeal or open letter",
+        "digest": "Round-up or recurring piece"
+      },
       "outlet": "Outlet",
       "article": "Address",
       "openArticle": "Open the article",
@@ -823,9 +840,9 @@
     },
     "findSources": "Find news sources",
     "primary": "Main sources",
-    "primaryHint": "One to three outlets whose stories come first in the overview.",
-    "regional": "Regional sources",
-    "regionalHint": "Their stories appear under “Your region”.",
+    "primaryHint": "One to three outlets whose stories get a head start in the overview.",
+    "regional": "Outlets from your region",
+    "regionalHint": "What these outlets file as local, or under nothing, always counts as from the region. The page recognises papers that report a lot from there by itself.",
     "choose": "Choose",
     "chooseLabel": "Choose {name}",
     "chosenNone": "None yet",
@@ -847,7 +864,6 @@
   },
   "pick": {
     "primaryTitle": "Choose main sources",
-    "regionalTitle": "Choose regional sources",
     "hiddenStoriesTitle": "In other languages",
     "hiddenStoriesText": "These stories aren't on the page because they are in another language, or because their language couldn't be determined.",
     "hiddenStoryFrom": "{outlet} · {language}",
@@ -877,8 +893,8 @@
       "languages": "Languages of stories",
       "sharedPosts": "Shared posts",
       "primarySources": "Main sources",
-      "regionalOutlets": "Regional sources",
       "town": "Weather",
+      "region": "Your region",
       "textSize": "Text size",
       "helperName": "Help",
       "extras": "Extras",
@@ -887,8 +903,8 @@
     "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty sources make for a full edition.",
     "languagesText": "Which languages should stories be in? The page doesn't show stories in other languages then, even if somebody recommends them.",
     "sharedText": "What should the page do with stories that none of your sources posted, but somebody merely passed on?",
-    "primaryText": "Which one to three outlets should come first in the overview?",
-    "regionalText": "Which sources report from the area? Their stories get a section of their own.",
+    "primaryText": "Which one to three outlets should get a head start in the overview?",
+    "regionText": "Would you like a section of its own for stories from the area? Then enter the home town, a village will do. Without a town there is no such section.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",
     "helperText": "Who helps when something stops working? The page then shows this name. A first name is enough.",
     "helperLabel": "First name",
@@ -1100,6 +1116,25 @@
     "addInvalid": "Please enter an address like @name@server.social.",
     "sourceNote": "Sources from Wikidata, the free knowledge base, and from servers run by the publishers themselves. Most followers first, satire last. Anyone can edit Wikidata: check the address below the name.",
     "sourceLink": "More about this data"
+  },
+  "region": {
+    "title": "Your region",
+    "rowHint": "For stories from the area. A village will do.",
+    "hint": "Off until you choose a town. A village will do: the page finds out which state or province it is in, and collects stories from there under “Your region”. The town's name is looked up once at Open-Meteo.com; the names of the region's places come from Wikidata.",
+    "townLabel": "Town or village",
+    "search": "Search",
+    "searching": "Searching …",
+    "choose": "Which town is it?",
+    "noMatch": "No town with this name found.",
+    "failed": "The place search can't be reached right now. Please try again later.",
+    "declined": "Without this permission the town can't be looked up.",
+    "fetching": "Fetching the names of the region's places. This may take a minute.",
+    "savedLater": "Saved. The names of the region's places will follow as soon as the service answers.",
+    "match": "{place} (region: {region})",
+    "matchDetail": "{place}, {detail} (region: {region})",
+    "current": "{region} ({place})",
+    "clear": "Remove",
+    "cleared": "Removed. There is no “Your region” section any more."
   },
   "startPage": {
     "saved": "Saved.",

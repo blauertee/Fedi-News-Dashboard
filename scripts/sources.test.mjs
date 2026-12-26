@@ -117,6 +117,12 @@ const cfg = getConfig().pipeline.sources;
 // ---- what a page and a card say -----------------------------------------------------------------
 
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+// It is always six in the evening: what was posted within the last 22 hours is then of two days.
+{
+  const real = Date.now.bind(Date);
+  const shift = new Date(real()).setHours(18, 0, 0, 0) - real();
+  Date.now = () => real() + shift;
+}
 const DATE = new Date(Date.now() - 2 * HOUR).toISOString();
 const OG = '<meta property="og:type" content="article">';
 const DATED = `<meta property="article:published_time" content="${DATE}">`;
@@ -241,10 +247,10 @@ function memBackend() {
     const b = SourceBook.empty();
     for (const [section, n] of Object.entries(counts)) for (let i = 0; i < n; i++) b.classified("https://blatt.example/x", section);
     const story = { canonicalUrl: "https://blatt.example/neu", outletDomain: "blatt.example", sharers: {} };
-    applyOutletLists(story, { regional: new Set(), satire: new Set() }, b);
+    applyOutletLists(story, { satire: new Set() }, b);
     return story.section;
   };
-  check("an outlet's usual section needs many stories and near unanimity", usual({ science: 9 }) === "science" && usual({ science: 5 }) === undefined && usual({ germany: 6, science: 6 }) === undefined);
+  check("an outlet's usual section needs many stories and near unanimity", usual({ science: 9 }) === "science" && usual({ science: 5 }) === undefined && usual({ national: 6, science: 6 }) === undefined);
 }
 
 // ---- the gate ------------------------------------------------------------------------------------
@@ -329,7 +335,7 @@ const known = {
 
 const K = getConfig().ui.edition;
 const compose = (pool, ctx = {}) => E.compose(pool, null, { now: NOW, standingOf: (i) => storyGate("news", known).standingOf(i), ...ctx });
-const newsroom = (o = {}) => item({ claim: "news", section: "germany", ...o });
+const newsroom = (o = {}) => item({ claim: "news", section: "national", ...o });
 const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) => ({ leadUrl: lead.canonicalUrl, memberUrls: rest.map((m) => m.canonicalUrl) })) });
 {
   const lead = (pool, ctx) => pool.findIndex((i) => i.canonicalUrl === compose(pool, ctx).lead);
@@ -360,7 +366,7 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("the boost that brought a story isn't counted", pop("neu.example", delivered) === pop("neu.example", quiet) && pop("neu.example", item({ engagement: { favourites: 0, reblogs: 1 } })) > pop("neu.example", quiet));
 
   // Who may.
-  check("only a newsroom's story leads", lead([item({ section: "germany", popularity: 0.99 }), newsroom({ popularity: 0.1 })]) === 1);
+  check("only a newsroom's story leads", lead([item({ section: "national", popularity: 0.99 }), newsroom({ popularity: 0.1 })]) === 1);
   check("nor one with a warning, however big", lead([newsroom({ popularity: 0.99, sensitive: true }), newsroom({ popularity: 0.1 })]) === 1);
   check("main sources first", lead([newsroom({ popularity: 0.99 }), newsroom({ outletDomain: "haupt.example", popularity: 0.1 })], { primarySources: new Set(["haupt.example"]) }) === 1);
   const light = K.section.order.find((s) => !K.lead.eligibleSections.includes(s));
@@ -369,19 +375,19 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("…but what many newsrooms report does", lead([newsroom({ popularity: 0.1 }), ...many], grouped(many)) === 1);
   const sectionOf = (...members) => Object.keys(E.composeWithReport(members, null, { ...at, ...grouped(members) }).report.sections).join();
   const says = (section) => newsroom({ section });
-  check("a story is in the section most of its newsrooms put it in", sectionOf(says("culture"), says("germany"), says("germany")) === "germany");
-  check("…a blog has no say, nor who names none; divided, the leading article decides", sectionOf(says("germany"), item({ section: "culture" }), item({ section: "culture" })) === "germany" && sectionOf(says(undefined), says("world")) === "world" && sectionOf(says("culture"), says("germany")) === "culture");
+  check("a story is in the section most of its newsrooms put it in", sectionOf(says("culture"), says("national"), says("national")) === "national");
+  check("…a blog has no say, nor who names none; divided, the leading article decides", sectionOf(says("national"), item({ section: "culture" }), item({ section: "culture" })) === "national" && sectionOf(says(undefined), says("world")) === "world" && sectionOf(says("culture"), says("national")) === "culture");
 
   // The composer's word reaches the page: a section whose best story may not stand out has no big one.
   const shy = Array.from({ length: 8 }, (_, i) => item({ outletDomain: `s${i}.example`, section: "science", popularity: 0.9 - i / 100 }));
-  const loud = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `t${i}.example`, section: i % 2 ? "germany" : "world" }));
+  const loud = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `t${i}.example`, section: i % 2 ? "national" : "world" }));
   const e = compose([...shy, ...loud]);
   const block = (key) => e.blocks.find((b) => b.key === key);
   check("a section of unknown sources has no big story, one of newsrooms has", block("section:science")?.lead === null && typeof block("section:world")?.lead === "string", e.blocks.map((b) => [b.key, b.lead]));
 
   // One outlet has every picture of a section, and all its places on the page are taken: a hole is worse.
-  const plenty = Array.from({ length: 9 }, (_, i) => newsroom({ outletDomain: "viel.example", section: ["germany", "world", "economy"][i % 3], popularity: 0.9, score: 0.9 }));
-  const others = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `u${i}.example`, section: ["germany", "world", "economy"][i % 3], popularity: 0.3, score: 0.3 }));
+  const plenty = Array.from({ length: 9 }, (_, i) => newsroom({ outletDomain: "viel.example", section: ["national", "world", "economy"][i % 3], popularity: 0.9, score: 0.9 }));
+  const others = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `u${i}.example`, section: ["national", "world", "economy"][i % 3], popularity: 0.3, score: 0.3 }));
   const sport = (o) => Array.from({ length: 6 }, (_, i) => newsroom({ outletDomain: `w${i}.example`, section: "sport", imageUrl: null, ...o }));
   const only = newsroom({ outletDomain: "viel.example", section: "sport", popularity: 0.2, score: 0.1 });
   const sportOf = (pool) => { const e = compose(pool); return { e, sport: e.blocks.find((b) => b.key === "section:sport") }; };
@@ -392,7 +398,7 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   const choice = sportOf([...plenty, ...others, ...sport().map((i, k) => (k ? i : { ...i, imageUrl: "https://i.example/p.jpg", popularity: 0.1 })), { ...only, popularity: 0.99 }]);
   check("…but an outlet that still has places comes first", new URL(choice.sport.lead).hostname === "w0.example" && !choice.e.relaxed.some((r) => r.cap === "section.bigStory"), [choice.sport.lead, choice.e.relaxed]);
   const late = newsroom({ outletDomain: "x.example", section: "sport", ageH: K.lead.sectionMaxAgeMs / HOUR + 3 });
-  check("yesterday's picture is better than none, a recent one better than that", sportOf([...others, ...sport(), late]).sport.lead === late.canonicalUrl && sportOf([...others, ...sport(), late, only]).sport.lead === only.canonicalUrl);
+  check("one of the day before is none any more: a plain list", sportOf([...others, ...sport(), late]).sport.lead === null && sportOf([...others, ...sport(), late, only]).sport.lead === only.canonicalUrl);
   check("…a month-old article isn't", sportOf([...others, ...sport(), reshared({ section: "sport" })]).sport.lead === null);
 }
 

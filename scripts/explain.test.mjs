@@ -268,13 +268,12 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   check(`${name}: whoever meets every condition is who could have led`, could.length === report.leadEligible && record.lead.eligible === could.length, [could.length, report.leadEligible]);
   if (could.length > 0) {
     const value = (a) => a.story.by.importance.value;
-    const byMain = could.filter((a) => a.story.by.importance.terms.some((t) => t.key === "primary"));
-    const most = (list) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
-    const best = most(byMain.length > 0 ? byMain : could);
+    const newsrooms = (a) => a.story.by.importance.terms.find((t) => t.key === "coverage").with.count.count;
+    const counted = (a) => (newsrooms(a) >= K.lead.clusterMinOutlets ? newsrooms(a) : 0);
+    const best = could.reduce((a, b) => (counted(b) - counted(a) || value(b) - value(a)) > 0 ? b : a);
     const lead = stands.get(edition.lead);
-    const outlets = lead.story.by.importance.terms.find((t) => t.key === "coverage").with.count.count;
-    check(`${name}: the lead is the most important of them — of the main sources' if there are any —, or widely reported and nearly so`,
-      value(lead) === value(best) ? record.lead.why === (value(best) === value(most(could)) ? "lead" : "leadPrimary") : record.lead.why === "leadCovered" && outlets >= K.lead.clusterMinOutlets && value(lead) >= value(best) - K.lead.clusterPreferMargin);
+    check(`${name}: the lead is what most newsrooms report, from two on, else the most important`,
+      counted(lead) === counted(best) && value(lead) === value(best) && record.lead.why === (counted(lead) > 0 ? "leadCovered" : "lead"));
   } else check(`${name}: nobody could: no lead`, edition.lead === null);
 
   const own = [...stands.values()].filter((a) => a.story.rank && !a.viaTag);
@@ -301,7 +300,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
 
 {
   const plain = item("plain", { section: "world", ageH: 6 });
-  const star = { section: "germany", popularity: 0.95 };
+  const star = { section: "national", popularity: 0.95 };
   const url = "https://ostar.example/star";
   const cases = {
     unread: { read: true },
@@ -310,7 +309,8 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     plain: { flags: { opinion: true } },
     single: { title: "tagesschau in 100 Sekunden" },
     steady: { flags: { live: true } },
-    section: { section: "sport" },
+    event: { flags: { form: "interview" } },
+    section: { section: "culture" },
     picture: { imageUrl: null },
     fresh: { ageH: K.lead.maxAgeMs / HOUR + 0.1 },
   };
@@ -324,12 +324,13 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     return { lead: edition.lead, checks: record.articles.find((a) => a.url === url).story.checks };
   };
   check("meets every condition: leads", lead({}).lead === url && lead({}).checks.every((c) => c.ok));
-  check("the checklist has a case here for every condition", same(lead({}).checks.map((c) => c.key).sort(), Object.keys(cases).sort()), lead({}).checks);
+  check("the checklist has a case here for every condition", same(lead({}).checks.map((c) => c.key).sort(), [...Object.keys(cases), "barred"].sort()), lead({}).checks);
   check("what isn't asked is said, as long as it isn't", E.NOT_ASKED.every((key) => !lead({}).checks.some((c) => c.key === key)));
   for (const [rule, over] of Object.entries(cases)) {
     const got = lead(over);
     check(`fails only "${rule}": doesn't lead, and that line says so`, got.lead === plain.canonicalUrl && same(got.checks.filter((c) => !c.ok).map((c) => c.key), [rule]), got);
   }
+  check("sport fails two: its section, and that it is barred however many report it", same(lead({ section: "sport" }).checks.filter((c) => !c.ok).map((c) => c.key), ["barred", "section"]));
   // An old article somebody shared again: old it is, and the explanation says since when.
   {
     const published = new Date(NOW - 20 * 24 * HOUR).toISOString();
@@ -399,8 +400,8 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   const quiet = Object.fromEntries([["quiet.example", { u: [], x: Array(30).fill(0) }], ["loud.example", { u: [], x: Array.from({ length: 50 }, (_, i) => Math.log1p(20 + i)) }]]);
   const baselines = new BaselineSnapshot(quiet);
   const ranker = new Ranker(getConfig().ranking);
-  const zero = item("zero", { outletDomain: "quiet.example", section: "germany", ageH: 0.5, fav: 0 });
-  const viral = item("viral", { outletDomain: "loud.example", section: "germany", ageH: 5, fav: 300, boosts: 200 });
+  const zero = item("zero", { outletDomain: "quiet.example", section: "national", ageH: 0.5, fav: 0 });
+  const viral = item("viral", { outletDomain: "loud.example", section: "national", ageH: 5, fav: 300, boosts: 200 });
   for (const i of [zero, viral]) i.popularity = i.score = ranker.popularity(baselines, i.outletDomain, reactionsOf(i));
   const trace = E.newTrace();
   const edition = E.compose([zero, viral], null, { now: NOW }, trace);
@@ -456,7 +457,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     of(i, "age").with.age.span / 60_000, record.ranked, record.lead.eligible,
   ];
   if (process.env.VERBOSE) console.log(JSON.stringify([article, next.article].map((a) => [a.title, a.favourites, a.reblogs, a.popularity, a.story.by.importance, a.story.others.length]), null, 1));
-  check("the documented example is what comes out", same(told, ["VW-Tarifr", 0, 0, "0.36", "0.36", "0.11", "0.55", "0.14", "1.00", "1.79", "1.79", "0.90", "1.73", 30, 57, 30]), told);
+  check("the documented example is what comes out", same(told, ["VW-Tarifr", 0, 0, "0.36", "0.36", "0.11", "0.55", "0.14", "1.00", "1.79", "1.79", "0.90", "1.73", 30, 57, 13]), told);
 }
 
 // ---- the desk, with the switch off and on ------------------------------------------------------------------------------------
@@ -464,7 +465,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
 const KEY = "CACHE|editionExplanations";
 async function desk(on, seed = 21) {
   const { m, reads, writes, storage } = memory();
-  const items = madeUp(150, 9, seed).map((i) => ({ ...i, claim: "news", lang: i.canonicalUrl.length % 5 === 0 ? "en" : "de" }));
+  const items = madeUp(150, 9, seed).map((i) => ({ ...i, ...(i.section ? { filed: { section: i.section } } : {}), claim: "news", lang: i.canonicalUrl.length % 5 === 0 ? "en" : "de" }));
   await storage.set("CACHE", "x", 1, 1);
   const base = await scored(items);
   for (const [k, v] of base.m) if (!m.has(k)) m.set(k, structuredClone(v));
@@ -666,7 +667,7 @@ async function desk(on, seed = 21) {
   check("…a story of a hashtag is counted among those", at({ view: "overview", role: "topics" }, { viaTag: "T" }).parts.find((p) => p.key === "rank").with.of.count === 3);
   check("…interests that couldn't be read are left out, not made up", !short(at(row, { scoreBy: undefined })).includes("I "));
   const facts = plain(readoutFacts(at(lead)));
-  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Redaktionen berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
+  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Redaktionen berichten, Leitquelle, die meisten Redaktionen berichten, Quelle kaum bekannt", facts);
   const anew = at(row, {}, false);
   check("worked out afterwards: marked, and said", anew.isRecomputed && !at(row).isRecomputed && readoutFacts(anew).startsWith("neu berechnet, Wichtigkeit"));
   check("nothing known about a story: no numbers", readoutOf(record, undefined, row, false).parts.length === 0 && readoutFacts(readoutOf(record, undefined, row, false)) === read("public/lang/de-DE.json").ranking.gone);
@@ -717,7 +718,7 @@ async function desk(on, seed = 21) {
     check(`${tag}: every term, check and remark that came up has its words`, missing.length === 0, missing);
     check(`${tag}: …as has what isn't asked`, E.NOT_ASKED.every((k) => words.notAsked[k]));
   }
-  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 9, [...keys.terms]);
+  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 11, [...keys.terms]);
 }
 
 // ---- where topics, section and language come from -----------------------------------------------------------------------------------------

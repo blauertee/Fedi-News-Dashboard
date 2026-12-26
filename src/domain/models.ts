@@ -5,17 +5,17 @@ export type ContentKind = "article" | "video";
 
 /**
  * The front page's fixed sections. Structural, like the topic roots: the page
- * layout and the locale files name exactly these ids. `germany` is domestic
- * news and national politics, `world` everything abroad (Austria and
- * Switzerland included), `region` one state, city or district, `economy` also
+ * layout and the locale files name exactly these ids. `national` is domestic
+ * news and politics of the user's country, whichever that is (`app/HomeCountry`), `world`
+ * everything abroad, `region` the user's own state (only once one is set), `economy` also
  * money and consumer topics, `science` also health, climate and technology,
- * `culture` also society, media, travel and "Panorama". Their order and rules on
+ * `culture` also society, media and travel. Their order and rules on
  * the page: `ui.edition.section` in config.
  */
-export type SectionId = "germany" | "world" | "region" | "economy" | "science" | "culture" | "sport";
+export type SectionId = "national" | "world" | "region" | "economy" | "science" | "culture" | "sport";
 
 export const SECTION_IDS: readonly SectionId[] = [
-  "germany",
+  "national",
   "world",
   "region",
   "economy",
@@ -25,8 +25,14 @@ export const SECTION_IDS: readonly SectionId[] = [
 ];
 
 /**
- * What kind of story an item is, beyond article/video. Only ever set to `true`;
- * an absent flag means "no sign of it", not "certainly not" — the detection is
+ * An article that isn't the report of an event: a conversation; a reportage, a portrait, a
+ * "When the …" piece; an open letter or a call for donations; a recurring round-up or a dossier.
+ */
+export type StoryForm = "interview" | "feature" | "appeal" | "digest";
+
+/**
+ * What kind of story an item is, beyond article/video. Only ever set to `true`
+ * (or to the form it has); an absent flag means "no sign of it", not "certainly not" — the detection is
  * conservative (`pipeline/stages/StoryFlagger`).
  */
 export interface StoryFlags {
@@ -38,6 +44,8 @@ export interface StoryFlags {
   paywalled?: true;
   /** A live blog, a news ticker or a recurring format ("tagesschau in 100 Sekunden"). */
   live?: true;
+  /** What it is instead of a news report. */
+  form?: StoryForm;
 }
 
 /** Mastodon preview card (the subset the pipeline relies on). */
@@ -203,6 +211,23 @@ export interface SharerStats extends Engagement {
 /** What a page declares itself to be: a newsroom's story, a dated article, or no story at all (`sources/pageClaim`). */
 export type PageClaim = "news" | "article" | "page";
 
+/** The places of the user's region a story names. */
+export interface NearMark {
+  /** For which region and which state of its place names this was worked out. */
+  stamp: string;
+  /** Its page files it as local, wherever that is. */
+  local?: true;
+  /** Its address names a place outside the region. */
+  elsewhere?: true;
+  /** The place, as it is written there, and where it stands. */
+  place?: string;
+  by?: "title" | "address" | "tags";
+  /** It means the place beyond reasonable doubt. */
+  sure?: true;
+  /** A town `known` everywhere by this name, or the only place that has it; absent: one of several. */
+  name?: "known" | "unique";
+}
+
 /**
  * A story of the news pool. Card fields come first, enrichment (topics, tags,
  * section) and the score follow in the pipeline. What the page shows of it is
@@ -271,6 +296,16 @@ export interface NewsItem {
    * Absent when nothing says so clearly — no section is better than a wrong one.
    */
   section?: SectionId;
+  /**
+   * What the story itself says of that, whoever reads it: its section, and the country it is
+   * about if that is what the section rests on (ISO 3166, several joined by `+`).
+   * `section` follows from it and from where the user is at home (`app/HomeDesk`).
+   */
+  filed?: { section?: SectionId; country?: string };
+  /** What it says of the user's region, once one is set (`region/regionMatcher`). */
+  near?: NearMark;
+  /** Why it is under `region`: the place it names and where, or that its outlet is from there. */
+  regional?: { by: "title" | "address" | "tags" | "outlet"; place?: string };
   /** What kind of story it is; absent when no flag applies. */
   flags?: StoryFlags;
   /**
