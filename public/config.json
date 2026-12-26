@@ -863,7 +863,8 @@
     "interests": {
       "neutral": 0,
       "levels": [-1, -0.5, 0, 0.5, 1],
-      "heatToneThreshold": 0.2
+      "learnedMax": 10,
+      "othersMax": 100
     },
     "edition": {
       "awayMs": 1800000,

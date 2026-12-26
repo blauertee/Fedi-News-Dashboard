@@ -8,6 +8,7 @@ import { InterestLearner } from "../topics/InterestLearner.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
+import { interestRows } from "../topics/interestRows.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
 import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
@@ -282,9 +283,9 @@ export class App {
     });
     blocked.clear(); // from here on the list the user can change counts
     const interests = new InterestsDialog(this.root, {
-      loadTree: () => this.topicStore.getTree(),
-      onChangeInterest: (id, value) => void attempt("store an interest", this.topicStore.setInterest(id, value)),
-      onToggleLock: (id, locked) => void attempt("store an interest", this.topicStore.setLocked(id, locked)),
+      load: async () => interestRows(await this.topicStore.getTree()),
+      onChoose: (id, level) => this.setInterest(id, getConfig().ui.interests.levels[level]!, true),
+      onReset: (id) => this.setInterest(id, getConfig().ui.interests.neutral, false),
     });
     const logout = new LogoutDialog(this.root, { instance, onConfirm: (keep) => void this.handleLogout(keep) });
     const settings = new SettingsController(this.root, {
@@ -351,6 +352,12 @@ export class App {
     await this.startScheduler();
     front.poolChanged();
     void this.maybeOpenDiscover();
+  }
+
+  /** `chosen`: by the user, so learning leaves it alone from now on. */
+  private setInterest(id: string, value: number, chosen: boolean): void {
+    void attempt("store an interest", this.topicStore.setInterest(id, value));
+    void attempt("store an interest", this.topicStore.setLocked(id, chosen));
   }
 
   /** Read the saved pool, once. */

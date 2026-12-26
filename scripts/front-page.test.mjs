@@ -25,6 +25,7 @@ const { outletNameFrom, nameOfDomain, outletNames } = await import(`${B}/pipelin
 const { followUpMatcher } = await import(`${B}/pipeline/followUps.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
+const { interestRows, levelOf } = await import(`${B}/topics/interestRows.js`);
 const { CooccurrenceStore } = await import(`${B}/topics/CooccurrenceStore.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { BlockedOutletStore } = await import(`${B}/app/BlockedOutletStore.js`);
@@ -207,6 +208,15 @@ function item(id, over = {}) {
   check("read: forgotten after a while", (await history.list(NOW + 3 + getConfig().cache.readKeepMs)).length === 0);
   await Promise.all(Array.from({ length: getConfig().cache.readMax + 3 }, (_, i) => history.add(story(`r${i}`), NOW + 10 + i)));
   check("read: capped", (await history.list(NOW + 1000)).length === getConfig().cache.readMax);
+}
+
+// ---- topics as the Interests dialog lists them --------------------------------------------------------
+{
+  const topic = (label, interest, df = 1, locked = false) => [label, { id: label, label, parents: [], children: [], df, interest, locked }];
+  const rows = interestRows(Object.fromEntries([topic("seen", 0, 9), topic("hated", -0.9), topic("liked", 0.3), topic("set", 0, 1, true), topic("often", 0, 20)]));
+  check("topics: the strongest first, then the most frequent", rows.map((r) => r.id).join() === "hated,liked,often,seen,set", rows.map((r) => r.id));
+  check("topics: chosen, learned or just seen", rows.filter((r) => r.chosen).map((r) => r.id).join() === "set" && rows.filter((r) => r.learned).map((r) => r.id).join() === "hated,liked");
+  check("topics: the nearest of the five levels", rows.find((r) => r.id === "hated").level === 0 && rows.find((r) => r.id === "liked").level === 3 && levelOf(0) === 2 && levelOf(1) === 4);
 }
 
 // ---- less, more, nothing from here — and back ------------------------------------------------------

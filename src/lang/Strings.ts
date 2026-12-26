@@ -394,28 +394,28 @@ export interface Strings {
   interests: {
     title: string;
     hint: string;
+    search: string;
+    chosen: string;
+    learned: string;
+    others: string;
+    /** Low → high (match `ui.interests.levels`). */
+    level: {
+      hide: string;
+      less: string;
+      normal: string;
+      more: string;
+      love: string;
+    };
+    /** `{topic}` */
+    lessOf: string;
+    /** `{topic}` */
+    moreOf: string;
+    reset: string;
+    /** `{topic}` */
+    resetLabel: string;
+    showAll: string;
     empty: string;
-    editorEmpty: string;
-    done: string;
-    /** `{parent}` */
-    lineageRelative: string;
-    lineageTopLevel: string;
-    lineageStandalone: string;
-    /** The 5 affinity levels, low → high (match `ui.interests.levels`). */
-    levelHide: string;
-    levelLess: string;
-    levelNeutral: string;
-    levelMore: string;
-    levelLove: string;
-    /** Lock toggle title (freeze / resume automatic learning). */
-    lock: string;
-    unlock: string;
-    /** Shown in the editor when the selected topic is locked. */
-    lockedNote: string;
-    /** `{count}` — how many stories mention the topic. */
-    dfTitle: Plural;
-    /** Title of a topic's affinity bar. `{value}` — a percentage. */
-    heatTitle: string;
+    none: string;
   };
   /** ui/VideoPlayerDialog.ts — the inline video player. */
   video: {

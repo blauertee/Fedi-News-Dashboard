@@ -9,7 +9,7 @@
  *
  *   --pictures <dir>    local pictures to show (default: none, every story is text only)
  *   --views a,b         views to open (default overview,germany,videos), and what lies over them:
- *                       menu, why, editions, saved, read, settings, settings-<page>, pick, logout, player
+ *                       menu, why, editions, saved, read, interests, settings, settings-<page>, pick, logout, player
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
  *   --read url,…        addresses in the read history   --weather
@@ -18,6 +18,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
+import { TOPICS } from "./front-page.fixtures.mjs";
 
 const [poolFile, at, outDir, ...rest] = process.argv.slice(2);
 if (!poolFile || !at || !outDir) {
@@ -74,6 +75,7 @@ await evaluate(send, `(async () => {
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);
+  await s.set("PROFILE", "topics:tree", ${JSON.stringify(TOPICS)}, 3);
   await s.set("PROFILE", "appearance", { textSize: ${JSON.stringify(opt("text", "normal"))}, theme: ${JSON.stringify(opt("theme", "auto"))} }, 1);
   const items = ${JSON.stringify(pool)};
   const read = ${JSON.stringify(read)};
@@ -95,6 +97,7 @@ const OVER = {
   editions: click(".when"),
   saved: `[...document.querySelectorAll(".view:not([hidden]) .save[aria-pressed=false]")].slice(0, 4).forEach((b) => b.click()); ${wait(500)} ${click("#saved-btn")}`,
   read: `window.open = () => null; [...document.querySelectorAll(".view:not([hidden]) .item .title a")].slice(0, 4).forEach((a) => a.click()); ${wait(500)} ${click("#saved-btn")} ${wait(500)} ${click("#saved-tab-read")}`,
+  interests: click("#interests-btn"),
   settings: click("#settings-btn"),
   ...Object.fromEntries(["display", "news", "sources", "topics", "extras", "simple", "account"].map((p) => [`settings-${p}`, `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click(`#settings-tab-${p}`)}`])),
   pick: `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click("#settings-tab-sources")} ${click("#settings-primary")}`,

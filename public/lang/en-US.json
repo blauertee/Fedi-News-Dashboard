@@ -313,27 +313,26 @@
     "done": "Done"
   },
   "interests": {
-    "title": "Topic interests",
-    "hint": "Pick a topic and choose how much of it you want to see, from Hide to Love. The app also learns from what you open and dismiss; lock a topic to keep your choice.",
-    "empty": "No topics yet. Once your news has loaded, come back here.",
-    "editorEmpty": "Pick a topic above to choose how much of it you want to see.",
-    "done": "Done",
-    "lineageRelative": "Part of {parent}",
-    "lineageTopLevel": "Main topic",
-    "lineageStandalone": "Separate topic",
-    "levelHide": "Hide",
-    "levelLess": "Less",
-    "levelNeutral": "Normal",
-    "levelMore": "More",
-    "levelLove": "Love",
-    "lock": "Lock: stop learning this topic",
-    "unlock": "Unlock: learn this topic again",
-    "lockedNote": "Locked: the app won't change this topic by itself.",
-    "dfTitle": {
-      "one": "Seen in {count} story",
-      "other": "Seen in {count} stories"
+    "title": "Interests",
+    "hint": "What would you like to read more of, and what less of? Where you choose nothing, the page goes by what you open. The overview is not affected.",
+    "search": "Find a topic",
+    "chosen": "Chosen by you",
+    "learned": "From what you read",
+    "others": "Other topics",
+    "level": {
+      "hide": "Hidden",
+      "less": "Less",
+      "normal": "Normal",
+      "more": "More",
+      "love": "Much more"
     },
-    "heatTitle": "Interest: {value}"
+    "lessOf": "Less {topic}",
+    "moreOf": "More {topic}",
+    "reset": "Reset",
+    "resetLabel": "Reset {topic}",
+    "showAll": "Show all topics",
+    "empty": "No topics yet. Come back once you have read a few stories.",
+    "none": "No topic matches your search."
   },
   "video": {
     "dialogLabel": "Video player",

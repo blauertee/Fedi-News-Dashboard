@@ -313,27 +313,26 @@
     "done": "Fertig"
   },
   "interests": {
-    "title": "Ihre Interessen",
-    "hint": "Wählen Sie ein Thema und legen Sie fest, wie viel Sie davon sehen möchten – von „Ausblenden“ bis „Sehr gern“. Die App lernt auch aus dem, was Sie öffnen und wegklicken; halten Sie ein Thema fest, damit Ihre Wahl bleibt.",
-    "empty": "Noch keine Themen. Sobald Ihre Nachrichten geladen sind, schauen Sie hier wieder vorbei.",
-    "editorEmpty": "Wählen Sie oben ein Thema, um festzulegen, wie viel Sie davon sehen möchten.",
-    "done": "Fertig",
-    "lineageRelative": "Teil von {parent}",
-    "lineageTopLevel": "Hauptthema",
-    "lineageStandalone": "Eigenständiges Thema",
-    "levelHide": "Ausblenden",
-    "levelLess": "Weniger",
-    "levelNeutral": "Normal",
-    "levelMore": "Mehr",
-    "levelLove": "Sehr gern",
-    "lock": "Festhalten: Die App ändert dieses Thema nicht mehr",
-    "unlock": "Freigeben: Die App darf dieses Thema wieder anpassen",
-    "lockedNote": "Festgehalten: Die App ändert dieses Thema nicht von selbst.",
-    "dfTitle": {
-      "one": "Kommt in {count} Nachricht vor",
-      "other": "Kommt in {count} Nachrichten vor"
+    "title": "Interessen",
+    "hint": "Wovon möchten Sie mehr lesen, wovon weniger? Wo Sie nichts wählen, richtet sich die Seite danach, was Sie öffnen. Der Überblick bleibt davon unberührt.",
+    "search": "Thema suchen",
+    "chosen": "Von Ihnen gewählt",
+    "learned": "Aus dem, was Sie lesen",
+    "others": "Weitere Themen",
+    "level": {
+      "hide": "Ausgeblendet",
+      "less": "Weniger",
+      "normal": "Normal",
+      "more": "Mehr",
+      "love": "Viel mehr"
     },
-    "heatTitle": "Interesse: {value}"
+    "lessOf": "Weniger {topic}",
+    "moreOf": "Mehr {topic}",
+    "reset": "Zurücksetzen",
+    "resetLabel": "{topic} zurücksetzen",
+    "showAll": "Alle Themen zeigen",
+    "empty": "Noch keine Themen. Schauen Sie wieder vorbei, wenn Sie ein paar Meldungen gelesen haben.",
+    "none": "Kein Thema passt zu Ihrer Suche."
   },
   "video": {
     "dialogLabel": "Videoplayer",

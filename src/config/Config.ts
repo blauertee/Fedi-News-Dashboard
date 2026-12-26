@@ -839,8 +839,10 @@ export interface AppConfig {
       neutral: number;
       /** Discrete affinity levels the dialog offers (a values), low → high. */
       levels: number[];
-      /** |affinity| at/above which the heat-bar tints up/down instead of neutral. */
-      heatToneThreshold: number;
+      /** Learned topics listed when the dialog opens: the strongest. */
+      learnedMax: number;
+      /** Other topics listed on request; the search finds every one. */
+      othersMax: number;
     };
     /** ui/editionLogic.ts + app/EditionStore.ts — the front page, composed as editions. */
     edition: EditionConfig;
@@ -1620,7 +1622,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     interests: {
       neutral: 0,
       levels: [-1, -0.5, 0, 0.5, 1],
-      heatToneThreshold: 0.2,
+      learnedMax: 10,
+      othersMax: 100,
     },
     edition: {
       awayMs: 30 * 60 * 1000,

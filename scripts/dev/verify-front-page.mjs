@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { MINUTE, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
+import { MINUTE, TOPICS, clockScript, item, pool, rawStatus, seedScript, server } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -553,7 +553,7 @@ const scenarios = {
     for (const lang of ["de-DE", "en-US"]) {
       for (const [width, height, textSize] of [[1366, 650, "normal"], [1093, 520, "large"], [390, 844, "large"]]) {
         const tag = `${lang} ${width}`;
-        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], blockedOutlets: [["blocked.example"], 1] } });
+        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], blockedOutlets: [["blocked.example"], 1], "topics:tree": [TOPICS, 3] } });
         const s = await session(`windows-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", seed });
         const look = async (name) => {
           await sleep(200);
@@ -581,6 +581,10 @@ const scenarios = {
           await window_("saved", ["#saved-btn"], async () => {
             await s.click("#saved-tab-read");
             await look("read");
+          });
+          await window_("interests", ["#interests-btn"], async () => {
+            await s.click("#interests-all");
+            await look("interests-all");
           });
           await window_("settings", ["#settings-btn"], async () => {
             for (const page of ["news", "sources", "topics", "extras", "simple", "account"]) {
@@ -754,6 +758,25 @@ const scenarios = {
       check("…removed again, on the page too", (await s.until("document.querySelectorAll('#saved-panel-saved .rows li').length", (n) => n === 0)) === 0 && (await s.ev("document.querySelectorAll('.is-saved').length")) === 0);
       await s.key("Escape");
 
+      await s.ev(`window.__fedi.storage.set("PROFILE", "topics:tree", ${JSON.stringify(TOPICS)}, 3)`);
+      const lists = "[...document.querySelectorAll('#interests-dialog section')].map((s) => s.querySelector('h3').textContent + ': ' + [...s.querySelectorAll('li')].map((l) => l.dataset.topic + ' ' + l.querySelector('output').textContent).join(', '))";
+      const topic = (id) => s.ev(`window.__fedi.tree().then((t) => [t[${JSON.stringify(id)}].interest, t[${JSON.stringify(id)}].locked].join())`);
+      await s.click("#interests-btn");
+      await s.until(Q.dialog, Boolean);
+      const [chosen, learned, more] = await s.ev(lists);
+      check("interests: what was chosen, then what was learned, the strongest first", chosen === "Von Ihnen gewählt: wissenschaft Viel mehr, promis Ausgeblendet" && learned.startsWith("Aus dem, was Sie lesen: raumfahrt Mehr, klimawandel Mehr, fußball-bundesliga Weniger") && !more, [chosen, learned, more]);
+      await s.shot("interests");
+      await s.click("[data-topic=raumfahrt] .step button:last-child");
+      await s.until("window.__fedi.tree().then((t) => t.raumfahrt.locked)", Boolean);
+      check("…a step more is stored, and holds from now on", (await topic("raumfahrt")) === "1,true" && (await s.ev(lists))[1].includes("raumfahrt Viel mehr"));
+      await s.click("[data-topic=promis] .act");
+      await s.until("window.__fedi.tree().then((t) => t.promis.locked)", (v) => v === false);
+      check("…\"Reset\" hands the topic back to learning", (await topic("promis")) === "0,false" && (await s.ev(lists))[0].includes("promis Normal"));
+      await s.ev("(() => { const i = document.querySelector('#interests-search'); i.value = 'VERK'; i.dispatchEvent(new Event('input')); return 0; })()");
+      check("…the search finds every topic", JSON.stringify(await s.ev(lists)) === JSON.stringify(["Weitere Themen: verkehr Normal"]), await s.ev(lists));
+      await s.key("Escape");
+      await s.until(Q.dialog, (d) => d === null);
+
       const old = await s.ev(Q.order);
       await s.click("#settings-btn");
       await s.until(visible("#settings-tab-news"), Boolean);
@@ -772,7 +795,7 @@ const scenarios = {
       await leaving(s.send);
       await s.click("#logout-confirm");
       await started(s.send);
-      check("signed out: the sign-in page, editions and reading history gone, settings kept", (await s.ev("!!document.querySelector('.login')")) && (await s.ev("window.__fedi.storage.list('CACHE')")).length === 0 && (await s.ev("window.__fedi.storage.list('PROFILE')")).includes("primarySources"));
+      check("signed out: the sign-in page, editions and reading history gone, settings kept", (await s.until("!!document.querySelector('.login')", Boolean)) && (await s.ev("window.__fedi.storage.list('CACHE')")).length === 0 && (await s.ev("window.__fedi.storage.list('PROFILE')")).includes("primarySources"), [await s.ev("document.querySelector('#app').innerText.slice(0, 80)"), await s.ev("window.__fedi.storage.list('CACHE')"), await s.ev("window.__fedi.storage.list('PROFILE')")]);
       await s.shot("login");
       reportErrors(s);
     } finally { s.close(); }
