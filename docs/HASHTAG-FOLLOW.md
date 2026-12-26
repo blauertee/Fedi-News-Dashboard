@@ -546,6 +546,11 @@ hashtag (§2), and is the one place where stored ids are brought up to date
 | affinity, lock | the same | the veto (`< 0`); the explicit wish (locked, at the highest level) |
 | the seeded roots | `SEED_TOPIC_ROOTS` | `seedRoot` |
 
+A story nobody tagged may have topics that were read out of its headline (TOPICS.md §10).
+They are in `NewsItem.topics` and count in `n` and `df` like any other. In `by`,
+`spelled` and `hashtags` they are not: a hashtag is only worth following if at least two
+newsrooms really *tag* with it.
+
 Not from there: rubrics and brands (article addresses), supply (the server). Co-occurrence
 *pairs* aren't used.
 
