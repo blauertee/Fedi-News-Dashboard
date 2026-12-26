@@ -16,6 +16,7 @@ import {
   SATIRE_SOURCES,
   SAVED_STORIES,
   SETUP_STATE,
+  SHARED_POSTS_CHOICE,
   SIMPLE_MODE,
   STORY_LANGUAGES,
   TOPIC_SPLITS,
@@ -29,6 +30,7 @@ import { isOutletIdList } from "./OutletListStore.js";
 import { isAppearance } from "./AppearanceStore.js";
 import { isSavedList } from "./SavedStore.js";
 import { isLanguageList } from "./StoryLanguageStore.js";
+import { isSharedPosts } from "./SharedPostsStore.js";
 import { isHelperName } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { APP_VERSION } from "./version.js";
@@ -138,6 +140,7 @@ function transferRules(): Map<string, TransferRule> {
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
     [SAVED_STORIES.key, { rev: SAVED_STORIES.rev, part: "saved", valid: isSavedList }],
     [STORY_LANGUAGES.key, { rev: STORY_LANGUAGES.rev, part: "settings", valid: isLanguageList }],
+    [SHARED_POSTS_CHOICE.key, { rev: SHARED_POSTS_CHOICE.rev, part: "settings", valid: isSharedPosts }],
     [APPEARANCE.key, { rev: APPEARANCE.rev, part: "settings", valid: isAppearance }],
     [UI_LOCALE.key, { rev: UI_LOCALE.rev, part: "language", valid: validLocale }],
   ]);

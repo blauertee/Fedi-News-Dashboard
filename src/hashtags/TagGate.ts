@@ -9,10 +9,10 @@ import { WallCacheStore } from "../app/WallCacheStore.js";
 import { LocaleStore } from "../app/LocaleStore.js";
 import { StoryLanguageStore } from "../app/StoryLanguageStore.js";
 import { browserLanguages, primarySubtag, resolveLocale } from "../lang/locale.js";
-import { PoolMemory, recognisedOutlets } from "./PoolMemory.js";
+import { recognisedOutlets } from "../app/loadStoryGate.js";
 import { strangerProblem, type StrangerRules } from "./supply.js";
 import { tagKey } from "./specificity.js";
-import { dayOf } from "./evidence.js";
+import { dayOf } from "../util/days.js";
 import { canonicalUrl, domainOf } from "../util/url.js";
 import { isItemExpired } from "../util/age.js";
 import { getConfig } from "../config/Config.js";
@@ -156,14 +156,13 @@ export class TagGate {
     if (managed.size === 0) return null;
     const now = this.now();
     const pool = await new WallCacheStore(this.storage).load();
-    const facts = await new PoolMemory(this.storage).load();
     const languages = await userLanguages(this.storage);
     return {
       managed,
       manual: new Set(state.manual),
       me: state.accountId,
       blocked: await new BlockedOutletStore(this.storage).getBlocked(),
-      rules: { now, languages, outlets: await recognisedOutlets(this.storage, facts, languages), knobs: getConfig().hashtagFollow.gate },
+      rules: { now, languages, outlets: await recognisedOutlets(this.storage), knobs: getConfig().hashtagFollow.gate },
       known: new Set(pool.map((i) => i.canonicalUrl)),
       inPool: new Map(pool.filter((i) => i.viaTag && !isItemExpired(i, now)).map((i) => [i.canonicalUrl, tagKey(i.viaTag!)])),
     };

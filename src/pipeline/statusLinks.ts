@@ -59,6 +59,16 @@ export function articleLink(status: MastodonStatus): string | null {
   return null;
 }
 
+/** Whether an address is that of a profile or a post on some server of the Fediverse. */
+export function isFediversePath(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    return getConfig().pipeline.statusLinks.fediversePathPatterns.some((p) => new RegExp(p, "i").test(pathname));
+  } catch {
+    return false;
+  }
+}
+
 /** Whether an address is on the public internet, by its host name (see `isPublicHost`). */
 export function isPublicUrl(url: string): boolean {
   const host = hostOf(url);
@@ -67,10 +77,16 @@ export function isPublicUrl(url: string): boolean {
 
 /** Whether the post links anywhere but to people and hashtags (a card may still come). */
 export function hasPlainLink(status: MastodonStatus): boolean {
-  return anchors(status.content).some(
+  return plainLink(status) !== null;
+}
+
+/** The first address a post links to that is no person and no hashtag — article or not. */
+export function plainLink(status: MastodonStatus): string | null {
+  const found = anchors(status.content).find(
     ({ href, classes, rel }) =>
       httpUrl(href) !== null && !classes.includes("mention") && !classes.includes("hashtag") && !rel.includes("tag"),
   );
+  return found ? httpUrl(found.href) : null;
 }
 
 /** Whether a post links to one of the outlet's own appeals: donations, subscriptions, shop. */

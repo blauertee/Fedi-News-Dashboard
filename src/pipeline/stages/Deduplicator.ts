@@ -1,5 +1,6 @@
 import type { Engagement, MastodonStatus } from "../../domain/models.js";
 import { canonicalUrl } from "../../util/url.js";
+import { originalOf } from "../../sources/sourceKind.js";
 
 /**
  * Pipeline stage 2. Collapses statuses that resolve to the same article and
@@ -15,13 +16,14 @@ export class Deduplicator {
   /**
    * Record a status; returns the canonical URL, or null if it has no link.
    * `link` is the article a post without a card points to (`ContentFilter.linkOf`),
-   * so the same story posted with and without a card is one item.
+   * so the same story posted with and without a card is one item — and so is one
+   * posted as an archived copy, if the copy's address names the original.
    */
   add(status: MastodonStatus, link: string | null = null): string | null {
     const target = status.card?.url ?? link ?? status.url;
     if (!target) return null;
 
-    const url = canonicalUrl(target);
+    const url = canonicalUrl(originalOf(target));
     if (!this.countedStatusIds.has(status.id)) {
       this.countedStatusIds.add(status.id);
       const engagement = this.byUrl.get(url) ?? { favourites: 0, reblogs: 0 };

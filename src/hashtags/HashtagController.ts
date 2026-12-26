@@ -9,7 +9,8 @@ import { StoryLanguageStore } from "../app/StoryLanguageStore.js";
 import { EvidenceModel } from "./evidence.js";
 import { EvidenceLog } from "./EvidenceLog.js";
 import { HashtagStore } from "./HashtagStore.js";
-import { PoolMemory, recognisedOutlets, type PoolFacts } from "./PoolMemory.js";
+import { PoolMemory, type PoolFacts } from "./PoolMemory.js";
+import { loadStoryGate, recognisedOutlets } from "../app/loadStoryGate.js";
 import { deliveryOf, userLanguages } from "./TagGate.js";
 import { poolView, tagKey } from "./specificity.js";
 import { byTag, loadTopics } from "./topicSource.js";
@@ -204,10 +205,10 @@ export class HashtagController {
       if (!state.enabled && !unfinished && state.orphans.length === 0) return;
       const allowedNow = state.problem === "permission" && (await this.deps.canFollow());
       if (this.now() < state.nextEvalAt && !allowedNow) return;
-      // What the page keeps from the user because of its language says nothing about their sources.
+      // What the page keeps from the user, because of its language or its source, says nothing about their interests.
       const languages = new StoryLanguageStore(this.deps.storage);
-      await languages.load();
-      await this.evaluateNow(items.filter((i) => !languages.hides(i)), signal);
+      const [gate] = await Promise.all([loadStoryGate(this.deps.storage), languages.load()]);
+      await this.evaluateNow(items.filter((i) => !languages.hides(i) && gate.problem(i) === null), signal);
     } catch (err) {
       const error = toAppError(err);
       const { retryMs, unsupportedRetryMs } = getConfig().hashtagFollow.evaluation;
@@ -253,7 +254,7 @@ export class HashtagController {
       now,
       model: new EvidenceModel(seen, now, config.evidence),
       topics: at.topics,
-      pool: poolView(at.counts, facts.rubrics, Object.keys(facts.outlets), at.roots),
+      pool: poolView(at.counts, facts.rubrics, [...(await recognisedOutlets(storage))], at.roots),
       state,
       config,
     };
@@ -330,7 +331,7 @@ export class HashtagController {
     const rules = {
       now: input.now,
       languages,
-      outlets: await recognisedOutlets(storage, facts, languages),
+      outlets: await recognisedOutlets(storage),
       knobs: gate,
       known: new Set(items.map((i) => i.canonicalUrl)),
     };

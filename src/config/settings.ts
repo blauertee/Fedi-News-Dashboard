@@ -18,6 +18,9 @@ export interface RankingKnobs {
   /** Capacity of each outlet's log-engagement ring buffer. μ/σ are computed
    *  over the last this-many samples, so an old outlet stays current. */
   BASELINE_WINDOW: number;
+  /** Samples from which on an outlet's own baseline has its full say (`1 − W_ABS`);
+   *  below, the absolute term takes the rest in proportion. */
+  BASELINE_MIN: number;
   /** Shrinkage weight (pseudo-samples) of the pooled all-outlets baseline: a
    *  fresh outlet is judged against the pool, then blends toward its own stats
    *  as its buffer fills — no hard sample-count switch. */

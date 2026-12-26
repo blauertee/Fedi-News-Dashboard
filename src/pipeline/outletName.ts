@@ -1,9 +1,7 @@
 import type { NewsItem } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
-import { canonicalUrl, stripBidiControls } from "../util/url.js";
+import { canonicalUrl, SECOND_LEVEL_REGISTRY, stripBidiControls } from "../util/url.js";
 
-/** Second-level registries under which outlets register: `bbc.co.uk` is "BBC", not "Co". */
-const REGISTRY = /\.(?:co|com|org|net|gov|ac|gv|or)\.[a-z]{2}$/;
 /** A company, not a name: "TAZ Verlags- und Vertriebs GmbH". */
 const COMPANY = /\b(?:gmbh|ag|kg|e\.\s?v\.|ltd|inc|llc|verlag\w*|verlags-)(?![\p{L}\p{N}])/iu;
 const HOST = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}$/u;
@@ -37,8 +35,8 @@ function parentsOf(domain: string): string[] {
 }
 
 /** The part of a host name people say: without subdomain and ending. */
-function mainLabel(host: string): string {
-  const bare = REGISTRY.test(host.toLowerCase()) ? host.replace(/\.[^.]+\.[^.]+$/, "") : host.replace(/\.[^.]+$/, "");
+export function mainLabel(host: string): string {
+  const bare = SECOND_LEVEL_REGISTRY.test(host.toLowerCase()) ? host.replace(/\.[^.]+\.[^.]+$/, "") : host.replace(/\.[^.]+$/, "");
   return bare.split(".").at(-1) || host;
 }
 

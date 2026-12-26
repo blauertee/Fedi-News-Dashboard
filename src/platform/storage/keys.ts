@@ -64,6 +64,8 @@ export const APPEARANCE = { key: "appearance", rev: 1 } as const;
 /** Languages stories may be in, a `string[]` of primary subtags; empty or absent:
  *  all of them (`app/StoryLanguageStore`). */
 export const STORY_LANGUAGES = { key: "storyLanguages", rev: 1 } as const;
+/** What to do with stories that were only boosted, a `SharedPosts` (`app/SharedPostsStore`). */
+export const SHARED_POSTS_CHOICE = { key: "sharedPosts", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 3: whether the checklist is

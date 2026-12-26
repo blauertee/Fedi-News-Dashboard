@@ -44,6 +44,11 @@ export class Ranker {
    * genuinely viral item keeps a floor and isn't buried. Both z-scores share the
    * `SIGMA_MIN` variance floor. With no data anywhere, popularity is neutral
    * (0.5) so ordering defers to interest until a baseline forms.
+   *
+   * An outlet's own baseline has its full say only from `BASELINE_MIN` posts on; until
+   * then the absolute term makes up for it. And a story nobody has reacted to is as
+   * popular as every other such story: that an outlet is usually louder, or has never
+   * been seen, tells nothing about it.
    */
   popularity(snapshot: BaselineSnapshot, domain: string, engagement: Engagement): number {
     const outlet = snapshot.outlet(domain);
@@ -57,12 +62,12 @@ export class Ranker {
       this.knobs.SIGMA_MIN,
     );
     const pRel = sigmoid((x - rel.mean) / rel.sd);
-    const w = this.knobs.W_ABS;
-    if (w <= 0) return pRel;
     // Absolute term: z against the pooled baseline only (ignores outlet history).
     const absSd = Math.max(Math.sqrt(Math.max(pooled.variance, 0)), this.knobs.SIGMA_MIN);
     const pAbs = sigmoid((x - pooled.mean) / absSd);
-    return (1 - w) * pRel + w * pAbs;
+    if (x === 0) return pAbs;
+    const own = (1 - this.knobs.W_ABS) * Math.min(1, outlet.count / this.knobs.BASELINE_MIN);
+    return own * pRel + (1 - own) * pAbs;
   }
 
   /**

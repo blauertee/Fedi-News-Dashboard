@@ -110,11 +110,6 @@ export interface HashtagSupplyKnobs {
 
 /** hashtags/TagGate.ts — which posts of strangers may bring a story in (§3). */
 export interface HashtagGateKnobs {
-  /** Never an outlet, whoever shares them: platforms, link collectors, press-release services. */
-  excludedDomains: string[];
-  /** Evaluations that must have seen a domain among the followed accounts' stories. */
-  minDaysForOutlet: number;
-  maxOutlets: number;
   maxHashtags: number;
   minAccountAgeMs: number;
   /** Unexpired tag stories in the pool, in all and per tag. */
@@ -267,14 +262,6 @@ export const DEFAULT_HASHTAGS: HashtagFollowConfig = {
     minLanguageShare: 0.4,
   },
   gate: {
-    excludedDomains: [
-      "youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "bsky.app", "x.com", "twitter.com",
-      "facebook.com", "instagram.com", "tiktok.com", "threads.net", "reddit.com", "medium.com",
-      "substack.com", "msn.com", "share.google", "news.google.com", "archive.is", "archive.ph",
-      "wikipedia.org", "github.com", "presseportal.de",
-    ],
-    minDaysForOutlet: 2,
-    maxOutlets: 400,
     maxHashtags: 12,
     minAccountAgeMs: 30 * DAY_MS,
     maxInPool: 8,

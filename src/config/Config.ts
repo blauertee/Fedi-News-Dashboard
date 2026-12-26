@@ -7,6 +7,7 @@ import type {
 import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
 import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
 import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
+import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
 import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -619,6 +620,8 @@ export interface AppConfig {
   mastodon: {
     /** `limit` for timeline page fetches. */
     timelinePageLimit: number;
+    /** Websites taken from an account's profile (`sources/SourceBook`). */
+    maxProfileSites: number;
   };
   pipeline: {
     /** pipeline/stages/TimelineSource.ts */
@@ -819,6 +822,8 @@ export interface AppConfig {
     };
     /** pipeline/languageDetector.ts + pipeline/storyLanguage.ts (typed in languageConfig.ts). */
     language: LanguageConfig;
+    /** sources/* — who is a newsroom, and what is no news at all (typed in sourcesConfig.ts). */
+    sources: SourcesConfig;
   };
   /** pipeline/stages/Ranker.ts */
   ranking: RankingKnobs;
@@ -1219,6 +1224,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   mastodon: {
     timelinePageLimit: 40,
+    maxProfileSites: 8,
   },
   pipeline: {
     timelineSource: {
@@ -1609,10 +1615,12 @@ export const DEFAULT_CONFIG: AppConfig = {
       threshold: 0.25,
     },
     language: DEFAULT_LANGUAGE,
+    sources: DEFAULT_SOURCES,
   },
   ranking: {
     K_BOOST: 2,
     BASELINE_WINDOW: 50,
+    BASELINE_MIN: 8,
     SHRINKAGE_K: 8,
     SIGMA_MIN: 0.5,
     BETA: 1,
@@ -1859,7 +1867,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     trackingParams: ["utm_", "at_", "fbclid", "gclid", "wt_mc", "ref", "dmcid", "c_src", "c_src2"],
     shortenerHosts: [
       "dlvr.it", "bit.ly", "t1p.de", "ebx.sh", "trib.al", "spr.ly", "ow.ly", "buff.ly",
-      "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it",
+      "tinyurl.com", "is.gd", "lnkd.in", "t.co", "flip.it", "ift.tt", "share.google",
     ],
     truncateMinBreakFraction: 0.6,
   },

@@ -1,4 +1,5 @@
 import type { HashtagEvidenceKnobs } from "../config/hashtagConfig.js";
+import { dayOf } from "../util/days.js";
 
 /**
  * How interested is the user in a topic, and how sure can we be?
@@ -350,9 +351,3 @@ function counts<K>(keys: readonly K[]): Map<K, number> {
 const logit = (p: number): number => Math.log(p / (1 - p));
 const logistic = (x: number): number => 1 / (1 + Math.exp(-x));
 const clamp = (q: number, k: HashtagEvidenceKnobs): number => Math.min(k.maxOpenChance, Math.max(k.minOpenChance, q));
-
-/** The local calendar day, as a number. */
-export function dayOf(at: number): number {
-  const d = new Date(at);
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
-}

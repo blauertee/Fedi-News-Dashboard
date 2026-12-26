@@ -2,7 +2,8 @@ import type { MastodonStatus } from "../domain/models.js";
 import type { TagInfo } from "../mastodon/MastodonApi.js";
 import type { HashtagGateKnobs, HashtagSupplyKnobs } from "../config/hashtagConfig.js";
 import { matchesOutlet } from "../pipeline/outletIdentity.js";
-import { canonicalUrl, domainOf, hostMatches } from "../util/url.js";
+import { isCarrier, noNewsKind } from "../sources/sourceKind.js";
+import { canonicalUrl, domainOf } from "../util/url.js";
 
 /**
  * What following a tag would let in, and which single posts may pass
@@ -25,7 +26,7 @@ export interface StrangerRules {
   now: number;
   /** Primary language subtags the user reads. */
   languages: ReadonlySet<string>;
-  /** Ids (domains) of the outlets a story may come from (`PoolMemory.recognisedOutlets`). */
+  /** Ids (domains) of the outlets a story may come from (`app/loadStoryGate.recognisedOutlets`). */
   outlets: ReadonlySet<string>;
   knobs: HashtagGateKnobs;
 }
@@ -43,7 +44,7 @@ export function strangerProblem(s: MastodonStatus, rules: StrangerRules): Strang
   if (!s.card || s.card.type === "photo") return "noStory";
   // By the website alone: an account that shares news isn't a newsroom.
   const outlet = { domain: domainOf(s.card.url).toLowerCase(), accounts: [] };
-  if (hostMatches(s.card.url, knobs.excludedDomains) || !matchesOutlet(outlet, rules.outlets)) return "unknownOutlet";
+  if (noNewsKind(s.card.url) !== null || isCarrier(outlet.domain) || !matchesOutlet(outlet, rules.outlets)) return "unknownOutlet";
   if (s.language && !rules.languages.has(s.language.split("-")[0]!.toLowerCase())) return "language";
   if (s.hashtags.length > knobs.maxHashtags) return "tagSpam";
   const created = Date.parse(s.account.createdAt ?? "");

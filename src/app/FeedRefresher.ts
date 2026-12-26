@@ -19,11 +19,14 @@ import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { loadOutletLists } from "./OutletListStore.js";
 import { StoryLanguageStore } from "./StoryLanguageStore.js";
+import { SourceBook } from "../sources/SourceBook.js";
+import { loadStoryGate } from "./loadStoryGate.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
 import { TagGate } from "../hashtags/TagGate.js";
 import type { RequestBudget } from "./RequestBudget.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
+import { isFollowed, sharerStats } from "../pipeline/sharers.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
@@ -102,6 +105,8 @@ export class FeedRefresher {
       blockedOutlets: new BlockedOutletStore(this.platform.storage),
       outletLists: () => loadOutletLists(this.platform.storage),
       storyLanguages: () => new StoryLanguageStore(this.platform.storage).load(),
+      sources: () => SourceBook.open(this.platform.storage),
+      gate: (book) => loadStoryGate(this.platform.storage, book),
     });
   }
 
@@ -353,6 +358,7 @@ export class FeedRefresher {
       ...(gap ? { sinceId: gap.sinceId } : {}),
     })) {
       if (event.type === "settled" && event.item) newItems.push(event.item);
+      else if (event.type === "known") noteFollowed(pool, newItems, event);
       else if (event.type === "pendingCard") {
         postponed.push({ id: event.status.id, postedAt: Date.parse(event.status.createdAt) });
       }
@@ -446,6 +452,23 @@ export class FeedRefresher {
       }),
     );
     return { statuses, retried, resolved, final };
+  }
+}
+
+/**
+ * Further back, a followed account turns out to have posted a story itself that a later
+ * boost had brought already: it is no merely boosted one, then. (A refresh leaves this to
+ * the `StatsUpdater`; nobody hands it what filling the pool finds.)
+ */
+function noteFollowed(pool: NewsItem[], newItems: NewsItem[], { url, status }: Extract<PipelineEvent, { type: "known" }>): void {
+  if (!isFollowed(status)) return;
+  const item = pool.find((i) => i.canonicalUrl === url) ?? newItems.find((i) => i.canonicalUrl === url);
+  if (!item || item.sharers[status.id]?.followed) return;
+  const isCounted = status.id in item.sharers;
+  item.sharers = { ...item.sharers, [status.id]: sharerStats(status, Date.now(), item.sharers[status.id]) };
+  if (!isCounted) {
+    const { favourites, reblogs } = item.engagement;
+    item.engagement = { favourites: favourites + status.favouritesCount, reblogs: reblogs + status.reblogsCount };
   }
 }
 
