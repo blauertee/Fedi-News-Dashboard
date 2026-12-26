@@ -24,7 +24,7 @@ export function readoutButton(readout: Readout, inWords: boolean, onClick: () =>
   return open;
 }
 
-/** Everything in it, in words: "Wichtigkeit 1,51, Platz 1 von 68, …". */
+/** Everything in it, in words: "Wichtigkeit 1,51, Rang 1 von 68, …". */
 export function readoutFacts({ parts, isRecomputed }: Readout): string {
   const s = getStrings().ranking;
   if (parts.length === 0) return s.gone;

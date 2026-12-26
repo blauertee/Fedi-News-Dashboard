@@ -276,7 +276,7 @@
       "outletCap": "Schon genug von dieser Quelle",
       "noRoom": "Kein Platz mehr",
       "noBlock": "Zu wenige Meldungen in ihrem Bereich",
-      "tagLimit": "Schon genug über Hashtags",
+      "tagLimit": "Schon genug Meldungen über Hashtags",
       "tagRepeat": "Ähnliches steht schon da",
       "tagFlagged": "Über Hashtag, aber Meinung, Satire oder Abo",
       "tagAlone": "Keine Meldungen Ihrer eigenen Quellen"
@@ -288,7 +288,7 @@
       "direct": "kam direkt in Ihre Timeline",
       "boostedBy": "zu Ihnen gebracht hat sie {accounts} durch Teilen",
       "boostIncluded": "Dass jemand die Meldung geteilt und so zu Ihnen gebracht hat, ist in der Zahl „geteilt“ schon enthalten.",
-      "arrivalUnknown": "Ob sie erst durch jemandes Teilen zu Ihnen kam, ist nicht aufgezeichnet. Das geschieht erst, seit dieser Schalter an ist.",
+      "arrivalUnknown": "Ob sie zu Ihnen kam, weil jemand sie geteilt hat, ist nicht bekannt. Aufgezeichnet wird das erst, seit dieser Schalter an ist.",
       "more": {
         "one": "Dazu {count} weiterer Beitrag",
         "other": "Dazu {count} weitere Beiträge"
@@ -323,7 +323,7 @@
       "long": {
         "importance": "Wichtigkeit {value}",
         "personal": "Wertung mit Alter {value}",
-        "rank": "Platz {value} von {of}",
+        "rank": "Rang {value} von {of}",
         "favourites": "Favoriten {value}",
         "boosts": "geteilt {value}",
         "popularity": "Beliebtheit {value}",
@@ -366,7 +366,7 @@
       "interest": "Zuschlag für Ihre Interessen",
       "dislike": "Abschlag für Abneigung",
       "noDislike": "Abschlag für Abneigung",
-      "hashtagCap": "Höchstwert über Hashtags",
+      "hashtagCap": "Höchstwert für Meldungen über Hashtags",
       "base": "Grundwert",
       "coverage": "Berichtende Medien",
       "sharers": "Beiträge dazu",
@@ -383,7 +383,7 @@
       "points": "im Logarithmus {log}, damit einzelne Ausreißer nicht alles bestimmen",
       "usualForOutlet": "Bekannte Meldungen: {count}. Im Logarithmus {mean} ± {sd}",
       "usualForAll": "Bekannte Meldungen: {count}. Im Logarithmus {mean} ± {sd}",
-      "ownShare": "{count} eigene Meldungen, dazu alle Quellen zusammen mit dem Gewicht von {others}. Den Rest, {rest}, bestimmen also alle",
+      "ownShare": "Eigene Meldungen: {count}, dazu alle Quellen zusammen mit dem Gewicht von {others}. Den Rest, {rest}, bestimmen also alle",
       "comparedWith": "die Mischung aus beiden, im Logarithmus {mean} ± {sd}",
       "againstOutlet": "{share} × {value}. 0,5 hieße: genau wie üblich",
       "againstAll": "{share} × {value}",
@@ -452,7 +452,7 @@
       "fresh": "Höchstens {age} alt"
     },
     "selection": {
-      "lead": "Sie wurde als Erste in den Überblick gesetzt. {count} Meldungen durften groß stehen.",
+      "lead": "Sie wurde als Erste in den Überblick gesetzt. So viele durften groß stehen: {count}.",
       "carried": "Sie stand schon in der vorigen Ausgabe im Überblick, ist ungelesen und noch wichtig genug.",
       "sections": "Als Nummer {step} in den Überblick gesetzt: die beste eines Bereichs, der noch fehlte.",
       "best": "Als Nummer {step} in den Überblick gesetzt, mit {value} nach Abzug für Quellen und Bereiche, die dort schon standen.",

@@ -643,7 +643,7 @@ async function desk(on, seed = 21) {
   check("…a story of a hashtag is counted among those", at({ view: "overview", role: "topics" }, { viaTag: "T" }).parts.find((p) => p.key === "rank").with.of.count === 3);
   check("…interests that couldn't be read are left out, not made up", !short(at(row, { scoreBy: undefined })).includes("I "));
   const facts = plain(readoutFacts(at(lead)));
-  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Platz 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Medien berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
+  check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Medien berichten, Leitquelle, vorgezogen, weil mehrere berichten, Quelle kaum bekannt", facts);
   const anew = at(row, {}, false);
   check("worked out afterwards: marked, and said", anew.isRecomputed && !at(row).isRecomputed && readoutFacts(anew).startsWith("neu berechnet, Wichtigkeit"));
   check("nothing known about a story: no numbers", readoutOf(record, undefined, row, false).parts.length === 0 && readoutFacts(readoutOf(record, undefined, row, false)) === read("public/lang/de-DE.json").ranking.gone);
