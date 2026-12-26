@@ -177,6 +177,12 @@ opened (by you, or once right after signing in when your page is still empty).
   those servers or from Wikimedia Commons.
 - Searching and filtering the list happens on your device.
 
+Which topics a story is about is worked out **on your device**, with a dictionary
+that comes with the extension. (The code can also ask Wikipedia about words that
+dictionary doesn't know — words news outlets put on their stories, never what you
+read. This is switched off, and there is no setting that turns it on; if that ever
+changes, this page will say so first.)
+
 ### 5. The weather service — only if you choose a town
 
 The weather is **off** until someone enters a town in Settings. Then

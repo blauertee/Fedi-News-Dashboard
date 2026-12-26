@@ -458,7 +458,7 @@ unsafe on the dev page. Keep instance + client creds + scopes beside it; logout 
 `/oauth/revoke`.
 
 The ranking, learning and topic knobs (`K_BOOST`, `BETA`, `CONVEXITY`,
-`GATE_HIDE_EPS`, `SUBSUMPTION_MIN`, …) are *not* in the profile: nobody edits
+`GATE_HIDE_EPS`, `MIN_TAG_DF`, …) are *not* in the profile: nobody edits
 them per user, they are operational defaults read from `config.json`. The user's
 lasting say in the ranking is the per-topic affinity, which is.
 
@@ -548,8 +548,8 @@ ENRICH (reverse fetch the linked page): JSON-LD ▸ OG ▸ IPTC
 VIDEO: VideoResolver — playable file or allowlisted player? (card + attachments + page)
    │
    ▼
-TAG: normalize the harvested tags into an open topic vocabulary, learn the
-     tree from how tags co-occur (no fixed list, no LLM)
+TAG: turn the harvested tags into topics — spellings and languages together,
+     rubrics and codes out (shipped dictionary, no request, no LLM)
    │
    ▼
 CLASSIFY: front-page section (JSON-LD ▸ breadcrumb ▸ meta ▸ URL ▸ outlet ▸ tags)
@@ -645,45 +645,31 @@ serve ISO-8859-1. (The native Android bridge can't: it assumes UTF-8.)
 ### Topics
 
 Publisher tags are inconsistent and endlessly varied, and real interests are
-**niche** ("this party", "this league", "this framework"), so there is **no fixed
-taxonomy** to map onto. The vocabulary is **open and learned** from the items'
-own metadata, and **no LLM** is in the core loop.
+**niche** ("this party", "this league", "this framework"), so the vocabulary is
+**open**: any tag can become a topic. **No LLM** is involved, and by default no
+request either. The full story, with the measurements behind each decision, is in
+[docs/TOPICS.md](docs/TOPICS.md).
 
-**1 — Vocabulary (open).** Each tag harvested by enrichment is folded to a
-canonical `TopicId` by [`TagNormalizer`](src/topics/TagNormalizer.ts): case-fold,
-strip `#`/punctuation, camelCase multi-word tags, so `social-democrats`,
-`Social Democrats` and `#socialDemocrats` all become `socialDemocrats`. Purely
-algorithmic; an LLM/embedding merge of semantic near-synonyms (e.g. `SPD` vs
-`Sozialdemokraten`) is left as a later option, not a dependency. A tag enters the
-vocabulary once its document frequency clears `MIN_TAG_DF` (a noise floor).
+**1 — One topic, however it is written.** [`TopicLinker`](src/topics/TopicLinker.ts)
+looks each tag up in a **shipped dictionary** of some 3400 concepts
+([`public/topics/topics.txt`](public/topics/topics.txt), built from Wikidata,
+Wikipedia and the IPTC Media Topics): `KI`, `AI`, `#kunstlicheintelligenz` and
+`Schwerpunkt Künstliche Intelligenz` are one topic, shown as "Künstliche
+Intelligenz" or "AI" depending on the interface language. A word nobody knows stands
+for itself. Codes, dates, rubric names ("News", "Panorama") and an outlet's own name
+are dropped.
 
-**2 — Tree by subsumption (which tags always appear together).** A niche tag is a
-**subset** of a general one: a `socialDemocrats` item is almost always *also*
-tagged `politics`, but not the reverse. So we learn the hierarchy from
-co-occurrence ([Sanderson & Croft subsumption](https://dl.acm.org/doi/10.1145/312624.312671)).
-Counting per item — document frequency `df(t)` and pairwise `co(a,b)` — tag **A is
-a parent of C** when:
-
-```
-P(A | C) = co(A,C) / df(C) ≥ SUBSUMPTION_MIN   // C's items nearly always carry A
-df(A) > df(C)                                  // the parent is strictly more common
-P(A | C) > P(C | A)                            // and the relation is asymmetric
-```
-
-That yields a DAG; a transitive reduction (drop `A→C` when `A→B→C` exists) plus
-keeping each child's most specific parent collapses it to a tree. The
-[`SEED_TOPIC_ROOTS`](src/domain/taxonomy.ts) (world, politics, business, … —
-the old fixed list, now just **seeds**) are inserted as top-level nodes so the
-wall is legible from the first post, but the tree stays **open**: any tag past
-`ROOT_EMERGENCE_DF` that nothing subsumes becomes its **own emergent root**. The
-stream is progressive, so [`TopicHierarchy`](src/topics/TopicHierarchy.ts)
-recomputes the tree in **batches** off the accumulated
-[`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) rather than per item. The
-counts themselves are batched too: tagging an item only adds to an in-memory
-delta, written once per pipeline run (counts are additive, so this is exact), and
-the store is **bounded** — past `cooccurrence.maxTags` tags / `maxPairs` pairs the
-rarest (then oldest) entries are pruned, which is exactly the one-off long tail
-that can never clear `MIN_TAG_DF` or a subsumption test anyway.
+**2 — What is a topic, and what it belongs to.** The counts decide the first:
+[`CooccurrenceStore`](src/topics/CooccurrenceStore.ts) keeps how often each topic is
+used, by which outlets and together with which others; a known concept counts from
+`MIN_TAG_DF` stories on, an unknown word only once a second outlet uses it. The
+counts fade, so the list is bounded by what is in the news. Knowledge decides the
+second: [`TopicHierarchy`](src/topics/TopicHierarchy.ts) files a topic under the
+broader topic the dictionary names (Friedrich Merz → politics, Köln →
+Nordrhein-Westfalen), below the [`SEED_TOPIC_ROOTS`](src/domain/taxonomy.ts), or
+under none if that isn't certain. (Deriving the tree from which tags occur together,
+as an earlier version did, got 60 % of the links wrong.) Counting is batched: one
+write per pipeline run, capped by `cooccurrence.maxTags` / `maxPairs`.
 
 **3 — Two interest channels that respect the tree.** Each topic stores a single
 signed **affinity `a ∈ [−1,1]`** (0 neutral, +1 loved, −1 hidden) in the PROFILE
