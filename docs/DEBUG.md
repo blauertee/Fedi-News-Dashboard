@@ -18,6 +18,14 @@ CLI builds the app, serves `public/`, launches your Chrome/Chromium with remote
 debugging, and reads that hook over the Chrome DevTools Protocol (via Node's
 built-in `WebSocket`). No npm dependencies are added.
 
+**Not to be confused with "Explain the ranking"** (Settings → Display,
+[SCORING.md](SCORING.md) §8). That is a feature for users: it ships in every build, is
+switched on by whoever wants to know why a story stands where it does, shows its numbers on
+the page and exposes nothing else. This hook is for developers, reaches everything, and is
+absent from what ships. Neither uses the other. For "why does this story lead?" the
+explanation is the quicker way, also on a real installation; to look at its record from
+here: `npm run debug -- eval "window.__fedi.storage.peek('CACHE', 'editionExplanations')"`.
+
 ## One-time setup: get a token
 
 The app normally logs in via OAuth in the browser. For headless inspection,

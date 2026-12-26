@@ -22,6 +22,11 @@ storage on Android), never sent anywhere:
 - if "Follow topics automatically" is switched on: which hashtags were followed for you,
   and which stories were on your screen and which of them you opened (without their
   addresses, for at most 180 days; deleted when it is switched off or you sign out);
+- if "Explain the ranking" is switched on (it is off by default): for the last three
+  editions, how each story was ranked — its address and headline, the favourite and boost
+  counts, the accounts that posted it (not those a hashtag brought), and what your interests
+  added; and for the last 3,000 posts of your timeline, by their number, which account boosted
+  them. It is deleted when you switch it off or sign out, and is not part of the settings file;
 - the stories you saved, your main and regional sources, the languages stories may be in,
   text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
