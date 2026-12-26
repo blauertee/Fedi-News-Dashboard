@@ -901,7 +901,12 @@ The news pool keeps itself fresh — and the page still.
 - **Saved and recently read** in one dialog with two tabs
   ([`SavedStore`](src/app/SavedStore.ts), part of the settings file;
   [`ReadHistoryStore`](src/app/ReadHistoryStore.ts), on this device only).
-- **Settings in short pages.** *Display* (text size, light or dark, language) · *News*
+- **An explanation for whoever wants one.** *Settings → Display → Explain the ranking* (off
+  by default) puts every story's key numbers on its picture: importance or personal score,
+  rank, favourites and boosts, popularity, interests, age. A click shows how it came to its
+  place, number by number; there is also a table of all stories that were up for selection
+  ([docs/SCORING.md](docs/SCORING.md) §8). It changes nothing about the selection.
+- **Settings in short pages.** *Display* (text size, light or dark, language, explaining the ranking) · *News*
   (where they come from, in which languages, how far back, how often) · *Sources* (find some; **main
   sources**, which stand for a story several outlets report and matter more on the
   overview; regional ones; hidden websites) · *Topics* · *Reading and weather* · *Simple
@@ -1324,6 +1329,9 @@ Firefox: no request with the weather in place, reader view and its fallbacks, se
 through Settings with Firefox's consent prompt, and the queue.
 `scripts/dev/verify-weather.mjs` checks the weather view on the dev page: opening and closing,
 no request, every window, text size and theme, and that the weather in the top line is always there to be clicked.
+`scripts/dev/verify-explain.mjs` checks "Explain the ranking": switched on, looked at from
+every side, switched off; the numbers on the pictures say what the panel says, fit in every
+window and text size, and move nothing.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
 `scripts/dev/front-page-perf.mjs` measures the extension page with a throttled CPU, and

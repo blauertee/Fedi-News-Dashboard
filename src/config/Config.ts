@@ -1,3 +1,4 @@
+import type { ReadoutSpec } from "../explain/readout.js";
 import type {
   RankingKnobs,
   FeedKnobs,
@@ -1035,6 +1036,34 @@ export interface AppConfig {
   };
   /** topics/InterestLearner.ts — learning per-topic affinity from behaviour. */
   learning: LearningKnobs;
+  /** explain/*, ui/RankingPanel.ts, ui/RankingDialog.ts — "Explain the ranking" (off by default). None of it changes the ranking. */
+  explain: {
+    /** Editions whose explanation is kept, the current one included (app/EditionStore.ts). */
+    maxRecords: number;
+    /** Articles of the pool noted per edition; the ones on the page always are. */
+    maxArticles: number;
+    /** Posts and topics noted per article: the most noticed, the weightiest. */
+    maxPosts: number;
+    maxTopics: number;
+    /** Posts of which is remembered who boosted them into the timeline (explain/BoostLog.ts). */
+    maxArrivals: number;
+    titleMaxChars: number;
+    /** Rivals shown on either side of a story. */
+    neighbours: number;
+    /** Rows of the table shown at a time. */
+    tableRows: number;
+    /** Popularity against the outlet's own usual (0..1) between these two counts as "about as usual". */
+    usualFrom: number;
+    usualTo: number;
+    /** "What if it were older?": by this much (ms). */
+    olderMs: number;
+    /**
+     * explain/readout.ts — the numbers on a story's picture, the most telling first: as many
+     * as fit are shown. `lead`: on a view's large picture. A term of the ranking's lists is
+     * added by naming it; its words are `ranking.readout` in the locale files.
+     */
+    readout: { small: ReadoutSpec[]; lead: ReadoutSpec[] };
+  };
   /** platform/net/NetFacade.ts (constructed in app/Bootstrap.ts) */
   net: {
     /** In-flight cap for calls to the user's instance (API + OAuth pool). */
@@ -1880,6 +1909,51 @@ export const DEFAULT_CONFIG: AppConfig = {
     CREDIT_SPLIT: 0.5,
     R0: 0.1,
     EXPLICIT_FACTOR: 5,
+  },
+  explain: {
+    maxRecords: 3,
+    maxArticles: 600,
+    maxPosts: 5,
+    maxTopics: 12,
+    maxArrivals: 3000,
+    titleMaxChars: 140,
+    neighbours: 3,
+    tableRows: 50,
+    usualFrom: 0.35,
+    usualTo: 0.65,
+    olderMs: 3 * 60 * 60 * 1000, // 3 hours
+    readout: {
+      small: [
+        { term: "measure" },
+        { term: "rank" },
+        { term: "points.favourites" },
+        { term: "points.boosts", show: "boosts" },
+        { term: "popularity" },
+        { term: "score.interest", zero: "dash" },
+        { term: "score.dislike" },
+        { term: "measure.age", show: "age" },
+        { term: "importance.coverage", show: "count", zero: "skip" },
+        { term: "importance.primary" },
+        { term: "measure.age", as: "freshness" },
+      ],
+      lead: [
+        { term: "measure" },
+        { term: "rank" },
+        { term: "points.favourites" },
+        { term: "points.boosts", show: "boosts" },
+        { term: "popularity" },
+        { term: "score.interest", zero: "dash" },
+        { term: "score.dislike" },
+        { term: "measure.age", show: "age" },
+        { term: "measure.age", as: "freshness" },
+        { term: "importance.coverage", show: "count", zero: "skip" },
+        { term: "importance.primary" },
+        { term: "lead.lead" },
+        { term: "lead.leadCovered" },
+        { term: "lead.leadNone" },
+        { term: "remarks.fewPosts" },
+      ],
+    },
   },
   net: {
     apiConcurrency: 6,

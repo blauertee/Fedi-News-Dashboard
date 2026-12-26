@@ -305,7 +305,7 @@ export class App {
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
       hasPool: () => this.hasSavedPool(),
       refresh: (onFetched) => this.fetchNews(onFetched),
-      rescore: () => this.session!.statsUpdater.rescore(pool.currentItems),
+      rescore: (items) => this.session!.statsUpdater.rescore(items),
       takeArrived: () => this.takeArrived(),
       isPoolFull: async () => !(await this.session!.refresher.needsBackfill()),
       emptyState: () => this.emptyState(),
@@ -345,9 +345,10 @@ export class App {
       onOutdated: () => front.editions.outdate(),
       onRenew: () => void attempt("make a new edition", front.renew()),
       onStartPage: (what) => {
-        void (what === "simple" ? front.redraw() : front.renderWeather());
+        void (what === "simple" ? front.redraw() : what === "explain" ? front.explainChanged() : front.renderWeather());
         this.wallChannel.post({ type: "startPage" });
       },
+      onOpenRanking: () => front.openRanking(),
       onBackgroundOff: () => this.wallChannel.post({ type: "stopBackground" }),
       onOpenSources: () => this.session?.discover.open(),
       onOpenInterests: () => void interests.open(),

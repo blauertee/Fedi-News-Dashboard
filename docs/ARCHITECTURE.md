@@ -33,6 +33,7 @@ src/                        TypeScript only — compiled to native ES modules
     EditionDesk.ts          Makes editions: hands editionLogic all it asks for, stores the result
     SettingsController.ts   Reads what Settings shows, stores what it changes, says what follows
     NewsPool.ts             The news pool as data — the same in a tab and in the background
+    ExplainSwitch.ts        "Explain the ranking" on or off (PROFILE, never exported)
     SettingsStore.ts        Loads/persists user settings (feed knobs) in PROFILE
     BlockedOutletStore.ts   Blocked outlet domains (PROFILE); hard feed filter
     StoryLanguageStore.ts   The languages stories may be in (PROFILE); null: all
@@ -182,6 +183,12 @@ src/                        TypeScript only — compiled to native ES modules
                             OpenMeteoProvider, WeatherService; for the view behind the glance, pure:
                             forecastView.ts (parts of the day, days), outlook.ts (what the one
                             sentence says), localTime.ts (the place's own date and hour)
+  explain/                  "Explain the ranking" (docs/SCORING.md §8): reads what the ranking returns, changes nothing
+    record.ts               What an edition was composed from: the composer's trace and the ranking's lists of terms (pure)
+    story.ts                Where a story stands, and among whom (pure)
+    readout.ts              The few numbers on its picture, chosen by `explain.readout` in the config (pure)
+    BoostLog.ts             CACHE: who boosted a post into the timeline; noted only while the switch is on
+    origins.ts              Where a story's topics, section and language come from, asked again of what is kept
   ui/                       View layer (DOM only; no network/storage)
     FediLogin.ts            Sign-in screen: instance input -> OAuth handoff
     SetupView.ts            The setup checklist, in place of the news
@@ -191,9 +198,11 @@ src/                        TypeScript only — compiled to native ES modules
     editionPage.ts          An edition with copies of its stories: what is stored and drawn
     Masthead.ts             Date, list of editions, weather, tabs, update control
     StoryCard.ts            One story: lead, row, text only; menu, stub with Undo
+    StoryReadout.ts         Its key numbers on the picture, and the line that explains them; termText.ts: words for terms
     Notice.ts               The one place for messages; never moves a story
     Toast.ts                The answer to an action, with Undo
     dialog.ts               The common window; in it: SavedDialog.ts (saved, recently read), WhyDialog.ts, …
+    RankingPanel.ts         All numbers of one story, under "Why am I seeing this?"; RankingDialog.ts: the table of all
     overlays.ts             The browser's Back closes the dialog on top
     SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
@@ -214,6 +223,7 @@ src/                        TypeScript only — compiled to native ES modules
     DiscoverPanel.ts        Find news sources: filters, search, streamed rows, Follow / Follow all
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
+    terms.ts                What a number is made of: named terms and checks; `total` works them out
     taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
@@ -247,6 +257,7 @@ scripts/
   hashtags.sim.mjs          Those users; dev/hashtag-sim.mjs prints them at length, hashtags.table.mjs the real tags
   front-page.test.mjs       Views, names and times, stores, exact undo, the desk, follow-ups (npm test)
   edition.test.mjs          Editions: composing, every cap, when a new one is due, EditionStore (npm test)
+  explain.test.mjs          The explanation: same editions with and without, exact sums, every reason (npm test)
   cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification (npm test)
@@ -285,6 +296,7 @@ scripts/
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
                             verify-weather.mjs: the weather view in every window, text size and theme;
+                            verify-explain.mjs: "Explain the ranking" on, looked at, off;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
                             video-wall.mjs: the real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
@@ -728,6 +740,16 @@ visible part makes a story "new". `Story` can hold a cluster (`memberUrls`), as
 `pipeline/StoryClusterer` finds them (below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
 page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `Edition.relaxed`; blocks are never padded, and never empty.
+
+**Explained** ([SCORING.md](SCORING.md) §8). `importance`, popularity and score are totals of
+named terms, the conditions for the lead a list of rules (`domain/terms`): whoever adds one
+has it explained. Given a `CompositionTrace`, `compose` also notes on the way what it did with
+every story — the steps into the top block, why one has no place. It never asks the trace
+anything, so the edition is the same without. `EditionDesk` passes one only while the switch is
+on, `explain/record` puts it together with the counts, topics and baselines, and
+`EditionStore` keeps the last few beside the editions they belong to. A failure there costs
+the page nothing. The numbers on the pictures are ready before a page is drawn
+(`FrontPageController.readouts` → `PageState`), so nothing appears on it later.
 
 **When** (`decideEdition`, only for a page being opened, hidden or shown again):
 `keep`, `compose`, or — if a new edition is due but the last refresh is older than

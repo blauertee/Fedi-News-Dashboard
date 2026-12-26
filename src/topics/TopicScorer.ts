@@ -16,8 +16,24 @@ export interface InterestResponse {
   gatingTopic: TopicId | null;
 }
 
-/** A resolved, synchronous interest-response function over an item's topics. */
-export type TopicScoreFn = (topics: TopicId[]) => InterestResponse;
+/** What one topic contributes (docs/SCORING.md §3–4), for whoever wants to show it (explain/). */
+export interface TopicTerm {
+  /** As it was scored: a topic's name of today. */
+  id: TopicId;
+  affinity: number;
+  /** Stories it was seen on. */
+  df: number;
+  specificity: number;
+  support: number;
+  /** `specificity · support · affinity^γ`; 0 unless it is liked and seen often enough. The highest is the boost. */
+  contribution: number;
+  /** For hiding: the lowest affinity among it and what it belongs to, and whose that is. */
+  effective: number;
+  effectiveOf: TopicId;
+}
+
+/** A resolved, synchronous interest-response function over an item's topics. `terms` collects what it is made of. */
+export type TopicScoreFn = (topics: TopicId[], terms?: TopicTerm[]) => InterestResponse;
 
 /**
  * Turns a user's per-topic affinity `a ∈ [−1,1]` into the interest channels the
@@ -71,14 +87,14 @@ export class TopicScorer {
     const { MIN_TAG_DF } = getConfig().topics;
     // idf at which a topic counts as fully specific (SPECIFICITY_REF of the corpus).
     const refIdf = Math.log(1 / Math.min(0.999, Math.max(1e-6, SPECIFICITY_REF)));
-    return (topics: TopicId[]) =>
+    return (topics: TopicId[], terms?: TopicTerm[]) =>
       interestResponse(topics.map(current), tree, df, total, neutral, linker, {
         convexity: CONVEXITY,
         refIdf,
         specExp: SPECIFICITY_EXP,
         supportK: SUPPORT_K,
         minTagDf: MIN_TAG_DF,
-      });
+      }, terms);
   }
 
   /** The interest response for one item's topics. Convenience over `snapshot`. */
@@ -116,8 +132,13 @@ function interestResponse(
   neutral: number,
   linker: TopicLinker | undefined,
   knobs: ResponseKnobs,
+  terms?: TopicTerm[],
 ): InterestResponse {
   const affinity = (id: TopicId): number => tree[id]?.interest ?? neutral;
+  const weigh = (d: number): { specificity: number; support: number } => ({
+    specificity: Math.pow(Math.min(1, Math.max(0, Math.log(total / d)) / knobs.refIdf), knobs.specExp),
+    support: d / (d + knobs.supportK),
+  });
 
   let posAgg = 0; // strongest weighted love
   let worst = 0; // most-negative effective affinity (0 = nothing disliked)
@@ -129,12 +150,11 @@ function interestResponse(
     // by specificity × support-confidence, times the convex affinity.
     const d = df[t] ?? tree[t]?.df ?? 0;
     const a = affinity(t);
+    let contribution = 0;
     if (a > 0 && d >= knobs.minTagDf && knobs.refIdf > 0) {
-      const spec = Math.min(1, Math.max(0, Math.log(total / d)) / knobs.refIdf);
-      const conf = d / (d + knobs.supportK);
-      const w = Math.pow(spec, knobs.specExp) * conf;
-      const contrib = w * Math.pow(a, knobs.convexity);
-      if (contrib > posAgg) posAgg = contrib;
+      const { specificity, support } = weigh(d);
+      contribution = specificity * support * Math.pow(a, knobs.convexity);
+      if (contribution > posAgg) posAgg = contribution;
     }
 
     // Gate: the item topic's effective affinity = min of itself and its
@@ -152,6 +172,10 @@ function interestResponse(
     if (eff < worst) {
       worst = eff;
       gatingTopic = effId;
+    }
+    if (terms) {
+      const known = d > 0 && knobs.refIdf > 0 ? weigh(d) : { specificity: 0, support: 0 };
+      terms.push({ id: t, affinity: a, df: d, ...known, contribution, effective: eff, effectiveOf: effId });
     }
   }
 

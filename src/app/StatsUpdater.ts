@@ -7,7 +7,7 @@ import { Ranker, byRank } from "../pipeline/stages/Ranker.js";
 import { OutletBaselineStore, type BaselineSample } from "../pipeline/OutletBaselineStore.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
-import { TopicScorer } from "../topics/TopicScorer.js";
+import { TopicScorer, type TopicScoreFn } from "../topics/TopicScorer.js";
 import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
 import { loadOutletLists } from "./OutletListStore.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
@@ -185,12 +185,13 @@ export class StatsUpdater {
   /**
    * Score `items` by the interests as they are now, their popularity as it is: what the
    * user has just said holds for the next edition, not only after the next refresh. In
-   * place; no request, nothing stored.
+   * place; no request, nothing stored. Returns what it scored by.
    */
-  async rescore(items: readonly NewsItem[]): Promise<void> {
+  async rescore(items: readonly NewsItem[]): Promise<TopicScoreFn> {
     const topicScore = await this.topicScorer().snapshot(new Set(items.flatMap((i) => i.topics)));
     const ranker = new Ranker(getConfig().ranking);
     for (const item of items) ranker.applyScore(item, topicScore);
+    return topicScore;
   }
 
   private topicScorer(): TopicScorer {
