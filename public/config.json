@@ -30,7 +30,8 @@
       "olderPagesPerClick": 2
     },
     "contentFilter": {
-      "videoHosts": ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"]
+      "videoHosts": ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"],
+      "postTitlePattern": "\\(@[^\\s()@]+@[^\\s()@]+\\)$"
     },
     "videoResolver": {
       "embedRules": [

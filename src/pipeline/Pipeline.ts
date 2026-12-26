@@ -358,7 +358,7 @@ export class Pipeline {
    * story we already have.
    *
    * A fetch failure keeps a *card* item with its card-only data + hashtag topics
-   * (we can't disprove it). A *link-only* item has to be presentable by itself
+   * (we can't disprove it), unless the page is gone (404, 410). A *link-only* item has to be presentable by itself
    * then: a headline-like line in the post, and a URL that looks like an article
    * (`linkOnlyPresentable`). Videos pass through (already confirmed cheaply).
    *
@@ -375,7 +375,9 @@ export class Pipeline {
    */
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
-    const { videoHosts } = getConfig().pipeline.contentFilter;
+    const { videoHosts, postTitlePattern } = getConfig().pipeline.contentFilter;
+    // Somebody's post elsewhere in the Fediverse: its page passes for an article or a video.
+    if (card && new RegExp(postTitlePattern, "u").test(item.title)) return this.prune(item, "fediverse-post");
     const plays = item.video && [item.video, ...(item.video.fallbacks ?? [])].some((v) => v.kind === "iframe");
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
@@ -421,8 +423,10 @@ export class Pipeline {
     if (meta && item.kind === "article" && meta.contentKind === null) {
       return this.prune(item, "not-article");
     }
+    // A card may outlive its page: the link would lead nowhere.
+    if (gone) return this.prune(item, "gone");
     if (c.linkOnly) {
-      if (!meta && (gone || !linkOnlyPresentable(c, finalUrl))) return this.prune(item, "unconfirmed-link");
+      if (!meta && !linkOnlyPresentable(c, finalUrl)) return this.prune(item, "unconfirmed-link");
       if (meta && !meta.title?.trim() && !statusTitle(c)) return this.prune(item, "no-title");
     }
     // Shortened although it has a card: a server that didn't follow the link names no outlet either.

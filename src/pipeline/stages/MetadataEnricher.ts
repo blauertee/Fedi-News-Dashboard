@@ -698,10 +698,10 @@ function metaAll(doc: Document, selector: string): HTMLMetaElement[] {
   return Array.from(doc.querySelectorAll<HTMLMetaElement>(selector));
 }
 
-/** Content kind from `og:type` (`article`, or any `video.*`). */
+/** Content kind from `og:type` (`article`, as some write it `news.article`, or any `video.*`). */
 function ogKind(doc: Document): ContentKind | null {
   const type = ogContent(doc, "og:type")?.toLowerCase();
-  if (type === "article") return "article";
+  if (type === "article" || type === "news.article") return "article";
   if (type?.startsWith("video")) return "video";
   return null;
 }

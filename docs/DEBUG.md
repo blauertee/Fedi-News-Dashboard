@@ -124,7 +124,8 @@ boosts of the new stories. On a small home server most are 0 or 1 — see "A cav
 in [SCORING.md](SCORING.md).
 
 `pruned` names its `reason`: `not-article`, `unconfirmed-link` (a post without a
-card whose page couldn't be read and whose text isn't enough), `no-title`,
+card whose page couldn't be read and whose text isn't enough), `gone` (404 or 410),
+`fediverse-post` (a preview card of somebody's post elsewhere), `no-title`,
 `blocked-outlet`.
 
 The `video` channel shows what the video resolver made of each item: `{url,

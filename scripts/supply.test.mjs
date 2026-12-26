@@ -305,6 +305,28 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
 }
 
 {
+  // Preview cards that promise more than their page keeps.
+  const titled = (id, url, title) => {
+    const s = raw(id, { card: url, image: false });
+    return { ...s, card: { ...s.card, title } };
+  };
+  const w = await world([
+    titled(1, "https://film.example/film/ein-film-von-gestern", "Ein Film von gestern"),
+    titled(2, "https://film.example/film/ein-film-von-heute", "Ein Film von heute"),
+    titled(3, "https://gts.example/@berta/statuses/01ABC", "Berta (@berta@gts.example)"),
+    titled(4, "https://zeitung.example/politik/ein-tag-im-parlament", "Ein Tag im Parlament (Teil 2)"),
+  ]);
+  w.sites.set("https://film.example/film/ein-film-von-gestern", () => answer(404, "gone"));
+  w.sites.set("https://film.example/film/ein-film-von-heute", () => answer(503, "down"));
+  w.sites.set("https://zeitung.example/politik/ein-tag-im-parlament", () => answer(200, '<html><head><meta property="og:type" content="news.article"></head></html>'));
+  await w.cold();
+  const titles = w.items().map((i) => i.title);
+  check("a card whose page is gone: left out; one whose page is only down stays", !titles.includes("Ein Film von gestern") && titles.includes("Ein Film von heute"), titles);
+  check("a card of somebody's post is no article, whatever its page says", !titles.some((t) => t.startsWith("Berta")) && !w.requests.scrape.some((u) => u.includes("gts.example")), titles);
+  check("og:type news.article is an article", titles.includes("Ein Tag im Parlament (Teil 2)"), titles);
+}
+
+{
   // A card without a description: what the post itself adds, as a teaser.
   const bare = (id, content, over = {}) => {
     const s = raw(id, { content, card: `https://k${id}.de/x/mit-einer-karte`, image: false });

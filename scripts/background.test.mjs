@@ -225,7 +225,7 @@ class FakeInstance {
   async request(req) {
     this.requests++;
     const u = new URL(req.url);
-    if (u.host !== INSTANCE) return resp(404, "nope");
+    if (u.host !== INSTANCE) return resp(503, "down");
     if (u.pathname === "/api/v1/timelines/home") {
       await this.onTimeline?.();
       if (this.mode === "401") return resp(401, { error: "The access token is invalid" });

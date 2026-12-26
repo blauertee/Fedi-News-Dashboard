@@ -217,7 +217,7 @@ export function server(opts = {}) {
       const ld = { "@context": "https://schema.org", "@type": "NewsArticle", headline: title, description: teaser, inLanguage: press[1], articleSection: ["Politik/Ausland", "Wirtschaft", "Sport", "Kultur"][id % 4] };
       return { status: 200, headers: { "Content-Type": "text/html" }, body: `<html lang="${press[1]}"><head><title>${title}</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>` };
     }
-    if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 404, body: "" };
+    if (u.host !== INSTANCE) return u.hostname === "localhost" ? null : { status: 503, body: "" };
     requests.push(req.url);
     if (req.method === "POST") posts.push(u.pathname);
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));

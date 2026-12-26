@@ -141,7 +141,7 @@ class FakeTimeline {
   }
   async request(req) {
     const u = new URL(req.url);
-    if (u.host !== INSTANCE) return resp(404, "not found"); // scrapes
+    if (u.host !== INSTANCE) return resp(503, "down"); // scrapes
     if (u.pathname !== "/api/v1/timelines/home") return resp(404, "?");
     this.requests.push(req.url);
     this.runRequests++;

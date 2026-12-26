@@ -802,6 +802,7 @@ function rawStatus(id, minutesAgo, accountId) {
 {
   const w = await world();
   const asked = [];
+  w.fake.on((u) => /^news\d+\.example$/.test(u.host), () => resp(503, "down")); // the articles' pages
   w.fake.on((u) => u.host === INSTANCE && /\/api\/v1\/accounts\/\d+\/statuses$/.test(u.pathname), (u) => {
     const id = Number(u.pathname.split("/")[4]);
     asked.push(id);

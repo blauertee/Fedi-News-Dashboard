@@ -642,6 +642,11 @@ export interface AppConfig {
        * without a `video` card. Matched on the host, never as a substring.
        */
       videoHosts: string[];
+      /**
+       * How servers title the preview of a single Fediverse post: "Name (@user@host)".
+       * A card with such a title is a post, whatever its page says it is.
+       */
+      postTitlePattern: string;
     };
     /** pipeline/VideoResolver.ts — what the page's own player may load. */
     videoResolver: {
@@ -1220,6 +1225,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     contentFilter: {
       videoHosts: ["youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "dai.ly"],
+      postTitlePattern: "\\(@[^\\s()@]+@[^\\s()@]+\\)$",
     },
     videoResolver: {
       embedRules: [
