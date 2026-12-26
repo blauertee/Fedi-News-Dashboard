@@ -257,8 +257,8 @@ stories a day:
 - **Reading the counts:** 30 ms, on a computer four times slower 130, in two steps (the
   pairs are a record of their own). A run reads them once and goes on with them in memory
   (`CooccurrenceStore`, `forOneRun`), and the page can react before work on them starts.
-  With both, no step of a refresh with 40 new stories blocks that slower computer for more
-  than about 130 ms (`scripts/dev/front-page-perf.mjs`).
+  With both, the longest step of a refresh with 40 new stories blocks that slower computer
+  for 115–165 ms, now and then for a little over 200 (`scripts/dev/front-page-perf.mjs`).
 - **Tagging:** 0.1–0.2 ms a story. **Rebuilding the tree:** 70–100 ms, twice a run.
 - **Storage:** tree 85 KB (was 126), counts 0.96 MB (was 0.87).
 - **Requests:** none. With the lookup on: about 5 in the first week, then one now
