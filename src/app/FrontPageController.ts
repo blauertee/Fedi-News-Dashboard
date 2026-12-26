@@ -94,6 +94,8 @@ export class FrontPageController {
   private error: AppError | null = null;
   /** The user pressed "Check for news", and what came of it is still on show. */
   private asked = false;
+  /** …and the answer isn't there yet. */
+  private checking = false;
   private askedTimer: ReturnType<typeof setTimeout> | null = null;
   private previewTimer: ReturnType<typeof setTimeout> | null = null;
   private previewDirty = false;
@@ -428,6 +430,8 @@ export class FrontPageController {
   }
 
   private say(state: UpdateState): void {
+    // A look at the pool from before the user asked may end only now: it isn't the answer.
+    if (this.checking) return;
     // Without a connection or a sign-in there is nothing to press here: the message says what is the matter.
     if (state.kind !== "new" && this.isCutOff) return this.page.setUpdate({ kind: "silent" });
     this.page.setUpdate(state.kind === "current" && this.error ? { kind: "idle" } : state);
@@ -439,11 +443,12 @@ export class FrontPageController {
 
   /** "Check for news". */
   private async check(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.checking) return;
+    this.checking = true;
     this.page.setUpdate({ kind: "checking" });
     this.asked = true;
     if (this.askedTimer) clearTimeout(this.askedTimer);
-    const ok = await this.deps.refresh();
+    const ok = await this.deps.refresh().finally(() => (this.checking = false));
     if (ok) await this.preview();
     else this.say({ kind: "idle" });
     await this.showTrouble();

@@ -223,6 +223,19 @@ const scenarios = {
       await s.ev(`window.__fedi.config.ui.frontPage.noneNewMs = 50; 0`);
       reportErrors(s);
     } finally { s.close(); }
+
+    // Another tab's news set off a look at the pool; asked meanwhile, that look is not the answer.
+    const slow = server({ timeline: [] });
+    const c = await session("update", { seed: ready(), route: slow.route });
+    try {
+      await c.until(Q.update, (v) => v.state === "current");
+      slow.set({ delayMs: 2500 });
+      await c.refreshed(fresh(1));
+      await c.click(".update .btn");
+      const states = await c.ev("new Promise((resolve) => { const seen = []; const t = setInterval(() => { seen.push(document.querySelector('.update').dataset.state); if (seen.length === 40) { clearInterval(t); resolve([...new Set(seen)].join()); } }, 50); })");
+      check("\"One moment\" stays until the server has answered", states === "checking", states);
+      check("…and then says what came of it", ["none", "new"].includes((await c.until(Q.update, (v) => v.state !== "checking", 20_000)).state));
+    } finally { c.close(); }
   },
 
   /** (4) Tabs, Back and Forward, places. */
