@@ -1,5 +1,6 @@
 import { getStrings, format } from "../lang/Strings.js";
 import { escapeHtml } from "../util/url.js";
+import { showOverlay } from "./overlays.js";
 
 export interface LogoutDialogOptions {
   instance: string;
@@ -46,6 +47,6 @@ export class LogoutDialog {
     this.dialog.returnValue = "";
     const keep = this.dialog.querySelector<HTMLInputElement>("#logout-keep");
     if (keep) keep.checked = true;
-    this.dialog.showModal();
+    showOverlay(this.dialog);
   }
 }

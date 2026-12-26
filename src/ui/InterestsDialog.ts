@@ -5,6 +5,7 @@ import { el } from "./dom.js";
 import { getConfig } from "../config/Config.js";
 import { getStrings, format, plural, formatNumber, formatPercent } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
+import { showOverlay } from "./overlays.js";
 
 const log = createLogger("interests-ui");
 
@@ -47,7 +48,7 @@ export class InterestsDialog {
     this.renderShell();
     this.renderTree();
     this.renderEditor();
-    this.dialog.showModal();
+    showOverlay(this.dialog);
     log.debug("interests opened", { nodes: Object.keys(this.tree).length });
   }
 

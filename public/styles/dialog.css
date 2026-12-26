@@ -47,8 +47,9 @@ a.rows__main:hover { background: var(--fill); }
 @media (max-width: 699px) {
   .dlg, .dlg--s, .dlg--l, .dlg--xl { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   .dlg--s { height: fit-content; margin-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
-  .dlg__head { gap: .25rem; padding: .75rem .375rem .5rem 1rem; }
-  .dlg__title { font-size: var(--t-h); }
+  .dlg__head { flex-wrap: wrap-reverse; gap: 0 .25rem; padding: .75rem .375rem .5rem 1rem; }
+  .dlg__title { font-size: var(--t-h); hyphens: auto; }
+  .dlg__close { margin-left: auto; }
   .dlg__body { padding: .25rem 1rem var(--s6); }
 }
 

@@ -57,8 +57,6 @@ export interface Strings {
     showNew: Plural;
     /** `{count}` */
     showNewShort: Plural;
-    /** `{title}` — the story a new edition would lead with */
-    newLead: string;
     /** `{time}` `{count}` */
     newEditionNote: Plural;
   };
@@ -156,6 +154,8 @@ export interface Strings {
     finished: string;
     /** `{name}` */
     finishedName: string;
+    /** The page opened, and every story of the overview has been read. */
+    overviewRead: string;
     contents: string;
     alreadyInOverview: string;
     goTo: {
@@ -235,6 +235,11 @@ export interface Strings {
   };
   /** ui/Toast.ts — the answer to an action. */
   toast: {
+    /** `{topic}` */
+    moreOf: string;
+    /** `{topic}` */
+    lessOf: string;
+    /** Without a topic worth naming. */
     more: string;
     less: string;
     /** `{outlet}` */

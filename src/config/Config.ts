@@ -758,6 +758,12 @@ export interface AppConfig {
       menuMarginPx: number;
       /** How long the answer to an action stays, with its Undo (ms). */
       toastMs: number;
+      /** A topic with a longer name isn't named in the answer to "More / less like this". */
+      topicMaxChars: number;
+      /** A picture narrower than this (px) counts as none: a logo, a tracking pixel. */
+      minPictureWidthPx: number;
+      /** An open menu closes when the page is scrolled by more than this (px). */
+      menuCloseOnScrollPx: number;
       /** Max length of a teaser made from the post or its card (pipeline/Pipeline.ts). */
       descriptionMaxChars: number;
       /** Max length of a title made from the post text — a native video carries no link card. */
@@ -786,6 +792,8 @@ export interface AppConfig {
       previewDelayMs: number;
       /** This long after the page was drawn a message may still take its place above the stories (ms); later it must not move them. */
       settleMs: number;
+      /** A new tab opens where the user was, if that was no longer ago than this (ms). */
+      restoreMs: number;
       /** A longer story than this isn't part of "Watch all" (seconds). */
       queueMaxSeconds: number;
       /** "Nothing new" stays this long (ms). */
@@ -1574,22 +1582,26 @@ export const DEFAULT_CONFIG: AppConfig = {
       savedMax: 300,
       menuMarginPx: 8,
       toastMs: 10_000,
+      topicMaxChars: 24,
+      minPictureWidthPx: 200,
+      menuCloseOnScrollPx: 40,
       descriptionMaxChars: 280,
       titleMaxChars: 120,
     },
     appearance: {
-      textSize: "large",
+      textSize: "normal",
       theme: "auto",
     },
     settings: {
       maxPrimarySources: 3,
       spanHours: [12, 24, 36],
-      refreshMinutes: [5, 10, 15, 30, 60, 0],
+      refreshMinutes: [15, 30, 60, 0],
     },
     frontPage: {
       placeSaveMs: 300,
       previewDelayMs: 400,
       settleMs: 500,
+      restoreMs: 30 * 60 * 1000,
       queueMaxSeconds: 15 * 60,
       noneNewMs: 60_000,
     },

@@ -89,6 +89,8 @@ export class FrontPageController {
   private savedUrls = new Set<string>();
   /** Read in another tab while this one was being looked at. */
   private readLater = new Set<string>();
+  /** Stories of the current edition whose picture doesn't load. */
+  private broken = new Set<string>();
   private error: AppError | null = null;
   /** The user pressed "Check for news", and what came of it is still on show. */
   private asked = false;
@@ -148,6 +150,14 @@ export class FrontPageController {
       onSave: (story, saved) => void attempt("save a story", this.save(story, saved)),
       onSteer: (action, story, card) => void attempt("keep a preference", this.steer(action, story, card)),
       onMenu: () => this.toast.hide(),
+      onNoPictures: (urls) => {
+        const id = this.page.shown?.id;
+        if (id) void attempt("note missing pictures", this.editions.saveBroken(id, urls));
+      },
+      onBringBack: (story, card) => {
+        this.page.unhideStory(card);
+        void attempt("undo", this.steering.restore(story.url));
+      },
       onPlace: (place) => void attempt("note the place", this.editions.savePlace(place)),
       onCheck: () => void this.check(),
       onShowNew: () => void this.showNew(),
@@ -263,11 +273,32 @@ export class FrontPageController {
       const complete = current?.provisional === true && (await this.deps.isPoolFull());
       if (decision.action === "compose") await this.compose(opening ? "replace" : "push");
       else if (complete) await this.compose("replace");
-      else if (opening || this.page.shown === null) await this.showCurrent("replace");
+      else if (opening || this.page.shown === null) {
+        await this.showCurrent("replace", undefined, await this.lastPlace());
+        this.offerToReadOn();
+      }
       this.showStale(decision.stale);
     } finally {
       this.done();
     }
+  }
+
+  /** Where to open the current edition: where this tab was, else where the user was in any tab a moment ago. */
+  private async lastPlace(): Promise<Place | undefined> {
+    const id = this.current?.page.id;
+    if (!id) return undefined;
+    const left = await this.editions.loadPlace(id);
+    const own = this.page.ownPlace(id);
+    if (own) return { edition: id, done: left?.done ?? [], at: Date.now(), ...own };
+    if (left && Date.now() - left.at > getConfig().ui.frontPage.restoreMs) return { ...left, view: "overview", y: 0 };
+    return left ?? undefined;
+  }
+
+  /** Opened again with the overview read through: say so, with the way on. Never while somebody reads. */
+  private offerToReadOn(): void {
+    const on = this.page.readOn;
+    if (!on) return;
+    this.page.setNotice("note", { text: getStrings().view.overviewRead, action: { label: on.label, onClick: () => on.go() } });
   }
 
   /** The pool is old: wait a moment for a refresh, with a page that says so. */
@@ -312,7 +343,9 @@ export class FrontPageController {
     const { current } = this;
     if (!current) return this.showEmpty();
     const { page } = current;
-    const left = note === undefined ? await this.editions.loadPlace(page.id) : null;
+    const [stored, broken] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id)]);
+    this.broken = new Set(broken);
+    const left = note === undefined ? stored : null;
     const place = at ? { ...at, done: left?.done ?? [] } : left;
     this.page.show(page, this.pageState(place), entry);
     this.page.setNotice("past", null);
@@ -321,6 +354,7 @@ export class FrontPageController {
     const isNews = note !== undefined && note > 0;
     const text = isNews ? plural(getStrings().update.newEditionNote, note, { time: formatTime(page.composedAt) }) : "";
     this.page.setNotice("note", isNews ? { text, line: true } : null);
+    if (note !== undefined) this.page.focusView();
     this.say({ kind: "current" });
     this.poolChanged();
   }
@@ -330,7 +364,7 @@ export class FrontPageController {
   }
 
   private pageState(place: PageState["place"]): PageState {
-    return { read: this.read, saved: this.savedUrls, dismissed: this.steering.dismissed, place };
+    return { read: this.read, saved: this.savedUrls, dismissed: this.steering.dismissed, broken: this.broken, place };
   }
 
   private showStale(stale: EditionDecision["stale"]): void {
@@ -374,17 +408,25 @@ export class FrontPageController {
     }
     const least = this.asked ? 1 : getConfig().ui.edition.minNewForLine;
     // Most openings: nothing has come since. That is quick to see, a dry run isn't.
-    if (!this.desk.hasArrivals(current, least)) return this.say({ kind: this.asked ? "none" : "current" });
-    const { newUrls, newLead } = await this.desk.preview(current);
+    if (!this.desk.hasArrivals(current, 1)) return this.say({ kind: this.asked ? "none" : "current" });
+    // A few, not yet worth an edition: nothing to offer, but "up to date" would be untrue.
+    if (!this.desk.hasArrivals(current, least)) return this.say({ kind: "idle" });
+    const { newUrls } = await this.desk.preview(current);
     if (current !== this.current) return;
     if (newUrls.length >= least) {
-      this.say({ kind: "new", count: newUrls.length, lead: newLead?.isNew ? newLead.title : null });
+      this.say({ kind: "new", count: newUrls.length });
     } else if (this.asked) this.say({ kind: "none" });
-    else this.say({ kind: "current" });
+    else this.say({ kind: newUrls.length > 0 ? "idle" : "current" });
   }
 
   private say(state: UpdateState): void {
+    // Without a connection or a sign-in there is nothing to press here: the message says what is the matter.
+    if (state.kind !== "new" && this.isCutOff) return this.page.setUpdate({ kind: "silent" });
     this.page.setUpdate(state.kind === "current" && this.error ? { kind: "idle" } : state);
+  }
+
+  private get isCutOff(): boolean {
+    return navigator.onLine === false || this.error?.kind === "auth" || this.error?.kind === "signIn";
   }
 
   /** "Check for news". */
@@ -468,13 +510,15 @@ export class FrontPageController {
       instance,
       asked: this.asked,
     });
-    if (!status) return this.page.setNotice("trouble", null);
+    if (this.isCutOff || !status) this.poolChanged(); // the update control goes by it as well
+    const why = { urgent: this.isCutOff, asked: this.asked };
+    if (!status) return this.page.setNotice("trouble", null, why);
     const { text, action } = status.technical;
     const fix = action === "signIn" ? (): void => this.deps.onSignIn() : (): void => void this.check();
     this.page.setNotice("trouble", {
       text: status.text,
       ...(status.situation === "offline" ? {} : { helper: { text, action: action ? { label: actionLabel(action), onClick: fix } : null } }),
-    });
+    }, why);
   }
 
   // ---- what the user does ------------------------------------------------------------------------
@@ -536,7 +580,7 @@ export class FrontPageController {
     }
     if (action === "more") {
       const undo = await this.steering.more(story);
-      this.toast.show(s.more, () => void attempt("undo", undo().then(() => this.toast.show(s.undone))));
+      this.toast.show(undo.topic ? format(s.moreOf, { topic: undo.topic }) : s.more, () => void attempt("undo", undo().then(() => this.toast.show(s.undone))));
       return;
     }
     // The stub first: the click is answered at once, whatever storage takes.
@@ -549,8 +593,10 @@ export class FrontPageController {
     };
     this.page.hideStory(card, back);
     undo = action === "less" ? this.steering.less(story) : this.steering.block(story);
-    this.toast.show(action === "less" ? s.less : format(s.blocked, { outlet: story.outlet }), back);
-    await undo;
+    const { topic } = await undo;
+    if (!card.isHidden) return; // undone already
+    const less = topic ? format(s.lessOf, { topic }) : s.less;
+    this.toast.show(action === "less" ? less : format(s.blocked, { outlet: story.outlet }), back);
   }
 
   /** The video after this one in "Worth watching", for the player's "Next video". */

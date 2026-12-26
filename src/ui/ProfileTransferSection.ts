@@ -4,6 +4,7 @@ import { getConfig } from "../config/Config.js";
 import { getStrings, format, formatDateTime, plural, type Strings } from "../lang/Strings.js";
 import { createLogger } from "../util/log.js";
 import { el } from "./dom.js";
+import { showOverlay } from "./overlays.js";
 
 const log = createLogger("profile-transfer-ui");
 
@@ -133,7 +134,7 @@ export class ProfileTransferSection {
     this.confirm.replaceChildren(form);
     this.confirm.returnValue = "";
     this.pending = plan;
-    this.confirm.showModal();
+    showOverlay(this.confirm);
     cancel.focus(); // the safe choice is the default
   }
 

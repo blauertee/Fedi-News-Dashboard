@@ -26,7 +26,11 @@ const log = createLogger("front-page");
 
 export interface FrontPageActions
   extends Omit<MastheadActions, "onView">,
-    Omit<StoryActions, "simple"> {
+    Omit<StoryActions, "simple" | "hasPicture" | "onNoPicture"> {
+  /** These stories' pictures can't be shown: remember it for the next time the edition is drawn. */
+  onNoPictures(urls: string[]): void;
+  /** "Undo" on a story sent away before the page was drawn. */
+  onBringBack(story: StorySnapshot, card: StoryCard): void;
   /** The user moved: remember where they are. */
   onPlace(place: Place): void;
   /** Back or Forward led to a place in another edition than the one on screen. */
@@ -38,8 +42,10 @@ export interface FrontPageActions
 export interface PageState {
   read: ReadonlySet<string>;
   saved: ReadonlySet<string>;
-  /** Stories sent away earlier: left out. (Sent away while shown, they leave a stub.) */
+  /** Stories sent away: a stub each, until the next edition. */
   dismissed: ReadonlySet<string>;
+  /** Stories whose picture is known not to load. */
+  broken: ReadonlySet<string>;
   /** Where to start; null: at the top of the overview. */
   place: Place | null;
   /** The current edition, when `page` is a past one. */
@@ -49,7 +55,8 @@ export interface PageState {
 export interface EmptyState {
   title: string;
   text: string;
-  actions: { label: string; onClick(): void }[];
+  /** `helper`: not offered in simple mode. */
+  actions: { label: string; helper?: boolean; onClick(): void }[];
 }
 
 /** Our part of a history entry: which edition and view, and how far down. */
@@ -83,7 +90,8 @@ export class FrontPage {
   private built = new Map<ViewId, HTMLElement>();
   private read = new Set<string>();
   private saved = new Set<string>();
-  /** Stories sent away on this page: settled, like read ones. */
+  private broken = new Set<string>();
+  /** Stories sent away: settled, like read ones. */
   private away = new Set<string>();
   /** Views left by "Next": the user is through with them, read or not. */
   private passed = new Set<ViewId>();
@@ -144,22 +152,28 @@ export class FrontPage {
   setSimple(simple: boolean): void {
     this.simple = simple;
     this.masthead.setSimple(simple);
+    this.notices.setSimple(simple);
     document.documentElement.dataset["mode"] = simple ? "simple" : "helper";
   }
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
-    this.masthead.setWeather(glance);
     const href = glance ? httpUrl(sourceUrl) : null;
+    this.masthead.setWeather(glance, href);
     if (!href) return this.foot.replaceChildren();
     const source = link("", href, () => this.actions.onOpenExternal(href));
     source.textContent = getStrings().startPage.weather.attribution;
     this.foot.replaceChildren(source);
   }
 
-  setNotice(kind: NoticeKind, notice: Notice | null): void {
+  /**
+   * Say something about the page itself. While it stands still under somebody's
+   * eyes that waits for the next view — unless it is `urgent` and the page is at
+   * its very top, or the user has just `asked`.
+   */
+  setNotice(kind: NoticeKind, notice: Notice | null, why: { urgent?: boolean; asked?: boolean } = {}): void {
     const still = !document.hidden && this.built.size > 0 && performance.now() - this.turnedAt > getConfig().ui.frontPage.settleMs;
-    this.notices.set(kind, notice, still);
-    if (this.notices.isOver) this.foot.after(this.notices.element);
+    const now = !still || why.asked === true || (why.urgent === true && notice !== null && window.scrollY === 0);
+    this.notices.set(kind, notice, now ? "now" : "later");
   }
 
   setUpdate(state: UpdateState): void {
@@ -178,9 +192,9 @@ export class FrontPage {
     this.page = page;
     this.read = new Set(state.read);
     this.saved = new Set(state.saved);
-    this.away.clear();
-    const kept = { ...page, blocks: page.blocks.map((b) => ({ ...b, stories: b.stories.filter((s) => !state.dismissed.has(s.url)) })).filter((b) => b.stories.length > 0) };
-    this.views = frontViews(kept);
+    this.away = new Set(state.dismissed);
+    this.broken = new Set(state.broken);
+    this.views = frontViews(page);
     const place = state.place?.edition === page.id ? state.place : null;
     this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
     this.cards.clear();
@@ -222,8 +236,8 @@ export class FrontPage {
     box.append(el("h1", "empty__title", state.title), el("p", "empty__text", state.text));
     if (state.actions.length > 0) {
       const row = el("div", "btns");
-      row.append(...state.actions.map((a, i) => button(`btn${i ? " btn--soft" : ""}`, a.label, () => a.onClick())));
-      box.append(row);
+      row.append(...state.actions.filter((a) => !(a.helper && this.simple)).map((a, i) => button(`btn${i ? " btn--soft" : ""}`, a.label, () => a.onClick())));
+      if (row.childElementCount > 0) box.append(row);
     }
     this.main.replaceChildren(box);
   }
@@ -302,7 +316,6 @@ export class FrontPage {
   private select(id: ViewId, y: number): void {
     closeMenu();
     this.notices.settle();
-    if (this.main.previousElementSibling !== this.notices.element) this.main.before(this.notices.element);
     this.turnedAt = performance.now();
     this.view = id;
     const v = this.views.find((x) => x.id === id);
@@ -312,8 +325,18 @@ export class FrontPage {
       this.main.append(section);
     }
     for (const [view, section] of this.built) section.hidden = view !== id;
+    this.hideAway();
     this.masthead.select(id);
     window.scrollTo(0, y);
+  }
+
+  /** Stubs for what was sent away before the view was drawn. Now, as only a story in the page has a height to keep. */
+  private hideAway(): void {
+    for (const url of this.away) {
+      for (const card of this.cards.get(url) ?? []) {
+        if (!card.isHidden && card.element.offsetParent !== null) card.hide(() => this.actions.onBringBack(card.story, card), false);
+      }
+    }
   }
 
   private draw(v: FrontView): HTMLElement {
@@ -341,7 +364,15 @@ export class FrontPage {
   }
 
   private card(story: StorySnapshot, form: StoryForm, watching: boolean): HTMLElement {
-    const card = new StoryCard(story, form, this.page!.composedAt, { ...this.actions, simple: this.simple }, watching);
+    const card = new StoryCard(story, form, this.page!.composedAt, {
+      ...this.actions,
+      simple: this.simple,
+      hasPicture: (s) => !this.broken.has(s.url),
+      onNoPicture: (s) => {
+        this.broken.add(s.url);
+        this.actions.onNoPictures([...this.broken]);
+      },
+    }, watching);
     if (this.read.has(story.url)) card.setRead();
     if (this.saved.has(story.url)) card.setSaved(true);
     this.cards.set(story.url, [...(this.cards.get(story.url) ?? []), card]);
@@ -465,15 +496,46 @@ export class FrontPage {
 
   private onPopState(state: unknown): void {
     const entry = (state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
-    if (!entry || !this.page) return; // the video player's entry, or none of ours
+    if (!this.page) return;
+    if (!entry) {
+      // Not one of ours: the video player's — or an address like "#sport" was typed.
+      const named = this.viewInAddress();
+      if (named && named !== this.view) this.go(named);
+      return;
+    }
     this.cancelPlace();
     if (entry.edition !== this.page.id) {
-      this.actions.onReturnTo({ ...entry, done: [] });
+      this.actions.onReturnTo({ ...entry, done: [], at: Date.now() });
       return;
     }
     if (entry.view === this.view) return; // the player closed: nothing to do, the page stands where it stood
     this.select(entry.view, entry.y);
     this.savePlace();
+  }
+
+  /** Where this tab stood in edition `id` — it was reloaded, or came Back — or the view its address names. */
+  ownPlace(id: string): Pick<Place, "view" | "y"> | null {
+    const entry = (history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
+    if (entry?.edition === id) return { view: entry.view, y: entry.y };
+    const named = location.hash.slice(1);
+    return named ? { view: named, y: 0 } : null;
+  }
+
+  private viewInAddress(): ViewId | null {
+    return this.views.find((v) => v.id === location.hash.slice(1))?.id ?? null;
+  }
+
+  /** Bring keyboard and screen reader to the view on screen. */
+  focusView(): void {
+    this.built.get(this.view)?.focus({ preventScroll: true });
+  }
+
+  /** Whether every story of the overview is read, and where to go on then. */
+  get readOn(): { label: string; go(): void } | null {
+    const overview = this.viewById("overview");
+    const open = firstOpen(this.views, this.finished);
+    if (!overview || !open || !this.finished.has("overview")) return null;
+    return { label: getStrings().view.goTo[open.id as InnerViewId], go: () => this.next(open.id) };
   }
 
   /** Note the place in the current history entry, before something else becomes current. */
@@ -500,7 +562,7 @@ export class FrontPage {
   private savePlace(): void {
     if (!this.page || this.isPast) return;
     const { id } = this.page;
-    this.actions.onPlace({ edition: id, view: this.view, y: Math.round(window.scrollY), done: [...this.passed] });
+    this.actions.onPlace({ edition: id, view: this.view, y: Math.round(window.scrollY), done: [...this.passed], at: Date.now() });
   }
 
   private writeEntry(entry: Entry, how: "push" | "replace"): void {

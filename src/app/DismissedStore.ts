@@ -1,15 +1,19 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
+import type { LearnedStep } from "../topics/InterestLearner.js";
 import { getConfig } from "../config/Config.js";
 
 const KEY = "dismissed";
-/** Bump when the Dismissed shape changes (see AGENTS.md). */
-const REVISION = 1;
+/** Bump when the Dismissed shape changes (see AGENTS.md). Rev 2: what the dismissal changed. */
+const REVISION = 2;
 
 /** A story the user sent away, by canonical URL. */
 interface Dismissed {
   url: string;
   /** When (epoch ms). */
   at: number;
+  /** What else the click changed, to take it back later: affinities, or a website hidden with it. */
+  step?: LearnedStep;
+  hid?: string;
 }
 
 /**
@@ -29,9 +33,14 @@ export class DismissedStore {
     return (await this.entries(now)).map((e) => e.url);
   }
 
-  add(url: string, now = Date.now()): Promise<void> {
+  /** The entry of one story, or null. */
+  async find(url: string, now = Date.now()): Promise<Pick<Dismissed, "step" | "hid"> | null> {
+    return (await this.entries(now)).find((e) => e.url === url) ?? null;
+  }
+
+  add(url: string, now = Date.now(), changed: Pick<Dismissed, "step" | "hid"> = {}): Promise<void> {
     return this.change(now, (others) => {
-      const kept = [...others.filter((e) => e.url !== url), { url, at: now }];
+      const kept = [...others.filter((e) => e.url !== url), { url, at: now, ...changed }];
       return kept.slice(-getConfig().cache.dismissedMax);
     });
   }

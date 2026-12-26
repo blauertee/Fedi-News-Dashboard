@@ -28,7 +28,6 @@
       "one": "{count} new story",
       "other": "{count} new stories"
     },
-    "newLead": "New: {title}",
     "newEditionNote": {
       "one": "New edition, {time} · {count} new story",
       "other": "New edition, {time} · {count} new stories"
@@ -115,6 +114,7 @@
     },
     "finished": "finished",
     "finishedName": "{name}, finished",
+    "overviewRead": "You have already read the overview.",
     "contents": "In this edition",
     "alreadyInOverview": "Already in the overview",
     "goTo": {
@@ -179,6 +179,8 @@
     "undoLabel": "Undo: show “{title}” again"
   },
   "toast": {
+    "moreOf": "From the next edition on you'll see more about {topic}.",
+    "lessOf": "From the next edition on you'll see less about {topic}.",
     "more": "From the next edition on you'll see more like this.",
     "less": "From the next edition on you'll see less like this.",
     "blocked": "From the next edition on you'll see nothing more from {outlet}.",

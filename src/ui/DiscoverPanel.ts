@@ -4,6 +4,7 @@ import { getStrings, getLocale, format, plural, formatRelative } from "../lang/S
 import { httpUrl, isPublicHost, truncate } from "../util/url.js";
 import type { AccountKind, Confirmation } from "../discovery/types.js";
 import { el } from "./dom.js";
+import { showOverlay } from "./overlays.js";
 
 /** The follow button's state for one row. */
 export type FollowState = "no" | "yes" | "requested" | "busy";
@@ -241,7 +242,7 @@ export class DiscoverPanel {
   }
 
   open(): void {
-    if (!this.dialog.open) this.dialog.showModal();
+    showOverlay(this.dialog);
   }
 
   close(): void {

@@ -5,6 +5,7 @@ import { format, getStrings } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
 import { arrowTarget, button, el, link } from "./dom.js";
 import { createDialog, type DialogParts } from "./dialog.js";
+import { showOverlay } from "./overlays.js";
 
 export interface SavedDialogOptions {
   loadSaved(): Promise<SavedStory[]>;
@@ -56,7 +57,7 @@ export class SavedDialog {
   async open(): Promise<void> {
     await this.refresh();
     this.select("saved");
-    this.parts.dialog.showModal();
+    showOverlay(this.parts.dialog);
   }
 
   private select(id: Tab): void {

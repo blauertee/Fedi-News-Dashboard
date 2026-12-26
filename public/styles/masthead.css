@@ -14,16 +14,20 @@
 .beside > *::before { content: ""; width: 0; height: 100%; }
 .beside__weather { height: 1.71875rem; line-height: 1.71875rem; }
 .beside__state { height: 1.4rem; line-height: 1.4; }
-.beside__state--new { display: block; color: var(--ink); text-overflow: ellipsis; }
-.beside__state--new::before { content: none; }
+/* The weather leads to where it comes from; 44 px high without taking the room. */
+.beside .beside__weather { height: 2.75rem; line-height: 2.75rem; margin-block: -.5rem; }
+.beside__weather a:hover { text-decoration: underline; text-underline-offset: .18em; }
 .top__do { flex: none; display: flex; align-items: center; margin: 0 -.625rem 0 auto; }
 .top__do .act { font-size: var(--t-m); color: var(--ink); white-space: nowrap; }
 .top__check, .top--new .top__check { display: none; }
+/* A single view needs no bar: its control stands up here. */
+.top--nobar:not(.top--new) .top__check { display: inline-flex; }
+.top__new { margin-left: .625rem; }
 
 /* The bar: tabs left, update control right, 53 px in all. */
 .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid transparent; }
 .bar.is-stuck { border-color: var(--line); }
-.bar__in { display: flex; align-items: center; gap: var(--s4); min-height: 3.25rem; }
+.bar__in { display: flex; align-items: center; gap: var(--s2); min-height: 3.25rem; }
 .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: .125rem; padding: .25rem; margin: -.25rem -.25rem -.25rem calc(-.75rem - .25rem); overflow-x: auto; scrollbar-width: none; }
 .tabs.is-cut { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); padding-right: 2.5rem; }  /* more tabs than room */
 .tab { flex: none; display: grid; align-content: center; min-height: 2.75rem; padding: 0 .75rem; border-radius: var(--r-pill); font-size: var(--t-tab); text-align: center; white-space: nowrap; }
@@ -65,16 +69,12 @@
 
 .notices:empty { display: none; }
 .notices--gone { visibility: hidden; }
-/* Came while the page stood still: over it, not in it. Then it is the last thing in .app, so nothing above it moves. */
-.notices--over { position: sticky; bottom: 0; z-index: 4; padding-block: 0 var(--s4); }
-.notices--over .notice { border: 1px solid var(--line); background: var(--raised); box-shadow: var(--whisper); }
 
 @container page (max-width: 79.99rem) {
   .update__long { display: none; }
   .update__short { display: inline; }
   .tab { padding-inline: .5625rem; font-size: var(--t-s); }
   .tabs { gap: 0; margin-left: calc(-.5625rem - .25rem); }
-  .bar__in { gap: var(--s2); }
   .update .btn:not(.btn--text) { padding-inline: 1rem; font-size: var(--t-s); }
   .top__do .act .i { display: none; }
 }
@@ -91,7 +91,6 @@
 @container page (max-width: 43.74rem) {
   .top { padding-top: .5rem; }
   .beside > * { justify-content: flex-end; }
-  .beside__state--new { display: none; }
   .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
   .top__do .act { padding-inline: .3125rem; }
   :root:not([data-text="xlarge"]) .top__do .act { font-size: min(var(--t-s), 4cqi); }  /* three of them in one line */

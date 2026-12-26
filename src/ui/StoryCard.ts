@@ -20,6 +20,10 @@ export interface StoryActions {
   canPlay(story: StorySnapshot): boolean;
   onSave(story: StorySnapshot, saved: boolean): void;
   onSteer(action: SteerAction, story: StorySnapshot, card: StoryCard): void;
+  /** Its picture couldn't be loaded, or is too small to be one. */
+  onNoPicture(story: StorySnapshot): void;
+  /** Whether that is known already. */
+  hasPicture(story: StorySnapshot): boolean;
   /** A menu opens: nothing may lie over it. */
   onMenu(): void;
   /** Simple mode: the menu without "More like this", its button without a word. */
@@ -29,8 +33,9 @@ export interface StoryActions {
 /**
  * One story, in every form the page has. Its box never changes once drawn: being
  * read is a colour and a tick whose place was always reserved, "Saved" is as wide
- * as "Save", a dismissed story leaves a stub of exactly its height, and what opens
- * (menu, the other outlets' headlines) lies over the page.
+ * as "Save", a dismissed story leaves a stub of exactly its height, a picture that
+ * doesn't come leaves its room for as long as the page stands. Only "Also in …" opens
+ * in place, as the last line: it moves what is below, never itself or the actions.
  *
  * The headline is a real link; the picture leads to the same place but is hidden
  * from keyboard and screen reader, who would meet every story twice.
@@ -78,10 +83,11 @@ export class StoryCard {
     const more = el("span", "more");
     this.menuButton = button("act", "", () => (this.menuButton.getAttribute("aria-expanded") === "true" ? closeMenu() : this.openMenu()));
     this.menuButton.append(icon("dots"));
-    if (!actions.simple) this.menuButton.append(el("span", "act__word", s.options));
+    this.menuButton.append(el("span", "act__word", s.options));
     this.menuButton.setAttribute("aria-haspopup", "menu");
     this.menuButton.setAttribute("aria-expanded", "false");
-    this.menuButton.setAttribute("aria-label", format(s.optionsLabel, { title: story.title }));
+    this.menuButton.setAttribute("aria-label", s.options); // the word itself isn't there on narrow pages
+    this.menuButton.setAttribute("aria-description", story.title);
     more.append(this.menuButton);
     const done = el("span", "done");
     done.append(icon("check"), s.read);
@@ -105,7 +111,7 @@ export class StoryCard {
   }
 
   /** Put a stub of the same height in the story's place, with the way back. */
-  hide(onUndo: () => void): void {
+  hide(onUndo: () => void, focus = true): void {
     const s = getStrings().story;
     const { height } = this.element.getBoundingClientRect();
     const stub = el("div", "stub on-fill");
@@ -116,7 +122,7 @@ export class StoryCard {
     this.element.hidden = true;
     this.element.after(stub);
     this.stub = stub;
-    undo.focus({ preventScroll: true });
+    if (focus) undo.focus({ preventScroll: true });
   }
 
   /** The story is back where it was. */
@@ -171,30 +177,42 @@ export class StoryCard {
     const p = el("p", "meta");
     p.append(el("span", "meta__src", outlet));
     const time = storyTime(publishedAt, editionAt);
-    if (time) p.append(el("span", "", time));
+    if (time) p.append(" ", el("span", "", time));
+    // The length stands on the picture; without one it stands here.
+    const { video } = this.story;
+    if (this.plays && video?.durationSec && !this.hasPicture) {
+      p.append(" ", el("span", "", format(getStrings().video.minutes, { duration: formatDuration(video.durationSec) })));
+    }
     const flag = flags?.satire ? s.satire : flags?.opinion ? s.opinion : flags?.paywalled ? s.paywalled : null;
-    if (flag) p.append(el("span", "meta__flag", flag));
+    if (flag) p.append(" ", el("span", "meta__flag", flag));
     return p;
   }
 
-  /** The picture at its fixed ratio — or null, and the text takes its place. It also goes when it doesn't load. */
+  private get hasPicture(): boolean {
+    const { imageUrl } = this.story;
+    return this.form !== "text" && imageUrl !== null && httpUrl(imageUrl) !== null && this.actions.hasPicture(this.story);
+  }
+
+  /** The picture at its fixed ratio — or null, and the text takes its place. */
   private picture(): HTMLElement | null {
     const { imageUrl, url, video } = this.story;
     const src = imageUrl ? httpUrl(imageUrl) : null;
     const href = httpUrl(url);
-    if (!src || !href) return null;
+    if (!src || !href || !this.hasPicture) return null;
     const pic = link("pic", href, this.go);
     pic.tabIndex = -1;
     pic.setAttribute("aria-hidden", "true");
     const img = el("img", "");
     img.alt = "";
     img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
     img.width = 16;
     img.height = 9;
-    if (this.form !== "lead") img.loading = "lazy";
-    img.addEventListener("error", () => {
-      pic.remove();
-      this.element.classList.add("no-pic");
+    if (this.form === "lead") img.fetchPriority = "high";
+    else img.loading = "lazy";
+    img.addEventListener("error", () => this.dropPicture(pic));
+    img.addEventListener("load", () => {
+      if (img.naturalWidth < getConfig().ui.story.minPictureWidthPx) this.dropPicture(pic);
     });
     img.src = src;
     pic.append(img);
@@ -205,6 +223,22 @@ export class StoryCard {
       if (length.hasChildNodes()) pic.append(length);
     }
     return pic;
+  }
+
+  /**
+   * The picture didn't come. The page stands already, so nothing may move: a small
+   * story keeps its height, the larger one its box, as a quiet surface. The next time
+   * the page is drawn the text has the whole width.
+   */
+  private dropPicture(pic: HTMLElement): void {
+    this.actions.onNoPicture(this.story);
+    if (this.form === "lead") {
+      pic.replaceChildren();
+      return;
+    }
+    this.element.style.minHeight = `${this.element.getBoundingClientRect().height}px`;
+    pic.remove();
+    this.element.classList.add("no-pic");
   }
 
   private watch(): HTMLElement {
@@ -228,11 +262,6 @@ export class StoryCard {
     const show = (on: boolean): void => {
       list.hidden = !on;
       toggle.setAttribute("aria-expanded", String(on));
-      if (on) document.addEventListener("pointerdown", beside, true);
-      else document.removeEventListener("pointerdown", beside, true);
-    };
-    const beside = (e: Event): void => {
-      if (!box.contains(e.target as Node)) show(false);
     };
     const toggle = button("also__btn", "", () => show(list.hidden === true));
     box.addEventListener("keydown", (e) => {
@@ -296,11 +325,17 @@ export class StoryCard {
     const onPointer = (e: Event): void => {
       if (!this.menuButton.parentElement!.contains(e.target as Node)) closeMenu();
     };
+    const from = window.scrollY;
+    const onScroll = (): void => {
+      if (Math.abs(window.scrollY - from) > getConfig().ui.story.menuCloseOnScrollPx) closeMenu();
+    };
     menu.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("scroll", onScroll, { passive: true });
     open = {
       close: (refocus) => {
         document.removeEventListener("pointerdown", onPointer, true);
+        window.removeEventListener("scroll", onScroll);
         this.menuButton.setAttribute("aria-expanded", "false");
         menu.remove();
         if (refocus) this.menuButton.focus({ preventScroll: true });

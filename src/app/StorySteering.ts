@@ -3,8 +3,8 @@ import type { BlockedOutletStore } from "./BlockedOutletStore.js";
 import type { DismissedStore } from "./DismissedStore.js";
 import type { StorySnapshot } from "../ui/editionPage.js";
 
-/** Takes one action back, completely. */
-export type Undo = () => Promise<void>;
+/** Takes one action back, completely. `topic`: the one the action weighed on most, if it has a name worth saying. */
+export type Undo = (() => Promise<void>) & { topic?: string };
 
 /**
  * What a story's menu does beyond the page: "More like this", "Less like this",
@@ -44,17 +44,16 @@ export class StorySteering {
   }
 
   async more(story: StorySnapshot): Promise<Undo> {
-    const step = await this.deps.learner.wantMore(story.topics);
-    return () => this.deps.learner.undo(step);
+    const { learner } = this.deps;
+    const step = await learner.wantMore(story.topics);
+    return named(() => learner.undo(step), learner.mainTopic(step));
   }
 
   async less(story: StorySnapshot): Promise<Undo> {
-    const step = await this.deps.learner.devalue(story.topics);
-    const show = await this.dismiss(story);
-    return async () => {
-      await this.takeBack(step);
-      await show();
-    };
+    const { learner } = this.deps;
+    const step = await learner.devalue(story.topics);
+    await this.dismiss(story, { step });
+    return named(() => this.restore(story.url), learner.mainTopic(step));
   }
 
   async block(story: StorySnapshot): Promise<Undo> {
@@ -62,28 +61,31 @@ export class StorySteering {
     const already = this.blocked.has(outletDomain);
     this.blocked.add(outletDomain);
     await this.deps.blockedOutlets.block(outletDomain);
-    const show = await this.dismiss(story);
-    return async () => {
-      if (!already) {
-        this.blocked.delete(outletDomain);
-        await this.deps.blockedOutlets.unblock(outletDomain);
-      }
-      await show();
-    };
+    await this.dismiss(story, already ? {} : { hid: outletDomain });
+    return () => this.restore(story.url);
   }
 
-  private takeBack(step: LearnedStep): Promise<void> {
-    return this.deps.learner.undo(step);
+  /** Bring a dismissed story back, with everything its dismissal changed — in this tab or after a reload. */
+  async restore(url: string): Promise<void> {
+    const { dismissedStories, learner, blockedOutlets } = this.deps;
+    const { step, hid } = (await dismissedStories.find(url)) ?? {};
+    this.dismissed.delete(url);
+    this.deps.onDismissed(url, false);
+    await dismissedStories.remove(url);
+    if (step) await learner.undo(step);
+    if (hid) {
+      this.blocked.delete(hid);
+      await blockedOutlets.unblock(hid);
+    }
   }
 
-  private async dismiss({ url }: StorySnapshot): Promise<Undo> {
+  private async dismiss({ url }: StorySnapshot, changed: { step?: LearnedStep; hid?: string }): Promise<void> {
     this.dismissed.add(url);
     this.deps.onDismissed(url, true);
-    await this.deps.dismissedStories.add(url);
-    return async () => {
-      this.dismissed.delete(url);
-      this.deps.onDismissed(url, false);
-      await this.deps.dismissedStories.remove(url);
-    };
+    await this.deps.dismissedStories.add(url, Date.now(), changed);
   }
+}
+
+function named(undo: () => Promise<void>, topic: string | null): Undo {
+  return topic === null ? undo : Object.assign(undo, { topic });
 }

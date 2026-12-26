@@ -3,7 +3,7 @@ import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
 import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId } from "./frontPageModel.js";
 import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
-import { arrowTarget, button, el } from "./dom.js";
+import { arrowTarget, button, el, link } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
 
 /** Whether there is anything new — the one thing on the page that may change by itself. */
@@ -15,12 +15,12 @@ export type UpdateState =
   | { kind: "checking" }
   /** The user asked, and there is nothing. */
   | { kind: "none" }
-  /** `lead`: the headline a new edition would lead with, if another than now. */
-  | { kind: "new"; count: number; lead: string | null }
+  | { kind: "new"; count: number }
   /** No statement: a past edition is shown, or a message says what is wrong. */
   | { kind: "silent" };
 
 export interface MastheadActions {
+  onOpenExternal(url: string): void;
   onView(id: ViewId): void;
   onCheck(): void;
   onShowNew(): void;
@@ -57,6 +57,8 @@ export class Masthead {
   private readonly tabs = el("div", "tabs");
   private readonly update = el("div", "update");
   private readonly topCheck: HTMLButtonElement;
+  /** The solid button where there is no bar. */
+  private readonly topNew: HTMLButtonElement;
   private readonly helperOnly: HTMLElement[];
   private tabOf = new Map<ViewId, HTMLButtonElement>();
   /** The edition on screen, and the current one if that is another. */
@@ -86,6 +88,7 @@ export class Masthead {
       return b;
     };
     this.topCheck = button("act top__check", s.update.check, () => this.actions.onCheck());
+    this.topNew = button("btn top__new", "", () => this.actions.onShowNew());
     this.helperOnly = [
       act("discover-btn", s.top.sources, "sources", () => actions.onOpenSources()),
       act("interests-btn", s.top.interests, "interests", () => actions.onOpenInterests()),
@@ -95,6 +98,7 @@ export class Masthead {
       ...this.helperOnly,
       act("saved-btn", s.top.saved, "save", () => actions.onOpenSaved()),
       act("settings-btn", s.top.settings, "sliders", () => actions.onOpenSettings()),
+      this.topNew,
     );
     this.editions.hidden = true;
     this.top.append(this.when, beside, nav, this.editions);
@@ -165,16 +169,20 @@ export class Masthead {
     this.line.textContent = name;
   }
 
-  setWeather(glance: WeatherGlance | null): void {
+  /** The weather leads to where it comes from (`sourceUrl`): the credit stands with the data. */
+  setWeather(glance: WeatherGlance | null, sourceUrl: string | null): void {
     const s = getStrings().top;
     this.weather.replaceChildren();
     this.weather.hidden = glance === null;
     if (!glance) return;
     const temperature = formatDegrees(glance.now?.temperature ?? glance.today.max);
-    this.weather.append(format(s.weatherNow, { place: glance.placeName, temperature }));
+    const text = sourceUrl ? link("", sourceUrl, () => this.actions.onOpenExternal(sourceUrl)) : el("span", "");
+    text.title = getStrings().startPage.weather.attribution;
+    text.append(format(s.weatherNow, { place: glance.placeName, temperature }));
+    this.weather.append(text);
     if (glance.tomorrow) {
       const next = format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) });
-      this.weather.append(el("span", "beside__tomorrow", `\u00a0· ${next}`));
+      text.append(el("span", "beside__tomorrow", `\u00a0· ${next}`));
     }
   }
 
@@ -188,14 +196,14 @@ export class Masthead {
         tab.id = `tab-${id}`;
         tab.setAttribute("role", "tab");
         tab.setAttribute("aria-controls", `view-${id}`);
-        tab.setAttribute("aria-label", s.names[id]);
         tab.dataset["label"] = s.tabs[id];
         return [id, tab];
       }),
     );
     this.tabs.replaceChildren(...this.tabOf.values());
-    this.bar.hidden = views.length === 0;
-    this.tabs.hidden = views.length < 2; // one view needs no choice
+    // One view needs no choice, hence no bar: the update control stands in the top line then.
+    this.bar.hidden = views.length < 2;
+    this.top.classList.toggle("top--nobar", views.length === 1);
   }
 
   select(id: ViewId): void {
@@ -220,7 +228,8 @@ export class Masthead {
     for (const [id, tab] of this.tabOf) {
       const done = finished.has(id);
       tab.classList.toggle("is-finished", done);
-      tab.setAttribute("aria-label", done ? format(s.finishedName, { name: s.names[id] }) : s.names[id]);
+      if (done) tab.setAttribute("aria-label", format(s.finishedName, { name: s.tabs[id] }));
+      else tab.removeAttribute("aria-label");
     }
   }
 
@@ -237,14 +246,12 @@ export class Masthead {
     this.topCheck.disabled = state.kind === "checking";
     this.topCheck.textContent = state.kind === "checking" ? s.checking : s.check;
     this.fitTabs();
-    this.state.classList.toggle("beside__state--new", state.kind === "new");
     const nothing = format(s.noneNew, { time: formatTime(this.shown?.composedAt ?? Date.now()) });
-    const said =
-      state.kind === "new" ? (state.lead ? format(s.newLead, { title: state.lead }) : "")
-      : state.kind === "none" ? nothing
-      : state.kind === "current" ? s.upToDate
-      : "";
-    if (this.state.textContent !== said) this.state.textContent = said;
+    // While it is being looked into, what was said last still holds.
+    const said = state.kind === "current" || state.kind === "none" ? s.upToDate : state.kind === "checking" ? this.state.textContent : "";
+    if (this.state.textContent !== said) this.state.replaceChildren(el("span", "", said ?? ""));
+    this.topNew.hidden = state.kind !== "new" || !this.bar.hidden;
+    if (state.kind === "new") this.topNew.textContent = plural(s.showNew, state.count);
 
     if (state.kind === "silent") return this.update.replaceChildren();
     if (state.kind === "new") {

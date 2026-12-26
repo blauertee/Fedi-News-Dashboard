@@ -416,9 +416,9 @@ export class App {
       return { title: s.app.loadFailed, text: view.text, actions: [view.action === "signIn" ? signIn : retry] };
     }
     const hidden = session.pool.currentItems.length > 0 || session.front.steering.blocked.size > 0;
-    const findSources = { label: s.empty.findSources, onClick: () => session.discover.open() };
-    const showHidden = { label: s.empty.showHidden, onClick: () => session.settings.open("hidden") };
-    const lookBack = { label: s.empty.lookBack, onClick: () => void this.lookBack() };
+    const findSources = { label: s.empty.findSources, helper: true, onClick: () => session.discover.open() };
+    const showHidden = { label: s.empty.showHidden, helper: true, onClick: () => session.settings.open("hidden") };
+    const lookBack = { label: s.empty.lookBack, helper: true, onClick: () => void this.lookBack() };
     return {
       title: s.empty.title,
       text: hidden ? s.empty.allHidden : s.empty.text,

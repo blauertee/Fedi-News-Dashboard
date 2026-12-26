@@ -46,6 +46,8 @@ const Q = {
   line: "document.querySelector('.when__edition').textContent",
   scroll: "Math.round(scrollY)",
   dialog: "document.querySelector('dialog[open]')?.id || document.querySelector('dialog[open]')?.className || null",
+  /** Where a story's own parts are. */
+  inner: (url) => `[...document.querySelectorAll('.view:not([hidden]) .story[data-url="${url}"] :is(.title, .acts, .also__btn)')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }).join(' ')`,
   overflow: "document.documentElement.scrollWidth - document.documentElement.clientWidth",
   boxes: "Object.fromEntries([...document.querySelectorAll('.view:not([hidden]) .story:not([hidden]), .view:not([hidden]) .stub')].map((s) => { const r = s.getBoundingClientRect(); return [s.dataset.url ?? 'stub', [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join()]; }))",
   // Every control one can see, too small to hit comfortably (44 px, half a pixel of rounding).
@@ -155,7 +157,7 @@ const scenarios = {
       check("while it is looked at, news only reach the update control", u.state === "new", u);
       check("…no change at all among the stories", (await s.ev("window.__mutations")).length === 0, await s.ev("window.__mutations.slice(0, 5)"));
       check("…nothing moved", JSON.stringify(await s.ev(Q.boxes)) === boxes);
-      check("the headline a new edition would lead with is named", (await s.ev(Q.state)).startsWith("Neu: "), await s.ev(Q.state));
+      check("…and nobody claims to be up to date", (await s.ev(Q.state)) === "", await s.ev(Q.state));
       reportErrors(s);
     } finally { s.close(); }
   },
@@ -179,6 +181,7 @@ const scenarios = {
       const after = await s.ev(Q.order);
       const id = await s.ev("window.__fedi.page().id");
       check("a new edition, at the top of the overview", (await s.ev(Q.tab)) === "overview" && (await s.ev(Q.scroll)) === 0 && after.some((t) => t.startsWith("Neue Meldung")), after);
+      check("…where the keyboard is, too", (await s.ev("document.activeElement.id")) === "view-overview", await s.ev("document.activeElement.id"));
       check("…with a line that says so", /^Neue Ausgabe von 17:0\d Uhr · \d+ neue Meldungen$/.test(await s.until(Q.notice, Boolean)), await s.ev(Q.notice));
       const all = await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((s) => s.title))");
       check("…without the stories read before", !all.includes(before[0]) && !all.includes(before[2]), [before[0], before[2]]);
@@ -244,6 +247,17 @@ const scenarios = {
       check("a new tab opens at the last view and place", (await s.ev(Q.tab)) === "world" && (await s.until(Q.scroll, (y) => y === 250)) === 250, [await s.ev(Q.tab), await s.ev(Q.scroll)]);
       check("…and still knows what was gone through", (await s.ev("document.querySelector('#tab-germany').classList.contains('is-finished')")) === true);
 
+      // Half an hour later it is a new visit.
+      await s.ev(`localStorage.setItem("clock", Date.now() + ${31 * MINUTE}); window.__fedi.storage.set("CACHE", "lastFetchAt", Date.now() + ${31 * MINUTE}, 1)`);
+      await s.send("Page.navigate", { url: "about:blank" });
+      await sleep(300);
+      await s.send("Page.navigate", { url: URL_ });
+      await started(s.send);
+      await s.until("!!document.querySelector('.view .story')", Boolean);
+      check("later than that: at the overview, from the top", (await s.ev(Q.tab)) === "overview" && (await s.ev(Q.scroll)) === 0, [await s.ev(Q.tab), await s.ev(Q.scroll)]);
+      await s.send("Page.navigate", { url: `${URL_}#sport` });
+      check("an address that names a view opens it", (await s.until(Q.tab, (t) => t === "sport")) === "sport");
+
       await s.click("#tab-overview");
       const lines = await s.ev("[...document.querySelectorAll('.contents li')].map((l) => [l.dataset.view, l.querySelector('.contents__first').textContent, l.classList.contains('is-finished')])");
       check("the contents list every view with its first headline", lines.length === 9 && lines.every(([, t]) => t.length > 0) && lines[0][0] === "germany" && lines[0][2] === true && lines[1][2] === false, lines);
@@ -281,7 +295,14 @@ const scenarios = {
         check(`[${width}] an event in three outlets is one story`, also !== null && (await s.ev(`document.querySelectorAll('.story[data-url="${also}"] .also li').length`)) === 2);
         await s.click(`.story[data-url="${also}"] .also__btn`);
         check(`[${width}] …the others' headlines open`, (await s.ev(`document.querySelector('.story[data-url="${also}"] .also a').offsetParent !== null`)) === true);
-        await same("opening \"Also in …\"");
+        const own = await s.ev(Q.inner(also));
+        await s.click(`.story[data-url="${also}"] .also__btn`);
+        check(`[${width}] opening "Also in …": headline, actions and its own line stay`, (await s.ev(Q.inner(also))) === own);
+        await s.click(`.story[data-url="${also}"] .also__btn`);
+        const y = (box) => Number(box.split(",")[1]);
+        const open = await s.ev(Q.boxes);
+        const pushed = urls.filter((u) => u !== also && open[u] !== boxes[u]);
+        check(`[${width}] …only what is below makes room`, pushed.every((u) => y(boxes[u]) > y(boxes[also])), pushed);
         if (width === 1366) await s.shot("also");
         await s.ev(`document.querySelector('.story[data-url="${also}"] .also a').focus()`);
         await s.key("Escape");
@@ -298,12 +319,23 @@ const scenarios = {
         const stub = (await s.ev(Q.boxes)).stub;
         check(`[${width}] dismissed: a stub of exactly its size, in its place`, stub === boxes[urls[1]], [stub, boxes[urls[1]]]);
         await same("dismissing a story", [urls[1]]);
-        check(`[${width}] …the answer says what follows`, (await s.ev("document.querySelector('.toast p').textContent")) === DE.toast.less);
+        const answer = await s.until("(() => { const t = document.querySelector('.toast'); return t.hidden ? null : t.querySelector('p').textContent; })()", (t) => t?.includes("weniger"));
+        check(`[${width}] …the answer says what follows, and for what`, /^Sie sehen ab der nächsten Ausgabe weniger zu Topic ?\d\.$/i.test(answer), answer);
         await s.until(affinity, (a) => a !== before);
         await s.shot("stub");
         await s.click(".stub button");
         await same("undoing it");
-        check(`[${width}] …undone completely: story and interests`, (await s.until(affinity, (a) => a === before)) === before && (await s.ev("window.__fedi.storage.get('CACHE', 'dismissed', 1)")).length === 0);
+        check(`[${width}] …undone completely: story and interests`, (await s.until(affinity, (a) => a === before)) === before && (await s.ev("window.__fedi.storage.get('CACHE', 'dismissed', 2)")).length === 0);
+
+        // Sent away, and the page opened again: the stub is still there, and so is the way back.
+        await s.click(`${card(1)} [aria-haspopup=menu]`);
+        await s.click(".menu [data-action=less]");
+        await s.until("window.__fedi.storage.get('CACHE', 'dismissed', 2)", (d) => d?.length === 1);
+        await reload(s.send);
+        await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
+        check(`[${width}] after a reload: the stub in its place, of the same size`, (await s.ev(Q.boxes)).stub === boxes[urls[1]], [(await s.ev(Q.boxes)).stub, boxes[urls[1]]]);
+        await s.click(".stub button");
+        check(`[${width}] …its Undo brings back story and interests`, (await s.until(affinity, (a) => a === before)) === before && (await s.ev("document.querySelectorAll('.stub').length")) === 0);
 
         await s.click(`${card(1)} [aria-haspopup=menu]`);
         await s.click(".menu [data-action=block]");
@@ -364,6 +396,16 @@ const scenarios = {
         check(`${dialog} opens`, (await s.ev(Q.dialog)) === dialog);
         await s.key("Escape");
         check("…and closes with Esc", (await s.until(Q.dialog, (d) => d === null)) === null);
+        await sleep(300);
+        await s.click("#tab-sport");
+        await s.click(open);
+        await s.until(Q.dialog, Boolean);
+        await sleep(200);
+        await s.ev("history.back()");
+        check("…the browser's Back closes it, and only it", (await s.until(Q.dialog, (d) => d === null)) === null && (await s.ev(Q.tab)) === "sport");
+        await sleep(300);
+        await s.ev("history.back()");
+        check("…the next Back leaves the view", (await s.until(Q.tab, (t) => t === "overview")) === "overview");
       }
       reportErrors(s);
     } finally { s.close(); }
@@ -433,15 +475,12 @@ const scenarios = {
       const profile = { ...(helper ? { helperName: [helper, 1] } : {}), simpleMode: [true, 1] };
       const s = await session("signed-out", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING - 20 * MINUTE, profile }), route: server({ apiStatus: 401, delayMs: 1200 }).route });
       try {
-        const boxes = JSON.stringify(await s.ev(Q.boxes));
         const said = await s.until(Q.notice, Boolean, 20_000);
         check(`[helper: ${helper || "none"}] a rejected sign-in, in plain words`, said.startsWith("Seit heute 16 Uhr kommen keine neuen Nachrichten.") && said.endsWith(want), said);
-        check("…the edition stays, and no story moves", (await s.ev(Q.order)).length === 7 && JSON.stringify(await s.ev(Q.boxes)) === boxes);
-        check("…the message is in view", (await s.ev("(() => { const r = document.querySelector('.notice').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()")) === true);
+        check("…the edition stays", (await s.ev(Q.order)).length === 7);
+        check("…no button that couldn't help", (await s.until(Q.update, (u) => u.state === "silent")).state === "silent");
         await s.shot("over");
-        await s.click("#tab-germany");
-        await s.click("#tab-overview");
-        check("…with the next view it takes its place above the stories", (await s.ev("document.querySelector('.notice').getBoundingClientRect().bottom < document.querySelector('.lead').getBoundingClientRect().top")) === true);
+        check("…it stands above the stories", (await s.ev("document.querySelector('.notice').getBoundingClientRect().bottom < document.querySelector('.lead').getBoundingClientRect().top")) === true);
         check("…no claim to be up to date", (await s.until(Q.state, (v) => v === "")) === "");
         check("…the fix is there, but not in the way", (await s.ev("document.querySelector('.notice__helper').hidden")) === true);
         await s.shot(helper ? "named" : "unnamed");
@@ -458,11 +497,16 @@ const scenarios = {
     const s = await session("pictures", { seed: ready(), route: fake.route });
     try {
       const urls = await s.ev("[...document.querySelectorAll('.view:not([hidden]) img')].map((i) => new URL(i.src).pathname)");
+      const boxes = JSON.stringify(await s.ev(Q.boxes));
       fake.set({ broken: [urls[0], urls[2]] });
       await reload(s.send);
-      await s.until("document.querySelectorAll('.no-pic').length", (n) => n >= 2);
-      check("a picture that fails goes completely: no frame, no hole", (await s.ev("document.querySelectorAll('.view:not([hidden]) .no-pic .pic').length")) === 0);
-      check("…its story takes the width", (await s.ev("(() => { const c = document.querySelector('.item.no-pic'); return c.querySelector('.story__text').getBoundingClientRect().width >= c.getBoundingClientRect().width - 1; })()")) === true);
+      await s.until("document.querySelectorAll('.no-pic').length === 1 && document.querySelector('.lead .pic')?.childElementCount === 0", Boolean);
+      check("two pictures fail, the larger one among them: no story moves", JSON.stringify(await s.ev(Q.boxes)) === boxes);
+      check("…the larger one leaves a quiet surface", (await s.ev("getComputedStyle(document.querySelector('.lead .pic')).backgroundColor")) !== "rgba(0, 0, 0, 0)");
+      await reload(s.send);
+      await s.until("document.querySelectorAll('.no-pic').length === 2", Boolean);
+      check("the next time the page is drawn, both are text only: no frame, no hole", (await s.ev("document.querySelectorAll('.view:not([hidden]) .no-pic .pic').length")) === 0 && (await s.ev("document.querySelector('.lead').classList.contains('no-pic')")));
+      check("…a story without a picture takes the width", (await s.ev("(() => { const c = document.querySelector('.item.no-pic'); return c.querySelector('.story__text').getBoundingClientRect().width >= c.getBoundingClientRect().width - 1; })()")) === true);
       check("the others keep theirs, at 16:9", (await s.ev("[...document.querySelectorAll('.view:not([hidden]) .pic')].every((p) => Math.abs(p.offsetWidth / p.offsetHeight - 16 / 9) < 0.03)")) === true);
       await s.shot("fallback");
       reportErrors(s);
@@ -608,7 +652,7 @@ const scenarios = {
       check("settings: text size, look and whom to ask — the rest behind one button", (await s.ev(visible("#settings-for-helper"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-dialog').textContent")).includes("Bitte wenden Sie sich an Anna."));
       await s.shot("simple");
       const size = () => s.ev("parseFloat(getComputedStyle(document.documentElement).fontSize)");
-      check("large text is the default", (await size()) === 18, await size());
+      check("normal text is the default", (await size()) === 16, await size());
       await s.click("input[name=settings-size][value=xlarge]");
       check("very large, at once", (await size()) === 20);
       await s.click("input[name=settings-theme][value=dark]");

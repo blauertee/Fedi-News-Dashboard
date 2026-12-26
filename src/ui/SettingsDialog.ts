@@ -10,6 +10,7 @@ import { button, el } from "./dom.js";
 import { createDialog, type DialogParts } from "./dialog.js";
 import { icon } from "./icons.js";
 import { createLogger } from "../util/log.js";
+import { showOverlay } from "./overlays.js";
 
 const log = createLogger("settings-ui");
 
@@ -127,7 +128,7 @@ export class SettingsDialog {
   async open(focus?: SettingsFocus): Promise<void> {
     const values = await this.refresh();
     if (this.parts.dialog.open) return;
-    this.parts.dialog.showModal();
+    showOverlay(this.parts.dialog);
     this.parts.body.scrollTop = 0;
     if (!values.simpleMode || focus) this.showHelper();
     if (!focus) return;

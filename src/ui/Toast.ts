@@ -23,6 +23,7 @@ export class Toast {
       back?.();
     });
     this.element.append(this.text, this.undo);
+    this.element.addEventListener("pointerleave", () => this.element.hidden || this.wait());
     document.body.append(this.element);
   }
 
@@ -31,11 +32,15 @@ export class Toast {
     this.back = undo;
     this.undo.hidden = undo === null;
     this.element.hidden = false;
+    this.wait();
+  }
+
+  private wait(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       // Not away from under somebody about to press Undo.
       if (this.element.contains(document.activeElement)) this.undo.addEventListener("blur", () => this.hide(), { once: true });
-      else this.hide();
+      else if (!this.element.matches(":hover")) this.hide(); // else once the mouse has left
     }, getConfig().ui.story.toastMs);
   }
 

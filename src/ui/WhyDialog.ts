@@ -4,6 +4,7 @@ import { httpUrl } from "../util/url.js";
 import { button, el } from "./dom.js";
 import { createDialog, type DialogParts } from "./dialog.js";
 import { icon } from "./icons.js";
+import { showOverlay } from "./overlays.js";
 
 /** "Why am I seeing this?": what brought a story onto the page, in sentences, and the post it came with. */
 export class WhyDialog {
@@ -31,7 +32,7 @@ export class WhyDialog {
       row.append(show);
       this.parts.body.append(row);
     }
-    this.parts.dialog.showModal();
+    showOverlay(this.parts.dialog);
   }
 }
 

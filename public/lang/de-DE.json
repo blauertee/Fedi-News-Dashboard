@@ -28,7 +28,6 @@
       "one": "{count} neue Meldung",
       "other": "{count} neue Meldungen"
     },
-    "newLead": "Neu: {title}",
     "newEditionNote": {
       "one": "Neue Ausgabe von {time} Uhr · {count} neue Meldung",
       "other": "Neue Ausgabe von {time} Uhr · {count} neue Meldungen"
@@ -115,6 +114,7 @@
     },
     "finished": "durchgesehen",
     "finishedName": "{name}, durchgesehen",
+    "overviewRead": "Den Überblick haben Sie schon gelesen.",
     "contents": "In dieser Ausgabe",
     "alreadyInOverview": "Schon im Überblick",
     "goTo": {
@@ -179,6 +179,8 @@
     "undoLabel": "Rückgängig: „{title}“ wieder zeigen"
   },
   "toast": {
+    "moreOf": "Sie sehen ab der nächsten Ausgabe mehr zu {topic}.",
+    "lessOf": "Sie sehen ab der nächsten Ausgabe weniger zu {topic}.",
     "more": "Sie sehen ab der nächsten Ausgabe mehr davon.",
     "less": "Sie sehen ab der nächsten Ausgabe weniger davon.",
     "blocked": "Ab der nächsten Ausgabe sehen Sie nichts mehr von {outlet}.",

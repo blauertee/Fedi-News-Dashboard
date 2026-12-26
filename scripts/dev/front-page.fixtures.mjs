@@ -3,11 +3,13 @@
  * every kind of view, a fake Mastodon server, a page clock that can be set, and
  * the script that seeds a signed-in profile through the dev debug hook.
  */
+import { deflateSync } from "node:zlib";
+
 export const INSTANCE = "social.invalid";
 export const HOUR = 3_600_000;
 export const MINUTE = 60_000;
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 6, lastFetchAt: 1, edition: 2, pastEditions: 2, lastSeenAt: 1, readHistory: 1, olderCursor: 3, progressiveKnobs: 2 };
+export const REV = { wallItems: 6, lastFetchAt: 1, edition: 2, pastEditions: 2, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2 };
 
 const SECTIONS = ["germany", "world", "region", "economy", "science", "culture", "sport"];
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];
@@ -74,7 +76,33 @@ export function rawStatus(id, minutesAgo, now = Date.now()) {
   };
 }
 
-const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPpfDwAEKQHZ8YqQAAAAAABJRU5ErkJggg==";
+/** A plain grey PNG, wide enough to count as a picture (`ui.story.minPictureWidthPx`). */
+function picture(width = 320, height = 180) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head[8] = 8; // bits per pixel, grey
+  const rows = Buffer.alloc((width + 1) * height, 0xb8);
+  for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]).toString("base64");
+}
+function crc(data) {
+  let c = ~0;
+  for (const b of data) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+  }
+  return ~c >>> 0;
+}
+const PICTURE = picture();
 
 /**
  * A fake server: `timeline` (raw posts) with since/max/limit paging, article pages
@@ -88,7 +116,7 @@ export function server(opts = {}) {
     const u = new URL(req.url);
     if (u.host === "pictures.example") {
       if (state.broken.includes(u.pathname)) return { status: 404, body: "" };
-      return { status: 200, headers: { "Content-Type": "image/png" }, body64: PIXEL };
+      return { status: 200, headers: { "Content-Type": "image/png" }, body64: PICTURE };
     }
     if (/^news\d\.example$/.test(u.host)) {
       const id = u.pathname.split("/").pop();

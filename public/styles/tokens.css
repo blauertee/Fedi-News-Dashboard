@@ -11,7 +11,7 @@
   --edge: #858b95;          /* border of form fields and switches, at least 3:1 */
   --ink: #1a1c20;           /* text */
   --muted: #595f68;         /* second text */
-  --read: #6b717a;          /* read headline, finished section */
+  --read: #666c75;          /* read headline, a section one is through with */
   --accent: #2b5c8e;        /* primary button, active tab, link action, focus ring */
   --accent-hover: #234c76;
   --on-accent: #ffffff;

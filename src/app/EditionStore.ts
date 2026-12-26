@@ -19,7 +19,10 @@ const PAST_REVISION = 2;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
-const PLACE_REVISION = 1;
+/** Rev 2: `at`. */
+const PLACE_REVISION = 2;
+const BROKEN_KEY = "brokenPictures";
+const BROKEN_REVISION = 1;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {
@@ -40,6 +43,8 @@ export interface Place {
   y: number;
   /** Views the user is through with, by their own word ("Next"). */
   done: string[];
+  /** When (epoch ms). */
+  at: number;
 }
 
 /** One line of the list of past editions. */
@@ -158,12 +163,23 @@ export class EditionStore {
     await this.storage.set("CACHE", PLACE_KEY, place, PLACE_REVISION);
   }
 
+  /** Stories of edition `id` whose picture couldn't be loaded: the next drawing does without from the start. */
+  async loadBroken(id: string): Promise<string[]> {
+    const broken = await this.storage.get<{ edition: string; urls: string[] }>("CACHE", BROKEN_KEY, BROKEN_REVISION);
+    return broken?.edition === id ? broken.urls : [];
+  }
+
+  async saveBroken(id: string, urls: readonly string[]): Promise<void> {
+    await this.storage.set("CACHE", BROKEN_KEY, { edition: id, urls }, BROKEN_REVISION);
+  }
+
   /** Forget the current and past editions (the pool is being rebuilt from another feed). */
   async clear(): Promise<void> {
     await this.exclusively(async () => {
       await this.storage.delete("CACHE", EDITION_KEY);
       await this.storage.delete("CACHE", PAST_KEY);
       await this.storage.delete("CACHE", PLACE_KEY);
+      await this.storage.delete("CACHE", BROKEN_KEY);
     });
   }
 

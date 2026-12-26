@@ -1,6 +1,7 @@
 import type { InterestChange, TopicStore } from "./TopicStore.js";
 import type { CooccurrenceStore } from "./CooccurrenceStore.js";
 import type { TopicId } from "../domain/taxonomy.js";
+import { topicLabel } from "./TagNormalizer.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -52,6 +53,15 @@ export class InterestLearner {
   /** Take a step back: the affinities are what they were before it. */
   async undo(step: LearnedStep): Promise<void> {
     await this.topics.revertInterests(step);
+  }
+
+  /** The topic a step moved most — the most specific one, by how learning goes — by name; null if that is none to say aloud. */
+  mainTopic(step: LearnedStep): string | null {
+    const moved = ({ before, after }: InterestChange): number => Math.abs(after - (before ?? 0));
+    const [first] = [...step].sort((a, b) => moved(b) - moved(a));
+    if (!first) return null;
+    const name = topicLabel(first.id);
+    return name.length <= getConfig().ui.story.topicMaxChars && /^\p{L}/u.test(name) ? name : null;
   }
 
   private async learn(topics: TopicId[], dir: 1 | -1, strength = 1): Promise<LearnedStep> {

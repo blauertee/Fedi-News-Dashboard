@@ -825,22 +825,26 @@
       "savedMax": 300,
       "menuMarginPx": 8,
       "toastMs": 10000,
+      "topicMaxChars": 24,
+      "minPictureWidthPx": 200,
+      "menuCloseOnScrollPx": 40,
       "descriptionMaxChars": 280,
       "titleMaxChars": 120
     },
     "appearance": {
-      "textSize": "large",
+      "textSize": "normal",
       "theme": "auto"
     },
     "settings": {
       "maxPrimarySources": 3,
       "spanHours": [12, 24, 36],
-      "refreshMinutes": [5, 10, 15, 30, 60, 0]
+      "refreshMinutes": [15, 30, 60, 0]
     },
     "frontPage": {
       "placeSaveMs": 300,
       "previewDelayMs": 400,
       "settleMs": 500,
+      "restoreMs": 1800000,
       "queueMaxSeconds": 900,
       "noneNewMs": 60000
     },
