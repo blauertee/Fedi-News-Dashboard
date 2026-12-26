@@ -23,7 +23,10 @@ const only = args.slice(2);
 const file = process.argv.find((a) => a.startsWith("--log="))?.slice("--log=".length);
 if (file) writeFileSync(file, "");
 const print = (line) => (file ? appendFileSync(file, `${line}\n`) : console.log(line));
-print(`commit ${execFileSync("git", ["describe", "--always", "--dirty"], { encoding: "utf8" }).trim()}`);
+// Which code the figures belong to.
+const git = (...a) => execFileSync("git", a, { encoding: "utf8" }).trim();
+const changed = git("status", "--porcelain", "--", "src", "public/config.json", "scripts/hashtags.sim.mjs");
+print(`commit ${git("rev-parse", "--short", "HEAD")}${changed ? ` with changes:\n${changed}` : ""}`);
 const worlds = {
   usual: {},
   small: { world: { smallServer: true } },
