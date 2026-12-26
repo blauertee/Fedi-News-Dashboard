@@ -7,8 +7,9 @@
 // Output: dist-ext/<target>/ — an unpacked extension you can load directly
 // (chrome://extensions "Load unpacked" / about:debugging "Load Temporary
 // Add-on"). Nothing is inlined: the dashboard is one esbuild-bundled classic
-// script (MV3-CSP-safe), and config.json / every lang/*.json are copied
-// alongside so the page fetches them at runtime exactly as on the dev page. The
+// script (MV3-CSP-safe), and config.json / every lang/*.json / the topic
+// dictionary are copied alongside so the page fetches them at runtime exactly as
+// on the dev page. The
 // manifest's own strings come from public/ext/_locales (browser i18n).
 //
 // The Firefox build is never minified, whatever the flag says: Mozilla's
@@ -93,6 +94,9 @@ await copyFile(join(root, "public/config.json"), join(outDir, "config.json"));
 for (const f of await readdir(join(root, "public/lang"))) {
   if (f.endsWith(".json")) await copyFile(join(root, "public/lang", f), join(outDir, "lang", f));
 }
+
+await mkdir(join(outDir, "topics"), { recursive: true });
+await copyFile(join(root, "public/topics/topics.txt"), join(outDir, "topics/topics.txt"));
 
 // The browser's own localisation of the manifest (name, description, toolbar
 // title: the `__MSG_*__` placeholders), one _locales/<lang>/messages.json each.

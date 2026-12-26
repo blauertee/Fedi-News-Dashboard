@@ -76,6 +76,11 @@ export class TtlMap<T> {
     this.dirty = true;
   }
 
+  /** Every id with an entry, expired or not. */
+  async keys(): Promise<string[]> {
+    return Object.keys(await this.load());
+  }
+
   /** Forget one entry (it turned out to be wrong). */
   async remove(id: string): Promise<void> {
     delete (await this.load())[id];

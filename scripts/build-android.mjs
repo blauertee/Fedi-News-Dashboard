@@ -57,6 +57,9 @@ for (const f of await readdir(join(root, "public/lang"))) {
   if (f.endsWith(".json")) await copyFile(join(root, "public/lang", f), join(outDir, "lang", f));
 }
 
+await mkdir(join(outDir, "topics"), { recursive: true });
+await copyFile(join(root, "public/topics/topics.txt"), join(outDir, "topics/topics.txt"));
+
 // Version for Gradle, from the single source of truth. versionCode must be a
 // monotonically increasing integer: major*10000 + minor*100 + patch.
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));

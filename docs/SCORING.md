@@ -241,10 +241,11 @@ broad or niche, can pull the score to zero.
 
 **Why tree-aware.** Affinities are stored per topic, but "hide politics" means the *subtree*,
 not the literal tag: an item tagged only `socialDemocrats` must not slip past a hidden
-`politics` just because the publisher omitted the parent tag (subsumption makes that co-tag
-*likely*, not guaranteed — and emergent niche tags would escape entirely). `a_eff` walks each
-item topic's ancestor chain in the learned tree and takes the minimum, so hiding a root is
-airtight. The boost deliberately does **not** propagate the same way: love of a root is
+`politics` just because the publisher omitted the parent tag. `a_eff` walks each item topic's
+ancestor chain and takes the minimum, so hiding a root covers what belongs to it. What belongs
+where comes from the topic dictionary, not from co-occurrence ([TOPICS.md](TOPICS.md) §3.4), and
+is known for topics too rare to be in the tree as well. A topic without a certain parent has
+none: a wrong one would hide stories nobody meant to hide. The boost deliberately does **not** propagate the same way: love of a root is
 already expressed through the root tag the item actually carries, and propagating it downward
 would re-open the takeover hole the specificity weight exists to close.
 
@@ -414,8 +415,8 @@ by it, decayed with age. The top block is not: it goes by importance
   would silently revert to neutral on the next refresh.
 - **Baseline ring buffers** (per outlet; pooled stats are derived, no separate store) and
   **tag `df`/co-occurrence counts** live in **CACHE** (the counts capped by
-  `cooccurrence.maxTags`/`maxPairs`, pruning the rarest — tags/pairs below `MIN_TAG_DF` /
-  the subsumption threshold, which no score depends on): they are reconstructible observations,
+  `cooccurrence.maxTags`/`maxPairs`, pruning the rarest, and fading with a half-life of
+  `topics.statistics.halfLifeDays`; `df/N` is unaffected by that): they are reconstructible observations,
   not personalization. One accepted consequence: an exported profile carries affinities but
   not `df`, so on a fresh device breadth-confidence `g` briefly runs high (everything looks
   niche) until the co-occurrence store repopulates — learning is momentarily faster, never

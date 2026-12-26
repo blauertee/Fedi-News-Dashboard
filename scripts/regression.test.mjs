@@ -161,7 +161,6 @@ async function world() {
   try {
     await co.observe(ids);
     await co.flush();
-    await topics.observeMany([ids]);
     await new TopicHierarchy(topics, co, cfg.topics).recompute();
   } catch (err) {
     error = err;
@@ -170,39 +169,6 @@ async function world() {
   const { df } = await co.snapshot();
   check("every df is a number", Object.values(df).every((n) => typeof n === "number"), JSON.stringify(df));
   check("ordinary tags are unaffected", ids.includes("politik") && df.politik === 1);
-}
-
-// ---- topics: recompute walks co-occurring pairs only ---------------------------
-
-{
-  let seed = 11;
-  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-  const storage = new StorageFacade(memBackend());
-  const topics = new TopicStore(storage);
-  const co = new CooccurrenceStore(storage);
-  // Nested vocabularies, so real parent/child relations emerge.
-  for (let i = 0; i < 400; i++) {
-    const a = Math.floor(rand() * 4);
-    const b = Math.floor(rand() * 4);
-    const tags = [`root${a}`];
-    if (rand() < 0.7) tags.push(`root${a}Mid${b}`);
-    if (rand() < 0.4) tags.push(`root${a}Mid${b}Leaf${Math.floor(rand() * 3)}`);
-    if (rand() < 0.3) tags.push(`noise${Math.floor(rand() * 20)}`);
-    await co.observe(tags);
-  }
-  await co.flush();
-  const tree = await new TopicHierarchy(topics, co, cfg.topics).recompute();
-  // Reference: subsumption over every pair of the vocabulary (the definition).
-  const { df, co: pairs } = await co.snapshot();
-  const vocab = Object.keys(df).filter((t) => df[t] >= cfg.topics.MIN_TAG_DF);
-  const subsumes = (a, c) => {
-    const n = pairs[CooccurrenceStore.pairKeyFor(a, c)] ?? 0;
-    return df[a] > df[c] && n / df[c] >= cfg.topics.SUBSUMPTION_MIN && n / df[c] > n / df[a];
-  };
-  const hasAny = new Set(vocab.filter((c) => vocab.some((a) => a !== c && subsumes(a, c))));
-  check("the fixture has a real hierarchy", hasAny.size > 5, String(hasAny.size));
-  check("exactly the subsumed topics get a parent", vocab.every((t) => (tree[t].parents.length === 1) === hasAny.has(t)));
-  check("every chosen parent subsumes its child", vocab.every((t) => tree[t].parents.every((p) => subsumes(p, t))));
 }
 
 // ---- topics: an interest set while the tree is recomputed survives ---------------

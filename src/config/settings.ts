@@ -77,15 +77,6 @@ export interface LearningKnobs {
   EXPLICIT_FACTOR: number;
 }
 
-export interface TopicKnobs {
-  /** Min P(parent|child) for a subsumption edge in the topic tree. */
-  SUBSUMPTION_MIN: number;
-  /** Min document frequency before a tag enters the vocabulary (noise floor). */
-  MIN_TAG_DF: number;
-  /** Min df for an unsubsumed tag to stand as its own emergent root. */
-  ROOT_EMERGENCE_DF: number;
-}
-
 export interface FeedKnobs {
   /**
    * How far back the pool reaches: after the most recent stories are up, the

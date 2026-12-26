@@ -124,16 +124,24 @@ src/                        TypeScript only — compiled to native ES modules
       Deduplicator.ts       2. Dedup by canonical URL, aggregate engagement
       ContentFilter.ts      3. Keep article | video (card, native video, or a link where no card will come)
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
-      TopicTagger.ts        5. Normalize tags → open topic set; feed co-occurrence
+      TopicTagger.ts        5. Tags → topics (spellings merged, rubrics dropped); count them
       StoryClassifier.ts    5b. NewsItem.section + flags: the two below, with the outlet looked up in the lists
       SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
       StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
-  topics/                   Open, learned topic vocabulary (no fixed taxonomy)
-    TagNormalizer.ts        Raw tag → canonical camelCase TopicId (algorithmic)
-    CooccurrenceStore.ts    Per-tag df + pairwise co-occurrence (tier CACHE; batched, capped)
+  topics/                   Open topic vocabulary — see TOPICS.md
+    tagText.ts              What a raw tag says: folding, publishers' wrapping, codes and rubrics (pure)
+    EntityIndex.ts          The shipped dictionary (public/topics/topics.txt): spelling → concept, no request
+    TopicLinker.ts          Tag → topic: dictionary, learned links, the user's corrections; re-links old ids
+    TagNormalizer.ts        The linker as the tagger uses it; re-exports topicLabel
+    topicNames.ts           topicLabel(id): a topic's name in the interface language (CACHE)
+    tagStatistics.ts        What the counts say: vocabulary, house style, related topics, fading (pure)
+    CooccurrenceStore.ts    df, pairs, outlets and spellings per topic (tier CACHE; batched, capped, fading)
     TopicStore.ts           Topic tree + per-topic affinity a∈[−1,1] + lock (PROFILE)
-    TopicHierarchy.ts       Derive the tree by subsumption (seeded + emergent roots)
+    TopicHierarchy.ts       The tree: topics in use under the broader topics the dictionary names
+    TopicSplitStore.ts      "These are not the same" (PROFILE)
+    TopicCatalog.ts         The topics as data for an interests list: names, kinds, aliases, related
+    WikipediaLookup.ts      Optional, off: ask Wikipedia about unknown tags, within a daily budget
     TopicScorer.ts          Specificity-weighted boost + tree-aware hide gate
     InterestLearner.ts      Learn affinity from opens/dismissals (df-scaled)
   discovery/                Source discovery (Discover button) — see README "Source discovery"
@@ -221,12 +229,15 @@ scripts/
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
   sections.test.mjs         Sections (accuracy on hand-labelled real stories), flags, outlet lists (npm test)
+  topics.test.mjs           Topics on 1480 real stories: merges, look-alikes, noise, the tree, lookup, splits (npm test)
   minidom.mjs               Just enough DOMParser for the page harvester in node tests
   fakeidb.mjs               Just enough IndexedDB (transactions, abort) for the storage backends in node tests
   fixtures/discover/        A trimmed real Wikidata answer + Mastodon account / relationship answers
   fixtures/supply/          Real outlet posts without a card; 370 real articles' section metadata, hand-labelled
   fixtures/cluster/         816 real headlines of 28 outlets, labelled by hand: same story / different / related;
                             made-up look-alikes: two events in the same words
+  fixtures/topics/          Tags of real stories, hand labels, one real Wikipedia answer
+  dev/topics/               Rebuild public/topics/topics.txt: collect.mjs → resolve.mjs → build.mjs; curated.mjs by hand
   dev/                      CDP helpers: shot/extshot screenshots, verify-front-page / verify-i18n /
                             verify-profile browser checks (all through cdp.mjs's muted launcher);
                             front-page.fixtures.mjs: the made-up pool, fake server and clock they share;
@@ -474,10 +485,12 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   (`net.apiConcurrency` / `net.scrapeConcurrency`, plus `net.scrapePerHost`), and
   the enricher reads at most `pipeline.metadataEnricher.maxBytes` per page,
   stopping at `</head>` once the needed JSON-LD is in hand.
-- **Co-occurrence writes are batched.** `TopicTagger` buffers each run's topic
-  sets; `CooccurrenceStore` and `TopicStore` are written once per pipeline run
-  (plus a debounce safety net) instead of once per item, and the counts are capped
-  (`cooccurrence.*`).
+- **Topic counts are batched.** `TopicTagger` buffers each run's topics;
+  `CooccurrenceStore` writes them once per pipeline run (plus a debounce safety
+  net) instead of once per item, and they are capped (`cooccurrence.*`) and fade
+  (`topics.statistics.halfLifeDays`).
+- **The topic dictionary is read when a refresh needs it**, never to paint a page:
+  a new tab reads only the stored names of the topics in use.
 
 ## Editions
 

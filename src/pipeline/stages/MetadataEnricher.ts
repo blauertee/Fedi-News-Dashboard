@@ -49,6 +49,8 @@ function enricherConfig(): EnricherConfig {
 }
 
 export interface PageMetadata {
+  /** Two-letter language the page says it is in (`<html lang>`). */
+  language?: string;
   title?: string;
   description?: string;
   imageUrl?: string;
@@ -231,6 +233,8 @@ export function parsePage(doc: Document): PageMetadata {
     metaSections: [],
     ldTypes: [],
   };
+  const language = /^[a-z]{2}(?=-|$)/i.exec(doc.documentElement?.lang ?? "")?.[0].toLowerCase();
+  if (language) out.language = language;
   const tags = new Set<string>();
   const add = (s: string | undefined | null): void => {
     const t = s?.trim();

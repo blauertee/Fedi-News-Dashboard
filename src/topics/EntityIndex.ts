@@ -1,0 +1,155 @@
+import type { TopicId } from "../domain/taxonomy.js";
+import { foldKey, shorterForms, tagText, umlautKey, unwrap } from "./tagText.js";
+
+/** What a topic is, as far as anybody knows. */
+export type TopicKind = "subject" | "person" | "place" | "org" | "event" | "work" | "product";
+
+/** The kinds as the dictionary file writes them. */
+export const KIND_LETTERS: Readonly<Record<string, TopicKind>> = {
+  s: "subject",
+  h: "person",
+  l: "place",
+  o: "org",
+  e: "event",
+  w: "work",
+  p: "product",
+};
+
+/** A concept the world has a name for in more than one language. */
+export interface TopicEntity {
+  id: TopicId;
+  /** Its Wikidata item (`Q11660`). */
+  qid: string;
+  kind: TopicKind;
+  /** The broader topic it belongs to; null when none is certain. */
+  parent: TopicId | null;
+  /** How news sites call it, per language. Never empty. */
+  names: Partial<Record<string, string>>;
+}
+
+/** "This spelling is ambiguous in that language": not the same as not knowing it. */
+const OPEN = null;
+
+/**
+ * The shipped topic dictionary (`public/topics/topics.txt`, built by
+ * `scripts/dev/topics/build.mjs`): some thousand concepts news sites tag their
+ * stories with, each with its spellings in German and English and a broader
+ * topic. It answers without a request, and it is where "Klimawandel" and
+ * "climate change" meet. See docs/TOPICS.md §3.2.
+ *
+ * Format: one concept a line, tab-separated — id, Wikidata number, kind
+ * (`KIND_LETTERS`), broader id, German name, English name (empty = the same),
+ * then the keys of its spellings: valid in both languages, German, English,
+ * other languages. `!` lines list keys that are ambiguous in a language, `#`
+ * lines are comments.
+ */
+export class EntityIndex {
+  private readonly byId = new Map<TopicId, TopicEntity>();
+  private readonly byNumber = new Map<string, TopicEntity>();
+  private readonly byKey: Record<string, Map<string, TopicEntity | typeof OPEN>> = {
+    de: new Map(),
+    en: new Map(),
+    other: new Map(),
+  };
+
+  static parse(text: string): EntityIndex {
+    const index = new EntityIndex();
+    const { de, en, other } = index.byKey as Record<"de" | "en" | "other", Map<string, TopicEntity | typeof OPEN>>;
+    for (const line of text.split("\n")) {
+      if (!line || line[0] === "#") continue;
+      const f = line.split("\t");
+      if (f[0] === "!") {
+        for (const key of (f[2] ?? "").split(",")) if (key) index.byKey[f[1]!]?.set(key, OPEN);
+        continue;
+      }
+      const [id, qid, kind, parent, nameDe, nameEn, both, onlyDe, onlyEn, rest] = f;
+      if (!id || !qid) continue;
+      const names: TopicEntity["names"] = {};
+      if (nameDe) names["de"] = nameDe;
+      if (nameEn || nameDe) names["en"] = nameEn || nameDe!;
+      const entity: TopicEntity = {
+        id,
+        qid: `Q${qid}`,
+        kind: KIND_LETTERS[kind ?? ""] ?? "subject",
+        parent: parent || null,
+        names,
+      };
+      index.byId.set(id, entity);
+      index.byNumber.set(entity.qid, entity);
+      const add = (map: Map<string, TopicEntity | typeof OPEN>, keys: string | undefined): void => {
+        for (const k of (keys ?? "").split(",")) if (k) map.set(k, entity);
+      };
+      add(de, both);
+      add(en, both);
+      add(de, onlyDe);
+      add(en, onlyEn);
+      add(other, rest);
+    }
+    return index;
+  }
+
+  get size(): number {
+    return this.byId.size;
+  }
+
+  get(id: TopicId): TopicEntity | undefined {
+    return this.byId.get(id);
+  }
+
+  byQid(qid: string): TopicEntity | undefined {
+    return this.byNumber.get(qid);
+  }
+
+  entities(): IterableIterator<TopicEntity> {
+    return this.byId.values();
+  }
+
+  /**
+   * The concept a tag means in `language` (null = not known), or undefined. A
+   * spelling that is ambiguous in its own language stays unresolved, even if
+   * another language is sure ("Rat" is a council or advice, never a rat).
+   */
+  find(tag: string, language: string | null): TopicEntity | undefined {
+    const text = tagText(tag);
+    for (const key of new Set([foldKey(text), foldKey(unwrap(text))])) {
+      const hit = this.lookUp(key, language);
+      if (hit !== undefined) return hit ?? undefined;
+    }
+    return undefined;
+  }
+
+  /** `find` for a key: the entity, null when it is known to be ambiguous, undefined when unknown. */
+  private lookUp(key: string, language: string | null): TopicEntity | null | undefined {
+    const exact = this.exact(key, language);
+    if (exact !== undefined) return exact;
+    const plain = umlautKey(key);
+    const umlaut = plain ? this.exact(plain, language) : undefined;
+    if (umlaut) return umlaut;
+    for (const short of shorterForms(key, language)) {
+      const hit = this.exact(short, language);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+
+  private exact(key: string, language: string | null): TopicEntity | null | undefined {
+    const de = this.byKey["de"]!.get(key);
+    const en = this.byKey["en"]!.get(key);
+    if (language === "de") return de !== undefined ? de : en;
+    if (language === "en") return en !== undefined ? en : de;
+    const own = this.byKey["other"]!.get(key);
+    if (language !== null && own !== undefined) return own;
+    // Language unknown: only what German and English agree on, or just one of them knows.
+    if (de !== undefined && en !== undefined) return de === en ? de : null;
+    return de ?? en ?? own ?? (de === null || en === null ? null : undefined);
+  }
+}
+
+/** Where the dictionary lies: beside the page, or (single-file build) in the page. */
+export async function loadEntityIndex(url: string): Promise<EntityIndex> {
+  const injected = (globalThis as Record<string, unknown>)["__APP_TOPICS__"];
+  if (typeof injected === "string") return EntityIndex.parse(injected);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`topic dictionary: HTTP ${res.status}`);
+  return EntityIndex.parse(await res.text());
+}

@@ -13,6 +13,7 @@ import { Ranker } from "../pipeline/stages/Ranker.js";
 import { TagNormalizer } from "../topics/TagNormalizer.js";
 import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { TopicHierarchy } from "../topics/TopicHierarchy.js";
+import { WikipediaLookup } from "../topics/WikipediaLookup.js";
 import { TopicScorer } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
@@ -90,7 +91,8 @@ export class FeedRefresher {
       dedup: new Deduplicator(),
       filter: new ContentFilter(),
       enricher: new MetadataEnricher(this.platform.net),
-      tagger: new TopicTagger(new TagNormalizer(), cooccurrence, this.topicStore),
+      tagger: new TopicTagger(new TagNormalizer(this.platform.storage), cooccurrence),
+      lookup: new WikipediaLookup(this.platform.net, this.platform.storage),
       ranker: new Ranker(getConfig().ranking),
       baselines: new OutletBaselineStore(this.platform.storage),
       hierarchy,

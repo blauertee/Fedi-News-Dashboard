@@ -1,69 +1,38 @@
+import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId } from "../domain/taxonomy.js";
+import { EntityIndex } from "./EntityIndex.js";
+import { openTopicLinker, TopicLinker, type TagContext, type TopicLink } from "./TopicLinker.js";
+
+export { topicLabel } from "./topicNames.js";
 
 /**
- * Canonicalizes a raw tag (hashtag / OG / JSON-LD / IPTC keyword) into a stable
- * `TopicId`. Purely algorithmic: drop a leading `#`, split on camelCase and any
- * non-alphanumeric boundary, then re-join camelCase — so `social-democrats`,
- * `Social Democrats` and `#socialDemocrats` all collapse to `socialDemocrats`.
- *
- * No LLM by design. If too many near-synonyms survive trivial normalization
- * (e.g. "SPD" vs "Sozialdemokraten"), a tiny LLM/embedding pass could later be
- * added here to merge semantic duplicates — the rest of the system only ever
- * sees the resulting `TopicId`.
+ * Turns the raw tags of a story (hashtags, Open Graph, JSON-LD, IPTC keywords)
+ * into topics, through the `TopicLinker`. `prepare()` reads the dictionary and
+ * what was learned; before that — or without a storage — every tag stands for
+ * itself, folded to its letters. No model and no request is involved.
  */
 export class TagNormalizer {
-  /** Fold one raw tag to its canonical id (`""` if it has no usable letters). */
-  normalize(rawTag: string): TopicId {
-    return toCamelId(rawTag);
+  private linker = new TopicLinker(EntityIndex.parse(""));
+
+  constructor(private readonly storage?: StorageFacade) {}
+
+  async prepare(): Promise<TopicLinker> {
+    if (this.storage) this.linker = await openTopicLinker(this.storage);
+    return this.linker;
   }
 
-  /** Normalize a tag set, dropping empties and duplicates (order preserved). */
-  normalizeAll(rawTags: string[]): TopicId[] {
-    const seen = new Set<TopicId>();
-    const out: TopicId[] = [];
-    for (const raw of rawTags) {
-      const id = toCamelId(raw);
-      if (id && !seen.has(id)) {
-        seen.add(id);
-        out.push(id);
-      }
-    }
-    return out;
+  /** The topics of a tag set with their spellings; no repeats, order kept. */
+  links(rawTags: readonly string[], context?: TagContext): TopicLink[] {
+    return this.linker.linkAll(rawTags, context);
   }
 
-  /** Human-readable label for a normalized id, e.g. `Social Democrats`. */
-  labelFor(id: TopicId): string {
-    return topicLabel(id);
+  /** One raw tag's topic (`""` if it is none). */
+  normalize(rawTag: string, context?: TagContext): TopicId {
+    return this.linker.link(rawTag, context)?.id ?? "";
   }
-}
 
-function words(raw: string): string[] {
-  return raw
-    .replace(/^#+/, "")
-    .replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, "$1 $2")
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-}
-
-function toCamelId(raw: string): TopicId {
-  const parts = words(raw);
-  if (parts.length === 0) return "";
-  const id = parts
-    .map((w, i) =>
-      i === 0
-        ? w.toLowerCase()
-        : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(),
-    )
-    .join("");
-  // Topic ids key plain objects (tree, df, …). A tag that spells a built-in
-  // object property ("constructor", "#valueOf") would read that instead of a
-  // missing entry — and the value can't be stored — so it is no topic.
-  return id in Object.prototype ? "" : id;
-}
-
-/** Inverse-ish of `toCamelId` for display: `socialDemocrats` -> `Social Democrats`. */
-export function topicLabel(id: TopicId): string {
-  if (!id) return "";
-  const spaced = id.replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, "$1 $2");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+  /** A tag set's topics, without empties and duplicates (order preserved). */
+  normalizeAll(rawTags: readonly string[], context?: TagContext): TopicId[] {
+    return this.links(rawTags, context).map((l) => l.id);
+  }
 }

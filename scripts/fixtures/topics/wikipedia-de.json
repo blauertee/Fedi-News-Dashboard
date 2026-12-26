@@ -1,0 +1,183 @@
+{
+ "titles": [
+  "Doppelhaushalt",
+  "Hendrik Wüst",
+  "Kandidatur",
+  "Rheinisches Revier",
+  "Brandmauer",
+  "Prozess",
+  "Xyzzy123 gibt es nicht",
+  "Klimawandel",
+  "Räumungsklage",
+  "Trump"
+ ],
+ "answer": {
+  "batchcomplete": true,
+  "query": {
+   "redirects": [
+    {
+     "from": "Räumungsklage",
+     "to": "Zwangsräumung"
+    },
+    {
+     "from": "Kandidatur",
+     "to": "Kandidat",
+     "tofragment": "Wortherkunft"
+    },
+    {
+     "from": "Rheinisches Revier",
+     "to": "Rheinisches Braunkohlerevier"
+    },
+    {
+     "from": "Trump",
+     "to": "Donald Trump"
+    },
+    {
+     "from": "Doppelhaushalt",
+     "to": "Doppelbudget"
+    }
+   ],
+   "pages": [
+    {
+     "ns": 0,
+     "title": "Xyzzy123 gibt es nicht",
+     "missing": true
+    },
+    {
+     "pageid": 67958,
+     "ns": 0,
+     "title": "Kandidat",
+     "pageprops": {
+      "wikibase_item": "Q618536"
+     },
+     "description": "Anwärter auf eine Position",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Candidate"
+      }
+     ]
+    },
+    {
+     "pageid": 165751,
+     "ns": 0,
+     "title": "Brandmauer",
+     "pageprops": {
+      "disambiguation": "",
+      "wikibase_item": "Q347803"
+     },
+     "description": "Wikimedia-Begriffsklärungsseite",
+     "descriptionsource": "central"
+    },
+    {
+     "pageid": 176739,
+     "ns": 0,
+     "title": "Donald Trump",
+     "pageprops": {
+      "wikibase_item": "Q22686"
+     },
+     "description": "45. und 47. Präsident der Vereinigten Staaten",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Donald Trump"
+      }
+     ]
+    },
+    {
+     "pageid": 451352,
+     "ns": 0,
+     "title": "Zwangsräumung",
+     "pageprops": {
+      "wikibase_item": "Q1893186"
+     },
+     "description": "Maßnahme der Zwangsvollstreckung",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Eviction"
+      }
+     ]
+    },
+    {
+     "pageid": 714144,
+     "ns": 0,
+     "title": "Hendrik Wüst",
+     "pageprops": {
+      "wikibase_item": "Q1387541"
+     },
+     "description": "deutscher Politiker (CDU), Ministerpräsident Nordrhein-Westfalen, MdL",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Hendrik Wüst"
+      }
+     ]
+    },
+    {
+     "pageid": 1572947,
+     "ns": 0,
+     "title": "Rheinisches Braunkohlerevier",
+     "pageprops": {
+      "wikibase_item": "Q2147825"
+     },
+     "description": "Bergbaurevier in der Kölner Bucht",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Rheinisches Braunkohlerevier"
+      }
+     ]
+    },
+    {
+     "pageid": 3038617,
+     "ns": 0,
+     "title": "Prozess",
+     "pageprops": {
+      "wikibase_item": "Q10843872"
+     },
+     "description": "Ablauf, Gang eines Geschehens",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Process"
+      }
+     ]
+    },
+    {
+     "pageid": 3427885,
+     "ns": 0,
+     "title": "Klimawandel",
+     "pageprops": {
+      "wikibase_item": "Q125928"
+     },
+     "description": "Veränderung des Klimas auf der Erde",
+     "descriptionsource": "central",
+     "langlinks": [
+      {
+       "lang": "en",
+       "title": "Climate change"
+      }
+     ]
+    },
+    {
+     "pageid": 12021858,
+     "ns": 0,
+     "title": "Doppelbudget",
+     "pageprops": {
+      "wikibase_item": "Q109920217"
+     }
+    }
+   ]
+  },
+  "limits": {
+   "langlinks": 500
+  }
+ }
+}

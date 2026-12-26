@@ -1,0 +1,178 @@
+/**
+ * The `topics` slice of the config: how tags become topics (docs/TOPICS.md).
+ * Typed and defaulted here, like the knobs in `settings.ts`, because the slice
+ * is long; `Config.ts` puts it in its place and `public/config.json` carries
+ * the values in force.
+ */
+
+export interface TopicsConfig {
+  /** Min document frequency before a tag enters the vocabulary (noise floor). */
+  MIN_TAG_DF: number;
+  /** topics/tagText.ts */
+  text: {
+    /** Shorter keys are no topics ("k"). */
+    minChars: number;
+    /** Longer tags are headlines or lists, not topics. */
+    maxChars: number;
+    maxWords: number;
+    /** What publishers put in front of a subject ("Schwerpunkt …", "topic:…"). RegExp, case-insensitive. */
+    framingPattern: string;
+    /** A year at the end belongs to the occasion, not the topic ("Bundestagswahl 2025"). RegExp. */
+    trailingYearPattern: string;
+    /** Content-management codes ("pagetype:story", "package-dmcy…=="). RegExp, case-insensitive. */
+    codePattern: string;
+    /** Words for a rubric, a format or a day, in any spelling: they name no subject. */
+    notTopics: string[];
+    /** An outlet's name counts inside a longer tag ("Heise Serien") from this many letters on. */
+    minOutletName: number;
+    /** Endings a plural or case adds, per language; tried only against words that are known or seen. */
+    endings: Record<string, string[]>;
+    /** What must be left of a word after cutting an ending. */
+    minStem: number;
+  };
+  /** topics/EntityIndex.ts */
+  dictionary: {
+    /** The shipped dictionary, relative to the page. */
+    url: string;
+  };
+  /** topics/tagStatistics.ts */
+  statistics: {
+    /** Counts halve in this many days, so a topic nobody writes about any more fades away. */
+    halfLifeDays: number;
+    /** Entries whose decayed count falls below this are dropped. */
+    minCount: number;
+    /** An unknown tag only one outlet uses, on at least this share of its stories, is house style, no topic. */
+    boilerplateShare: number;
+    /** … judged once this many of the outlet's stories were seen. */
+    boilerplateMinStories: number;
+    /** An unknown word becomes a topic once this many outlets use it … */
+    minOutlets: number;
+    /** … or a single one this often. */
+    minDfOneOutlet: number;
+    related: {
+      /** Stories two topics must share, and in how many outlets. */
+      minTogether: number;
+      minOutlets: number;
+      /** How many times more often than each outlet's own habits explain. */
+      minLift: number;
+      /** Related topics kept per topic. */
+      max: number;
+    };
+  };
+  /** topics/WikipediaLookup.ts */
+  lookup: {
+    /** Ask Wikipedia about tags the dictionary doesn't know. Off: nothing is ever sent. */
+    enabled: boolean;
+    /** The API of one language's Wikipedia; `{lang}` is filled in. */
+    endpoint: string;
+    /** Languages asked in; tags in others are asked for in the first one. */
+    languages: string[];
+    /** Titles per request (the API takes 50). */
+    batchSize: number;
+    maxRequestsPerRun: number;
+    maxRequestsPerDay: number;
+    /** Only tags seen on this many stories are asked about. */
+    minDf: number;
+    timeoutMs: number;
+    /** Seconds of server lag above which Wikipedia is asked to turn us away. */
+    maxlagSeconds: number;
+    /** How long an answer is kept. */
+    ttlMs: number;
+    /** How long "there is no such article" is kept. */
+    negativeTtlMs: number;
+    maxEntries: number;
+    /** What an article's one-line description says about it: the first match names the kind and the broader topic. */
+    descriptions: { pattern: string; kind: string; parent: string | null }[];
+  };
+}
+
+export const DEFAULT_TOPICS: TopicsConfig = {
+  MIN_TAG_DF: 3,
+  text: {
+    minChars: 2,
+    maxChars: 60,
+    maxWords: 7,
+    framingPattern: "^(?:schwerpunkt|thema|dossier|category|topic|tag|location)\\s*[:\\s]\\s*(?=\\S)",
+    trailingYearPattern: "[\\s_-]*(?<!\\d)(?:19|20)\\d\\d$",
+    codePattern:
+      "^(?!category:|topic:|tag:|location:|thema:)[a-z]{2,20}:\\S|==?$|^(?:package|stream|eoy)-|^\\d+[.:-]?\\d*\\s*(?:uhr)?$|^\\d+\\+?-\\d+$|^paywall-|^(?:heute|today)\\s*\\d",
+    notTopics: [
+      "abo", "actualidad", "actualite", "actualites", "affaires", "aktuell", "aktuelle", "aktuelles",
+      "alert", "allarticles", "allgemein", "analyse", "analysen", "analysis", "archiv", "archive",
+      "archives", "article", "articlepost", "articles", "articletype", "artikel", "audio", "beitraege",
+      "beitrag", "beitrage", "bestof", "bilder", "bildergalerie", "billet", "blickpunkt", "blog", "blogs",
+      "breaking", "breakingnews", "buntes", "category", "chroniques", "chroniqus", "column", "contigo",
+      "day", "dertag", "deutsch", "deutschlandundwelt", "deutschlandwelt", "dielageamabend",
+      "dielageammorgen", "dienstag", "dimanche", "domingo", "donnerstag", "dossier", "dossiers",
+      "eilmeldung", "empfehlung", "empfehlungen", "english", "enquetes", "enqutes", "epaper", "exclusive",
+      "exklusiv", "factiva", "feature", "features", "focus", "fokus", "fotos", "fotostrecke", "freitag",
+      "friday", "frontpage", "galerie", "gallery", "general", "gestern", "global", "heute", "hintergrund",
+      "home", "homepage", "inbrief", "infografik", "inland", "interview", "interviews", "jahresruckblick",
+      "jahresruckblick2026", "jahresrueckblick", "jahresrueckblick2026", "jeudi", "journal", "jueves",
+      "juves", "kurzmeldung", "kurzmeldungen", "kurznachrichten", "language", "latestnews", "leben",
+      "lesestuckrechercheundreportage", "lesestueckrechercheundreportage", "leute", "live", "liveblog",
+      "livestream", "liveticker", "local", "lokal", "lokales", "lokalnachrichten", "long", "longform",
+      "longread", "lundi", "lunes", "magazin", "magazine", "mardi", "martes", "medium", "meldungen",
+      "mercredi", "miercoles", "misc", "mittwoch", "monday", "montag", "morgen", "nachrichten", "national",
+      "nationales", "news", "newsblog", "newsletter", "newsletters", "newsticker", "noticias", "notizie",
+      "pagetype", "panorama", "partner", "paywall", "pensamiento", "people", "personalien", "photos", "plus",
+      "podcast", "podcasts", "premium", "presse", "pressemitteilung", "print", "prominente", "quiz",
+      "raetsel", "ratgeber", "ratsel", "region", "regional", "regionales", "regionen", "report", "reportage",
+      "reportagen", "reportageundrecherche", "reports", "sabado", "samedi", "samstag", "saturday",
+      "schlagzeilen", "schwerpunkt", "serie", "serien", "service", "short", "shortform", "smartnews",
+      "socialauswahl", "socialflow", "sonntag", "sonstiges", "special", "spezial", "startseite", "stories",
+      "story", "storytype", "subject", "sunday", "tag", "tagesstart", "tageszusammenfassung", "tags",
+      "thema", "themen", "thursday", "ticker", "time", "topic", "topics", "topnews", "topposts",
+      "topstories", "topstory", "tribunes", "tuesday", "tusday", "uberblick", "ueberblick", "umfrage",
+      "uncategorized", "unkategorisiert", "update", "updates", "vendredi", "vermischtes", "verschiedenes",
+      "video", "videonews", "videos", "viernes", "voices", "vorort", "wednesday", "zeitung",
+      "zusammenfassung",
+    ],
+    minOutletName: 4,
+    endings: { de: ["innen", "en", "er", "es", "e", "n", "s"], en: ["es", "s"], fr: ["s", "x"], es: ["es", "s"] },
+    minStem: 5,
+  },
+  dictionary: { url: "./topics/topics.txt" },
+  statistics: {
+    halfLifeDays: 21,
+    minCount: 0.25,
+    boilerplateShare: 0.1,
+    boilerplateMinStories: 20,
+    minOutlets: 2,
+    minDfOneOutlet: 12,
+    related: { minTogether: 3, minOutlets: 2, minLift: 3, max: 5 },
+  },
+  lookup: {
+    enabled: false,
+    endpoint: "https://{lang}.wikipedia.org/w/api.php",
+    languages: ["de", "en", "fr", "es", "it"],
+    batchSize: 50,
+    maxRequestsPerRun: 2,
+    maxRequestsPerDay: 12,
+    minDf: 3,
+    timeoutMs: 15_000,
+    maxlagSeconds: 5,
+    ttlMs: 180 * 24 * 60 * 60 * 1000,
+    negativeTtlMs: 30 * 24 * 60 * 60 * 1000,
+    maxEntries: 4000,
+    descriptions: [
+      { pattern: "politiker|staatspräsident|ministerpräsident|bundeskanzler|politician|president of|prime minister|chancellor|diplomat|minister\\b", kind: "person", parent: "politics" },
+      { pattern: "(?:fußball|handball|basketball|hockey|tennis|volleyball|football|soccer|rugby|ski|schach|golf)\\w*(?:spieler|trainer|fahrer|torwart| player| coach| manager)|athlet|sportler|rennfahrer|racing driver|skier|swimmer|schwimmer|boxer", kind: "person", parent: "sports" },
+      { pattern: "schauspieler|sänger|musiker|schriftsteller|regisseur|autor\\b|rapper|\\bactor\\b|actress|singer|musician|writer|filmmaker|film director|author|moderator|presenter|comedian|kabarettist", kind: "person", parent: "culture" },
+      { pattern: "unternehmer|manager|entrepreneur|business(?:man|woman|person)|executive\\b(?! department)|investor", kind: "person", parent: "business" },
+      { pattern: "wissenschaftler|physiker|chemiker|biologe|informatiker|historiker|mathematiker|scientist|physicist|chemist|biologist|historian|economist|ökonom(?:in)?\\b", kind: "person", parent: "science" },
+      { pattern: "bischof|papst|theologe|bishop|pope|theologian|journalist", kind: "person", parent: "society" },
+      { pattern: "(?:fußball|sport|eishockey|handball|basketball)\\w*(?:verein|club|klub|mannschaft|verband|liga)|(?:football|hockey|basketball|sports) (?:club|team|league|association)", kind: "org", parent: "sports" },
+      { pattern: "partei\\b|political party|ministerium|behörde|ministry|government agency|executive department|regierung\\b", kind: "org", parent: "politics" },
+      { pattern: "zeitung|zeitschrift|rundfunk|fernsehsender|newspaper|magazine|broadcaster|television (?:channel|network)|nachrichtenagentur|news agency", kind: "org", parent: "culture" },
+      { pattern: "(?:software|internet|technologie|halbleiter)\\w*(?:unternehmen|konzern|hersteller)|(?:technology|software|semiconductor|internet) company", kind: "org", parent: "technology" },
+      { pattern: "unternehmen\\b|konzern|hersteller|company|corporation|manufacturer", kind: "org", parent: "business" },
+      { pattern: "betriebssystem|programmiersprache|software|messenger|webbrowser|operating system|programming language|social networking|smartphone|chatbot", kind: "product", parent: "technology" },
+      { pattern: "\\bkrieg|\\bschlacht|militär|\\bwar\\b|\\bbattle|military operation", kind: "event", parent: "conflict" },
+      { pattern: "wahl\\b|election", kind: "event", parent: "politics" },
+      { pattern: "spielfilm|fernsehserie|roman\\b|album|film by|television series|novel|computerspiel|video game", kind: "work", parent: "culture" },
+      { pattern: "krankheit|infektion|disease|infection|medikament|medication", kind: "subject", parent: "health" },
+      { pattern: "\\b(?:stadt|gemeinde|ort|stadtteil|landkreis|kreis|bundesland|kanton|region|insel|fluss|berg|staat)\\b|\\b(?:city|town|village|municipality|district|county|state|country|island|river|mountain)\\b", kind: "place", parent: null },
+    ],
+  },
+};
