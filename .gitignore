@@ -25,6 +25,9 @@ keystore.properties
 
 .debug-session.json
 
+# Downloads of the topic dictionary's build (scripts/dev/topics).
+.topic-cache/
+
 # Firefox signing (scripts/sign-firefox.mjs, docs/INSTALL-FIREFOX.md): the AMO
 # API credentials, web-ext's default output folder, and the signed .xpi files
 # + source archives (keep those somewhere safe yourself).
