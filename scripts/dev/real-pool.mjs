@@ -4,7 +4,7 @@
  * account followed them all — for looking at editions of real content
  * (edition-stats.mjs prints one, front-page-shots.mjs shows it in the page).
  *
- *   npm run build && node scripts/dev/real-pool.mjs [--gate] [--listed=<list.json>] <cacheDir> <pool.json> [now] [account,…]
+ *   npm run build && node scripts/dev/real-pool.mjs [--gate] [--listed=<list.json>] [--book=<book.json>] <cacheDir> <pool.json> [now] [account,…]
  *
  * <cacheDir> holds `api/*.json` ({ acct, statuses }: raw
  * `/api/v1/accounts/:id/statuses` answers) and `pages/*.json` ({ url, finalUrl,
@@ -15,7 +15,8 @@
  * `--gate` says for each account what of its own posts the page would leave out, and why
  * (src/sources/gate.ts): an account set up to follow only outlets, on its first day. No
  * outlet should lose more than a few. `--listed`: the same with "Find news sources" opened
- * once; the file holds the accounts it lists ([[acct, …], …]).
+ * once; the file holds the accounts it lists ([[acct, …], …]). `--book`: what the run learned
+ * about the sources is written there, for front-page-shots.mjs.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -119,6 +120,7 @@ await refresher.commitCursor();
 await fillPool({ refresher, wallCache, channel: { post() {}, subscribe: () => () => {} } }, pool);
 
 writeFileSync(out, JSON.stringify(pool.currentItems));
+if (option("book")) writeFileSync(option("book").split("=")[1], JSON.stringify(await storage.peek("CACHE", "sourceBook")));
 const finals = new Set([...pages.values()].filter((p) => p.status < 300).flatMap((p) => [canonicalUrl(p.url), canonicalUrl(p.finalUrl)]));
 const read = pool.currentItems.filter((i) => finals.has(i.canonicalUrl)).length;
 console.log(`${pool.currentItems.length} stories at ${new Date(NOW).toLocaleString()} from ${files.length} accounts, ${read} with their page read -> ${out}`);

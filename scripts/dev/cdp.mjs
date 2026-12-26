@@ -35,6 +35,9 @@ export async function launch({ width = 1280, height = 800, args = [], waitFor, q
       "--no-sandbox",
       "--disable-gpu",
       "--mute-audio", // headless Chrome plays sound on the machine's speakers otherwise
+      // Some three seconds after its start Chrome (133) sets up a built-in extension it gets through this,
+      // and every request a page sends within those 20 ms fails ("Failed to fetch"): scripts, an unfollow, a refresh.
+      "--disable-background-networking",
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
       `--window-size=${width},${height}`,
@@ -153,27 +156,11 @@ export async function stubNetwork({ send, on }, route) {
  * Wait until the app has started and shows something (the sign-in, or anything in
  * the front page) — on a busy machine that takes far longer than any fixed pause. After
  * `leaving()` a page counts only once it has been replaced (a reload in flight).
- *
- * The dev page consists of some 180 module files, and now and then Chrome (133) drops one of
- * them on a reload: then none of the app's code runs and the page stays empty. That, and
- * only that — the browser itself says that a script couldn't be fetched — is loaded again,
- * once, and said. An error in the app or a file that is missing still fails.
  */
 export async function started(send, ms = 20000) {
-  const dropped = `(() => {
-    const main = document.querySelector('script[type=module][src$="dist/main.js"]');
-    if (window.__leaving || !main || document.readyState !== "complete" || document.querySelector("#front-page")?.childElementCount !== 0) return false;
-    return import(main.src).then(() => false, (e) => String(e).includes("Failed to fetch dynamically imported module"));
-  })()`;
-  let again = false;
   const shows = "!window.__leaving && (!!document.querySelector('#login-title') || document.querySelector('#front-page')?.childElementCount > 0 && !document.querySelector('#front-page[aria-busy]'))";
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
     if ((await evaluate(send, shows)) === true) return true;
-    if (again || (await evaluate(send, dropped)) !== true) continue;
-    again = true;
-    console.log("  (the browser dropped a script of the dev page: loading it again)");
-    await leaving(send);
-    await send("Page.reload");
   }
   return false;
 }

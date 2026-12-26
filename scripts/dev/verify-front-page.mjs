@@ -335,7 +335,8 @@ const scenarios = {
         await s.key("Escape");
         check(`[${width}] …and close with Esc`, (await s.ev(`document.querySelector('.story[data-url="${also}"] .also ul').hidden`)) === true);
 
-        const affinity = "window.__fedi.tree().then((t) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, n]) => [k, n.interest]))))";
+        // Without the neutral ones: new topics may join the tree at any time.
+        const affinity = "window.__fedi.tree().then((t) => JSON.stringify(Object.fromEntries(Object.entries(t).flatMap(([k, n]) => (n.interest === 0 ? [] : [[k, n.interest]])))))";
         const before = await s.ev(affinity);
         await s.click(`${card(1)} [aria-haspopup=menu]`);
         const menu = await s.ev("[...document.querySelectorAll('.menu button')].map((b) => b.textContent)");
@@ -967,7 +968,7 @@ const scenarios = {
       boost("https://blog.example/notiz"), boost("https://news5.example/s/88005"),
     ];
     const clips = Array.from({ length: 3 }, (_, i) => ({ ...rawStatus(8700 - i, 20 + i, EVENING), account: paper(3), language: "de", card: null, content: `<p>Aus Musterstadt: ${name(i, 5)} zeigt ${name(i, 6)}, was ${name(i, 7)} plant</p>`, media_attachments: [{ id: String(i), type: "video", url: `https://pictures.example/beitrag${i}.mp4`, preview_url: `https://pictures.example/beitrag${i}.png`, remote_url: null, meta: { original: { width: 640, height: 360, duration: 90 } } }] }));
-    const article = '<meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-25T09:00:00Z">';
+    const article = '<meta property="og:type" content="article"><meta property="article:published_time" content="2026-12-25T15:00:00Z">';
     const pages = { "lexikon.example": `${article}<meta name="generator" content="MediaWiki 1.43">`, "blog.example": article, "www.youtube.com": '<meta property="og:type" content="video.other">' };
     const fake = server({ timeline: [...papers, ...boosts, ...clips] });
     const asked = [];
@@ -1579,7 +1580,7 @@ const scenarios = {
         await s.shot("settings");
         await s.click(button("#schach nie abonnieren"));
         const never = await s.until(list, (r) => r.length === 2 && r.some((x) => x.includes(T.neverNote)));
-        check(`${tag} "Never": unfollowed, and remembered with a way back`, never.length === 2 && fake.posts.includes("/api/v1/tags/schach/unfollow"), [never, fake.posts]);
+        check(`${tag} "Never": unfollowed, and remembered with a way back`, never.length === 2 && fake.posts.includes("/api/v1/tags/schach/unfollow"), [never, fake.posts, fake.requests.slice(-5), s.errors]);
         await s.click(button("#schach wieder erlauben"));
         await s.until(list, (r) => r.length === 1);
         await s.click("#settings-hashtags");

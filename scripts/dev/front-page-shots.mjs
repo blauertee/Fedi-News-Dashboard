@@ -15,6 +15,7 @@
  *   --size WxH          default 1366x650; under 600 px wide it is a phone
  *   --lang de-DE        --theme light|dark   --text normal|large|xlarge   --simple
  *   --read url,…        addresses in the read history   --weather
+ *   --book <file>       what is known about the sources (real-pool.mjs --book): without it nothing leads
  *   --prefix name       start of the file names          --full  whole page, not one screen
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -79,6 +80,7 @@ await send("Page.navigate", { url });
 await started(send);
 const pool = JSON.parse(readFileSync(poolFile, "utf8"));
 const read = opt("read", "").split(",").filter(Boolean);
+const book = opt("book", null);
 const HOUR = 3_600_000;
 await evaluate(send, `(async () => {
   const s = window.__fedi.storage;
@@ -86,6 +88,7 @@ await evaluate(send, `(async () => {
   await s.set("SECRET", "accessToken", "x", 1);
   await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, ${REV.wallItems});
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
+  if (${book !== null}) await s.set("CACHE", "sourceBook", ${book ? readFileSync(book, "utf8") : null}, ${REV.sourceBook});
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);
   await s.set("PROFILE", "topics:tree", ${JSON.stringify(TOPICS)}, 3);
