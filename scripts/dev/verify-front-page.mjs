@@ -1022,6 +1022,18 @@ const scenarios = {
         check(`${tag} the videos are the outlet's own`, views.videos?.length >= 2 && views.videos.every((u) => /\/86\d\d$|\/8700$/.test(u)) && (await s.ev("window.__fedi.page().blocks.find((b) => b.kind === 'videos').stories.every((v) => /Musterstadt/.test(v.title))")), views.videos);
         await s.shot("overview");
 
+        for (const b of ["#settings-btn", "#settings-tab-sources"]) { await s.click(b); await sleep(300); }
+        const said = await s.ev("document.querySelector('.set:has(#settings-left-out) .set__value').textContent");
+        await s.click("#settings-left-out");
+        await s.until(Q.dialog, (d) => /pick/.test(d ?? ""));
+        const missing = await s.ev("[...document.querySelectorAll('#pick-dialog .names li')].map((l) => l.textContent)");
+        check(`${tag} the settings say whose stories are missing, and why`, said === "5 Meldungen ausgeblendet" && missing.length === 2 && missing[0].startsWith("youtube.comErscheint derzeit nicht (4 Meldungen). Video") && missing[1].startsWith("blog.exampleErscheint derzeit nicht (1 Meldung). Nur geteilt"), [said, missing]);
+        for (const [what, q] of [["fits", Q.cut], ["every control at least 44 px", Q.small]]) check(`${tag} …${what}`, (await s.ev(q)).length === 0, (await s.ev(q)).slice(0, 4));
+        await s.shot("left-out");
+        await s.click("#pick-done");
+        await s.key("Escape");
+        await s.until(Q.dialog, (d) => d === null);
+
         const none = await choose("none");
         check(`${tag} "${DE.settings.sharedNone}": only what the sources published themselves`, from(none, /^news/).length > 20 && from(none, NO_NEWS).length === 0 && !JSON.stringify(await s.ev("window.__fedi.page()")).includes("88005"));
         const pagesAsked = asked.length;

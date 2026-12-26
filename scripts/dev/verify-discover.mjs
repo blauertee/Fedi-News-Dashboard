@@ -148,7 +148,7 @@ function makeRoute(opts = {}) {
       return { status: 200, body: profileFor(acct) };
     }
     if (u.host === "commons.wikimedia.org") return { status: 404, body: "" };
-    if (u.host.endsWith(".example") && u.pathname.startsWith("/meldung/")) return { status: 404, body: "" };
+    if (u.host.endsWith(".example") && u.pathname.startsWith("/meldung/")) return { status: 503, body: "" };
     if (u.host !== INSTANCE) return { status: 404, body: { error: "not stubbed" } };
 
     // The user's instance.

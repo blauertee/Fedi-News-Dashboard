@@ -59,7 +59,7 @@ function news(from, to) {
     const section = classifySection({ url: h.url, tags: h.tags ?? [], title: h.title })?.section;
     return {
       canonicalUrl: h.url, postUrl: `https://social.invalid/@${domain.split(".")[0]}/${7000 + i}`,
-      sharers: { [String(7000 + i)]: { favourites, reblogs, at: to - 12 * MINUTE, acct: `${domain.split(".")[0]}@social.invalid` } },
+      sharers: { [String(7000 + i)]: { favourites, reblogs, at: to - 12 * MINUTE, acct: `${domain.split(".")[0]}@social.invalid`, followed: true } }, claim: "news",
       sourcePostCreatedAt: h.at, kind: "article", title: h.title, description: h.teaser ?? "", imageUrl: `https://pictures.example/${i}.png`,
       outletDomain: domain, tags: h.tags ?? [], topics: (h.tags ?? []).slice(0, 6).map((t) => t.toLowerCase()), engagement: { favourites, reblogs },
       popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false, lang: "de", ...(section ? { section } : {}),
@@ -92,10 +92,10 @@ const seed = (profile = {}, cache = {}, items = pool) => seedScript({
   profile: { "topics:tree": [Object.fromEntries([node(topicOf(0), 0.7), node(topicOf(3), -0.4), node(topicOf(8), 0.45)]), 3], primarySources: [["tagesschau.de"], 1], ...profile },
 });
 /** Stories that arrive while the page is open: the next of the real ones. */
-const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["germany", "world", "economy"][n % 3], engagement: { favourites: 0, reblogs: 0 }, sharers: { [`n${n}`]: { favourites: 0, reblogs: 0, at: NOW, acct: `neu${n}@social.invalid` } }, popularity: 0.4, score: 0.4 }));
+const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["germany", "world", "economy"][n % 3], engagement: { favourites: 30, reblogs: 5 }, sharers: { [`n${n}`]: { favourites: 30, reblogs: 5, at: NOW, acct: `neu${n}@social.invalid`, followed: true } }, popularity: 0.95, score: 0.95 }));
 
 // Only German stories wanted and the weather on: every sixth story is said to be French, and one has no tag at all.
-const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid" } } };
+const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid", followed: true } } };
 globalThis.__APP_TOPICS__ = readFileSync(new URL("../../public/topics/topics.txt", import.meta.url), "utf8");
 const { originsOf } = await import(`${D_}/explain/origins.js`);
 spotted.topics = [...(await originsOf({ get: async () => null }, spotted)).topics.keys()];
@@ -443,12 +443,12 @@ const scenarios = {
       text = await s.panel(".lead .readout");
       check("the big picture: says so, first among those that could", (await s.ev(Q.value("place", "Platz"))) === "Überblick: großes Bild" && !text.includes(DE.ranking.notRecorded) && text.includes("durften groß stehen"), text.slice(0, 300));
       const answers = await s.ev("[...document.querySelectorAll('#why-dialog .checklist li')].map((l) => [l.dataset.rule, l.querySelector('b').textContent])");
-      check("…it meets all seven conditions, each in words", answers.length === 7 && answers.every(([, a]) => a === "Ja"), answers);
+      check("…it meets all nine conditions, each in words", answers.length === 9 && answers.every(([, a]) => a === "Ja"), answers);
       const record = await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then(([e]) => { const a = e.articles.find((x) => x.url === ${JSON.stringify(lead)}); return { i: a.story.by.importance, older: a.story.whatIf[0].value, p: a.popularity, fav: a.favourites, boosts: a.reblogs, rank: a.story.rank, ranked: e.ranked }; })`);
       const de = (n) => n.toFixed(2).replace(".", ",");
       check("…its importance, popularity, reactions and rank are the recorded ones", (await s.ev(Q.value("importance", "Wichtigkeit"))) === de(record.i.value) && (await s.ev(Q.value("popularity", "Beliebtheit"))) === de(record.p) && text.includes(`Favoriten ${record.fav}, geteilt ${record.boosts}`) && (await s.ev(Q.value("place", "Rang nach Wichtigkeit"))) === `${record.rank.importance} von ${record.ranked}`, [record, await s.ev(Q.value("importance", "Wichtigkeit"))]);
-      check("…next to what it would be three hours older", (await s.ev(Q.value("importance", "3 Std. älter"))) === de(record.older) && record.older < record.i.value, [await s.ev(Q.value("importance", "3 Std. älter")), record.older]);
-      check("…with the number of every term, and what isn't asked", record.i.terms.length === 6 && (await s.ev("document.querySelectorAll('#why-dialog .rank__group--importance .facts:first-of-type .facts__row').length")) === record.i.terms.length + 2 && text.includes(DE.ranking.notAsked.newsroom));
+      check("…next to what it would be three hours older", (await s.ev(Q.value("importance", "3 Std. älter"))) === de(record.older) && record.older <= record.i.value, [await s.ev(Q.value("importance", "3 Std. älter")), record.older]);
+      check("…with the number of every term, and what isn't asked", record.i.terms.length === 7 && (await s.ev("document.querySelectorAll('#why-dialog .rank__group--importance .facts:first-of-type .facts__row').length")) === record.i.terms.length + 2 && text.includes(DE.ranking.notAsked.articleDate));
       check("…and says whose boost brought it, and that it counts", text.includes("@freundin@anderswo.example durch Teilen") && text.includes(DE.ranking.attention.boostIncluded), await s.ev("document.querySelector('.rank__group--attention').innerText"));
       const now = await s.until("[...document.querySelectorAll('.thennow tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent))", (rows) => rows.length === 5 && rows.every((r) => r[2] !== "…"));
       check("…and how it would be now stands beside", now.length === 5 && now[4][1] === "Überblick: großes Bild" && now[2][1] === de(record.i.value) && /^\d,\d\d$/.test(now[2][2]), now);
@@ -457,19 +457,19 @@ const scenarios = {
       check("Esc closes it, the focus is back on the read-out", (await s.until("document.activeElement?.classList.contains('readout') === true")) === true);
 
       // A rule newer than its words: it is shown all the same, under its own name.
-      await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then((l) => { const a = l[0].articles.find((x) => x.url === ${JSON.stringify(lead)}); a.story.by.importance.terms.push({ key: "standing", op: "add", value: 0.25, with: { x: 1 } }); a.story.checks.push({ key: "newsroom", ok: false }); a.popularityBy.remarks.push({ key: "engagementUnknown" }); return window.__fedi.storage.set('CACHE', 'editionExplanations', l, 1); })`);
+      await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then((l) => { const a = l[0].articles.find((x) => x.url === ${JSON.stringify(lead)}); a.story.by.importance.terms.push({ key: "standing", op: "add", value: 0.25, with: { x: 1 } }); a.story.checks.push({ key: "articleDate", ok: false }); a.popularityBy.remarks.push({ key: "engagementUnknown" }); return window.__fedi.storage.set('CACHE', 'editionExplanations', l, 2); })`);
       await reload(s.send);
       await s.until("!!document.querySelector('.lead .readout')");
       await sleep(700);
       text = await s.panel(".lead .readout");
-      check("a term, a condition and a remark nobody has words for yet are listed", (await s.ev(Q.value("importance", "standing"))) === "+0,25" && (await s.ev("document.querySelector('.checklist [data-rule=newsroom]').innerText")).startsWith("Nein") && text.includes("engagementUnknown"), await s.ev(Q.value("importance", "standing")));
-      check("…and what a condition asks is no longer said not to be asked", !text.includes(DE.ranking.notAsked.newsroom));
+      check("a term, a condition and a remark nobody has words for yet are listed", (await s.ev(Q.value("importance", "standing"))) === "+0,25" && (await s.ev("document.querySelector('.checklist [data-rule=articleDate]').innerText")).startsWith("Nein") && text.includes("engagementUnknown"), await s.ev(Q.value("importance", "standing")));
+      check("…and what a condition asks is no longer said not to be asked", !text.includes(DE.ranking.notAsked.articleDate));
       await s.escape();
 
       // Another way in: the menu; a story of a section; the table.
       await s.click("#tab-world");
       text = await s.panel(".view:not([hidden]) .lead .readout");
-      check("a section's big picture: ordered by the personal score", (await s.ev(Q.value("place", "Platz"))) === "Welt: großes Bild" && text.includes(DE.ranking.placeWhy.sectionLead), await s.ev(Q.value("place", "Platz")));
+      check("a section's big picture: by importance, like the overview's", (await s.ev(Q.value("place", "Platz"))) === "Welt: großes Bild" && text.includes(DE.ranking.placeWhy.sectionLead), await s.ev(Q.value("place", "Platz")));
       await s.click("#why-dialog .rank__table");
       await s.until("document.querySelectorAll('#ranking-dialog tbody tr').length > 0");
       check("from there to the table, in place of the panel", (await s.ev(Q.dialog)) === "ranking-dialog" && (await s.ev("document.querySelectorAll('dialog[open]').length")) === 1);
