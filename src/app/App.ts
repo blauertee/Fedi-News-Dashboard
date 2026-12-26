@@ -921,8 +921,9 @@ export class App {
     this.wallChannel.post({ type: "stopBackground" });
     await this.auth.logout();
     if (keepProfile) {
-      await this.settings.resetFeedSource();
-      await this.session?.services.setup.resetAccountSteps();
+      // Refused when another tab has just replaced the profile; the others must hear of the logout all the same.
+      await attempt("reset the news source", this.settings.resetFeedSource());
+      if (this.session) await attempt("reset the setup", this.session.services.setup.resetAccountSteps());
     } else {
       await this.platform.storage.wipeProfile();
     }

@@ -123,6 +123,12 @@ export interface StoryLanguage {
   commonWords: string[];
   /** Word endings to ignore ("-en", "-er"), so that inflected forms match. */
   endings: string[];
+  /**
+   * RegExp source finding the places a headline names ("in Hamburg", "bei
+   * Kassel"), matched against it as written; the first group is the place.
+   * What else it catches ("in Hackfleisch") tells two events apart as well.
+   */
+  placePattern: string;
 }
 
 /** pipeline/StoryClusterer.ts — which items are obviously the same story. */
@@ -138,7 +144,7 @@ export interface StoryClustererKnobs {
    * another story. Keep it above `certainThreshold`.
    */
   sameOutletThreshold: number;
-  /** From this similarity on there is no discount, and a single shared fact in the titles is enough. */
+  /** From this similarity on there is no discount, and titles in mostly the same words are as good as several shared facts. */
   certainThreshold: number;
   /** Published further apart than this: never the same story. */
   windowMs: number;
@@ -171,6 +177,12 @@ export interface StoryClustererKnobs {
   minPoolSize: number;
   /** Cosine similarity every pair in a story must have, not only the ones that brought it together. */
   linkSimilarity: number;
+  /**
+   * Two headlines with at least this share of their words in common are worded
+   * the same. If each still has a name of its own, they are about the same kind
+   * of event elsewhere, not about one event (`elsewhere`).
+   */
+  sameWordingShare: number;
   /** Most items one story takes — a safety net; a story has one article per outlet anyway. */
   maxSize: number;
   /** What a word counts for by where it stands; added up if it stands in several places. */
@@ -207,6 +219,12 @@ export interface StoryClustererKnobs {
    * alike they read. At most 31.
    */
   turnPatterns: string[];
+  /**
+   * RegExp source for the kicker in front of a headline ("Handball: …"), matched
+   * against the title as written. Outlets word it as they like, so different ones
+   * say nothing.
+   */
+  kickerPattern: string;
   /** RegExp sources for stock phrases cut out of teasers before comparing. */
   boilerplatePatterns: string[];
 }
@@ -527,6 +545,8 @@ export interface AppConfig {
      * remembers its scopes).
      */
     scopes: string;
+    /** Asked for instead when a server refuses `scopes`: the news work, following doesn't. */
+    readOnlyScopes: string;
     /** OAuth client_name registered on each instance. */
     appName: string;
     appWebsite: string;
@@ -1109,6 +1129,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   auth: {
     scopes: "read write:follows write:lists",
+    readOnlyScopes: "read",
     appName: "Fedi News Dashboard",
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
@@ -1263,9 +1284,9 @@ export const DEFAULT_CONFIG: AppConfig = {
         "\\+\\+\\+",
         "^live\\s*[:|+–]",
         "\\btagesschau\\b.*\\b(?:in 100 sekunden|\\d{1,2}(?::\\d{2})? uhr)\\b",
-        "\\bheute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
-        "\\bdie lage (?:am|zum) \\p{L}+",
-        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am|vom|des) \\p{L}+|der tag im überblick)\\b",
+        "^heute(?:[ -](?:journal|xpress))?\\s+(?:vom\\s+\\d|\\d{1,2}:\\d{2} uhr)",
+        "\\bdie lage (?:am (?:morgen|mittag|abend|wochenende)|zum (?:morgen|abend))\\b",
+        "\\b(?:news kompakt|nachrichten kompakt|kurz informiert|news des tages|das wichtigste (?:am (?:morgen|mittag|abend)|vom tage?|des tages)|der tag im überblick)\\b",
       ],
       paywallClaimIgnoredHosts: ["spiegel.de"],
       paywallPageMarkers: [{ host: "spiegel.de", pattern: "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true",}],
@@ -1274,7 +1295,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         "^https://www\\.heise\\.de/(?:[^?#]*/)?heiseplus/",
         "^https://[^/]+/plus/[^?#]+",
       ],
-      paywallPostPatterns: ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|\\s)€\\s*(?:$|https?:)"],
+      paywallPostPatterns: ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"],
     },
     outlets: {
       regional: [],
@@ -1298,6 +1319,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       rareFactWeight: 4,
       apartDiscount: 0.5,
       linkSimilarity: 0.2,
+      sameWordingShare: 0.6,
       maxSize: 24,
       titleWeight: 2,
       teaserWeight: 1,
@@ -1391,6 +1413,7 @@ export const DEFAULT_CONFIG: AppConfig = {
             "plan", "pläne", "idee", "ziel", "erfolg",
           ],
           endings: ["ern", "em", "en", "er", "es", "e", "n", "s"],
+          placePattern: "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Ii]m|[Bb]ei|[Aa]us|[Nn]ahe|[Nn]ach|[Aa]uf)\\s+(?:de[rmn]\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)",
         },
         en: {
           stopwords: [
@@ -1456,6 +1479,7 @@ export const DEFAULT_CONFIG: AppConfig = {
             "members", "service", "services", "open", "close", "start", "end", "left", "behind",
           ],
           endings: ["ing", "ed", "es", "s", "e", "y", "ies"],
+          placePattern: "(?<![\\p{L}\\p{N}-])(?:[Ii]n|[Aa]t|[Oo]n|[Nn]ear|[Ff]rom)\\s+(?:the\\s+)?(\\p{Lu}[\\p{L}\\p{N}]+(?:[- ]\\p{Lu}\\p{L}+)*)",
         },
       },
       formatPatterns: [
@@ -1470,13 +1494,16 @@ export const DEFAULT_CONFIG: AppConfig = {
         "\\bbilder (?:des tages|des jahres|der woche)\\b|\\bin pictures\\b|\\bphotos of (?:the|20\\d\\d)\\b",
         "^(?:das )?wetter\\b|wettervorhersage|wetteraussichten|weather forecast",
         "jahresrückblick|year in review|^best of\\b",
+        "\\bdax (?:schließt|startet|eröffnet|beendet|legt|gibt|verliert|gewinnt|fällt|steigt|kaum|im|mit|vor|nach)\\b|\\bwall street (?:opens|closes|ends)\\b",
       ],
       turnPatterns: [
         "überstimm|\\bkipp|gekippt|aufgehoben|\\bhebt .* auf\\b|widerruf|overrid|overrul|overturn|\\brevers|\\blift(?:s|ed)\\b",
         "abgesagt|zurückgezogen|\\bzieht .* zurück\\b|stopp(?:t|en)\\b|scheiter|abgelehnt|\\blehnt .* ab\\b|\\bcancel|scrapp|withdr[ae]w|\\bcalls? off\\b|\\breject",
         "\\bverlänger|\\bextend",
         "\\bwomöglich vor\\b|\\bvor (?:der |dem )?(?:entscheidung|urteil|abstimmung)\\b|\\bentscheide[nt] heute\\b|\\bmögliches urteil\\b|\\b(?:ahead of|before) (?:the )?(?:vote|decision|ruling|verdict)\\b",
+        "\\bbeendet\\b|\\bbefreit\\b|\\büberwältigt|\\bgefasst\\b|\\btot aufgefunden\\b|\\bfindet leiche|\\bfreed\\b|\\bfound (?:dead|safe)\\b|\\bcaptured\\b",
       ],
+      kickerPattern: "^.{2,50}?(?::|\\s[-–|])\\s",
       boilerplatePatterns: [
         "hier finden sie informationen zu dem thema[^.]*\\.",
         "\\blesen sie (?:jetzt|mehr|hier)\\b",
@@ -1669,8 +1696,8 @@ export const DEFAULT_CONFIG: AppConfig = {
           "\\blive-?(blog|ticker)\\b",
           "\\bnews-?(blog|ticker)\\b",
           "^\\s*\\+\\+\\+",
-          "^die lage\\b",
-          "^(tagesschau|tagesthemen|heute journal)\\b",
+          "^die lage am (?:morgen|mittag|abend)\\b",
+          "^(?:tagesschau|tagesthemen|heute[ -]journal)(?:\\s*(?:\\d|vom\\b|um\\b|am\\b|[:|]|$)|\\s+[-–])",
           "podcast",
           "\\bnewsletter\\b",
           "\\bquiz\\b",

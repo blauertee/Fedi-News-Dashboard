@@ -1,13 +1,23 @@
 import { webext } from "../platform/ext/webext.js";
 import { capacitor } from "../platform/native/capacitor.js";
+import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
+import { createLogger } from "../util/log.js";
+
+const log = createLogger("auth-flow");
+
+/** The authorize page the dev page has gone to (tier SECRET, until it is back). */
+const AUTHORIZE_URL_KEY = "oauthAuthorizeUrl";
+const AUTHORIZE_URL_REV = 1;
 
 /** What the instance sent back to the redirect URI. */
 export interface AuthReturn {
   code: string;
   /** Echo of the `state` on the authorize URL; `OAuthClient` checks it. */
   state: string | null;
+  /** The scopes the authorize page was asked for in the end (`readOnlyRetry`). */
+  scopes?: string;
 }
 
 /**
@@ -16,6 +26,9 @@ export interface AuthReturn {
  * authorize/token URLs from an injected `redirect_uri`; this capability decides
  * how the user is actually sent through the authorize page and how the returned
  * `code` comes back. Selected once in `Bootstrap`, like the net/storage seams.
+ *
+ * Each one also asks again for reading only if the instance answers that it
+ * doesn't know the scopes (`readOnlyRetry`): the caller just gets the answer.
  */
 export interface AuthFlow {
   /** The `redirect_uri` to register with the instance and use in OAuth URLs. */
@@ -43,17 +56,26 @@ export interface AuthFlow {
  * `?code` query param on the reloaded page.
  */
 export class WebRedirectAuthFlow implements AuthFlow {
+  constructor(private readonly storage: StorageFacade) {}
+
   redirectUri(): string {
     return `${location.origin}/`;
   }
 
   async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
+    // What was asked is gone with the page, and the answer doesn't repeat it.
+    await this.storage.set("SECRET", AUTHORIZE_URL_KEY, authorizeUrl, AUTHORIZE_URL_REV);
     location.assign(authorizeUrl); // navigates away; the page unloads
     return new Promise<AuthReturn | null>(() => {}); // never resolves — code arrives on reload
   }
 
   async codeFromReturn(): Promise<AuthReturn | null> {
-    return returnFromUrl(location.href);
+    const asked = await this.storage.get<string>("SECRET", AUTHORIZE_URL_KEY, AUTHORIZE_URL_REV);
+    const again = asked && readOnlyRetry(location.href, asked);
+    if (again) return this.authorize(again); // off to the instance once more
+    const answer = returnFromUrl(location.href, asked ?? undefined);
+    if (answer && asked) await this.storage.delete("SECRET", AUTHORIZE_URL_KEY);
+    return answer;
   }
 
   clearReturn(): void {
@@ -72,15 +94,15 @@ export class ExtensionAuthFlow implements AuthFlow {
     return webext().identity.getRedirectURL();
   }
 
-  async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
-    let redirect: string;
-    try {
-      redirect = await webext().identity.launchWebAuthFlow({ url: authorizeUrl, interactive: true });
-    } catch (err) {
-      // The browsers reject with a plain Error when the window is closed.
-      throw new AppError(`sign-in window: ${String(err)}`, "signIn");
-    }
-    return answerOrThrow(redirect);
+  authorize(authorizeUrl: string): Promise<AuthReturn | null> {
+    return authorizeIn(authorizeUrl, async (url) => {
+      try {
+        return await webext().identity.launchWebAuthFlow({ url, interactive: true });
+      } catch (err) {
+        // The browsers reject with a plain Error when the window is closed.
+        throw new AppError(`sign-in window: ${String(err)}`, "signIn");
+      }
+    });
   }
 
   async codeFromReturn(): Promise<AuthReturn | null> {
@@ -108,7 +130,12 @@ export class CapacitorAuthFlow implements AuthFlow {
     return getConfig().auth.androidRedirectUri;
   }
 
-  async authorize(authorizeUrl: string): Promise<AuthReturn | null> {
+  authorize(authorizeUrl: string): Promise<AuthReturn | null> {
+    return authorizeIn(authorizeUrl, (url) => this.openTab(url));
+  }
+
+  /** Show the page in a Custom Tab; resolves with the deep link it ends in. */
+  private async openTab(authorizeUrl: string): Promise<string> {
     const { Browser, App } = capacitor().Plugins;
 
     // Subscribe *before* opening: the OS can deliver the deep link faster than
@@ -130,7 +157,7 @@ export class CapacitorAuthFlow implements AuthFlow {
     await Browser.close().catch(() => {
       /* already dismissed by the redirect — nothing to close */
     });
-    return answerOrThrow(url);
+    return url;
   }
 
   /** Cold start: the app was launched *by* the redirect, so read the launch URL. */
@@ -144,20 +171,53 @@ export class CapacitorAuthFlow implements AuthFlow {
   }
 }
 
+/** Go through the authorize page with `open` (which resolves with the redirect URL) — twice, if the scopes are refused. */
+async function authorizeIn(authorizeUrl: string, open: (url: string) => Promise<string>): Promise<AuthReturn> {
+  const redirect = await open(authorizeUrl);
+  const again = readOnlyRetry(redirect, authorizeUrl);
+  return again ? answerOrThrow(await open(again), again) : answerOrThrow(redirect, authorizeUrl);
+}
+
+/**
+ * The authorize URL to try next if the instance refused `asked` because of its
+ * scopes (OAuth's `error=invalid_scope`): the same request for
+ * `auth.readOnlyScopes`. Null for every other answer — a "no" from the user
+ * (`access_denied`) stays one —, for one that doesn't belong to this request
+ * (`state`), and when reading was all that had been asked for.
+ */
+export function readOnlyRetry(redirect: string, asked: string): string | null {
+  const answer = paramsOf(redirect);
+  const request = paramsOf(asked);
+  if (answer?.get("error") !== "invalid_scope" || !request?.get("state")) return null;
+  if (answer.get("state") !== request.get("state")) return null;
+  const { readOnlyScopes } = getConfig().auth;
+  if (request.get("scope") === readOnlyScopes) return null;
+  log.info("the instance refuses the scopes; asking for reading only");
+  const again = new URL(asked);
+  again.searchParams.set("scope", readOnlyScopes);
+  return again.href;
+}
+
 /** The `?code` + `?state` of a redirect URL (any scheme), or null if it carries no code. */
-function returnFromUrl(url: string): AuthReturn | null {
-  try {
-    const params = new URL(url).searchParams;
-    const code = params.get("code");
-    return code ? { code, state: params.get("state") } : null;
-  } catch {
-    return null;
-  }
+function returnFromUrl(url: string, asked?: string): AuthReturn | null {
+  const params = paramsOf(url);
+  const code = params?.get("code");
+  if (!code) return null;
+  const scopes = asked && paramsOf(asked)?.get("scope");
+  return { code, state: params!.get("state"), ...(scopes ? { scopes } : {}) };
 }
 
 /** The answer in a redirect URL; without a code the user said no (`?error=access_denied`). */
-function answerOrThrow(url: string): AuthReturn {
-  const answer = returnFromUrl(url);
+function answerOrThrow(url: string, asked: string): AuthReturn {
+  const answer = returnFromUrl(url, asked);
   if (!answer) throw new AppError("the instance returned no authorization code", "signIn");
   return answer;
+}
+
+function paramsOf(url: string): URLSearchParams | null {
+  try {
+    return new URL(url).searchParams;
+  } catch {
+    return null;
+  }
 }

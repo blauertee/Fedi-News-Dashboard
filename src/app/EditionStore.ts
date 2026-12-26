@@ -111,7 +111,9 @@ export class EditionStore {
       ...(provisional ? { provisional } : {}),
     };
     const before = await this.load();
-    if (before && !before.provisional && before.edition.id !== edition.id) {
+    // One that was to be replaced, or never had a story, is nothing to go back to.
+    const keep = before && !before.provisional && before.page.blocks.length > 0;
+    if (keep && before.edition.id !== edition.id) {
       const kept = [before.page, ...(await this.past()).filter((e) => e.id !== edition.id && e.id !== before.page.id)];
       await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
     }

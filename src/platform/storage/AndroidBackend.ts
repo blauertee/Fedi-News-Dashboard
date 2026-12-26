@@ -1,4 +1,4 @@
-import type { StorageBackend, Tier } from "./StorageBackend.js";
+import type { StorageBackend, Tier, WriteGuard } from "./StorageBackend.js";
 import { IdbKv } from "./IdbKv.js";
 import { capacitor } from "../native/capacitor.js";
 
@@ -38,15 +38,15 @@ export class AndroidBackend implements StorageBackend {
     }
   }
 
-  async set(tier: Tier, key: string, value: unknown): Promise<void> {
+  async set(tier: Tier, key: string, value: unknown, guard?: WriteGuard): Promise<void> {
     const db = this.idb(tier);
-    if (db) return db.set(key, value);
+    if (db) return db.set(key, value, guard);
     await this.prefs().set({ key, value: JSON.stringify(value) });
   }
 
-  async delete(tier: Tier, key: string): Promise<void> {
+  async delete(tier: Tier, key: string, guard?: WriteGuard): Promise<void> {
     const db = this.idb(tier);
-    if (db) return db.delete(key);
+    if (db) return db.delete(key, guard);
     await this.prefs().remove({ key });
   }
 
@@ -62,8 +62,8 @@ export class AndroidBackend implements StorageBackend {
     return keys.filter((k) => k.startsWith(prefix));
   }
 
-  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
-    return this.profile.transact(puts, deletes);
+  replaceProfile(entries: ReadonlyMap<string, unknown>, keep: readonly string[]): Promise<void> {
+    return this.profile.replace(entries, (key) => !keep.includes(key));
   }
 
   /** The IndexedDB store for a tier, or null for SECRET (→ `Preferences`). */

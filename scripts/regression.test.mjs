@@ -23,7 +23,7 @@ const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
 const { readCapped } = await import(`${B}/platform/net/FetchNetBackend.js`);
 const { OAuthClient, normalizeInstance } = await import(`${B}/auth/OAuthClient.js`);
-const { ExtensionAuthFlow } = await import(`${B}/auth/AuthFlow.js`);
+const { ExtensionAuthFlow, WebRedirectAuthFlow } = await import(`${B}/auth/AuthFlow.js`);
 const { WebOpener } = await import(`${B}/platform/open/Opener.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
@@ -520,6 +520,110 @@ async function world() {
   const ok = await flow.authorize("https://m.example/");
   check("a granted answer carries code and state", ok.code === "abc" && ok.state === "s");
   delete globalThis.browser;
+}
+
+// ---- servers that refuse the write scopes: signed in for reading ---------------------------
+
+{
+  const redirect = "https://app.example/";
+  const { scopes: all, readOnlyScopes: read } = cfg.auth;
+  const kindOf = (p) => p.then(() => "ok", (e) => e.kind);
+  /** A server: `apps(scopes)` answers a registration; the token has the scope it was asked for. */
+  const server = (apps, tokenScope = (asked) => asked) => {
+    const storage = new StorageFacade(memBackend());
+    const s = { storage, registered: [], exchanged: [] };
+    const backend = {
+      async request(req) {
+        if (req.url.endsWith("/api/v1/apps")) {
+          const { scopes } = JSON.parse(req.body);
+          s.registered.push(scopes);
+          return apps(scopes, s.registered.length);
+        }
+        if (req.url.endsWith("/oauth/token")) {
+          const asked = new URLSearchParams(req.body).get("scope");
+          s.exchanged.push(asked);
+          const scope = tokenScope(asked);
+          return resp(200, { access_token: "tok", ...(scope ? { scope } : {}) });
+        }
+        return resp(404, "");
+      },
+    };
+    s.oauth = new OAuthClient(new NetFacade(backend, storage, { apiConcurrency: 2, scrapeConcurrency: 1, scrapePerHost: 1, userAgent: "t", apiTimeoutMs: 1000, deadlineGraceMs: 10 }), storage);
+    return s;
+  };
+  const app = (n) => resp(200, { client_id: `id${n}`, client_secret: "sec" });
+  const paramsOf = (url) => new URL(url).searchParams;
+
+  // Refused when the app is registered — in whatever language the server speaks.
+  const strict = server((scopes, n) => (scopes === read ? app(n) : resp(422, { error: "Gültigkeitsprüfung fehlgeschlagen: Befugnisse stimmen nicht" })));
+  const url = await strict.oauth.beginLogin("strict.example", redirect);
+  check("registration refused: registered again for reading only", strict.registered.join("|") === `${all}|${read}`);
+  check("…and only that is asked for on the authorize page", paramsOf(url).get("scope") === read);
+  const state = paramsOf(url).get("state");
+  check("…with the state checked as ever", (await kindOf(strict.oauth.completeLogin({ code: "c", state: "foreign" }, redirect))) === "signIn" && strict.exchanged.length === 0);
+  await strict.oauth.completeLogin({ code: "c", state }, redirect);
+  check("…signed in, following not allowed", (await strict.oauth.currentSession())?.instance === "strict.example" && (await strict.oauth.canFollow()) === false);
+  await strict.oauth.beginLogin("strict.example", redirect); // "Allow following"
+  check("asking for more later tries all scopes again, and reuses the reading registration", strict.registered.join("|") === `${all}|${read}|${all}`);
+
+  // The server learned the scopes meanwhile: the upgrade works.
+  let learned = false;
+  const updated = server((scopes, n) => (learned || scopes === read ? app(n) : resp(400, { error: "invalid_scope" })));
+  await updated.oauth.beginLogin("updated.example", redirect);
+  learned = true;
+  check("a server that knows them by then grants them", paramsOf(await updated.oauth.beginLogin("updated.example", redirect)).get("scope") === all);
+
+  // Refusals that have nothing to do with scopes stay what they are.
+  const closed = server(() => resp(422, { error: "Validation failed: Redirect URI must be an absolute URI" }));
+  check("refused either way: the first answer is reported", (await closed.oauth.beginLogin("closed.example", redirect).catch((e) => e.status)) === 422 && closed.registered.length === 2);
+  for (const status of [401, 403, 404, 429, 500, 503]) {
+    const down = server(() => resp(status, "no"));
+    await kindOf(down.oauth.beginLogin("down.example", redirect));
+    check(`HTTP ${status} on registration isn't retried`, down.registered.length === 1);
+  }
+
+  // Refused on the authorize page.
+  const window_ = (answers) => {
+    const opened = [];
+    globalThis.browser = { storage: { local: {} }, identity: { getRedirectURL: () => redirect, launchWebAuthFlow: async ({ url }) => (opened.push(url), answers(paramsOf(url), opened.length)) } };
+    return opened;
+  };
+  const refusing = (p) => (p.get("scope") === read ? `${redirect}?code=c&state=${p.get("state")}` : `${redirect}?error=invalid_scope&state=${p.get("state")}`);
+  const lax = server((_, n) => app(n), () => undefined); // doesn't say what it granted
+  let opened = window_(refusing);
+  const asked = await lax.oauth.beginLogin("lax.example", redirect);
+  const answer = await new ExtensionAuthFlow().authorize(asked);
+  check("authorize page refuses the scopes: asked once more, for reading", opened.length === 2 && paramsOf(opened[1]).get("scope") === read);
+  check("…otherwise the same request", (() => { const [a, b] = opened.map(paramsOf); a.delete("scope"); b.delete("scope"); return a.toString() === b.toString(); })());
+  await lax.oauth.completeLogin(answer, redirect);
+  check("…exchanged and recorded as read-only", lax.exchanged.join() === read && (await lax.oauth.canFollow()) === false);
+
+  opened = window_((p) => `${redirect}?error=access_denied&state=${p.get("state")}`);
+  check("a no from the user isn't asked again", (await kindOf(new ExtensionAuthFlow().authorize(asked))) === "signIn" && opened.length === 1);
+  opened = window_(() => `${redirect}?error=invalid_scope&state=foreign`);
+  check("nor an answer that isn't to our request", (await kindOf(new ExtensionAuthFlow().authorize(asked))) === "signIn" && opened.length === 1);
+  opened = window_((p) => `${redirect}?error=invalid_scope&state=${p.get("state")}`);
+  check("refused for reading too: that's it", (await kindOf(new ExtensionAuthFlow().authorize(asked))) === "signIn" && opened.length === 2);
+  delete globalThis.browser;
+
+  // The dev page leaves for the instance and comes back as a new page.
+  const went = [];
+  const at = (href) => (globalThis.location = { origin: "https://app.example", href, assign: (u) => went.push(u) });
+  const storage = new StorageFacade(memBackend());
+  const web = () => new WebRedirectAuthFlow(storage);
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  at(redirect);
+  check("dev page: an ordinary load is no answer", (await web().codeFromReturn()) === null);
+  void web().authorize(asked);
+  await settle();
+  at(refusing(paramsOf(went[0])));
+  void web().codeFromReturn();
+  await settle();
+  check("dev page: refused scopes send it back for reading only", went.length === 2 && paramsOf(went[1]).get("scope") === read);
+  at(refusing(paramsOf(went[1])));
+  const back = await web().codeFromReturn();
+  check("dev page: …and then there is an answer", back?.code === "c" && back.scopes === read && (await storage.list("SECRET")).length === 0, JSON.stringify(back));
+  delete globalThis.location;
 }
 
 // ---- only web addresses leave the app ----------------------------------------------------

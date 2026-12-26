@@ -17,6 +17,7 @@ import { browserLanguages, resolveLocale } from "./lang/locale.js";
 async function main(): Promise<void> {
   await loadConfig();
   const platform = bootstrapPlatform();
+  platform.storage.onProfileReplaced(() => location.reload());
   // Text size and colours first, so nothing is painted in the wrong ones.
   const look = new AppearanceStore(platform.storage).load().then(applyAppearance);
   const choice = await new LocaleStore(platform.storage).load();

@@ -49,7 +49,8 @@ shows what you like to read about.
   (`write:follows`, `write:lists`) — the latter only so that Discover (below)
   can follow the news sources you pick. It can't post, delete, send messages
   or change your profile. (Sign-ins from before Discover were read-only; the
-  extension asks again only when you want to follow from Discover.)
+  extension asks again only when you want to follow from Discover. A server that
+  doesn't offer the second part is asked for reading only.)
 - **Using it.** With that token it reads your home timeline (or the list you
   picked), your lists (only when Settings or Discover is opened), your account's
   name and how many accounts it follows (only when Settings or the setup is opened), and the

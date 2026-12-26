@@ -472,7 +472,8 @@ try {
       };
     });
     return Promise.all([keys("fedi-news-profile"), keys("fedi-news-cache"), browser.storage.local.get(null).then(Object.keys)]);`);
-  check("…and nothing of the account is written back", left[0].length === 0 && left[1].every((k) => k === "backgroundRefreshState" || k === "wallItems") && !((await idb("fedi-news-cache", "get", "wallItems"))?.value?.length > 0) && left[2].length === 0, JSON.stringify(left));
+  // Of the profile only the mark stays that keeps other pages from writing the old one back.
+  check("…and nothing of the account is written back", left[0].join() === "profileEpoch" && left[1].every((k) => k === "backgroundRefreshState" || k === "wallItems") && !((await idb("fedi-news-cache", "get", "wallItems"))?.value?.length > 0) && left[2].length === 0, JSON.stringify(left));
 } catch (err) {
   console.log("  FAIL", err.stack ?? err);
   failed++;

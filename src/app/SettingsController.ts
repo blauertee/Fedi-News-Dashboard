@@ -101,10 +101,10 @@ export class SettingsController {
       weatherChoice: () => this.weather(),
       searchPlaces: (query) => weather.searchPlaces(query, getLocale().split("-")[0]!),
       choosePlace: async (place) => {
-        const shown = await weather.choosePlace(place);
+        const shown = await this.write(weather.choosePlace(place));
         deps.onStartPage("weather");
         await mark("town");
-        return shown;
+        return shown === true;
       },
       allowWeather: async () => {
         const allowed = await weather.requestConsent();
@@ -113,7 +113,7 @@ export class SettingsController {
         return allowed;
       },
       turnWeatherOff: async () => {
-        await weather.turnOff();
+        await this.write(weather.turnOff());
         deps.onStartPage("weather");
       },
       onPrimary: outletList("primary"),

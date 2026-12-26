@@ -1,4 +1,4 @@
-import type { StorageBackend, Tier } from "./StorageBackend.js";
+import type { StorageBackend, Tier, WriteGuard } from "./StorageBackend.js";
 import { IdbKv } from "./IdbKv.js";
 
 /**
@@ -14,12 +14,12 @@ export class DevIndexedDBBackend implements StorageBackend {
     return this.kv.get(compositeKey(tier, key));
   }
 
-  set(tier: Tier, key: string, value: unknown): Promise<void> {
-    return this.kv.set(compositeKey(tier, key), value);
+  set(tier: Tier, key: string, value: unknown, guard?: WriteGuard): Promise<void> {
+    return this.kv.set(compositeKey(tier, key), value, inTier(tier, guard));
   }
 
-  delete(tier: Tier, key: string): Promise<void> {
-    return this.kv.delete(compositeKey(tier, key));
+  delete(tier: Tier, key: string, guard?: WriteGuard): Promise<void> {
+    return this.kv.delete(compositeKey(tier, key), inTier(tier, guard));
   }
 
   async list(tier: Tier, prefix = ""): Promise<string[]> {
@@ -27,12 +27,19 @@ export class DevIndexedDBBackend implements StorageBackend {
     return (await this.kv.keys(compositeKey(tier, prefix))).map((k) => k.slice(stripLength));
   }
 
-  transactProfile(puts: ReadonlyMap<string, unknown>, deletes: readonly string[]): Promise<void> {
-    return this.kv.transact(
-      new Map([...puts].map(([key, value]) => [compositeKey("PROFILE", key), value])),
-      deletes.map((key) => compositeKey("PROFILE", key)),
+  replaceProfile(entries: ReadonlyMap<string, unknown>, keep: readonly string[]): Promise<void> {
+    const kept = keep.map((key) => compositeKey("PROFILE", key));
+    return this.kv.replace(
+      new Map([...entries].map(([key, value]) => [compositeKey("PROFILE", key), value])),
+      // The one store holds every tier: only the profile's keys are at stake.
+      (key) => key.startsWith(compositeKey("PROFILE", "")) && !kept.includes(key),
     );
   }
+}
+
+/** The guard with its key as this backend stores it. */
+function inTier(tier: Tier, guard?: WriteGuard): WriteGuard | undefined {
+  return guard && { ...guard, key: compositeKey(tier, guard.key) };
 }
 
 function compositeKey(tier: Tier, key: string): string {

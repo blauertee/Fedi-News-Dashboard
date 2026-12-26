@@ -54,10 +54,11 @@ export class WeatherService {
    * click handler — the browser's question needs the click. Network.
    */
   async searchPlaces(query: string, language: string): Promise<WeatherPlace[] | null> {
+    const name = query.trim();
+    // Nothing to send: nothing to ask permission for.
+    if (name.length < getConfig().startPage.weather.minQueryChars) return [];
     // No await before the request (user-gesture rule).
     if (!(await this.deps.consent.request())) return null;
-    const name = query.trim();
-    if (name.length < getConfig().startPage.weather.minQueryChars) return [];
     return this.deps.provider.searchPlaces(name, language);
   }
 

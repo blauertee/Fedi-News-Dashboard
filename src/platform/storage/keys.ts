@@ -16,6 +16,10 @@ export const ACCESS_TOKEN = { key: "accessToken", rev: 1 } as const;
 // here *and* to the transfer table in `ProfileTransfer.ts` (the profile test
 // fails otherwise).
 
+/** Which profile this is: a random mark, new whenever the profile is replaced or
+ *  wiped (`StorageFacade`, the only one to read or write it). Belongs to this
+ *  device's storage, so it is never exported, and a file can't set it. */
+export const PROFILE_EPOCH = { key: "profileEpoch", rev: 1 } as const;
 /** The topic tree with each topic's affinity + lock (`topics/TopicStore`).
  *  Rev 3: `interest` is a signed −1..1 affinity (neutral 0), replacing the
  *  0..1 scale — stale data resets to neutral rather than mis-reading as disliked. */
