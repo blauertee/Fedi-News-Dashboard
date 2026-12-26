@@ -498,7 +498,7 @@
         ],
         "fiction": ["archiveofourown.org", "fanfiction.net", "wattpad.com", "fanfiktion.de"],
         "code": ["github.com", "gitlab.com", "codeberg.org", "sourceforge.net"],
-        "document": ["docs.google.com", "drive.google.com", "forms.gle", "dropbox.com"],
+        "document": ["docs.google.com", "drive.google.com", "forms.gle", "dropbox.com", "openstreetmap.org", "maps.google.com", "maps.app.goo.gl"],
         "event": ["eventbrite.com", "eventbrite.de", "meetup.com", "pretix.eu"],
         "appeal": ["patreon.com", "ko-fi.com", "liberapay.com", "paypal.com", "steadyhq.com"],
         "social": [

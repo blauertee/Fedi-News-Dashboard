@@ -460,6 +460,12 @@ export class Pipeline {
       // Without its page nothing vouches for what a stranger linked to.
       if (item.viaTag) return this.prune(item, "unconfirmed-stranger");
     }
+    // Only now is it known whose story it is: what was held back about its source while gathering.
+    if (c.shortened && !hostMatches(finalUrl, getConfig().url.shortenerHosts)) {
+      const there = canonicalUrl(finalUrl);
+      const isNew = !run.knownUrls.has(there) && !run.owners.has(there);
+      c.statuses.forEach((status, i) => run.book.landed(status, there, isNew && i === 0));
+    }
     // Where the link ends, or what the page is made with, may show what the post didn't.
     const noNews = noNewsKind(finalUrl) ?? (meta && item.kind === "article" ? noNewsPage(meta) : null);
     const isNoArticle = meta !== null && item.kind === "article" && meta.contentKind === null;

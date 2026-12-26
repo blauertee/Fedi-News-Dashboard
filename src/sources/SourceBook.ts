@@ -97,7 +97,8 @@ export class SourceBook {
   brought(status: MastodonStatus, url: string, isNew: boolean): void {
     if (status.viaTag) return;
     const domain = domainOf(url);
-    if (noNewsKind(url) !== null || isCarrier(domain)) return;
+    // A shortener's address says nothing about whose story it is (`landed`).
+    if (noNewsKind(url) !== null || isCarrier(domain) || isShortened(url)) return;
     const site = this.site(siteOf(domain));
     const { maxPerEntry } = getConfig().pipeline.sources.book;
     const day = dayOf(this.now);
@@ -105,6 +106,12 @@ export class SourceBook {
     site.by[hash((status.boostedBy ?? status.account).acct)] = day;
     site.by = latest(site.by, maxPerEntry, (d) => d);
     if (site.days.at(-1) !== day) site.days = [...site.days, day].slice(-maxPerEntry);
+  }
+
+  /** Where a post's shortened link really leads: what `posted` and `brought` couldn't know. */
+  landed(status: MastodonStatus, url: string, isNew: boolean): void {
+    if (isFollowed(status)) this.noteLink(status, url);
+    this.brought(status, url, isNew);
   }
 
   /** What a page of the site declared itself to be. */
@@ -206,7 +213,7 @@ export class SourceBook {
     const home = siteOf(account.acct.split("@")[1] ?? "");
     const site = siteOf(domainOf(url));
     // Links to posts and people here and there are conversation, and a short link doesn't say where it leads.
-    if (isFediversePath(url) || hostMatches(url, getConfig().url.shortenerHosts)) return;
+    if (isFediversePath(url) || isShortened(url)) return;
     const { maxPerEntry, sitesPerAccount } = getConfig().pipeline.sources.book;
     const known = this.notes.accounts[account.acct];
     const a = known ? this.faded(known, ["links"]) : { at: this.now, links: 0, to: {} as Record<string, LinkNotes> };
@@ -248,6 +255,8 @@ export class SourceBook {
     return out;
   }
 }
+
+const isShortened = (url: string): boolean => hostMatches(url, getConfig().url.shortenerHosts);
 
 /** Whether nearly all of an account's links lead to one site: many, over some days, and to what looks like articles. */
 function isDevoted({ n, articles, days }: LinkNotes, links: number): boolean {
