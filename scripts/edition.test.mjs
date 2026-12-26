@@ -343,13 +343,11 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
 // Section order: fixed, whatever the user likes; affinity only settles what the config leaves open.
 {
   const pool = SECTIONS.flatMap((s, i) => Array.from({ length: 8 }, (_, j) => item(`${s}${j}`, { section: s, outletDomain: `o${(i + j) % 9}.example`, score: i / 10 })));
-  const keys = (c) => compose(pool, null, c).blocks.filter((b) => b.kind === "section").map((b) => b.section);
-  check("section order ignores scores and affinity", keys(ctx()).join() === SECTIONS.join() &&
-    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).join() === SECTIONS.join());
+  const keys = () => compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section);
+  check("section order ignores scores", keys().join() === SECTIONS.join());
   const saved = K.section.order;
   K.section.order = ["germany", "world"];
-  check("sections the order leaves out follow, the favourite first",
-    keys(ctx({ affinityOf: (s) => (s === "sport" ? 1 : 0) })).slice(0, 3).join() === "germany,world,sport");
+  check("sections the order leaves out follow, always in the same order", keys().join() === "germany,world,culture,economy,region,science,sport", keys().join());
   K.section.order = saved;
 }
 

@@ -96,8 +96,6 @@ export interface EditionContext {
   flagsOf?: (item: NewsItem) => StoryFlags | undefined;
   /** Obviously the same story: the two never both appear in the top block. */
   sameStory?: (a: NewsItem, b: NewsItem) => boolean;
-  /** Orders sections that `section.order` leaves open — nothing else. */
-  affinityOf?: (section: SectionId) => number;
   cluster?: Clusterer;
   /** The title of a story read earlier that this item continues, or null (`pipeline/followUps`). */
   followUpOf?: (item: NewsItem) => string | null;
@@ -833,10 +831,9 @@ function layout(
     else groups.set(c.section, [c]);
   }
   const place = (id: SectionId): number => (S.order.includes(id) ? S.order.indexOf(id) : S.order.length);
-  const affinity = (id: SectionId): number => ctx.affinityOf?.(id) ?? 0;
   const order = [...groups.keys()]
     .filter((id) => groups.get(id)!.length >= S.minStories)
-    .sort((a, b) => place(a) - place(b) || affinity(b) - affinity(a) || byText(a, b));
+    .sort((a, b) => place(a) - place(b) || byText(a, b));
   const sections: Below["sections"] = [];
   for (const id of order) {
     if (sections.length >= S.max) break;
