@@ -17,6 +17,7 @@ import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
 import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
+import { steppedBack } from "../ui/overlays.js";
 import type { EmptyState } from "../ui/FrontPage.js";
 import { FrontPageController } from "./FrontPageController.js";
 import { SettingsController } from "./SettingsController.js";
@@ -979,6 +980,7 @@ export class App {
       await this.platform.storage.wipeProfile();
     }
     this.wallChannel.post({ type: "loggedOut" });
+    await steppedBack(); // the question has just closed
     location.reload(); // re-boot; `start` finds no session and shows login
   }
 }

@@ -861,6 +861,11 @@ export interface AppConfig {
        */
       queueGapMs: number;
     };
+    /** ui/overlays.ts */
+    overlays: {
+      /** A reload waits at most this long for the step back from a closed dialog's history entry (ms). */
+      stepBackMs: number;
+    };
     /** ui/SetupView.ts — the checklist for whoever sets the page up. */
     setup: {
       /** Following fewer accounts than this, finding more is the thing to do. */
@@ -1661,6 +1666,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxAspect: 2.4,
       queueGapMs: 5000,
     },
+    overlays: { stepBackMs: 1000 },
     setup: { fewSources: 5 },
     interests: {
       neutral: 0,

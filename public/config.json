@@ -966,6 +966,7 @@
       "maxAspect": 2.4,
       "queueGapMs": 5000
     },
+    "overlays": { "stepBackMs": 1000 },
     "setup": { "fewSources": 5 },
     "interests": {
       "neutral": 0,

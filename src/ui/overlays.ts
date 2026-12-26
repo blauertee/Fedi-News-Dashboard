@@ -1,3 +1,5 @@
+import { getConfig } from "../config/Config.js";
+
 /**
  * The browser's Back closes an open dialog before it leaves the view — as on a
  * phone. While any dialog opened through `showOverlay` is open, the page stands on
@@ -12,6 +14,8 @@ const open: HTMLDialogElement[] = [];
 let entered = false;
 /** A step back from it is under way: until it lands, a new entry would be the one it removes. */
 let leaving = false;
+/** Dialogs that have closed, with the step back still to be decided on. */
+let closing = 0;
 let listening = false;
 
 /** Open `dialog` as a modal that Back closes. */
@@ -27,6 +31,16 @@ export function showOverlay(dialog: HTMLDialogElement): void {
 /** The dialog on top, if one is open: everything outside it is out of reach. */
 export function topOverlay(): HTMLDialogElement | null {
   return open[open.length - 1] ?? null;
+}
+
+/**
+ * Resolves once no step back is under way — to be waited for before a reload, which
+ * the browser drops when the step lands: "Sign out" would leave the page standing.
+ */
+export async function steppedBack(): Promise<void> {
+  const until = performance.now() + getConfig().ui.overlays.stepBackMs;
+  const moving = (): boolean => leaving || closing > 0 || open.some((d) => !d.open);
+  while (moving() && performance.now() < until) await new Promise((resolve) => setTimeout(resolve));
 }
 
 function enter(): void {
@@ -45,7 +59,9 @@ function closed(dialog: HTMLDialogElement): void {
   const at = open.indexOf(dialog);
   if (at >= 0) open.splice(at, 1);
   // One dialog may open another as it closes: then the entry stays for that.
+  closing++;
   setTimeout(() => {
+    closing--;
     if (open.length > 0 || !entered) return;
     entered = false;
     leaving = true;
