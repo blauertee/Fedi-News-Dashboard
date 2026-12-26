@@ -2,6 +2,7 @@ import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import { EntityIndex } from "./EntityIndex.js";
 import { openTopicLinker, TopicLinker, type TagContext, type TopicLink } from "./TopicLinker.js";
+import type { SpottedTopic, StoryText } from "./TopicSpotter.js";
 
 export { topicLabel } from "./topicNames.js";
 
@@ -24,6 +25,16 @@ export class TagNormalizer {
   /** The topics of a tag set with their spellings; no repeats, order kept. */
   links(rawTags: readonly string[], context?: TagContext): TopicLink[] {
     return this.linker.linkAll(rawTags, context);
+  }
+
+  /** The topics the story's own words name (`TopicSpotter`). */
+  inText(text: StoryText, context?: TagContext): SpottedTopic[] {
+    return this.linker.inText(text, context);
+  }
+
+  /** Whether the topic says what a story is about ("Politik" doesn't). */
+  isTelling(id: TopicId): boolean {
+    return this.linker.isTelling(id);
   }
 
   /** One raw tag's topic (`""` if it is none). */

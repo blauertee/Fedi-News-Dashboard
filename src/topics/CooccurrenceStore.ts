@@ -28,6 +28,12 @@ export interface Observation {
   spelled?: Record<TopicId, string>;
   /** The post's hashtags for each topic, as the server names them. */
   hashtags?: Record<TopicId, string[]>;
+  /**
+   * Topics nobody tagged it with: its headline names them (`TopicSpotter`). They count
+   * as topics of the story, but no outlet is noted for them: which outlets *tag* with a
+   * topic is what tells a followable hashtag from a habit (hashtags/specificity).
+   */
+  read?: TopicId[];
 }
 
 /**
@@ -81,7 +87,7 @@ export class CooccurrenceStore {
   /** Fold one item's topic set into the (buffered) counts. */
   async observe(topics: TopicId[], seen: Observation = {}): Promise<void> {
     const uniq = [...new Set(topics)].filter(Boolean);
-    if (uniq.length === 0) return;
+    if (uniq.length === 0 && !seen.read?.length) return;
     addItem(this.pending, uniq, seen);
     this.scheduleFlush();
   }
@@ -203,13 +209,16 @@ function add(counts: Record<string, number>, key: string, by: number): void {
   counts[key] = (Object.hasOwn(counts, key) ? counts[key]! : 0) + by;
 }
 
-/** One item's contribution: n+1, df+1 per topic, co+1 per unordered pair, and the outlet's own counts. */
-function addItem(data: CoData, uniq: TopicId[], { outlet, language, spelled, hashtags }: Observation): void {
+/** One item's contribution: n+1, df+1 per topic, co+1 per unordered pair, and the outlet's own counts of what it tagged. */
+function addItem(data: CoData, tagged: TopicId[], { outlet, language, spelled, hashtags, read = [] }: Observation): void {
+  const uniq = [...new Set([...tagged, ...read])];
   data.n += 1;
-  if (outlet) add(data.outlets, outlet, 1);
-  if (outlet && language) data.languages[outlet] = language;
-  for (const t of uniq) {
-    add(data.df, t, 1);
+  if (outlet && tagged.length > 0) {
+    add(data.outlets, outlet, 1);
+    if (language) data.languages[outlet] = language;
+  }
+  for (const t of uniq) add(data.df, t, 1);
+  for (const t of tagged) {
     if (outlet) add((data.by[t] ??= {}), outlet, 1);
     const spelling = spelled?.[t];
     if (spelling) add((data.spelled[t] ??= {}), spelling, 1);

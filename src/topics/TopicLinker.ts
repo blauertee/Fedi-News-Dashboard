@@ -4,6 +4,7 @@ import { TtlMap } from "../discovery/TtlCache.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { EntityIndex, loadEntityIndex, type TopicEntity } from "./EntityIndex.js";
+import { isTelling, spotTopics, type SpottedTopic, type StoryText } from "./TopicSpotter.js";
 import { TopicSplitStore, type TopicSplits } from "./TopicSplitStore.js";
 import { foldKey, isJunk, namesOutlet, tagText, unwrap } from "./tagText.js";
 
@@ -76,6 +77,22 @@ export class TopicLinker {
       if (link && !out.has(link.id)) out.set(link.id, link);
     }
     return [...out.values()];
+  }
+
+  /**
+   * The topics a story's own words name (`TopicSpotter`), by the same rules as its
+   * tags: not the outlet itself, and no spelling the user took out of a topic.
+   */
+  inText(text: StoryText, { outlet }: TagContext = {}): SpottedTopic[] {
+    return spotTopics(this.index, text).filter(({ id, spelling }) => {
+      const key = foldKey(spelling);
+      return !(outlet && namesOutlet(key, outlet)) && !this.isSplit(key, id);
+    });
+  }
+
+  /** Whether the topic says what a story is about: a known one, neither a root nor a word like "Mensch". */
+  isTelling(id: TopicId): boolean {
+    return isTelling(this.index, id);
   }
 
   /** The known topic with this Wikidata number. */

@@ -3,7 +3,7 @@ import type { TimelineSource } from "./stages/TimelineSource.js";
 import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
 import { EnrichError, type MetadataEnricher, type PageMetadata } from "./stages/MetadataEnricher.js";
-import type { TopicTagger } from "./stages/TopicTagger.js";
+import type { TaggedText, TopicTagger } from "./stages/TopicTagger.js";
 import type { TagContext } from "../topics/TopicLinker.js";
 import type { TopicId } from "../domain/taxonomy.js";
 import type { Ranker } from "./stages/Ranker.js";
@@ -366,7 +366,7 @@ export class Pipeline {
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
-      const topics = await this.topicsOf(c, hashtags, { outlet: item.outletDomain });
+      const topics = await this.topicsOf(c, hashtags, { outlet: item.outletDomain }, wordsOf(c, item.canonicalUrl, item.title, item.description));
       const own: NewsItem = { ...item, topics };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
@@ -408,10 +408,12 @@ export class Pipeline {
     }
 
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
-    // Without the page there is nothing to learn from: hashtags alone aren't recorded.
+    const title = meta?.title?.trim() || item.title;
+    const description = meta?.description?.trim() || item.description;
+    // Without the page there is nothing to count: hashtags and the post's words alone aren't recorded.
     const topics = meta
-      ? await this.topicsOf(c, rawTags, { outlet: item.outletDomain, language: meta.language ?? null })
-      : item.topics;
+      ? await this.topicsOf(c, rawTags, { outlet: item.outletDomain, language: meta.language ?? null }, wordsOf(c, finalUrl, title, description, meta.language))
+      : this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, wordsOf(c, finalUrl, title, description));
 
     // The page may know a better (or the only) playable source: its own mp4,
     // og:video, twitter:player or JSON-LD embedUrl.
@@ -435,8 +437,8 @@ export class Pipeline {
     const enriched: NewsItem = {
       ...item,
       kind,
-      title: meta?.title?.trim() || item.title,
-      description: meta?.description?.trim() || item.description,
+      title,
+      description,
       imageUrl: image ?? video?.poster ?? null,
       tags: rawTags,
       topics,
@@ -490,9 +492,9 @@ export class Pipeline {
    * A story's topics, counted — unless a followed hashtag brought it: the statistics
    * describe the user's own sources, and would otherwise feed on themselves.
    */
-  private async topicsOf({ item, hashtags }: Candidate, rawTags: string[], context: TagContext): Promise<TopicId[]> {
+  private async topicsOf({ item, hashtags }: Candidate, rawTags: string[], context: TagContext, text: TaggedText): Promise<TopicId[]> {
     const { tagger } = this.stages;
-    return item.viaTag ? tagger.normalize(rawTags, context) : tagger.tag(rawTags, context, hashtags);
+    return item.viaTag ? tagger.normalize(rawTags, context, text) : tagger.tag(rawTags, context, hashtags, text);
   }
 
   private baselineSample(item: NewsItem): BaselineSample {
@@ -508,6 +510,12 @@ export class Pipeline {
     debug.sample("pruned", { url: item.canonicalUrl, title: item.title, reason });
     return { item: null };
   }
+}
+
+/** What the tagger may read topics out of, if the tags name none. */
+function wordsOf(c: Candidate, url: string, title: string, teaser: string, language?: string): TaggedText {
+  const postLanguage = c.statuses[0]?.language?.slice(0, 2).toLowerCase() ?? null;
+  return { url, title, teaser, language: language ?? null, postLanguage };
 }
 
 /** An address without its query. */

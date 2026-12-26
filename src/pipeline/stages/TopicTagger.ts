@@ -1,9 +1,17 @@
 import type { TopicId } from "../../domain/taxonomy.js";
 import type { TagNormalizer } from "../../topics/TagNormalizer.js";
 import type { TagContext, TopicLink } from "../../topics/TopicLinker.js";
+import type { StoryText } from "../../topics/TopicSpotter.js";
 import type { CooccurrenceStore } from "../../topics/CooccurrenceStore.js";
 import { isHouseStyle } from "../../topics/tagStatistics.js";
 import { getConfig } from "../../config/Config.js";
+import { debug } from "../../util/debug.js";
+import { pathLabels } from "./SectionClassifier.js";
+
+/** A story's words, and its address: a tag that only repeats the site's own folder says nothing. */
+export interface TaggedText extends StoryText {
+  url: string;
+}
 
 /**
  * Pipeline stage 5. Given an item's raw tags — the union of the post's hashtags
@@ -13,6 +21,10 @@ import { getConfig } from "../../config/Config.js";
  *      languages come together, codes and rubric names go,
  *   2. counts them (`CooccurrenceStore`), with the outlet that used them, and
  *   3. returns the item's topics, without the outlet's house style.
+ *
+ * If the tags name nothing a story could be recognised by — there are none, or only
+ * "Politik" or the rubric it stands in — the topics its headline names join them
+ * (`topics/TopicSpotter`, docs/TOPICS.md §10).
  *
  * Counting is **buffered**: nothing is written per item. `flush()` writes the
  * whole batch, and the pipeline calls it once per run, before the final rebuild
@@ -40,16 +52,18 @@ export class TopicTagger {
   }
 
   /** The topics of a tag set, for instant display (nothing is counted). */
-  normalize(rawTags: string[], context?: TagContext): TopicId[] {
-    return this.shown(this.normalizer.links(rawTags, context));
+  normalize(rawTags: string[], context?: TagContext, text?: TaggedText): TopicId[] {
+    const links = this.normalizer.links(rawTags, context);
+    return [...this.shown(links), ...this.read(links, context, text)];
   }
 
   /**
    * The topics of a story, counted (buffered) for the vocabulary and the scorer.
    * `hashtags`: those of `rawTags` that stood in the post.
    */
-  async tag(rawTags: string[], context: TagContext = {}, hashtags: readonly string[] = []): Promise<TopicId[]> {
+  async tag(rawTags: string[], context: TagContext = {}, hashtags: readonly string[] = [], text?: TaggedText): Promise<TopicId[]> {
     const links = this.normalizer.links(rawTags, context);
+    const read = this.read(links, context, text);
     const tagged: Record<TopicId, string[]> = {};
     for (const name of new Set(hashtags.map((h) => h.toLowerCase()))) {
       const [link] = this.normalizer.links([name], context);
@@ -61,14 +75,26 @@ export class TopicTagger {
         ...(context.outlet ? { outlet: context.outlet, language: context.language ?? null } : {}),
         spelled: Object.fromEntries(links.map((l) => [l.id, l.spelling])),
         hashtags: tagged,
+        read,
       },
     );
-    return this.shown(links);
+    return [...this.shown(links), ...read];
   }
 
   /** Persist everything counted since the last flush (one write). */
   async flush(): Promise<void> {
     await this.cooccurrence.flush();
+  }
+
+  /** The topics the story's words name beyond `links`, if those say too little. */
+  private read(links: readonly TopicLink[], context: TagContext | undefined, text: TaggedText | undefined): TopicId[] {
+    if (!text || !getConfig().topics.inText.enabled) return [];
+    const has = new Set(links.map((l) => l.id));
+    const rubrics = new Set(this.normalizer.links(pathLabels(text.url), context).map((l) => l.id));
+    if ([...has].some((id) => !rubrics.has(id) && this.normalizer.isTelling(id))) return [];
+    const spotted = this.normalizer.inText(text, context).filter((t) => !has.has(t.id));
+    if (spotted.length > 0) debug.sample("spotted", { url: text.url, title: text.title, topics: spotted });
+    return spotted.map((t) => t.id);
   }
 
   private shown(links: TopicLink[]): TopicId[] {
