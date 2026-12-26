@@ -242,7 +242,7 @@ in German unless a scenario says otherwise: the longest labels.
   at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
   more than 200 ms at a time. `--only refresh` measures just that, `--profile
   out.cpuprofile` records it for the DevTools, `--hashtags` measures with following hashtags
-  switched on.
+  switched on, `--untagged` with real headlines nobody tagged, each read for its topics and language.
 
 ```bash
 make extension
