@@ -182,7 +182,7 @@ export class FrontPage {
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
     const href = glance ? httpUrl(sourceUrl) : null;
-    this.masthead.setWeather(glance);
+    this.steadily(() => this.masthead.setWeather(glance)); // where there is no room beside the date it takes a line
     if (!href) return this.foot.replaceChildren();
     const source = link("", href, () => this.actions.onOpenExternal(href));
     source.textContent = getStrings().startPage.weather.attribution;

@@ -181,7 +181,87 @@ async function states() {
   s = await session({ weather: null });
   try {
     check("no town: no button", (await s.ev(Q.glance)) === null);
+    await s.ev("document.querySelector('.when').focus()");
+    await s.key("Tab", "Tab", 9);
+    check("…nor does the keyboard stop at one", (await s.ev(Q.onGlance)) === false && (await s.ev("document.activeElement?.closest('.top__do') !== null")), await s.ev("document.activeElement?.outerHTML.slice(0, 80)"));
   } finally { s.close(); }
+  // Rain that comes only at night, in the line of the day before it.
+  const nightly = { ...report, days: report.days.map((d, i) => ({ ...d, condition: "clear", precipitation: [0, 0.1, 0, 0.3, 0.7, 0, 0, 0][i], night: [0.7, 0, 1, 0.8, 0.7, 0.2, 0, 0][i] })) };
+  for (const [lang, width, height, want] of [
+    ["de-DE", 1366, 650, "nachts 70 %||nachts 100 %|30 %+nachts 80 %|70 %|nachts 20 %|"], ["en-US", 1366, 650, "night 70%||night 100%|30%+night 80%|70%|night 20%|"], ["de-DE", 390, 780, "nachts 70 %||nachts 100 %|30 %+nachts 80 %|70 %|nachts 20 %|"],
+  ]) {
+    s = await session({ weather: nightly, lang, width, height });
+    try {
+      await s.show();
+      const lines = await s.ev(`[...${D}.querySelectorAll('.days li')].map((li) => [...li.querySelectorAll('.chance > [aria-hidden=true]:not(svg)')].map((e) => e.textContent.replace(/\u00a0/g, ' ')).join('+')).join('|')`);
+      check(`[${lang}, ${width}] rain at night says so, beside the day's symbol`, lines === want, lines);
+      for (const text of ["normal", "large", "xlarge"]) {
+        await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}`);
+        const bad = { cut: await s.ev(Q.cut), overlaps: await s.ev(Q.overlaps), tiny: await s.ev(Q.tiny) };
+        check(`[${lang}, ${width}] …${text}: it fits`, Object.values(bad).every((l) => l.length === 0), bad);
+        await s.shot(`nights-${lang.slice(0, 2)}-${width}-${text}`);
+      }
+      check(`[${lang}, ${width}] …and is read out in full`, (await s.ev(`${D}.querySelector('.days li .vh:not(:first-of-type)') !== null && [...${D}.querySelectorAll('.days .chance .vh')][0].textContent`)).replace(/\u00a0/g, " ") === (lang === "de-DE" ? "Regen oder Schnee in der Nacht: 70 %" : "Rain or snow at night: 70%"));
+    } finally { s.close(); }
+  }
+}
+
+/** Little room in the top line: the weather gets shorter, but is always there, to be seen, hit and reached by the keyboard. */
+async function room() {
+  const G = `(() => {
+    const box = document.querySelector(".beside__weather"), b = document.querySelector("#weather-btn");
+    const [p, r] = [box.getBoundingClientRect(), b.getBoundingClientRect()];
+    const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const others = [...document.querySelectorAll(".when, .top__do .act")].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+    return {
+      text: b.innerText.replace(/\\u00a0/g, " ").trim(), symbol: !!b.querySelector("svg.sky"), name: b.getAttribute("aria-label"), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10,
+      whole: r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1 && r.left >= 0 && r.right <= innerWidth,
+      hit: !!at && b.contains(at), covers: others.some((o) => o.left < r.right - 1 && r.left < o.right - 1 && o.top < r.bottom - 8 && r.top < o.bottom - 8), wide: document.documentElement.scrollWidth - innerWidth,
+      stop: b.tabIndex === 0 && b.offsetParent !== null && getComputedStyle(b).visibility === "visible", top: Math.round(document.querySelector(".top").getBoundingClientRect().height),
+    };
+  })()`;
+  for (const lang of ["de-DE", "en-US"]) {
+    console.log(`\nroom, ${lang}`);
+    const s = await session({ lang });
+    const name = lang === "de-DE" ? "Köln 11° · morgen 10°. Wetter für Köln anzeigen" : "Köln 11° · 10° tomorrow. Show the weather for Köln";
+    const forms = new Set();
+    try {
+      for (const [width, height] of [[1366, 650], [1093, 520], [911, 700], [768, 1024], [390, 780], [360, 740]]) {
+        await s.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+        const said = [];
+        const bad = [];
+        for (const text of ["normal", "large", "xlarge"]) {
+          await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}; scrollTo(0, 0)`);
+          await sleep(250);
+          const g = await s.ev(G);
+          const form = /·/.test(g.text) ? "town, now and tomorrow" : /Köln/.test(g.text) ? "town and now" : g.symbol && g.text === "11°" ? "symbol and now" : g.symbol && g.text === "" ? "symbol" : "?";
+          forms.add(form);
+          said.push(`${text}: ${form}`);
+          if (!(g.whole && g.hit && g.stop && !g.covers && g.wide <= 0 && g.width >= 43.5 && g.height >= 43.5 && g.name === name && form !== "?")) bad.push([text, g]);
+          await s.shot(`top-${lang.slice(0, 2)}-${width}-${text}`);
+        }
+        check(`[${width}] the weather is there at every text size, whole, 44 px, by its full name — ${said.join("; ")}`, bad.length === 0, bad);
+      }
+      check("…and gets shorter step by step", forms.has("town, now and tomorrow") && forms.has("town and now") && forms.size >= 3, [...forms]);
+      // Where it is shortest: by keyboard there and into the view, and back.
+      await s.ev("document.querySelector('.when').focus()");
+      await s.key("Tab", "Tab", 9);
+      check("Tab leads from the date to the weather", await s.ev(Q.onGlance), await s.ev("document.activeElement?.id"));
+      check("…which can be seen to have the focus", (await s.ev("getComputedStyle(document.activeElement).outlineStyle")) !== "none");
+      await s.ev("document.activeElement.click()");
+      check("…and opens the view", await s.until(Q.open));
+      await s.key("Escape", "Escape", 27);
+      check("…back on it, in the same short form", (await s.until(Q.onGlance)) === true);
+      // The weather is drawn anew under the focus, and the window grows again.
+      await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "startPage" }); 0`);
+      await sleep(400);
+      check("new weather doesn't take the focus away", await s.ev(Q.onGlance));
+      await s.send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 650, deviceScaleFactor: 1, mobile: false });
+      await s.ev("document.documentElement.dataset.text = 'normal'");
+      check("room again: all of it is back", (await s.until(G, (g) => /·/.test(g.text))).whole === true && (await s.ev(Q.onGlance)));
+      check("no page exceptions", s.real().length === 0, s.real());
+    } finally { s.close(); }
+  }
 }
 
 /** Every window, language and theme, at the largest text; the usual ones at normal size for the eye. */
@@ -195,10 +275,7 @@ async function looks() {
         for (const text of ["normal", "large", "xlarge"]) {
           await s.ev(`document.documentElement.dataset.text = ${JSON.stringify(text)}; window.scrollTo(0, 0)`);
           await s.until("document.querySelector('#weather-btn').offsetParent !== null");
-          // Without room the top line leaves the weather out; the simple mode has two buttons fewer beside it.
-          const seen = await s.ev("(() => { const p = document.querySelector('.beside__weather').getBoundingClientRect(), b = document.querySelector('#weather-btn').getBoundingClientRect(); return b.top < p.bottom - 1 && b.right <= p.right + 1; })()");
-          if (text === "normal") check("normal: the weather is there to be clicked", seen);
-          else if (!seen) console.log(`       ${text}: no room for the weather in the top line, with all buttons beside it`);
+          await sleep(200); // as long as the top line needs to settle
           const before = await s.ev(Q.page);
           await s.ev("document.querySelector('#weather-btn').click()");
           await s.until(Q.open);
@@ -228,7 +305,7 @@ async function looks() {
   }
 }
 
-for (const part of [opening, states, looks]) {
+for (const part of [opening, states, room, looks]) {
   try {
     await part();
   } catch (err) {
