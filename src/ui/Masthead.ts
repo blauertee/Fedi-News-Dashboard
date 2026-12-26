@@ -5,6 +5,7 @@ import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId 
 import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { arrowTarget, button, el } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
+import { weatherSymbol } from "./weatherSymbols.js";
 
 /** Whether there is anything new — the one thing on the page that may change by itself. */
 export type UpdateState =
@@ -58,6 +59,8 @@ export class Masthead {
   private readonly weather = el("p", "beside__weather");
   /** Stays the same element when the weather changes: the focus comes back to it. */
   private readonly toWeather: HTMLButtonElement;
+  /** What it can say, from most to least: the first that has room is shown (`fitWeather`). */
+  private weatherForms: Node[][] = [];
   private readonly state = el("p", "beside__state");
   private readonly editions = el("div", "pop editions");
   private readonly tabs = el("div", "tabs");
@@ -152,6 +155,8 @@ export class Masthead {
     this.bar.before(mark);
     if (typeof IntersectionObserver !== "function") return;
     window.addEventListener("resize", () => this.fitTabs());
+    // The room beside the date goes with the window, the text size, the buttons and the date.
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => this.fitWeather()).observe(this.weather.parentElement!);
     new IntersectionObserver(([entry]) => {
       this.bar.classList.toggle("is-stuck", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0);
     }).observe(mark);
@@ -192,20 +197,42 @@ export class Masthead {
     this.line.textContent = name;
   }
 
-  /** Now and tomorrow, in a button that shows the rest. The credit stands at the foot of the page, and in there. */
+  /**
+   * Now and tomorrow, in a button that shows the rest: the only way there, so it gets
+   * shorter where there is little room, down to the symbol, but never goes. The credit
+   * stands at the foot of the page, and in there.
+   */
   setWeather(glance: WeatherGlance | null): void {
     const { top: s, weather, startPage } = getStrings();
     this.weather.hidden = glance === null;
-    if (!glance) return;
+    if (!glance) return this.fitWeather();
     const text = this.toWeather;
     const place = glance.placeName;
-    const now = format(s.weatherNow, { place, temperature: formatDegrees(glance.now?.temperature ?? glance.today.max) });
+    const { temperature, condition, isDay } = glance.now ?? { ...glance.today, temperature: glance.today.max, isDay: true };
+    const degrees = formatDegrees(temperature);
+    const now = format(s.weatherNow, { place, temperature: degrees });
     const next = glance.tomorrow ? format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) }) : null;
     text.title = startPage.weather.attribution;
     text.setAttribute("aria-label", format(weather.open, { place, summary: next ? `${now} · ${next}` : now }));
-    text.replaceChildren(now);
-    if (next) {
-      text.append(el("span", "beside__tomorrow", `\u00a0· ${next}`));
+    const words = (t: string): Node => document.createTextNode(t);
+    this.weatherForms = [
+      ...(next ? [[words(now), el("span", "beside__tomorrow", `\u00a0· ${next}`)]] : []),
+      [words(now)],
+      [weatherSymbol(condition, isDay), words(degrees)],
+      [weatherSymbol(condition, isDay)],
+    ];
+    this.fitWeather();
+  }
+
+  /** The longest form of the weather that has room. */
+  private fitWeather(): void {
+    // On a phone with large text not even the symbol fits beside the date: then it has a line, shared with "Up to date".
+    this.top.classList.toggle("top--row", !this.weather.hidden && this.weather.parentElement!.offsetTop >= this.when.offsetTop + this.when.offsetHeight - 1);
+    const room = this.weather.clientWidth;
+    if (room === 0) return; // not on the screen, or none given: when that changes it is asked again
+    for (const form of this.weatherForms) {
+      this.toWeather.replaceChildren(...form);
+      if (this.toWeather.getBoundingClientRect().width <= room + 0.5) return;
     }
   }
 

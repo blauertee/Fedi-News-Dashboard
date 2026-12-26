@@ -36,6 +36,8 @@ export interface TopicsConfig {
   dictionary: {
     /** The shipped dictionary, relative to the page. */
     url: string;
+    /** It is taken apart in slices of this (ms). */
+    sliceMs: number;
   };
   /** topics/TopicSpotter.ts: topics read out of a story's own words, when its tags name none. */
   inText: {
@@ -161,7 +163,7 @@ export const DEFAULT_TOPICS: TopicsConfig = {
     endings: { de: ["innen", "en", "er", "es", "e", "n", "s"], en: ["es", "s"], fr: ["s", "x"], es: ["es", "s"] },
     minStem: 5,
   },
-  dictionary: { url: "./topics/topics.txt" },
+  dictionary: { url: "./topics/topics.txt", sliceMs: 12 },
   inText: {
     enabled: true,
     maxTopics: 5,

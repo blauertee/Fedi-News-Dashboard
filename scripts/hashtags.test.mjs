@@ -24,6 +24,7 @@ const { getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 await (await import(`${B}/lang/Strings.js`)).loadStrings("de-DE");
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
+const { RateLimitGate } = await import(`${B}/platform/net/RateLimitGate.js`);
 const { LocalLockRunner } = await import(`${B}/platform/sync/LockRunner.js`);
 const { SettingsStore } = await import(`${B}/app/SettingsStore.js`);
 const { FeedRefresher } = await import(`${B}/app/FeedRefresher.js`);
@@ -352,11 +353,12 @@ function post({ by = "10", url = "https://www.tagesschau.de/a", tags = [], at = 
 function world() {
   const server = new FakeServer();
   const storage = new StorageFacade(memBackend());
-  const net = new NetFacade(server, storage, { apiConcurrency: 4, scrapeConcurrency: 4, scrapePerHost: 2, userAgent: "test", apiTimeoutMs: 2000, deadlineGraceMs: 100 });
+  const clock = { now: NOW };
+  // The time a rate limit ends is on this world's clock as well.
+  const net = new NetFacade(server, storage, { apiConcurrency: 4, scrapeConcurrency: 4, scrapePerHost: 2, userAgent: "test", apiTimeoutMs: 2000, deadlineGraceMs: 100 }, new RateLimitGate(() => clock.now));
   const api = new MastodonApi(net, INSTANCE);
   const locks = new LocalLockRunner();
   const settings = new SettingsStore(storage);
-  const clock = { now: NOW };
   const w = { server, storage, net, api, locks, settings, clock, allowed: true };
   w.controller = () => new HashtagController({ api, storage, locks, feedSource: () => settings.feedSource, canFollow: async () => w.allowed, now: () => clock.now });
   w.state = () => new HashtagStore(storage, locks).load();

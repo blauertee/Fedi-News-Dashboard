@@ -182,7 +182,7 @@ export class FrontPage {
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
     const href = glance ? httpUrl(sourceUrl) : null;
-    this.masthead.setWeather(glance);
+    this.steadily(() => this.masthead.setWeather(glance)); // where there is no room beside the date it takes a line
     if (!href) return this.foot.replaceChildren();
     const source = link("", href, () => this.actions.onOpenExternal(href));
     source.textContent = getStrings().startPage.weather.attribution;
@@ -258,9 +258,9 @@ export class FrontPage {
     this.refreshFinished();
     const start = this.views.find((v) => v.id === place?.view)?.id ?? this.views[0]?.id ?? "overview";
     const y = start === place?.view ? place.y : 0;
+    this.setUpdate(this.update); // before there are stories to keep in their place: the room it takes is part of the drawing
     this.select(start, y);
     if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y }, entry);
-    this.setUpdate(this.update);
     log.info("edition shown", { id: page.id, views: this.views.map((v) => v.id), past: this.isPast });
   }
 

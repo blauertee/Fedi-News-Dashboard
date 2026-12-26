@@ -24,6 +24,8 @@ import { cardClaim, claimOf, noNewsPage } from "../sources/pageClaim.js";
 import { noNewsKind } from "../sources/sourceKind.js";
 import type { StoryGate } from "../sources/gate.js";
 import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
+import { prepareDetector } from "./languageDetector.js";
+import { breath, inSlices, type Steps } from "../util/breath.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { debug, isDebugEnabled } from "../util/debug.js";
@@ -165,6 +167,7 @@ export class Pipeline {
     const lists = await this.stages.outletLists();
     await this.stages.tagger.prepare();
     const book = (await this.stages.sources?.()) ?? SourceBook.empty(now);
+    await prepareDetector();
     let seen = 0;
 
     for await (const status of this.statuses(opts)) {
@@ -350,7 +353,7 @@ export class Pipeline {
       dedup,
       owners: new Map(candidates.map((c) => [c.item.canonicalUrl, c.item])),
     };
-    const tasks = candidates.map((c) => this.enrich(c, state));
+    const tasks = await inSlices(this.enriching(candidates, state), getConfig().pipeline.language.sliceMs);
     let kept = 0;
     let pruned = 0;
     for await (const { item, known } of asSettled(tasks)) {
@@ -372,6 +375,18 @@ export class Pipeline {
     await book.close();
     await hierarchy.recompute();
     if (await this.stages.lookup?.learn()) await hierarchy.recompute();
+  }
+
+  /** Start on every candidate. What each takes before it asks for its page — its language, above all — adds up. */
+  private *enriching(candidates: readonly Candidate[], run: RunState): Steps<Promise<Enriched>[]> {
+    const tasks: Promise<Enriched>[] = [];
+    for (const c of candidates) {
+      const task = this.enrich(c, run);
+      task.catch(() => undefined); // one that fails before all have begun is met with below, like any other
+      tasks.push(task);
+      yield;
+    }
+    return tasks;
   }
 
   /** The timeline's statuses, then any re-checked ones. */
@@ -419,8 +434,8 @@ export class Pipeline {
       debug.sample("item", own);
       return { item: own };
     }
-    const expected = languageOf(c, item);
-    if (isForeign(c, expected, run.languages)) {
+    const expected = run.languages && languageOf(c, item); // with any language, there is no need to know before the page is read
+    if (expected && isForeign(c, expected, run.languages)) {
       if (item.viaTag) return this.prune(item, "other-language");
       const known: NewsItem = { ...item, ...spoken(expected), ...declared(null, card) };
       known.topics = this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(known, item.canonicalUrl));
@@ -452,6 +467,7 @@ export class Pipeline {
     if (meta && !item.viaTag) run.book.read(c.shortened ? finalUrl : item.canonicalUrl, noNews !== null || isNoArticle ? "page" : claimOf(meta));
     if (noNews !== null) return this.prune(item, noNews);
 
+    await breath(); // pages arrive several at a time, and each has been taken apart already
     if (meta) debug.sample("meta", { url: item.canonicalUrl, ...meta });
 
     if (isNoArticle) return this.prune(item, "not-article");

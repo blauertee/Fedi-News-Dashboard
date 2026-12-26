@@ -21,7 +21,9 @@
  * machine. Exits non-zero if the longest task of a warm open or of a refresh is over
  * `--limit` ms (default 200). `--only refresh` leaves out the rest, `--profile
  * out.cpuprofile` keeps the recording of the worst refresh, `--hashtags` has following
- * hashtags switched on, with a full diary and the daily look at it in every refresh. Run it
+ * hashtags switched on, with a full diary and the daily look at it in every refresh.
+ * `--untagged`: the new stories are real headlines nobody tagged (scripts/fixtures/topics),
+ * so that each is read for topics, and stories may only be in German and English. Run it
  * alone, or it measures the other programs.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -41,7 +43,7 @@ if (!existsSync(join(ext, "manifest.json"))) {
   console.error("no dist-ext/chrome — run `make extension` first");
   process.exit(2);
 }
-const items = file ? JSON.parse(readFileSync(file, "utf8")) : pool(300);
+const items = (file ? JSON.parse(readFileSync(file, "utf8")) : pool(300)).map((i) => ({ lang: "de", ...i }));
 // The page's clock stands where the pool does.
 const NOW = file ? Math.max(...items.map((i) => Date.parse(i.sourcePostCreatedAt))) + 60_000 : Date.now();
 
@@ -85,17 +87,27 @@ async function weekOfTopics() {
 
 /** Post `id` with the tags of a real story, and its page: a head of ordinary size, a list of links below. */
 const storyOf = (id) => tagged[(id * 37) % tagged.length];
+const untagged = args.includes("--untagged");
+const { fresh: headlines } = JSON.parse(read("scripts/fixtures/topics/headlines.json"));
+const headlineOf = (id) => headlines[(id * 13) % headlines.length];
 const post = (id, minutesAgo) => {
   const s = rawStatus(id, minutesAgo, NOW);
+  if (untagged) {
+    const [outlet, language, title, description] = headlineOf(id);
+    s.language = language;
+    s.card = { ...s.card, url: `https://www.${outlet}/story-${id}`, provider_name: outlet, title, description, language };
+    return s;
+  }
   s.card = { ...s.card, url: `https://www.${storyOf(id).outlet}/story-${id}`, provider_name: storyOf(id).outlet };
   s.tags = storyOf(id).tags.slice(0, 3).map((t) => ({ name: t.replace(/[^\p{L}\p{N}]/gu, "") }));
   return s;
 };
 const page = (id) => {
-  const { language, tags } = storyOf(id);
-  const ld = { "@context": "https://schema.org", "@type": "NewsArticle", datePublished: "2026-12-25T09:00:00Z", headline: `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`, articleSection: ["Politik", "Wirtschaft", "Sport"][id % 3], keywords: tags };
+  const [, language = "de", headline, description] = untagged ? headlineOf(id) : [];
+  const { tags } = untagged ? {} : storyOf(id);
+  const ld = untagged ? { "@context": "https://schema.org", "@type": "NewsArticle", datePublished: "2026-12-25T09:00:00Z", headline, description, articleSection: "Politik" } : { "@context": "https://schema.org", "@type": "NewsArticle", datePublished: "2026-12-25T09:00:00Z", headline: `Fresh story ${id}: ${name(id, 0)} moves to ${name(id, 1)}`, articleSection: ["Politik", "Wirtschaft", "Sport"][id % 3], keywords: tags };
   const links = Array.from({ length: 400 }, (_, i) => `<li class="teaser teaser--small"><a href="/${name(i, 1)}-${i}"><span>${name(i, 2)}</span> ${name(i, 3)} ${name(i, 4)}</a></li>`).join("");
-  return `<!doctype html><html lang="${language}"><head><title>${ld.headline}</title><style>${".a{color:red}".repeat(4000)}</style></head><body><ul>${links}</ul><script type="application/ld+json">${JSON.stringify(ld)}</script></body></html>`;
+  return `<!doctype html><html lang="${untagged ? language : storyOf(id).language}"><head><title>${ld.headline}</title><style>${".a{color:red}".repeat(4000)}</style></head><body><ul>${links}</ul><script type="application/ld+json">${JSON.stringify(ld)}</script></body></html>`;
 };
 let timeline = [];
 
@@ -196,6 +208,7 @@ try {
     await put("fedi-news-cache", [["wallItems", { rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }], ["lastFetchAt", { rev: 1, value: Date.now() }],
       ...topics.filter(([db]) => db === "fedi-news-cache").map(([, k, v]) => [k, v])]);
     await put("fedi-news-profile", topics.filter(([db]) => db === "fedi-news-profile").map(([, k, v]) => [k, v]));
+    if (${untagged}) await put("fedi-news-profile", [["storyLanguages", { rev: 1, value: ["de", "en"] }]]);
     if (${hashtags}) {
       await chrome.storage.local.set({ tokenScopes: { rev: 1, value: ["read", "write:follows"] } });
       await put("fedi-news-cache", [["hashtagEvidence", { rev: ${REV.hashtagEvidence}, value: ${JSON.stringify(hashtags ? diary(seeds) : [])} }]]);
@@ -297,6 +310,11 @@ try {
   show("refresh: busy until", took);
   if (hashtags && looks < runs) throw new Error(`only ${looks} looks at the hashtags in ${runs} refreshes`);
   if (fresh < 40 * runs * 0.8) throw new Error(`only ${fresh} new stories arrived`);
+  if (untagged) {
+    const read = await ev("new Promise((resolve) => { const r = indexedDB.open('fedi-news-cache', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('wallItems'); g.onsuccess = () => { r.result.close(); const own = g.result.value.filter((i) => /story-9\\d{5}$/.test(i.canonicalUrl)); resolve([own.filter((i) => i.topics.some((t) => t !== 'politics')).length, own.filter((i) => i.lang).length, own.length]); }; }; })");
+    console.log(`  of ${read[2]} stories without tags ${read[0]} got topics from their headline, ${read[1]} a language`);
+    if (read[0] < 0.4 * read[2] || read[1] < 0.95 * read[2]) throw new Error("the headlines weren't read");
+  }
   failed ||= stats(refresh).median > limit;
 } finally {
   browser.close();

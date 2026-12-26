@@ -104,7 +104,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
 
   const report = O.parseForecast(forecast);
   check("forecast: 72 hours, 3 days", report.hours.length === 72 && report.days.length === 3);
-  check("forecast: a day", same(report.days[0], { start: 1798153200000, min: 10, max: 12, condition: "drizzle", precipitation: 1 }), report.days[0]);
+  check("forecast: a day", same(report.days[0], { start: 1798153200000, min: 10, max: 12, condition: "drizzle", precipitation: 1, night: null }), report.days[0]);
   const place = found[0];
   const noon = report.days[0].start + 12.5 * HOUR;
   const g = W.glanceOf(place, report, noon - HOUR, noon);
@@ -139,7 +139,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   let mode = "ok";
   const storage = memStorage();
   const { net, urls } = fakeNet(storage, (url) =>
-    mode === "down" ? new TypeError("offline") : mode === 429 ? { status: 429 } : { body: url.includes("geocoding") ? places : forecast });
+    mode === "offline" ? new TypeError("offline") : typeof mode === "number" ? { status: mode } : { body: url.includes("geocoding") ? places : forecast });
   let consent = true;
   const services = createStartPageServices({ net, storage, now: () => now, locationConsent: { granted: async () => consent, request: async () => consent } });
   const { weather } = services;
@@ -171,7 +171,12 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("due: one request", urls.length === 3);
 
   now += cacheTtlMs;
-  mode = "down";
+  mode = "offline";
+  await services.refresh();
+  await services.refresh();
+  check("without any connection nobody was asked: the next refresh may at once", urls.length === 5 && (await weather.glance()) !== null);
+  urls.length = 3;
+  mode = 503;
   await services.refresh();
   check("a failure is remembered…", urls.length === 4);
   now += negativeCacheTtlMs - 1;

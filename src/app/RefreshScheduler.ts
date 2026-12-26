@@ -206,14 +206,14 @@ export class RefreshScheduler {
    * so it is up to this one to keep the loop alive.
    */
   private async rearm(outcome: RefreshOutcome, error: unknown): Promise<void> {
-    if (!this.active) return;
     const gen = this.generation;
-    if (outcome === "busy" || outcome === "failed") {
-      // A rate limit says exactly when to come back; never sooner than retryMs.
-      const retryAt = retryAtOf(error) ?? 0;
-      this.retryAfter = Math.max(this.now() + getConfig().refresh.scheduler.retryMs, retryAt);
-      this.arm(this.retryAfter - this.now(), gen);
-    } else {
+    const backOff = outcome === "busy" || outcome === "failed";
+    // A rate limit says exactly when to come back; never sooner than retryMs.
+    if (backOff) this.retryAfter = Math.max(this.now() + getConfig().refresh.scheduler.retryMs, retryAtOf(error) ?? 0);
+    // A page that opens asks before the loop is on: what came of that holds for the loop's first check.
+    if (!this.active) return;
+    if (backOff) this.arm(this.retryAfter - this.now(), gen);
+    else {
       // Normally the task wrote a fresh timestamp; if it didn't (nothing to
       // refresh), wait a full interval rather than spin.
       const next = await this.untilDue();

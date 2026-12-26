@@ -223,7 +223,10 @@ Scenarios: `stable` (five openings with refreshes in between show the identical 
 editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
-down; offline), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
+down; offline), `woken` (the page is there before the network: for a moment, for longer, used
+meanwhile, in a tab left open), `updated` (the first start after an update has discarded pool,
+edition and forecast), `languages` (a timeline in several, only some chosen),
+`personal` (people boosting whatever they like among outlets' posts), `signedOut`, `pictures`, `sizes` (1366, 1093 and 390 px, three text
 sizes, German and English: no sideways scrolling, every control at least 44 px),
 `first` (first load, failing load, no news, a deleted list), `tabs`, `settings`, `queue`, `signIn`,
 `setup` (from the first sign-in to simple mode, and again from the settings), `windows`
@@ -244,7 +247,7 @@ in German unless a scenario says otherwise: the longest labels.
   at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
   more than 200 ms at a time. `--only refresh` measures just that, `--profile
   out.cpuprofile` records it for the DevTools, `--hashtags` measures with following hashtags
-  switched on.
+  switched on, `--untagged` with real headlines nobody tagged, each read for its topics and language.
 
 ```bash
 make extension
@@ -393,6 +396,10 @@ node --experimental-websocket scripts/dev/verify-bg-firefox.mjs --firefox ~/fire
 make extension
 node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/video-shots [fixtures page hostile play extension]
 ```
+
+`shifted-clock.mjs` runs every node suite with the wall clock moved, from two days back to
+400 days ahead: a suite that fixes "now" while something in its path reads the real clock
+passes today and fails some day. Not part of `npm test` (it takes five times as long).
 
 The seeds write the stores directly, so they mirror the storage keys/revisions
 (`REV` in `front-page.fixtures.mjs`, `seed.js`) — bump them there when a revision

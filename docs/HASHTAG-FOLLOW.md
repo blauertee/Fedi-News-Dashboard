@@ -281,6 +281,16 @@ dictionary; stories may come in from those 24 outlets.
 - `rareInPool` and `noHashtag` are about this one week; they are waited out, not held against a
   tag.
 
+**With topics read out of headlines** ([TOPICS.md](TOPICS.md) §10) the verdicts are the same. The
+fixture has tags only, so this was run on cached stories that still have their headlines: 2443
+of the same 24 outlets, and all 5012. None of the broad tags gets in, the five sensible
+ones do, whether all languages count or German alone. What changes is around them: of the 24
+outlets' own topics 226 instead of 210 pass the pool's tests (Anschlag, Leichtathletik,
+Rechenzentrum: no longer rare) and none fails that passed before; of all outlets', 272
+instead of 250, and #trump, #weihnachten (too broad), #kirche, #linux and #unwetter no longer do.
+`#sport` and `#wissenschaft` fall below the 4 % of *broad*, as there are more stories with
+topics now; three and two other tests still keep them out.
+
 ### What following a tag really brings
 
 Of these 1600 posts **47 % link to nothing, 39 % to a site that isn't one of the user's
@@ -444,7 +454,10 @@ hashtag, 12 outlets, 150 stories a day. The users read the page as it is: an edi
 overview, then some of the sections, some of those to the end. What they open depends on the
 place, their mood and their interest, none of which the code under test is told.
 `node scripts/dev/hashtag-sim.mjs 60 180` prints the tables; `npm test` asserts a small run.
-The figures here were made with commit `b499fe9`.
+The figures here were made with commit `b499fe9`; for 0.9.1 (topics from headlines, languages of
+stories) two worlds were run again, `usual` and `impersonal`, with the same result to the
+last digit: no false follow, no broad tag. Its users' topics are made up, so what it checks is that
+counting and the evidence didn't suffer; what headlines change is measured in §2.
 
 60 users of each kind × 180 days, evaluated daily; in the last column the first version of this
 feature, on the page there was then:

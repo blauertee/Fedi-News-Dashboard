@@ -48,6 +48,7 @@ export class TopicCatalog {
   constructor(
     private readonly storage: StorageFacade,
     private readonly topics: TopicStore = new TopicStore(storage),
+    private readonly now: () => number = Date.now,
   ) {
     this.splits = new TopicSplitStore(storage);
   }
@@ -56,8 +57,8 @@ export class TopicCatalog {
   async list(): Promise<TopicInfo[]> {
     const [tree, linker, data] = await Promise.all([
       this.topics.getTree(),
-      openTopicLinker(this.storage),
-      new CooccurrenceStore(this.storage).snapshot(),
+      openTopicLinker(this.storage, this.now),
+      new CooccurrenceStore(this.storage, this.now).snapshot(),
     ]);
     const related = relatedTopics(data, new Set(Object.keys(tree)), getConfig().topics.statistics.related);
     const named = (id: TopicId): { id: TopicId; label: string } => ({ id, label: topicLabel(id) });

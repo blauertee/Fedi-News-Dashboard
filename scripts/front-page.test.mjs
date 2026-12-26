@@ -38,6 +38,8 @@ const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { EditionDesk } = await import(`${B}/app/EditionDesk.js`);
 const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
 const { NewsPool } = await import(`${B}/app/NewsPool.js`);
+const { patiently } = await import(`${B}/app/patiently.js`);
+const { AppError, HttpError, NetworkError, RateLimitedError } = await import(`${B}/platform/net/NetErrors.js`);
 const { primarySources } = await import(`${B}/app/OutletListStore.js`);
 const { reasons } = await import(`${B}/ui/WhyDialog.js`);
 const { outletsIn } = await import(`${B}/app/SettingsController.js`);
@@ -406,6 +408,36 @@ function item(id, over = {}) {
   const block = e.blocks.find((b) => b.kind === "continuity");
   const inTop = e.blocks[0].stories.map((s) => s.leadUrl);
   check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);
+}
+
+// ---- waiting for a connection ------------------------------------------------------------------
+{
+  /** What came of it, with what `answers` says attempt by attempt (null: it worked), and when each began. */
+  const run = async (answers, { retries = 5, until = 12_000, takes = 10, goOn = () => true } = {}) => {
+    let clock = 0;
+    const began = [];
+    const end = await patiently(async () => {
+      began.push(clock);
+      clock += takes;
+      return answers[Math.min(began.length - 1, answers.length - 1)];
+    }, { pauseMs: 2000, retries, until, goOn, now: () => clock, wait: async (ms) => void (clock += ms) });
+    return { end, began, clock };
+  };
+  const none = new NetworkError("no connection", "network");
+  const once = await run([none, null]);
+  check("no connection yet: asked again after a pause, and that is it", once.end === null && same(once.began, [0, 2010]), once);
+  const never = await run([none]);
+  check("never one: every attempt within the time there is, then the failure", never.end === none && never.began.length === 6 && never.clock <= 12_000 + 10, never);
+  const slow = await run([none], { takes: 5000 });
+  check("…and none begins that the page wouldn't wait for", same(slow.began, [0, 7000]), slow);
+  check("no retries wanted: none", (await run([none], { retries: 0 })).began.length === 1);
+  for (const [what, error] of [["signed out", new HttpError("x", 401)], ["forbidden", new HttpError("x", 403)], ["too many requests", new RateLimitedError("h", 1)], ["trouble on the server", new HttpError("x", 503)], ["no answer in time", new NetworkError("x", "timeout")], ["anything else", new AppError("x", "unknown")]]) {
+    const r = await run([error, null]);
+    check(`an answer stands: ${what}`, r.end === error && r.began.length === 1, r.began);
+  }
+  let here = true;
+  const gone = await run([none, none, null], { goOn: () => here && ((here = false), true) });
+  check("nobody waits any more (signed out, offline): no further attempt", gone.end === none && gone.began.length === 1, gone);
 }
 
 if (failures.length) {

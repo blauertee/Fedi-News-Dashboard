@@ -8,6 +8,8 @@
  */
 
 export interface LanguageConfig {
+  /** Taking the word lists apart, and looking at a refresh's new stories, is done in slices of this (ms). */
+  sliceMs: number;
   /** pipeline/languageDetector.ts — from the words of a text. */
   detector: {
     /** Characters looked at; more says nothing new. */
@@ -79,6 +81,7 @@ export interface LanguageConfig {
 }
 
 export const DEFAULT_LANGUAGE: LanguageConfig = {
+  sliceMs: 12,
   detector: {
     maxChars: 600,
     minLetters: 3,

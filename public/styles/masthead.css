@@ -9,14 +9,19 @@
 .when__edition { display: flex; align-items: center; gap: .25rem; color: var(--muted); font-size: var(--t-s); line-height: 1.4; }
 .when__edition .i { width: 1rem; height: 1rem; }
 .beside { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: var(--t-s); }
-/* Weather and "Up to date" are shown whole or not at all: without room they wrap out of their one line. */
+/* The weather gets shorter without room (Masthead.fitWeather), down to a symbol one can still hit; "Up to date" is shown whole or not at all: it wraps out of its one line. */
+.beside:has(.beside__weather:not([hidden])) { min-width: 2.75rem; }
 .beside > * { display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; }
 .beside > *::before { content: ""; width: 0; height: 100%; }
 .beside__weather { height: 1.71875rem; line-height: 1.71875rem; }
 .beside__state { height: 1.4rem; line-height: 1.4; }
 /* The weather opens the view behind it; 44 px high without taking the room. */
 .beside .beside__weather { height: 2.75rem; line-height: 2.75rem; margin-block: -.5rem; }
-.beside__weather button { min-height: 2.75rem; white-space: nowrap; }
+.beside__weather button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; white-space: nowrap; }
+.beside__weather .sky { width: 1.625rem; height: 1.625rem; margin-right: .25rem; stroke-width: 1.6; }
+.beside__weather .sky:last-child { margin-right: 0; }
+.top--row .beside { display: flex; align-items: center; }
+.top--row .beside .beside__weather { flex: 1 1 0; min-width: 2.75rem; margin-block: 0; justify-content: flex-start; }
 .beside__weather button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .18em; }
 .beside__weather button:focus-visible { outline-offset: -3px; border-radius: var(--r-ctl); }  /* the line cuts off what sticks out */
 .top__do { flex: none; display: flex; align-items: center; margin: 0 -.625rem 0 auto; }
@@ -92,7 +97,7 @@
   .top__do .act { font-size: var(--t-s); }
 }
 @container page (max-width: 43.74rem) {
-  .top { padding-top: .5rem; }
+  .top { column-gap: var(--s2); padding-top: .5rem; }
   .beside > * { justify-content: flex-end; }
   .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
   .top__do .act { padding-inline: .3125rem; }

@@ -389,7 +389,7 @@ const week = await read(stories);
 // ---- the list as data ------------------------------------------------------------------------
 
 {
-  const list = await new TopicCatalog(week.storage).list();
+  const list = await new TopicCatalog(week.storage, undefined, () => Date.parse(corpus.from)).list();
   const ai = list.find((t) => t.id === "Künstliche Intelligenz");
   check("the catalog knows name, kind, number and broader topic", ai?.qid === "Q11660" && ai.kind === "subject" && ai.parent?.id === "technology" && ai.parent.label === "Technik", ai);
   check("… what was taken for the same", ai.aliases.length >= 1 && !ai.aliases.some((a) => foldKey(a) === foldKey(ai.label)), ai.aliases);

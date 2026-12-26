@@ -1,5 +1,6 @@
 import { getConfig } from "../config/Config.js";
 import type { LanguageConfig } from "../config/languageConfig.js";
+import { atOnce, inSlices, type Steps } from "../util/breath.js";
 
 /**
  * Which language a short text is in, from the text alone — a headline, a teaser,
@@ -149,8 +150,16 @@ interface Model {
 const models = new WeakMap<Knobs, Model>();
 
 function modelOf(knobs: Knobs): Model {
-  const known = models.get(knobs);
-  if (known) return known;
+  return models.get(knobs) ?? atOnce(building(knobs));
+}
+
+/** Take the word lists apart ahead of time, without keeping a slow computer busy for long at a stretch. */
+export async function prepareDetector(): Promise<void> {
+  const { detector, sliceMs } = getConfig().pipeline.language;
+  if (!models.has(detector)) await inSlices(building(detector), sliceMs);
+}
+
+function* building(knobs: Knobs): Steps<Model> {
   const languages = Object.keys(knobs.words);
   const model: Model = {
     languages,
@@ -166,17 +175,18 @@ function modelOf(knobs: Knobs): Model {
     map.set(key, found);
     return found;
   };
-  languages.forEach((language, l) => {
+  for (const [l, language] of languages.entries()) {
     const words = [...new Set(knobs.words[language]!.normalize("NFKC").split(/\s+/))];
-    words.forEach((word, place) => {
+    for (const [place, word] of words.entries()) {
+      yield;
       row(model.listed, word)[l] = Math.log(knobs.listedShare / (place + knobs.listedOffset));
       const text = `^${word}$`;
       for (let i = 0; i < text.length; i++) {
         if (i > 0) model.letters[l]! += 1;
         for (let size = 1; size <= GRAM && i + size <= text.length; size++) row(model.grams, text.slice(i, i + size))[l]! += 1;
       }
-    });
-  });
+    }
+  }
   models.set(knobs, model);
   return model;
 }
