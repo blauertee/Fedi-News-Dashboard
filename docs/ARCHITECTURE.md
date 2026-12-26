@@ -127,7 +127,7 @@ src/                        TypeScript only — compiled to native ES modules
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
     StoryClusterer.ts       Which items are obviously the same story (pure; see "Same story")
     followUps.ts            What happened next to a story the user has read (pure)
-    outletName.ts           What an outlet calls itself: configured, from the card, or from its domain
+    outletName.ts           What an outlet calls itself: on its page, the card, its account — or its address
     OutletBaselineStore.ts  Per-outlet log-engagement ring buffers (tier CACHE)
     stages/
       TimelineSource.ts     1. Pull Create + Announce
@@ -397,13 +397,14 @@ same items (`NewsPool` just carries them).
   (`SECTION_IDS` in `domain/models.ts`), or absent: where the story stands *for this user* (next
   section). It follows from **`filed`**, what the story says of itself. `SectionClassifier` asks, in
   this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
-  URL's directories, the outlet's default, and finally tags and headline words;
+  URL's directories, and finally tags and headline words;
   the first clear answer wins. One label is doubted: outlets file the business side of
   anything under "Wirtschaft", so keywords that all name another section win over it
-  (`contestedSections`). An outlet has a default only if nearly all it writes belongs
-  there; netzpolitik.org, half technology and half politics, has none. Beyond the configured
-  ones that is learned: a story that says nothing gets the section of nearly all others of its
-  outlet (`SourceBook.usualSection`: 90 % of at least eight).
+  (`contestedSections`). A story that says nothing gets the section of nearly all others of its
+  outlet, which is learned (`SourceBook.usualSection`: 90 % of at least eight), so there is none for
+  netzpolitik.org, half technology and half politics. Until 0.9.3 the app came with 21 such defaults. Without
+  them 11 of 2444 stories of German pools stand elsewhere or nowhere, all of heise.de, which writes about
+  other things too; in five languages 36 of 3896. Most outlets with one subject say so on every page.
   Three kinds of rubric say little by themselves. "Politik" is settled by whom and what tags and
   headline name. Crime, courts, accidents, disasters and the weather (`newsLabels`) are **news, not
   culture**: of the country the places named are in, else the outlet's own. And mixed bags such as
@@ -412,7 +413,7 @@ same items (`NewsPool` just carries them).
   decides, and without one the story has no section.
   The word lists in `pipeline.sectionClassifier` hold **rubrics and other vocabulary, no names of places
   or people**: those are looked up in the topic dictionary ([TOPICS.md](TOPICS.md) §11).
-  No answer beats a wrong one: 76 % of the 370 hand-labelled stories in `fixtures/supply` get a
+  No answer beats a wrong one: 75 % of the 370 hand-labelled stories in `fixtures/supply` get a
   section, 97 % of those a right one; `sections.test.mjs` holds the line.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live?, form? }` (`StoryFlagger`,
   `pipeline.storyFlagger`), each only there if something says so. They don't touch the ranking;
@@ -437,14 +438,28 @@ same items (`NewsPool` just carries them).
 - **Outlet lists** (`app/OutletListStore`, PROFILE, in the profile file) —
   `primarySources(storage)` (order = preference), `regionalOutlets(storage)` — the helper's own
   word for outlets of the user's region; the app names none — and
-  `SatireSources`, which extends `pipeline.outlets.satire`;
-  Discover adds an outlet it labels as satire to `SatireSources` when the user
-  follows it (its account only — a satire show's website is its broadcaster's).
+  `SatireSources` (next point).
   The lists are read at the start of every pipeline run, and `StatsUpdater` applies
   later changes to stories already in the pool (`applyOutletLists`).
-- **`outletName`** — what the page calls the outlet (`pipeline/outletName`): a
-  configured name (`pipeline.outlets.names`), else the card's, unless that is a
-  company's or a generator's, else one made from the domain.
+- **Satire** must never lead and is always labelled, and the app names no satire outlet. A story is
+  satire if its page says so (JSON-LD `SatiricalArticle`, a rubric "Satire"), if its outlet was marked
+  (*Settings → Sources → Main sources and satire*) or was recognised when it was followed in
+  Discover, or if the catalogue Discover has stored puts it there by Wikidata's classes, however the user
+  came to follow it. (Of the catalogue's entry the account counts, and the website if it bears the outlet's
+  name: a satire show's is its broadcaster's.) **The gap:** satire outlets play newspapers, profile and pages included. Of the
+  outlets the app used to list (23 accounts and sites) two are in the cached data, and neither says a word about it; the German
+  catalogue has one of them. So for somebody who follows such an outlet, never opened "Find news sources" and
+  marked nothing, its stories are news: with two such accounts among six, four of five editions had one or two of
+  them on the overview, and one led *Science*. What would close it: the class read from Wikidata when the
+  topic dictionary is built, as countries are (TOPICS.md §11).
+- **`outletName`** — what the outlet calls itself (`pipeline/outletName`): of `og:site_name`, the
+  publisher in the JSON-LD and the card's name the first that fits its address ("Kölner Stadt-Anzeiger",
+  ksta.de); else an account called exactly like the site ("taz", "NDR"); else the address, tidied. A
+  name that doesn't fit comes last, as programmes ("Die Nachrichten" for deutschlandfunk.de), software ("Blogger") and
+  companies stand there, too. That replaces 45 names written by hand. Checked on 221 sites of the cached pools and
+  667 of all cached posts and pages: on 47 sites another name than before, most of them better ("Quanta Magazine" for
+  "Quantamagazine"). Worse: "netzpolitik" without its ".org" if only its staff, not its account, is
+  followed; "Youtube" for a link without a card. Outlets in capitals stay in capitals ("DER SPIEGEL").
 
 - **`lang`** — the language of headline and teaser (next section); absent when it
   couldn't be determined.
@@ -537,6 +552,29 @@ district. The next smaller unit (the Landkreis) is in the same chain of P131 and
 setting; nobody needs it as long as those sources are few.
 
 The reason stands in the explanation of the ranking ("the headline names “…”, a place in your region").
+
+### What the app still knows by list
+
+The rule is that no list written by hand says which brands, outlets or places matter. Until
+0.9.3 there were six that did (regional papers, German Länder and towns, places abroad, names of outlets, their
+sections, satire); they are gone. This is what remains, in `public/config.json` unless
+said otherwise. "Named" means that single outlets or brands stand in it.
+
+| List | Size | What it holds | Why it is acceptable, or what would replace it |
+|---|---|---|---|
+| `sources.noNewsHosts`, `.noNewsAddresses` | 70 hosts, 5 patterns | encyclopedias, archives, shops, petitions, social networks …: hosts that publish no news of their own. **Named** | Kinds of host, never an outlet. Wikidata's classes could replace part of it |
+| `sources.carrierHosts`, `.hostingHosts`, `statusLinks.ignoredHosts`, `url.shortenerHosts` | 14 + 12 + 29 + 15 | platforms where everybody publishes, blog hosts, links that are no story, link shorteners. **Named** | They say how an address is to be read, not whether it is good |
+| `videoResolver.embedRules` | 7 | players that may be embedded. **Named** | A security decision per provider; it has to be a list |
+| `storyFlagger.paywall…`, `metadataEnricher.tagLists` | 5 outlets, 7 entries | how spiegel.de, welt.de and heise.de mark subscriber stories, and where the BBC and netzpolitik.org put their tags. **Named** | Repairs for pages that declare it wrongly or not at all; without them these stories pass as free, or with fewer topics. Nothing general would do it |
+| `storyFlagger.liveTitlePatterns`, `edition.lead.formatPatterns`, `storyClusterer.formatPatterns` | 7 + 9 + 12 patterns | headlines of recurring formats; four broadcasts by name ("tagesschau in 100 Sekunden"). **Named** in part | The general ones do most; the names could go if formats were learned from headlines that repeat |
+| `sectionClassifier.aliases` and labels | 222 + 56 | rubrics: "Inland", "Panorama", "Lokales" | The vocabulary of newspapers, not a choice among them. A few were seen at one outlet only ("ejz-sport") |
+| `sectionClassifier.tagHints`, `.institutions` | 80 + 20 | words that name a subject. A few brands and clubs among them ("netflix", "fc-bayern"). **Named** in part | The topic dictionary could replace it: its concepts have a subject |
+| `storyFlagger.forms`, `.opinion…` | some 80 labels and patterns | how interviews, features, comments call themselves | Vocabulary, like the rubrics |
+| `storyClusterer.languages`, `language.detector.words`, `topics.text.notTopics` | some 1200, 17 KB, 230 | common words of 2 and 18 languages, words that are no topic | Language, not content |
+| `hashtagFollow.specificity.stoplist` | 28 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
+| `discovery.wikidata.classes`, `.languages` | 54 classes, 6 languages with 27 countries | which kinds of Wikidata item are news outlets, and which countries a language is looked for in | Classes, not outlets |
+| `discovery.publisherInstances` | 3 servers | ard.social, zdf.social, social.heise.de: servers whose accounts are the publisher's own. **Named** | Only a place to look, shown as suggestions. It could be found by comparing a server's address with its outlets' websites |
+| `scripts/dev/topics/curated.mjs` | some 1000 entries | corrections to the topic dictionary at build time: what is the same, what is filed where, 422 words too general for a topic. **Named** in part | Read against 200 random links ([TOPICS.md](TOPICS.md)); it decides what topics are called, never what is shown |
 
 ### Whose stories
 

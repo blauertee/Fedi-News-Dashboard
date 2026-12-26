@@ -250,7 +250,7 @@ export interface NewsItem {
   description: string;
   imageUrl: string | null;
   outletDomain: string;
-  /** What the outlet calls itself, from the post's preview card (`pipeline/outletName`); absent when unknown. */
+  /** What the outlet calls itself (`pipeline/outletName`); absent when unknown. */
   outletName?: string;
   /** Raw tags as harvested from metadata, before normalization. */
   tags: string[];

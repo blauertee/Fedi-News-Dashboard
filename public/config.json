@@ -344,6 +344,7 @@
         "\\((?:kommentar|kolumne|glosse)\\)\\s*$",
         "\\|\\s*(?:kommentar|kolumne|opinion)\\s*$"
       ],
+      "satireLdTypes": ["SatiricalArticle"],
       "satireLabels": ["satire", "glosse-satire", "satire-und-kabarett"],
       "liveLdTypes": ["LiveBlogPosting"],
       "liveLabels": ["liveblog", "live-blog", "liveticker", "live-ticker", "newsblog", "newsticker", "live-updates"],
@@ -392,47 +393,8 @@
       "paywallPostPatterns": ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"]
     },
     "outlets": {
-      "sections": {
-        "heise.de": "science",
-        "golem.de": "science",
-        "t3n.de": "science",
-        "spektrum.de": "science",
-        "scinexx.de": "science",
-        "arstechnica.com": "science",
-        "theverge.com": "science",
-        "wired.com": "science",
-        "404media.co": "science",
-        "techcrunch.com": "science",
-        "nature.com": "science",
-        "sportschau.de": "sport",
-        "kicker.de": "sport",
-        "sport1.de": "sport",
-        "11freunde.de": "sport",
-        "handelsblatt.com": "economy",
-        "boersen-zeitung.de": "economy",
-        "wiwo.de": "economy",
-        "manager-magazin.de": "economy",
-        "finanztip.de": "economy",
-        "propublica.org": "world"
-      },
-      "names": {
-        "3sat.de": "3sat", "arte.tv": "ARTE", "bbc.co.uk": "BBC", "bbc.com": "BBC", "br.de": "BR24", "der-postillon.com": "Der Postillon", "derstandard.at": "Der Standard",
-        "deutschlandfunk.de": "Deutschlandfunk", "deutschlandfunkkultur.de": "Deutschlandfunk Kultur", "dw.com": "Deutsche Welle", "faz.net": "FAZ",
-        "fr.de": "Frankfurter Rundschau", "heise.de": "heise online", "hessenschau.de": "hessenschau", "ksta.de": "Kölner Stadt-Anzeiger",
-        "l-iz.de": "Leipziger Zeitung", "mdr.de": "MDR", "n-tv.de": "n-tv", "ndr.de": "NDR", "netzpolitik.org": "netzpolitik.org", "nzz.ch": "NZZ",
-        "orf.at": "ORF", "radiobremen.de": "Radio Bremen", "rbb24.de": "rbb24", "rnz.de": "Rhein-Neckar-Zeitung", "sr.de": "SR", "srf.ch": "SRF",
-        "spektrum.de": "Spektrum", "spiegel.de": "Der Spiegel", "sportschau.de": "Sportschau", "sueddeutsche.de": "Süddeutsche Zeitung",
-        "swr.de": "SWR", "swr3.de": "SWR3", "tagesschau.de": "tagesschau", "tagesspiegel.de": "Tagesspiegel", "taz.de": "taz", "t-online.de": "t-online",
-        "vimeo.com": "Vimeo", "wdr.de": "WDR", "welt.de": "WELT", "youtu.be": "YouTube", "youtube.com": "YouTube", "zdf.de": "ZDF", "zdfheute.de": "ZDFheute", "zeit.de": "DIE ZEIT"
-      },
-      "satire": [
-        "derpostillon@mastodon.social", "postillon24@loma.ml", "der-postillon.com",
-        "titanic@die-partei.social", "titanic-magazin.de", "theonion.com", "theonion@flipboard.com",
-        "theonion@midwest.social", "theonion@threads.net", "dietagespresse.com", "der-enthueller.de",
-        "babylonbee.com", "thedailymash.co.uk", "newsthump.com", "waterfordwhispersnews.com", "legorafi.fr",
-        "speld.nl", "elmundotoday.com", "lercio.it", "reductress.com", "clickhole.com", "thebeaverton.com",
-        "betootaadvocate.com"
-      ],
+      "genericNames": ["news", "nachrichten", "startseite", "homepage", "home"],
+      "abbreviationMaxChars": 5,
       "maxListEntries": 500
     },
     "sources": {

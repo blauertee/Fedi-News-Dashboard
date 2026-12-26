@@ -3,14 +3,10 @@ import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
 import type { SourceBook } from "../../sources/SourceBook.js";
 import type { EntityIndex } from "../../topics/EntityIndex.js";
-import { classifySection, placedSection, type SectionResult, type SectionSource } from "./SectionClassifier.js";
+import { classifySection, placedSection, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
-import { matchedOutletId, matchesOutlet, outletIdentity } from "../outletIdentity.js";
-import { getConfig } from "../../config/Config.js";
+import { matchesOutlet, outletIdentity } from "../outletIdentity.js";
 import { debug } from "../../util/debug.js";
-
-/** Sections given for want of a better sign. */
-const DEFAULTS: readonly SectionSource[] = ["outlet"];
 
 /** What is known about an item's story besides the item itself. */
 export interface StoryContext {
@@ -34,8 +30,8 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
   const result = sectionOf(item, ctx, places);
   const usual = result ? undefined : book?.usualSection(item.outletDomain);
   fileStory(item, result ?? (usual ? { section: usual } : {}));
-  // Only what the story itself said: a default must not confirm itself.
-  if (result?.section && !DEFAULTS.includes(result.source) && !item.viaTag) book?.classified(ctx.url, result.section);
+  // Only what the story itself said: what is usual must not confirm itself.
+  if (result?.section && !item.viaTag) book?.classified(ctx.url, result.section);
 
   const flags = flagStory({
     url: ctx.url,
@@ -60,10 +56,6 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
 
 /** Which section the item belongs to by what is known of it, and what said so. */
 export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">, places: EntityIndex): SectionResult | null {
-  const outlet = outletIdentity(item);
-  const { sections } = getConfig().pipeline.outlets;
-  const sectionId = matchedOutletId(outlet, { has: (id) => Object.hasOwn(sections, id) });
-  const outletSection: SectionId | undefined = sectionId ? sections[sectionId] : undefined;
   return classifySection({
     url: ctx.url,
     ldSections: ctx.page?.ldSections ?? [],
@@ -72,10 +64,9 @@ export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
     tags: item.tags,
     title: item.title,
     language: item.lang ?? null,
-    ...(outletSection ? { outletSection } : {}),
   }, places);
 }
-type SectionedItem = Pick<NewsItem, "outletDomain" | "sharers" | "tags" | "title" | "lang">;
+type SectionedItem = Pick<NewsItem, "tags" | "title" | "lang">;
 
 /** Note what a story says of its section; where it stands follows (`section`, for now as if everybody were at home here). */
 function fileStory(item: NewsItem, { section, country }: { section?: SectionId | null; country?: string }): void {

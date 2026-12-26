@@ -777,7 +777,7 @@ function instanceRoutes(fake, opts = {}) {
   relationship = { following: false, requested: false };
   await offer("nicht@news.example", { satire: true });
   check("follow that didn't go through: nothing remembered", !(await satire()).has("nicht@news.example"));
-  check("the configured satire outlets stay", getConfig().pipeline.outlets.satire.every((id) => id) && (await new SatireSources(storage).ids()).size === getConfig().pipeline.outlets.satire.length + 2);
+  check("…and no others", (await new SatireSources(storage).ids()).size === 2);
 }
 
 // ---- seeding the wall --------------------------------------------------------------

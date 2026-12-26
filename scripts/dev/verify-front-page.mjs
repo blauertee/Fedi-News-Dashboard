@@ -1699,6 +1699,41 @@ const scenarios = {
     } finally { s.close(); }
   },
 
+  /** An outlet marked as satire: said on its stories at once, and none of them on the overview or large; the mark taken off again. */
+  async satire() {
+    const s = await session("satire", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING }) });
+    try {
+      const source = await s.until("document.querySelector('.view:not([hidden]) .lead .meta__src')?.textContent ?? null", Boolean);
+      const mark = async () => {
+        const was = await s.ev("window.__fedi.page().id");
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await s.click("#settings-tab-sources");
+        await s.click("#settings-primary");
+        await s.until("!!document.querySelector('.satire-outlets .checks')", Boolean);
+        await s.ev("(document.querySelector('.satire-outlets').scrollIntoView(), 0)");
+        await s.shot("pick");
+        await s.ev(`[...document.querySelectorAll(".satire-outlets .check")].find((l) => l.textContent === ${JSON.stringify(source)}).querySelector("input").click()`);
+        const fits = [await s.ev(Q.cut), await s.ev(Q.small)];
+        await s.key("Escape");
+        const said = await s.until("document.querySelector('#settings-primary').closest('.set').textContent", Boolean);
+        await s.key("Escape");
+        await s.until("window.__fedi.page()?.id ?? null", (id) => id !== null && id !== was, 30_000);
+        return { fits, said };
+      };
+      const stories = "window.__fedi.page().blocks.flatMap((b) => b.stories.map((x) => ({ block: b.kind, outlet: x.outlet, satire: x.flags?.satire === true, lead: b.lead === x.url })))";
+      const { fits, said } = await mark();
+      check("marked in the settings: said there, nothing cut off or too small", said.includes(source) && fits.every((l) => l.length === 0), [said, fits]);
+      const after = (await s.ev(stories)).filter((x) => x.outlet === source);
+      check("…all its stories bear the mark, at once", after.length > 0 && after.every((x) => x.satire), after);
+      check("…none is on the overview, none is a big picture", after.every((x) => x.block !== "briefing" && !x.lead), after);
+      await mark();
+      const again = (await s.ev(stories)).filter((x) => x.outlet === source);
+      check("the mark taken off: stories like any other", again.length > 0 && again.every((x) => !x.satire) && again.some((x) => x.block === "briefing"), again);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
   /** Settings: simple mode, looks, sources, hidden websites; saved stories; a rebuild; signing out. */
   async settings() {
     const fake = server({ timeline: Array.from({ length: 40 }, (_, k) => rawStatus(9000 + k, 5 + 9 * k, EVENING)) });

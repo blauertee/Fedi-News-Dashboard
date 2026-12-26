@@ -3,6 +3,7 @@ import type { NewsItem, SectionId } from "../domain/models.js";
 import type { SectionSource } from "../pipeline/stages/SectionClassifier.js";
 import { sectionOf } from "../pipeline/stages/StoryClassifier.js";
 import { languageOfStory } from "../pipeline/storyLanguage.js";
+import { SourceBook } from "../sources/SourceBook.js";
 import { openTopicLinker } from "../topics/TopicLinker.js";
 
 /**
@@ -13,8 +14,8 @@ import { openTopicLinker } from "../topics/TopicLinker.js";
 export interface StoryOrigins {
   /** By topic: the tag (of the post or the page) or the words that name it. A topic missing here was named by neither. */
   topics: Map<string, { from: "tag" | "title" | "teaser"; spelling: string }>;
-  /** What names the section without the page; null: only the page does, or there is none. */
-  section: SectionSource | null;
+  /** What names the section without the page — `outlet`: nearly all other stories of the outlet are in it —; null: only the page does, or there is none. */
+  section: SectionSource | "outlet" | null;
   /** Headline, teaser and address by themselves come to the same language. */
   languageByWords: boolean;
 }
@@ -42,9 +43,10 @@ export async function originsOf(storage: StorageFacade, item: OriginatedItem): P
     if (known && !topics.has(id)) topics.set(id, known);
   }
   const section = sectionOf(item, { url, page: null }, linker.dictionary);
+  const usual = (await SourceBook.open(storage)).usualSection(outlet);
   return {
     topics,
-    section: section?.section && isSame(section.section, item.section) ? section.source : null,
+    section: section?.section && isSame(section.section, item.section) ? section.source : usual && isSame(usual, item.section) ? "outlet" : null,
     languageByWords: lang !== null && languageOfStory({ title, description, url }).lang === lang,
   };
 }

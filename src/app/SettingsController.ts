@@ -15,8 +15,10 @@ import type { LanguagePickerState } from "../ui/languagePicker.js";
 import type { LocaleChoice } from "../lang/locale.js";
 import { AppearanceStore, applyAppearance } from "./AppearanceStore.js";
 import { ExplainSwitch } from "./ExplainSwitch.js";
-import { primarySources, regionalOutlets } from "./OutletListStore.js";
+import { loadOutletLists, primarySources, regionalOutlets, SatireSources } from "./OutletListStore.js";
+import { matchesOutlet, outletIdentity } from "../pipeline/outletIdentity.js";
 import { outletNames } from "../pipeline/outletName.js";
+import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
 import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
 import type { LanguageStory } from "../ui/LanguageSettings.js";
 import { getLocale } from "../lang/Strings.js";
@@ -158,6 +160,22 @@ export class SettingsController {
         this.renew = true;
         await deps.onOutdated();
       },
+      onSatire: async (ids) => {
+        const { marked } = new SatireSources(storage);
+        const before = await marked.list();
+        await this.write(marked.replace(ids));
+        // The stories that are here already, too: marked at once, or no longer.
+        const [known, dropped] = [await loadOutletLists(storage), new Set(before.filter((id) => !ids.includes(id)))];
+        for (const item of deps.items()) {
+          if (item.flags?.satire && matchesOutlet(outletIdentity(item), dropped)) {
+            const { satire: _, ...flags } = item.flags;
+            item.flags = flags;
+          }
+          applyOutletLists(item, known);
+        }
+        this.renew = true;
+        await deps.onOutdated();
+      },
       region: () => region.region(),
       searchRegion: (query) => region.search(query, getLocale().split("-")[0]!),
       chooseRegion: async (match) => {
@@ -233,6 +251,8 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
+    const satire = new SatireSources(storage);
+    const [marked, catalogued] = await Promise.all([satire.marked.list(), satire.catalogued()]);
     const [appearance, simpleMode, helperName, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
@@ -268,6 +288,8 @@ export class SettingsController {
       outlets: outletsIn(items.filter((i) => gate.problem(i) === null)),
       primary,
       regional,
+      satire: marked,
+      satireKnown: outletsIn(items.filter((i) => matchesOutlet(outletIdentity(i), catalogued))).map((o) => o.name),
       hashtags,
       hidden: [...blocked].sort().map((id) => ({ id, name: nameOf({ outletDomain: id }) })),
     };

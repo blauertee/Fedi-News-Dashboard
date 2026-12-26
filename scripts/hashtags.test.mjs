@@ -748,6 +748,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   await new LocaleStore(w.storage).save("de-DE");
   await w.patch((s) => Object.assign(s, { enabled: true, accountId: "1", tags: [managed("raumfahrt", { name: "Raumfahrt" })], manual: ["garten"] }));
   await new BlockedOutletStore(w.storage).block("spiegel.de");
+  await new SatireSources(w.storage).add("der-postillon.com");
   await familiar(w, "tagesschau.de", "zeit.de", "spiegel.de", "der-postillon.com", "youtu.be", "heise.de");
   const at = Date.now() - 3_600_000;
   const T = ["Raumfahrt"];

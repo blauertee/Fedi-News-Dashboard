@@ -72,11 +72,10 @@ function check(name, cond, detail) {
   });
   check("no word list names a place", named.length === 0, named);
   const outlets = cfg.pipeline.outlets;
-  check("outlets.satire: valid ids", isOutletIdList(outlets.satire), outlets.satire.filter((id) => normalizeOutletId(id) !== id));
-  check("no outlet is called regional by the app", !("regional" in outlets));
-  check("outlets.sections: valid ids and sections", Object.entries(outlets.sections).every(([id, s]) => normalizeOutletId(id) === id && SECTION_IDS.includes(s)));
+  // What an outlet is called, writes about, whether it is satire or from the region: from itself, the catalogue or the user.
+  check("the app names no outlet", JSON.stringify(Object.keys(outlets).sort()) === JSON.stringify(["abbreviationMaxChars", "genericNames", "maxListEntries"]) && outlets.genericNames.every((n) => !n.includes(".")), outlets);
   // The in-code fallback may be shorter, never of another shape.
-  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, ["sections", "names", "tagHints"].includes(k) ? 0 : shape(v[k])]) : 0);
+  const shape = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, k === "tagHints" ? 0 : shape(v[k])]) : 0);
   for (const slice of ["statusLinks", "sectionClassifier", "storyFlagger", "outlets"]) {
     check(`DEFAULT_CONFIG.${slice} has the same keys`, JSON.stringify(shape(cfg.pipeline[slice])) === JSON.stringify(shape(DEFAULT_CONFIG.pipeline[slice])));
   }
@@ -161,10 +160,8 @@ function check(name, cond, detail) {
     ["a domain everybody uses is no country", { url: "https://news.tv/inland/x-y" }, "national", "url"],
     ["an Austrian outlet's economy stays economy", { url: "https://derstandard.at/wirtschaft/x" }, "economy", "url"],
     // outlets
-    ["outlet default", { outletSection: "science" }, "science", "outlet"],
-    ["a kind of article is no section", { outletSection: "science", url: "https://arstechnica.com/features/2026/12/x-y-z/" }, "science", "outlet"],
+    ["a kind of article is no section", { url: "https://arstechnica.com/features/2026/12/x-y-z/" }, null],
     ["nor is a language", { url: "https://news.example/it/notizie/x-y-z" }, null],
-    ["a label beats the outlet default", { outletSection: "science", ldSections: ["Kultur"] }, "culture", "ld"],
     // "Lokales" says no section, and that it is at home, wherever the people in it have gone
     ["a local page without another sign", { url: "https://blatt.de/lokales/x-y", title: "Neue Bänke für den Park" }, null],
     ["…is not about where somebody emigrated to", { url: "https://blatt.de/lokales/x-y", title: "Aus dem Dorf in die USA" }, null],
@@ -177,7 +174,6 @@ function check(name, cond, detail) {
     ["a company's country says nothing", { title: "SAP stellt neue Software vor", tags: ["SAP"] }, "science", "tags"],
     ["a town at home beside a subject is an aside", { title: "Neue Oper für Hamburg", tags: ["Oper"] }, "culture", "tags"],
     ["a tie stays open", { tags: ["Film", "Donald Trump"] }, null],
-    ["the outlet beats the tags", { tags: ["Bundesliga"], outletSection: "economy" }, "economy", "outlet"],
     ["nothing known", { title: "Frohe Weihnachten" }, null],
     ["garbage", { ldSections: ["", "???", "<b>"], breadcrumb: [" "], url: "::" }, null],
   ];
@@ -442,7 +438,16 @@ function memBackend() {
   await satire.add("witz@social.example", "satireblatt.de");
   const lists = await loadOutletLists(storage);
   check("regional: the user's own marks, no others", (await regionalOutlets(storage).list()).join() === "lokalblatt@mastodon.social");
-  check("satire = configured + learned", lists.satire.has("der-postillon.com") && lists.satire.has("witz@social.example"));
+  check("satire: what was marked, and nothing the app came with", [...lists.satire].sort().join() === "satireblatt.de,witz@social.example", [...lists.satire]);
+
+  // The catalogue Discover has stored knows satire by Wikidata's classes, however the user came to follow it.
+  const entry = (acct, name, website, satire = true) => ({ acct, name, website, satire, kind: "outlet" });
+  await storage.set("CACHE", "discover:wikidata:de:de", { at: 0, value: [entry("Witz@ard.example", "Witz am Abend", "https://www.sender.example/witz"), entry("Blatt@social.example", "Das Lügenblatt", "https://www.luegenblatt.example/"), entry("ernst@social.example", "Ernst", "https://ernst.example/", false)] }, 2);
+  const known = (await loadOutletLists(storage)).satire;
+  check("…and what the stored catalogue calls so: account and website", known.has("blatt@social.example") && known.has("luegenblatt.example") && known.has("satireblatt.de"));
+  check("…but not the broadcaster's website a satire show is on", known.has("witz@ard.example") && !known.has("sender.example"));
+  check("…nor a newspaper", !known.has("ernst.example") && !known.has("ernst@social.example"));
+  await storage.delete("CACHE", "discover:wikidata:de:de");
 
   // Lists changed after the story arrived: the next refresh applies them.
   const joke = { outletDomain: "satireblatt.de", flags: { paywalled: true }, sharers: {} };

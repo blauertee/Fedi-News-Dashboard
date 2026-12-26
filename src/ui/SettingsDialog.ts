@@ -1,7 +1,7 @@
 import type { FeedSource, MastodonList } from "../mastodon/MastodonApi.js";
 import { TEXT_SIZES, THEMES, type Appearance } from "../app/AppearanceStore.js";
 import { getConfig } from "../config/Config.js";
-import { getStrings, format, plural } from "../lang/Strings.js";
+import { getStrings, format, formatList, plural } from "../lang/Strings.js";
 import type { LocaleChoice } from "../lang/locale.js";
 import { languageSelect, type LanguagePickerState } from "./languagePicker.js";
 import { arrowTarget, button, el } from "./dom.js";
@@ -55,6 +55,9 @@ export interface SettingsValues {
   primary: string[];
   /** Outlets that count as from the region whatever their stories say. */
   regional: string[];
+  /** Outlets marked as satire (by id), and the names of those the catalogue knows as such. */
+  satire: string[];
+  satireKnown: string[];
   region: HomeRegion | null;
   /** Domains the user hides. */
   hidden: OutletChoice[];
@@ -82,6 +85,7 @@ export interface SettingsActions extends WeatherActions, RegionActions, HashtagA
   onReaderView(on: boolean): void;
   onPrimary(ids: string[]): Promise<void>;
   onRegional(ids: string[]): Promise<void>;
+  onSatire(ids: string[]): Promise<void>;
   onOpenSources(): void;
 }
 
@@ -411,28 +415,36 @@ export class SettingsDialog {
     return row;
   }
 
-  /** The chosen main sources, and the button to a window with all outlets to tick. */
+  /** The chosen main sources, and the button to a window with all outlets to tick: for that, and as satire. */
   private primaryRow(v: SettingsValues): HTMLElement {
     const s = getStrings();
     const known = new Map(v.outlets.map((o) => [o.id, o.name]));
+    const nameOf = (id: string): string => known.get(id) ?? id;
     const chosen = el("p", "set__value");
     const sync = (): void => {
-      chosen.textContent = v.primary.map((id) => known.get(id) ?? id).join(", ") || s.settings.chosenNone;
+      const satire = [...new Set([...v.satire.map(nameOf), ...v.satireKnown])];
+      chosen.textContent = [v.primary.map(nameOf).join(", ") || s.settings.chosenNone, ...(satire.length > 0 ? [format(s.settings.satireNames, { names: satire.join(", ") })] : [])].join(" · ");
     };
     sync();
-    const choose = button("btn btn--soft", s.settings.choose, () =>
-      this.openPicker(s.pick.primaryTitle, [
-        el("p", "hint", s.settings.primaryHint),
-        outletChecks("primary", v, (ids) => {
-          v.primary = ids;
-          sync();
-          void this.opts.onPrimary(ids).then(() => this.say(s.settings.saved));
-        }),
-      ]),
-    );
+    const tick = (kind: "primary" | "satire", save: (ids: string[]) => Promise<void>): HTMLElement =>
+      outletChecks(kind, v, (ids) => {
+        v[kind] = ids;
+        sync();
+        void save(ids).then(() => this.say(s.settings.saved));
+      });
+    const choose = button("btn btn--soft", s.settings.choose, () => {
+      const satire = el("div", "satire-outlets");
+      satire.append(
+        el("h3", "", s.settings.satire),
+        el("p", "hint", s.settings.satireHint),
+        ...(v.satireKnown.length > 0 ? [el("p", "hint", format(s.settings.satireKnown, { names: formatList(v.satireKnown) }))] : []),
+        tick("satire", (ids) => this.opts.onSatire(ids)),
+      );
+      this.openPicker(s.settings.primaryAndSatire, [el("h3", "", s.settings.primary), el("p", "hint", s.settings.primaryHint), tick("primary", (ids) => this.opts.onPrimary(ids)), satire]);
+    });
     choose.id = "settings-primary";
-    choose.setAttribute("aria-label", format(s.settings.chooseLabel, { name: s.settings.primary }));
-    const row = settingRow(s.settings.primary, s.settings.primaryHint, choose);
+    choose.setAttribute("aria-label", format(s.settings.chooseLabel, { name: s.settings.primaryAndSatire }));
+    const row = settingRow(s.settings.primaryAndSatire, s.settings.primaryAndSatireHint, choose);
     row.firstElementChild!.append(chosen);
     return row;
   }
@@ -562,8 +574,11 @@ export function textSizeChoice(name: string, change: (size: Appearance["textSize
   return choice(name, s.textSize, TEXT_SIZES.map((v) => [v, sizes[v]]), change);
 }
 
-/** Outlets to tick: the lead sources (a few at most) or the regional ones. */
-export function outletChecks(kind: "primary" | "regional", v: Pick<SettingsValues, "outlets" | "primary" | "regional">, change: (ids: string[]) => void): HTMLElement {
+/** What outlets can be ticked for: a head start (a few at most), the user's region, satire. */
+type OutletKind = "primary" | "regional" | "satire";
+
+/** Outlets to tick for one of these. */
+export function outletChecks(kind: OutletKind, v: Pick<SettingsValues, "outlets" | OutletKind>, change: (ids: string[]) => void): HTMLElement {
   const s = getStrings().pick;
   const known = new Set(v.outlets.map((o) => o.id));
   // Chosen once, but not in the news at the moment: still there to be unticked.

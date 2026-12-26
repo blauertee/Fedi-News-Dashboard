@@ -1015,6 +1015,15 @@ export interface Strings {
     primaryHint: string;
     regional: string;
     regionalHint: string;
+    /** The row in the settings, and the window behind it, for both. */
+    primaryAndSatire: string;
+    primaryAndSatireHint: string;
+    satire: string;
+    satireHint: string;
+    /** `{names}` */
+    satireKnown: string;
+    /** `{names}` */
+    satireNames: string;
     choose: string;
     /** `{name}` — "Leitquellen" */
     chooseLabel: string;
@@ -1040,7 +1049,6 @@ export interface Strings {
   };
   /** The window in which main sources and those of the region are ticked. */
   pick: {
-    primaryTitle: string;
     hiddenStoriesTitle: string;
     hiddenStoriesText: string;
     /** `{outlet}` `{language}` */

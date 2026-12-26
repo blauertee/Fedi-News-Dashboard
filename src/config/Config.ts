@@ -798,6 +798,8 @@ export interface AppConfig {
       /** Section labels / URL directories (folded, as in `sectionClassifier`) of opinion pieces. */
       opinionLabels: string[];
       opinionTitlePatterns: string[];
+      /** JSON-LD @types that say a page is satire. */
+      satireLdTypes: string[];
       /** Section labels of a page's own satire column. */
       satireLabels: string[];
       liveLdTypes: string[];
@@ -820,17 +822,15 @@ export interface AppConfig {
       paywallPostPatterns: string[];
     };
     /**
-     * Outlets with a special role, as ids: an account (`user@instance`) or a
-     * website's domain (its subdomains included) — see pipeline/outletIdentity.ts.
-     * The user's own lists (app/OutletListStore.ts, PROFILE) add to them.
+     * What to do with outlets' names, and with the user's own lists of them (app/OutletListStore.ts).
+     * No outlet is named here: what one is called, writes about, or whether it is satire comes from
+     * itself, from the catalogue, or from the user.
      */
     outlets: {
-      /** The section of an outlet's stories that name none. */
-      sections: Record<string, SectionId>;
-      /** How outlets are called, by domain, where their own pages say it badly (pipeline/outletName.ts). */
-      names: Record<string, string>;
-      /** Satire outlets. */
-      satire: string[];
+      /** Words that name no outlet by themselves, and are left out behind its name (pipeline/outletName.ts; written as keys, `foldKey`). */
+      genericNames: string[];
+      /** An address this short may be made of the first letters of a name: "Kölner Stadt-Anzeiger", ksta.de. */
+      abbreviationMaxChars: number;
       /** Entries one of the user's lists can hold. */
       maxListEntries: number;
     };
@@ -1436,6 +1436,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         "\\((?:kommentar|kolumne|glosse)\\)\\s*$",
         "\\|\\s*(?:kommentar|kolumne|opinion)\\s*$",
       ],
+      satireLdTypes: ["SatiricalArticle"],
       satireLabels: ["satire", "glosse-satire", "satire-und-kabarett"],
       liveLdTypes: ["LiveBlogPosting"],
       liveLabels: [
@@ -1487,9 +1488,8 @@ export const DEFAULT_CONFIG: AppConfig = {
       paywallPostPatterns: ["\\([A-ZÄÖÜ]{2,4}\\+\\)", "(?:^|(?<!\\d[\\d.,]*(?:\\s*(?:mio|mrd|tsd|tausend|million(?:en)?|milliarden?)\\.?)?)\\s)€\\s*(?:$|https?:)"],
     },
     outlets: {
-      sections: {},
-      names: {},
-      satire: ["der-postillon.com", "titanic-magazin.de", "theonion.com"],
+      genericNames: ["news", "nachrichten", "startseite", "homepage", "home"],
+      abbreviationMaxChars: 5,
       maxListEntries: 500,
     },
     storyClusterer: {

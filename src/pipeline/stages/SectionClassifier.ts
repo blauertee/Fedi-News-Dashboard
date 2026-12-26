@@ -17,8 +17,6 @@ export interface SectionSignals {
   breadcrumb?: readonly string[];
   /** `article:section` and similar meta tags. */
   metaSections?: readonly string[];
-  /** A configured section for this outlet's unlabelled stories (`pipeline.outlets.sections`). */
-  outletSection?: SectionId;
   /** The item's raw tags (hashtags + page keywords). */
   tags?: readonly string[];
   title?: string;
@@ -27,7 +25,7 @@ export interface SectionSignals {
 }
 
 /** What decided — for the debug tap and the tests. */
-export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "outlet" | "tags";
+export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "tags";
 
 export interface SectionResult {
   /** Null: only the country is known. */
@@ -111,7 +109,7 @@ const HOST = /^(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}$/u;
  *  - "Politik" says nothing about the country (`/politik/ausland/`, "Politik >
  *    Afrika" do). If nothing clearer turns up, whom and what tags and headline name decides
  *    (`leanOf`); if that is several countries or none, it stays open for whatever else was named
- *    beside it, or the outlet's default.
+ *    beside it.
  *  - "Kriminalität", "Justiz", "Blaulicht", "Wetter" are news, not culture: of the country they
  *    happened in, by the places named, else the outlet's own.
  *  - "Panorama", "Gesellschaft" hold whatever fits nowhere else. The story's own words decide: they
@@ -173,7 +171,6 @@ export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLAC
     const lean = local ? null : leanOf(s, home, places, T, "places");
     if (lean) return about(lean, "mixed");
   }
-  if (s.outletSection) return { section: s.outletSection, source: "outlet" };
   // Politics that names both sides or neither stays open: single words of the
   // headline would only pick one. That it isn't about home is said all the same.
   if (politics) return home ? { section: null, country: home, source: "politics" } : null;

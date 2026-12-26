@@ -30,6 +30,7 @@ const { legendEntries, partText, readoutFacts } = await import(`${B}/ui/StoryRea
 const { BoostLog } = await import(`${B}/explain/BoostLog.js`);
 const { total } = await import(`${B}/domain/terms.js`);
 const { originsOf } = await import(`${B}/explain/origins.js`);
+const { SourceBook } = await import(`${B}/sources/SourceBook.js`);
 const { reactionsOf } = await import(`${B}/pipeline/sharers.js`);
 const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
 const { Ranker } = await import(`${B}/pipeline/stages/Ranker.js`);
@@ -731,6 +732,10 @@ async function desk(on, seed = 21) {
   check("origins: section by address, language by its words", o.section === "url" && o.languageByWords === true, o);
   const other = await originsOf(storage, { ...story, section: "culture", lang: "fr" });
   check("origins: what the kept words don't say came from the page", other.section === null && other.languageByWords === false, other);
+  const book = await SourceBook.open(storage);
+  for (let i = 0; i < 9; i++) book.classified("https://rechner.example/a", "science");
+  await book.close();
+  check("origins: …or from what the outlet usually writes about", (await originsOf(storage, { ...story, canonicalUrl: "https://rechner.example/x-1", outletDomain: "rechner.example", title: "Hier steht nichts", tags: [], section: "science" })).section === "outlet");
 }
 
 // ---- numbers as they are written -------------------------------------------------------------------------------------------------------------------

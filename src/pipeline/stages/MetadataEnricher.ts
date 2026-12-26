@@ -86,6 +86,8 @@ export interface PageMetadata {
   publishedAt?: string;
   /** The JSON-LD type of the article's publisher ("Organization", "Person"). */
   publisherType?: string;
+  /** What the page calls its site: `og:site_name`, then that publisher's name (`pipeline/outletName`). */
+  siteNames?: string[];
   /**
    * Whether the page says it can be read without paying
    * (`article:content_tier`, else JSON-LD `isAccessibleForFree`); absent when
@@ -297,6 +299,10 @@ export function parsePage(doc: Document): PageMetadata {
   const generator = metaName(doc, "generator");
   if (generator) out.generator = generator;
 
+  const [publisher] = [primary?.["publisher"]].flat().map((p) => resolveNode(p, index));
+  const siteNames = [ogContent(doc, "og:site_name"), plainText(asString(publisher?.["name"]))].filter((n): n is string => !!n);
+  if (siteNames.length > 0) out.siteNames = siteNames;
+
   if (primary) {
     // JSON-LD isn't HTML, yet some pages write it as if it were ("&quot;", "<em>MDR</em>").
     out.title = plainText(asString(primary["headline"] ?? primary["name"]));
@@ -307,8 +313,7 @@ export function parsePage(doc: Document): PageMetadata {
     out.section ??= sections[0];
     out.ldSections = sections;
     out.ldTypes = ldTypes(primary);
-    const [publisher] = [primary["publisher"]].flat();
-    const publisherType = ldTypes(resolveNode(publisher, index) ?? {})[0];
+    const publisherType = ldTypes(publisher ?? {})[0];
     if (publisherType) out.publisherType = publisherType;
     addAll(sections);
     addAll(keywordTokens(primary["keywords"]));

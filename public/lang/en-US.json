@@ -538,7 +538,7 @@
         "news": "crime, accidents, weather; at home or abroad by the places named",
         "mixed": "miscellaneous, placed by keywords and headline",
         "keywords": "by its tags, against its rubric",
-        "outlet": "set so for this outlet",
+        "outlet": "as nearly all stories of this outlet",
         "tags": "by tags and headline"
       },
       "regionBy": {
@@ -843,6 +843,12 @@
     "primaryHint": "One to three outlets whose stories get a head start in the overview.",
     "regional": "Outlets from your region",
     "regionalHint": "What these outlets file as local, or under nothing, always counts as from the region. The page recognises papers that report a lot from there by itself.",
+    "primaryAndSatire": "Main sources and satire",
+    "primaryAndSatireHint": "Who gets a head start in the overview, and whose stories are made up.",
+    "satire": "Satire",
+    "satireHint": "Outlets with made-up stories. They get the mark “Satire” and stay off the overview. The page doesn't recognise every one of them by itself: please tick what is missing.",
+    "satireKnown": "Known as satire already: {names}.",
+    "satireNames": "Satire: {names}",
     "choose": "Choose",
     "chooseLabel": "Choose {name}",
     "chosenNone": "None yet",
@@ -863,7 +869,6 @@
     "logoutHintAs": "Signed in to {instance} as {account}."
   },
   "pick": {
-    "primaryTitle": "Choose main sources",
     "hiddenStoriesTitle": "In other languages",
     "hiddenStoriesText": "These stories aren't on the page because they are in another language, or because their language couldn't be determined.",
     "hiddenStoryFrom": "{outlet} · {language}",

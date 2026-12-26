@@ -16,7 +16,7 @@ import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
 import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
-import { outletNameFrom } from "./outletName.js";
+import { outletNameFrom, outletNameOf } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
 import type { EntityIndex } from "../topics/EntityIndex.js";
@@ -50,7 +50,7 @@ export interface PipelineStages {
   /** Asks what unknown tags mean, after the run; does nothing unless switched on. */
   lookup?: WikipediaLookup;
   blockedOutlets: BlockedOutletStore;
-  /** The regional and satire outlets, read once per run (`loadOutletLists`). */
+  /** The outlets known as satire, read once per run (`loadOutletLists`). */
   outletLists: () => Promise<OutletLists>;
   /** The languages stories may be in (`app/StoryLanguageStore`), read once per run; null: all. */
   storyLanguages?: () => Promise<ReadonlySet<string> | null>;
@@ -244,7 +244,7 @@ export class Pipeline {
           existing.item.title = card.title.trim() || existing.item.title;
           existing.item.description = card.description.trim() || existing.item.description;
           existing.item.imageUrl = card.image ?? existing.item.imageUrl;
-          const named = outletNameFrom(card.providerName);
+          const named = outletNameOf(existing.item.outletDomain, { card: card.providerName, accounts: accountsOf(existing.statuses) });
           if (named) existing.item.outletName = named;
         }
         continue;
@@ -267,7 +267,7 @@ export class Pipeline {
             ? ""
             : truncate(text, maxDesc);
       // A post without any link (a native video) is its account's own story.
-      const outletName = outletNameFrom(card?.providerName ?? (link ? "" : status.account.displayName));
+      const outletName = card || link ? outletNameOf(domainOf(url), { card: card?.providerName, accounts: accountsOf([status]) }) : outletNameFrom(status.account.displayName);
       const picture = link ? attachments.find((m) => m.type === "image") : undefined;
       const candidate: Candidate = {
         item: {
@@ -539,6 +539,11 @@ export class Pipeline {
       topics,
     };
     if (video) enriched.video = video;
+    if (c.card || c.linkOnly) {
+      const name = outletNameOf(enriched.outletDomain, { page: meta?.siteNames ?? [], card: c.card?.providerName, accounts: accountsOf(c.statuses) });
+      if (name) enriched.outletName = name;
+      else delete enriched.outletName;
+    }
     classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists, this.stages.tagger.dictionary, run.book);
     run.region?.mark(enriched);
     run.owners.set(enriched.canonicalUrl, enriched);
@@ -661,6 +666,9 @@ function declared(meta: PageMetadata | null, card: PreviewCard | null): Pick<New
   const publishedAt = meta?.publishedAt ?? declaredTime(card?.publishedAt);
   return { ...(claim ? { claim } : {}), ...(publishedAt ? { publishedAt } : {}) };
 }
+
+/** Who posted a story, by the names they go by. */
+const accountsOf = (statuses: readonly MastodonStatus[]): string[] => statuses.map((s) => s.account.displayName);
 
 /** An address without its query. */
 function pageOf(url: string): string {

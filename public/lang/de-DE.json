@@ -538,7 +538,7 @@
         "news": "Kriminalität, Unfälle, Wetter; im Inland oder Ausland nach den genannten Orten",
         "mixed": "Vermischtes, nach Schlagwörtern und Überschrift zugeordnet",
         "keywords": "nach den Schlagwörtern, entgegen der Rubrik",
-        "outlet": "für diese Quelle so festgelegt",
+        "outlet": "wie fast alle Meldungen dieser Quelle",
         "tags": "nach Schlagwörtern und Überschrift"
       },
       "regionBy": {
@@ -843,6 +843,12 @@
     "primaryHint": "Ein bis drei Medien, deren Meldungen im Überblick einen Vorsprung haben.",
     "regional": "Medien aus Ihrer Region",
     "regionalHint": "Was diese Medien unter „Lokales“ oder ohne Rubrik melden, zählt immer zur Region. Zeitungen, die viel aus der Region berichten, erkennt die Seite von selbst.",
+    "primaryAndSatire": "Leitquellen und Satire",
+    "primaryAndSatireHint": "Wer im Überblick einen Vorsprung hat, und wessen Meldungen erfunden sind.",
+    "satire": "Satire",
+    "satireHint": "Medien mit erfundenen Meldungen. Sie bekommen den Hinweis „Satire“ und stehen nicht im Überblick. Die Seite erkennt nicht jedes davon selbst: Bitte ankreuzen, was fehlt.",
+    "satireKnown": "Schon als Satire bekannt: {names}.",
+    "satireNames": "Satire: {names}",
     "choose": "Auswählen",
     "chooseLabel": "{name} auswählen",
     "chosenNone": "Noch keine",
@@ -863,7 +869,6 @@
     "logoutHintAs": "Angemeldet bei {instance} als {account}."
   },
   "pick": {
-    "primaryTitle": "Leitquellen auswählen",
     "hiddenStoriesTitle": "In anderen Sprachen",
     "hiddenStoriesText": "Diese Meldungen stehen nicht auf der Seite, weil sie in einer anderen Sprache sind oder weil sich ihre Sprache nicht erkennen ließ.",
     "hiddenStoryFrom": "{outlet} · {language}",

@@ -1,6 +1,9 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { PRIMARY_SOURCES, REGIONAL_OUTLETS, SATIRE_SOURCES } from "../platform/storage/keys.js";
+import { cachedOutlets } from "../discovery/WikidataClient.js";
 import { normalizeOutletId } from "../pipeline/outletIdentity.js";
+import { fitsAddress } from "../pipeline/outletName.js";
+import { domainOf } from "../util/url.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -83,27 +86,37 @@ export const primarySources = (storage: StorageFacade): OutletListStore => new O
 export const regionalOutlets = (storage: StorageFacade): OutletListStore => new OutletListStore(storage, REGIONAL_OUTLETS);
 
 /**
- * Outlets known to publish satire: the configured ones
- * (`pipeline.outlets.satire`) plus those Discover recognised as satire when they
- * were followed. The second part is in PROFILE rather than CACHE because it
- * can't be derived again without asking Wikidata, and a satire headline taken
- * for news is the worst mistake the front page can make.
+ * Outlets known to publish satire. The app names none: they are those marked in the settings, those
+ * Discover recognised when they were followed, and whatever the catalogue it stored calls satire
+ * (Wikidata's classes), however the user came to follow it. The first two are in PROFILE, as they
+ * can't be derived again without asking somebody, and a satire headline taken for news is the worst
+ * mistake the front page can make. (A page that says so itself: `StoryFlagger`.)
  */
 export class SatireSources {
-  private readonly learned: OutletListStore;
+  /** What was marked, and what Discover added. */
+  readonly marked: OutletListStore;
 
-  constructor(storage: StorageFacade) {
-    this.learned = new OutletListStore(storage, SATIRE_SOURCES);
+  constructor(private readonly storage: StorageFacade) {
+    this.marked = new OutletListStore(storage, SATIRE_SOURCES);
   }
 
   /** Remember outlets as satire (Discover's label). Returns the ids that were refused. */
   add(...raw: string[]): Promise<string[]> {
-    return this.learned.add(...raw);
+    return this.marked.add(...raw);
+  }
+
+  /** What the stored catalogue says: the account, and its website if that bears its name — a satire show's is its broadcaster's. */
+  async catalogued(): Promise<Set<string>> {
+    const satire = (await cachedOutlets(this.storage)).filter((o) => o.satire);
+    return new Set(satire.flatMap((o) => {
+      const site = o.website ? domainOf(o.website) : "";
+      return [o.acct.toLowerCase(), ...(site && fitsAddress(o.name, site) ? [site] : [])];
+    }));
   }
 
   /** Every known satire outlet, for `matchesOutlet`. */
   async ids(): Promise<Set<string>> {
-    return new Set([...getConfig().pipeline.outlets.satire, ...(await this.learned.list())]);
+    return new Set([...(await this.catalogued()), ...(await this.marked.list())]);
   }
 }
 
@@ -112,9 +125,9 @@ export interface OutletLists {
   satire: ReadonlySet<string>;
 }
 
-/** Read both lists: the configured outlets plus the profile's. */
+/** Read them from storage. */
 export async function loadOutletLists(storage: StorageFacade): Promise<OutletLists> {
-  return { satire: new Set(await new SatireSources(storage).ids()) };
+  return { satire: await new SatireSources(storage).ids() };
 }
 
 function split(raw: string[]): { valid: string[]; refused: string[] } {

@@ -21,7 +21,7 @@ const L = await import(`${B}/lang/Strings.js`);
 const M = await import(`${B}/ui/frontPageModel.js`);
 const { pageOf, asNewsItem, storiesOf } = await import(`${B}/ui/editionPage.js`);
 const E = await import(`${B}/ui/editionLogic.js`);
-const { outletNameFrom, nameOfDomain, outletNames } = await import(`${B}/pipeline/outletName.js`);
+const { outletNameFrom, outletNameOf, nameOfDomain, outletNames } = await import(`${B}/pipeline/outletName.js`);
 const { followUpMatcher } = await import(`${B}/pipeline/followUps.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { TopicStore } = await import(`${B}/topics/TopicStore.js`);
@@ -158,7 +158,7 @@ for (const [lang, w] of [
 
 // ---- outlet names --------------------------------------------------------------------------
 {
-  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null]];
+  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null], ["Startseite | NDR", "NDR"], ["ndr.de", "NDR"], ["Nachrichten", null], ["הארץ", null]];
   for (const [provider, want] of cases) check(`outlet name: ${provider.slice(0, 40)}`, outletNameFrom(provider) === want, outletNameFrom(provider));
   check("name of a domain", nameOfDomain("spiegel.de") === "Spiegel" && nameOfDomain("faz.net") === "FAZ" && nameOfDomain("news.bbc.co.uk") === "BBC");
   const item = (outletDomain, outletName) => ({ outletDomain, ...(outletName ? { outletName } : {}) });
@@ -170,7 +170,33 @@ for (const [lang, w] of [
   const clips = [clip("a", "Radio Nord"), clip("b", "Jazz Club"), clip("c", "Jazz Club"), clip("d")];
   const named = outletNames([...clips, page]);
   check("a post that is the story goes by its own account, not by its server's others", clips.map(named).join() === "Radio Nord,Jazz Club,Jazz Club,Social" && named(page) === "Social", clips.map(named));
-  check("configured names win, for subdomains too", nameOf(item("taz.de", "TAZ Verlags- und Vertriebs GmbH")) === "taz" && nameOf(item("sport.tagesschau.de")) === "tagesschau" && nameOf(item("nottaz.de")) !== "taz");
+  const programme = outletNames([...Array(5).fill(item("deutschlandfunk.de", "Die Nachrichten")), item("deutschlandfunk.de", "Deutschlandfunk")]);
+  check("…but a name that fits the address before the one of a programme", programme(item("deutschlandfunk.de")) === "Deutschlandfunk");
+
+  // As real outlets have it on their pages, on the card, and as the name of their account.
+  const said = [
+    ["taz.de", { page: ["taz.de", "taz"], card: "TAZ Verlags- und Vertriebs GmbH" }, "taz"],
+    ["taz.de", { card: "TAZ Verlags- und Vertriebs GmbH", accounts: ["taz"] }, "taz"],
+    ["ndr.de", { page: ["ndr.de", "ndr.de"], card: "ndr.de" }, "NDR"],
+    ["tagesschau.de", { page: ["tagesschau.de"], card: "tagesschau.de", accounts: ["tagesschau"] }, "tagesschau"],
+    ["mdr.de", { page: ["mdr.de", "MDR"] }, "MDR"],
+    ["deutschlandfunk.de", { page: ["Die Nachrichten"], card: "Die Nachrichten", accounts: ["Deutschlandfunk (inoffiziell)"] }, "Deutschlandfunk"],
+    ["der-postillon.com", { page: ["Der Postillon", "Blogger"], card: "Blogger" }, "Der Postillon"],
+    ["der-postillon.com", { card: "Blogger", accounts: ["Der Postillon 📯"] }, "Der Postillon"],
+    ["der-postillon.com", { card: "Blogger", accounts: ["Jemand"] }, null],
+    ["heise.de", { page: ["c't Magazin", "heise online"], card: "c't Magazin" }, "heise online"],
+    ["n-tv.de", { page: ["n-tv.de", "ntv NACHRICHTEN"], card: "ntv NACHRICHTEN" }, "ntv"],
+    ["dw.com", { page: ["dw.com", "Deutsche Welle"] }, "Deutsche Welle"],
+    ["ksta.de", { card: "Kölner Stadt-Anzeiger" }, "Kölner Stadt-Anzeiger"],
+    ["sueddeutsche.de", { page: ["Süddeutsche.de", "Süddeutsche Zeitung"] }, "Süddeutsche Zeitung"],
+    ["srf.ch", { page: ["Schweizer Radio und Fernsehen (SRF)"] }, "SRF"],
+    ["bz-berlin.de", { page: ["bz-berlin.de"], card: "B.Z." }, "B.Z."],
+    ["netzpolitik.org", { card: "netzpolitik.org", accounts: ["netzpolitik.org"] }, "netzpolitik.org"],
+    ["youtu.be", { card: "YouTube" }, "YouTube"],
+    ["meinblog.example", { card: "Gedanken am Rand", accounts: ["Jemand"] }, "Gedanken am Rand"],
+    ["zeit.de", { accounts: ["Zeitungsleserin"] }, null],
+  ];
+  for (const [domain, sources, want] of said) check(`${domain}: ${JSON.stringify(sources).slice(0, 70)}`, outletNameOf(domain, sources) === want, outletNameOf(domain, sources));
 }
 
 // ---- the page an edition is drawn from --------------------------------------------------------
@@ -372,7 +398,7 @@ function item(id, over = {}) {
   check("desk: …a story posted since is", (await desk.count(thin)) === 1, await desk.count(thin));
   const full = await desk.compose(thin);
   check("desk: …the full one takes its place, not a place after it", !full.provisional && storiesOf(full.page).length > storiesOf(thin.page).length && (await editions.listPastEditions()).length === 0);
-  check("outlets to choose from: one per website, by name", same(outletsIn([item("1", { outletDomain: "taz.de" }), item("2", { outletDomain: "taz.de" }), item("3", { outletDomain: "ard.example", outletName: "ARD" })]), [{ id: "ard.example", name: "ARD" }, { id: "taz.de", name: "taz" }]));
+  check("outlets to choose from: one per website, by name", same(outletsIn([item("1", { outletDomain: "taz.de", outletName: "taz" }), item("2", { outletDomain: "taz.de" }), item("3", { outletDomain: "ard.example", outletName: "ARD" })]), [{ id: "ard.example", name: "ARD" }, { id: "taz.de", name: "taz" }]));
   Date.now = realNow;
 }
 
