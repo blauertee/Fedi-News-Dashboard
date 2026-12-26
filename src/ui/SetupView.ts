@@ -12,8 +12,8 @@ export interface SetupViewOptions {
   actions: SettingsActions;
   progress(): Promise<SetupProgress>;
   mark(step: SetupStep, state: StepState): Promise<void>;
-  /** Finished, or to be continued later. */
-  onClose(): void;
+  /** Finished, or to be continued `later`. */
+  onClose(later: boolean): void;
 }
 
 /** The steps the checklist shows; being signed in is where it starts. */
@@ -64,7 +64,7 @@ export class SetupView {
 
     this.element.id = "setup";
     const list = el("ol", "steps");
-    const later = button("btn btn--text steps__later", s.later, () => this.opts.onClose());
+    const later = button("btn btn--text steps__later", s.later, () => this.opts.onClose(true));
     later.id = "setup-later";
     this.element.append(el("h1", "", s.title), el("p", "column__intro", s.intro), list, later);
     for (const step of Object.keys(this.parts) as Step[]) {
@@ -279,7 +279,7 @@ export class SetupView {
     const end = (simple: boolean) => (): void => {
       if (simple || this.values!.simpleMode) this.opts.actions.onSimpleMode(simple);
       void this.opts.mark("simpleMode", simple ? "done" : "skipped");
-      this.opts.onClose();
+      this.opts.onClose(false);
     };
     const row = el("div", "step-row__do");
     const yes = button("btn", s.finishButton, end(true));

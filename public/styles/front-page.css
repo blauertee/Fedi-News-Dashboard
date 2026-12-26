@@ -13,6 +13,7 @@
 .lines a { display: flex; align-items: center; min-height: 2.75rem; padding-block: .25rem; line-height: 1.35; text-decoration: underline transparent 1px; text-underline-offset: .18em; }
 .lines a:hover { text-decoration-color: currentColor; }
 .lines .is-read { color: var(--read); }
+.lines a:not(.is-read) .lines__read { display: none; }  /* the colour in words, for a screen reader */
 
 /* The way in: the overview ends with the contents of the edition */
 .contents { margin-top: var(--s7); padding: var(--s5) var(--s6) var(--s6); border-radius: var(--r-panel); background: var(--fill); }

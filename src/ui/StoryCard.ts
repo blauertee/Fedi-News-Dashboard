@@ -13,6 +13,8 @@ export type SteerAction = "more" | "less" | "block" | "why";
 export interface StoryActions {
   /** The article (or another outlet's on the same event) was clicked. */
   onOpen(story: StorySnapshot, url: string): void;
+  /** The browser has opened it by itself (middle button, Ctrl): it counts as read. */
+  onSeen(story: StorySnapshot): void;
   /** Play the story's video in the app. */
   onPlay(story: StorySnapshot, card: StoryCard): void;
   onPlayAll(): void;
@@ -83,10 +85,10 @@ export class StoryCard {
     const more = el("span", "more");
     this.menuButton = button("act", "", () => (this.menuButton.getAttribute("aria-expanded") === "true" ? closeMenu() : this.openMenu()));
     this.menuButton.append(icon("dots"));
-    this.menuButton.append(el("span", "act__word", s.options));
+    if (!actions.simple) this.menuButton.append(el("span", "act__word", s.options));
     this.menuButton.setAttribute("aria-haspopup", "menu");
     this.menuButton.setAttribute("aria-expanded", "false");
-    this.menuButton.setAttribute("aria-label", s.options); // the word itself isn't there on narrow pages
+    this.menuButton.setAttribute("aria-label", s.options); // the word itself isn't there in simple mode, nor on narrow pages
     this.menuButton.setAttribute("aria-description", story.title);
     more.append(this.menuButton);
     const done = el("span", "done");
@@ -151,6 +153,7 @@ export class StoryCard {
     if (this.plays) this.actions.onPlay(this.story, this);
     else this.actions.onOpen(this.story, this.story.url);
   };
+  private readonly seen = (): void => this.actions.onSeen(this.story);
 
   private title(): HTMLElement {
     const { title, url, video } = this.story;
@@ -161,7 +164,7 @@ export class StoryCard {
       h.textContent = title;
       return h;
     }
-    const a = link("", href, this.go);
+    const a = link("", href, this.go, this.seen);
     a.append(...unbroken(title));
     if (this.plays) {
       const duration = video?.durationSec ? format(s.video.minutes, { duration: formatDuration(video.durationSec) }) : "";
@@ -199,7 +202,7 @@ export class StoryCard {
     const src = imageUrl ? httpUrl(imageUrl) : null;
     const href = httpUrl(url);
     if (!src || !href || !this.hasPicture) return null;
-    const pic = link("pic", href, this.go);
+    const pic = link("pic", href, this.go, this.seen);
     pic.tabIndex = -1;
     pic.setAttribute("aria-hidden", "true");
     const img = el("img", "");
@@ -274,7 +277,7 @@ export class StoryCard {
     for (const m of members) {
       const href = httpUrl(m.url);
       if (!href) continue;
-      const a = link("", href, () => this.actions.onOpen(this.story, m.url));
+      const a = link("", href, () => this.actions.onOpen(this.story, m.url), this.seen);
       const time = storyTime(m.publishedAt, editionAt);
       a.append(el("span", "", time ? `${m.outlet} · ${time}` : m.outlet), m.title);
       const li = el("li", "");
