@@ -158,7 +158,6 @@
     "saveLabel": "Save: {title}",
     "savedLabel": "Saved: {title}. Click to remove it again",
     "options": "Options",
-    "optionsLabel": "Options: {title}",
     "menu": {
       "more": "More like this",
       "less": "Less like this",
@@ -304,6 +303,9 @@
     "interestsHint": "What there should be more of, and what less of.",
     "simple": "Simple mode",
     "simpleHint": "Shows only the news, “Saved” and a short settings window.",
+    "openSetup": "Open the setup again",
+    "openSetupHint": "All the first-run steps, with what is already done.",
+    "openSetupButton": "Open the setup",
     "logout": "Sign out",
     "logoutHint": "Signed in to {instance}.",
     "logoutHintAs": "Signed in to {instance} as {account}."
@@ -313,6 +315,37 @@
     "regionalTitle": "Choose regional sources",
     "empty": "Once there are stories, you can choose sources here.",
     "done": "Done"
+  },
+  "setup": {
+    "title": "Setting up",
+    "intro": "Set the page up for someone, step by step. Everything can be changed later.",
+    "later": "Continue later",
+    "next": "Next",
+    "skip": "Skip",
+    "change": "Change",
+    "changeLabel": "Change {step}",
+    "done": "Done",
+    "skipped": "Skipped",
+    "steps": {
+      "sources": "News sources",
+      "primarySources": "Main sources",
+      "regionalOutlets": "Regional sources",
+      "town": "Weather",
+      "textSize": "Text size",
+      "helperName": "Help",
+      "extras": "Extras",
+      "simpleMode": "Finish"
+    },
+    "sourcesText": "The page shows only what these sources post on Mastodon. Ten to thirty make for a full edition.",
+    "primaryText": "Which one to three outlets should come first in the overview?",
+    "regionalText": "Which sources report from the area? Their stories get a section of their own.",
+    "textSizeText": "Best chosen by the person who will read the page. It changes right away.",
+    "helperText": "Who helps when something stops working? The page then shows this name. A first name is enough.",
+    "helperLabel": "First name",
+    "extrasText": "What else you can switch on or off.",
+    "finishText": "In simple mode the page shows only the news, “Saved” and a short settings window. You'll find everything else there under “For the helper”.",
+    "finishButton": "Switch on simple mode",
+    "finishOther": "Finish without simple mode"
   },
   "interests": {
     "title": "Interests",

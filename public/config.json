@@ -860,6 +860,7 @@
       "maxAspect": 2.4,
       "queueGapMs": 5000
     },
+    "setup": { "fewSources": 5 },
     "interests": {
       "neutral": 0,
       "levels": [-1, -0.5, 0, 0.5, 1],

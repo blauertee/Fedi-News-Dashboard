@@ -78,6 +78,7 @@ export interface SettingsDialogOptions extends SettingsActions {
   onRefreshMinutes(minutes: number): void;
   onShowAgain(id: string): Promise<void>;
   onOpenInterests(): void;
+  onOpenSetup(): void;
   onLogout(): void;
   /** The dialog closed: changes that need the pool rebuilt are applied once, here. */
   onClose(): void;
@@ -432,6 +433,7 @@ export class SettingsDialog {
         this.opts.onSimpleMode(on);
       }),
       settingRow(helper.label, helper.hint, name),
+      settingRow(s.openSetup, s.openSetupHint, this.leave("settings-setup", s.openSetupButton, () => this.opts.onOpenSetup())),
     ];
   }
 

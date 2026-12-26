@@ -1,0 +1,296 @@
+import type { SetupProgress, SetupStep, StepState } from "../startpage/SetupStore.js";
+import { getConfig } from "../config/Config.js";
+import { getStrings, format, formatList, plural } from "../lang/Strings.js";
+import { button, el } from "./dom.js";
+import { setChoice, switchInput, textField } from "./formParts.js";
+import { icon } from "./icons.js";
+import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
+import { placeText, weatherPicker } from "./weatherPicker.js";
+
+export interface SetupViewOptions {
+  /** The same as in the settings: every change is stored at once. */
+  actions: SettingsActions;
+  progress(): Promise<SetupProgress>;
+  mark(step: SetupStep, state: StepState): Promise<void>;
+  /** Finished, or to be continued later. */
+  onClose(): void;
+}
+
+/** The steps the checklist shows; being signed in is where it starts. */
+type Step = Exclude<SetupStep, "signedIn">;
+
+/** What a step looks like: its content, and what was chosen, in a few words ("" = nothing). */
+interface StepParts {
+  body(): HTMLElement[];
+  value(): string;
+}
+
+/**
+ * The setup checklist: what a helper goes through once for the person who will
+ * read the page. One step is open at a time; the others show what was chosen. It is
+ * a page of its own in place of the news, which are fetched meanwhile.
+ */
+export class SetupView {
+  readonly element = el("main", "column");
+  private readonly rows = new Map<Step, HTMLElement>();
+  private readonly parts: Record<Step, StepParts>;
+  private values: SettingsValues | null = null;
+  /** Accounts followed; null as long as the server hasn't said. */
+  private following: number | null = null;
+  private states = new Map<SetupStep, StepState>();
+  private open: Step = "sources";
+  private shown = false;
+  /** Main and regional sources as they were when it opened. */
+  private sourcesBefore = "";
+
+  constructor(private readonly opts: SetupViewOptions) {
+    const s = getStrings().setup;
+    const { settings } = getStrings();
+    const v = (): SettingsValues => this.values!;
+    const nameOf = (id: string): string => v().outlets.find((o) => o.id === id)?.name ?? id;
+    this.parts = {
+      sources: { body: () => this.sources(), value: () => (this.following === null ? "" : plural(settings.followedCount, this.following)) },
+      primarySources: { body: () => this.outlets("primary", s.primaryText), value: () => formatNames(v().primary.map(nameOf)) },
+      regionalOutlets: { body: () => this.outlets("regional", s.regionalText), value: () => formatNames(v().regional.map(nameOf)) },
+      town: { body: () => this.town(), value: () => (v().weather.state !== "off" && v().weather.place ? placeText(v().weather.place!) : "") },
+      textSize: {
+        body: () => this.textSize(),
+        value: () => ({ normal: settings.textSizeNormal, large: settings.textSizeLarge, xlarge: settings.textSizeXLarge })[v().appearance.textSize],
+      },
+      helperName: { body: () => this.helper(), value: () => v().helperName },
+      extras: { body: () => this.extras(), value: () => "" },
+      simpleMode: { body: () => this.finish(), value: () => "" },
+    };
+
+    this.element.id = "setup";
+    const list = el("ol", "steps");
+    const later = button("btn btn--text steps__later", s.later, () => this.opts.onClose());
+    later.id = "setup-later";
+    this.element.append(el("h1", "", s.title), el("p", "column__intro", s.intro), list, later);
+    for (const step of Object.keys(this.parts) as Step[]) {
+      const row = el("li", "step-row");
+      row.dataset["step"] = step;
+      this.rows.set(step, row);
+      list.append(row);
+    }
+  }
+
+  /** Read how far it got, and open the first step that is still open. */
+  async show(): Promise<void> {
+    const [values, progress] = await Promise.all([this.opts.actions.load(), this.opts.progress()]);
+    this.values = values;
+    this.states = new Map(progress.steps.map(({ step, state }) => [step, state]));
+    this.rows.get("extras")!.hidden = !this.hasExtras;
+    this.open = this.shownSteps.find((step) => this.states.get(step) === "open") ?? "simpleMode";
+    this.shown = true;
+    this.sourcesBefore = this.chosenSources;
+    this.draw();
+    void this.countSources();
+  }
+
+  get isShown(): boolean {
+    return this.shown;
+  }
+
+  /** Returns whether main or regional sources were chosen meanwhile. */
+  hide(): boolean {
+    this.shown = false;
+    return this.chosenSources !== this.sourcesBefore;
+  }
+
+  private get chosenSources(): string {
+    const { primary, regional } = this.values!;
+    return JSON.stringify([primary, regional]);
+  }
+
+  /** Accounts may have been followed meanwhile. */
+  async countSources(): Promise<void> {
+    if (!this.isShown) return;
+    const { following } = await this.opts.actions.loadAccount().catch(() => ({ following: null }));
+    if (following === null || following === this.following) return;
+    this.following = following;
+    this.drawRow("sources");
+  }
+
+  /** The news have arrived: only now there are outlets to choose from, and names for those chosen. */
+  async outletsChanged(): Promise<void> {
+    if (!this.isShown) return;
+    const before = this.values!.outlets.length;
+    this.values!.outlets = (await this.opts.actions.load()).outlets;
+    if (before > 0) return; // don't take a list from under somebody ticking
+    this.drawRow("primarySources");
+    this.drawRow("regionalOutlets");
+  }
+
+  private get hasExtras(): boolean {
+    return this.values!.readerView !== undefined || this.values!.backgroundRefresh !== undefined;
+  }
+
+  private get shownSteps(): Step[] {
+    return [...this.rows.keys()].filter((step) => !this.rows.get(step)!.hidden);
+  }
+
+  // ---- the list ------------------------------------------------------------------------
+
+  private draw(): void {
+    for (const step of this.rows.keys()) this.drawRow(step);
+  }
+
+  private drawRow(step: Step): void {
+    const s = getStrings().setup;
+    const row = this.rows.get(step)!;
+    const hadFocus = row.contains(document.activeElement);
+    const isOpen = step === this.open;
+    const state = this.states.get(step) ?? "open";
+    row.className = `step-row${isOpen ? " is-open" : state === "open" ? "" : ` is-${state}`}`;
+    if (isOpen) row.setAttribute("aria-current", "step");
+    else row.removeAttribute("aria-current");
+    const mark = el("span", "mark");
+    mark.setAttribute("aria-hidden", "true");
+    if (!isOpen && state !== "open") mark.append(icon(state === "done" ? "check" : "minus"));
+    const name = el("h2", "step-row__name", s.steps[step]);
+    name.tabIndex = -1;
+    row.replaceChildren(mark, name);
+    if (isOpen) {
+      const body = el("div", "step-row__body on-fill");
+      body.append(...this.parts[step].body());
+      row.append(body);
+    } else if (state !== "open") {
+      name.append(el("small", "", state === "skipped" ? s.skipped : this.parts[step].value() || s.done));
+      const change = button("act", s.change, () => this.go(step));
+      change.setAttribute("aria-label", format(s.changeLabel, { step: s.steps[step] }));
+      row.append(change);
+    }
+    if (hadFocus && isOpen) name.focus({ preventScroll: true });
+  }
+
+  private go(step: Step): void {
+    const before = this.open;
+    this.open = step;
+    this.drawRow(before);
+    this.drawRow(step);
+    const row = this.rows.get(step)!;
+    row.querySelector<HTMLElement>("h2")!.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  }
+
+  /** On to the next step that is still open, else to the last. */
+  private settle(step: Step, state: "done" | "skipped"): void {
+    this.states.set(step, state);
+    void this.opts.mark(step, state);
+    const steps = this.shownSteps;
+    this.go(steps.slice(steps.indexOf(step) + 1).find((next) => this.states.get(next) === "open") ?? "simpleMode");
+  }
+
+  // ---- the steps -----------------------------------------------------------------------
+
+  /** `chosen`: whether there is anything to go on with; without, "Next" means the same as "Skip". */
+  private next(step: Step, chosen: (() => boolean) | null): HTMLElement {
+    const s = getStrings().setup;
+    const row = el("div", "step-row__do");
+    const next = button("btn", s.next, () => this.settle(step, chosen === null || chosen() ? "done" : "skipped"));
+    next.dataset["next"] = "";
+    row.append(next);
+    if (chosen) row.append(button("btn btn--text", s.skip, () => this.settle(step, "skipped")));
+    return row;
+  }
+
+  private sources(): HTMLElement[] {
+    const s = getStrings();
+    const few = (this.following ?? Infinity) < getConfig().ui.setup.fewSources;
+    const find = button(few ? "btn" : "btn btn--soft", s.settings.findSources, () => this.opts.actions.onOpenSources());
+    find.id = "setup-find";
+    const row = this.next("sources", null);
+    row.firstElementChild!.classList.toggle("btn--soft", few);
+    if (few) row.prepend(find);
+    else row.append(find);
+    const count = this.following === null ? [] : [el("p", "", plural(s.settings.followedCount, this.following))];
+    return [el("p", "hint", s.setup.sourcesText), ...count, row];
+  }
+
+  private outlets(kind: "primary" | "regional", text: string): HTMLElement[] {
+    const { actions } = this.opts;
+    const v = this.values!;
+    const list = outletChecks(kind, v, (ids) => {
+      v[kind] = ids;
+      void (kind === "primary" ? actions.onPrimary(ids) : actions.onRegional(ids));
+    });
+    return [el("p", "hint", text), list, this.next(kind === "primary" ? "primarySources" : "regionalOutlets", () => v[kind].length > 0)];
+  }
+
+  private town(): HTMLElement[] {
+    const v = this.values!;
+    const picker = weatherPicker("setup", v.weather, this.opts.actions, (now) => (v.weather = now));
+    return [el("p", "hint", getStrings().startPage.weather.hint), picker, this.next("town", () => v.weather.state !== "off")];
+  }
+
+  private textSize(): HTMLElement[] {
+    const v = this.values!;
+    const size = textSizeChoice("setup-size", (textSize) => {
+      v.appearance = { ...v.appearance, textSize };
+      this.opts.actions.onAppearance(v.appearance);
+    });
+    setChoice(size, v.appearance.textSize);
+    return [el("p", "hint", getStrings().setup.textSizeText), size, this.next("textSize", null)];
+  }
+
+  private helper(): HTMLElement[] {
+    const s = getStrings().setup;
+    const v = this.values!;
+    const name = textField("setup-helper", s.helperLabel, v.helperName, getConfig().startPage.plainStatus.maxHelperNameChars, (value) => {
+      v.helperName = value.trim();
+      void this.opts.actions.onHelperName(value).then((saved) => (v.helperName = saved));
+    });
+    const field = el("label", "field");
+    field.append(el("span", "field__label", s.helperLabel), name);
+    return [el("p", "hint", s.helperText), field, this.next("helperName", () => name.value.trim() !== "")];
+  }
+
+  private extras(): HTMLElement[] {
+    const { settings, setup, startPage } = getStrings();
+    const { actions } = this.opts;
+    const v = this.values!;
+    const list = el("div", "extras");
+    const add = (id: string, name: string, hint: string, on: boolean, change: (on: boolean) => void): void => {
+      const label = el("label", "switch");
+      const text = el("span", "", name);
+      text.append(el("small", "", hint));
+      label.append(switchInput(id, name, on, change), text);
+      list.append(label);
+    };
+    if (v.readerView !== undefined) {
+      add("setup-reader", startPage.reader.label, startPage.reader.hint, v.readerView, (on) => {
+        v.readerView = on;
+        actions.onReaderView(on);
+      });
+    }
+    if (v.backgroundRefresh !== undefined) {
+      add("setup-background", settings.background, settings.backgroundHint, v.backgroundRefresh, (on) => {
+        v.backgroundRefresh = on;
+        actions.onBackgroundRefresh(on);
+      });
+    }
+    // EXTENSION POINT: following hashtags automatically gets its switch here.
+    return [el("p", "hint", setup.extrasText), list, this.next("extras", null)];
+  }
+
+  private finish(): HTMLElement[] {
+    const s = getStrings().setup;
+    const end = (simple: boolean) => (): void => {
+      if (simple || this.values!.simpleMode) this.opts.actions.onSimpleMode(simple);
+      void this.opts.mark("simpleMode", simple ? "done" : "skipped");
+      this.opts.onClose();
+    };
+    const row = el("div", "step-row__do");
+    const yes = button("btn", s.finishButton, end(true));
+    yes.id = "setup-finish";
+    const no = button("btn btn--text", s.finishOther, end(false));
+    no.id = "setup-finish-other";
+    row.append(yes, no);
+    return [el("p", "hint", s.finishText), row];
+  }
+}
+
+function formatNames(names: string[]): string {
+  return names.length > 0 ? formatList(names) : "";
+}

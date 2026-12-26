@@ -1,4 +1,4 @@
-/* Sign-in (ui/FediLogin.ts): one calm column */
+/* Sign-in (ui/FediLogin.ts) and the setup checklist (ui/SetupView.ts): one calm column */
 .column { width: min(100% - 2 * var(--gutter), 42rem); margin-inline: auto; padding-block: 3.5rem 4rem; }
 .column--narrow { width: min(100% - 2 * var(--gutter), 32rem); }
 .column h1 { font-size: 2rem; line-height: 1.2; letter-spacing: -.015em; }
@@ -12,8 +12,41 @@
 .language { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s7); }
 .language .input { width: auto; min-width: 14rem; }
 
+/* The checklist takes the place of the news. */
+.is-setup > :not(#setup, dialog) { display: none; }
+.steps { margin-top: var(--s6); }
+.step-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; column-gap: var(--s4); align-items: center; min-height: 3.75rem; }
+.step-row__name { font-size: var(--t-m); font-weight: 400; line-height: 1.35; }
+.step-row__name small { display: block; color: var(--muted); font-size: var(--t-s); }
+.mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1.5px solid var(--edge); }
+.mark .i { width: 1.125rem; height: 1.125rem; stroke-width: 2.4; }
+.is-done .mark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.is-skipped .mark { color: var(--muted); }
+.is-open { align-items: start; margin-block: var(--s3); padding: var(--s5) var(--s5) var(--s5) 0; border-radius: var(--r-panel); background: var(--fill); }
+.is-open .mark { margin: 0 0 0 1.25rem; border-color: var(--accent); border-width: 3px; background: var(--bg); }
+.is-open { grid-template-columns: 3.25rem minmax(0, 1fr); }
+.is-open .step-row__name { min-height: 2rem; font-size: var(--t-l); font-weight: 600; line-height: 2rem; }
+.step-row__body { grid-column: 2; }
+.step-row__body > * + * { margin-top: var(--s4); }
+.step-row__body .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.step-row__body .check:hover { background: var(--fill-2); }
+.step-row__body .choice { background: var(--fill-2); }
+.step-row__body .hint { margin-top: 0; }
+.step-row__do { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.step-row__do .btn--text { margin-left: -.75rem; }
+.step-row .act { color: var(--accent); }
+.extras { display: grid; gap: var(--s4); }
+.extras .switch { align-items: flex-start; }
+.extras small { display: block; color: var(--muted); font-size: var(--t-s); line-height: 1.4; }
+.steps__later { margin: 1.5rem 0 0 -.75rem; }
+
 @container page (max-width: 43.74rem) {
   .column { padding-block: 2rem 3rem; }
   .column h1 { font-size: 1.75rem; }
   .language .input { min-width: 0; flex: 1; }
+  .step-row { column-gap: var(--s3); }
+  .is-open { margin-inline: -1rem; border-radius: 0; padding-right: 1rem; }
+  .is-open .mark { margin-left: 1rem; }
+  .step-row__body { grid-column: 1 / -1; margin: var(--s2) 0 0 1rem; }
+  .step-row__body .checks { grid-template-columns: minmax(0, 1fr); }
 }

@@ -573,6 +573,87 @@ const scenarios = {
     }
   },
 
+  /** The setup checklist: after the first sign-in by itself, step by step, and again from the settings. */
+  async setup() {
+    const step = "document.querySelector('.is-open')?.dataset.step ?? null";
+    const rows = "[...document.querySelectorAll('.step-row')].map((r) => r.dataset.step + ':' + (r.classList.contains('is-done') ? 'done ' : r.classList.contains('is-skipped') ? 'skipped ' : '') + (r.querySelector('small')?.textContent ?? ''))";
+    const state = "window.__fedi.storage.get('PROFILE', 'setupState', 3)";
+    {
+      const fake = server({ timeline: Array.from({ length: 120 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING)) });
+      const s = await session("setup", { height: 650, route: fake.route });
+      try {
+        const next = () => s.click(".is-open [data-next]");
+        await s.ev("(() => { document.querySelector('#login-instance').value = 'social.invalid'; document.querySelector('#login-submit').click(); return 0; })()");
+        check("signed in for the first time: the checklist, at its first step", (await s.until(step, (v) => v === "sources", 20_000)) === "sources" && (await s.ev("document.querySelector('#front-page').offsetParent")) === null);
+        check("…with the number of accounts followed", (await s.until("document.querySelector('.is-open').textContent", (t) => t.includes("24"))).includes("Sie folgen 24 Konten auf Mastodon."));
+        await s.shot("sources");
+        await next();
+        check("next: the main sources, with the keyboard at their heading", (await s.ev(step)) === "primarySources" && (await s.ev("document.activeElement.textContent")) === DE.setup.steps.primarySources);
+        await s.until("document.querySelectorAll('.is-open .check').length", (n) => n > 0, 30_000);
+        check("…the outlets come as the news arrive", (await s.ev("document.querySelectorAll('.is-open .check').length")) > 0);
+        await s.shot("primary");
+        const names = await s.ev("[...document.querySelectorAll('.is-open .check')].slice(0, 2).map((c) => { c.querySelector('input').click(); return c.textContent; })");
+        await next();
+        await s.click(".is-open .step-row__do .btn--text");
+        check("skipped", (await s.ev(step)) === "town" && (await s.ev(rows))[2] === `regionalOutlets:skipped ${DE.setup.skipped}`, await s.ev(rows));
+        await next();
+        check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[3].startsWith("town:skipped"));
+        await s.click("input[name=setup-size][value=large]");
+        check("the text size changes at once", (await s.ev("getComputedStyle(document.documentElement).fontSize")) === "18px");
+        await s.shot("textSize");
+        // Reloaded in the middle: it goes on where it was.
+        await s.until(`${state}.then((v) => v.steps.town)`, Boolean);
+        await reload(s.send);
+        check("opened again in the middle: the first open step", (await s.until(step, Boolean)) === "helperName", await s.ev(rows));
+        check("…and what was chosen is still there", (await s.until(rows, (r) => r[1].includes(names[0])))[1].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
+        await s.ev("(() => { const i = document.querySelector('#setup-helper'); i.value = 'Anna'; i.dispatchEvent(new Event('change')); return 0; })()");
+        await next();
+        check("no optional features here: the step isn't shown", (await s.ev(step)) === "simpleMode");
+        await s.shot("finish");
+        await s.click("[data-step=textSize] .act");
+        check("a finished step can be opened again", (await s.ev(step)) === "textSize");
+        await next();
+        await s.click("#setup-finish");
+        await s.until("!document.querySelector('#setup')", Boolean);
+        check("finished: the news, in simple mode", (await s.until(Q.order, (o) => o.length > 0, 30_000)).length > 0 && (await s.ev("document.querySelector('#discover-btn').offsetParent")) === null);
+        const kept = await s.ev(`Promise.all([${state}, ...["primarySources", "helperName", "simpleMode"].map((k) => window.__fedi.storage.get("PROFILE", k, 1))])`);
+        check("…everything stored", kept[0].running === false && kept[0].steps.simpleMode === "done" && kept[1].length === 2 && kept[2] === "Anna" && kept[3] === true, kept);
+        await reload(s.send);
+        await s.until(Q.order, (o) => o.length > 0);
+        check("…and it doesn't come up again", (await s.ev("document.querySelector('#setup')")) === null);
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await s.click("#settings-for-helper");
+        await s.click("#settings-tab-simple");
+        await s.click("#settings-setup");
+        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 6).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
+        await s.click("#setup-later");
+        check("\"Continue later\": back to the news", (await s.until("!document.querySelector('#setup') && document.querySelector('#front-page').offsetParent !== null", Boolean)) === true);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+    for (const lang of ["de-DE", "en-US"]) {
+      for (const [width, height, textSize] of [[1366, 650, "normal"], [1093, 520, "large"], [390, 844, "large"]]) {
+        const tag = `${lang} ${width}`;
+        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], setupState: [{ steps: {}, running: true, offered: true }, 3] } });
+        const s = await session(`setup-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", seed });
+        try {
+          for (let at = await s.until(step, Boolean); at; ) {
+            await sleep(150);
+            const cut = await s.ev(Q.cut);
+            check(`[${tag}] ${at}: fits`, cut.length === 0 && (await s.ev(Q.overflow)) <= 0, cut.slice(0, 4));
+            const small = await s.ev(Q.small);
+            check(`[${tag}] ${at}: every control at least 44 px`, small.length === 0, small.slice(0, 4));
+            await s.shot(at);
+            if (!(await s.click(".is-open [data-next]"))) break;
+            at = await s.ev(step);
+          }
+          reportErrors(s);
+        } finally { s.close(); }
+      }
+    }
+  },
+
   /** Every window, in both languages and at the three widths: nothing cut off, nothing too small to hit. */
   async windows() {
     for (const lang of ["de-DE", "en-US"]) {
@@ -751,7 +832,7 @@ const scenarios = {
       check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#pick-dialog .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
       for (const n of [1, 2, 3]) await s.click(`#pick-dialog .check:nth-child(${n}) input`);
       check("…three at most", (await s.ev("document.querySelectorAll('#pick-dialog input:disabled').length")) > 0);
-      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 2)", (v) => v?.primarySources === "done"))?.primarySources === "done");
+      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 3)", (v) => v?.steps.primarySources === "done"))?.steps.primarySources === "done");
       await s.click("#pick-done");
       check("…and named in the settings, which are still open", (await s.until("document.querySelector('#settings-page-sources .set__value').textContent", (t) => t.split(",").length === 3)).split(",").length === 3 && /settings/.test(await s.ev(Q.dialog)));
       await s.click("#settings-tab-simple");

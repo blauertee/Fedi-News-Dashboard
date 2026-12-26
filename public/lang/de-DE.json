@@ -158,7 +158,6 @@
     "saveLabel": "Merken: {title}",
     "savedLabel": "Gemerkt: {title}. Klicken, um es wieder zu entfernen",
     "options": "Optionen",
-    "optionsLabel": "Optionen: {title}",
     "menu": {
       "more": "Mehr davon",
       "less": "Weniger davon",
@@ -304,6 +303,9 @@
     "interestsHint": "Wovon es mehr und wovon es weniger geben soll.",
     "simple": "Einfacher Modus",
     "simpleHint": "Zeigt nur Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster.",
+    "openSetup": "Einrichtung noch einmal öffnen",
+    "openSetupHint": "Alle Schritte der ersten Einrichtung, mit dem, was schon erledigt ist.",
+    "openSetupButton": "Einrichtung öffnen",
     "logout": "Abmelden",
     "logoutHint": "Angemeldet bei {instance}.",
     "logoutHintAs": "Angemeldet bei {instance} als {account}."
@@ -313,6 +315,37 @@
     "regionalTitle": "Regionale Quellen auswählen",
     "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
     "done": "Fertig"
+  },
+  "setup": {
+    "title": "Einrichten",
+    "intro": "Richten Sie die Seite für jemanden ein, Schritt für Schritt. Alles lässt sich später ändern.",
+    "later": "Später weitermachen",
+    "next": "Weiter",
+    "skip": "Überspringen",
+    "change": "Ändern",
+    "changeLabel": "{step} ändern",
+    "done": "Erledigt",
+    "skipped": "Übersprungen",
+    "steps": {
+      "sources": "Nachrichtenquellen",
+      "primarySources": "Leitquellen",
+      "regionalOutlets": "Regionale Quellen",
+      "town": "Wetter",
+      "textSize": "Schriftgröße",
+      "helperName": "Hilfe",
+      "extras": "Zusätzliches",
+      "simpleMode": "Fertig"
+    },
+    "sourcesText": "Die Seite zeigt nur, was diese Quellen auf Mastodon veröffentlichen. Mit zehn bis dreißig wird jede Ausgabe gut gefüllt.",
+    "primaryText": "Welche ein bis drei Medien sollen im Überblick Vorrang haben?",
+    "regionalText": "Welche Quellen berichten aus der Gegend? Ihre Meldungen bekommen einen eigenen Bereich.",
+    "textSizeText": "Am besten wählt sie aus, wer die Seite später liest. Sie ändert sich sofort.",
+    "helperText": "Wer hilft, wenn etwas nicht mehr geht? Der Name steht dann auf der Seite. Ein Vorname genügt.",
+    "helperLabel": "Vorname",
+    "extrasText": "Was Sie sonst noch an- oder ausschalten können.",
+    "finishText": "Im einfachen Modus zeigt die Seite nur noch die Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster. Alles andere finden Sie dort unter „Für Helfer“.",
+    "finishButton": "Einfachen Modus einschalten",
+    "finishOther": "Ohne einfachen Modus fertig"
   },
   "interests": {
     "title": "Interessen",

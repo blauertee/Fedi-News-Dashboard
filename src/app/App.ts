@@ -7,6 +7,8 @@ import { CooccurrenceStore } from "../topics/CooccurrenceStore.js";
 import { InterestLearner } from "../topics/InterestLearner.js";
 import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { FediLogin } from "../ui/FediLogin.js";
+import { SetupView } from "../ui/SetupView.js";
+import { SetupStore } from "../startpage/SetupStore.js";
 import { InterestsDialog } from "../ui/InterestsDialog.js";
 import { interestRows } from "../topics/interestRows.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
@@ -54,6 +56,7 @@ interface Session {
   statsUpdater: StatsUpdater;
   services: StartPageServices;
   interests: InterestsDialog;
+  setup: SetupView;
   discover: DiscoverController;
 }
 
@@ -91,6 +94,8 @@ export class App {
   /** There is a pool — saved, or loaded for the first time — and the scheduler owns refreshes. */
   private poolReady = false;
   private olderExhausted = false;
+  /** The setup checklist came up by itself, before the news were seen. */
+  private setupFirst = false;
   /** What the refresh running now has found so far, and who waits for the rest of it. */
   private arrived: NewsItem[] = [];
   private onFetched: (() => void) | null = null;
@@ -143,6 +148,7 @@ export class App {
         log.info("OAuth redirect detected; completing login");
         try {
           await this.auth.completeLogin(returned, this.authFlow.redirectUri());
+          await this.offerSetup();
         } catch (err) {
           log.error("completeLogin failed", err);
           // Don't land silently on the login screen: say what happened there.
@@ -216,6 +222,11 @@ export class App {
     location.reload();
   }
 
+  /** Signed in for the first time on this device: the setup checklist comes first. */
+  private async offerSetup(): Promise<void> {
+    await attempt("offer the setup", new SetupStore(this.platform.storage).offer());
+  }
+
   private showLogin(): FediLogin {
     log.info("no session; showing login");
     const login = new FediLogin(
@@ -239,6 +250,7 @@ export class App {
       const answer = await this.authFlow.authorize(url);
       if (answer) {
         await this.auth.completeLogin(answer, this.authFlow.redirectUri());
+        await this.offerSetup();
         location.reload(); // re-boot with a fresh shell; `start` finds the session
       }
     } catch (err) {
@@ -312,6 +324,7 @@ export class App {
       onBackgroundOff: () => this.wallChannel.post({ type: "stopBackground" }),
       onOpenSources: () => this.session?.discover.open(),
       onOpenInterests: () => void interests.open(),
+      onOpenSetup: () => void this.openSetup(),
       onLogout: () => logout.open(),
     });
     this.session = {
@@ -320,6 +333,12 @@ export class App {
       settings,
       services,
       interests,
+      setup: new SetupView({
+        actions: settings.actions,
+        progress: () => services.setup.progress(),
+        mark: async (step, state) => void (await attempt("note a setup step", services.setup.mark(step, state))),
+        onClose: () => void this.closeSetup(),
+      }),
       refresher: new FeedRefresher(this.platform, this.settings, this.topicStore, instance),
       statsUpdater: new StatsUpdater(this.platform, this.topicStore, instance),
       discover: this.createDiscover(api, services),
@@ -335,6 +354,11 @@ export class App {
       void front.renderWeather();
     });
 
+    if ((await services.setup.isRunning()) && !(await services.prefs.simpleMode())) {
+      this.setupFirst = true;
+      await this.openSetup();
+    }
+
     // The edition first: painted from storage, or — when it is time for a new
     // one — prepared, which may fetch (`fetchNews`). Then the pool, and the
     // scheduler, which refreshes only when the interval has passed since the last
@@ -347,6 +371,7 @@ export class App {
       front.poolChanged();
     }
     this.poolReady = true;
+    void this.session.setup.outletsChanged();
     await this.startScheduler();
     front.poolChanged();
     void this.maybeOpenDiscover();
@@ -443,11 +468,44 @@ export class App {
       settings: this.settings,
       canFollow: () => this.auth.canFollow(),
       onAllowFollowing: () => this.allowFollowing(),
-      onFollowed: (ids) => {
+      onFollowed: async (ids) => {
         void attempt("note a setup step", services.setup.mark("sources"));
-        return this.seedFromFollowed(api, ids);
+        const { setup } = this.session!;
+        void setup.countSources();
+        const left = await this.seedFromFollowed(api, ids);
+        void setup.outletsChanged();
+        return left;
       },
     });
+  }
+
+  /** The setup checklist in place of the news, which go on being fetched. */
+  private async openSetup(): Promise<void> {
+    const { setup, services } = this.session!;
+    if (setup.isShown) return;
+    await attempt("note that the setup is open", services.setup.setRunning(true));
+    await setup.show();
+    this.root.append(setup.element);
+    this.root.classList.add("is-setup");
+    window.scrollTo(0, 0);
+  }
+
+  /** Finished, or to be continued later: to the news. */
+  private async closeSetup(): Promise<void> {
+    const { setup, services, settings, front } = this.session!;
+    await settings.settled();
+    await attempt("note that the setup is closed", services.setup.setRunning(false));
+    const sourcesChanged = setup.hide();
+    setup.element.remove();
+    this.root.classList.remove("is-setup");
+    window.scrollTo(0, 0);
+    // An edition nobody has seen yet is made again with the sources chosen just now.
+    if (sourcesChanged && this.setupFirst && front.page.shown) {
+      await front.forget();
+      await front.composeAnew();
+    }
+    this.setupFirst = false;
+    void this.maybeOpenDiscover();
   }
 
   /**
@@ -459,6 +517,7 @@ export class App {
   private async maybeOpenDiscover(): Promise<void> {
     const flags = new DiscoverFlags(this.platform.storage);
     if (await flags.takeResume()) return this.session?.discover.open();
+    if (this.session?.setup.isShown) return; // finding sources is its first step
     if (!getConfig().ui.discover.firstRunAutoOpen || (this.session?.pool.currentItems.length ?? 0) > 0) return;
     if (await flags.takeFirstRun()) this.session?.discover.open();
   }

@@ -116,7 +116,7 @@ const PICTURE = picture();
  * in `broken`). `set()` changes it while a check runs; `delayMs` makes it slow.
  */
 export function server(opts = {}) {
-  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], ...opts };
+  const state = { timeline: [], apiStatus: 200, headers: {}, delayMs: 0, broken: [], lists: [], following: 24, ...opts };
   const requests = [];
   const route = async (req) => {
     const u = new URL(req.url);
@@ -134,6 +134,11 @@ export function server(opts = {}) {
     requests.push(req.url);
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
     if (state.apiStatus !== 200) return { status: state.apiStatus, body: { error: "stubbed" }, headers: state.headers };
+    if (u.pathname === "/api/v1/accounts/verify_credentials") return { status: 200, body: { id: "1", acct: "sam", display_name: "Sam", url: "", followers_count: 0, following_count: state.following } };
+    if (u.pathname === "/api/v1/apps") return { status: 200, body: { client_id: "client", client_secret: "secret" } };
+    // Signed in and agreed in no time: straight back with a code.
+    if (u.pathname === "/oauth/authorize") return { status: 302, body: "", headers: { Location: `${u.searchParams.get("redirect_uri")}?code=abc&state=${u.searchParams.get("state")}` } };
+    if (u.pathname === "/oauth/token") return { status: 200, body: { access_token: "x", scope: "read" } };
     if (u.pathname === "/api/v1/lists") return { status: 200, body: state.lists };
     if (u.pathname === "/api/v1/timelines/home") {
       const since = u.searchParams.get("since_id");

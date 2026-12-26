@@ -36,8 +36,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .btn--text:hover { background: var(--fill); }
 .btn--alert { background: var(--fill); color: var(--alert); }
 .btn--alert:hover { background: var(--fill-2); }
-.btn--primary { background: var(--accent); color: var(--on-accent); }  /* over .btn--soft, where a dialog switches */
-.btn--primary:hover { background: var(--accent-hover); }
 .btn--l { min-height: 3.25rem; padding-inline: 1.75rem; }
 .btn:disabled, .btn[aria-disabled="true"], .act:disabled { opacity: .6; cursor: default; }
 /* On a tinted panel the soft button takes the page colour, so it stays visible. */

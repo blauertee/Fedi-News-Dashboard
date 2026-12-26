@@ -56,8 +56,9 @@ export const SAVED_STORIES = { key: "savedStories", rev: 1 } as const;
 export const APPEARANCE = { key: "appearance", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
- *  device or account, so it is never exported. Rev 2: the "shortcuts" step is gone. */
-export const SETUP_STATE = { key: "setupState", rev: 2 } as const;
+ *  device or account, so it is never exported. Rev 3: whether the checklist is
+ *  to be shown is kept beside the steps. */
+export const SETUP_STATE = { key: "setupState", rev: 3 } as const;
 
 /**
  * PROFILE keys of features that are gone. Nothing reads them any more; a

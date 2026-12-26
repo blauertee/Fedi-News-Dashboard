@@ -43,6 +43,7 @@ export interface SettingsDeps {
   onBackgroundOff(): void;
   onOpenSources(): void;
   onOpenInterests(): void;
+  onOpenSetup(): void;
   onLogout(): void;
 }
 
@@ -139,6 +140,7 @@ export class SettingsController {
         await this.write(deps.blockedOutlets.unblock(id));
         deps.steering.blocked.delete(id);
       },
+      onOpenSetup: () => deps.onOpenSetup(),
       onOpenInterests: () => deps.onOpenInterests(),
       onLogout: () => deps.onLogout(),
       onClose: () => {

@@ -206,8 +206,6 @@ export interface Strings {
     /** `{title}` */
     savedLabel: string;
     options: string;
-    /** `{title}` */
-    optionsLabel: string;
     menu: {
       more: string;
       less: string;
@@ -379,6 +377,9 @@ export interface Strings {
     interestsHint: string;
     simple: string;
     simpleHint: string;
+    openSetup: string;
+    openSetupHint: string;
+    openSetupButton: string;
     logout: string;
     /** `{instance}` */
     logoutHint: string;
@@ -391,6 +392,39 @@ export interface Strings {
     regionalTitle: string;
     empty: string;
     done: string;
+  };
+  /** ui/SetupView.ts — for the helper who sets the page up. */
+  setup: {
+    title: string;
+    intro: string;
+    later: string;
+    next: string;
+    skip: string;
+    change: string;
+    /** `{step}` */
+    changeLabel: string;
+    done: string;
+    skipped: string;
+    steps: {
+      sources: string;
+      primarySources: string;
+      regionalOutlets: string;
+      town: string;
+      textSize: string;
+      helperName: string;
+      extras: string;
+      simpleMode: string;
+    };
+    sourcesText: string;
+    primaryText: string;
+    regionalText: string;
+    textSizeText: string;
+    helperText: string;
+    helperLabel: string;
+    extrasText: string;
+    finishText: string;
+    finishButton: string;
+    finishOther: string;
   };
   /** ui/InterestsDialog.ts */
   interests: {

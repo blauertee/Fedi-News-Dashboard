@@ -76,12 +76,3 @@
   :root[data-text="large"] { font-size: 125%; }
   :root[data-text="xlarge"] { font-size: 137.5%; }
 }
-
-/* Names the older dialogs still use (Discover, Interests, sign-in). */
-:root {
-  --surface: var(--bg);
-  --surface-2: var(--fill);
-  --text: var(--ink);
-  --text-dim: var(--muted);
-  --radius: var(--r-panel);
-}

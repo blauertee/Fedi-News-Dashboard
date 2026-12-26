@@ -833,7 +833,12 @@ export interface AppConfig {
        */
       queueGapMs: number;
     };
-    /** ui/InterestsDialog.ts */
+    /** ui/SetupView.ts — the checklist for whoever sets the page up. */
+    setup: {
+      /** Following fewer accounts than this, finding more is the thing to do. */
+      fewSources: number;
+    };
+    /** ui/InterestsDialog.ts, topics/interestRows.ts */
     interests: {
       /** Neutral affinity on the −1..1 scale; learning and manual picks centre here. */
       neutral: number;
@@ -1619,6 +1624,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       maxAspect: 2.4,
       queueGapMs: 5000,
     },
+    setup: { fewSources: 5 },
     interests: {
       neutral: 0,
       levels: [-1, -0.5, 0, 0.5, 1],
