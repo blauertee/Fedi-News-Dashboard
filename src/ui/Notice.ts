@@ -14,10 +14,12 @@ export interface Notice {
   helper?: { text: string; action: NoticeAction | null };
   /** A passing remark: one quiet line, gone with the next step. */
   line?: boolean;
+  /** It is on the page now. */
+  onShown?(): void;
 }
 
 /** What a notice is about, most important first; only the first there is, is shown. */
-const KINDS = ["trouble", "pictures", "past", "stale", "note"] as const;
+const KINDS = ["trouble", "pictures", "past", "stale", "note", "tag", "readOn"] as const;
 export type NoticeKind = (typeof KINDS)[number];
 
 /** When a message may appear: at once, or when the page changes anyway. */
@@ -40,6 +42,11 @@ export class NoticeSlot {
     this.element.setAttribute("role", "status");
   }
 
+  /** What is said right now. */
+  get current(): NoticeKind | null {
+    return this.element.classList.contains("notices--gone") ? null : this.shownKind;
+  }
+
   /** In simple mode the technical part waits behind "For the helper"; else it is said straight away. */
   setSimple(simple: boolean): void {
     this.simple = simple;
@@ -53,6 +60,14 @@ export class NoticeSlot {
     this.element.classList.toggle("notices--gone", this.shownKind !== null && !this.notices.has(this.shownKind));
   }
 
+  /** The next step: what was only said in passing, and has been seen, is over. */
+  clearPassing(): void {
+    this.notices.delete("note");
+    this.notices.delete("readOn");
+    if (this.shownKind === "tag") this.notices.delete("tag");
+    this.settle();
+  }
+
   /** The page changes anyway: show what there is to say. */
   settle(): void {
     this.element.classList.remove("notices--gone");
@@ -63,6 +78,7 @@ export class NoticeSlot {
     if (key === this.shown) return;
     this.shown = key;
     this.element.replaceChildren(...(first ? [draw(first, this.simple)] : []));
+    first?.onShown?.();
   }
 }
 

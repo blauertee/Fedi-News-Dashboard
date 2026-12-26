@@ -33,6 +33,16 @@ export interface MastodonList {
   title: string;
 }
 
+/** A hashtag as the server describes it (`GET /api/v1/tags/:name`, Mastodon 4.0+). */
+export interface TagInfo {
+  /** As it is usually written there, without `#`. */
+  name: string;
+  /** Use on this server per day, newest (today, still running) first. */
+  history: { day: number; uses: number; accounts: number }[];
+  /** Whether the user follows it; undefined when the server doesn't say. */
+  following?: boolean;
+}
+
 /**
  * The user's server understood a follow but won't do it for this account (it is
  * blocked, blocks the user, has moved, or its server is blocked) — Mastodon's
@@ -251,6 +261,63 @@ export class MastodonApi {
     return (await res.json<RawStatus[]>()).map((s) => mapStatus(s, this.instance));
   }
 
+  // --- hashtags ------------------------------------------------------------
+  // Mastodon 4.0+; other servers answer 404. Reading one is public, the list of
+  // followed ones needs `read`, following `write:follows`.
+
+  /** `GET /api/v1/tags/:name` — a week of use, and whether the user follows it. */
+  tag(name: string): Promise<TagInfo> {
+    return this.tagRequest(name, "", "GET");
+  }
+
+  /** `POST /api/v1/tags/:name/follow` — posts with it join the home timeline from now on. */
+  followTag(name: string): Promise<TagInfo> {
+    return this.tagRequest(name, "/follow", "POST");
+  }
+
+  /** `POST /api/v1/tags/:name/unfollow` — Mastodon also takes its posts out of the home timeline again. */
+  unfollowTag(name: string): Promise<TagInfo> {
+    return this.tagRequest(name, "/unfollow", "POST");
+  }
+
+  /** `GET /api/v1/followed_tags` — names, newest follow first; `complete` = that was all of them. */
+  async followedTags(limit: number): Promise<{ names: string[]; complete: boolean }> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    const res = await this.net.api({
+      url: this.url(`/api/v1/followed_tags?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "followed tags");
+    const names = (await res.json<RawTag[]>()).map((t) => t.name);
+    return { names, complete: nextMaxId(res.headers["link"]) === null };
+  }
+
+  /** `GET /api/v1/timelines/tag/:name` — the latest public posts with a hashtag. */
+  async tagTimeline(name: string, limit: number): Promise<MastodonStatus[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    const res = await this.net.api({
+      url: this.url(`/api/v1/timelines/tag/${encodeURIComponent(name)}?${params.toString()}`),
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, "tag timeline");
+    return (await res.json<RawStatus[]>()).map((s) => mapStatus(s, this.instance));
+  }
+
+  private async tagRequest(name: string, action: string, method: "GET" | "POST"): Promise<TagInfo> {
+    const res = await this.net.api({
+      url: this.url(`/api/v1/tags/${encodeURIComponent(name)}${action}`),
+      method,
+      responseType: "json",
+    });
+    if (!res.ok) this.fail(res, `tag${action || " lookup"}`);
+    const raw = await res.json<RawTag>();
+    return {
+      name: raw.name,
+      history: (raw.history ?? []).map((h) => ({ day: num(Number(h.day)), uses: num(Number(h.uses)), accounts: num(Number(h.accounts)) })),
+      ...(typeof raw.following === "boolean" ? { following: raw.following } : {}),
+    };
+  }
+
   private async postRelationship(accountId: string, action: "follow" | "unfollow"): Promise<Relationship> {
     const res = await this.net.api({
       url: this.url(`/api/v1/accounts/${encodeURIComponent(accountId)}/${action}`),
@@ -290,6 +357,15 @@ interface RawAccount {
   display_name: string;
   url: string;
   followers_count: number;
+  created_at?: string;
+  limited?: boolean;
+}
+
+interface RawTag {
+  name: string;
+  /** Numbers as strings. */
+  history?: { day: string; uses: string; accounts: string }[];
+  following?: boolean;
 }
 
 interface RawList {
@@ -336,6 +412,10 @@ interface RawStatus {
   reblog: RawStatus | null;
   media_attachments: RawMedia[];
   account: RawAccount;
+  language?: string | null;
+  in_reply_to_id?: string | null;
+  sensitive?: boolean;
+  spoiler_text?: string;
 }
 
 /** `instance` completes the address of its own accounts, which it sends without a domain. */
@@ -346,6 +426,8 @@ function mapAccount(a: RawAccount, instance: string): Account {
     displayName: a.display_name,
     url: a.url,
     followersCount: a.followers_count,
+    ...(a.created_at ? { createdAt: a.created_at } : {}),
+    ...(a.limited ? { limited: true } : {}),
   };
 }
 
@@ -396,5 +478,9 @@ function mapStatus(s: RawStatus, instance: string): MastodonStatus {
     reblog: s.reblog ? mapStatus(s.reblog, instance) : null,
     mediaAttachments: (s.media_attachments ?? []).map(mapMedia),
     account: mapAccount(s.account, instance),
+    language: s.language ?? null,
+    isReply: Boolean(s.in_reply_to_id),
+    sensitive: s.sensitive ?? false,
+    spoilerText: s.spoiler_text ?? "",
   };
 }

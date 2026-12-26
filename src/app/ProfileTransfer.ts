@@ -5,6 +5,7 @@ import {
   BLOCKED_OUTLETS,
   FEED_KNOBS,
   FEED_SOURCE,
+  HASHTAG_FOLLOW,
   HELPER_NAME,
   PRIMARY_SOURCES,
   PROFILE_EPOCH,
@@ -145,7 +146,7 @@ function transferRules(): Map<string, TransferRule> {
  * is loaded (the file may come from another account, where e.g. a list id means
  * nothing).
  */
-export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key];
+export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key];
 
 /** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {

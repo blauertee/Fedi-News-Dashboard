@@ -1,6 +1,7 @@
 import type { SectionId } from "../domain/models.js";
 import { editionDay, type Daypart } from "./editionLogic.js";
 import type { EditionPage, StorySnapshot } from "./editionPage.js";
+import type { Zone } from "../hashtags/evidence.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
 
@@ -21,6 +22,8 @@ export interface FrontView {
   stories: StorySnapshot[];
   /** "What happened next" (overview only). */
   followUps: StorySnapshot[];
+  /** "On your topics" (overview only): what followed hashtags brought. */
+  topics: StorySnapshot[];
   /** Top stories that belong to this section, already on the overview. */
   already: StorySnapshot[];
 }
@@ -40,7 +43,7 @@ export function frontViews(page: EditionPage): FrontView[] {
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const overview = view("overview", top, top.find((s) => s.url === page.lead) ?? pictured(top));
   const followUps = of("continuity");
-  return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps }, ...inner];
+  return top.length + followUps.length === 0 ? inner : [{ ...overview, followUps, topics: of("topics") }, ...inner];
 }
 
 function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView[] {
@@ -48,7 +51,7 @@ function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | 
 }
 
 function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null): FrontView {
-  return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], already: [] };
+  return { id, lead, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
 }
 
 /** Satire, opinion, stories for subscribers and live formats never stand at the top of a view. */
@@ -63,7 +66,21 @@ function pictured(stories: StorySnapshot[]): StorySnapshot | null {
 
 /** Every story of a view that is drawn in it, in order. */
 export function storiesIn(v: FrontView): StorySnapshot[] {
-  return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps];
+  return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps, ...v.topics];
+}
+
+/** In which zone of the page each story stands: how likely one is opened depends on that, too (`hashtags/evidence`). */
+export function zonesOf(views: readonly FrontView[]): Map<string, Zone> {
+  const { lowRowFrom } = getConfig().hashtagFollow.evidence;
+  const zones = new Map<string, Zone>();
+  for (const v of views) {
+    const overview = v.id === "overview";
+    if (v.lead) zones.set(v.lead.url, overview ? "lead" : "sectionLead");
+    v.stories.forEach((s, i) => zones.set(s.url, overview ? "top" : i < lowRowFrom ? "row" : "lowRow"));
+    for (const s of v.followUps) zones.set(s.url, "followUp");
+    for (const s of v.topics) zones.set(s.url, "topics");
+  }
+  return zones;
 }
 
 /** The headline that stands for a view: in the contents list, and as "Next: …". Not a joke, if there is another. */

@@ -161,6 +161,8 @@ export class StatsUpdater {
     const topicScore = await this.topicScorer().snapshot();
     const lists = await loadOutletLists(this.platform.storage);
     for (const n of next) {
+      // Now shared by somebody the user follows: no longer "via" a hashtag.
+      if (n.viaTag && knownStatuses.get(n.canonicalUrl)?.some((s) => !s.viaTag)) delete n.viaTag;
       applyOutletLists(n, lists);
       n.popularity = ranker.popularity(snapshot, n.outletDomain, n.engagement);
       ranker.applyScore(n, topicScore);

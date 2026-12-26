@@ -43,6 +43,7 @@ import { DiscoverController } from "./DiscoverController.js";
 import { DiscoverFlags } from "./DiscoverFlags.js";
 import { SourceSeeder } from "./SourceSeeder.js";
 import { createStartPageServices, type StartPageServices } from "../startpage/services.js";
+import { HashtagFeature } from "./HashtagFeature.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
 import { MAX_TIMER_MS } from "../util/timer.js";
@@ -58,6 +59,7 @@ interface Session {
   refresher: FeedRefresher;
   statsUpdater: StatsUpdater;
   services: StartPageServices;
+  hashtags: HashtagFeature;
   interests: InterestsDialog;
   setup: SetupView;
   discover: DiscoverController;
@@ -279,6 +281,14 @@ export class App {
     // user's lists, which only the feed-source picker needs, are fetched there.
     const api = new MastodonApi(this.platform.net, instance);
     const services = createStartPageServices(this.platform);
+    const hashtags = new HashtagFeature({
+      platform: this.platform,
+      api,
+      feedSource: () => this.settings.feedSource,
+      canFollow: () => this.auth.canFollow(),
+      allowFollowing: () => void this.signInAgain(),
+      announce: () => this.wallChannel.post({ type: "hashtags" }),
+    });
     const pool: NewsPool = new NewsPool([], (domain) => blocked.has(domain) || front.steering.blocked.has(domain), dismissed, () => front.page.storyUrls());
     const front: FrontPageController = new FrontPageController(this.root, {
       platform: this.platform,
@@ -287,6 +297,7 @@ export class App {
       channel: this.wallChannel,
       services,
       learner: this.learner,
+      hashtags,
       blockedOutlets: this.blockedOutlets,
       instance,
       lastRefreshAt: () => this.wallCache.loadLastFetch(),
@@ -311,6 +322,7 @@ export class App {
       platform: this.platform,
       settings: this.settings,
       services,
+      hashtags,
       blockedOutlets: this.blockedOutlets,
       steering: front.steering,
       instance,
@@ -340,6 +352,7 @@ export class App {
       front,
       settings,
       services,
+      hashtags,
       interests,
       setup: new SetupView({
         actions: settings.actions,
@@ -672,8 +685,8 @@ export class App {
 
   /** What a refresh cycle works with in this tab. */
   private cycleDeps(): RefreshCycleDeps {
-    const { refresher, statsUpdater, services } = this.session!;
-    return { refresher, statsUpdater, wallCache: this.wallCache, channel: this.wallChannel, startPage: services };
+    const { refresher, statsUpdater, services, hashtags } = this.session!;
+    return { refresher, statsUpdater, wallCache: this.wallCache, channel: this.wallChannel, startPage: services, hashtags: hashtags.controller };
   }
 
   /**
@@ -815,6 +828,9 @@ export class App {
       case "older":
         pool.appendItems(msg.items);
         front.poolChanged();
+        return;
+      case "hashtags":
+        void this.session.hashtags.sync();
         return;
       case "reset":
         void this.adoptRebuild();
@@ -963,13 +979,16 @@ export class App {
    * Log out: revoke + wipe the session (token, cache). `keepProfile` keeps the
    * learned interests, blocked outlets and settings on this device (the feed
    * source resets to Home — a list belongs to the account); otherwise the
-   * profile is wiped too. Every other tab reloads to the login screen.
+   * profile is wiped too, and with it goes the record of the hashtags the app follows:
+   * they are unfollowed first. Every other tab reloads to the login screen.
    */
   private async handleLogout(keepProfile: boolean): Promise<void> {
     log.info("logging out", { keepProfile });
     this.scheduler.stop();
     this.session?.front.stop();
     this.wallChannel.post({ type: "stopBackground" });
+    // While the token still works.
+    if (this.session) await attempt("settle the followed hashtags", this.session.hashtags.controller.signingOut(keepProfile));
     await this.auth.logout();
     if (keepProfile) {
       // Refused when another tab has just replaced the profile; the others must hear of the logout all the same.

@@ -6,6 +6,7 @@ import type { StartPageServices } from "../startpage/services.js";
 import type { InterestLearner } from "../topics/InterestLearner.js";
 import type { BlockedOutletStore } from "./BlockedOutletStore.js";
 import type { NewsItem } from "../domain/models.js";
+import type { HashtagFeature } from "./HashtagFeature.js";
 import { DismissedStore } from "./DismissedStore.js";
 import { EditionDesk } from "./EditionDesk.js";
 import { EditionStore, type CurrentEdition, type Place } from "./EditionStore.js";
@@ -40,6 +41,8 @@ export interface FrontPageDeps {
   channel: TabChannel<WallMessage>;
   services: StartPageServices;
   learner: InterestLearner;
+  /** Notes what is read, if following hashtags is switched on, and announces a change. */
+  hashtags: HashtagFeature;
   blockedOutlets: BlockedOutletStore;
   instance: string;
   /** Last successful refresh by any tab or the background. */
@@ -123,14 +126,21 @@ export class FrontPageController {
       learner: deps.learner,
       blockedOutlets: deps.blockedOutlets,
       dismissedStories: new DismissedStore(storage),
-      onDismissed: (url, dismissed) => deps.channel.post({ type: "dismissed", url, dismissed }),
+      onDismissed: (url, dismissed) => {
+        if (!dismissed) deps.hashtags.dismissed(url, false);
+        deps.channel.post({ type: "dismissed", url, dismissed });
+      },
     });
     const { pool } = deps;
     this.desk = new EditionDesk({ storage, pool, editions: this.editions, history: this.history, steering: this.steering, rescore: () => deps.rescore() });
     this.player = new VideoPlayerDialog(root, {
       embeds: platform.embeds,
       onOpenExternal: (url) => platform.opener.open(url),
-      onOpen: (item) => void attempt("learn from a click", deps.learner.reinforce(item.topics)),
+      onOpen: (item) => {
+        const story = this.storyOf(item.canonicalUrl);
+        if (story) deps.hashtags.opened(story);
+        void attempt("learn from a click", deps.learner.reinforce(item.topics));
+      },
       onStart: (item) => this.markRead(item.canonicalUrl),
       nextAfter: (item) => this.videoAfter(item),
       save: {
@@ -179,6 +189,7 @@ export class FrontPageController {
       onOpenSaved: () => void this.savedDialog.open(),
       onOpenSettings: () => deps.onOpenSettings(),
     });
+    deps.hashtags.attach(this.page, (text) => this.toast.show(text));
     // After the page has built its frame, which empties `root`.
     root.append(this.player.element);
     this.why = new WhyDialog(root, (url) => platform.opener.open(url));
@@ -366,7 +377,7 @@ export class FrontPageController {
   private offerToReadOn(): void {
     const on = this.page.readOn;
     if (!on) return;
-    this.page.setNotice("note", { text: getStrings().view.overviewRead, action: { label: on.label, onClick: () => on.go() } });
+    this.page.setNotice("readOn", { text: getStrings().view.overviewRead, action: { label: on.label, onClick: () => on.go() } });
   }
 
   /** The pool is old: wait a moment for a refresh, with a page that says so. */
@@ -422,6 +433,7 @@ export class FrontPageController {
     const isNews = note !== undefined && note > 0;
     const text = isNews ? plural(getStrings().update.newEditionNote, note, { time: formatTime(page.composedAt) }) : "";
     this.page.setNotice("note", isNews ? { text, line: true } : null);
+    this.page.setNotice("readOn", null);
     if (note !== undefined) this.page.focusView();
     this.say({ kind: "current" });
     this.poolChanged();
@@ -553,6 +565,7 @@ export class FrontPageController {
     const s = getStrings().edition;
     this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null }, entry);
     this.page.setNotice("note", null);
+    this.page.setNotice("readOn", null);
     this.page.setNotice("past", {
       text: format(s.viewingPast, { from: editionFrom(page, Date.now()) }),
       action: { label: s.toCurrent, onClick: () => void this.showEdition(null) },
@@ -645,6 +658,7 @@ export class FrontPageController {
   /** The user has opened a story, whichever way. */
   private seen(story: StorySnapshot): void {
     this.markRead(story.url);
+    this.deps.hashtags.opened(story);
     void attempt("learn from a click", this.deps.learner.reinforce(story.topics));
   }
 
@@ -720,6 +734,7 @@ export class FrontPageController {
       this.page.unhideStory(card);
       return this.toast.show(s.notKept);
     }
+    if (action === "less") this.deps.hashtags.dismissed(story.url, true); // hiding an outlet says nothing about the topic
     const { topic } = done;
     const less = topic ? format(s.lessOf, { topic }) : s.less;
     this.toast.show(action === "less" ? less : format(s.blocked, { outlet: story.outlet }), back);

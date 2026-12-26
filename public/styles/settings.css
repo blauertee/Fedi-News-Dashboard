@@ -32,6 +32,8 @@
 .names .btn--text { flex: none; margin-right: -.75rem; font-size: var(--t-s); }
 
 .names__none { color: var(--muted); }
+.names__all { margin-top: var(--s2); }
+.hashtags > * + * { margin-top: 1.75rem; }
 .sets__note:empty { display: none; }
 .set__message { grid-column: 1 / -1; }
 .set__message--error { color: var(--alert); }

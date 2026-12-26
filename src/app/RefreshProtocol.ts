@@ -65,6 +65,8 @@ export type WallMessage =
    * the old account is written after it. Tabs ignore it.
    */
   | { type: "stopBackground" }
+  /** The followed hashtags or the switch for them changed (already stored); tabs look again. */
+  | { type: "hashtags" }
   /** The user logged out; every tab reloads (to the login screen). */
   | { type: "loggedOut" }
   /** A saved profile file was loaded (settings + interests replaced); every tab reloads. */

@@ -6,7 +6,7 @@ import { httpUrl } from "../util/url.js";
 import { arrowTarget, button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
 
-/** `lead`: the view's larger story. `item`: one of the two-column rows. `text`: a follow-up, without a picture. */
+/** `lead`: the view's larger story. `item`: one of the two-column rows. `text`: a follow-up, or one a hashtag brought, without a picture. */
 export type StoryForm = "lead" | "item" | "text";
 export type SteerAction = "more" | "less" | "block" | "why";
 
@@ -186,6 +186,8 @@ export class StoryCard {
     if (this.plays && video?.durationSec && !this.hasPicture) {
       p.append(" ", el("span", "", format(getStrings().video.minutes, { duration: formatDuration(video.durationSec) })));
     }
+    const { viaTag } = this.story;
+    if (viaTag) p.append(" ", el("span", "meta__via", format(getStrings().overview.viaTag, { tag: viaTag })));
     const flag = flags?.satire ? s.satire : flags?.opinion ? s.opinion : flags?.paywalled ? s.paywalled : null;
     if (flag) p.append(" ", el("span", "meta__flag", flag));
     return p;

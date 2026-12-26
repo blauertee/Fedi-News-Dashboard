@@ -190,6 +190,10 @@ export interface Strings {
     followUps: string;
     /** `{title}` */
     youRead: string;
+    /** The block of stories that followed hashtags brought. */
+    yourTopics: string;
+    /** `{tag}` — on each of them. */
+    viaTag: string;
   };
   /** ui/StoryCard.ts — one story. */
   story: {
@@ -253,6 +257,8 @@ export interface Strings {
   /** ui/WhyDialog.ts — "Why am I seeing this?" */
   why: {
     title: string;
+    /** `{tag}` */
+    tag: string;
     /** `{account}` */
     postedBy: string;
     /** `{outlets}` — two or more */
@@ -281,6 +287,50 @@ export interface Strings {
   /** ui/Notice.ts */
   notice: {
     forHelper: string;
+  };
+  /** ui/HashtagSettings.ts, ui/hashtagText.ts, app/HashtagFeature.ts — hashtags followed for the user. `{tag}` throughout. */
+  hashtags: {
+    label: string;
+    hint: string;
+    list: string;
+    none: string;
+    /** `{opened}` */
+    reason: Plural;
+    /** Follows `reason` after a space. */
+    reasonWeeks: Plural;
+    reasonExplicit: string;
+    stop: string;
+    stopLabel: string;
+    never: string;
+    neverLabel: string;
+    neverNote: string;
+    leaving: string;
+    allowAgain: string;
+    allowAgainLabel: string;
+    stopAll: string;
+    problem: {
+      permission: string;
+      unsupported: string;
+      listFeed: string;
+    };
+    /** The line on the page: newly followed, because it is read or was asked for. */
+    followed: string;
+    followedExplicit: string;
+    /** …or given up, and why. */
+    left: {
+      faded: string;
+      flood: string;
+      silent: string;
+      hidden: string;
+      replaced: string;
+    };
+    undo: string;
+    followAgain: string;
+    /** Answers to the two buttons. */
+    stopped: string;
+    stopLater: string;
+    followedAgain: string;
+    failed: string;
   };
   /** ui/FrontPage.ts — nothing to show. */
   empty: {

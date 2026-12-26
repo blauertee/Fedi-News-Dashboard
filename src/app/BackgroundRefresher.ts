@@ -27,6 +27,8 @@ import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NetFacade } from "../platform/net/NetFacade.js";
 import { toAppError, retryAtOf } from "../platform/net/NetErrors.js";
 import { createStartPageServices } from "../startpage/services.js";
+import { MastodonApi } from "../mastodon/MastodonApi.js";
+import { HashtagController } from "../hashtags/HashtagController.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 
@@ -188,6 +190,15 @@ export class BackgroundRefresher {
                 channel,
                 stillSignedIn,
                 startPage: createStartPageServices({ ...platform, now: this.now }),
+                hashtags: new HashtagController({
+                  api: new MastodonApi(platform.net, instance),
+                  storage: platform.storage,
+                  locks: platform.locks,
+                  feedSource: () => settings.feedSource,
+                  canFollow: () => auth.canFollow(),
+                  onChanged: () => channel.post({ type: "hashtags" }),
+                  now: this.now,
+                }),
                 now: this.now,
               },
               target,

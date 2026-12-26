@@ -72,7 +72,11 @@ export class Ranker {
    */
   applyScore(item: NewsItem, interest: TopicScoreFn): void {
     const r = interest(item.topics);
+    // A stranger's few favourites don't measure the story: neither for nor against it.
+    const { neutralPopularity, maxScore } = getConfig().hashtagFollow.gate;
+    if (item.viaTag) item.popularity = neutralPopularity;
     item.score = (item.popularity + this.knobs.BETA * r.boost01) * r.gate;
+    if (item.viaTag) item.score = Math.min(item.score, maxScore);
     item.interestSignal = r.signal;
     item.gatingTopic = r.gatingTopic;
   }

@@ -145,7 +145,9 @@
   },
   "overview": {
     "followUps": "Wie es weiterging",
-    "youRead": "Sie lasen: „{title}“"
+    "youRead": "Sie lasen: „{title}“",
+    "yourTopics": "Zu Ihren Themen",
+    "viaTag": "über #{tag}"
   },
   "story": {
     "time": {
@@ -191,6 +193,7 @@
   },
   "why": {
     "title": "Warum sehe ich das?",
+    "tag": "Die Meldung kam über #{tag}. Der Hashtag wurde für Sie abonniert, weil Sie das Thema interessiert.",
     "postedBy": "Ein Beitrag von {account} auf Mastodon hat diese Meldung gebracht.",
     "alsoAt": "Auch {outlets} berichten darüber.",
     "alsoAtOne": "Auch {outlet} berichtet darüber.",
@@ -212,6 +215,50 @@
   },
   "notice": {
     "forHelper": "Für Helfer"
+  },
+  "hashtags": {
+    "label": "Themen automatisch abonnieren",
+    "hint": "Wird hier über Wochen oft über ein Thema gelesen, abonniert die Seite auf dem Mastodon-Konto den passenden Hashtag und zeigt im Überblick einige Meldungen mehr dazu. Jeder neue wird angekündigt und lässt sich zurücknehmen, beim Ausschalten werden alle abbestellt.",
+    "list": "Automatisch abonniert",
+    "none": "Bisher keiner. Bis die Seite sicher ist, vergehen meist einige Monate. Schneller geht es, wenn Sie ein Thema unter „Interessen anpassen“ auf „Viel mehr“ stellen.",
+    "reason": {
+      "one": "{opened} von {count} Meldung gelesen",
+      "other": "{opened} von {count} Meldungen gelesen"
+    },
+    "reasonWeeks": {
+      "one": "in {count} Woche",
+      "other": "in {count} Wochen"
+    },
+    "reasonExplicit": "Steht bei den Interessen auf „Viel mehr“",
+    "stop": "Nicht mehr abonnieren",
+    "stopLabel": "#{tag} nicht mehr abonnieren",
+    "never": "Nie abonnieren",
+    "neverLabel": "#{tag} nie abonnieren",
+    "neverNote": "Wird nie abonniert",
+    "leaving": "Wird abbestellt, sobald der Server antwortet",
+    "allowAgain": "Wieder erlauben",
+    "allowAgainLabel": "#{tag} wieder erlauben",
+    "stopAll": "Alle abbestellen",
+    "problem": {
+      "permission": "Dafür fehlt noch die Erlaubnis, auf Ihrem Konto etwas zu abonnieren.",
+      "unsupported": "Ihr Server kann keine Hashtags abonnieren.",
+      "listFeed": "Das geht nur, wenn die Nachrichten von allen kommen, denen Sie folgen: In einer Liste erscheinen keine Beiträge aus Hashtags."
+    },
+    "followed": "Neu abonniert: #{tag} – weil Sie oft darüber lesen.",
+    "followedExplicit": "Neu abonniert: #{tag} – weil Sie viel mehr davon sehen möchten.",
+    "left": {
+      "faded": "Nicht mehr abonniert: #{tag} – weil Sie zuletzt kaum darüber gelesen haben.",
+      "flood": "Nicht mehr abonniert: #{tag} – weil es zu viele Beiträge wurden.",
+      "silent": "Nicht mehr abonniert: #{tag} – weil lange nichts Neues kam.",
+      "hidden": "Nicht mehr abonniert: #{tag} – weil Sie weniger davon sehen möchten.",
+      "replaced": "Nicht mehr abonniert: #{tag} – weil Sie ein anderes Thema inzwischen öfter lesen."
+    },
+    "undo": "Rückgängig",
+    "followAgain": "Wieder abonnieren",
+    "stopped": "#{tag} ist nicht mehr abonniert.",
+    "stopLater": "Der Server antwortet gerade nicht. #{tag} wird abbestellt, sobald es geht.",
+    "followedAgain": "#{tag} ist wieder abonniert.",
+    "failed": "#{tag} konnte gerade nicht abonniert werden."
   },
   "empty": {
     "title": "Noch keine Nachrichten",

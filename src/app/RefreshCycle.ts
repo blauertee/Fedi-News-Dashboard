@@ -47,6 +47,11 @@ export interface RefreshCycleDeps {
    * and is done before the other tabs are told.
    */
   startPage?: { refresh(signal?: AbortSignal): Promise<void> };
+  /**
+   * The daily look at which hashtags to follow (`hashtags/HashtagController`), if
+   * switched on. Last of all, when everything else is stored and announced; never throws.
+   */
+  hashtags?: { evaluate(items: readonly NewsItem[], signal?: AbortSignal): Promise<void> };
   now?: () => number;
 }
 
@@ -162,6 +167,7 @@ async function refreshNews(
     ...(maxPages === undefined ? {} : { maxPages }),
     ...(signal ? { signal } : {}),
   });
+  await deps.hashtags?.evaluate(pool.currentItems, signal);
   return { at, newItems, updated, requests: budget.spent, backfilled };
 }
 

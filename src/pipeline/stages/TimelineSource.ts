@@ -5,6 +5,11 @@ import { createLogger } from "../../util/log.js";
 
 const log = createLogger("timeline");
 
+/** Checks a page of raw timeline entries before they go on (`hashtags/TagGate`). */
+export interface TimelineGate {
+  admit(entries: MastodonStatus[]): Promise<MastodonStatus[]>;
+}
+
 /**
  * Pipeline stage 1. Pulls Create + Announce statuses from the chosen feed
  * source and resolves boosts, so "articles boosted by actors" are included.
@@ -49,6 +54,7 @@ export class TimelineSource {
     private readonly source: FeedSource,
     private readonly minWindowMs: number,
     private readonly older?: { maxId: string; maxPages: number; untilMs?: number },
+    private readonly gate?: TimelineGate,
   ) {}
 
   /** Raw id of the newest timeline entry fetched by the last `fetch` (undefined if none). */
@@ -128,7 +134,8 @@ export class TimelineSource {
       // `since_id` compares against on the next refresh.
       this.newest ??= statuses[0]!.id;
 
-      for (const status of statuses) {
+      // Paging goes by the raw page; the gate only decides what goes on.
+      for (const status of this.gate ? await this.gate.admit(statuses) : statuses) {
         yield status.reblog ? await this.api.resolveAnnounce(status) : status;
       }
       total += statuses.length;

@@ -922,6 +922,126 @@
       "requestBudget": 25
     }
   },
+  "hashtagFollow": {
+    "evidence": {
+      "keepMs": 15552000000,
+      "maxEntries": 5000,
+      "maxTopicsPerStory": 20,
+      "halfLifeMs": 7776000000,
+      "visibleShare": 0.5,
+      "dwellMs": 1000,
+      "flushMs": 10000,
+      "minShownTotal": 150,
+      "minOpenedTotal": 15,
+      "minShown": 8,
+      "minOpened": 5,
+      "minDays": 4,
+      "minSpanMs": 1209600000,
+      "minOutlets": 2,
+      "dailyOpensCap": 2,
+      "dismissWeight": 3,
+      "priorSd": 1,
+      "alternativeSd": 1.5,
+      "credibleLevel": 0.95,
+      "minLift": 2,
+      "falseFollowBudget": 0.25,
+      "zonePrior": { "lead": 2, "top": 1.2, "sectionLead": 1.4, "row": 0.8, "lowRow": 0.6, "followUp": 1, "topics": 0.8 },
+      "zoneStrength": 10,
+      "lowRowFrom": 4,
+      "outletStrength": 3,
+      "dayStrength": 2,
+      "minOpenChance": 0.005,
+      "maxOpenChance": 0.9,
+      "explicitAffinity": 1
+    },
+    "specificity": {
+      "minLength": 2,
+      "maxLength": 30,
+      "minPool": 300,
+      "minDf": 3,
+      "maxShare": 0.04,
+      "rubricOutlets": 2,
+      "maxRubrics": 600,
+      "maxOutletsPerRubric": 4,
+      "umbrellaCompounds": 5,
+      "umbrellaMinExtra": 3,
+      "umbrellaMaxExtra": 14,
+      "umbrellaMinLength": 4,
+      "maxOutletShare": 0.8,
+      "stoplist": [
+        "news", "nachrichten", "breaking", "breakingnews", "eilmeldung", "aktuell", "politik",
+        "politics", "deutschland", "germany", "deutsch", "germans", "video", "videos", "foto",
+        "photo", "medien", "presse", "info", "heute", "meinung", "kommentar", "podcast", "interview",
+        "live", "liveticker", "fediverse", "mastodon"
+      ]
+    },
+    "supply": {
+      "maxRawPerDay": 60,
+      "minStoriesPerDay": 0.25,
+      "maxStoriesPerDay": 4,
+      "priorQualified": 0.5,
+      "priorPosts": 5,
+      "maxBurst": 0.5,
+      "minActiveDays": 5,
+      "minAccountsPerDay": 2,
+      "maxAccountShare": 0.6,
+      "minForSourceTest": 4,
+      "minLanguageShare": 0.4
+    },
+    "gate": {
+      "excludedDomains": [
+        "youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "bsky.app", "x.com",
+        "twitter.com", "facebook.com", "instagram.com", "tiktok.com", "threads.net", "reddit.com",
+        "medium.com", "substack.com", "msn.com", "share.google", "news.google.com", "archive.is",
+        "archive.ph", "wikipedia.org", "github.com", "presseportal.de"
+      ],
+      "minDaysForOutlet": 2,
+      "maxOutlets": 400,
+      "maxHashtags": 12,
+      "minAccountAgeMs": 2592000000,
+      "maxInPool": 8,
+      "maxPerTagInPool": 3,
+      "neutralPopularity": 0.5,
+      "maxScore": 0.85,
+      "accountCacheMs": 86400000,
+      "maxAccounts": 2000,
+      "relationshipsPerRequest": 40,
+      "deliveryDays": 28
+    },
+    "control": {
+      "maxTags": 6,
+      "maxPageShare": 0.15,
+      "maxOverlap": 0.5,
+      "probationMs": 1814400000,
+      "minShownToJudge": 12,
+      "judgeMs": 3888000000,
+      "keepLift": 1.25,
+      "keepChance": 0.2,
+      "weakEvaluations": 3,
+      "silentMs": 2419200000,
+      "floodRawPerDay": 90,
+      "minFloodDays": 3,
+      "replaceFactor": 1.5,
+      "cooldownMs": 5184000000,
+      "undoneCooldownMs": 15552000000,
+      "protectMs": 5184000000,
+      "maxOrphans": 20
+    },
+    "evaluation": {
+      "periodMs": 86400000,
+      "retryMs": 7200000,
+      "unsupportedRetryMs": 2592000000,
+      "minFollowGapMs": 259200000,
+      "requestBudget": 10,
+      "maxProbes": 3,
+      "probeCacheMs": 1209600000,
+      "maxCachedProbes": 100,
+      "sampleSize": 40,
+      "followedPageLimit": 200,
+      "releaseTimeoutMs": 8000
+    },
+    "notice": { "seenMs": 4000, "keepMs": 1209600000 }
+  },
   "ui": {
     "story": {
       "outletNameMaxChars": 40,
@@ -1021,6 +1141,10 @@
       },
       "continuity": {
         "max": 2
+      },
+      "topics": {
+        "max": 4,
+        "perTagMax": 2
       },
       "section": {
         "order": ["germany", "world", "region", "economy", "science", "culture", "sport"],

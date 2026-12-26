@@ -29,6 +29,16 @@ const HUMAN = "Q5";
 /** One row of the SPARQL JSON result (`results.bindings[]`). */
 type Binding = Record<string, { value: string } | undefined>;
 
+/** Where a language's candidate list is stored: one for each language of the interface, as the names differ. */
+const candidatesKey = (language: string, uiLanguage: string): string => `discover:wikidata:${language}:${uiLanguage}`;
+
+/** What earlier searches found for a language, however long ago — from storage only, nothing is asked for. */
+export async function cachedOutlets(storage: StorageFacade, language: string): Promise<OutletCandidate[]> {
+  const keys = await storage.list("CACHE", candidatesKey(language, ""));
+  const lists = await Promise.all(keys.map((key) => new TtlCache<OutletCandidate[]>(storage, key, CANDIDATES_REV).getStale()));
+  return lists.flatMap((list) => list ?? []);
+}
+
 /** Whose account an address is, by `acctKey` (addresses Wikidata doesn't know are absent). */
 export type KnownKinds = Record<string, "outlet" | "person">;
 
@@ -66,7 +76,7 @@ export class WikidataClient implements CandidateProvider {
     if (!scope) return [];
     const cache = new TtlCache<OutletCandidate[]>(
       this.storage,
-      `discover:wikidata:${language}:${uiLanguage}`,
+      candidatesKey(language, uiLanguage),
       CANDIDATES_REV,
     );
     const cached = await cache.get(cfg.cacheTtlMs);

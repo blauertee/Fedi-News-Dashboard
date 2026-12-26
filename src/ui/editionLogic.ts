@@ -37,9 +37,11 @@ export interface Story {
 
 /**
  * `briefing` is the top block, `continuity` the next steps of stories the user has
- * read (`EditionContext.followUpOf`), `more` the last block ("More news").
+ * read (`EditionContext.followUpOf`), `topics` the stories a followed hashtag brought
+ * (`NewsItem.viaTag`) — the only place for them (docs/HASHTAG-FOLLOW.md §3) —, `more`
+ * the last block ("More news").
  */
-export type BlockKind = "briefing" | "section" | "videos" | "continuity" | "more";
+export type BlockKind = "briefing" | "section" | "videos" | "continuity" | "topics" | "more";
 
 export interface EditionBlock {
   kind: BlockKind;
@@ -429,7 +431,9 @@ export function composeWithReport(
   previous: Edition | null,
   ctx: EditionContext,
 ): { edition: Edition; report: CompositionReport } {
-  const { candidates, known, counts } = prepare(pool, ctx);
+  const { candidates: all, known, counts } = prepare(pool, ctx);
+  // Stories nobody the user follows has shared never compete with the others.
+  const candidates = all.filter((c) => c.lead.viaTag === undefined);
   const top = pickBriefing(candidates, previous, ctx);
   const next = pickFollowUps(candidates, top.picks, ctx);
   const page = layoutBelow(candidates, [...top.picks, ...next], ctx);
@@ -448,6 +452,8 @@ export function composeWithReport(
   const { afterSection } = getConfig().ui.edition.videos;
   add("briefing", { visible: top.picks, overflow: [] });
   add("continuity", { visible: next, overflow: [] });
+  // Never alone: a page of nothing but strangers' finds is no edition.
+  if (candidates.length > 0) add("topics", { visible: pickTopics(all, [...top.picks, ...next], ctx), overflow: [] });
   for (const { id, row } of page.sections.slice(0, afterSection)) add("section", row, id);
   add("videos", page.videos);
   for (const { id, row } of page.sections.slice(afterSection)) add("section", row, id);
@@ -467,10 +473,10 @@ export function composeWithReport(
     },
     report: {
       ...counts,
-      candidates: candidates.length,
+      candidates: all.length,
       sections: tally(candidates, (c) => c.section ?? "none"),
       leadEligible: top.leadEligible,
-      unplaced: candidates.length - placed,
+      unplaced: all.length - placed,
     },
   };
 }
@@ -499,7 +505,7 @@ function prepare(
   // Read items take part in the clustering: another outlet's report on an event
   // the user has read about is read news too.
   const stories = groupStories(shown, ctx.cluster);
-  const unread = stories.filter(({ members }) => !members.some((m) => m.read));
+  const unread = stories.filter(({ members }) => !members.some((m) => m.read)).map(ownFirst);
   const candidates = unread.map(({ story, members }): Candidate => {
     const lead = members[0]!;
     const age = ageOf(members, ctx.now);
@@ -548,6 +554,16 @@ function groupStories(
     story: { leadUrl: members[0]!.canonicalUrl, memberUrls: members.slice(1).map((m) => m.canonicalUrl) },
     members,
   }));
+}
+
+/** What a hashtag brought adds nothing to a story the user's own sources have: no weight, no "Also in …". */
+function ownFirst(group: { story: Story; members: NewsItem[] }): { story: Story; members: NewsItem[] } {
+  const members = group.members.filter((m) => m.viaTag === undefined);
+  if (members.length === 0 || members.length === group.members.length) return group;
+  return {
+    story: { ...group.story, leadUrl: members[0]!.canonicalUrl, memberUrls: members.slice(1).map((m) => m.canonicalUrl) },
+    members,
+  };
 }
 
 function isFlagged(f: StoryFlags | undefined): boolean {
@@ -694,6 +710,19 @@ function pickFollowUps(all: readonly Candidate[], top: readonly Candidate[], ctx
     found.push({ ...c, story: { ...c.story, follows } });
   }
   return found;
+}
+
+/** "On your topics": a few stories that hashtags brought, at most `perTagMax` of one, none that is above it already. */
+function pickTopics(all: readonly Candidate[], above: readonly Candidate[], ctx: EditionContext): Candidate[] {
+  const { max, perTagMax } = getConfig().ui.edition.topics;
+  const row: Candidate[] = [];
+  const repeats = (c: Candidate): boolean =>
+    ctx.sameStory !== undefined && [...above, ...row].some((p) => p.members.some((a) => ctx.sameStory!(a, c.lead)));
+  for (const c of all.filter((c) => c.lead.viaTag !== undefined && !c.flagged).sort(byInterest)) {
+    if (row.length >= max) break;
+    if (row.filter((r) => r.lead.viaTag === c.lead.viaTag).length < perTagMax && !repeats(c)) row.push(c);
+  }
+  return row;
 }
 
 interface Row {

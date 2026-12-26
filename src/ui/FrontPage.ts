@@ -1,6 +1,7 @@
 import type { Place } from "../app/EditionStore.js";
 import type { Daypart } from "./editionLogic.js";
 import { titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
+import type { Zone } from "../hashtags/evidence.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import { Masthead, type MastheadActions, type UpdateState } from "./Masthead.js";
 import { NoticeSlot, type Notice, type NoticeKind } from "./Notice.js";
@@ -11,6 +12,7 @@ import {
   frontViews,
   isFinished,
   nextView,
+  zonesOf,
   type FrontView,
   type InnerViewId,
   type ViewId,
@@ -145,6 +147,27 @@ export class FrontPage {
   /** Addresses of every story of the edition on screen. */
   storyUrls(): Set<string> {
     return new Set(this.page?.blocks.flatMap((b) => b.stories.map((s) => s.url)) ?? []);
+  }
+
+  /** What the message on the page is about. */
+  get shownNotice(): NoticeKind | null {
+    return this.notices.current;
+  }
+
+  /** The same, if it is on the screen and not further up or behind the setup. */
+  get noticeInView(): NoticeKind | null {
+    const { height, bottom } = this.notices.element.getBoundingClientRect();
+    return height > 0 && bottom > height / 2 ? this.shownNotice : null;
+  }
+
+  /** The element the views stand in. */
+  get container(): HTMLElement {
+    return this.main;
+  }
+
+  /** Where each story of the edition on screen stands. */
+  zones(): Map<string, Zone> {
+    return zonesOf(this.views);
   }
 
   viewById(id: ViewId): FrontView | null {
@@ -321,7 +344,7 @@ export class FrontPage {
   /** Go to a view: a step in the browser's history, starting at its top. */
   go(id: ViewId, focus = false): void {
     if (!this.page || !this.views.some((v) => v.id === id)) return;
-    this.notices.set("note", null);
+    this.notices.clearPassing();
     if (id === this.view) {
       window.scrollTo(0, 0);
       return;
@@ -382,6 +405,7 @@ export class FrontPage {
     if (v.lead) section.append(this.card(v.lead, "lead", watching));
     if (v.stories.length > 0) section.append(this.grid(v.stories, "item", watching));
     if (v.followUps.length > 0) section.append(this.block("follow", s.overview.followUps, this.grid(v.followUps, "text", false)));
+    if (v.topics.length > 0) section.append(this.block("topics", s.overview.yourTopics, this.grid(v.topics, "text", false)));
     if (v.already.length > 0) section.append(this.block(`already-${v.id}`, s.view.alreadyInOverview, this.lines(v.already)));
     if (v.id === "overview" && this.views.length > 1) section.append(this.contents());
     else section.append(this.end(v));

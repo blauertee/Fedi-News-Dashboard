@@ -13,6 +13,7 @@ import { primarySources, regionalOutlets } from "./OutletListStore.js";
 import { outletNames } from "../pipeline/outletName.js";
 import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
 import { getLocale } from "../lang/Strings.js";
+import type { HashtagFeature } from "./HashtagFeature.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
 
@@ -24,6 +25,7 @@ export interface SettingsDeps {
   platform: Platform;
   settings: SettingsStore;
   services: StartPageServices;
+  hashtags: HashtagFeature;
   blockedOutlets: BlockedOutletStore;
   steering: StorySteering;
   instance: string;
@@ -77,6 +79,7 @@ export class SettingsController {
       await mark(kind === "primary" ? "primarySources" : "regionalOutlets", ids.length > 0);
     };
     this.actions = {
+      ...deps.hashtags.actions,
       load: () => this.load(),
       loadAccount: () => deps.loadAccount(),
       onAppearance: (look) => {
@@ -174,7 +177,7 @@ export class SettingsController {
     const { storage } = platform;
     const items = this.deps.items();
     const nameOf = outletNames(items);
-    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked] = await Promise.all([
+    const [appearance, simpleMode, helperName, readerView, weather, primary, regional, blocked, hashtags] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.helperName(),
@@ -183,6 +186,7 @@ export class SettingsController {
       primarySources(storage).list(),
       regionalOutlets(storage).list(),
       blockedOutlets.getBlocked(),
+      this.deps.hashtags.controller.state(),
     ]);
     return {
       appearance,
@@ -197,6 +201,7 @@ export class SettingsController {
       outlets: outletsIn(items),
       primary,
       regional,
+      hashtags,
       hidden: [...blocked].sort().map((id) => ({ id, name: nameOf({ outletDomain: id }) })),
     };
   }

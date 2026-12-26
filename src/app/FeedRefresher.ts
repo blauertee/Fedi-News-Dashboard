@@ -20,6 +20,7 @@ import { BlockedOutletStore } from "./BlockedOutletStore.js";
 import { loadOutletLists } from "./OutletListStore.js";
 import { WallCacheStore, type TimelineCursor, type OlderCursor } from "./WallCacheStore.js";
 import { PendingCardStore } from "./PendingCardStore.js";
+import { TagGate } from "../hashtags/TagGate.js";
 import type { RequestBudget } from "./RequestBudget.js";
 import type { FeedSource } from "../mastodon/MastodonApi.js";
 import { isGone, isRateLimited } from "../platform/net/NetErrors.js";
@@ -382,11 +383,13 @@ export class FeedRefresher {
 
   private buildSource(older?: { maxId: string; maxPages: number; untilMs?: number }): TimelineSource {
     const span = this.settings.feedKnobs.MIN_TIME_WINDOW_MS;
+    const api = new MastodonApi(this.platform.net, this.instance);
     return new TimelineSource(
-      new MastodonApi(this.platform.net, this.instance),
+      api,
       this.settings.feedSource,
       Math.min(span, getConfig().pipeline.timelineSource.recentWindowMs),
       older,
+      new TagGate(api, this.platform.storage),
     );
   }
 

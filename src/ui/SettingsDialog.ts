@@ -7,6 +7,8 @@ import { languageSelect, type LanguagePickerState } from "./languagePicker.js";
 import { arrowTarget, button, el } from "./dom.js";
 import { createDialog, type DialogParts } from "./dialog.js";
 import { checkList, choice, optionOf, selectBox, setChoice, settingRow, textField, toggleRow, type CheckOption } from "./formParts.js";
+import { HashtagSettings, type HashtagActions } from "./HashtagSettings.js";
+import type { HashtagState } from "../hashtags/state.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
@@ -39,6 +41,8 @@ export interface SettingsValues {
   regional: string[];
   /** Domains the user hides. */
   hidden: OutletChoice[];
+  /** The hashtags the app follows by itself, and whether it does. */
+  hashtags: HashtagState;
 }
 
 /** Who is signed in, as their server tells it. */
@@ -49,7 +53,7 @@ export interface SignedInAccount {
 }
 
 /** What the settings and the setup checklist can both change. */
-export interface SettingsActions extends WeatherActions {
+export interface SettingsActions extends WeatherActions, HashtagActions {
   load(): Promise<SettingsValues>;
   /** Costs a request, so it is asked only when a view shows it. */
   loadAccount(): Promise<SignedInAccount>;
@@ -206,7 +210,7 @@ export class SettingsDialog {
       display: this.display(),
       news: this.news(v),
       sources: this.sources(v),
-      topics: this.topics(),
+      topics: this.topics(v),
       extras: this.extras(v),
       simple: this.simple(v),
       account: this.accountPage(),
@@ -399,12 +403,11 @@ export class SettingsDialog {
     return settingRow(s.hidden, s.hiddenHint, list, true);
   }
 
-  private topics(): HTMLElement[] {
+  private topics(v: SettingsValues): HTMLElement[] {
     const s = getStrings().settings;
     return [
       settingRow(getStrings().interests.title, s.interestsHint, this.leave("settings-interests", s.openInterests, () => this.opts.onOpenInterests())),
-      // EXTENSION POINT: following hashtags automatically. Its switch and the list of
-      // the hashtags followed that way (`.names`) belong here.
+      new HashtagSettings(v.hashtags, this.opts, (now) => (v.hashtags = now)).element,
     ];
   }
 

@@ -80,8 +80,7 @@ export class SetupView {
     const [values, progress] = await Promise.all([this.opts.actions.load(), this.opts.progress()]);
     this.values = values;
     this.states = new Map(progress.steps.map(({ step, state }) => [step, state]));
-    this.rows.get("extras")!.hidden = !this.hasExtras;
-    this.open = this.shownSteps.find((step) => this.states.get(step) === "open") ?? "simpleMode";
+    this.open = [...this.rows.keys()].find((step) => this.states.get(step) === "open") ?? "simpleMode";
     this.shown = true;
     this.sourcesBefore = this.chosenSources;
     this.draw();
@@ -120,14 +119,6 @@ export class SetupView {
     if (before > 0) return; // don't take a list from under somebody ticking
     this.drawRow("primarySources");
     this.drawRow("regionalOutlets");
-  }
-
-  private get hasExtras(): boolean {
-    return this.values!.readerView !== undefined || this.values!.backgroundRefresh !== undefined;
-  }
-
-  private get shownSteps(): Step[] {
-    return [...this.rows.keys()].filter((step) => !this.rows.get(step)!.hidden);
   }
 
   // ---- the list ------------------------------------------------------------------------
@@ -178,7 +169,7 @@ export class SetupView {
   private settle(step: Step, state: "done" | "skipped"): void {
     this.states.set(step, state);
     void this.opts.mark(step, state);
-    const steps = this.shownSteps;
+    const steps = [...this.rows.keys()];
     this.go(steps.slice(steps.indexOf(step) + 1).find((next) => this.states.get(next) === "open") ?? "simpleMode");
   }
 
@@ -247,7 +238,7 @@ export class SetupView {
   }
 
   private extras(): HTMLElement[] {
-    const { settings, setup, startPage } = getStrings();
+    const { settings, setup, startPage, hashtags } = getStrings();
     const { actions } = this.opts;
     const v = this.values!;
     const list = el("div", "extras");
@@ -270,7 +261,10 @@ export class SetupView {
         actions.onBackgroundRefresh(on);
       });
     }
-    // EXTENSION POINT: following hashtags automatically gets its switch here.
+    add("setup-hashtags", hashtags.label, hashtags.hint, v.hashtags.enabled, (on) => {
+      v.hashtags.enabled = on;
+      void actions.onHashtags(on).then((now) => (v.hashtags = now));
+    });
     return [el("p", "hint", setup.extrasText), list, this.next("extras", null)];
   }
 

@@ -12,11 +12,11 @@ import { createLogger } from "../util/log.js";
 const log = createLogger("edition");
 
 const EDITION_KEY = "edition";
-/** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. */
-const EDITION_REVISION = 3;
+/** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. */
+const EDITION_REVISION = 4;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. */
-const PAST_REVISION = 3;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. */
+const PAST_REVISION = 4;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";

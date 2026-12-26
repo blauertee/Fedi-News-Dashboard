@@ -145,7 +145,9 @@
   },
   "overview": {
     "followUps": "What happened next",
-    "youRead": "You read: “{title}”"
+    "youRead": "You read: “{title}”",
+    "yourTopics": "On your topics",
+    "viaTag": "via #{tag}"
   },
   "story": {
     "time": {
@@ -191,6 +193,7 @@
   },
   "why": {
     "title": "Why am I seeing this?",
+    "tag": "The story came via #{tag}. That hashtag was followed for you because the topic interests you.",
     "postedBy": "A post by {account} on Mastodon brought this story.",
     "alsoAt": "{outlets} report on it too.",
     "alsoAtOne": "{outlet} reports on it too.",
@@ -212,6 +215,50 @@
   },
   "notice": {
     "forHelper": "For the helper"
+  },
+  "hashtags": {
+    "label": "Follow topics automatically",
+    "hint": "When a topic is read a lot here over weeks, the page follows the matching hashtag on the Mastodon account and shows a few more stories on it in the overview. Each new one is announced and can be undone; switching this off unfollows them all.",
+    "list": "Followed automatically",
+    "none": "None so far. It usually takes some months until the page is sure. It is quicker if you set a topic to “Much more” under “Adjust interests”.",
+    "reason": {
+      "one": "{opened} of {count} story read",
+      "other": "{opened} of {count} stories read"
+    },
+    "reasonWeeks": {
+      "one": "in {count} week",
+      "other": "in {count} weeks"
+    },
+    "reasonExplicit": "Set to “Much more” in the interests",
+    "stop": "Unfollow",
+    "stopLabel": "Unfollow #{tag}",
+    "never": "Never follow",
+    "neverLabel": "Never follow #{tag}",
+    "neverNote": "Is never followed",
+    "leaving": "Will be unfollowed as soon as the server answers",
+    "allowAgain": "Allow again",
+    "allowAgainLabel": "Allow #{tag} again",
+    "stopAll": "Unfollow all",
+    "problem": {
+      "permission": "The permission to follow on your account is still missing.",
+      "unsupported": "Your server can't follow hashtags.",
+      "listFeed": "This only works when the news come from everyone you follow: posts from hashtags don't appear in a list."
+    },
+    "followed": "Newly followed: #{tag} – because you often read about it.",
+    "followedExplicit": "Newly followed: #{tag} – because you want to see much more of it.",
+    "left": {
+      "faded": "No longer followed: #{tag} – because you hardly read about it lately.",
+      "flood": "No longer followed: #{tag} – because there were too many posts.",
+      "silent": "No longer followed: #{tag} – because nothing new came for a long time.",
+      "hidden": "No longer followed: #{tag} – because you want to see less of it.",
+      "replaced": "No longer followed: #{tag} – because you read about another topic more often now."
+    },
+    "undo": "Undo",
+    "followAgain": "Follow again",
+    "stopped": "#{tag} is no longer followed.",
+    "stopLater": "The server isn't answering right now. #{tag} will be unfollowed as soon as it does.",
+    "followedAgain": "#{tag} is followed again.",
+    "failed": "#{tag} couldn't be followed right now."
   },
   "empty": {
     "title": "No news to show yet",

@@ -5,6 +5,7 @@ import type {
   ProgressiveKnobs,
 } from "./settings.js";
 import { DEFAULT_TOPICS, type TopicsConfig } from "./topicsConfig.js";
+import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
 import type { SectionId } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -414,6 +415,11 @@ export interface EditionConfig {
     /** Stories in the block. */
     max: number;
   };
+  /** "On your topics": what followed hashtags brought. Stories in the block, and of one hashtag. */
+  topics: {
+    max: number;
+    perTagMax: number;
+  };
   /** The named sections. */
   section: {
     /** The page's order, the same every day. Sections left out come last, the reader's favourite first. */
@@ -769,6 +775,8 @@ export interface AppConfig {
   progressive: ProgressiveConfig;
   /** discovery/* */
   discovery: DiscoveryConfig;
+  /** hashtags/* — opt-in following of hashtags (typed in hashtagConfig.ts; docs/HASHTAG-FOLLOW.md). */
+  hashtagFollow: HashtagFollowConfig;
   ui: {
     /** ui/StoryCard.ts, ui/editionPage.ts, app/SavedStore.ts */
     story: {
@@ -1548,6 +1556,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     W_ABS: 0.5,
   },
   topics: DEFAULT_TOPICS,
+  hashtagFollow: DEFAULT_HASHTAGS,
   feed: {
     MIN_TIME_WINDOW_MS: 24 * 60 * 60 * 1000, // 24 hours
   },
@@ -1721,6 +1730,10 @@ export const DEFAULT_CONFIG: AppConfig = {
       },
       continuity: {
         max: 2,
+      },
+      topics: {
+        max: 4,
+        perTagMax: 2,
       },
       section: {
         order: ["germany", "world", "region", "economy", "science", "culture", "sport"],

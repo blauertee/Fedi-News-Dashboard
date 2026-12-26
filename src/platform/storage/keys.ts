@@ -66,6 +66,10 @@ export const APPEARANCE = { key: "appearance", rev: 1 } as const;
  *  device or account, so it is never exported. Rev 3: whether the checklist is
  *  to be shown is kept beside the steps. */
 export const SETUP_STATE = { key: "setupState", rev: 3 } as const;
+/** Hashtags the app follows for the user, the switch for it and what was undone
+ *  (`hashtags/HashtagStore`). Account-bound: both the consent and the record of
+ *  what was changed belong to one Mastodon account, so it is never exported. */
+export const HASHTAG_FOLLOW = { key: "hashtagFollow", rev: 1 } as const;
 
 /**
  * PROFILE keys of features that are gone. Nothing reads them any more; a

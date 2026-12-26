@@ -80,6 +80,15 @@ export interface MastodonStatus {
   reblog: MastodonStatus | null;
   mediaAttachments: MediaAttachment[];
   account: Account;
+  /** BCP-47 language the author set, if any. */
+  language?: string | null;
+  isReply?: boolean;
+  sensitive?: boolean;
+  /** The content warning ("" = none). */
+  spoilerText?: string;
+  /** Set by `hashtags/TagGate`: only a hashtag the app follows brought this
+   *  post in (its name as the server writes it); the author isn't followed. */
+  viaTag?: string;
 }
 
 export interface MediaAttachment {
@@ -138,6 +147,10 @@ export interface Account {
   displayName: string;
   url: string;
   followersCount: number;
+  /** ISO 8601 (Mastodon rounds it to the day). */
+  createdAt?: string;
+  /** The user's server has silenced the account. */
+  limited?: boolean;
 }
 
 /** Summary stats derived from an engagement ring buffer (see `OutletBaseline`). */
@@ -236,4 +249,11 @@ export interface NewsItem {
   section?: SectionId;
   /** What kind of story it is; absent when no flag applies. */
   flags?: StoryFlags;
+  /**
+   * The story is here only because the app follows this hashtag for the user
+   * (`KünstlicheIntelligenz`, without `#`): nobody they follow shared it. It stands
+   * only in "On your topics", is limited in number and says so ("via #…") — the rules are
+   * in docs/HASHTAG-FOLLOW.md §3. Gone as soon as a followed account shares it.
+   */
+  viaTag?: string;
 }

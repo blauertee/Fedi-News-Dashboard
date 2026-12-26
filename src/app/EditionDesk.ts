@@ -9,6 +9,9 @@ import { compose, hash, previewUpdate, type EditionContext, type UpdatePreview }
 import { storyMatcherInSlices, type StoryMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
+import { readHashtagState } from "../hashtags/HashtagStore.js";
+import { bringsStories } from "../hashtags/state.js";
+import { tagKey } from "../hashtags/specificity.js";
 import { attempt } from "../util/attempt.js";
 import { breath } from "../util/breath.js";
 
@@ -81,7 +84,7 @@ export class EditionDesk {
   private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext }> {
     const { storage, pool, history, steering } = this.deps;
     const now = (this.deps.now ?? Date.now)();
-    const [main, read] = await Promise.all([primarySources(storage).list(), history.list(now), steering.load()]);
+    const [main, read, hashtags] = await Promise.all([primarySources(storage).list(), history.list(now), readHashtagState(storage), steering.load()]);
     pool.markRead(read.map((r) => r.url));
     const items = [...pool.currentItems]; // more may arrive meanwhile
     const stories = await this.storiesIn(pool.currentItems, main);
@@ -91,7 +94,8 @@ export class EditionDesk {
       context: {
         now,
         primarySources: new Set(main),
-        excluded: (item) => steering.excludes(item),
+        // A hashtag given up: what it brought goes with the next edition.
+        excluded: (item) => steering.excludes(item) || (item.viaTag !== undefined && !bringsStories(hashtags, tagKey(item.viaTag))),
         cluster: stories.cluster,
         sameStory: stories.sameStory,
         ...(followUpOf ? { followUpOf } : {}),

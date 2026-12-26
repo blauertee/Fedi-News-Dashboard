@@ -43,6 +43,8 @@ export interface StorySnapshot {
   follows?: string;
   /** The user's interests moved it up. */
   liked?: true;
+  /** Only this followed hashtag brought it (`NewsItem.viaTag`). */
+  viaTag?: string;
 }
 
 export interface PageBlock {
@@ -122,10 +124,12 @@ function snapshot(
     members,
     ...(story.follows !== undefined ? { follows: story.follows } : {}),
     ...(item.interestSignal >= getConfig().ui.story.likedThreshold ? { liked: true as const } : {}),
+    ...(item.viaTag ? { viaTag: item.viaTag } : {}),
   };
 }
 
 function postedBy(item: NewsItem): { postedBy?: string } {
+  if (item.viaTag) return {}; // a stranger: the page doesn't point at them
   const acct = Object.values(item.sharers).find((s) => s.acct)?.acct;
   return acct ? { postedBy: acct } : {};
 }
@@ -154,6 +158,7 @@ export function asNewsItem(s: StorySnapshot): NewsItem {
     ...(s.video ? { video: s.video } : {}),
     ...(s.section ? { section: s.section } : {}),
     ...(s.flags ? { flags: s.flags } : {}),
+    ...(s.viaTag ? { viaTag: s.viaTag } : {}),
   };
 }
 

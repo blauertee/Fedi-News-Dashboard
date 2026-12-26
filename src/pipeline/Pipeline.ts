@@ -4,6 +4,8 @@ import type { Deduplicator } from "./stages/Deduplicator.js";
 import type { ContentFilter } from "./stages/ContentFilter.js";
 import { EnrichError, type MetadataEnricher, type PageMetadata } from "./stages/MetadataEnricher.js";
 import type { TopicTagger } from "./stages/TopicTagger.js";
+import type { TagContext } from "../topics/TopicLinker.js";
+import type { TopicId } from "../domain/taxonomy.js";
 import type { Ranker } from "./stages/Ranker.js";
 import type { BaselineSample, OutletBaselineStore } from "./OutletBaselineStore.js";
 import type { TopicHierarchy } from "../topics/TopicHierarchy.js";
@@ -195,6 +197,12 @@ export class Pipeline {
       const existing = byUrl.get(url);
       if (existing) {
         existing.statuses.push(status);
+        // Somebody the user follows shares it too: an ordinary story after all.
+        if (existing.item.viaTag && !status.viaTag) {
+          delete existing.item.viaTag;
+          existing.item.postUrl = status.url;
+          existing.hashtags = status.hashtags;
+        }
         if (card && existing.linkOnly) {
           existing.linkOnly = false;
           existing.card = card;
@@ -227,14 +235,15 @@ export class Pipeline {
       const candidate: Candidate = {
         item: {
           canonicalUrl: url,
-          postUrl: status.url,
+          // A stranger's post is neither linked nor quoted (docs/HASHTAG-FOLLOW.md §3).
+          postUrl: status.viaTag ? null : status.url,
           sharers: {},
           sourcePostCreatedAt: status.createdAt,
           kind,
           title: card?.title?.trim() || ownTitle || domainOf(url),
           // OG description (the card) wins; otherwise fall back to the post
           // text — unless that text already is the whole title.
-          description: card?.description?.trim() || ownDescription,
+          description: card?.description?.trim() || (status.viaTag ? "" : ownDescription),
           imageUrl: card?.image ?? video?.poster ?? picture?.previewUrl ?? picture?.url ?? null,
           outletDomain: domainOf(url),
           ...(outletName ? { outletName } : {}),
@@ -248,6 +257,7 @@ export class Pipeline {
           gatingTopic: null,
           read: false,
           ...(video ? { video } : {}),
+          ...(status.viaTag ? { viaTag: status.viaTag } : {}),
         },
         hashtags,
         card,
@@ -273,9 +283,10 @@ export class Pipeline {
     // and z-score each against the freshly-updated baseline.
     const { ranker, baselines, hierarchy, topicScorer } = this.stages;
     // A shortened link's outlet is unknown until its page is opened (`settleUrl`
-    // records it then); until that it is judged against the pool.
+    // records it then); until that it is judged against the pool. And a stranger's post
+    // says nothing about how popular the outlet's own usually are.
     const snapshot = await baselines.record(
-      candidates.filter((c) => !c.shortened).map(({ item }) => this.baselineSample(item)),
+      candidates.filter((c) => !c.shortened && !c.item.viaTag).map(({ item }) => this.baselineSample(item)),
       { insertNew: true },
     );
     for (const { item } of candidates) {
@@ -355,7 +366,7 @@ export class Pipeline {
     const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
-      const topics = await this.stages.tagger.tag(hashtags, { outlet: item.outletDomain });
+      const topics = await this.topicsOf(c, hashtags, { outlet: item.outletDomain });
       const own: NewsItem = { ...item, topics };
       classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists);
       run.owners.set(own.canonicalUrl, own);
@@ -375,6 +386,8 @@ export class Pipeline {
         gone = err.status === 404 || err.status === 410;
       }
       log.warn("enrich failed; keeping what the post says", { url: item.canonicalUrl, err: String(err) });
+      // Without its page nothing vouches for what a stranger linked to.
+      if (item.viaTag) return this.prune(item, "unconfirmed-stranger");
     }
 
     if (meta) debug.sample("meta", { url: item.canonicalUrl, ...meta });
@@ -397,7 +410,7 @@ export class Pipeline {
     const rawTags = [...new Set([...hashtags, ...(meta?.tags ?? [])])];
     // Without the page there is nothing to learn from: hashtags alone aren't recorded.
     const topics = meta
-      ? await this.stages.tagger.tag(rawTags, { outlet: item.outletDomain, language: meta.language ?? null })
+      ? await this.topicsOf(c, rawTags, { outlet: item.outletDomain, language: meta.language ?? null })
       : item.topics;
 
     // The page may know a better (or the only) playable source: its own mp4,
@@ -471,6 +484,15 @@ export class Pipeline {
     const snapshot = await baselines.record([{ ...this.baselineSample(item), was }], { insertNew: true });
     item.popularity = ranker.popularity(snapshot, item.outletDomain, item.engagement);
     return null;
+  }
+
+  /**
+   * A story's topics, counted — unless a followed hashtag brought it: the statistics
+   * describe the user's own sources, and would otherwise feed on themselves.
+   */
+  private async topicsOf({ item, hashtags }: Candidate, rawTags: string[], context: TagContext): Promise<TopicId[]> {
+    const { tagger } = this.stages;
+    return item.viaTag ? tagger.normalize(rawTags, context) : tagger.tag(rawTags, context, hashtags);
   }
 
   private baselineSample(item: NewsItem): BaselineSample {
