@@ -351,7 +351,8 @@ export class Pipeline {
   private async enrich(c: Candidate, run: RunState): Promise<Enriched> {
     const { item, hashtags, card, attachments, postText } = c;
     const { videoHosts } = getConfig().pipeline.contentFilter;
-    const onPlatform = item.video?.kind === "iframe" && hostMatches(item.canonicalUrl, videoHosts);
+    const plays = item.video && [item.video, ...(item.video.fallbacks ?? [])].some((v) => v.kind === "iframe");
+    const onPlatform = plays && hostMatches(item.canonicalUrl, videoHosts);
     if (onPlatform || (!card && item.video?.kind === "file")) {
       if (c.linkOnly && !statusTitle(c)) return this.prune(item, "no-title");
       const topics = await this.stages.tagger.tag(hashtags, { outlet: item.outletDomain });

@@ -130,6 +130,10 @@ exactly as if you had opened the video on a website that embeds it:
 | ARD Mediathek | `www.ardmediathek.de` (its embed player) |
 | tagesschau, and video files posted to Mastodon | the video file itself (e.g. `tagesschau-progressive.ard-mcdn.de`, or your Mastodon server's media), played by the browser's own player — no third-party player at all |
 
+If a video file no longer exists there, the player tries the next place it is known
+from: the server it was first posted on, then the player in the table above, if the
+post or page names one. Nobody but the first is contacted while that works.
+
 That host then sees your IP address, that this video is being played, and
 whatever its own player does from there (for example YouTube's or Vimeo's own
 statistics about the play). The extension sends nothing about you or your

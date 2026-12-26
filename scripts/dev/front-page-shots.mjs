@@ -18,7 +18,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, reload } from "./cdp.mjs";
-import { TOPICS } from "./front-page.fixtures.mjs";
+import { REV, TOPICS } from "./front-page.fixtures.mjs";
 
 const [poolFile, at, outDir, ...rest] = process.argv.slice(2);
 if (!poolFile || !at || !outDir) {
@@ -71,7 +71,7 @@ await evaluate(send, `(async () => {
   const s = window.__fedi.storage;
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, 6);
+  await s.set("CACHE", "wallItems", ${JSON.stringify(pool)}, ${REV.wallItems});
   await s.set("CACHE", "lastFetchAt", ${NOW}, 1);
   await s.set("PROFILE", "uiLocale", ${JSON.stringify(lang)}, 1);
   await s.set("PROFILE", "simpleMode", ${has("simple")}, 1);

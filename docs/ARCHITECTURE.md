@@ -112,7 +112,8 @@ src/                        TypeScript only — compiled to native ES modules
     statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
     outletIdentity.ts       Who published an item (accounts + domain), and matching it against an outlet list
     VideoResolver.ts        Card + attachments + page video metadata → NewsItem.video
-                            (embed allowlist, rebuilt player URLs, progressive files; pure)
+                            (embed allowlist, rebuilt player URLs, progressive files, what to
+                            try when a file is gone; pure)
     OutletBaseline.ts       Ring-buffer stats: mean/variance + pool-shrink blend
     StoryClusterer.ts       Which items are obviously the same story (pure; see "Same story")
     followUps.ts            What happened next to a story the user has read (pure)

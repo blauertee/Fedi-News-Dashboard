@@ -121,7 +121,15 @@ export interface VideoInfo {
   rule: string;
   /** A Mastodon `gifv`: muted, looping, no sound to offer. */
   loop?: boolean;
+  /**
+   * Where else the video plays, in the order to try, should `src` fail: servers
+   * delete old copies of others' files, and outlets take their mp4s down.
+   */
+  fallbacks?: VideoSource[];
 }
+
+/** One place a video plays from. */
+export type VideoSource = Pick<VideoInfo, "kind" | "src" | "rule" | "provider">;
 
 export interface Account {
   id: string;

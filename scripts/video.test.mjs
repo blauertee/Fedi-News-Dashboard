@@ -14,6 +14,7 @@
  * host matching; the wall filter; the Mastodon field mapping.
  */
 import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { resolverCases, youtubeIdCases, classifyCases, fakeParser } from "./video.fixtures.mjs";
 
 const B = "../public/dist";
@@ -144,6 +145,31 @@ check("revalidate: a rule no longer in config is refused", V.revalidate({ ...ytV
 for (const c of resolverCases.filter((x) => x.expect)) {
   const got = V.resolveVideo(c.sources, fakeParser);
   check(`revalidate accepts what the resolver produced: ${c.name}`, V.revalidate(got)?.src === got.src, JSON.stringify(got));
+}
+
+// ---- another place to play from, should the file be gone ---------------------------------
+
+{
+  const attachment = (over) => ({ type: "video", url: "https://files.example/copy.mp4", previewUrl: null, remoteUrl: "https://origin.example/clip.mp4", width: 640, height: 360, durationSec: 9, ...over });
+  const card = resolverCases[0].sources.card;
+  const player = { kind: "iframe", src: ytVideo.src, provider: "YouTube", rule: "youtube" };
+  const of = (sources) => V.resolveVideo({ pageUrl: "https://news.example/story", ...sources }, fakeParser);
+  const order = (video) => V.playableSources(video).map((s) => s.src);
+
+  const both = of({ card, attachments: [attachment()] });
+  check("a file remembers the original and the first player", isDeepStrictEqual(both.fallbacks, [{ kind: "file", src: "https://origin.example/clip.mp4", provider: "", rule: "file" }, player]), JSON.stringify(both.fallbacks));
+  check("…to be tried in that order", order(both).join() === ["https://files.example/copy.mp4", "https://origin.example/clip.mp4", ytVideo.src].join(), order(both).join());
+  check("…each with its rule and its provider's name", V.playableSources(both).map((s) => `${s.rule?.id ?? "file"}:${s.provider}`).join() === "file:,file:,youtube:YouTube");
+  const page = { embeds: [], files: [{ url: "https://cdn.example/a.mp4" }], width: 0, height: 0, durationSec: 0 };
+  check("a page's own file has the player of its card", isDeepStrictEqual(of({ card, page }).fallbacks, [player]));
+  for (const bad of ["http://origin.example/clip.mp4", "javascript:alert(1)", "https://u:p@origin.example/clip.mp4", "https://origin.example:8443/clip.mp4", "", null, 42]) {
+    check(`a bad original is left out: ${bad}`, isDeepStrictEqual(of({ card, attachments: [attachment({ remoteUrl: bad })] }).fallbacks, [player]));
+  }
+  check("the same address twice is one", !("fallbacks" in of({ attachments: [attachment({ remoteUrl: "https://files.example/copy.mp4" })] })));
+  check("a player has none: it can't tell that it failed", !("fallbacks" in ytVideo));
+  const tampered = { ...both, fallbacks: [{ ...player, src: "https://evil.example/embed/aaaaaaaaaaa" }, { kind: "file", src: "javascript:alert(1)", provider: "", rule: "file" }, { ...player, rule: "gone" }, player] };
+  check("before it loads every source is checked again", order(tampered).join() === [both.src, ytVideo.src].join(), order(tampered).join());
+  check("a file that is no longer allowed leaves the player", order({ ...both, src: "http://files.example/copy.mp4", fallbacks: [player] }).join() === ytVideo.src);
 }
 
 // ---- breaking the allowlist: hosts, URL tricks, template injection ---------------------
@@ -336,6 +362,8 @@ for (const c of classifyCases) {
   const base = { ...baseStatus, hashtags: ["politics"] };
   const youtube = await run({ ...base, card: vcard("https://www.youtube.com/watch?v=dQw4w9WgXcQ") });
   check("pipeline: a YouTube video never contacts YouTube before play", youtube.fetched.length === 0, youtube.fetched.join());
+  const withFile = await run({ ...base, card: vcard("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), mediaAttachments: [{ type: "video", url: "https://files.example/x.mp4", previewUrl: null, remoteUrl: null, width: 0, height: 0, durationSec: 0 }] });
+  check("pipeline: …nor when its post brings a file as well", withFile.fetched.length === 0 && withFile.item?.video?.kind === "file" && withFile.item.video.fallbacks?.[0]?.rule === "youtube", JSON.stringify(withFile));
   check("pipeline: …shows the instance's picture and the card's title", youtube.item?.imageUrl === IMG && youtube.item.title === "Card title");
   check("pipeline: …and keeps the post's hashtags as topics", youtube.item?.topics.join() === "politics" && youtube.item.video?.rule === "youtube");
   check("pipeline: …its outlet is still looked up", (await run({ ...base, account: { ...base.account, acct: "funny@social.example" }, card: vcard("https://www.youtube.com/watch?v=dQw4w9WgXcQ") })).item?.flags?.satire === true);

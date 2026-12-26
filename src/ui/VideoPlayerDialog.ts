@@ -1,6 +1,6 @@
 import type { NewsItem, VideoInfo } from "../domain/models.js";
 import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
-import { revalidate } from "../pipeline/VideoResolver.js";
+import { playableSources, type PlayableSource } from "../pipeline/VideoResolver.js";
 import { getConfig, type EmbedRule } from "../config/Config.js";
 import { getStrings, format, formatDuration } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
@@ -48,9 +48,10 @@ export interface VideoPlayerOptions {
  * - **Never a dead black box.** A word over the poster until the player has
  *   loaded. No load within `ui.videoPlayer.loadTimeoutMs` offers the site in the
  *   line below, but the player goes on loading, in view and usable: on a weak
- *   computer it may just be slow. An error removes the player and says it "can't
- *   be played here", with the same button — nothing ever plays behind that
- *   message. Because a cross-origin frame can't report a refused embed
+ *   computer it may just be slow. A file that fails gives way to the next place
+ *   the video is known to play (`VideoInfo.fallbacks`); when none is left the
+ *   player is removed and it says that it "can't be played here", with the same
+ *   button — nothing ever plays behind that message. Because a cross-origin frame can't report a refused embed
  *   (X-Frame-Options) or a player-side error, "Video not playing? Watch on …"
  *   stays below a provider's player also once that has loaded.
  * - **Watch all** (`openQueue`) plays a fixed list in order — the only case in
@@ -91,6 +92,9 @@ export class VideoPlayerDialog {
   private queueTimer: ReturnType<typeof setTimeout> | null = null;
   private item: NewsItem | null = null;
   private media: HTMLIFrameElement | HTMLVideoElement | null = null;
+  /** Where the video on the stage comes from, and what to try if that fails. */
+  private source: PlayableSource | null = null;
+  private others: PlayableSource[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped on every load/teardown, so a late async step of an old video does nothing. */
   private session = 0;
@@ -202,11 +206,13 @@ export class VideoPlayerDialog {
 
   /** Whether `item`'s video can play here (see `TileActions.canPlay`). */
   canPlay(item: NewsItem): boolean {
-    const video = item.video;
-    if (!video) return false;
-    const ok = revalidate(video);
-    if (!ok) return false;
-    return ok.rule === null || this.opts.embeds.canEmbed(ok.rule);
+    return this.sourcesOf(item).length > 0;
+  }
+
+  /** Where `item`'s video plays on this target — checked anew each time, so right before it loads. */
+  private sourcesOf(item: NewsItem): PlayableSource[] {
+    if (!item.video) return [];
+    return playableSources(item.video).filter(({ rule }) => rule === null || this.opts.embeds.canEmbed(rule));
   }
 
   /** The dialog itself, for whoever arranges the page. */
@@ -301,7 +307,7 @@ export class VideoPlayerDialog {
    */
   private syncHelp(): void {
     const state = this.stage.dataset["state"];
-    const plays = state === "playing" && this.item?.video?.kind !== "file";
+    const plays = state === "playing" && this.source !== null && this.source.rule !== null;
     this.help.hidden = this.queue.phase === "announcing" || !(state === "slow" || plays);
   }
 
@@ -381,38 +387,43 @@ export class VideoPlayerDialog {
   private play(item: NewsItem, chosen = true): void {
     this.teardown();
     this.item = item;
-    const session = this.session;
     const video = item.video!;
     this.renderInfo(item, video);
     if (chosen) this.opts.onOpen(item);
     this.opts.onStart?.(item);
 
-    const checked = revalidate(video);
-    if (!checked) {
-      this.fail();
-      return;
-    }
     this.setAspect(video);
     this.stage.style.backgroundImage = posterCss(video.poster ?? item.imageUrl);
-    this.showLoading();
-    this.armTimeout(session);
+    this.others = this.sourcesOf(item);
+    this.tryNext(item, video);
+  }
 
-    if (video.kind === "file") {
-      this.mount(this.buildVideo(checked.src, video, session));
+  /** Load the video from the next place it may play from; none is left: say so. */
+  private tryNext(item: NewsItem, video: VideoInfo): void {
+    const source = this.others.shift();
+    if (!source) {
+      this.fail();
       return;
     }
-    const rule = checked.rule!;
-    if (!this.opts.embeds.canEmbed(rule)) {
-      this.fail();
+    const session = ++this.session; // whatever the one before still reports is void
+    this.dropMedia();
+    this.source = source;
+    this.renderSite(item);
+    this.showLoading();
+    this.armTimeout(session);
+    const failed = (): void => {
+      if (session !== this.session) return; // closed or switched meanwhile
+      log.info("a source failed", { url: item.canonicalUrl, left: this.others.length });
+      this.tryNext(item, video);
+    };
+    const { src, rule } = source;
+    if (rule === null) {
+      this.mount(this.buildVideo(src, video, session, failed));
       return;
     }
     void this.opts.embeds.prepare(rule).then((ready) => {
-      if (session !== this.session) return; // closed or switched meanwhile
-      if (!ready) {
-        this.fail();
-        return;
-      }
-      this.mount(this.buildFrame(checked.src, rule, session));
+      if (!ready) failed();
+      else if (session === this.session) this.mount(this.buildFrame(src, rule, session));
     });
   }
 
@@ -433,7 +444,7 @@ export class VideoPlayerDialog {
     return frame;
   }
 
-  private buildVideo(src: string, video: VideoInfo, session: number): HTMLVideoElement {
+  private buildVideo(src: string, video: VideoInfo, session: number, failed: () => void): HTMLVideoElement {
     const el = document.createElement("video");
     el.className = "video-dialog__media";
     el.controls = true;
@@ -449,9 +460,7 @@ export class VideoPlayerDialog {
     el.addEventListener("loadeddata", () => {
       if (session === this.session) this.loaded();
     });
-    el.addEventListener("error", () => {
-      if (session === this.session) this.fail();
-    });
+    el.addEventListener("error", failed);
     el.addEventListener("ended", () => {
       const { queueGapMs: gapMs } = getConfig().ui.videoPlayer;
       if (session === this.session) this.advance({ type: "ended", now: Date.now(), gapMs });
@@ -474,6 +483,8 @@ export class VideoPlayerDialog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.dropMedia();
+    this.source = null;
+    this.others = [];
     this.setState("idle");
     void this.opts.embeds.release();
   }
@@ -493,6 +504,7 @@ export class VideoPlayerDialog {
   }
 
   private armTimeout(session: number): void {
+    if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (session === this.session && this.stage.dataset["state"] === "loading") {
         log.info("player is taking long", { url: this.item?.canonicalUrl });
@@ -513,7 +525,8 @@ export class VideoPlayerDialog {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.setState("playing");
-    this.advance({ type: "loaded" });
+    // The item may be a file and play from a provider after all, whose end nobody can know.
+    this.advance({ type: "loaded", ...(this.source?.rule ? { manual: true } : {}) });
   }
 
   /** The video can't be shown here: say so over the stage, offer the site. */
@@ -535,16 +548,21 @@ export class VideoPlayerDialog {
 
   private renderInfo(item: NewsItem, video: VideoInfo): void {
     const s = getStrings().video;
-    const site = this.siteName(item);
     this.title.textContent = item.title;
     const length = video.durationSec > 0 ? format(s.minutes, { duration: formatDuration(video.durationSec) }) : "";
     const outlet = item.outletName ?? item.outletDomain;
     this.meta.textContent = length ? `${outlet} · ${length}` : outlet;
-    // A native video's page *is* the post: one button, labelled as the post.
-    const ownPage = item.postUrl !== null && item.postUrl === item.canonicalUrl;
-    this.siteButton.replaceChildren(ownPage ? s.viewPost : format(s.openOnSite, { site }), icon("out", true));
+    this.renderSite(item);
     this.renderSave(item);
     this.renderQueue();
+  }
+
+  /** The way to the site, by the name of whoever plays the video now. */
+  private renderSite(item: NewsItem): void {
+    const s = getStrings().video;
+    // A native video's page *is* the post: one button, labelled as the post.
+    const ownPage = item.postUrl !== null && item.postUrl === item.canonicalUrl;
+    this.siteButton.replaceChildren(ownPage ? s.viewPost : format(s.openOnSite, { site: this.siteName(item) }), icon("out", true));
   }
 
   private renderSave(item: NewsItem): void {
@@ -559,7 +577,7 @@ export class VideoPlayerDialog {
   }
 
   private siteName(item: NewsItem | null = this.item): string {
-    const provider = item?.video?.provider ?? "";
+    const provider = this.source?.provider ?? item?.video?.provider ?? "";
     // Without a name of its own a provider is a host ("ndr.de"): then the outlet's name says more.
     const named = provider !== "" && !provider.includes(".");
     return (named ? provider : item?.outletName) || provider || item?.outletDomain || "";
