@@ -24,7 +24,7 @@ export interface TaggedText extends StoryText {
  *   3. returns the item's topics, without the outlet's house style.
  *
  * If the tags name nothing a story could be recognised by — there are none, or only
- * "Politik" or the rubric it stands in — the topics its headline names join them
+ * "Politik" or the rubric it stands in — or no subject (a town, a paper), the topics its headline names join them
  * (`topics/TopicSpotter`, docs/TOPICS.md §10).
  *
  * Counting is **buffered**: nothing is written per item. `flush()` writes the
@@ -97,7 +97,7 @@ export class TopicTagger {
     if (!text || !getConfig().topics.inText.enabled) return [];
     const has = new Set(links.map((l) => l.id));
     const rubrics = new Set(this.normalizer.links(pathLabels(text.url), context).map((l) => l.id));
-    if ([...has].some((id) => !rubrics.has(id) && this.normalizer.isTelling(id))) return [];
+    if ([...has].some((id) => !rubrics.has(id) && this.normalizer.isSubject(id))) return [];
     const spotted = this.normalizer.inText(text, context).filter((t) => !has.has(t.id));
     if (spotted.length > 0) debug.sample("spotted", { url: text.url, title: text.title, topics: spotted });
     return spotted.map((t) => t.id);

@@ -1,6 +1,6 @@
 # Topic dictionary, built 2026-12-27 by scripts/dev/topics/build.mjs - do not edit (curated.mjs is the place).
 # Sources: Wikidata (CC0); Wikipedia titles and redirects (CC BY-SA 4.0, en/de.wikipedia.org); IPTC Media Topics (CC BY 4.0, iptc.org). This file: CC BY-SA 4.0.
-# id, Wikidata number, kind (-: too general to be read out of a text), broader, German name, English name, keys (~: not in a text): both languages, German, English, others
+# id, Wikidata number, kind (-: too general to be read out of a text; +: that, but it tells news of a country), broader, German name, English name, keys (~: not in a text): both languages, German, English, others
 1. FC Köln	104770	o	Fußball	1. FC Köln		1fckoln,fckoln	diegeissbocke,effzeh,kolnerbc01,spvggsulz,spvggsulz07	1fccologne	1fccologne,fccolonia
 1. FC Union Berlin	141971	o	Fußball	1. FC Union Berlin		1fcunionberlin,fcunionberlin,unionberlin	fcunion,motoroberschoneweide,olympiaoberschoneweide,schlosserjungs,scunionoberschoneweide,sgoberschoneweide,unionoberschoneweide	1fussballclubunionberlin,berlinfc,dieeisernen,theironones	1fussballclubunionberlin
 3. Fußball-Liga (Begriffsklärung)	125760963	s		3. Fußball-Liga			3liga
@@ -66,7 +66,7 @@ Alice Weidel	27975838	h	politics	Alice Weidel		aliceelisabethweidel,aliceweidel	
 Allerheiligen	587	s		Allerheiligen	All Saints' Day	allerheiligen		~allhallows,allhallowsday,~allhelgonadagen,allsaints,allsaintsday,feastofallsaints,~hallowmas,solemnityofallsaints	diadetodoslossantos,toussaint,tuttiisanti
 Allershausen	218427	l	Oberbayern	Allershausen		allershausen
 Allgäu	169276	l	Bayern	Allgäu		allgau	alpgau
-Allianz SE	487292	o	business	Allianz SE	Allianz	allianz,allianzag,allianzgroup,allianzse	allianzsuisse,allianzversicherung,allianzversicherungsag
+Allianz SE	487292	o	business	Allianz SE	Allianz	allianzag,allianzgroup,allianzse	allianzsuisse,allianzversicherung,allianzversicherungsag	allianz
 Alltag	1129653	s-		Alltag	Everyday life		alltag,~alltagserleben,~alltagsleben,taglichesleben	dailylife,everydaylife,routinelife
 Alltagsrassismus	2649484	s	Rassismus	Alltagsrassismus	Everyday racism		alltaglicherrassismus,alltagsrassismus	everydayracism
 Almería	10400	l		Almería		almeria
@@ -75,14 +75,14 @@ Alpha	9887	s-		Alpha		alpha			alfa
 Alpiner Skiweltcup	982	s		Alpiner Skiweltcup	FIS Alpine Ski World Cup		alpinerskiweltcup,skiweltcup	alpineskiingworldcup,~crystalglobe,fisalpineskiworldcup
 Alta Badia	433534	l	Italien	Alta Badia		altabadia	hochabtei,hochabteital
 Altbundespräsident	435037	s-		Altbundespräsident			altbundesprasident
-Altenpflege	437458	s		Altenpflege	Elderly care		altenpflege,pflegealtermenschen	agedcare,agedcareservice,agedhealthcare,carefortheelderly,careofolderpeople,eldercare,elderlycare,olderpeoplescare	assistenzaaglianziani,cuidadodeancianos,servicesdesoinspourpersonnesagees
+Altenpflege	437458	s	politics	Altenpflege	Elderly care		altenpflege,pflegealtermenschen	agedcare,agedcareservice,agedhealthcare,carefortheelderly,careofolderpeople,eldercare,elderlycare,olderpeoplescare	assistenzaaglianziani,cuidadodeancianos,servicesdesoinspourpersonnesagees
 Alter	191089	s-	science	Alter	Old age		alter,~greis,~greisin	oldadulthood,oldage,oldpeople,oldperson	senilita,terceraedad,vieillesse
 Altern	332154	s		Altern	Ageing		altereinerperson,altern,~alterungsprozess,~biomorphose,primaresaltern,sekundaresaltern	ageing,~aging,~growingup	envejecimiento,invecchiamento,vieillissement
 Alternative Antriebstechnik	387420	s		Alternative Antriebstechnik	Green vehicle		alternativeantriebe,alternativeantriebstechnik	greenvehicle
 Alternative energy	4202245	s	business	Alternativenergie	Alternative energy		alternativeenergie	alternativeenergy	energiaalternativa,energiealternative,fontedienergiaalternativa
 Alternative für Deutschland	6721203	o	politics	AfD	Alternative for Germany	afd,alternativefurdeutschland	afdler,wa2013	alternativeforgermany	alternativaparaalemania,alternativepourlallemagne
 Alternativmedizin	188504	o	Medizin	Alternativmedizin	Alternative medicine		alternativemedizin,alternativmedizin,aussenseitermedizin,erfahrungsheilkunde,erfahrungsmedizin,komplementarmedizin,paramedizin,pseudomedizin,sanftemedizin	alternativehealth,alternativemedicine,altmedicine,complementarymedicine,naturalhealth,pseudomedicine,quackmedicine	medecinenonconventionnelle,medicinaalternativa
-Altersdiskriminierung	438946	s		Altersdiskriminierung	Ageism	ageism	~ageismus,altersdiskriminierung	agebaseddiscrimination,agediscrimination,~agism	ageismo,agisme,discriminacionporedad
+Altersdiskriminierung	438946	s	politics	Altersdiskriminierung	Ageism	ageism	~ageismus,altersdiskriminierung	agebaseddiscrimination,agediscrimination,~agism	ageismo,agisme,discriminacionporedad
 Altersvorsorge	438994	s	Arbeit (Sozialwissenschaften)	Altersvorsorge	Pensions in Germany		~altersversorgung,altersvorsorge,altersvorsorgeindeutschland,~pensionsvorsorge	pensioningermany,pensionsingermany
 Altersvorsorgedepot	140033421	s		Altersvorsorgedepot			altersvorsorgedepot,~avd
 Altertum	41493	s	science	Altertum	Ancient history		altertum,klassischesaltertum	ancienthistory,ancienttime,ancientworld	antiquite,edadantigua,storiaantica
@@ -127,7 +127,7 @@ Anna Wintour	230744	h	culture	Anna Wintour		annawintour
 Anne Kunze	23059462	h	culture	Anne Kunze		annekunze
 Anonymität	308859	s		Anonymität	Anonymity		~anonym,~anonymat,anonymitat,~namenlosigkeit	anonymity
 Anpassung an die globale Erwärmung	260607	s	politics	Anpassung an die globale Erwärmung	Climate change adaptation		~adaptation,anpassungandieglobaleerwarmung,klimaanpassung	adaptiontoclimatechange,climateadaptation,climatechangeadaptation,globalwarmingadaptation
-Anschlag	118555961	s		Anschlag			anschlag
+Anschlag	118555961	s	justice	Anschlag			anschlag
 Anthony Albanese	335697	h	politics	Anthony Albanese		anthonyalbanese		anthonynormanalbanese
 Anthropic	116758847	o	Künstliche Intelligenz	Anthropic		anthropic	anthropicpbc
 Anthropologie	23404	s	science	Anthropologie	Anthropology		~anthropol,~anthropologe,anthropologie,~anthropologin,~anthropologisch,~menschenkunde	~anthropological,anthropology	anthropologie,antropologia
@@ -172,11 +172,11 @@ Argentinien	414	l		Argentinien	Argentina	republicaargentina	argentinien	argentin
 Arizona	816	l		Arizona		arizona,grandcanyonstate	usaz	ariz,stateofarizona,thegrandcanyonstate
 Arkema	673327	o		Arkema		arkema
 Arktis	25322	s		Arktis	Arctic		arktis,~arktisch,arktischeregion,~hocharktis,hohernorden,nordlichepolarzone,~nordpolargebiet,~nordpolgebiet	arctic,arcticoceanregion,arcticregion,~artic,circumpolararctic,highnorth,northfrigidzone,thearctic	arctique,artico,artide
-Armee	51977	s-	conflict	Armee	Field army		armee	fieldarmy,numberedarmy
+Armee	51977	s+	conflict	Armee	Field army		armee	fieldarmy,numberedarmy
 Armenien	399	l		Armenien	Armenia	armenien	altarmenien,hajastan,hayastan,republikarmenien	armania,armenia,hayastanihanrapetutyun,republicofarmenia	armenia,armenie
 Armenisch-russische Beziehungen	1978750	e		Armenisch-russische Beziehungen	Armenia–Russia relations		armenischrussischebeziehungen	armeniarussiarelations,russiaarmeniarelations
 Armes	4956	l	Frankreich	Armes	Armes, Nièvre		armes
-Armut	10294	s		Armut	Poverty		~armsein,armut,~mendizitat,~mittellos,~mittellosigkeit	~poor,poverty	pauvrete,pobreza,poverta
+Armut	10294	s	politics	Armut	Poverty		~armsein,armut,~mendizitat,~mittellos,~mittellosigkeit	~poor,poverty	pauvrete,pobreza,poverta
 Armwrestling	282772	s	sports	Armwrestling	Arm wrestling	armwrestling			bracciodiferro,brasdefer,pulsear
 Arnaud Rousseau	62077623	h	politics		Arnaud Rousseau			arnaudrousseau
 Arrow (Fernsehserie)	552314	w	culture	Arrow			~arrow
@@ -213,7 +213,7 @@ Auktion	177923	s-	business	Auktion	Auction		auktion,~auktionshaus,~auktionsverfa
 Ausbildung	8434	s		Bildung	Education	bildung	ausbildung,~ausbildungsstatte,~bildungsstand,~bildungsziel,~lehrstelle	education	educacion,education,educazione,istruzione
 Auslandsaufenthalt	779128	s-	Reise	Auslandsaufenthalt	Stay abroad		auslandsaufenthalt,~auslandseinsatz,~auslandsentsendung,~auslandserfahrung,entsendunginsausland	expatriateassignment,internationalassignment,stayabroad,travellingabroad
 Auslieferung (Recht)	210603	s	Recht	Auslieferung	Extradition		~auslieferungsverbot	extradition	estradizione,extradicion,extradition
-Ausländer	473741	s		Ausländer	Alien		auslander,~auslanderanteil,~fremder	~foreigners,foreignperson,noncitizen,outoftowner	etranger,extranjero,straniero
+Ausländer	473741	s	politics	Ausländer	Alien		auslander,~auslanderanteil,~fremder	~foreigners,foreignperson,noncitizen,outoftowner	etranger,extranjero,straniero
 Ausländerpolitik	15064326	s	politics	Ausländerpolitik	Immigration policy		auslanderpolitik,~einwanderungspolitik	immigrationpolicy	politicaimmigratoria,politicamigratoria,politiquedimmigration
 Ausstellung	464980	s		Ausstellung	Exhibition		ausstellung,~ausstellungsbau,~einzelausstellung,~exponat,~sonderausstellung	exhibition,~exhibits,~expos,~expositions	exposicion,exposition,mostra
 Australian Football	50776	s	sports	Australian Football	Australian rules football	aussierules,australianfootball,australianrulesfootball,~footy		aussierulesfootball,victorianrules,victorianrulesfootball	footballaustraliano,footballaustralien,futbolaustraliano
@@ -265,7 +265,7 @@ Baltrum	25125	l	Niedersachsen	Baltrum		baltrum
 Bamberg	3936	l	Oberfranken	Bamberg		bamberg	bambarch,bambergskatakomben,katakombenbambergs	townofbamberg	bamberga
 Bandy (Sport)	183018	s	sports	Bandy			~rinkball	bandy,russianicehockey,winterfootball	bandy
 Bangladesch	902	l		Bangladesch	Bangladesh	bangladesh	bangladesch	banglades,countryofbengal,landofbengal	banglades
-Bank	22687	s	business	Bank		bank	banken,~bankhaus,~banque,~finanzinstitut,~geldhaus,~geldinstitut,~geschaftsbank	banking,banks	banco,banque
+Bank	22687	s	business	Bank			~bank,banken,~bankhaus,~banque,~finanzinstitut,~geldhaus,~geldinstitut,~geschaftsbank	bank,banking,banks	banco,banque
 Bankenaufsicht	751309	s	Regulation	Bankenaufsicht	Banking supervision		bankenaufsicht	bankingsupervision
 Bankrott	152074	s	business	Bankrott	Bankruptcy		bankrott,~bankrotteur,~falliment,~zahlungsunfahigkeit	~bankrupt,bankruptcy,corporatebankruptcy,voluntarybankruptcy	bancarotta,banqueroute,quiebra
 Bankwesen	3435731	s	business	Bankwesen	Banking		bankwesen
@@ -309,7 +309,7 @@ Benin	962	l		Benin		benin	republiquedubenin	republicofbenin
 Benjamin Netanjahu	43723	h	politics	Benjamin Netanjahu	Benjamin Netanyahu	benjaminnetanjahu,benjaminnetanyahu,binyaminnetanyahu,netanyahu	netanjahu	benjaminnitai,bennitai,bennitay,benyaminnetanyahu,bibinetanyahu	benjaminnetanyahou
 Beratung	268626	s-	business	Beratung	Consultancy		~berater,~beraterin,beratung,~consultant,~consulting,fachkundlicheberatung	consultancy,~counseling	consulenza,consultation,consultoria
 Berg	8502	s-	Natur	Berg	Mountain		berg	mountain	montagna,montagne,montana
-Bergbau	44497	s		Bergbau	Mining		bergbau,~bergbauindustrie,~bergbauminister,~bergbauwesen,~grubenwesen,~rohstoffgewinnung	mineralsextraction,mining	estrazionemineraria,exploitationminiere,mineria
+Bergbau	44497	s	business	Bergbau	Mining		bergbau,~bergbauindustrie,~bergbauminister,~bergbauwesen,~grubenwesen,~rohstoffgewinnung	mineralsextraction,mining	estrazionemineraria,exploitationminiere,mineria
 Bergsteigen	36908	s	sports	Bergsteigen	Mountaineering		~alpinismus,~alpinist,~andinismus,bergsteigen,~bergsteiger,~bergtour	~alpinism,mountainclimbing,mountaineering	alpinisme,alpinismo,montanismo
 Bergwandern	3505012	s		Bergwandern	Recreational mountaineering		~bergsport,bergwandern	recreationalmountaineering	montanismorecreativo
 Bericht (Journalismus)	10870555	s-		Bericht	Report		~berichterstattung,~nachrichtenbericht	report,reporttext
@@ -329,7 +329,7 @@ Berufsleben	829013	s-		Berufsleben	Work life		berufsleben,~berufswelt	worklife
 Berufung (Recht)	329777	s-	Gericht	Berufung	Appeal		berufung,~berufungsbehorde	appeal,~appellate,appellateprocess,courtappeal,legalappeal	apelacion,appel,appello
 Beryslaw	829317	l	Ukraine	Beryslaw	Beryslav		beryslaw	berislav,beryslav
 Beschluss (deutsches Recht)	696617	s-		Beschluss	Court order		gerichtsbeschluss	courtorder,judicialorder
-Beschäftigung	12737077	s-	science	Beschäftigung	Occupation		beschaftigung	~occupations
+Beschäftigung	12737077	s-	business	Beschäftigung	Occupation		beschaftigung	~occupations
 Bestattung	201676	s		Bestattung	Funeral		~beerdigung,~begrabnis,~beisetzung,bestattung,~leichenbegrabnis,~leichenbestattung	funeral,funeralandmourningcustoms,funeralritesandceremonies	funeral,obseques,ritofunebre
 Bestechung	187436	s	justice	Bestechung	Bribery		~bestechlichkeit,bestechung,~bestechungsdelikt,nutzlicheaufwendung,~vorteilsannahme	~bribe,bribery,~bribing	soborno,soudoiement,subornazione
 Bethlehem	5776	l	Westjordanland	Bethlehem		beitlahm,bethlehem,betlehem	baitlahm,baytlahm,beitlechem		belen,bethleem,betlemme
@@ -363,7 +363,7 @@ Biometrie	177765	s		Biometrie	Biometrics		biometrie,~biometrik,~biometrisch,biom
 Biotechnologie	7108	s	science	Biotechnologie	Biotechnology		~biotech,~biotechnik,~biotechnologe,biotechnologie	biotech,biotechcompany,biotechnology	biotechnologie,biotecnologia
 Biotechnology company	90298876	s	business	Biotechnologieunternehmen	Biotechnology company		biotechnologieunternehmen	biotechnologycompany	empresadebiotecnologia,entreprisedebiotechnologie
 Bioterrorismus	854975	s	conflict	Bioterrorismus	Bioterrorism		biologischerterrorismus,bioterror,bioterrorismus	biologicalterrorism,bioterrorism	bioterrorisme,bioterrorismo
-Bischof	29182	s		Bischof	Bishop		bischof,~bischofsamt,~bischofswahl,~episkopos,~missionsbischof,~prases	bishop	eveque,obispo,vescovo
+Bischof	29182	s	Religion	Bischof	Bishop		bischof,~bischofsamt,~bischofswahl,~episkopos,~missionsbischof,~prases	bishop	eveque,obispo,vescovo
 Bischofshofen	254165	l	Land Salzburg	Bischofshofen		bischofshofen
 Bitcoin	131723	p	technology	Bitcoin		bitcoin	backupseedphrase,mbtc,microcoin,millicoin,satoshi,seedphrase,seedrecoveryphrase,seedworter	btc
 Bizkaia	93366	l	Baskenland	Bizkaia	Biscay	bizkaia,vizcaya	bizkaja,esbi,provinzbiskaya,provinzbizkaia	biscay,provinceofbiscay	biscaglia,biscaye
@@ -469,7 +469,7 @@ Bündnis 90/Die Grünen	49766	o	politics	Bündnis 90/Die Grünen	Alliance 90/The
 Bündnis Soziale Gerechtigkeit und Wirtschaftliche Vernunft	123121346	o	politics	BSW		bundnissahrawagenknecht	bsw,bswvg,bswvgde	sahrawagenknechtalliance
 Bürgerbegehren	1021043	s		Bürgerbegehren			burgerbegehren
 Bürgerkrieg	8465	s	Krieg	Bürgerkrieg	Civil war		burgerkrieg	civilwar,intrastatewar	guerracivil,guerracivile,guerrecivile
-Bürgerrecht	25447176	s		Bürgerrecht	Civil rights		burgerrecht,burgerrechte	civilrights
+Bürgerrecht	25447176	s	politics	Bürgerrecht	Civil rights		burgerrecht,burgerrechte	civilrights
 Bürgerwehr	450421	o		Bürgerwehr	Vigilance committee		burgergarde,burgerwehr	vigilancecommittee
 Bürgstadt	502654	l	Unterfranken	Bürgstadt		burgstadt
 Büro	182060	s-		Büro	Office		buro,~buroarbeit	commercialoffice,office	bureau,oficina,ufficio
@@ -536,7 +536,7 @@ Chrysler	181114	o	Automobilindustrie	Chrysler		chrysler,chryslerllc,stellantisno
 Chuck Schumer	380900	h	politics	Chuck Schumer		charleseschumer,charlesschumer,chuckschumer,schumer
 Cilia Flores	799556	h	politics	Cilia Flores		ciliaadelaflores,ciliaflores	ciliaadelafloresdemaduro
 Cinnamon (Desktop-Umgebung)	1092551	p	technology	Cinnamon			~cinnamon	cinnamondesktopenvironment
-Civil and political rights	191600	s		Bürgerrecht	Civil and political rights		burgerlicherechte,~burgerrechtlich,~staatsburgerrecht	civilandpoliticalright,civilandpoliticalrights,civilright	derechoscivilesypoliticos,diritticivili,droitsciviques
+Civil and political rights	191600	s	politics	Bürgerrecht	Civil and political rights		burgerlicherechte,~burgerrechtlich,~staatsburgerrecht	civilandpoliticalright,civilandpoliticalrights,civilright	derechoscivilesypoliticos,diritticivili,droitsciviques
 Civil law (common law)	222249	s	Recht	Zivilrecht	Civil law		allgemeinesprivatrecht,burgerlichesrecht,zivilrecht	civillitigation,noncriminallaw	derechocivil,dirittocivile,droitcivil
 Civil servant	212238	s	politics	Beamter	Civil servant			civilservant,publicservant	funcionario,funzionario
 Claude	118876059	p	technology	Claude		claude	claudeai	anthropicsclaude,claude21
@@ -604,7 +604,7 @@ Daoismus	9598	o	Religion	Daoismus	Taoism	taoist	daoismus,daoist,daojia,taoismus	
 Darfur	46733	l	Sudan	Darfur		darfur	darfor,darfour		darfour
 Dario Amodei	103335665	h	science	Dario Amodei		darioamodei
 Darja Varfolomeev	112166664	h	sports	Darja Varfolomeev		darjavarfolomeev	varfolomeev
-Darknet	1166273	s		Darknet		darknet	darkweb,dunklesnetz	anonymitynetworks
+Darknet	1166273	s	technology	Darknet		darknet	darkweb,dunklesnetz	anonymitynetworks
 Darts	131471	s	sports	Darts		darts	~bullseye,~dartspiel,~dartsport		dardos,flechettes,freccette
 Das aktuelle Sportstudio	43632	s		Das aktuelle Sportstudio	Das aktuelle sportstudio	dasaktuellesportstudio,zdfsportstudio
 Data protection	23647168	s	politics	Datenschutz	Data protection			dataprotection,protectionofdata	protecciondedatos,protectiondesdonnees,protezionedeidati
@@ -685,7 +685,7 @@ Digitalisierung	843958	s	technology	Digitalisierung	Digitization		~digitalisiere
 Diktatur	317	o-	politics	Diktatur	Dictatorship		diktator,diktatorin,diktatur,diktaturparagraph	dictatorship,dictature	dictadura,dictature,dittatura
 Diplomatie	1889	s-	politics	Diplomatie	Diplomacy		diplomatie	diplomacy	diplomacia,diplomatie,diplomazia
 Dirk Schumacher	19880896	h		Dirk Schumacher		dirkschumacher	dirkmarkschumacher
-Diskriminierung	169207	s		Diskriminierung	Discrimination		antidiskriminierung,~diskriminieren,diskriminierung,religiosediskriminierung,sozialediskriminierung	~discriminate,~discriminated,~discriminating,discrimination,socialdiscrimination	discriminacion,discrimination,discriminazione
+Diskriminierung	169207	s	politics	Diskriminierung	Discrimination		antidiskriminierung,~diskriminieren,diskriminierung,religiosediskriminierung,sozialediskriminierung	~discriminate,~discriminated,~discriminating,discrimination,socialdiscrimination	discriminacion,discrimination,discriminazione
 Diskussion	3030248	s-		Diskussion	Discussion		diskussion,~diskutant,~meinungsaustausch	discussion
 Diskuswurf	182570	s	sports	Diskuswurf	Discus throw		~diskuswerfen,~diskuswerfer,diskuswurf,olympischerdiskus	~discus,discusthrow,discusthrowing	lancerdudisque,lanciodeldisco,lanzamientodedisco
 Disney+	54958752	e	entertainment	Disney+		disney	disneyplus
@@ -720,7 +720,7 @@ Drama	25372	s-	Literatur	Drama		drama	~dramatik,dramatischekunst,textemitverteil
 Dreisprung	187204	s	sports	Dreisprung	Triple jump		dreisprung	triplejump	saltotriplo,triplesalto,triplesaut
 Dresden	1731	l	Sachsen	Dresden		dresden	dresde,drjezdzany,landeshauptstadtdresden	drezda,kreisfreiestadtdresden	dresda,dresde
 Dressurreiten	216033	s	sports	Dressurreiten	Dressage		dressurreiten,~pferdedressur	dressage
-Droge	8386	s	health	Drogen	Drug		droge,drogen,~freizeitdroge,~rauschdroge,~rauschgift,~rauschmittel,~suchtgift,~suchtmittel	drug,~drugs	droga,drogue
+Droge	8386	s	justice	Drogen	Drug		droge,drogen,~freizeitdroge,~rauschdroge,~rauschgift,~rauschmittel,~suchtgift,~suchtmittel	drug,~drugs	droga,drogue
 Drogenhandel	844924	s	justice	Drogenhandel	Illegal drug trade		~dealerei,~drogendeal,drogenhandel,~drogenhandler,~drogenmafia,~drogenmarkt,handelmitbetaubungsmitteln,illegalerdrogenhandel,~rauschgifthandel	~drugtrade,drugtraffic,drugtrafficking,illegaldrugindustry,illegaldrugtrade,narcoticstrafficking,narcotrafficking	narcotrafico,trafficodidroga,traficdestupefiants
 Drogenkartell	1260006	s	justice	Drogenkartell	Drug cartel		drogenkartell	drugcartel
 Drogenkriminalität	1259975	s	justice	Drogenkriminalität	Drug-related crime		drogenkriminalitat,~rauschgiftkriminalitat	drugrelatedcrime	crimeliealadrogue
@@ -848,7 +848,7 @@ Epstein-Akten	134719046	s	justice	Epstein-Akten	Epstein files	epsteinfiles	epste
 Erdbeben	7944	s	disaster	Erdbeben	Earthquake		erdbeben,~erdstoss,~seebeben,tektonischesbeben,~thebigone	earthquake	seisme,terremoto
 Erde	2	s-	science	Erde	Earth		erde,~erdkorper,geschichtedererde,sol3	earth,planetearth,theblueplanet,theearth	terra,terre,tierra
 Erdgas	40858	s	business	Erdgas	Natural gas		compressednaturalgas,erdgas,~erdgaslagerstatten,~gasquelle,~gastechnik,gasversorgung,hgas,lgas	fossilgas,methanegas,naturalgas	gasnatural,gasnaturale,gaznaturel
-Erdgasspeicher	1349212	s		Gasspeicher	Natural gas storage		~erdgaslager,erdgasspeicher,gasspeicher	gasstorage,naturalgasstorage
+Erdgasspeicher	1349212	s	business	Gasspeicher	Natural gas storage		~erdgaslager,erdgasspeicher,gasspeicher	gasstorage,naturalgasstorage
 Erdrutsch	167903	s	disaster	Erdrutsch	Landslide		~abrutschung,~bergrutsch,~bergschlipf,erdrutsch,~erdschlipf,~hangrutsch,~rutschmasse	landslide,landslip,rockavalanche,~rockslide	deslizamientodetierra,frana,glissementdeterrain
 Ergonomie	1750812	s		Ergonomie	Ergonomics		~ergonom,ergonomie,~ergonomik,~ergonomisch	ergonomics,humanfactors,humanfactorsandergonomics	ergonomia,ergonomie
 Erhaltung	628403	s-	environment	Erhaltung	Conservation				conservacion,conservation,conservazione
@@ -856,7 +856,7 @@ Erholung	184872	s-		Erholung	Recreation		erholung,~erholungsbetrieb,~erholungsra
 Erich Kästner	76546	h	culture	Erich Kästner		emilerichkastner,erichkastner,erickkastner	bertholdburger,melchiorkurtz,robertneuner
 Eritrea	986	l		Eritrea		eritrea,ertra	erithrea,eritraa,erythraa,iritriyya	eritrean,iritriya,stateoferitrea	erythree
 Erlangen	3126	l	Mittelfranken	Erlangen		erlangen		medicalvalley
-Ermittlung	1964968	s-	justice	Ermittlung	Criminal investigation		ermittlung	criminalinvestigation,~investigation	enquetecriminelle,investigacioncriminal,investigazione
+Ermittlung	1964968	s+	justice	Ermittlung	Criminal investigation		ermittlung	criminalinvestigation,~investigation	enquetecriminelle,investigacioncriminal,investigazione
 Erneuerbare Energien	12705	s	environment	Erneuerbare Energie	Renewable energy		~alternativenergie,erneuerbareenergie,erneuerbareenergien,regenerativeenergie	greenenergy,renewableenergy	energiarenovable,energierenouvelable,energierinnovabili
 Ernst & Young	489097	o		Ernst & Young		ernstyoung	datag,ernstwhinney,ernstyounggmbh,ey	ernstandyoung,ernstyounggloballimited
 Ernährung	2138622	s	health	Ernährung	Nutrition	nutrition	ernahrung,~ernahrungsform,~futterverschwender,~nahrungsaufnahme,~verzehr	~aliment,~nourishment,nutritionalphenomena,nutritionalphysiology	nutricion,nutrizione
@@ -914,7 +914,7 @@ Facebook	355	o	business	Facebook		facebook	facebookcom,gesichtsbuch,thefacebook	
 Fachinformation	1391314	s	business	Fachinformation	Business information		fachinformation,wirtschaftlicheinformation	businessinformation	informacionempresarial
 Fachkräftemangel	1391399	s	Arbeit (Sozialwissenschaften)	Fachkräftemangel	Labor shortage		~facharbeitermangel,~fachkraftelucke,fachkraftemangel,~ingenieurmangel	laborshortage
 Fahrerassistenzsystem	1060280	s	technology	Fahrerassistenzsystem	Advanced driver-assistance system	~adas	~fahrassistenz,fahrassistenzsystem,~fahrerassistenz,fahrerassistenzsystem	advanceddriverassistancesystem,driverassistancesystem
-Fahrrad	11442	s		Fahrrad	Bicycle		fahrrad,~fietse,~herrenfahrrad,~leeze,~velo,~velociped,~zweirad	bicycle,~bike,pedalbike,pedalcycle,pushbike	bicicleta,bicicletta,velo
+Fahrrad	11442	s	business	Fahrrad	Bicycle		fahrrad,~fietse,~herrenfahrrad,~leeze,~velo,~velociped,~zweirad	bicycle,~bike,pedalbike,pedalcycle,pushbike	bicicleta,bicicletta,velo
 Fahrradfahren	53121	s	sports	Fahrradfahren	Cycling		fahrradfahren,~radeln,~radfahren,~velofahren	~bicycling,~bicyclist,~biking,cycling,~cyclists	cyclisme
 Fahrradtourismus	564606	s	sports	Fahrradtourismus	Bicycle touring		~fahrradreise,~fahrradtour,fahrradtourismus,~mountainbiketour,~radreise,radtour,~radtourismus,~velotour,~velotourismus	bicycletouring,cyclingholiday,cyclingtourism,~cyclotourism
 Fahrzeug	42889	s-	Unfall	Fahrzeug	Vehicle		fahrzeug,~fahrzeugart,~gefahrt	mobilemachine,vehicle	vehicule,vehiculo,veicolo
@@ -1024,7 +1024,7 @@ Frau	467	s-		Frau	Woman		frau,~madam	adultwoman,~broad,femaleadulthuman,~q467,wo
 Fraud	28813	s	justice	Betrug	Fraud			commercialfraud,fraud	fraude,frode
 Frauenfußball	606060	s	Fußball	Frauenfußball	Women's association football		~damenfussball,frauenfussball,~fussballerin,~fussballspielerin,~madchenfussball	girlsfootball,girlssoccer,ladiesfootball,ladiessoccer,womensassociationfootball,womensassociationsoccer,womensfootball,womenssoccer
 Frauenhaus	1451763	s		Frauenhaus	Women's shelter		frauenhaus	batteredwomensshelter,domesticviolenceshelter,emergencysafehavenforwomen,womensshelter
-Frauenrechte	223569	s		Frauenrechte	Women's rights		~frauenrecht,frauenrechte,rechtederfrau	womensadvocacy,womensrights	derechosdelamujer,dirittidelledonne,droitsdesfemmes
+Frauenrechte	223569	s	politics	Frauenrechte	Women's rights		~frauenrecht,frauenrechte,rechtederfrau	womensadvocacy,womensrights	derechosdelamujer,dirittidelledonne,droitsdesfemmes
 Freedom of Information Act	25113630	s			Freedom of Information Act			foia,freedomofinformationact
 Freestyle-Skiing	189472	s	sports	Freestyle-Skiing	Freestyle skiing	freestyleskiing	~aerials,dualmoguls,~moguls,skiakrobatik,~trickski,~trickskifahren		esquiacrobatico,sciacrobatico,skiacrobatique
 Freiburg im Breisgau	2833	l	Deutschland	Freiburg im Breisgau		freiburg,freiburgib,freiburgibr,freiburgimbreisgau,stadtfreiburg	freiburgde,friburgimbrisgau,friburgimbrisgoew,stadtkreisfreiburg		fribourgenbrisgau,friburgodebrisgovia,friburgoinbrisgovia
@@ -1039,7 +1039,7 @@ Fremdfinanzierte Übernahme	1058381	s	business	Fremdfinanzierte Übernahme	Lever
 Frequently Asked Questions	189293	s-		Frequently Asked Questions	FAQ	faq,~faqs,frequentlyaskedquestions	haufiggestelltefragen
 Freundschaft	491	s-		Freundschaft	Friendship		~bekannter,~bekanntschaft,~busenfreund,~freund,freundschaft	friend,friendship	amicizia,amistad,amitie
 Fribourg-Gottéron	33699	o	Eishockey	Fribourg-Gottéron	HC Fribourg-Gottéron	fribourggotteron,hcfribourggotteron	gotteron,hcfribourg,hcgotteron
-Frieden	454	s-	conflict	Frieden	Peace		frieden,~friedfertigkeit	peace	pace,paix,paz
+Frieden	454	s+	conflict	Frieden	Peace		frieden,~friedfertigkeit	peace	pace,paix,paz
 Friedenstruppe	1456930	s	conflict	Friedenstruppe	Peacekeeping force			peacekeepingforce	forcedemaintiendelapaix,forzadipeacekeeping,fuerzadepaz
 Friedensvertrag	625298	s	Diplomatie	Friedensvertrag	Peace treaty		~friedensabkommen,friedensvertrag	peaceagreement,peacedeal,peacenegotiations,peaceof,peacetreaty
 Friedrich Merz	566257	h	politics	Friedrich Merz		friedrichmerz,merz	fritzemerz
@@ -1130,7 +1130,7 @@ Gesetzliche Rentenversicherung (Deutschland)	15812163	s	Arbeit (Sozialwissenscha
 Gesichtserkennung	529895	s		Gesichtserkennung	Face perception		~gesichtererkennung,gesichtserkennung,~personenerkennung	faceperception
 Gesundheits- und Krankenpfleger	186360	s	Arbeit (Sozialwissenschaften)	Gesundheits- und Krankenpfleger	Nurse		gesundheitsundkrankenpfleger,~kinderkrankenpfleger,~kinderkrankenpflegerin,~krankenpfleger,~krankenpflegerin,~krankenschwester,~pflegefachkraft,~pflegekraft,~pflegerin	~nosileytis,nurse	enfermero,infermiere,infirmiereouinfirmier
 Gesundheitspolitik	1519812	s	politics	Gesundheitspolitik	Health policy		gesundheitspolitik	healthcarepolicy,healthpolicy	politicasanitaria,politichesanitarie,politiquedesante
-Gesundheitssystem	11000047	s		Gesundheitssystem	Health system		gesundheitssystem,gesundheitswesen	healthcaresystem,healthsystem
+Gesundheitssystem	11000047	s	health	Gesundheitssystem	Health system		gesundheitssystem,gesundheitswesen	healthcaresystem,healthsystem
 Gesundheitsversorgung	31207	s	Medizin	Gesundheitsversorgung	Health care		~gesundheitsgefahr,gesundheitsversorgung	deliveryofhealthcare,healthcare,healthprofession,healthservice,medicalcare,medicalservice	asistenciasanitaria,assistenzasanitaria,soinsdesante
 Gesundheitswirtschaft	15067276	s	health	Gesundheitswirtschaft	Healthcare industry		~gesundheitsbranche,~gesundheitsindustrie,~gesundheitssektor,gesundheitswirtschaft	healthcareindustry,healthindustry,healthsector,medicalcareindustry,medicalindustry	industriadelasalud,industriamedica,industriedessoinsdesante
 Gewalt	124490	s-		Gewalt	Violence		gewalt	~fighting,violence	violence,violencia,violenza
@@ -1159,7 +1159,7 @@ Glauben	34394	s-	Religion	Glaube	Belief		glaube,glauben,~glaubenswissen	belief,~
 Glawnoje Raswedywatelnoje Uprawlenije	115782	o	conflict	Glawnoje Raswedywatelnoje Uprawlenije	GRU		glawnojeraswedywatelnojeuprawlenije,gru,gugschwsrf,hauptverwaltungfuraufklarung
 Gleichberechtigung	13416790	s		Gleichberechtigung	Social equality		gleichberechtigung	socialequality
 Gleichstellung	1530331	s		Gleichstellung	Equality		~gleichbehandlung,gleichstellung
-Gleichstellung der Geschlechter	113453	s		Gleichstellung der Geschlechter	Gender equality	genderequality	gleichstellungdergeschlechter	equalityofthegenders,genderbalance,genderegalitarianism,sexequality,sexualequality	egalitedessexes,igualdaddegenero,uguaglianzadigenere
+Gleichstellung der Geschlechter	113453	s	politics	Gleichstellung der Geschlechter	Gender equality	genderequality	gleichstellungdergeschlechter	equalityofthegenders,genderbalance,genderegalitarianism,sexequality,sexualequality	egalitedessexes,igualdaddegenero,uguaglianzadigenere
 Gleitbombe	680879	s	conflict	Gleitbombe	Glide bomb		gleitbombe,~segelbombe	glidebomb,standoffbomb
 Glossary of meteorology	1329451	s-	Wetter		Glossary of meteorology			glossaryofmeteorology,listofmeteorologicalphenomena	glossairedelameteorologie
 Glücksspiel	11416	s		Glücksspiel	Gambling		~gluckspiel,glucksspiel,~hasardspiel,~hazardspiel,~spielschuld	gambling,luckbasedgaming,~wagering	giocodazzardo,jeudargent,juegodeapuestas
@@ -1184,7 +1184,7 @@ Großhandel	220695	s	business	Großhandel	Wholesaling	~wholesale	~distributor,~e
 Großmacht	185145	s-		Großmacht	Great power	greatpower	grossmacht,~grossmachtpolitik	majorpower	grandepotenza,grandepuissance,potenciamundial
 Grundrechte	3237872	s	politics	Grundrechte	Fundamental rights		~grundrecht,grundrechte,~grundrechtstheorie	basicright,fundamentalright,fundamentalrights,inalienableright	derechosfundamentales,libertaedirittifondamentali,libertesfondamentales
 Grundschule	9842	s	Schule	Grundschule	Primary school		~grundschulbildung,grundschule,~primarschule	elementaryschool,gradeschool,primaryschool	ecoleprimaire,escuelaprimaria,scuolaprimaria
-Grundsicherung	1550701	s		Grundsicherung	Basic security		grundsicherung,~grundversorgung,~mindestsicherung,~mindestversorgung	basicsecurity
+Grundsicherung	1550701	s	politics	Grundsicherung	Basic security		grundsicherung,~grundversorgung,~mindestsicherung,~mindestversorgung	basicsecurity
 Grönland	223	l		Grönland	Greenland		gronland,kalaallitnunaat	greenland,greenlandia,groenland	groenland,groenlandia
 Grünheide (Mark)	622449	l	Landkreis Oder-Spree	Grünheide		grunheide
 Guadeloupe	17012	l		Guadeloupe		guadeloupe,gwada,gwadloup	fr971	karukera	guadalupa,guadalupe
@@ -1205,7 +1205,7 @@ HC Davos	36921	o	Eishockey	HC Davos		hcdavos	hockeyclubdavos
 HC Lugano	688754	o	Eishockey	HC Lugano		hclugano		hockeyclublugano
 Haapajärvi	316211	l	Finnland	Haapajärvi		haapajarvi
 Hack	2144405	s-		Hacking			hack,hacking
-Hacker	1487	s		Hacker		hacker	~computerhacker,~hackerin,hackerszene,kernelhacker	computerhacking
+Hacker	1487	s	technology	Hacker		hacker	~computerhacker,~hackerin,hackerszene,kernelhacker	computerhacking
 Hafnium	1119	s		Hafnium		~celtium,hafnium		element72	afnio,hafnio
 Haftbefehl	584041	s-		Haftbefehl	Arrest warrant		haftbefehl	arrestwarrant,warrantforarrest,warrantofarrest
 Hagel	37602	s		Hagel	Hail		hagel,~hagelkanone,~hagelschlag,~hageltag,~schlosse	hail,hailstone,terrorfromabove	grandine,granizo,grele
@@ -1224,7 +1224,7 @@ Handel	601401	s-	business	Handel	Trade		~fernhandel,handel,~spezialhandel	~buyin
 Handelsabkommen	252550	s	business	Handelsabkommen	Trade agreement		handelsabkommen,~handelsblock,~handelspakt	tradeagreement,tradepact	accordcommercial,accordocommerciale,acuerdocomercial
 Handelsbilanz	192796	s	business	Handelsbilanz	Balance of trade		ausgeglichenehandelsbilanz,~aussenhandelsbilanz,handelsbilanz,~handelsbilanzsaldo,~handelsdefizit,negativehandelsbilanz,positivehandelsbilanz,~warenverkehrsbilanz	balanceoftrade,commercialbalance	balancecommerciale,balanzacomercial,bilanciacommerciale
 Handelsblatt	819697	o		Handelsblatt		handelsblatt,handelsblattcom	handelsblattgmbh
-Handelspolitik	572564	s	politics	Handelspolitik	Commercial policy		handelspolitik,~retorsionszoll	commercialpolicy,foreigntradepolicy,mercantilepolicy,tradepolicy
+Handelspolitik	572564	s	business	Handelspolitik	Commercial policy		handelspolitik,~retorsionszoll	commercialpolicy,foreigntradepolicy,mercantilepolicy,tradepolicy
 Handelsschiff	848944	s-		Handelsschiff	Merchant ship		handelsschiff,~kauffahrer,~kauffahrteischiff	commercialvessel,merchantship,merchantvessel,tradingship,tradingvessel
 Handelsstreit	692412	s	business	Handelsstreit	Trade war		~handelskonflikt,~handelskrieg,handelsstreit	tradefriction,tradewar	guerracomercial,guerracommerciale,guerrecommerciale
 Handgranate	173517	s		Handgranate	Grenade		handgranate,~stielhandgranate	grenade,handgrenade	bombaamano,granadademano,grenadeamain
@@ -1319,7 +1319,7 @@ Hydroelectricity	80638	s	business	Hydroelektrizität	Hydroelectricity		elektrizi
 Hypothekendarlehen	1210094	s	business	Hypothekendarlehen	Mortgage		hypothekendarlehen	mortgage,mortgageloan	credithypothecaire,creditohipotecario,mutuo
 Härte	3236003	s-		Härte	Hardness		absoluteharte,harte,~harteskala,~hartezahl,~holzharte,~mohs,~ritzharte,~schleifharte,~sklerometer	hardness,hardorsoft,pressureresistant,~resistant,~soft,softorhard	durete,dureza,durezza
 Häuser	1642491	s-		Häuser			hauser
-Häusliche Gewalt	156537	s		Häusliche Gewalt	Domestic violence		familiaregewalt,gewaltgegenkinder,gewaltimhaushalt,gewaltinderfamilie,hauslichegewalt,~partnerschaftsgewalt	domesticabuse,domesticviolence,householdviolence,violenceathome	violencedomestique,violenciadomestica,violenzadomestica
+Häusliche Gewalt	156537	s	justice	Häusliche Gewalt	Domestic violence		familiaregewalt,gewaltgegenkinder,gewaltimhaushalt,gewaltinderfamilie,hauslichegewalt,~partnerschaftsgewalt	domesticabuse,domesticviolence,householdviolence,violenceathome	violencedomestique,violenciadomestica,violenzadomestica
 Höhenhaus	547577	s		Höhenhaus		hohenhaus,kolnhohenhaus	k906	colognehohenhaus
 Höhere Bildung	136822	s	Schule	Höhere Bildung	Higher education		hoherebildung,hohereprivatschule,hohereschule	academiclearning,academicstudy,collegeeducation,highered,highereducation,postsecondaryeducation,thirdleveleducation,universityeducation	educacionsuperior,enseignementsuperieur,istruzionesuperiore
 Hörfunk	273623	s	Massenmedien	Hörfunk	Radio broadcasting		horfunk,horrundfunk,~rundfunkmedien	radiobroadcast,radiobroadcasting	diffusionradiophonique,radiodiffusione,radiodifusion
@@ -1493,7 +1493,7 @@ Kambodscha	424	l		Kambodscha	Cambodia		kambodscha,konigreichkambodscha	cambodia,
 Kamele	135022	s		Kamele	Camelidae	camelidae	kamel,~kamelartige,kamele,~neuweltkameliden,~schwielensohler,~tylopoda	camelfamily
 Kamera	15328	s-		Kamera	Camera		fotografischekamera,kamera,~photoapparat,photographischekamera	camera,cameras,photographiccamera	apparecchiofotografico,camara,camera
 Kamerun	1009	l		Kamerun	Cameroon		kamerun,republikkamerun	cameroon,republicofcameroon	cameroun,camerun
-Kampfflugzeug	19287541	s		Kampfjet	Combat aircraft		kampfflugzeug,kampfjet,kampfjets	aircombattant,aircraftcombattant,battleplane,combataircraft,fighterjets
+Kampfflugzeug	19287541	s	conflict	Kampfjet	Combat aircraft		kampfflugzeug,kampfjet,kampfjets	aircombattant,aircraftcombattant,battleplane,combataircraft,fighterjets
 Kampfkunst	11417	s	sports	Kampfkunst	Martial arts	martialarts	combatsport,kampfkunst,~kampfkunstler,~kampfsportarten,~kampftechnik	martialart	artemarcial,artemarziale,artmartial
 Kampfsport	7128792	s	sports	Kampfsport	Combat sport		kampfsport,~kampfsportler,~zweikampfsport	combatsport,fightingsport,fightsport
 Kanada	16	l		Kanada	Canada		amariusqueadmare,kanada,kanadisch	canad,canada,cannada	canada
@@ -1556,8 +1556,8 @@ Kindergarten	126807	s	Schule	Kindergarten		kindergarten	~betriebskindergarten,~k
 Kindergeld	1455934	s		Kindergeld	Child benefit		~familienbeihilfe,~kinderbeihilfe,kindergeld	childbenefit,childmoney,childrensallowance
 Kinderlied	493169	s	Musik	Kinderlied	Children's song		kinderlied	actionsong,babysongs,childrenssong,kidsong,kidsrhymes,kidssong,learningsong,songforkids,toddlersong	cancioninfantil,canzoneperbambini,chansonpourenfant
 Kinderspiel	1509934	s	Spiel	Kinderspiel	Children's game		kinderspiel	childrensgame,kidsgame	giocoperbambini,jeuenfantin,juegostradicionales
-Kindertagesbetreuung	1455871	s		Kindertagesbetreuung	Child care		~ganztagsbetreuung,~kinderbetreuung,kindertagesbetreuung,~kindertagespflege,~tagesbetreuung,~tageseinrichtung	childcare,childminding,daycarecentre	cuidadoinfantil,curaallinfanzia,modedegardedenfant
-Kindertagesstätte	6728508	s		Kindertagesstätte	Child care institution		~ganztagskindergarten,~kinderbetreuungseinrichtung,~kinderheim,~kinderhort,~kindertageseinrichtung,~kindertagesheim,kindertagesstatte,kita,~tagesheim,~tagesmutter	childcareinstitution
+Kindertagesbetreuung	1455871	s	politics	Kindertagesbetreuung	Child care		~ganztagsbetreuung,~kinderbetreuung,kindertagesbetreuung,~kindertagespflege,~tagesbetreuung,~tageseinrichtung	childcare,childminding,daycarecentre	cuidadoinfantil,curaallinfanzia,modedegardedenfant
+Kindertagesstätte	6728508	s	politics	Kindertagesstätte	Child care institution		~ganztagskindergarten,~kinderbetreuungseinrichtung,~kinderheim,~kinderhort,~kindertageseinrichtung,~kindertagesheim,kindertagesstatte,kita,~tagesheim,~tagesmutter	childcareinstitution
 Kindheit	276258	s-		Kindheit	Childhood		kindheit	childhood	enfance,infancia,infanzia
 Kinetik (Chemie)	209082	s	science	Kinetik	Chemical kinetics		chemischekinetik,~mikrokinetik,reaktionsgeschwindigkeit,~reaktionskinetik	chemicalkinetics,reactionkinetics	cineticachimica,cineticaquimica,cinetiquechimique
 Kino	41253	s	culture	Kino	Movie theater		~filmtheater,~filmvorfuhrung,kino,~kinosaal,~lichtspieltheater,~verzehrkino	cinemahall,filmhouse,filmtheater,filmtheatre,moviehouse,movietheater,movietheatre,picturehouse,picturetheatre	salledecinema
@@ -1597,11 +1597,11 @@ Kognition	2200417	s-		Kognition	Cognition		kognition,~kognitiv,kognitiverprozess
 Kohlenstoffdioxid	1997	s	environment	Kohlenstoffdioxid	Carbon dioxide	co2	co2ausstoss,e290,~kohlendioxid,~kohlendioxyd,kohlenstoffdioxid,~r744	carbondioxide,carbonicacidanhydride,carbonicacidgas,~methanedione	anidridecarbonica,dioxidodecarbono,dioxydedecarbone
 Kohlenstoffmonoxid	2025	s-		Kohlenstoffmonoxid	Carbon monoxide		~co,~kohlenmonooxid,~kohlenmonoxid,~kohlenmonoxyd,~kohlenoxid,~kohlenoxyd,~kohlenstoffmonooxid,kohlenstoffmonoxid	carboneumoxygenisatum,carbonmonoxide,~carbonyl,carbonylligand,co,fluegas,~monoxide	monossidodicarbonio,monoxidodecarbono,monoxydedecarbone
 Kohlewirtschaft	1778629	s	business	Kohlewirtschaft	Coal industry		~kohleindustrie,kohlewirtschaft	coalindustry,coalminingindustry	industriadelcarbon,industriadelcarbone,industrieducharbon
-Kokain	41576	s		Kokain	Cocaine		~cocain,~cocainhydrochlorid,~ecgonylbenzoat,kokain,~koksen,~llello	benzoylmethylecgonine,betacocaine,~c17h21no4,~cocaina,cocaine,~cocainum,lcocaine,~marchingpowder,methylbenzoylecgonine	cocaina,cocaine
+Kokain	41576	s	Droge	Kokain	Cocaine		~cocain,~cocainhydrochlorid,~ecgonylbenzoat,kokain,~koksen,~llello	benzoylmethylecgonine,betacocaine,~c17h21no4,~cocaina,cocaine,~cocainum,lcocaine,~marchingpowder,methylbenzoylecgonine	cocaina,cocaine
 Kolonialismus	7167	s		Kolonialismus	Colonialism		~kolonial,kolonialismus,~kolonialistisch,~kolonialpolitik,~kolonialzeit	colonialism	colonialisme,colonialismo
 Kolonisation	815962	s		Kolonisation	Colonization		~colonist,~kolonialisierung,kolonisation,~kolonisator,~kolonisieren,~kolonisierung,~kolonismus,~kolonist	colonialsettlement,colonisation,colonization
 Kolumbien	739	l		Kolumbien	Colombia	colombia	kolumbianisch,kolumbien,republikkolumbien	republicofcolombia,therepublicofcolombia	colombie
-Kommerz	26643	s-	science	Kommerz	Commerce		~gemerz,kommerz,~nichtkommerziell	commerce
+Kommerz	26643	s-	business	Kommerz	Commerce		~gemerz,kommerz,~nichtkommerziell	commerce
 Kommunalfinanzen	55517281	s		Kommunalfinanzen	Municipal finance		~gemeindefinanzen,~gemeindefinanzwirtschaft,kommunalefinanzwirtschaft,kommunalfinanzen	municipalfinance
 Kommunalpolitik	1780384	s	politics	Kommunalpolitik	Local politics		~gemeindepolitik,kommunalpolitik,~lokalpolitik,~stadtpolitik	localpolitics,municipalpolitics	politicalocal,politichelocali,politiquelocale
 Kommunalverwaltung	6501447	o-	politics	Kommunalverwaltung	Local government		gemeindeverwaltung,kommunalverwaltung,stadtverwaltung	localentity,localgovernment,localmunicipality,regionalgovernment	administrationlocale,entelocale,gobiernolocal
@@ -1642,12 +1642,12 @@ Krankheit	12136	s-	health	Krankheit	Disease		~erkrankung,~gebrechen,~gesundheits
 Krav Maga	184733	s	sports	Krav Maga		kravmaga
 Krebs (Medizin)	12078	s	health	Krebs	Cancer		~blastom,krebserkrankung,~krebsforscher,~krebsforscherin,krebsforschung,~krebsherd,~krebsmedizin,~krebszelle,~malignom,~malignomzelle,~nasenkrebs	cancer,malignantneoplasm,malignanttumor,primarycancer	cancer,neoplasiamaligna
 Kreuzbandriss	34623048	s	health	Kreuzbandriss	Cruciate ligament injury		kreuzbandriss
-Krieg	198	s-	conflict	Krieg	War		~grenzkrieg,krieg,~kriegertum,~kriegsplan,~orlog,~waffengang	armedconflict,~hostilities,militaryaction,militaryconflict,war,~wars	guerra,guerre
+Krieg	198	s+	conflict	Krieg	War		~grenzkrieg,krieg,~kriegertum,~kriegsplan,~orlog,~waffengang	armedconflict,~hostilities,militaryaction,militaryconflict,war,~wars	guerra,guerre
 Kriegsgefangener	179637	s	conflict	Kriegsgefangener	Prisoner of war		~kriegsgefangene,kriegsgefangener	chaloeiseuk,enemyprisonerofwar,~pow,prisonerofwar,prisonersofwar	prigionierodiguerra,prisionerodeguerra,prisonnierdeguerre
 Kriegskabinett	1788796	s	politics	Kriegskabinett	War cabinet	warcabinet	kriegskabinett
 Kriegsopfer	1788815	s	conflict	Kriegsopfer	War victims		kriegsopfer	warvictim,warvictims	victimadeguerra,victimedeguerre,vittimadiguerra
 Kriegsverbrechen	135010	s	justice	Kriegsverbrechen	War crime		~kriegsgrauel,kriegsverbrechen,~kriegsverbrecher,~kriegsverbrecherin	warcrime	crimedeguerre,crimendeguerra,criminediguerra
-Kriegswirtschaft	1476218	s	science	Kriegswirtschaft	War economy		~kriegsokonomie,~kriegsproduktion,kriegswirtschaft	wareconomy,warfooting,wartimeeconomics,wartimeeconomy
+Kriegswirtschaft	1476218	s	business	Kriegswirtschaft	War economy		~kriegsokonomie,~kriegsproduktion,kriegswirtschaft	wareconomy,warfooting,wartimeeconomics,wartimeeconomy
 Krim	7835	l	Ukraine	Krim	Crimea	krim,krym	taurischehalbinsel,ua43	crimea,crimeanp,crimeanpeninsula,kimmeria,kirim,qırım,taurike	crimea,crimee,peninsuladecrimea
 Krim-Brücke	2652980	l	Krim	Krim-Brücke	Crimean Bridge		bruckevonkertsch,kertschbrucke,krimbrucke	crimeabridge,crimeanbridge	pontdecrimee,pontedicrimea,puentesobreelestrechodekerch
 Kriminalität	12754227	s	justice	Kriminalität	Criminality		~kernkriminell,kriminalitat,~kriminalitatsbekampfung,~kriminell,~massenkriminalitat	criminality,sumofcrimes
@@ -1704,7 +1704,7 @@ Lancashire	23077	l	England	Lancashire		lancashire,lancastershire	gblan	eastlanca
 Land Salzburg	43325	l	Österreich	Land Salzburg	Salzburg	landsalzburg	bundeslandsalzburg,salzburgerland	salzburgstate	salisburghese,salzbourg,salzburgo
 Landesbeauftragter für den Datenschutz	1802121	s		Landesbeauftragter für den Datenschutz	State Commission for Data Protection	landesbeauftragterfurdendatenschutz	landesdatenschutzbeauftragter	~lfdi,statecommissionfordataprotection
 Landeskriminalamt (Deutschland)	314931	s	Polizei	Landeskriminalamt			lka	landeskriminalamt
-Landesparlament	320501	s		Landtag		landesparlament,landtag
+Landesparlament	320501	s	politics	Landtag		landesparlament,landtag
 Landespolitik	1802405	s	politics	Landespolitik	State politics in Germany		landespolitik,landespolitikindeutschland	statepoliticsingermany
 Landesregierung	1802419	o-	politics	Landesregierung	State government		landesregierung	federatedstategovernment,provincegovernment,provincialgovernment,stategovernment	gobiernoestatal,gouvernementregional,governoregionale
 Landgericht	13384978	s-	Gericht	Landgericht	Regional court		landgericht	districtcourt,regionalcourt
@@ -1724,7 +1724,7 @@ Landtagswahlen in Sachsen-Anhalt	1804253	s		Landtagswahl in Sachsen-Anhalt	State
 Landwirtschaft	11451	s	business	Landwirtschaft	Agriculture		agrar,agrarpolitik,~agrarwesen,~agrikultur,landwirtschaft	agriculture,~farming	agricoltura,agricultura,agriculture
 Langeoog	25129	l	Niedersachsen	Langeoog		langeoog
 Langstreckenlauf	917206	s	sports	Langstreckenlauf	Long-distance running		langstreckenlauf	distancerunning,longdistancerace,longdistancerunning	carreradelargadistancia,coursedefond,fondo
-Langzeitpflege	6672123	s		Langzeitpflege	Long-term care		hauslichelangzeitpflege,langzeitpflege	longtermcare	atenciondelargaduracion,soinsdelongueduree
+Langzeitpflege	6672123	s	politics	Langzeitpflege	Long-term care		hauslichelangzeitpflege,langzeitpflege	longtermcare	atenciondelargaduracion,soinsdelongueduree
 Lanxess Arena	310525	l	Deutschland	Lanxess Arena		kolnarena,lanxessarena	henkelmannchen,lanxessarenakoln
 Laos	819	l		Laos		laos	laote	laopdr
 Lars Klingbeil	1806261	h	politics	Lars Klingbeil		larsklingbeil	klingbeil
@@ -1845,7 +1845,7 @@ Manchester City	50602	o	Fußball	Manchester City	Manchester City F.C.	manchester
 Manchester United	18656	o	Fußball	Manchester United	Manchester United F.C.	manchesterunited,manchesterunitedfc,manu,manunited,manutd,mufc,reddevils	manchesterutd,newtonheathfc		manchesterunitedfootballclub
 Mann	8441	s-		Mann	Man		mann	adultman,~manhood,~men	homme,uomo,varon
 Manuel Hagel	23661873	h	politics	Manuel Hagel		manuelhagel
-Manuel Neuer	107365	h	Fußball	Manuel Neuer		manuelneuer,manuelpeterneuer	neuer
+Manuel Neuer	107365	h	Fußball	Manuel Neuer		manuelneuer,manuelpeterneuer	~neuer
 Manuela Schwesig	72845	h	politics	Manuela Schwesig		manuelaschwesig,schwesig	manuelafrenzel
 Manöver (Militär)	357104	s	Ausbildung	Manöver	Military exercise		~gefechtsubung,~militarmanover,militarubung	militaryexercise,navalexercise,warexercise
 Mar-a-Lago	1262898	o	business	Mar-a-Lago		maralago,southernwhitehouse,winterwhitehouse		themaralagoclub
@@ -1906,7 +1906,7 @@ Maximilian Krah	64073803	h	politics	Maximilian Krah		maximilianeugenkrah,maximil
 Maybrit Illner	106548	h	culture	Maybrit Illner		maybritillner,maybritklose
 Mayotte	17063	l		Mayotte		mayotte	fr976,mahore	departmentofmayotte
 McDonnell Douglas F/A-18	46397	s		McDonnell Douglas F/A-18	McDonnell Douglas F/A-18 Hornet		f18hornet	f18,fa18hornet
-MeToo	42133786	o	Soziale Medien	MeToo	MeToo movement	metoo	hashtagmetoo,metoobewegung	metoomovement	yotambien
+MeToo	42133786	o	politics	MeToo	MeToo movement	metoo	hashtagmetoo,metoobewegung	metoomovement	yotambien
 Mechernich	164458	l	Nordrhein-Westfalen	Mechernich		mechernich
 Mecklenburg-Vorpommern	1196	l	Deutschland	Mecklenburg-Vorpommern		mecklenburgvorpommern	demv,deumv,meckpomm,mv	mecklenburgwestpomerania	mecklembourgpomeranieoccidentale,mecklemburgopomeraniaoccidental,meclemburgopomeraniaanteriore
 MediaTek	699848	o	business	MediaTek		mediatek		mediatekinc
@@ -1922,14 +1922,14 @@ Medizinischer Beruf	66811410	s	health	Medizinischer Beruf	Medical profession		me
 Meer	165	s-		Meer	Sea		marinesokosystem,meer	sea	mar,mare,mer
 Mehrwertsteuer	128635	s	Steuer	Mehrwertsteuer	Value-added tax	mehrwertsteuer	~marchensteuer,~mwst,~umsatzsteuererklarung,~umsatzsteuerpflicht	addedvaluetax,generalconsumptiontax,goodsandservicestax,turnovertax,valueaddedtax,vat	impostasulvaloreaggiunto,impuestoalvaloragregado,taxesurlavaleurajoutee
 Mein Onkel	1346590	w	culture	Mein Onkel	Mon Oncle	mononcle	meinonkel
-Meinungsfreiheit	22692	s		Meinungsfreiheit	Freedom of speech		art10emrk,~ausdrucksfreiheit,~meinungsausserung,~meinungsausserungsfreiheit,meinungsfreiheit,~redefreiheit	freedomofspeech,freespeech,~freezepeach,libertyofspeech,protectedspeech,righttofreedomofspeech	libertaddeexpresion,libertadiparola,libertedexpression
+Meinungsfreiheit	22692	s	politics	Meinungsfreiheit	Freedom of speech		art10emrk,~ausdrucksfreiheit,~meinungsausserung,~meinungsausserungsfreiheit,meinungsfreiheit,~redefreiheit	freedomofspeech,freespeech,~freezepeach,libertyofspeech,protectedspeech,righttofreedomofspeech	libertaddeexpresion,libertadiparola,libertedexpression
 Meisterschaft (Sport)	1079023	s-	sports	Meisterschaft	Championship		~meisterschaften,~meisterschaftspiel	championship,championshipgame	campeonato,campionato,championnat
 Meißenheim	550767	l	Ortenaukreis	Meißenheim		meissenheim	kurzell
 Melania Trump	432473	h	culture	Melania Trump		melaniaknauss,melaniatrump	melanijaknavs	melaniaknausstrump
 Mensch	5	s-		Mensch	Human	human	homogrimaldii,homosapiens,~jetztmensch,mensch,menschen,~personen,~terraner	humanbeing,humankind,individualhomosapiens,modernhuman,nonfictionalhuman,~sapiens	etrehumain,serhumano,umano
 Menschenhandel	181784	s	justice	Menschenhandel	Human trafficking		humantrafficing,menschenhandel,~menschenhandler,~menschhandler,schwerermenschenhandel,~trafficking	humansmuggling,humantrafficking,traffickinginpersons	trafficodiesseriumani,traficdetreshumains,tratadepersonas
 Menschenmaterial	1920785	s	business	Menschenmaterial	Human material		menschenmaterial	humanmaterial	materialeumano
-Menschenrechte	8458	s		Menschenrechte	Human rights		~menschenrecht,menschenrechte,menschenundburgerrechte,~menschrecht	humanright,humanrights	derechoshumanos,dirittiumani,droitshumains
+Menschenrechte	8458	s	politics	Menschenrechte	Human rights		~menschenrecht,menschenrechte,menschenundburgerrechte,~menschrecht	humanright,humanrights	derechoshumanos,dirittiumani,droitshumains
 Menschheit	1156970	s-		Menschheit	Mankind		menschheit	mankind	humanidad,humanite,umanita
 Menschlicher Fehler	5937752	s		Menschlicher Fehler	Human error		~fehlbedienung,menschlichefehler,menschlicherfehler,menschlichesfehlverhalten,menschlichesversagen	humanerror	erreurhumaine,erroreumano,errorhumano
 Mental disorders	30085742	s	health	Psychische und Verhaltensstörungen	Mental disorders		psychischeundverhaltensstorungen	mentalandbehaviouraldisorders,mentaldisorders	disturbimentaliedelcomportamento,trastornosmentalesydelcomportamiento
@@ -1963,20 +1963,20 @@ Midea	502897	l	Griechenland	Midea			midea	mintofmidea
 Migration	177626	s	politics	Migration	Human migration		~bevolkerungswanderung,migration	humanmigration,migrants,peopleflow	migracion,migracionhumana,migrationhumaine,migrations,migrazioneumana
 Migros	680727	o	Einzelhandel	Migros		migros,migrosgenossenschaftsbund
 Militarismus	177266	s		Militarismus	Militarism		militarisierung,militarismus,~militarist,~militaristisch	militarism	militarisme,militarismo
-Militär	8473	s-	conflict	Militär	Military		~hauptstreitmacht,militar,~militarisch,~militarmacht,~streitkraft,~streitmacht,~truppen	~defense,defenseforces,military,militaryforce	armee,ejercito,esercito
+Militär	8473	s+	conflict	Militär	Military		~hauptstreitmacht,militar,~militarisch,~militarmacht,~streitkraft,~streitmacht,~truppen	~defense,defenseforces,military,militaryforce	armee,ejercito,esercito
 Militärbasis	245016	s-		Militärbasis	Military base		~militarbasen,militarbasenimausland,militarbasis,militarbasisimausland,militarischebasen,militarischebasenimausland,militarischebasis,militarischerstutzpunkt,militarischestutzpunkte,militarstutzpunkt	militarybase,militaryinstallation
-Militäreinsatz	15835236	s		Militäreinsatz	Military action		militareinsatz
+Militäreinsatz	15835236	s	conflict	Militäreinsatz	Military action		militareinsatz
 Miloš Vučević	6860678	h	politics	Miloš Vučević		milosvucevic
 Min Aung Hlaing	3462649	h	politics	Min Aung Hlaing		generalminaunghlaing,minaunghlaing	generalseniorminaunghlaing	generaluminaunghlaing,minonglai,presidentminaunghlaing,primeministerminaunghlaing,seniorgeneralminaunghlaing,uminaunghlaing
 Mindestlohn	186228	s	Arbeit (Sozialwissenschaften)	Mindestlohn	Minimum wage		~lohnuntergrenze,~mindestgehalt,mindestlohn,~mindestlohntarif,~mindeststundenlohn	minimumpay,minimumwage	salaireminimum,salariominimo
 Minigolf	754796	s	sports	Minigolf	Miniature golf	minigolf	~cobigolf,~miniaturgolf	miniaturegolf,puttputtgolf
 Ministerium für Innere Sicherheit der Vereinigten Staaten	11231	l	Vereinigte Staaten	Ministerium für Innere Sicherheit der Vereinigten Staaten	United States Department of Homeland Security	homelandsecurity		dhs,homelandsecuritydepartment,usdhs
-Ministerpräsident	3099723	s-	politics	Ministerpräsident	Minister-president	ministerprasident	~ministerprasidentin	ministerpresident
+Ministerpräsident	3099723	s+	politics	Ministerpräsident	Minister-president	ministerprasident	~ministerprasidentin	ministerpresident
 Ministry of Culture	384341	s		Kulturministerium	Ministry of Culture	ministerstvokultury	kulturministerium	~kulturdepartementet,ministeriodecultura,ministryofculture
 Minneapolis	36091	l	Minnesota	Minneapolis		minneapolis
 Minnesota	1527	l		Minnesota		minnesota,northstarstate,usmn	gopherstate,thegopherstate	minn,stateofminnesota
 Misinformation	13579947	s	Massenmedien	Fehlinformation	Misinformation		fehlinformation	falseinformation,incorrectinformation,misinformation,~misinformed,mistakeninformation,wronginformation	informacionincorrecta,informazioneerrata,mesinformation
-Misogynie	308857	s		Misogynie	Misogyny		~frauenfeind,~frauenfeindlich,~frauenhass,~frauenverachtung,~misogyn,misogynie,~misogynismus,~misogynitat,~weiberhass	misogyny	misoginia,misogynie
+Misogynie	308857	s	politics	Misogynie	Misogyny		~frauenfeind,~frauenfeindlich,~frauenhass,~frauenverachtung,~misogyn,misogynie,~misogynismus,~misogynitat,~weiberhass	misogyny	misoginia,misogynie
 Missbrauch	600571	s		Missbrauch	Abuse		~abusus,missbrauch	~abuse,~abusing,abusivebehavior,improperuse,~misuse,toabuse	abus,abuso
 Misshandlung	365680	s-	justice	Misshandlung	Assault		misshandlung	assault,criminalassault,statutoryassault	aggressione,asalto,voiedefait
 Missing Link	23450149	s-		Missing Link	Missing link		missinglink
@@ -1998,10 +1998,10 @@ Modern Dance	850130	s	culture	Modern Dance	Modern dance	moderndance	modernertanz
 Moderner Fünfkampf	32485	s	sports	Moderner Fünfkampf	Modern pentathlon		modernerfunfkampf,~pentathlon	modernpentathlon	pentathlonmoderne,pentathlonmoderno,pentatlonmoderno
 Modetrend	28972120	s	Lebensstil	Modetrend	Fashion trend			fashiontrend	courantdemode,tendenciademoda
 Monaco	235	l		Monaco		monaco,principatudemunegu,principautedemonaco	furstentummonaco,monako,monoikos	forthercule,munegu,principalityofmonaco,principatodimonaco	principatodimonaco
-Mond	405	s		Mond	Moon		~erdmond,~erdtrabant,irdischermond,~lunar,mond,~mondtag	earthi,earthssatellite,moon,~selenic,themoon	luna,lune
+Mond	405	s	science	Mond	Moon		~erdmond,~erdtrabant,irdischermond,~lunar,mond,~mondtag	earthi,earthssatellite,moon,~selenic,themoon	luna,lune
 Mongolei	711	l		Mongolei	Mongolia	mongolia	ausseremongolei,minegolia,mongolei,mongoluis,mongoluls	mongolstate,stateofmongolia	mongolie
 Monika Schnitzer	1944756	h	business	Monika Schnitzer		monikaschnitzer
-Monopol	43637	s-	science	Monopol	Monopoly		~gebietsmonopol,monopol,~monopolhandel,~monopolisierung,~monopolist,~monopolpreismodell,~monopolstellung,~tekel	monopoly	monopole,monopolio
+Monopol	43637	s-	business	Monopol	Monopoly		~gebietsmonopol,monopol,~monopolhandel,~monopolisierung,~monopolist,~monopolpreismodell,~monopolstellung,~tekel	monopoly	monopole,monopolio
 Montenegro	236	l		Montenegro		montenegro	crnagora,cscg,republikmontenegro,yucg	cernogoria,republicofmontenegro
 Montpellier	6441	l	Frankreich	Montpellier		montpellier	montepessulanum,mumpelir
 Montreal	340	l		Montreal		montreal		cityofmontreal,villedemontreal
@@ -2160,7 +2160,7 @@ Nullrunde	1441468	s		Nullrunde			nullrunde
 Nvidia	182477	o	business	Nvidia		nvidia	nvidiacorporation	nvda
 Nürnberg	2090	l	Mittelfranken	Nürnberg	Nuremberg	nurnberg	namberch,nemerch,nirumberga,norimberk,~noris	kreisfreiestadtnurnberg,nuremberg	norimberga,nuremberg
 OSIRIS-REx	604428	s		OSIRIS-REx		osirisapex,osirisrex	2016055a	newfrontiers3
-Obdachlosigkeit	131327	s		Obdachlosigkeit	Homelessness		~obdachlos,obdachlosigkeit,ohnefestenwohnsitz,~penner,~sandler,~wermutbruder,~wohnungslos	beingunhoused,~homeless,homelessness,homelesspeople,homelessperson,~houselessness,lifeonthestreet,noplacetostay,~unhoused	sansabrisme,senzatetto,sinhogarismo
+Obdachlosigkeit	131327	s	politics	Obdachlosigkeit	Homelessness		~obdachlos,obdachlosigkeit,ohnefestenwohnsitz,~penner,~sandler,~wermutbruder,~wohnungslos	beingunhoused,~homeless,homelessness,homelesspeople,homelessperson,~houselessness,lifeonthestreet,noplacetostay,~unhoused	sansabrisme,senzatetto,sinhogarismo
 Oberbayern	10562	l	Bayern	Oberbayern	Upper Bavaria	oberbayern,regierungsbezirkoberbayern		upperbavaria	altabaviera,hautebaviere
 Oberfranken	10554	l	Deutschland	Oberfranken	Upper Franconia	oberfranken,upperfranconia	obermainkreis		altafranconia,hautefranconie
 Oberpfalz	10555	l	Bayern	Oberpfalz	Upper Palatinate	oberpfalz,regierungsbezirkoberpfalz		upperpalatinate	altopalatinado,distrettodellaltopalatinato,hautpalatinat
@@ -2175,7 +2175,7 @@ Oder	552	l	Brandenburg	Oder		oder	viadra	oderriver,odra
 Odyssee	35160	s-		Odyssee	Odyssey		homersodyssee,~odyssea,odyssee,~odysseia,~oudeis,~telemachie	homersodyssey,homod,odyssey,theodyssey	odisea,odissea,odyssee
 Offene Gesellschaft	505605	s		Offene Gesellschaft	Open society		offenegesellschaft	opensocieties,opensociety
 Office-Paket	207170	p	technology	Office-Paket	Office suite	officesuite	buroanwendung,burosoftware,~office,officepaket,officeprogramm,officesoftware	officepack
-Offizieller	599151	s-	politics	Offizieller	Official		~funktionar,~offizielle,offizieller	official	oficial,ufficiale
+Offizieller	599151	s+	politics	Offizieller	Official		~funktionar,~offizielle,offizieller	official	oficial,ufficiale
 Okkupation	188686	s	conflict	Okkupation	Military occupation		~okkupantin,okkupation,~okkupierung	belligerentoccupation,militaryoccupation,occupiedterritories	occupation,occupazionemilitare,ocupacionmilitar
 Oldenburg (Oldb)	2936	l	Niedersachsen	Oldenburg		oldenburg	oldenburgig,oldenburgio,ollenborg,ollnborg		oldemburgo,oldenbourg
 Oleksandr Honcharenko	102331238	h	politics	Oleksandr Hontscharenko	Oleksandr Honcharenko		oleksandrhontscharenko	oleksandrhoncharenko
@@ -2310,12 +2310,12 @@ Political dissent	7210284	s	politics		Political dissent			politicaldissent	dissi
 Politikwissenschaft	36442	s	science	Politikwissenschaft	Political science		~politikforschung,~politikologie,politikwissenschaft,~politologe,~politologie,~politologin,~polwi,~regierungslehre,~staatswissenschaft	polisci,politicalscience,politicalstudies,~politology	cienciapolitica,sciencepolitique,scienzapolitica
 Politische Bewegung	2738074	s	politics	Politische Bewegung	Political movement		politischebewegung	politicalmovement	mouvementpolitique,movimentopolitico,movimientopolitico
 Politische Immunität	2457196	s		Politische Immunität	Sovereign immunity		immunitat,politischeimmunitat	crownimmunity,sovereignimmunity,thekingcandonowrong
-Politische Partei	7278	s-	politics	Parteien	Political party		~partei,parteien,parteieninderpolitik,parteiinderpolitik,~parteiorganisation,politischepartei	partiesinpolitics,partyinpolitics,politicalparty	partidopolitico,partipolitique,partitopolitico
+Politische Partei	7278	s+	politics	Parteien	Political party		~partei,parteien,parteieninderpolitik,parteiinderpolitik,~parteiorganisation,politischepartei	partiesinpolitics,partyinpolitics,politicalparty	partidopolitico,partipolitique,partitopolitico
 Politische Theorie	9357091	s	science	Politische Theorie	Political theory		politischetheorie	politicaltheory
 Politisches System	28108	s	politics	Politisches System	Political system		politischearchitektur,politischeordnung,politischessystem,politischesysteme	politicalsystem	sistemapolitico,systemepolitique
 Politisches System der Europäischen Union	959163	s	politics	Politisches System der Europäischen Union	EU politics		eupolitik,organedereu	eupolitics,europeanunionpolitics,politicsoftheeu,politicsoftheeuropeanunion
 Polizei	35535	s	justice	Polizei	Police		polizei,~polizeiarbeit,~polizeidienst,~polizeivollzugsdienst	police,policeforce,policeservice	police,policia,polizia
-Polizei Berlin	328480	s		Polizei Berlin	Berlin Police	polizeiberlin	berlinerlandespolizei,berlinerpolizei,polizeiprasidentinberlin,polizeiprasidiumberlin	berlinpolice,berlinstatepolice
+Polizei Berlin	328480	s	justice	Polizei Berlin	Berlin Police	polizeiberlin	berlinerlandespolizei,berlinerpolizei,polizeiprasidentinberlin,polizeiprasidiumberlin	berlinpolice,berlinstatepolice
 Polizeigewalt	1996993	s	justice	Polizeigewalt	Police brutality		~polizeibrutalitat,polizeigewalt,polizeilichegewalt,~polizeiubergriff,~polizeiwillkur	excessiveforce,excessiveuseofforce,policebrutality,policeviolence,undueforce,unreasonableforce
 Poller	1148389	s-		Poller	Bollard		~betonpoller,~hafenpoller,~haltepfahl,~landfeste,poller	mooringbollard,trafficbollard
 Polo (Sport)	134211	s	sports	Polo			~chucka,~chucker,~pferdepolo,~polopony	equestrianpolo,polo	polo
@@ -2335,7 +2335,7 @@ Premier League	9448	o	Fußball	Premier League		premierleague	barclayspremierleag
 Presidency of Donald Trump	130980765	s	politics	Donald Trumps Präsidentschaft	Trump Administration			donaldtrumpadministration,donaldtrumppresidencies,presidenciesofdonaldtrump,presidencyofdonaldtrump,trumpadministration
 Presidential election	858439	s	politics	Präsidentschaftswahl	Presidential election		~prasidentenwahl,prasidentschaftswahl	presidentialelection
 Presseausweis	476583	s		Presseausweis	Press pass		presseausweis	journalistpass,presscard,presspass
-Pressefreiheit	22688	s		Pressefreiheit	Freedom of the press		freiheitderpresse,pressefreiheit,~pressfreiheit	freedomofpress,freedomofthepress,pressfreedom	libertaddeprensa,libertadistampa,libertedelapresse
+Pressefreiheit	22688	s	politics	Pressefreiheit	Freedom of the press		freiheitderpresse,pressefreiheit,~pressfreiheit	freedomofpress,freedomofthepress,pressfreedom	libertaddeprensa,libertadistampa,libertedelapresse
 Prime Video	4740856	e	culture	Prime Video	Amazon Prime Video	amazoninstantvideo,amazonprimevideo,amazonvideo,primevideo		amazonunbox,amazonvideoondemand
 Primera División	324867	o	Fußball	Primera División	La Liga	laliga	laligasantander,primeradivision	laligaofspain,laligaspain,spanishfootballleague,spanishlaliga	championnatdespagnedefootball,laligaspagnola,primeradivisiondeespana
 Private Finanzplanung	253613	s	business	Private Finanzplanung	Personal finance		financialplanning,personalfinancialplanning,personlichefinanzplanung,privatefinanzplanung,~vermogensplanung	financialaffairs,personalfinance	finanzaspersonales,pianificazionesuccessoria,planificationpatrimoniale
@@ -2364,12 +2364,12 @@ Prävention	1717246	s-	business	Prävention	Prevention		pravention,~verhinderung
 Prüfung	1355298	s-		Prüfung	Exam		~examination,~examinieren,prufung	educationaltesting,exam,~testing
 Prüfverfahren	2115530	s-	business	Prüfverfahren	Test method		~prufmethode,prufverfahren,~testmethode	testmethod
 Psyche	194034	s-	science	Psyche			~gefuhlsleben,psyche,~psychisch,~psychismus,~seelenleben
-Psychische Gesundheit	317309	s		Psychische Gesundheit	Mental health	mentalhealth	mentalegesundheit,psychischegesundheit,seelischegesundheit	mentalwellbeing,psychologicalhealth,psychologicalwellbeing	saludmental,salutementale,santementale
+Psychische Gesundheit	317309	s	health	Psychische Gesundheit	Mental health	mentalhealth	mentalegesundheit,psychischegesundheit,seelischegesundheit	mentalwellbeing,psychologicalhealth,psychologicalwellbeing	saludmental,salutementale,santementale
 Psychologie	9418	s	science	Psychologie	Psychology		~humanpsychologie,psychologie,~psychologisch,~seelenkunde	psychology	psicologia,psychologie
 Public Health	189603	s	health	Public Health	Public health	publichealth	~volksgesundheit,~volksgesundung	communityhealth,publicaspectsofmedicine,publichealthscience,publichealthservice,publichygiene,socialhygiene	saludpublica,salutepubblica,santepublique
 Public Policy	546113	s	politics	Public Policy	Government & Policy	publicpolicy	~staatstatigkeit	governmentpolicy,statepolicy	politicapubblica,politicapublica,politiquepublique
 Public holiday	1197685	s		Gesetzlicher Feiertag	Public holiday			legalholiday,publicholiday,stateholiday	diaferiado,festivitapubblica,jourferie
-Public housing	6532502	s		Sozialer Wohnungsbau	Public housing		sozialerwohnungsbau	councilhousing,publichousing,socialhousing	ediliziaresidenzialepubblica,logementsocial,viviendapublica
+Public housing	6532502	s	politics	Sozialer Wohnungsbau	Public housing		sozialerwohnungsbau	councilhousing,publichousing,socialhousing	ediliziaresidenzialepubblica,logementsocial,viviendapublica
 Public inquiry	20669447	s	politics	Öffentliche Untersuchung	Public inquiry		offentlicheuntersuchung	publicinquiry,tribunalofinquiry	enquetepublique,investigacionoficial
 Putsch	45382	s	conflict	Putsch	Coup d'état	coupdetat,putsch	~militarstreich,~putschist,~staatsstreich	coupsdetat	colpodistato,golpedeestado
 Pyhäjärvi (Stadt)	990573	l	Finnland	Pyhäjärvi				pyhajarvi
@@ -2386,7 +2386,7 @@ Radar	47528	s-		Radar		radar	~bordradar,~funkmess,~funkmesstechnik,~radaranlage,
 Radball	8099087	s	sports	Radball	Cycle ball		radball	cycleball	ciclobol,ciclopalla,cycleball
 Radfahrer	2125610	s	culture	Radfahrer	Cyclist		fahrradfahrer,~fahrradfahrerin,radfahrer,~radfahrerin,~velofahrer,~velofahrerin	~bikers,cyclist
 Radikalisierung	3416483	s		Radikalisierung	Radicalization		radikalisierung	~radicalisation,radicalization
-Radio	11078863	s		Radio	Broadcast radio receiver		~horfunkempfanger,radio	broadcastradioreceiver
+Radio	11078863	s	culture	Radio	Broadcast radio receiver		~horfunkempfanger,radio	broadcastradioreceiver
 Radio industry	7281175	s	culture		Radio industry			radioindustry	industriedelaradio
 Radioaktivität	11448	s		Radioaktivität	Radioactivity		atomarestrahlung,~atomzerfall,~becquerelstrahlen,~kernzerfall,~radioaktiv,radioaktivitat,~tochterkern	radioactivity	radiactividad,radioactivite,radioattivita
 Radosław Sikorski	58085	h	politics	Radosław Sikorski		radeksikorski,radoslawsikorski,radoslawtomaszsikorski
@@ -2398,7 +2398,7 @@ Raketenabwehr	1155630	s	technology	Raketenabwehr	Missile defense		abmsystem,anti
 Ralf Höcker	1286099	h	culture	Ralf Höcker		ralfhocker
 Ralf Lübke	222183	h	sports	Ralf Lübke		ralflubke
 Ralf Stegner	89578	h	politics	Ralf Stegner		ralfstegner
-Rallye	7856	s	sports	Rallye	Rallying	rallye	~oldtimerrallye,rally,rallye200,~rallyesport,superspecialstage	~rally,rallying,rallyracing
+Rallye	7856	s	sports	Rallye	Rallying	rallye	~oldtimerrallye,rally,rallye200,~rallyesport,superspecialstage	~rally,~rallying,rallyracing
 Ramadan	41662	s		Ramadan		ramadan	~fastenmonat,nachtdersichtung,~rhamazan	~ramadhan
 Randersacker	113639	l	Landkreis Würzburg	Randersacker		randersacker	randersoker
 Random-Access Memory	5295	s	Hardware	Random-Access Memory	Random-access memory	ram,randomaccessmemory	ramspeicher		memoirevive,memoriadeaccesoaleatorio
@@ -2407,7 +2407,7 @@ Ransomware	926331	s	Computerkriminalität	Ransomware		ransomware	~cryptolocker,~
 Raphaël Glucksmann	556149	h	politics	Raphaël Glucksmann		raphaelglucksmann		glucksmann
 Raspberry Pi	245	s	technology	Raspberry Pi		raspberrypi	~raspberry,raspberrypi2,~raspi	raspi,rpi
 Rassemblement National	205150	o	politics	Rassemblement National	National Rally	frontnational,rassemblementnational	ordrenouveau	nationalrally,rn	agrupacionnacional
-Rassismus	8461	s		Rassismus	Racism		~rassenhass,~rassenideologie,~rassenwahn,~rassisch,rassismus,~rassisten,~rassistinnen,~rassistisch	racism,~racist	racisme,racismo,razzismo
+Rassismus	8461	s	politics	Rassismus	Racism		~rassenhass,~rassenideologie,~rassenwahn,~rassisch,rassismus,~rassisten,~rassistinnen,~rassistisch	racism,~racist	racisme,racismo,razzismo
 Rastplatz	785979	s		Rastplatz	Rest area		rastplatz
 Rating (Finanzwesen)	372765	s	business	Rating	Credit rating		aaarating,~finanzrating,~kreditrating,rating,~ratingmethoden,~ratingmigration,~ratingstufe	creditrating	calificaciondecredito,notationfinanciere,valutazionedelcredito
 Raub	53706	s	justice	Raub	Robbery		raub,~raubgut,raububerfall	~blagging,holdup,robbery,~robbing,stickup	rapina,robo,volavecviolence
@@ -2431,8 +2431,8 @@ Regattasegeln	14085739	s	sports	Regattasegeln	Sailing		olympischesdreieck,regatt
 Regelbedarf	15841951	s		Regelbedarf			regelbedarf
 Regen	7925	s	Wetter	Regen	Rain		regen,~regenfalle,~regnen	~downpour,rain,~rainfall,~raining	lluvia,pioggia,pluie
 Regensburg	2978	l	Oberpfalz	Regensburg		regensburg	ratispona,rgbg	ratisbo,ratisbon	ratisbona,ratisbonne
-Regierung	7188	s-	politics	Regierung	Government		~notregierung,~regieren,regierung,~staatsgewalt	~gov,government,~govt,~gvmnt	gobierno,gouvernement,governo
-Regierungschef	2285706	s-	politics	Regierungschef	Head of government		regierungschef,~regierungschefin	chiefadministrator,chiefofgovernment,governmentleader,headofgovernment,leaderofgovernment	capodelgoverno,chefdegouvernement,jefedegobierno
+Regierung	7188	s+	politics	Regierung	Government		~notregierung,~regieren,regierung,~staatsgewalt	~gov,government,~govt,~gvmnt	gobierno,gouvernement,governo
+Regierungschef	2285706	s+	politics	Regierungschef	Head of government		regierungschef,~regierungschefin	chiefadministrator,chiefofgovernment,governmentleader,headofgovernment,leaderofgovernment	capodelgoverno,chefdegouvernement,jefedegobierno
 Regierungskrise	1968864	s		Regierungskrise	Cabinet crisis		~kabinettskrise,regierungskrise	cabinetcrisis,governmentcrisis,politicalcrisis
 Regionalentwicklung	482379	s	politics	Regionalentwicklung	Regional development		regionaleentwicklung,regionalentwicklung	regionaldevelopment	desarrolloregional,developpementregional,svilupporegionale
 Regionalexpress	2138247	s		Regionalexpress	Regional-Express	regionalexpress
@@ -2449,11 +2449,11 @@ Reiseveranstalter	133744	s	business	Reiseveranstalter	Tour operator		reiseverans
 Reiten	179226	s		Reiten	Equestrianism		reiten	equestrianism,horsebackriding,~horseman,~horsemanship,horseriding	equitacion,equitation,equitazione
 Rekord	1241356	s-		Rekord	Record		~bahnrekord,rekord	bestperformance	plusmarca,record
 Religion	9174	s		Religion		religion	~religio	religioustradition,spiritualtradition	religione
-Religionsfreiheit	171899	s		Religionsfreiheit	Freedom of religion		freiereligionsausubung,freiheitvorreligion,~glaubensfreiheit,~glaubenszwang,~kultusfreiheit,~religionsausubung,religionsfreiheit,~religionszwang,~weltanschauungsfreiheit	freedomoffaith,freedomofreligion,freedomofworship,religiousfreedom	libertadreligiosa,libertareligiosa,libertedereligion
+Religionsfreiheit	171899	s	politics	Religionsfreiheit	Freedom of religion		freiereligionsausubung,freiheitvorreligion,~glaubensfreiheit,~glaubenszwang,~kultusfreiheit,~religionsausubung,religionsfreiheit,~religionszwang,~weltanschauungsfreiheit	freedomoffaith,freedomofreligion,freedomofworship,religiousfreedom	libertadreligiosa,libertareligiosa,libertedereligion
 Religionsunterricht	1412471	s	Ausbildung	Religionsunterricht	Religious education		~bekenntnisunterricht,religionsunterricht,~schru	faithbasededucation,religiouseducation,religiousinstruction	educacionreligiosa,educazionereligiosa,enseignementdufaitreligieux
 Religious behaviour	2110808	s	Religion	Religiöses Handeln	Religious behaviour		religiosesbenehmen,religioseshandeln,religiosesverhalten	religiousact,religiousaction,religiousbehaviour	comportamentoreligioso,comportamientoreligioso,comportementreligieux
 Religious controversy	7311342	s	Religion		Religious controversy			religiouscontroversy,religiousdisagreement,religiousdispute,religiousdissent	controversereligieuse,controversiareligiosa
-Religious discrimination	2029282	s		Religiöse Diskriminierung	Religious discrimination		religioseintoleranz	religiousdiscrimination	discriminacionreligiosa,discriminationreligieuse,discriminazionereligiosa
+Religious discrimination	2029282	s	politics	Religiöse Diskriminierung	Religious discrimination		religioseintoleranz	religiousdiscrimination	discriminacionreligiosa,discriminationreligieuse,discriminazionereligiosa
 Religious holiday	375011	s	Religion	Religiöser Feiertag	Religious holiday		heiligertag,religioserfeiertag	feastday,religiousholiday,sacredday	festividadreligiosa,festivitareligiosa,jourferiereligieux
 Religious leader	15995642	s	Religion	Religiöser Anführer	Religious leader		geistlicheleiterin,geistlicherleiter,religioseanfuhrerin,religioseranfuhrer	churchleader,congregationalleader,congregationleader,religiousleader	caporeligioso,chefreligieux,liderreligioso
 Religiöser Glaube	2728698	s	Religion	Religiöser Glaube	Religious belief		religioserglaube	religiousbelief	credenzareligiosa,creenciareligiosa,croyancereligieuse
@@ -2610,7 +2610,7 @@ Schneekanone	17530750	s		Schneekanone	Snow cannon		~beschneier,~beschneiung,~bes
 Schnurrbart	15179	s	culture	Schnurrbart	Moustache	moustache	~bartbinde,dalibart,oberlippenbart,~schnauzbart,~schnauzer,schnurrbart,~walrossbart,~zwirbelbart	~mustache	baffi,bigote
 Schokolade	195	s		Schokolade	Chocolate		~schoki,schokolade,~tafelschokolade	chocolate	chocolat,chocolate,cioccolato
 Schottland	22	l		Schottland	Scotland	scotland	gbsct,northbritain,schottland	ecosse,scottland	ecosse,escocia,scozia
-Schulden	3196867	s	science	Schulden	Debt		schulden,~schuldenabbau,~verschuldung	debt	debito,dette,deuda
+Schulden	3196867	s	business	Schulden	Debt		schulden,~schuldenabbau,~verschuldung	debt	debito,dette,deuda
 Schule	3914	s	Ausbildung	Schule	School		~bildungsanstalten,~lehranstalt,~lehrplanvollzugsanstalt,~lernanstalt,~schulart,~schulbesuch,schule,~schulwesen,~unterrichtvollzugsanstalt	school	ecole,escuela,scuola
 Schule in öffentlicher Trägerschaft	1080794	s	Schule	Schule in öffentlicher Trägerschaft	State school		offentlicheschule,offentlichesschulsystem,schuleinoffentlichertragerschaft,staatlicheschule	governmentschool,publiceducation,publicschool,publicsectorschool,stateschool	ecolepublique,escuelapublica,scuolapubblica
 Schulnote	18185	s-	Ausbildung	Schulnote	Grading in education		~genugend,~gesamtnote,~mangelhaft,schulnote,sehrgut	academicgrading,~grade,~grading,gradingineducation	calificacionescolar,notescolaire,valutazionescolastica
@@ -2654,7 +2654,7 @@ Serhij Korezkyj	124101558	h	business	Serhij Korezkyj	Serhii Koretskyi		korezkyj,
 Serie A	15804	o	Fußball	Serie A		seriea		italianfootballleague,italianleague,italianseriea,italyfootballleague,seriealeague,serieatim,theseriea	championnatditaliedefootball
 ServiceNow	7455653	o	business	ServiceNow		servicenow,servicenowinc		servicenowcom
 Sex	608	s		Sex	Human sexual activity		~geschlechtspartner,~intimpartner,~liebesakt,~liebesspiel,menschlichessexualverhalten,sex,~sexualkontakt,~sexualpartner	humansexualactivity,humansexualbehavior,sexact,sexpractice,sexualact,sexualactivity,sexualbehavior,sexualbehaviour,sexualconduct,sexualpractice	comportamentosessualeumano,comportamientosexualhumano,comportementsexuelhumain
-Sexismus	93200	s		Sexismus	Sexism	~sexist	sexismus,~sexismusdebatte,~sexistisch	sexism,sexistviolence	sessismo,sexisme,sexismo
+Sexismus	93200	s	politics	Sexismus	Sexism	~sexist	sexismus,~sexismusdebatte,~sexistisch	sexism,sexistviolence	sessismo,sexisme,sexismo
 Sexual misconduct	7458798	s			Sexual misconduct			sexualmisconduct	inconductasexual,inconduitesexuelle
 Sexualität	3043188	s		Sexualität	Sexuality		sexualitat,~sexualverhalten,~sexuell	sexuality	sessualita,sexualidad,sexualite
 Sexualpädagogik	2275654	s	Ausbildung	Sexualpädagogik	Sexuality education		~geschlechtserziehung,sexualerziehung,sexualpadagogik,sexuelleerziehung	sexualityeducation
@@ -2737,7 +2737,7 @@ Soziale Bewegung	49773	s		Soziale Bewegung	Social movement		~bewegungsforschung,
 Soziale Medien	202833	s	technology	Social Media	Social media	socialmedia,~socials	sozialemedien,sozialesmedium,~sozialmedien	socialmediaplatform,socialmediasite,socialmediawebsite	mediasocial,mediossociales
 Soziale Probleme	1920219	s		Soziale Probleme	Social issue		sozialeprobleme,sozialesproblem	socialill,socialissue,socialproblem	problemasocial,problemasociale,problemesocietal
 Soziale Sicherheit	2483208	s	Arbeit (Sozialwissenschaften)	Soziale Sicherheit	Social security		sozialerschutz,sozialesicherheit,sozialesicherung,~sozialschutz	socialprotection,socialsecurity,socialsecurityschemes	securitesociale,seguridadsocial,sicurezzasociale
-Sozialer Status	189970	s-		Sozialer Status	Social status		~rangunterschiede,sozialerstand,sozialerstatus,sozialestellung,~sozialstatus	socialstatus,~status,statusrole	estatussocial,statussociale,statutsocial
+Sozialer Status	189970	s-	politics	Sozialer Status	Social status		~rangunterschiede,sozialerstand,sozialerstatus,sozialestellung,~sozialstatus	socialstatus,~status,statusrole	estatussocial,statussociale,statutsocial
 Sozialhilfe	12322674	s	Arbeit (Sozialwissenschaften)	Sozialhilfe	Social assistance		sozialhilfe	socialassistance
 Sozialismus	7272	o		Sozialismus	Socialism	sozialismus	sozialismen,sozialist,sozialistin,sozialistisch	socialism	socialisme,socialismo
 Sozialministerium	2305901	s-		Sozialministerium	Ministry of social affairs		~landessozialministerium,~sozialminister,sozialministerium	ministryofsocialprotection,socialaffairsministry,socialministry
@@ -2836,7 +2836,7 @@ Strafbefehlsverfahren (Deutschland)	896902	s		Strafbefehlsverfahren	Penalty orde
 Strafe	186361	s-	Gericht	Strafe	Punishment		~ahndung,~bestrafen,~bestrafung,~hauptstrafe,~nebenstrafe,~strafart,strafe	punishment	chatiment,pena
 Strafgerichtsbarkeit	117488	s	justice	Strafgerichtsbarkeit	Criminal justice		~strafgericht,strafgerichtsbarkeit,~strafjustiz	criminaljustice,criminaljusticesystem
 Strafrecht	146491	s	Recht	Strafrecht	Criminal law	criminallaw	droitpenal,~kriminalrecht,strafrecht		derechopenal,dirittopenale,droitpenal
-Straftat	1456832	s-	science	Straftat	Violation of law		falschesverhalten,~gesetzesverstoss,leichtestraftat,straftat,~tatausfuhrung,ungesetzlichesverhalten,verstossgegendasgesetz	illegalact,~illegality,illicitact,~infraction,lawviolation,legalwrong,unlawfulact,~unlawfulness,violationoflaw
+Straftat	1456832	s-	justice	Straftat	Violation of law		falschesverhalten,~gesetzesverstoss,leichtestraftat,straftat,~tatausfuhrung,ungesetzlichesverhalten,verstossgegendasgesetz	illegalact,~illegality,illicitact,~infraction,lawviolation,legalwrong,unlawfulact,~unlawfulness,violationoflaw
 Strafverfolgung	64812306	s	Recht	Strafverfolgung	Criminal prosecution		strafverfolgung	criminalaccusation,criminalprosecution,~prosecution
 Strafzettel	571587	s-		Strafzettel	Traffic ticket		~knollchen,strafzettel,~verkehrsordnungswidrigkeit,~vowi	parkingticket,speedingticket,trafficcitation,trafficticket
 Strategischer Bomber	507720	s		Strategischer Bomber	Strategic bomber		~fernbomber,~langstreckenbomber,strategischerbomber	strategicbomber,strategicbombers
@@ -2847,7 +2847,7 @@ Straßenradsport	3609	s	sports	Straßenradsport	Road bicycle racing		~strassenra
 Straßenschlacht	1751831	s	conflict	Straßenschlacht	Urban brawl		~barrikadenkampf,strassenschlacht	streetfighting,streetviolence,urbanbrawl
 Straßenverkehr	516739	s	Verkehr	Straßenverkehr	Road transport		onhighway,~strassentransport,strassenverkehr	roadtransport	transporteporcarretera,transportroutier,trasportosustrada
 Straßenverkehrsunfall	9687	s	Unfall	Straßenverkehrsunfall	Traffic collision		~autobahnunfall,~autounfall,lkwunfall,strassenverkehrsunfall,~verkehrsopfer,~verkehrsunfall	carcrash,roadaccident,roadtrafficcrash,trafficaccident,trafficcollision,trafficcrash,trafficincident,vehicleaccident,vehiclecollision	accidentedetransito,collisionroutiere,incidentestradale
-Streaming Media	220499	s		Streaming	Streaming media	streaming,streamingmedia	~streamen,~streamhoster,~streamhosting,streamingvideo,~videostream,videostreaming,~webradio,~webstream
+Streaming Media	220499	s	culture	Streaming	Streaming media	streaming,streamingmedia	~streamen,~streamhoster,~streamhosting,streamingvideo,~videostream,videostreaming,~webradio,~webstream
 Streaming service	63241860	s	culture	Streaming-Service	Streaming service	streamingservice		internetstreamingservice,onlinestreamingservice,streamingmediaservice,streamingsite,streamingwebsite	servicedediffusionencontinu,serviciostreaming,serviziodistreaming
 Streifenwagen	868601	s-		Streifenwagen	Police car		~funkstreife,~funkwagen,~fustkw,~fustw,~polizeiwagen,~stkw,~streifenfahrzeug,~streifenkraftwagen,streifenwagen	copcars,patrolcar,policeautomobiles,policecar,policecruiser,prowlcar,squadcar
 Streik	49776	s	Arbeit (Sozialwissenschaften)	Streik	Strike action		~arbeitsniederlegung,streik,~streikverbot	goingonstrike,industrialdispute,laborstrike,labourstrike,strikeaction,~strikes,~walkout,workstoppage	greve,huelga,sciopero
@@ -2855,7 +2855,7 @@ Streit	2447975	s-		Streit	Strife		streit,~streiterei,~zwietracht,~zwist,~zwistig
 Streitkräfte	772547	s-	politics	Streitkräfte	Armed forces		streitkrafte	armedforces	forcesarmees,forzaarmata,fuerzasarmadas
 Streitkräfte der Vereinigten Staaten	11211	o	politics	Streitkräfte der Vereinigten Staaten	United States Armed Forces	unitedstatesarmedforces,usmilitary	streitkraftedervereinigtenstaaten,usmilitar,ussoldaten,usstreitkrafte,ustruppen	americanmilitary,unitedstatesmilitary,usarmedforces,usforces	forcesarmeesdesetatsunis,fuerzasarmadasdelosestadosunidos
 Stripe	7624104	o	business	Stripe	Stripe, LLC	stripe
-Stromausfall	828827	s		Stromausfall	Power outage	stationblackout	~brownout,~spannungsausfall,stromausfall	electricpowerblackout,lossofpower,powercut,powerfailure,powerloss,poweroutage,poweroutages
+Stromausfall	828827	s	disaster	Stromausfall	Power outage	stationblackout	~brownout,~spannungsausfall,stromausfall	electricpowerblackout,lossofpower,powercut,powerfailure,powerloss,poweroutage,poweroutages
 Stromnetz	1096907	s		Stromnetz	Electrical grid		~energienetz,~energieversorgungsnetz,~hochspannungsnetz,~kuppelleitung,~netzstrom,stromnetz,~stromtrasse,~verteilnetz	electricalgrid,electricgrid,electricitygrid,electricpowernetwork,powergrid
 Strompreis	870344	s	business	Strompreis	Electricity pricing		~elektrizitatspreis,~stromkosten,strompreis	costofelectricity,electricitycosts,electricityprice,electricitypricing,electricityrate,energypricing,energyrate,priceofelectricity
 Stromsteuergesetz (Deutschland)	2356962	s		Stromsteuergesetz			stromsteuer,stromsteuergesetz,~stromstg
@@ -2874,7 +2874,7 @@ Sumō	40561	s	sports	Sumō	Sumo	sumo	~ozumo,~sumokampfer,sumoringen,sumoringer,~
 Sunniten	483654	s	Religion	Sunniten	Sunni Islam		ahlassunna,ahlulsanna,ahlulsunna,~sonniten,~sunni,~sunnismus,~sunnit,sunniten,~sunnitisch	sunniislam	sunismo,sunnisme,sunnismo
 Supermacht	1489259	s	science	Supermacht	Superpower		supermacht	superpower	superpotenciainternacional,superpotenza,superpuissance
 Supermarkt	180846	s	business	Supermarkt	Supermarket		bdsladen,~minimarkt,~selbstbedienungsladen,supermarkt	megamart,supermarket	supermarche,supermercado,supermercato
-Supermond	687756	s		Supermond	Supermoon		~perigaumsvollmond,supermond,~supervollmond	supermoon	superluna,superlune
+Supermond	687756	s	science	Supermond	Supermoon		~perigaumsvollmond,supermond,~supervollmond	supermoon	superluna,superlune
 Supernova	3937	s	Explosion	Supernova		supernova
 Supraleiter	16331841	s		Supraleiter	Superconductor	superconductor	supraleiter,~supraleitfahigkeit,~supraleittechnik
 Suriname	730	l		Suriname		suriname	republieksuriname,republiksuriname,surinam	republicofsurinam,republicofsuriname,surrinam	surinam
@@ -2994,14 +2994,14 @@ Torgau	12062	l	Sachsen	Torgau		torgau	grossekreisstadttorgau
 Torsten Burmester	131161985	h	politics	Torsten Burmester		torstenburmester
 TotalEnergies	154037	o	business	TotalEnergies		totalenergies	total,totalcfp,totalenergiesse,totalfina,totalfinaelf,totalsa
 Tottenham	503375	l	Vereinigtes Königreich	Tottenham		tottenham
-Tourismus	49389	s	Reise	Tourismus	Tourism		~fremdenverkehr,tourismus,~tourismusindustrie,~tourist,~touristenstadt,~touristik,~touristisch	tourism	tourisme,turismo
+Tourismus	49389	s	business	Tourismus	Tourism		~fremdenverkehr,tourismus,~tourismusindustrie,~tourist,~touristenstadt,~touristik,~touristisch	tourism	tourisme,turismo
 Track and field	3312129	s	sports	Leichtathletik	Track and field			trackandfield,trackandfieldathletics,trackfield	atletismodepistaycampo
 Tracking	20850687	s-		Tracking			~nutzerverfolgung,tracking
 Tradition	82821	s-	culture	Tradition		tradition	~tradieren,~tradiert,~tradierung,~traditionell,~traditionstheorie	folkcustom,traditions	tradicion,tradizione
 Traditionelle chinesische Medizin	200253	s	Medizin	Traditionelle chinesische Medizin	Traditional Chinese medicine		~tcm,traditionellechinesischemedizin	chinesemedicine,chinesetraditionalmedicine,traditionalchinesemedicine	medecinetraditionnellechinoise,medicinachinatradicional,medicinatradizionalecinese
 Traktor	39495	s	business	Traktor	Tractor		~ackerschlepper,traktor,~trecker	tractor	tracteuragricole,tractor,trattoreagricolo
 Trampolinturnen	465014	s	sports	Trampolinturnen	Trampolining		~fliffis,~trampolinspringen,trampolinturnen	trampolinegymnastics,trampolining	gimnasiaentrampolin,trampoline,trampolinoelastico
-Transphobie	59677	s		Transphobie	Transphobia		~cissexismus,~transantagonismus,~transfeindlich,~transfeindlichkeit,~transhass,~transphob,transphobie	transantagonism,transhate,transmisia,transphobia,transprejudice	transfobia,transphobie
+Transphobie	59677	s	politics	Transphobie	Transphobia		~cissexismus,~transantagonismus,~transfeindlich,~transfeindlichkeit,~transhass,~transphob,transphobie	transantagonism,transhate,transmisia,transphobia,transprejudice	transfobia,transphobie
 Transport	1308085	s-	Verkehr	Transport	Transportation		transport,~transportlogistik
 Transport Layer Security	206494	s		Transport Layer Security		~ssl,tls,transportlayersecurity	sslverschlusselung,tlshandshake,tlsrecord
 Trauer	750652	s-		Trauer	Mourning		trauer,~trauerarbeit,~trauerbewaltigung,~trauerhilfe,~trauerphasen,~traurig	mourning
@@ -3067,7 +3067,7 @@ Unternehmensanleihe	1662098	s	business	Unternehmensanleihe	Corporate bond		~indu
 Unternehmensbezogene Dienstleistungen	25351891	s	business	Unternehmensbezogene Dienstleistungen	Service	businessservice	~b2b,b2bgeschaft,unternehmensbezogenedienstleistungen,~unternehmensdienstleistung	b2bservices,btobservice	servizio
 Unternehmertum	3908516	s	business	Unternehmertum	Entrepreneurship	entrepreneurship	~entrepreneur,entrepreneurshipansatz,entrepreneurshipforschung,~grunderszene,~grundertum,~unternehmergeist,unternehmertum	entrepreneurialapproach,entrepreneurshipapproach	emprendimiento,entrepreneuriat,imprenditorialita
 Untreue (Deutschland)	157833	s	justice	Untreue	Embezzlement		~vermogensbetreuungspflicht	~embezzle,embezzlement,~embezzling,~peculate,~peculation	appropriazioneindebita,desfalco,detournementdefonds
-Unwetter	741507	s		Unwetter	Severe weather		~extremwetter,~extremwetterlage,unwetterwarnung,~wetterextrem,~wetterwarnung	severeweather
+Unwetter	741507	s	Wetter	Unwetter	Severe weather		~extremwetter,~extremwetterlage,unwetterwarnung,~wetterextrem,~wetterwarnung	severeweather
 Urbanisierung	161078	s		Urbanisierung	Urbanization	~urbanisation	landflucht,urbanerevolution,urbanisierung,~verstadterung,~verstadterungsgrad,~verstadterungsquote,~verstadtlichung	urbangrowth,urbanization	procesodeurbanizacion,urbanizzazione
 Urheberrecht	1297822	s	justice	Urheberrecht	Copyright	copyright	urheberrecht		derechosdeautor,droitsdauteur
 Urknall	323	s	science	Urknall	Big Bang	bigbang	bigbangtheorie,urknall,~urknallmodell,urknalltheorie	beginningoftime
@@ -3108,7 +3108,7 @@ Vergewaltigung	47092	s	justice	Vergewaltigung	Rape		~notzucht,sexangriff,sexuber
 Vergiftung	18621601	s	health	Vergiftung	Poisoning		akutevergiftung,~intox,~intoxikation,~mischintoxikation,~polyintoxikation,~toxikose,vergiftung	~envenomation,poisoning
 Vergleich (Recht)	167412	s-	justice	Vergleich	Settlement			legalsettlement,outofcourtsettlement	acuerdoextrajudicial,transactionjuridique
 Vergnügungspark	194195	s		Vergnügungspark	Amusement park		vergnugungspark	amusementpark,rollercoasterpark	parcdattractions,parcodidivertimento,parquedeatracciones
-Verhandlung	202875	s-	science	Verhandlung	Negotiation		~verhandeln,~verhandler,~verhandlerin,verhandlung	~negotiating,negotiation	negociacion,negociation,negoziato
+Verhandlung	202875	s-	business	Verhandlung	Negotiation		~verhandeln,~verhandler,~verhandlerin,verhandlung	~negotiating,negotiation	negociacion,negociation,negoziato
 Verkehr	7590	s	business	Verkehr	Transportation		transportzulande,verkehr,~verkehrsbelastung	transport,transportation,transportpolicy	transport,transporte,trasporto
 Verkehrspolitik	2516371	s	politics	Verkehrspolitik	Transport policy		~transportpolitik,verkehrspolitik	transportationpolicy
 Verkehrssicherheit	2399986	s	Verkehr	Verkehrssicherheit	Transport safety		sicherheitimverkehrswesen,~transportsicherheit,verkehrssicherheit	safetyintransport,safetyintransportation,trafficsafety,transportationsafety,transportsafety
@@ -3161,7 +3161,7 @@ Wachstum (Biologie)	1342838	s-		Wachstum	Growth		biologischeswachstum,wachstum	b
 Waffenhandel	2538907	s	Rüstungsindustrie	Waffenhandel	Arms trade		waffenhandel	armstrade,weapontrade
 Waffenkontrolle (Recht)	1328508	s	politics	Waffenkontrolle	Gun control			firearmscontrol,firearmsdeproliferation,gunban,guncontrol,guncontrollaw,gunprohibition,gunregulation,handgunban	controldearmasdefuego,controledesarmesafeu
 Waffenruhe	208383	s	conflict	Waffenruhe	Ceasefire		feuerpause,waffenruhe,waffenstillstand	ceasefire,definitiveceasefire,permanentceasefire,truce	altoelfuego,cessateilfuoco,cessezlefeu
-Wahl	40231	s-	politics	Wahl	Election		oberburgermeisterwahl,politischewahl,wahl,~wahlen,~wiederwahl	election,politicalelection,publicelection	eleccion,election,elezione
+Wahl	40231	s+	politics	Wahl	Election		oberburgermeisterwahl,politischewahl,wahl,~wahlen,~wiederwahl	election,politicalelection,publicelection	eleccion,election,elezione
 Wahlkampf	11642595	s	politics	Wahlkampf	Election campaign		~abstimmungskampf,~internetwahlkampf,onlinewahlkampf,wahlkampf,~wahlwerbung	campaignforoffice,electioncampaign,electoralcampaign
 Wahlsystem	182985	s	politics	Wahlsystem	Electoral system		wahlsystem,wahlverfahrenist	electionsystem,electoralsystem,votingsystem	sistemaelectoral,sistemaelettorale,systemeelectoral
 Wahrheit	7949	s-		Wahrheit	Truth		~unwahrheit,wahrheit,~wahrheitsbegriff,~wahrheitsgehalt,~wahrheitstheorie	scientifictruth,truth	verdad,verita,verite
@@ -3268,7 +3268,7 @@ Wohngeld	778939	e	politics	Wohngeld	Housing Benefit		wohngeld	housingallowance,h
 Wohnimmobilie	1403389	s	business	Wohnimmobilie	Residential property		wohnimmobilie	residentialproperties,residentialproperty	bienimmobilierresidentiel,immobileresidenziale
 Wohnungslosigkeit	2588141	s		Wohnungslosigkeit	Houselessness		wohnungslosigkeit
 Wohnungsmarkt	1496089	s	business	Wohnungsmarkt	Housing market		~hausmarkt,wohnungsmarkt
-Wolf	18498	s		Wolf		wolf	canislupus,grosserboserwolf	graywolf,graywolves,greywolf,greywolves,~lonewolf,timberwolves,~wolfcub	lobo,loup
+Wolf	18498	s	environment	Wolf			canislupus,grosserboserwolf,~wolf	graywolf,graywolves,greywolf,greywolves,~lonewolf,timberwolves,wolf,~wolfcub	lobo,loup
 Wolfgang Reichmann	113880	h	culture	Wolfgang Reichmann		wolfgangreichmann
 Wolfram Weimer	2592191	h	politics	Wolfram Weimer		wolframweimer	wolframrobertwilhelmweimer,wolframrwweimer
 Wolgograd	914	l	Russland	Wolgograd	Volgograd	stalingrad,volgograd	caricyn,wolgograd,zarizyn	tsaritsyn	volgogrado
@@ -3304,7 +3304,7 @@ Zeichenkunst	2921001	s	culture	Zeichenkunst	Art of drawing		zeichenkunst,~zeichn
 Zeitfenster	185958	s-		Zeitfenster	Float		zeitfenster
 Zeitlohn	6821213	s-	Arbeit (Sozialwissenschaften)	Zeitlohn	Wage		~stundenlohn,~zeitentgelt,zeitlohn	costoflabour,hourlywage,labourcost,nominalwage,~rroga,wage,~wages	paga,salaire,salario
 Zeitschrift	41298	s-	Massenmedien	Zeitschrift	Magazine		zeitschrift	~glossy,magazine	magazine,revista,rivista
-Zensur	543	s		Zensur	Censorship		~pressezensur,~vorzensur,~zensierung,zensur	censorship	censura,censure
+Zensur	543	s	politics	Zensur	Censorship		~pressezensur,~vorzensur,~zensierung,zensur	censorship	censura,censure
 Zentralafrikanische Republik	929	l		Zentralafrikanische Republik	Central African Republic	centralafricanrepublic	zentralafrikanischerepublik		repubblicacentrafricana,republicacentroafricana,republiquecentrafricaine
 Zentralbank	66344	s	business	Zentralbank	Central bank		monetareautoritat,~wahrungsbehorde,~wahrungshuter,zentralbank,~zentralnotenbank	centralbank,monetaryauthority	bancacentrale,bancocentral,banquecentrale
 Zentralrat der Juden in Deutschland	190742	o	politics	Zentralrat der Juden in Deutschland	Central Council of Jews in Germany	zentralratderjudenindeutschland	zentralratderjuden	centralcouncilofjewsingermany
@@ -3333,19 +3333,19 @@ Zwangsverwaltung	231691	s		Zwangsverwaltung	Forced administration		zwangsverwalt
 Zweiter Weltkrieg	362	s	Krieg	Zweiter Weltkrieg	World War II		2weltkrieg,2wk,iiweltkrieg,~wk2,~ww2,~wwii,zweiterweltkrieg	2ndworldwar,iiworldwar,secondworldwar,thesecondworldwar,worldwar2,worldwarii,worldwartwo,ww2,wwii	secondaguerramondiale,secondeguerremondiale,segundaguerramundial
 Zürich	72	l		Zürich	Zurich	zurich	limmatstadt,stadtzurich,turitg,zuri,zurigo	cityofzurich	zurigo
 business	159810	s-		Wirtschaft	Business		finanzen,~finanzreform,~gewerbebetrieb,okonomie,wirtschaft,wirtschaftfinanzen,~wirtschaftsfaktor	business,economy,~enterprises,finance	azienda,economia,economie,entreprise,finance,finanza,finanzas,negocio
-conflict	180684	s-		Krieg und Konflikte	War and conflict		konflikt,konflikte,~konfliktsituation,kriegeundkonflikte,krisenkonflikte	conflict,conflicts	conflicto,conflit,conflitto
+conflict	180684	s+		Krieg und Konflikte	War and conflict		konflikt,konflikte,~konfliktsituation,kriegeundkonflikte,krisenkonflikte	conflict,conflicts	conflicto,conflit,conflitto
 culture	11042	s-		Kultur	Culture	kultur	kulturmedien,~kulturtradition	culturalactivity,culture	cultura,culturas,culture
-disaster	3839081	s-		Unglücke	Disasters		~desaster,~grossschadensereignis,~grossschadenslage,katastrophe,~katastrophenopfer,ungluck,unglucke,~verheerung	disaster,disasters	catastrophe,desastre,disastro
+disaster	3839081	s+		Unglücke	Disasters		~desaster,~grossschadensereignis,~grossschadenslage,katastrophe,~katastrophenopfer,ungluck,unglucke,~verheerung	disaster,disasters	catastrophe,desastre,disastro
 entertainment	173799	s-	culture	Unterhaltung	Entertainment		~vergnugen	entertainment,mediaentertainment	divertissement,entretenimiento,intrattenimento
 environment	2572474	s-		Umwelt	Environment	umwelt	naturlichesmilieu,naturlicheumgebung,naturlicheumwelt,naturundumwelt,oko	environment,environmentoforganisms,naturalenvironment,selfcenteredworld	ambiente,ambientenaturale,environnement,medioambiente
 health	12147	s-		Gesundheit	Health		~gesund,gesundheit,~salubritat	health	salud,salute,sante
 justice	105985	o-		Justiz	Justice		drittegewalt,gerecht,gerechtigkeit,judikative,justiz,justizkriminalitat,rechtsprechendegewalt,rechtsprechungsgewalt,rechtundjustiz,richterlichegewalt	fairness,judicialbranch,judicialpower,judicialsystem,judiciary,justice,justicesystem	giustizia,justice,justiceetfaitsdivers,justicia,poderjudicial,poteregiudiziario,pouvoirjudiciaire
 opinion	3962655	s-		Meinung	Opinion		~auffassung,gastbeitrag,gastkommentar,kolumne,kolumnen,kommentar,leitartikel,meinung,meinungen,pointofview,~sichtweise	editorial,opinion,~opinions,personalview	opinion,opinione,opinioni,opinions,tribune
-politics	7163	s-		Politik	Politics		~gedachtnispolitik,~gesamtpolitik,politik,~politisch	policy,politics	politica,politique
+politics	7163	s+		Politik	Politics		~gedachtnispolitik,~gesamtpolitik,politik,~politisch	policy,politics	politica,politique
 science	336	s-		Wissenschaft	Science		forschung,~subdisziplin,wissen,wissenschaft,~wissenschaftlich	empiricalsciences,generalscience,research,science,sciences,scientificknowledge	ciencia,science,sciences,scienza
 society	8425	s-		Gesellschaft	Society		gesellschaft,gesellschaftpolitik,soziales,~zusammenleben	humansociety,~societies,society	sociedad,societa,societe
 sports	349	s-		Sport	Sports	sport	~korperertuchtigung,~leibesertuchtigung,~leibesubung,~sportaktivitat	sportdiscipline,sportevent,sportingevent,sports,sportsdiscipline,sportsevent	deporte,deportes,sports
-technology	11016	s-		Technik	Technology	tech	allgemeinetechnologie,digital,digitales,netzwelt,technik,~technisch,technologie,~technologisch	~methods,~technicology,technologicalscience,~technologies,technology,technologysector	numerique,technique,technologie,tecnica,tecnologia
+technology	11016	s-		Technik	Technology	tech	allgemeinetechnologie,digital,digitales,netzwelt,technik,~technisch,technologie,~technologisch	~methods,~technicology,technologicalscience,~technologies,technology,technologysector	numerique,technique,techno,technologie,tecnica,tecnologia
 world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgeschehen	theworld,world,worldnews,~worldwide	monde,mondo,mundo
 Ägypten	79	l		Ägypten	Egypt	egypt	agypten,arabischerepublik,arabischerepublikagypten,republikagypten	arabrepegypt,arabrepublicofegypt,masr,misr,repegypt,republicofegypt	egipto,egitto,egypte
 Äquatorialguinea	983	l		Äquatorialguinea	Equatorial Guinea		aquatorialguinea,gnq,guineaecuatorial,guineeequatoriale,guineequatorial	equatorialguinea,republicofequatorialguinea	guineaecuatorial,guineaequatoriale,guineeequatoriale
@@ -3358,7 +3358,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 Öffentlich-rechtlicher Vertrag	529458	s	business	Öffentlich-rechtlicher Vertrag	Public contract		offentlichrechtlichervertrag,~verwaltungsvertrag	publiccontract,publicprocurement	contratadministratif,contratopublico,contrattopubblico
 Öffentlicher Personennahverkehr	294362	s	Verkehr	ÖPNV	Urban and regional transportation		~bedienungsstandard,~kollektivverkehr,nahverkehr,~nahverkehrsmittel,offentlichernahverkehr,offentlicherpersonennahverkehr,opnv,~ospv,ov,~personennahverkehr,~strassenpersonennahverkehr	shortrangetransit,urbanandregionaltransportation
 Öffentlicher Verkehr	178512	s	Verkehr	Öffentlicher Verkehr	Public transport		~massenverkehr,~massenverkehrssystem,offentlicherverkehr,~offis	collectivetransport,masstransit,publictransit,publictransport,publictransportation,transitsystem,urbantransit	transportencommun,transportepublico,trasportopubblico
-Öffentlichkeit	17945	s-	science	Öffentlichkeit	Public sphere	offentlichkeit	~offentlich,offentlichesleben	publicsphere
+Öffentlichkeit	17945	s-		Öffentlichkeit	Public sphere	offentlichkeit	~offentlich,offentlichesleben	publicsphere
 Öffentlichkeitsarbeit	133080	s	culture	Öffentlichkeitsarbeit	Public relations	publicrelations	~aussenkommunikation,~kommunikationsmanagement,offentlichkeitsarbeit,pragentur,prmanager,publicrelation,~reputationsmanager,~vertrauenswerbung		pubblicherelazioni,relacionespublicas,relationspubliques
 Ökologie	7150	s	environment	Ökologie	Ecology		~biookologie,~okologe,okologie,~okologin,~okowirt	ecologicalscience,ecology	ecologia,ecologie
 Ökologismus	2855609	o	science	Ökologismus	Environmentalism		okoismus,okologismus	environmentalism,environmentalpreservation,environmentalrights	ambientalismo,ecologisme,ecologismo
@@ -3374,9 +3374,9 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 İmamoğlu	343879	l	Türkei	İmamoğlu		imamoglu
 +	de	afghanisch=Afghanistan,agyptisch=Ägypten,amerikanisch=Vereinigte Staaten,armenisch=Armenien,australisch=Australien,bayerisch=Bayern,belarussisch=Belarus,belgisch=Belgien,brasilianisch=Brasilien,britisch=Vereinigtes Königreich,bulgarisch=Bulgarien,chinesisch=Volksrepublik China,danisch=Dänemark,estnisch=Estland,finnisch=Finnland,franzosisch=Frankreich,georgisch=Georgien,griechisch=Griechenland,indisch=Indien,irakisch=Irak,iranisch=Iran,irisch=Irland,israelisch=Israel,italienisch=Italien,japanisch=Japan,kanadisch=Kanada,kroatisch=Kroatien,kubanisch=Kuba,lettisch=Lettland,libanesisch=Libanon,litauisch=Litauen,mexikanisch=Mexiko,niederlandisch=Niederlande,nordkoreanisch=Nordkorea,norwegisch=Norwegen,osterreichisch=Österreich,pakistanisch=Pakistan,palastinensisch=Palästina (Staat),philippinisch=Philippinen,polnisch=Polen,portugiesisch=Portugal,rumanisch=Rumänien,russisch=Russland,sachsisch=Sachsen,saudisch=Saudi-Arabien,schottisch=Schottland,schwedisch=Schweden,schweizerisch=Schweiz,serbisch=Serbien,slowakisch=Slowakei,spanisch=Spanien,sudkoreanisch=Südkorea,syrisch=Syrien,tschechisch=Tschechien,turkisch=Türkei,ukrainisch=Ukraine,ungarisch=Ungarn,venezolanisch=Venezuela
 +	en	australian=Australien,australians=Australien,austrian=Österreich,belgian=Belgien,brazilian=Brasilien,british=Vereinigtes Königreich,canadian=Kanada,chinese=Volksrepublik China,cuban=Kuba,czech=Tschechien,danish=Dänemark,dutch=Niederlande,egyptian=Ägypten,finnish=Finnland,french=Frankreich,german=Deutschland,greek=Griechenland,hungarian=Ungarn,indian=Indien,iranian=Iran,iraqi=Irak,irish=Irland,israeli=Israel,italian=Italien,japanese=Japan,lebanese=Libanon,mexican=Mexiko,norwegian=Norwegen,pakistani=Pakistan,palestinian=Palästina (Staat),polish=Polen,russian=Russland,russians=Russland,scottish=Schottland,serbian=Serbien,spanish=Spanien,swedish=Schweden,swiss=Schweiz,syrian=Syrien,turkish=Türkei,ukrainian=Ukraine,ukrainians=Ukraine,venezuelan=Venezuela
-!	de	abandon,aborigines,aeronautes,albania,alkohole,alpenes,alpens,amazonen,america,ammann,ammon,androide,animal,apples,apprentice,arbeiter,aserbaidschaner,asia,assetmanagement,asteroids,atlantic,atlantiker,avalanche,bailen,ballons,bamberger,banks,beer,belau,berliner,berne,bio,biru,bishop,blastomer,botany,boy,brandenburger,brander,bridge,brucken,bucheres,butan,cambs,canada,cancer,car,cars,chanting,chess,chilenen,christes,church,civilwar,collegefootball,commerce,commodores,coop,crotale,data,death,defacement,dell,designer,deutzen,domenica,dox,dramatiker,drone,durres,dwd,ebusiness,economy,ehr,emigranten,emirates,endangeredspecies,energy,englander,english,environment,ering,essener,europaer,everydaylife,exchange,f2000,fairytale,fall,family,fb,federweisser,firework,fla,flood,foreignpolicy,forest,frankfurter,freedomofinformationact,friendship,fsm,fun,funeral,furthen,game,garbage,gefahrten,getaway,graduation,greisen,grenade,grenzkriege,grisons,grue,guinee,guyanas,hail,hamburger,handeln,harten,hausern,havana,heavymetal,hemispheres,holiday,honey,hooker,hope,house,humanes,hunt,hunting,hvac,il,ill,impflingen,indian,infant,internationale,italiener,jahrestage,japaner,jordan,justice,kameruner,kasseler,katzen,kaudi,kauen,kd,kidnap,kids,kosov,kreis,kriege,krieger,krimineller,krypton,labor,lae,lafere,legends,leika,liban,libya,louvres,love,loveletter,luge,luzerne,madagascar,madame,magazine,main,mariner,marines,mathematiker,mauern,media,medwedew,men,midnightmass,mining,moldauer,moldava,mom,monopoly,mormonen,moscow,mother,mountain,music,musiker,mutters,nationalsecurity,naturalhistorymuseum,nature,nauruer,netware,newyorker,nh,ninelives,nk,nl,novel,oberhausen,obituary,ocean,oms,opencode,opera,os,osterreicher,otan,painkiller,palestine,pariser,parken,parliament,peoplesparty,person,petrol,physiker,poem,police,politiker,pollution,pornography,predators,prem,prisonerofwar,pta,publisher,rain,rappin,ratingen,reading,rechte,revolt,rheine,rituals,river,rocket,rok,romanen,romanes,romann,romans,rpi,rubio,saar,sailor,saintpetersburg,santa,satcom,satellite,schmeisser,schweizer,science,scuba,sea,securityservice,septeme,servies,signals,sklavinen,snow,space,spies,spione,spore,sprinter,sprite,star,steel,stock,stubbe,stubben,stvincent,sugar,suicide,suriya,syria,techniker,telegram,theholybible,thenewworld,thesecondworldwar,theus,tierradelfuego,tinder,tongan,tourism,trading,train,translation,transporter,turkey,tx,union,unterhausen,vienna,vr,wall,war,wedding,wetteren,wine,woman,worldcup,worship,wrestling,za
+!	de	abandon,aborigines,aeronautes,albania,alkohole,allianz,alpenes,alpens,amazonen,america,ammann,ammon,androide,animal,apples,apprentice,arbeiter,aserbaidschaner,asia,assetmanagement,asteroids,atlantic,atlantiker,avalanche,bailen,ballons,bamberger,banks,beer,belau,berliner,berne,bio,biru,bishop,blastomer,botany,boy,brandenburger,brander,bridge,brucken,bucheres,butan,cambs,canada,cancer,car,cars,chanting,chess,chilenen,christes,church,civilwar,collegefootball,commerce,commodores,coop,crotale,data,death,defacement,dell,designer,deutzen,domenica,dox,dramatiker,drone,durres,dwd,ebusiness,economy,ehr,emigranten,emirates,endangeredspecies,energy,englander,english,environment,ering,essener,europaer,everydaylife,exchange,f2000,fairytale,fall,family,fb,federweisser,firework,fla,flood,foreignpolicy,forest,frankfurter,freedomofinformationact,friendship,fsm,fun,funeral,furthen,game,garbage,gefahrten,getaway,graduation,greisen,grenade,grenzkriege,grisons,grue,guinee,guyanas,hail,hamburger,handeln,harten,hausern,havana,heavymetal,hemispheres,holiday,honey,hooker,hope,house,humanes,hunt,hunting,hvac,il,ill,impflingen,indian,infant,internationale,italiener,jahrestage,japaner,jordan,justice,kameruner,kasseler,katzen,kaudi,kauen,kd,kidnap,kids,kosov,kreis,kriege,krieger,krimineller,krypton,labor,lae,lafere,legends,leika,liban,libya,louvres,love,loveletter,luge,luzerne,madagascar,madame,magazine,main,mariner,marines,mathematiker,mauern,media,medwedew,men,midnightmass,mining,moldauer,moldava,mom,monopoly,mormonen,moscow,mother,mountain,music,musiker,mutters,nationalsecurity,naturalhistorymuseum,nature,nauruer,netware,newyorker,nh,ninelives,nk,nl,novel,oberhausen,obituary,ocean,oms,opencode,opera,os,osterreicher,otan,painkiller,palestine,pariser,parken,parliament,peoplesparty,person,petrol,physiker,poem,police,politiker,pollution,pornography,predators,prem,prisonerofwar,pta,publisher,rain,rappin,ratingen,reading,rechte,revolt,rheine,rituals,river,rocket,rok,romanen,romanes,romann,romans,rpi,rubio,saar,sailor,saintpetersburg,santa,satcom,satellite,schmeisser,schweizer,science,scuba,sea,securityservice,septeme,servies,signals,sklavinen,snow,space,spies,spione,spore,sprinter,sprite,star,steel,stock,stubbe,stubben,stvincent,sugar,suicide,suriya,syria,techniker,telegram,theholybible,thenewworld,thesecondworldwar,theus,tierradelfuego,tinder,tongan,tourism,trading,train,translation,transporter,turkey,tx,union,unterhausen,vienna,vr,wall,war,wedding,wetteren,wine,woman,worldcup,worship,wrestling,za
 !	en	2bundesliga,3liga,adaptation,aei,airforce,akku,alter,amariusqueadmare,amazons,amerika,amnesty,analgesia,android18,antigua,arrow,atlantics,auslander,autobahn,b2b,ballon,basutoland,batterie,bbchd,bbcradio,bbcsport,benzin,berg,bernes,bigg,billard,block,bluemovie,bookworm,borderes,boule,bowling,brand,brownout,bsw,buch,budgetdeficits,bukhan,bullseye,bund,cartoonist,cdl,cdu,cinnamon,cloud,coe,compressednaturalgas,consultant,corona,country,courtes,cryptolocker,damask,dancemusic,darkweb,derp,desh,deutschereichsbahn,developer,digital,distributor,doeg,doubleheader,downsizing,dr,dram,drogen,dz,eastwood,ecmascript,eire,ekd,emirates,emsland,entrepreneur,eringes,essenes,fdp,fido,frenchrepublics,friends,gdpr,geld,gemeinde,geneve,genitalpiercing,germanrepublics,gestation,gesundheit,gnq,golfclub,gru,hack,hacking,heavymetals,heil,hellenicrepublics,hemisphere,herodes,hibernia,hijacking,hofbrau,hollywood,hollywoodland,hospitality,hrvatska,humanes,igm,inflationtargeting,irezumi,island,it,iwf,japons,jesus,jonathandavis,jordanes,jordans,jude,jugend,juz,kamerun,karneval,katar,kenia,kfw,ki,kickstarter,kino,kita,koln,kraftwerk,krieg,kuba,kulturkampf,labour,lae,lego,lesen,lgbtq,lifesciences,litva,lotr,luftwaffe,macos10,mail,manchestercity,mann,marine,medias,mehring,metal,midea,minorplanet,missingpersons,mode,mohs,moldau,mond,mord,movingpictures,mull,musk,mutter,mv,nabu,navales,netze,neuer,neuseeland,notebook,nyasaland,obsession,oes,oko,opensourcesoftware,ot,otg,oura,papalstates,parsons,pentagon,pentathlon,playstation,pointofview,polizei,predator,primary,projecthailmary,pudu,qtip,qurban,radio,raspberry,rating,regen,richter,rki,rob,rockandroll,rom,roman,rumania,rust,santaclaws,santopadre,schmuck,schnauzer,secondaryschool,senior,sex,sexualpartner,sexworker,sh,shelly,shortwave,show,signal,starship,stern,stocks,taiwanese,talk,tasr,taxi,teenager,theblues,theland,thora,tier,tod,tora,tracking,trapdoor,twitches,tylopoda,ubereats,vae,veryimportantperson,wahl,wahlen,wald,welt,wetter,windycity,winters,wissen,woltersdorf,worlds,wusu,zuri
-=	*	15,18,46,48,49,458,538,1065,7184,7804,7817,12585,23522,35942,37470,42262,48214,123759,151991,243630,664609
+=	*	15,18,46,48,49,458,538,1065,7184,7804,7817,8880,8889,8901,12585,23522,35942,37470,42262,48214,123759,151991,243630,664609
 =	AD	!228
 =	AE	!878,1519
 =	AF	!889,42418
@@ -3397,7 +3397,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 =	BA	!225
 =	BB	!244
 =	BD	!902
-=	BE	!31,8880,9005,507198,2072384
+=	BE	!31,9005,507198,2072384
 =	BF	!965
 =	BG	!219
 =	BH	!398
@@ -3432,7 +3432,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 =	CY	!229
 =	CZ	!213,1085,320784
 =	CZ+DE	1644
-=	DE	64,!183,246,365,567,980,985,1022,1040,1055,1194,1196,1197,1198,1199,1200,1201,1202,1205,1206,1208,1209,1295,1670,1711,1715,1718,1726,1731,1733,1794,1954,2066,2079,2090,2518,2530,2538,2749,2795,2833,2865,2899,2936,2978,3005,3033,3075,3126,3798,3907,3923,3936,3952,3964,4024,4126,4176,4190,4204,5913,6047,6178,6463,7027,8046,8191,8901,9322,9396,10184,10185,10189,10421,10429,10458,10465,10485,10547,10551,10554,10555,10559,10562,12052,12062,13124,15789,16045,16064,21159,23138,24879,25125,25129,25223,29325,36008,36386,40993,41420,43930,44340,44612,44620,48989,49653,49762,49763,49764,49766,49768,50664,51976,54096,55044,56010,56013,56025,56026,56030,56039,60772,62919,69355,71534,72845,76265,76539,76546,76658,77193,77405,82595,82881,83106,85783,86294,87159,89578,99683,100237,104770,106548,106658,107365,107726,107989,113639,113880,118885,132551,141971,145620,146138,149731,151250,151893,152802,153406,153460,153468,153539,154191,154797,155210,155228,155718,156019,156203,157617,157741,158085,158948,161423,161544,161833,162222,164458,167221,169276,170111,177368,180647,182470,190742,201275,203806,218427,220055,222183,257906,262669,264938,265286,265570,269138,278637,279045,279832,308928,310525,312653,313827,314080,314931,317215,320501,322598,325859,326068,327389,328480,447523,450394,458242,468553,487292,488513,491637,495745,496300,502654,502698,503661,508107,516755,516804,526042,529586,532151,533617,536433,542252,547577,550767,551068,556844,565507,566257,570250,572535,573615,574736,586581,587325,590940,595622,622449,628778,632642,643857,649352,652569,658270,679041,679913,683292,684093,685753,687323,694821,697698,698095,698370,704577,706242,708725,760524,764739,819094,819697,850130,878690,879599,883125,883512,893758,896356,896395,896771,897009,969340,1007356,1045606,1045616,1079331,1223484,1286099,1347135,1361675,1373882,1374181,1387541,1403304,1409067,1429720,1429922,1478016,1523684,1532763,1577817,1603750,1633044,1648540,1663918,1664790,1670311,1671053,1672757,1691142,1696501,1710769,1711171,1712132,1721361,1740167,1743632,1745235,1795766,1795880,1802405,1803690,1804253,1806261,1897161,1899065,1904043,1912720,1920785,1928299,1944756,1954950,1959983,1966870,2176243,2207521,2217840,2285066,2394176,2421125,2429104,2545686,2592191,2643014,3139325,6721203,9169094,11812551,13384978,14640027,14949131,15391841,15644599,15812163,15867843,17461453,18029935,18176756,18715441,19880896,20827583,22338623,22895244,23059462,23563613,23564376,23565388,23565831,23565989,23661873,26271666,27975838,28032204,28123965,29527194,40846468,40895143,42841188,47474455,47526159,51533030,55517281,55521824,57418847,57420643,57630167,58042513,60613098,61081837,63891859,64073803,67320996,76909065,86523823,86998011,97015989,97177896,106201320,106581430,106901329,108465294,108754671,108770087,108881806,110889137,112166664,112192788,112428905,113293132,114797166,115017431,117470325,123121346,124081707,125923611,130382488,131161985,132732361,139796196,141333722,142417892,142423526,142954096
+=	DE	64,!183,246,365,567,980,985,1022,1040,1055,1194,1196,1197,1198,1199,1200,1201,1202,1205,1206,1208,1209,1295,1670,1711,1715,1718,1726,1731,1733,1794,1954,2066,2079,2090,2518,2530,2538,2749,2795,2833,2865,2899,2936,2978,3005,3033,3075,3126,3798,3907,3923,3936,3952,3964,4024,4126,4176,4190,4204,5913,6047,6178,6463,7027,8046,8191,9322,9396,10184,10185,10189,10421,10429,10458,10465,10485,10547,10551,10554,10555,10559,10562,12052,12062,13124,15789,16045,16064,21159,23138,24879,25125,25129,25223,29325,36008,36386,40993,41420,43930,44340,44612,44620,48989,49653,49762,49763,49764,49766,49768,50664,51976,54096,55044,56010,56013,56025,56026,56030,56039,60772,62919,69355,71534,72845,76265,76539,76546,76658,77193,77405,82595,82881,83106,85783,86294,87159,89578,99683,100237,104770,106548,106658,107365,107726,107989,113639,113880,118885,132551,141971,145620,146138,149731,151250,151893,152802,153406,153460,153468,153539,154191,154797,155210,155228,155718,156019,156203,157617,157741,158085,158948,161423,161544,161833,162222,164458,167221,169276,170111,177368,180647,182470,190742,201275,203806,218427,220055,222183,257906,262669,264938,265286,265570,269138,278637,279045,279832,308928,310525,312653,313827,314080,314931,317215,320501,322598,325859,326068,327389,328480,447523,450394,458242,468553,487292,488513,491637,495745,496300,502654,502698,503661,508107,516755,516804,526042,529586,532151,533617,536433,542252,547577,550767,551068,556844,565507,566257,570250,572535,573615,574736,586581,587325,590940,595622,622449,628778,632642,643857,649352,652569,658270,679041,679913,683292,684093,685753,687323,694821,697698,698095,698370,704577,706242,708725,760524,764739,819094,819697,850130,878690,879599,883125,883512,893758,896356,896395,896771,897009,969340,1007356,1045606,1045616,1079331,1223484,1286099,1347135,1361675,1373882,1374181,1387541,1403304,1409067,1429720,1429922,1478016,1523684,1532763,1577817,1603750,1633044,1648540,1663918,1664790,1670311,1671053,1672757,1691142,1696501,1710769,1711171,1712132,1721361,1740167,1743632,1745235,1795766,1795880,1802405,1803690,1804253,1806261,1897161,1899065,1904043,1912720,1920785,1928299,1944756,1954950,1959983,1966870,2176243,2207521,2217840,2285066,2394176,2421125,2429104,2545686,2592191,2643014,3139325,6721203,9169094,11812551,13384978,14640027,14949131,15391841,15644599,15812163,15867843,17461453,18029935,18176756,18715441,19880896,20827583,22338623,22895244,23059462,23563613,23564376,23565388,23565831,23565989,23661873,26271666,27975838,28032204,28123965,29527194,40846468,40895143,42841188,47474455,47526159,51533030,55517281,55521824,57418847,57420643,57630167,58042513,60613098,61081837,63891859,64073803,67320996,76909065,86523823,86998011,97015989,97177896,106201320,106581430,106901329,108465294,108754671,108770087,108881806,110889137,112166664,112192788,112428905,113293132,114797166,115017431,117470325,123121346,124081707,125923611,130382488,131161985,132732361,139796196,141333722,142417892,142423526,142954096
 =	DE+GB	96072055
 =	DE+IT	43773
 =	DE+SE	105152782
@@ -3844,10 +3844,10 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	AI			corarichardsonhodge
 &	AL	bajrambegaj,edirama	partiademokratikeeshqiperise,partiaelirise,partiarepublikaneshqiptare,partiasocialdemokrateeshqiperise,partiasocialisteeshqiperise,pdsh,psdsh	democraticpartyofalbania,freedompartyofalbania,republicanpartyofalbania,socialdemocraticpartyofalbania,socialistpartyofalbania
 &	AM		armenischekommunistischepartei,armenischerevolutionarefoderation,armenischernationalkongress,bluhendesarmenien,landdesrechts,republikanischeparteiarmeniens,wahagnchatschaturjan	arf,armeniancommunistparty,armeniannationalcongress,armenianrevolutionaryfederation,orinatsyerkir,prosperousarmenia,republicanpartyofarmenia,vahagnkhachaturyan
-&	AO	fnla,joaolourenco,mpla,unita	frentenacionaldelibertacaodeangola,movimentopopulardelibertacaodeangola,uniaonacionalparaaindependenciatotaldeangola	nationalliberationfrontofangola
+&	AO	fnla,joaolourenco,mpla	frentenacionaldelibertacaodeangola,movimentopopulardelibertacaodeangola,uniaonacionalparaaindependenciatotaldeangola	nationalliberationfrontofangola
 &	AR	fora	federacionobreraregionalargentina,kommunistischeparteiargentiniens,partidojusticialista,partidolibertario,propuestarepublicana,unioncivicaradical	argentineregionalworkersfederation,communistpartyofargentina,justicialistparty,pro,radicalcivicunion,republicanproposal,ucr
 &	AS			pulanikolaopula
-&	AT	alexandervanderbellen,christianstocker,fpo,kpo,neos,ovp,slp,spo	bundniszukunftosterreich,bzo,bzoe,diegrunendiegrunealternative,freiheitlicheparteiosterreichs,kommunistischeparteiosterreichs,kpdo,kpoe,neosdasneueosterreichundliberalesforum,osterreichischevolkspartei,sdap,sdapdo,sdapo,sozialdemokratischeparteiosterreichs,sozialistischelinkspartei,spoe	allianceforthefutureofaustria,austrianpeoplesparty,communistpartyofaustria,cpa,freedompartyofaustria,socialdemocraticpartyofaustria
+&	AT	alexandervanderbellen,christianstocker,fpo,kpo,neos,ovp,slp,spo	bundniszukunftosterreich,bzo,bzoe,diegrunendiegrunealternative,freiheitlicheparteiosterreichs,kommunistischeparteiosterreichs,kpdo,kpoe,neosdasneueosterreichundliberalesforum,osterreichischevolkspartei,sdap,sozialdemokratischeparteiosterreichs,sozialistischelinkspartei,spoe	allianceforthefutureofaustria,austrianpeoplesparty,communistpartyofaustria,cpa,freedompartyofaustria,socialdemocraticpartyofaustria
 &	AU	australiandemocrats,australiangreens,australianlaborparty,countryliberalparty,liberalpartyofaustralia,nationalpartyofaustralia	liberalnationalparty,paulinehansonsonenation	alp,clp,liberalnationalpartyofqueensland,lnp,onenation,phon
 &	AW			mikeeman
 &	AX	katrinsjogren
@@ -3876,26 +3876,26 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	CI	alassaneouattara,robertbeugremambe	partidemocratiquedecotedivoire	democraticpartyofivorycoastafricandemocraticrally,pdci
 &	CL	joseantoniokast,pcch,udi	partidocomunistadechile,partidodemocratacristianodechile,partidoporlademocracia,partidosocialistadechile,renovacionnacional,uniondemocrataindependiente	communistpartyofchile,independentdemocraticunion,ppd,socialistpartyofchile
 &	CM	paulbiya	josephdionngute,rassemblementdemocratiquedupeuplecamerounais	cameroonpeoplesdemocraticmovement,cpdm,josephngute,rdpc
-&	CN	leagueofsocialdemocrats,liqiang	chinesischevereinigungzurforderungderdemokratie,demokratischeligachinas,demokratischeparteichinas,demokratischeparteiderbauernundarbeiterchinas,demokratischeselbstbestimmungsligataiwans,demokratischestaatsaufbaugesellschaftchinas,gesellschaftdes3september,kommunistischeparteichinas,kpch,revolutionareskomiteederkuomintang	ccp,chinaassociationforpromotingdemocracy,chinademocraticleague,chinanationaldemocraticconstructionassociation,chinazhigongparty,chinesecommunistparty,chinesepeasantsandworkersdemocraticparty,cndca,cpc,democracypartyofchina,dpc,jiusansociety,lsd,revolutionarycommitteeofthechinesekuomintang,taiwandemocraticselfgovernmentleague
+&	CN	leagueofsocialdemocrats,liqiang	chinesischevereinigungzurforderungderdemokratie,demokratischeligachinas,demokratischeparteichinas,demokratischeparteiderbauernundarbeiterchinas,demokratischeselbstbestimmungsligataiwans,demokratischestaatsaufbaugesellschaftchinas,gesellschaftdes3september,kommunistischeparteichinas,kpch,revolutionareskomiteederkuomintang	ccp,chinaassociationforpromotingdemocracy,chinademocraticleague,chinanationaldemocraticconstructionassociation,chinazhigongparty,chinesecommunistparty,chinesepeasantsandworkersdemocraticparty,cpc,democracypartyofchina,dpc,jiusansociety,lsd,revolutionarycommitteeofthechinesekuomintang,taiwandemocraticselfgovernmentleague
 &	CO		abelardodelaespriellaotero,partidocomunistacolombiano,partidoconservadorcolombiano,partidoliberalcolombiano	abelardodelaespriella,colombiancommunistparty,colombianconservativeparty,colombianliberalparty
 &	CR	pln	laurafernandezdelgado,partidoaccionciudadana,partidoliberacionnacional	laurafernandez
 &	CU	cub,manuelmarrerocruz,migueldiazcanel,pcc	kommunistischeparteikubas	communistpartyofcuba
-&	CV	josemarianeves,mpd,paicv	movimentoparaademocracia,partidoafricanodaindependenciadecaboverde	africanpartyfortheindependenceofcapeverde,franciscocarvalho
+&	CV	josemarianeves,mpd	movimentoparaademocracia,partidoafricanodaindependenciadecaboverde	africanpartyfortheindependenceofcapeverde,franciscocarvalho
 &	CW	gilmarpisas
 &	CY	akel,disy,edek	anorthotikokommaergazomenoulaou,diko,dimokratikokomma,dimokratikossynagermos,enomenidimokrates,kinimaikologonsynergasiapoliton,kinimasosialdimokraton,nikoschristodoulidis	democraticrally,edeksocialistparty,movementofecologistscitizenscooperation,nikoschristodoulides,progressivepartyofworkingpeople,uniteddemocrats
 &	CZ	andrejbabis,ano2011,cssd,kscm,ods,petrpavel,top09	ceskapiratskastrana,ceskoslovenskastrananarodnesocialisticka,cps,csl,komunistickastranacechamoravy,krestanskaademokratickaunieceskoslovenskastranalidova,obcanskademokratickastrana,socialnidemokracie,starostoveanezavisli,svobodaaprimademokracie	ano,civicdemocraticparty,communistpartyofbohemiaandmoravia,csns,czechnationalsocialparty,czechpirateparty,freedomanddirectdemocracy,mayorsandindependents,stan
 &	DD	dsu,egonkrenz,erichhonecker,hansmodrow,horstsindermann,lothardemaiziere,manfredgerlach,ottogrotewohl,sabinebergmannpohl,walterulbricht,wilhelmpieck,willistoph	deutschesozialeunion
-&	DE	alfa,diepartei,lkr,mlpd,parteimenschklimatierschutz,pdl,pdv,rep,ssw	bundnissozialegerechtigkeitundwirtschaftlichevernunft,christlichdemokratischeuniondeutschlands,deriiiweg,deutschekommunistischepartei,deutschezentrumspartei,dierepublikaner,dkp,dzp,heimat,lausitzerallianz,marxistischleninistischeparteideutschlands,odp,okologischdemokratischepartei,parteidervernunft,piraten,piratenparteideutschland,sudschleswigscherwahlerverband,wirburger,zentrum	bavariaparty,ecologicaldemocraticparty,germancommunistparty,lusatianalliance,marxistleninistpartyofgermany,partyofreason,piratepartygermany,southschleswigvotersassociation
+&	DE	alfa,diepartei,lkr,mlpd,parteimenschklimatierschutz,pdl,pdv,ssw	bundnissozialegerechtigkeitundwirtschaftlichevernunft,christlichdemokratischeuniondeutschlands,deriiiweg,deutschekommunistischepartei,deutschezentrumspartei,dierepublikaner,dkp,dzp,lausitzerallianz,marxistischleninistischeparteideutschlands,odp,okologischdemokratischepartei,parteidervernunft,piratenparteideutschland,sudschleswigscherwahlerverband,wirburger	bavariaparty,ecologicaldemocraticparty,germancommunistparty,lusatianalliance,marxistleninistpartyofgermany,partyofreason,piratepartygermany,southschleswigvotersassociation
 &	DJ	abdoulkaderkamilmohamed,dileitamohameddileita,ismailomarguelleh
 &	DK		danmarkskommunistiskeparti,danskfolkeparti,detkonservativefolkeparti,enhedslistenderodgronne,folkebevaegelsenmodeu,liberalalliance,nyeborgerlige,radikalevenstre,socialistiskfolkeparti	communistpartyofdenmark,danishpeoplesparty,danishsocialliberalparty,denmarkdemocrats,peoplesmovementagainsttheeu
 &	DM	rooseveltskerrit,sylvanieburton
 &	DO	luisabinader
 &	DZ	abdelmadjidtebboune,sifighrieb	bewegungfurdieselbstbestimmungderkabylei,nationaledemokratischesammlung	democraticnationalrally,fln,mak,movementfortheselfdeterminationofkabylia
-&	EC	danielnoboa	movimientomover	mover,pais
+&	EC	danielnoboa	movimientomover	pais
 &	EE	ekre,kristenmichal,ullemadise	eesti200,eestikonservatiivnerahvaerakond,eestimaarohelised,eestimaauhendatudvasakpartei,estnischereformpartei,estnischezentrumspartei,sotsiaaldemokraatlikerakond	conservativepeoplespartyofestonia,eer,estonia200,estoniancentreparty,estoniangreens,estonianreformparty,irl,leftallianceofestonia,sde
 &	EG		abdalfattahassisi,agyptischekommunistischepartei,mustafamadbuli,neuewafdpartei,parteideslichts	abdelfattahelsisi,alnourparty,ecp,egyptiancommunistparty,egyptianwafdparty,mostafamadbouly,muslimbrotherhood
 &	ER	pfdj	isayasafewerki,volksfrontfurdemokratieundgerechtigkeit	isaiasafwerki,peoplesfrontfordemocracyandjustice
-&	ES	barcelonaencomu,cha,chuntaaragonesista,ehbildu,erc,euskoalkartasuna,felipevi,pacma,partidogalego,pce,pcpe,pedrosanchez,vox	candidaturadunitatpopular,coalicioncanaria,esquerrarepublicanadecatalunya,euskoalderdijeltzaleapartidonacionalistavasco,juntspercatalunya,partidoanimalistaconelmedioambiente,partidoaragones,partidocomunistadeespana,partidocomunistadelospueblosdeespana,partitdelssocialistesdecatalunya,uniondelpueblonavarro	animalistpartywiththeenvironment,aragoneseparty,canariancoalition,communistpartyofspain,communistpartyofthepeoplesofspain,navarresepeoplesunion,popularunitycandidacy,psc,republicanleftofcatalonia,socialistspartyofcatalonia
+&	ES	barcelonaencomu,cha,chuntaaragonesista,ehbildu,erc,euskoalkartasuna,felipevi,partidogalego,pce,pcpe,pedrosanchez,vox	candidaturadunitatpopular,coalicioncanaria,esquerrarepublicanadecatalunya,euskoalderdijeltzaleapartidonacionalistavasco,juntspercatalunya,partidoanimalistaconelmedioambiente,partidoaragones,partidocomunistadeespana,partidocomunistadelospueblosdeespana,partitdelssocialistesdecatalunya,uniondelpueblonavarro	animalistpartywiththeenvironment,aragoneseparty,canariancoalition,communistpartyofspain,communistpartyofthepeoplesofspain,navarresepeoplesunion,popularunitycandidacy,psc,republicanleftofcatalonia,socialistspartyofcatalonia
 &	ET	abiyahmed,tayeatskeselassie,tplf	eritreischebefreiungsfront,volksbefreiungsfrontvontigray	eritreanliberationfront,oromoliberationfront,tigraypeoplesliberationfront
 &	FI	ncp	alandischeszentrum,alandszukunft,finnischezentrumspartei,grunerbund,perus,schwedischevolkspartei,sozialdemokratischeparteifinnlands	alandcentre,finnsparty,futureofaland,greenleague,nationalcoalitionparty,rkp,sfp,socialdemocraticpartyoffinland,swedishpeoplespartyoffinland
 &	FJ	sitivenirabuka,wiliamekatonivere
@@ -3914,7 +3914,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	GN	bahoury	mamadidoumbouya	mamadydoumbouya
 &	GP			arychalus
 &	GQ	manuelosansuensua,teodoroobiangnguemambasogo	partidodemocraticodeguineaecuatorial	democraticpartyofequatorialguinea,dpeg,pdge
-&	GR	konstantinostasoulas,kyriakosmitsotakis	chrysiavgi,ellinikilysi,enosikendroon,epanastatikosagonas,ikologiprasini,kommunistischeparteigriechenlands,laikosorthodoxossynagermos,neadimokratia,panelliniososialistikokinima,panelliniososialistikokinimakinimaallagis,pasok,synaspismosrizospastikisaristeras	communistpartyofgreece,ecologistgreens,greeksolution,pasokmovementforchange,popularorthodoxrally,revolutionarystruggle,syriza,unionofcentrists
+&	GR	konstantinostasoulas,kyriakosmitsotakis	chrysiavgi,ellinikilysi,enosikendroon,epanastatikosagonas,ikologiprasini,kommunistischeparteigriechenlands,laikosorthodoxossynagermos,neadimokratia,panelliniososialistikokinima,panelliniososialistikokinimakinimaallagis,synaspismosrizospastikisaristeras	communistpartyofgreece,ecologistgreens,greeksolution,pasokmovementforchange,popularorthodoxrally,revolutionarystruggle,unionofcentrists
 &	GS			nigelhaywood
 &	GT	bernardoarevalo
 &	GU	louleonguerrero
@@ -3924,25 +3924,25 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	HN	nasryasfura,plh	partidoliberaldehonduras,partidonacionaldehonduras	liberalpartyofhonduras,nationalpartyofhonduras
 &	HR	andrejplenkovic,sdss,zoranmilanovic	hrvatskademokratskazajednica,hrvatskanarodnastrankaliberalnidemokrati,hrvatskastrankaprava,istrischedemokratischeversammlung,kroatischebauernpartei,kroatischesozialliberalepartei,mostnezavisnihlista,samostalnademokratskasrpskastranka,socijaldemokratskapartijahrvatske	croatiandemocraticunion,croatianpartyofrights,croatianpeasantparty,croatianpeoplespartyliberaldemocrats,croatiansocialliberalparty,hdz,hns,hss,independentdemocraticserbparty,istriandemocraticassembly,socialdemocraticpartyofcroatia
 &	HT	alixdidierfilsaime		transitionalpresidentialcouncil
-&	HU	andrasbaka,fkgp,kdnp,momo,mszp,petermagyar,tisza	demokratikuskoalicio,fideszungarischerburgerbund,keresztenydemokrataneppart,lmpmagyarorszagzoldpartja,magyarketfarkukutyapart,magyarmunkaspart,magyarorszagiszocialdemokratapart,magyarszocialistapart,mihazankmozgalom,parbeszedazoldekpartja,tiszteletesszabadsagpart	dialoguethegreensparty,hungariansocialistparty,hungariantwotaileddogparty,hungarianworkersparty,lmp,lmphungarysgreenparty,momentummovement,ourhomelandmovement,socialdemocraticpartyofhungary,tiszaparty
-&	ID	asnlf,nahdlatululama,prabowosubianto	bewegungfreiesaceh,demokratischeparteideskampfesindonesiens,gerechtigkeitsundwohlfahrtspartei,partaikebangkitanbangsa,parteiderbewegunggrossesindonesien	freeacehmovement,gerindraparty,indonesiandemocraticpartyofstruggle,nasdemparty,nationalawakeningparty,pdip,pkb,pks,prosperousjusticeparty
+&	HU	andrasbaka,fkgp,kdnp,momo,mszp,petermagyar	demokratikuskoalicio,fideszungarischerburgerbund,keresztenydemokrataneppart,lmpmagyarorszagzoldpartja,magyarketfarkukutyapart,magyarmunkaspart,magyarorszagiszocialdemokratapart,magyarszocialistapart,mihazankmozgalom,parbeszedazoldekpartja,tiszteletesszabadsagpart	dialoguethegreensparty,hungariansocialistparty,hungariantwotaileddogparty,hungarianworkersparty,lmp,lmphungarysgreenparty,momentummovement,ourhomelandmovement,socialdemocraticpartyofhungary,tiszaparty
+&	ID	nahdlatululama,prabowosubianto	bewegungfreiesaceh,demokratischeparteideskampfesindonesiens,gerechtigkeitsundwohlfahrtspartei,partaikebangkitanbangsa,parteiderbewegunggrossesindonesien	freeacehmovement,gerindraparty,indonesiandemocraticpartyofstruggle,nasdemparty,nationalawakeningparty,pdip,pkb,pks,prosperousjusticeparty
 &	IE	catherineconnolly,fiannafail,finegael,michealmartin,republicansinnfein		rsf
 &	IL	wizo	agudatjisrael,degelhatora,habajithajehudi,hajaminhechadasch,jeschatid,jisraelbeitenu,jitzchakherzog,otzmajehudit,tikwachadascha,vereinigtearabischeliste,womensinternationalzionistorganisation	agudatyisrael,degelhatorah,isaacherzog,otzmayehudit,thejewishhome,womensinternationalzionistorganization,yeshatid,yisraelbeiteinu
-&	IN	aamaadmiparty,aiadmk,allindiaannadravidamunnetrakazhagam,allindiaforwardbloc,allindiamajliseittehadulmuslimeen,bahujansamajparty,bharatiyajanataparty,bharatrashtrasamithi,bijujanatadal,bjp,cjp,communistpartyofindia,communistpartyofindiamarxistleninistliberation,cpi,dravidamunnetrakazhagam,indianunionmuslimleague,jamaateislamihind,jammuandkashmirpeoplesdemocraticparty,jammukashmirnationalconference,jharkhandmuktimorcha,jknc,mizonationalfront,narendramodi,nationalistcongressparty,rashtriyajanatadal,samajwadiparty,samataparty,shiromaniakalidal,shivsena,sikkimdemocraticfront,tamilagavettrikazhagam,telugudesamparty,ulfa,unitedliberationfrontofasom	abhm,akhilbharatiyahindumahasabha,allindiatrinamoolcongress,cockroachjanataparty,draupadimurmu,indischernationalkongress,jih	aap,admk,aimim,aitc,aitmc,ammamakkalmunnetrakazhagam,bjd,brs,bsp,cockroachjantaparty,dmk,droupadimurmu,hindumahasabha,inc,indiannationalcongress,iuml,jdu,rjd,sad,sdf,shs,tmc,trinamoolcongress,trs,tvk,wbsp,westbengalsocialistparty
-&	IQ	nizaramidi,sciri	demokratischeparteikurdistaniran,demokratischeparteikurdistans,irakischekommunistischepartei,islamischedawapartei,mohammedschiaassudani,obersterislamischerratimirak,oriri,patriotischeunionkurdistans,turkmenenfrontdesirak	badrorganization,democraticpartyofiraniankurdistan,dpik,gorranmovement,hdka,hdki,iraqicommunistparty,iraqiturkmenfront,islamicdawaparty,islamicsupremecouncilofiraq,itc,itf,kdp,kdpi,komalapartyofiraniankurdistan,kpik,kszk,kurdistandemocraticparty,mohammedshiaalsudani,patrioticunionofkurdistan,pdki,pkdi,puk
-&	IR	pjak,pmoi,sumka	iranischefreiheitsbewegung,massudpeseschkian,modschtabachamenei,parteifureinfreieslebeninkurdistan	fmi,freedommovementofiran,kurdistanfreelifeparty,lmi,masoudpezeshkian,mek,mki,mko,mojtabakhamenei,paniranistparty,peoplesmojahedinorganizationofiran,pmo,tudehpartyofiran
+&	IN	aamaadmiparty,allindiaannadravidamunnetrakazhagam,allindiaforwardbloc,allindiamajliseittehadulmuslimeen,bahujansamajparty,bharatiyajanataparty,bharatrashtrasamithi,bijujanatadal,bjp,cjp,communistpartyofindia,communistpartyofindiamarxistleninistliberation,cpi,dravidamunnetrakazhagam,indianunionmuslimleague,jamaateislamihind,jammuandkashmirpeoplesdemocraticparty,jammukashmirnationalconference,jharkhandmuktimorcha,jknc,mizonationalfront,narendramodi,nationalistcongressparty,rashtriyajanatadal,samajwadiparty,samataparty,shiromaniakalidal,shivsena,sikkimdemocraticfront,tamilagavettrikazhagam,telugudesamparty,ulfa,unitedliberationfrontofasom	abhm,akhilbharatiyahindumahasabha,allindiatrinamoolcongress,cockroachjanataparty,draupadimurmu,indischernationalkongress,jih	aap,admk,aitc,ammamakkalmunnetrakazhagam,bjd,brs,bsp,cockroachjantaparty,dmk,droupadimurmu,hindumahasabha,inc,indiannationalcongress,iuml,jdu,rjd,sad,sdf,shs,tmc,trinamoolcongress,trs,tvk,wbsp,westbengalsocialistparty
+&	IQ	nizaramidi	demokratischeparteikurdistaniran,demokratischeparteikurdistans,irakischekommunistischepartei,islamischedawapartei,mohammedschiaassudani,obersterislamischerratimirak,patriotischeunionkurdistans,turkmenenfrontdesirak	badrorganization,democraticpartyofiraniankurdistan,dpik,gorranmovement,hdka,hdki,iraqicommunistparty,iraqiturkmenfront,islamicdawaparty,islamicsupremecouncilofiraq,itc,itf,kdp,kdpi,komalapartyofiraniankurdistan,kpik,kszk,kurdistandemocraticparty,mohammedshiaalsudani,patrioticunionofkurdistan,pdki,pkdi,puk
+&	IR	pjak,pmoi	iranischefreiheitsbewegung,massudpeseschkian,modschtabachamenei,parteifureinfreieslebeninkurdistan	fmi,freedommovementofiran,kurdistanfreelifeparty,lmi,masoudpezeshkian,mek,mki,mko,mojtabakhamenei,paniranistparty,peoplesmojahedinorganizationofiran,pmo,tudehpartyofiran
 &	IS	hallatomasdottir,kristrunfrostadottir	bjortframtið,linksgrunebewegung	leftgreenmovement,socialdemocraticalliance
 &	IT	italiaviva,leganord,lsp,sergiomattarella	fdi,fiammatricolore,forzanuova,italiadeivalori,movimento5stelle,movimentoperleautonomie,partitodellarifondazionecomunista,partitodemocratico,partitoradicale,partitorepubblicanoitaliano,partitosardodazione,radicaliitaliani,sinistraitaliana,stf,sudtirolerfreiheit,sudtirolervolkspartei,unionedicentro,unionvaldotaine	brothersofitaly,communistrefoundationparty,fivestarmovement,idv,italianleft,italianradicals,italianrepublicanparty,italyofvalues,movementforautonomy,psi,sardinianactionparty,southtyroleanfreedom,southtyroleanpeoplesparty,tricolourflame,valdostanunion
 &	JE	lyndonfarnham
 &	JM	andrewholness,jamaicalabourparty,jlp		peoplesnationalparty
 &	JO	jafarhassan	abdullahiibinalhussein	abdullahii
-&	JP	jcp,naruhito,sanaetakaichi	inochinoto,kommunistischeparteijapans,sdp	cdp,cdpj,centristreformalliance,collaborativeparty,constitutionaldemocraticpartyofjapan,democraticpartyforthepeople,dpfp,japanesecommunistparty,japaninnovationparty,ldp,nationalsocialistjapaneseworkersparty,nsjlp,sdpj
+&	JP	jcp,naruhito,sanaetakaichi	inochinoto,kommunistischeparteijapans,sdp	cdp,cdpj,centristreformalliance,collaborativeparty,constitutionaldemocraticpartyofjapan,democraticpartyforthepeople,dpfp,japanesecommunistparty,japaninnovationparty,ldp,nationalsocialistjapaneseworkersparty,sdpj
 &	KE	kanu,kenyaafricannationalunion,orangedemocraticmovement,williamruto		odm
 &	KG		adylbekkassymalijew,akylbekdschaparow,artjomnowikow,kubatbekboronow,muchammedkalyabylgasijew,sadyrdschaparow,sapardschumakadirowitschissakow,sooronbaidscheenbekow,sozialdemokratischeparteikirgisistans,ulukbekmaripow	adylbekkasymaliev,akylbekjaparov,artemnovikov,kubatbekboronov,mukhammedkalyiabylgaziev,sadyrjaparov,saparisakov,sdpk,socialdemocraticpartyofkyrgyzstan,sooronbayjeenbekov,ulukbekmaripov
 &	KH	hunmanet,norodomsihamoni	kambodschanischevolkspartei	cambodianpeoplesparty,kprp
 &	KI	tanetimaamau
 &	KM	azaliassoumani
-&	KN	terrancedrew	stkittsandnevislabourparty	saintkittsandnevislabourparty,sknlp
+&	KN	terrancedrew	stkittsandnevislabourparty	saintkittsandnevislabourparty
 &	KP	ksdp,pakthaesong	chondoistischechongupartei,koreanischesozialdemokratischepartei,parteiderarbeitkoreas	chondoistchonguparty,koreansocialdemocraticparty,workerspartyofkorea,wpk
 &	KR	hanseongsook,leejaemyung	ppp	democraticpartyofkorea,peoplepowerparty
 &	KW		mischalalahmadaldschabirassabah,sabahalkhaledalhamadassabah	mishalalahmadaljaberalsabah,sabahalkhalidalsabah
@@ -3957,7 +3957,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	LS	letsieiii,sammatekane
 &	LT	gitanasnauseda,lsdp,lvzs,mindaugassinkevicius	awpl,lietuvoslenkurinkimuakcijakrikscioniskuseimusajunga,lietuvosrespublikosliberalusajudis,lietuvossocialdemokratupartija,lietuvosvalstieciuirzaliujusajunga,lkdp,lrls,tevynessajungalietuvoskrikscionysdemokratai	electoralactionofpolesinlithuaniachristianfamiliesalliance,homelandunion,lithuanianfarmersandgreensunion,lvls,socialdemocraticpartyoflithuania,vnds
 &	LU	csv,lucfrieden	adr,alternativdemokrateschreformpartei,chreschtlechsozialvollekspartei,deigreng,deilenk,demokrateschpartei,guillaumev,kommunisteschparteiletzebuerg,letzebuergersozialisteschaarbechterpartei,lsap,pcs	alternativedemocraticreformparty,christiansocialpeoplesparty,communistpartyofluxembourg,guillaumevofluxembourg,luxembourgsocialistworkersparty
-&	LV	andriskulbergs,edgarsrinkevics,lzp,lzs	latvijaskrievusavieniba,latvijassocialistiskapartija,latvijaszalapartija,latvijaszemniekusavieniba,pctvl,saskanascentrs,socialdemokratiskapartijasaskana	harmonycentre,latvianfarmersunion,latviangreenparty,latvianrussianunion,socialdemocraticpartyharmony,socialistpartyoflatvia
+&	LV	andriskulbergs,edgarsrinkevics,lzp,lzs	latvijaskrievusavieniba,latvijassocialistiskapartija,latvijaszalapartija,latvijaszemniekusavieniba,saskanascentrs,socialdemokratiskapartijasaskana	harmonycentre,latvianfarmersunion,latviangreenparty,latvianrussianunion,socialdemocraticpartyharmony,socialistpartyoflatvia
 &	LY	mohamedalmenfi	abdulhamidaldabiba,allianzdernationalenkrafte	abdulhamiddbeibeh,nationalforcesalliance
 &	MA	fatimaezzahraelmansouri		istiqlalparty,mohammedviofmorocco
 &	MC	christophemirmand		albertiiofmonaco
@@ -3968,7 +3968,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	MH	hildaheine
 &	MK	gordanasiljanovskadavkova,hristijanmickoski	bashkimidemokratikperintegrim,inneremazedonischerevolutionareorganisationdemokratischeparteifurmazedonischenationaleeinheit,partiademokratikeshqiptare,sdsm,sozialdemokratischeligamazedoniens	democraticpartyofalbanians,democraticunionforintegration,socialdemocraticunionofmacedonia
 &	ML	assimigoita	abdoulayemaiga
-&	MM	myintswe	kommunistischeparteibirmas,myanmarnationalitiesdemocraticalliancearmy,nationaleligafurdemokratie,solidaritatsundentwicklungsparteiderunion	bcp,communistpartyofburma,mndaa,myanmarnationaldemocraticalliancearmy,nationalleaguefordemocracy,nld,unionsolidarityanddevelopmentparty
+&	MM	myintswe	kommunistischeparteibirmas,myanmarnationalitiesdemocraticalliancearmy,nationaleligafurdemokratie,solidaritatsundentwicklungsparteiderunion	bcp,communistpartyofburma,myanmarnationaldemocraticalliancearmy,nationalleaguefordemocracy,nld,unionsolidarityanddevelopmentparty
 &	MN		mongolischevolkspartei,mrvp,njamosorynutschral,uchnaagiinchurelsuch	mongolianpeoplesparty,mpp,nyamosorynuchral,ukhnaagiinkhurelsukh
 &	MO	edmundho,hoiatseng,samhoufai	fernandochuisaion	fernandochui
 &	MP		davidapatang	davidmapatang
@@ -3979,10 +3979,10 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	MU	dharamgokhool,pravindjugnauth
 &	MV	mohamedmuizzu
 &	MW	lazaruschakwera,malawicongressparty,petermutharika
-&	MX	morena,prd,pvem	partidocomunistamexicano,partidodelarevoluciondemocratica,partidodeltrabajo,partidorevolucionarioinstitucional,partidoverdeecologistademexico	ecologistgreenpartyofmexico,institutionalrevolutionaryparty,mexicancommunistparty,pan,partyofthedemocraticrevolution
+&	MX	prd,pvem	partidocomunistamexicano,partidodelarevoluciondemocratica,partidodeltrabajo,partidorevolucionarioinstitucional,partidoverdeecologistademexico	ecologistgreenpartyofmexico,institutionalrevolutionaryparty,mexicancommunistparty,pan,partyofthedemocraticrevolution
 &	MY	anwaribrahim,democraticactionparty,malaysianchineseassociation	ibrahimismailvonjohor,partiislamsemalaysia,partikeadilanrakyat,unitedmalaysnationalorganisation	ibrahimiskandarofjohor,malaysianislamicparty,mca,pakatanharapan,pkr,pmip,umno
-&	MZ	danielchapo,frelimo,mariabenvindalevy	frentedelibertacaodemocambique,resistencianacionalmocambicana	mnr,renamo,rnm
-&	NA	elijahngurare,netumbonandindaitwah,swapo
+&	MZ	danielchapo,mariabenvindalevy	frentedelibertacaodemocambique,resistencianacionalmocambicana	mnr,rnm
+&	NA	elijahngurare,netumbonandindaitwah
 &	NC			milakulotukumuli
 &	NE	abdourahamanetiani,alilaminezeine	nigrischeparteifurdemokratieundsozialismus	nigerienpartyfordemocracyandsocialism
 &	NG	allprogressivescongress,bolatinubu		apc,pdp
@@ -4009,7 +4009,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	PY	pedroalliana	partidoliberalradicalautentico	authenticradicalliberalparty,plra
 &	QA	tamimbinhamadalthani	mohammedbinabdulrahmanalthani	mohammedbinabdulrahmanbinjassimalthani
 &	RE	huguettebello
-&	RO	aur,dfdr,fdgr,lucaniculescu,pnl,prm,udmr,usr	allianzfurdievereinigungderrumanen,demokratischesforumderdeutscheninrumanien,demokratischeunionderungarninrumanien,partidulnationalliberal,partidulnationaltaranesccrestindemocrat,partidulromaniamare,partidulsocialdemocrat,rmdsz,uniuneasalvatiromania	alliancefortheunionofromanians,christiandemocraticnationalpeasantsparty,democraticforumofgermansinromania,democraticunionofhungariansinromania,greaterromaniaparty,pntcd,saveromaniaunion,unpr,urs
+&	RO	aur,dfdr,fdgr,lucaniculescu,pnl,prm,udmr,usr	allianzfurdievereinigungderrumanen,demokratischesforumderdeutscheninrumanien,demokratischeunionderungarninrumanien,partidulnationalliberal,partidulnationaltaranesccrestindemocrat,partidulromaniamare,partidulsocialdemocrat,uniuneasalvatiromania	alliancefortheunionofromanians,christiandemocraticnationalpeasantsparty,democraticforumofgermansinromania,democraticunionofhungariansinromania,greaterromaniaparty,saveromaniaunion,unpr,urs
 &	RS	aleksandarcupic,srs,đuromacut	demokratskastranka,neuedemokratischeparteiserbiens,serbischefortschrittspartei,serbischeradikalepartei,sozialistischeparteiserbiens,srpskipokretobnove,vajdasagimagyarszovetseg	allianceofvojvodinahungarians,dss,ndss,newdemocraticpartyofserbia,serbianprogressiveparty,serbianradicalparty,serbianrenewalmovement,socialistpartyofserbia,срс
 &	RU	kprf,ldpr	anderesrusslandvonewlimonow,einigesrussland,gerechtesrussland,kommunistenrusslands,kommunistischeparteiderrussischenfoderation,michailwladimirowitschmischustin,neueleute,russischenationaleeinheit,russischeokologischeparteidiegrunen,srrpsh	ajustrussia,communistpartyoftherussianfederation,communistsofrussia,cprf,liberaldemocraticpartyofrussia,mikhailmishustin,partyofgrowth,russianecologicalpartythegreens,russiannationalunity,theotherrussiaofevlimonov,unitedrussia
 &	RW	justinnsengiyumva,paulkagame,rpf	ruandischepatriotischefront	rwandanpatrioticfront
@@ -4028,7 +4028,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	SO	hamzaabdibarre,hassansheikhmohamud
 &	SR		jennifersimons,nationaledemocratischepartij	jennifergeerlingssimons
 &	SS		salvakiirmayardit,sudanesischevolksbefreiungsbewegung	salvakiir,splm,sudanpeoplesliberationmovement
-&	ST	americoramos,carlosvilanova	mlstp,movimentodelibertacaodesaotomeeprincipe	movementfortheliberationofsaotomeandprincipesocialdemocraticparty
+&	ST	americoramos,carlosvilanova	movimentodelibertacaodesaotomeeprincipe	movementfortheliberationofsaotomeandprincipesocialdemocraticparty
 &	SU		alexeiiwanowitschrykow,alexeinikolajewitschkossygin,anastasmikojan,andreiandrejewitschgromyko,georgimaximilianowitschmalenkow,iwanstepanowitschsilajew,josefstalin,juriwladimirowitschandropow,klimentjefremowitschworoschilow,konstantinustinowitschtschernenko,leonidiljitschbreschnew,michailiwanowitschkalinin,michailsergejewitschgorbatschow,nikitasergejewitschchruschtschow,nikolaialexandrowitschbulganin,nikolaialexandrowitschtichonow,nikolaiiwanowitschryschkow,nikolaimichailowitschschwernik,nikolaiwiktorowitschpodgorny,walentinsergejewitschpawlow,wassiliwassiljewitschkusnezow,wjatscheslawmichailowitschmolotow,wladimiriljitschlenin	alexeikosygin,alexeirykov,anastasmikoyan,andreigromyko,georgymalenkov,ivansilayev,josephstalin,klimentvoroshilov,konstantinchernenko,leonidbrezhnev,mikhailgorbachev,mikhailkalinin,nikitakhrushchev,nikolaibulganin,nikolaipodgorny,nikolairyzhkov,nikolaishvernik,nikolaitikhonov,valentinpavlov,vladimirlenin,vyacheslavmolotov,yuriandropov
 &	SV	nayibbukele	alianzarepublicananacionalista,frentefarabundomartiparalaliberacionnacional	farabundomartinationalliberationfront,nationalistrepublicanalliance
 &	SX	eugeneholiday		lucmercelina
@@ -4040,23 +4040,23 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	TH	paetongtarnshinawatra,vajiralongkorn		bhumjaithaiparty,bjt,palangpracharathparty,pheuthaiparty,ptp
 &	TJ		demokratischevolksparteitadschikistans,emomalijrahmon,islamischeparteiderwiedergeburttadschikistans,kommunistischeparteitadschikistans,qohirrassulsoda	communistpartyoftajikistan,emomalirahmon,irpt,islamicrenaissancepartyoftajikistan,peoplesdemocraticpartyoftajikistan,qohirrasulzoda
 &	TK			alapatitavite
-&	TL	cnrt,joseramoshorta,xananagusmao	congressonacionaldareconstrucaotimorense,ojetil	nationalcongressfortimoresereconstruction
+&	TL	cnrt,joseramoshorta,xananagusmao	congressonacionaldareconstrucaotimorense	nationalcongressfortimoresereconstruction
 &	TM	serdarberdimuhamedow	demokratischeparteiturkmenistans,tdp,turkmenistanynsenagatcylarwetelekecilerpartiyasy	democraticpartyofturkmenistan,partyofindustrialistsandentrepreneursofturkmenistan
 &	TN	kaissaied,nidaatounes,sarazaafarani	tunesischearbeiterpartei	democraticforumforlabourandliberties,fdtl
 &	TO	fatafehifakafanua,tupouvi		hrdm,humanrightsanddemocracymovement
-&	TR	akp,chp,emep,hdp,receptayyiperdogan	adaletvekalkınmapartisi,cumhuriyethalkpartisi,dbp,demokrasiveatılımpartisi,demokratikbolgelerpartisi,demokratiksolparti,deva,emekpartisi,halklarındemokratikpartisi,halklarınesitlikvedemokrasipartisi,hedep,iyiparti,marksistleninistkomunistparti,milliyetcihareketpartisi,saadetpartisi,yenidenrefahpartisi,ysp	democracyandprogressparty,democraticregionsparty,dsp,felicityparty,goodparty,jdp,justiceanddevelopmentparty,kurdishhezbollah,mhp,mlkp,nationalistmovementparty,newwelfareparty,peoplesequalityanddemocracyparty,republicanpeoplesparty,rpp,tip
+&	TR	akp,chp,emep,hdp,receptayyiperdogan	adaletvekalkınmapartisi,cumhuriyethalkpartisi,dbp,demokrasiveatılımpartisi,demokratikbolgelerpartisi,demokratiksolparti,deva,emekpartisi,halklarındemokratikpartisi,halklarınesitlikvedemokrasipartisi,iyiparti,marksistleninistkomunistparti,milliyetcihareketpartisi,saadetpartisi,yenidenrefahpartisi,ysp	democracyandprogressparty,democraticregionsparty,dsp,felicityparty,goodparty,jdp,justiceanddevelopmentparty,kurdishhezbollah,mhp,mlkp,nationalistmovementparty,newwelfareparty,peoplesequalityanddemocracyparty,republicanpeoplesparty,rpp,tip
 &	TT	christinekangaloo,kamlapersadbissessar
 &	TV	feletiteo
 &	TW	chojungtai,laichingte,newpowerparty	sozialdemokratischeparteitaiwans,taiwanischesolidaritatsunion,taiwanischestaatsbildungspartei,taiwanischevolkspartei	democraticprogressiveparty,gmd,kmt,taiwanpeoplesparty,taiwansolidarityparty,taiwanstatebuildingparty,tpp,tsp,tsu
 &	TZ	ccm,chamachamapinduzi,samiasuluhuhassan
 &	UA	oun	allukrainischevereinigungswoboda,allukrainischevereinigungvaterland,europaischesolidaritat,kommunistischeparteiderukraine,nationaleskorps,organisationukrainischernationalisten,radikaleparteiolehljaschkos,sluhanarodu	communistpartyofukraine,europeansolidarity,nationalcorps,organisationofukrainiannationalists,peoplesmovementofukraine,radicalpartyofolehliashko,servantofthepeople
 &	UG	nationalresistancemovement,robinahnabbanja,yowerimuseveni		nrm,ugandapeoplescongress
-&	US	americanindependentparty,americaparty,communistpartyusa,cpusa,democraticsocialistsofamerica,gpus,minnesotademocraticfarmerlaborparty,prohibitionparty,reformpartyoftheunitedstatesofamerica,vermontprogressiveparty,youthinternationalparty	constitutionparty,kpdus,kpdusa,kpusa,libertarianparty,nationalsocialistmovement,partidoindependentistapuertorriqueno,partidonuevoprogresista,sozialistischeparteiderusa,yip	aip,dfl,greenpartyoftheunitedstates,partyforsocialismandliberation,pip,psl,puertoricanindependenceparty,socialistpartyusa,spusa,tap
+&	US	americanindependentparty,americaparty,communistpartyusa,democraticsocialistsofamerica,gpus,minnesotademocraticfarmerlaborparty,prohibitionparty,reformpartyoftheunitedstatesofamerica,vermontprogressiveparty,youthinternationalparty	constitutionparty,kpdus,kpdusa,libertarianparty,nationalsocialistmovement,partidoindependentistapuertorriqueno,partidonuevoprogresista,sozialistischeparteiderusa,yip	aip,dfl,greenpartyoftheunitedstates,partyforsocialismandliberation,pip,psl,puertoricanindependenceparty,socialistpartyusa,tap
 &	UY	yamanduorsi	partidocomunistadeuruguay	communistpartyofuruguay
 &	UZ	shavkatmirziyoyev	demokratischeparteidernationalenwiedergeburt,demokratischevolksparteiusbekistans,parteineuesusbekistan	milliytiklanish,newuzbekistanparty,peoplesdemocraticpartyofuzbekistan,uzlidep
 &	VA	raffaellapetrini
 &	VC	godwinfriday
-&	VE	copei,psuv	acciondemocratica,partidocomunistadevenezuela,partidosocialistaunidodevenezuela,primerojusticia,voluntadpopular	communistpartyofvenezuela,justicefirst,pcv,popularwill,unitedsocialistpartyofvenezuela
+&	VE	psuv	acciondemocratica,partidocomunistadevenezuela,partidosocialistaunidodevenezuela,primerojusticia,voluntadpopular	communistpartyofvenezuela,justicefirst,pcv,popularwill,unitedsocialistpartyofvenezuela
 &	VG	nataliowheatley
 &	VI		albertbryan	albertbryanjr
 &	VN	phamminhchinh,tolam	kommunistischeparteivietnams	communistpartyofvietnam,cpv,srv,vcp,vie,vnm
@@ -4065,7 +4065,7 @@ world	16502	s-		Welt	World	international	ausland,internationales,welt,weltgesche
 &	XK	albinkurti,albulenahaxhiu,lvv	aleancakosovaere,aleancaperardhmerineekosoves,levizjavetevendosje,lidhjademokratikeekosoves,partiademokratikeekosoves	aak,allianceforthefutureofkosovo,democraticleagueofkosovo,democraticpartyofkosovo,newkosovoalliance
 &	YE	rashadalalimi	allgemeinervolkskongress,avk,jemenitischesozialistischepartei	salemsalehbinbraik,yemenisocialistparty
 &	YT			benissaousseni
-&	ZA	africannationalcongress,anc,cope,cyrilramaphosa,economicfreedomfighters,ifp,inkathafreedomparty,pac,southafricancommunistparty	congressofthepeople,democraticalliance,panafricanistcongress,vryheidsfrontplus	cpsa,freedomfrontplus,mkp,panafricanistcongressofazania,sacp,sannc,umkhontowesizweparty
+&	ZA	africannationalcongress,anc,cope,cyrilramaphosa,economicfreedomfighters,ifp,inkathafreedomparty,pac,southafricancommunistparty	congressofthepeople,democraticalliance,panafricanistcongress,vryheidsfrontplus	cpsa,freedomfrontplus,mkp,panafricanistcongressofazania,sacp,umkhontowesizweparty
 &	ZM	edgarlungu,hakaindehichilema,movementformultipartydemocracy,unitedpartyfornationaldevelopment		mmd,upnd
 &	ZW	emmersonmnangagwa,movementfordemocraticchangetsvangirai	zimbabweafricannationalunionpatrioticfront
 %	de	afghanistan=AF,afghanistaner=AF,agypt=EG,agypter=EG,alban=AL,albaner=AL,albanisch=AL,algeri=DZ,algerier=DZ,amerikan=US,amerikaner=US,angolan=AO,angolaner=AO,argentini=AR,argentinier=AR,armeni=AM,armenier=AM,aserbaidschan=AZ,aserbaidschaner=AZ,athiopian=ET,athiopianer=ET,australi=AU,australier=AU,bahrain=BH,bahrainer=BH,belaruss=BY,belgi=BE,belgier=BE,bolivian=BO,bolivianer=BO,brasilian=BR,brasilianer=BR,bulgar=BG,chilen=CL,chines=CN,costarican=CR,costaricaner=CR,danisch=DK,deutsch=DE,ecuadoran=EC,ecuadoraner=EC,estnisch=EE,eswatini=SZ,eswatinier=SZ,eswatinisch=SZ,filipina=PH,filipino=PH,franzos=FR,georgi=GE,georgier=GE,gibraltar=GI,gibraltarer=GI,grenad=GD,grenader=GD,griech=GR,griechisch=GR,guatemal=GT,guatemaler=GT,haitian=HT,haitianer=HT,inder=IN,indisch=IN,indonesi=ID,indonesier=ID,iraker=IQ,iraner=IR,iranisch=IR,israel=IL,israeli=IL,israelis=IL,italien=IT,italiener=IT,jamaikan=JM,jamaikaner=JM,japan=JP,japaner=JP,jordani=JO,jordanier=JO,kambodschan=KH,kambodschaner=KH,kanadi=CA,kanadier=CA,kasach=KZ,kasachisch=KZ,kenian=KE,kenianer=KE,kolumbian=CO,kolumbianer=CO,kosovar=XK,kroat=HR,kroatisch=HR,kuban=CU,kubaner=CU,libanes=LB,liechtenstein=LI,liechtensteiner=LI,litau=LT,litauer=LT,litauisch=LT,luxemburg=LU,luxemburger=LU,malier=ML,maltes=MT,malteser=MT,marokkan=MA,marokkaner=MA,mexikan=MX,mexikaner=MX,moldau=MD,moldauer=MD,monegass=MC,mongol=MN,montenegrin=ME,montenegriner=ME,neuseeland=NZ,neuseelander=NZ,neuseelandisch=NZ,nigeri=NE,nigerian=NG,nigerianer=NG,nigerier=NE,nordkorean=KP,nordkoreaner=KP,nordmazedoni=MK,nordmazedonier=MK,norweg=NO,norweger=NO,osterreich=AT,osterreicher=AT,osttimoran=TL,osttimoraner=TL,osttimores=TL,pakistan=PK,pakistaner=PK,paraguayan=PY,paraguayaner=PY,peruan=PE,peruaner=PE,polnisch=PL,portugies=PT,ruman=RO,rumanisch=RO,russlandisch=RU,salvadorian=SV,salvadorianer=SV,sambi=ZM,sambier=ZM,samoan=WS,samoaner=WS,sanmarinesisch=SM,schwed=SE,schweiz=CH,schweizer=CH,senegales=SN,simbabwan=ZW,simbabwaner=ZW,singapur=SG,singapurer=SG,slowak=SK,slowakisch=SK,slowen=SI,spani=ES,spanier=ES,spanisch=ES,sudkorean=KR,sudkoreaner=KR,sudsudanes=SS,syrer=SY,thailand=TH,thailander=TH,tschech=CZ,tunesi=TN,tunesier=TN,turkisch=TR,turkmen=TM,ungar=HU,uruguay=UY,uruguayer=UY,usbekistan=UZ,usbekistaner=UZ,vanuatuan=VU,vanuatuaner=VU,venezuelan=VE,venezuelaner=VE,venezulan=VE,venezulaner=VE,vietnames=VN,zentralafrikan=CF,zentralafrikaner=CF

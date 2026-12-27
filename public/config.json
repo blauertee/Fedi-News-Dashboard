@@ -887,6 +887,10 @@
         "en": [{ "ending": "s" }, { "ending": "es", "kinds": ["subject"] }]
       },
       "minStem": 4,
+      "compounds": {
+        "minFront": 4, "minEnd": 5, "minStart": 6, "minRest": 4,
+        "endings": ["s", "es", "n", "en", "e"], "links": ["s", "es", "n", "en"], "notAsEnd": ["bildung", "renten"]
+      },
       "neverAfterHyphen": ["person", "product", "work"],
       "teamRoots": ["sports"],
       "teaserKinds": ["person"],

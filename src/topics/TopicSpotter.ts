@@ -22,6 +22,8 @@ import { foldKey } from "./tagText.js";
  *    Space" is about no space.
  *  - What is mostly a figure of speech in a headline (`needSupport`: "If your dog bites …")
  *    must be named twice, or beside something akin.
+ *  - Of a German compound the end counts, as it says what the thing is ("Verkehrsunfall"), else a long
+ *    beginning, which says what it is about ("Lawinengefahr") — in whole words, never by a syllable ("BUND" in "Bundesländer").
  *  - In a story about sport a town is mostly a team.
  *  - Whatever else the teaser mentions is too often a source, a venue or an example.
  *
@@ -44,6 +46,8 @@ export interface SpottedTopic {
   /** The words, as they stand there. */
   spelling: string;
   where: "title" | "teaser";
+  /** Only the beginning of a compound names it: what something is about or somebody does ("Pflegehelferin"). */
+  isAttribute?: true;
 }
 
 type Knobs = TopicsConfig["inText"];
@@ -74,13 +78,29 @@ export function spotTopics(index: EntityIndex, text: StoryText, cfg: Knobs = get
   const sport = [...title, ...below].some((h) => isUnder(index, h.id, cfg.teamRoots));
   const found = new Map<TopicId, SpottedTopic>();
   const all = [...title, ...hitsIn(index, text.teaser, language, "teaser", cfg)];
-  for (const { entity, id, spelling, where } of [...title, ...below]) {
+  for (const { entity, id, spelling, where, isAttribute } of [...title, ...below]) {
     if (where === "teaser" && !cfg.teaserKinds.includes(entity.kind)) continue;
     if (cfg.needSupport.includes(id) && !isSupported(entity, all)) continue;
     if (sport && entity.kind === "place") continue;
-    if (!found.has(id)) found.set(id, { id, spelling, where });
+    if (!found.has(id)) found.set(id, { id, spelling, where, ...(isAttribute ? { isAttribute } : {}) });
+    // Named in full after all.
+    else if (!isAttribute) delete found.get(id)!.isAttribute;
   }
   return [...found.values()].slice(0, cfg.maxTopics);
+}
+
+/**
+ * Whether a headline names something that is too general for a topic, but tells news of a country from everything
+ * else: "the government", "a court" (`TopicEntity.isNews`).
+ */
+export function namesNews(index: EntityIndex, title: string, language: string | null): boolean {
+  return namesIn(index, title, language).some((id) => index.get(id)?.isNews);
+}
+
+/** Every concept a headline names, however general. For the dictionary's own build, too, which finds out what `isNews`. */
+export function namesIn(index: EntityIndex, title: string, language: string | null): TopicId[] {
+  if (language !== "de" && language !== "en") return [];
+  return hitsIn(index, title, language, "title", getConfig().topics.inText, true).map((h) => h.id);
 }
 
 /** Whether a story names a topic more than once, or another one beside it that belongs to the same broader topic. */
@@ -89,7 +109,7 @@ function isSupported(entity: TopicEntity, hits: readonly Hit[]): boolean {
 }
 
 /** Whether a topic is one of `roots` or belongs under one. */
-function isUnder(index: EntityIndex, id: TopicId, roots: readonly TopicId[]): boolean {
+export function isUnder(index: EntityIndex, id: TopicId, roots: readonly TopicId[]): boolean {
   const seen = new Set<TopicId>();
   for (let at: TopicId | null | undefined = id; at && !seen.has(at); at = index.get(at)?.parent) {
     if (roots.includes(at)) return true;
@@ -107,14 +127,15 @@ export function isTelling(index: EntityIndex, id: TopicId): boolean {
 /** Says too little to be worth reading out of a headline: "Politics", "society", "a man". */
 const isVague = (entity: TopicEntity): boolean => entity.general === true;
 
-/** Longest names first, none inside another. */
-function hitsIn(index: EntityIndex, text: string, language: Language, where: SpottedTopic["where"], cfg: Knobs): Hit[] {
+/** Longest names first, none inside another. `withVague`: also what is too general. */
+function hitsIn(index: EntityIndex, text: string, language: Language, where: SpottedTopic["where"], cfg: Knobs, withVague = false): Hit[] {
   const tokens = tokensOf(text);
   const stops = stopwords()[language];
   const hits: Hit[] = [];
   let lastSubjectEnd = -1;
   for (let i = 0; i < tokens.length; ) {
     let words = 1;
+    let isKnown = false;
     for (let n = Math.min(cfg.maxNameWords, tokens.length - i); n >= 1; n--) {
       const run = tokens.slice(i, i + n);
       if (run.slice(1).some((t) => t.before === "other")) continue;
@@ -132,15 +153,18 @@ function hitsIn(index: EntityIndex, text: string, language: Language, where: Spo
       if (!match && last.bare) match = entityOf(index, [...keys.slice(0, -1), last.bare].join(""), language, cfg);
       if (!match) continue;
       const { entity } = match;
-      if (!isVague(entity) && !isWritten(match, spelling, language, cfg, first.before === "hyphen")) continue;
+      if ((withVague || !isVague(entity)) && !isWritten(match, spelling, language, cfg, first.before === "hyphen")) continue;
       words = n; // also what is too general: "Deutsche Sprache" doesn't name Germany
       // "IP Address Space": the end of a term, not a second topic.
       const isTail = language === "en" && entity.kind === "subject" && first.before === "space" && lastSubjectEnd === first.at - 1;
       if (entity.kind === "subject") lastSubjectEnd = last.at + last.text.length;
-      if (!isVague(entity) && !isTail) hits.push({ entity, id: entity.id, spelling, where, at: first.at });
+      if ((withVague || !isVague(entity)) && !isTail) hits.push({ entity, id: entity.id, spelling, where, at: first.at });
+      isKnown = true;
       break;
     }
     const own = tokens[i]!;
+    const part = isKnown || language !== "de" ? undefined : partOf(index, own, cfg, withVague);
+    if (part) hits.push({ ...part, id: part.entity.id, spelling: own.text, where, at: own.at });
     const country = where === "title" && hits.at(-1)?.at !== own.at ? adjectiveOf(index, own.text, language) : undefined;
     if (country) hits.push({ entity: country, id: country.id, spelling: own.text, where, at: own.at });
     i += words;
@@ -181,6 +205,42 @@ function entityOf(index: EntityIndex, key: string, language: Language, { endings
   }
   const other = index.inText(key, language === "de" ? "en" : "de");
   return other && other.kind !== "subject" ? { entity: other, key } : undefined;
+}
+
+/**
+ * The subject in a German compound the dictionary doesn't have: its last word, else a long first one. Not where the whole
+ * is known to mean something else, or several things.
+ */
+function partOf(index: EntityIndex, { text, key }: Token, cfg: Knobs, withVague: boolean): Pick<Hit, "entity" | "isAttribute"> | undefined {
+  const { minFront, minEnd, minStart, minRest, endings, links, notAsEnd } = cfg.compounds;
+  // "Gelsenkirchen" is a town, not churches.
+  if (!/^\p{Lu}\p{Ll}/u.test(text) || index.inText(key, "de") !== undefined || index.countryByKey(key, "de")) return undefined;
+  const isUsable = (entity: TopicEntity): boolean => entity.kind === "subject" && !index.isCountry(entity) && (withVague || !isVague(entity)) && !cfg.needSupport.includes(entity.id);
+  const subject = (part: string): TopicEntity | undefined => {
+    const entity = index.inText(part, "de");
+    return entity && isUsable(entity) ? entity : undefined;
+  };
+  // The longest last word decides, whatever it is: an "Energierevolution" is a revolution, no evolution. And "über-", "unter-" make another verb of it.
+  search: for (let at = minFront; at <= key.length - minEnd; at++) {
+    const end = key.slice(at);
+    for (const cut of ["", ...endings]) {
+      const word = end.slice(0, end.length - cut.length);
+      if (!end.endsWith(cut) || word.length < minEnd) continue;
+      const entity = index.inText(word, "de");
+      if (!entity) continue;
+      if (isUsable(entity) && !notAsEnd.includes(word) && !stopwords().de.has(key.slice(0, at))) return { entity };
+      break search;
+    }
+  }
+  for (let at = key.length - minRest; at >= minStart; at--) {
+    const start = key.slice(0, at);
+    for (const link of ["", ...links]) {
+      const word = start.slice(0, start.length - link.length);
+      const entity = start.endsWith(link) && word.length >= minStart ? subject(word) : undefined;
+      if (entity) return { entity, isAttribute: true };
+    }
+  }
+  return undefined;
 }
 
 /** Whether the words are written the way one writes the topic, not something else that has the same letters. */

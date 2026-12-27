@@ -77,6 +77,8 @@ export interface CountryMention {
   spelling: string;
   /** Only an adjective or the name of a people ("chinesische"). */
   isAdjective?: true;
+  /** The country itself, not a town or a Land in it. */
+  isWhole?: true;
 }
 
 /** Every place, person and institution of a known country that a headline names. */
@@ -127,7 +129,7 @@ function mentionOf(index: EntityIndex, key: string, languages: readonly string[]
 }
 
 function toMention(index: EntityIndex, entity: TopicEntity, spelling: string): CountryMention {
-  return { codes: index.countriesOf(entity), isPlace: entity.kind === "place" || index.isCountry(entity), isPolitical: isPolitical(index, entity), spelling };
+  return { codes: index.countriesOf(entity), isPlace: entity.kind === "place" || index.isCountry(entity), isPolitical: isPolitical(index, entity), spelling, ...(index.isCountry(entity) ? { isWhole: true as const } : {}) };
 }
 
 /** What the forms of a people's name have in common: "Deutscher", "deutschen" → "deutsch"; "Austrians" → "austrian". */
