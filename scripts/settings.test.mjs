@@ -107,6 +107,40 @@ const soon = (p) => Promise.race([Promise.resolve(p).then(() => "done"), wait(30
   check("a region removed, the settings closed at once: a new edition without it", w.renewed.length === 1 && (await w.renewed[0]) === true && (await w.services.region.region()) === null, w.renewed.length);
 }
 
+// ---- outlets ---------------------------------------------------------------------------------------
+
+{
+  const w = world();
+  await w.actions.load();
+  // Two rows ticked one after the other, faster than the first is stored.
+  void w.actions.onSatire(["eins.example"]);
+  void w.actions.onSatire(["eins.example", "zwei.example"]);
+  await w.controller.settled();
+  const both = (await loadOutletLists(w.storage)).satire;
+  check("two outlets ticked as satire in quick succession: both are", both.has("eins.example") && both.has("zwei.example"), await new SatireSources(w.storage).marked.list());
+  void w.actions.onSatire(["zwei.example"]);
+  void w.actions.onSatire(["eins.example", "zwei.example"]);
+  void w.actions.onSatire(["zwei.example"]);
+  await w.controller.settled();
+  const last = await loadOutletLists(w.storage);
+  check("one ticked and unticked again: the last word holds", !last.satire.has("eins.example") && last.notSatire.has("eins.example") && !last.notSatire.has("zwei.example"), [...last.notSatire]);
+  for (const [name, change, list] of [["main sources", "onPrimary", "primary"], ["outlets of the region", "onRegional", "regional"]]) {
+    void w.actions[change](["eins.example"]);
+    void w.actions[change]([]);
+    await w.controller.settled();
+    check(`${name}: ticked and unticked is unticked`, (await w.actions.load())[list].length === 0);
+  }
+}
+{
+  const w = world();
+  const sources = new SatireSources(w.storage);
+  await sources.say([], ["blatt@social.example"]);
+  await sources.add("blatt@social.example"); // followed through "Find news sources", which takes it for satire
+  check("what was said to be no satire isn't shown as satire, whoever says so later", !(await w.actions.load()).satire.includes("blatt@social.example") && !(await loadOutletLists(w.storage)).satire.has("blatt@social.example"));
+  await w.actions.onSatire(["blatt@social.example"]);
+  check("…until it is ticked", (await w.actions.load()).satire.includes("blatt@social.example") && (await loadOutletLists(w.storage)).satire.has("blatt@social.example"));
+}
+
 // ---- report ----------------------------------------------------------------------------------------
 
 console.log(failures.length === 0 ? `settings tests: ${passed} checks passed` : `settings tests: ${failures.length} FAILED, ${passed} passed`);

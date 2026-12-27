@@ -98,18 +98,23 @@ export class SatireSources {
   readonly marked: OutletListStore;
   /** What was said to be none. */
   readonly exempt: OutletListStore;
+  private said: Promise<void> = Promise.resolve();
 
   constructor(private readonly storage: StorageFacade) {
     this.marked = new OutletListStore(storage, SATIRE_SOURCES);
     this.exempt = new OutletListStore(storage, NOT_SATIRE);
   }
 
-  /** The user's word on some outlets. */
-  async say(satire: readonly string[], none: readonly string[]): Promise<void> {
-    await this.exempt.remove(...satire);
-    await this.marked.add(...satire);
-    await this.marked.remove(...none);
-    await this.exempt.add(...none);
+  /** The user's word on some outlets, one after the other: the last one holds. */
+  say(satire: readonly string[], none: readonly string[]): Promise<void> {
+    const run = this.said.then(async () => {
+      await this.exempt.remove(...satire);
+      await this.marked.add(...satire);
+      await this.marked.remove(...none);
+      await this.exempt.add(...none);
+    });
+    this.said = run.catch(() => undefined);
+    return run;
   }
 
   /** Remember outlets as satire (Discover's label). Returns the ids that were refused. */

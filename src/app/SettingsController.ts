@@ -92,6 +92,8 @@ export class SettingsController {
     const { storage } = platform;
     this.appearance = new AppearanceStore(storage);
     this.explain = new ExplainSwitch(storage);
+    // One of each for all clicks: a store lines up its own writes, not another's.
+    const [primary, regional, satire] = [primarySources(storage), regionalOutlets(storage), new SatireSources(storage)];
     const mark = async (step: SetupStep, done = true): Promise<void> => {
       await attempt("note a setup step", setup.mark(step, done ? "done" : "open"));
     };
@@ -153,22 +155,20 @@ export class SettingsController {
         await mark("sharedPosts");
       },
       onPrimary: async (ids) => {
-        await this.write(primarySources(storage).replace(ids));
+        await this.write(primary.replace(ids));
         await mark("primarySources", ids.length > 0);
       },
       onRegional: async (ids) => {
         this.renew = true;
-        await this.write(regionalOutlets(storage).replace(ids).then(() => deps.onOutdated()));
+        await this.write(regional.replace(ids).then(() => deps.onOutdated()));
       },
       onSatire: async (ids) => {
         const was = this.satire;
         this.satire = ids;
         // Said at once, and all of it one write: whoever closes the settings right after the click gets the edition made with it.
         this.renew = true;
-        await this.write((async () => {
-          await new SatireSources(storage).say(ids.filter((id) => !was.includes(id)), was.filter((id) => !ids.includes(id)));
-          await deps.onOutdated(); // the next edition marks the stories that are here already, too (`EditionDesk`)
-        })());
+        // The next edition marks the stories that are here already, too (`EditionDesk`).
+        await this.write(satire.say(ids.filter((id) => !was.includes(id)), was.filter((id) => !ids.includes(id))).then(() => deps.onOutdated()));
       },
       region: () => region.region(),
       searchRegion: (query) => region.search(query, getLocale().split("-")[0]!),
@@ -247,7 +247,8 @@ export class SettingsController {
     const nameOf = outletNames(items);
     const [marked, lists] = await Promise.all([new SatireSources(storage).marked.list(), loadOutletLists(storage)]);
     const known = outletsIn(items.filter((i) => matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.satire) && !matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.notSatire)));
-    this.satire = [...new Set([...marked, ...known.map((o) => o.id)])];
+    // Not what somebody said is none, though Discover has marked it since: it isn't treated as satire either.
+    this.satire = [...new Set([...marked.filter((id) => !lists.notSatire.has(id)), ...known.map((o) => o.id)])];
     const [appearance, simpleMode, helperName, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
