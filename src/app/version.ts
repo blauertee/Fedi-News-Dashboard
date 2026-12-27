@@ -4,4 +4,4 @@
  * scripts' single source for the extension manifest and the Android
  * versionName); `scripts/profile.test.mjs` fails when the two drift apart.
  */
-export const APP_VERSION = "0.9.4";
+export const APP_VERSION = "0.9.5";

@@ -3,6 +3,19 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## 0.9.5
+
+**Repaired**
+
+- **A region that was set, and no section for it.** The page has to fetch the names of the region's places first, which
+  takes a minute or more for a large one. If the settings were closed before that, nothing more was said. Now the page says
+  what it is waiting for, and then offers the edition with the section: *Show new edition*. If there are too few stories
+  from there, it says that, too, and what helps.
+- **"{country}" on the button to the next section.** The button below *In this edition* names the country, as the tab always
+  did. As long as nobody knows which country is yours, the section is called *Home news*.
+- When you look for your town, the one in your own country stands first, not a namesake overseas.
+- More of the region's small towns are recognized by their name alone, once the names are fetched the next time.
+
 ## 0.9.4
 
 **New**
