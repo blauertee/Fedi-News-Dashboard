@@ -10,6 +10,7 @@ import { DEFAULT_HASHTAGS, type HashtagFollowConfig } from "./hashtagConfig.js";
 import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
 import { DEFAULT_REGION, type RegionConfig } from "./regionConfig.js";
 import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
+import { DEFAULT_PHONE, DEFAULT_READER, type PhoneConfig, type ReaderConfig } from "./readerConfig.js";
 import type { SectionId, StoryForm } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
@@ -635,7 +636,14 @@ export interface AppConfig {
      * after that signing in registers anew (Mastodon allows 5 per 10 minutes).
      */
     registrationReuseMs: number;
+    /**
+     * Android: the sign-in page's tab also goes when the server has just sent the user back.
+     * If the answer isn't here this long after (ms), the user has closed it.
+     */
+    closedTabGraceMs: number;
   };
+  /** reader/ + ui/ReadingView.ts — articles in the app itself (Android). */
+  reader: ReaderConfig;
   /** mastodon/MastodonApi.ts */
   mastodon: {
     /** `limit` for timeline page fetches. */
@@ -947,6 +955,13 @@ export interface AppConfig {
       anyHostIframeAllow: string;
       anyHostIframeSandbox: string;
       /**
+       * The same for every player where the page is an app of its own (Android,
+       * `EmbedSupport.isApp`): no pop-ups, which would replace the app, and no full
+       * screen, which it can't give — the player's window has all of it already.
+       */
+      appIframeAllow: string;
+      appIframeSandbox: string;
+      /**
        * The player iframe's `referrerpolicy`. `strict-origin` hands over the page
        * origin only (never a path), which is what YouTube needs on the dev page.
        */
@@ -962,6 +977,8 @@ export interface AppConfig {
        */
       queueGapMs: number;
     };
+    /** ui/phone.ts */
+    phone: PhoneConfig;
     /** ui/overlays.ts */
     overlays: {
       /** A reload waits at most this long for the step back from a closed dialog's history entry (ms). */
@@ -1125,6 +1142,11 @@ export interface AppConfig {
     apiTimeoutMs: number;
     /** Slack past a request's timeout before the facade abandons a backend that ignores it. */
     deadlineGraceMs: number;
+    /**
+     * platform/native/pageUserAgent.ts — Android: what stands for the device in the `User-Agent`
+     * sent to the websites whose pages are read. Chrome's own fixed text, the same on every phone.
+     */
+    appUserAgentPlatform: string;
   };
   /** topics/CooccurrenceStore.ts */
   cooccurrence: {
@@ -1291,7 +1313,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     appWebsite: "https://github.com/blauertee/fedi-news-dashboard",
     androidRedirectUri: "de.jakobheinrich.fedinews://oauth",
     registrationReuseMs: 60 * 60 * 1000, // 1 hour
+    closedTabGraceMs: 1500,
   },
+  reader: DEFAULT_READER,
   mastodon: {
     timelinePageLimit: 40,
     maxProfileSites: 8,
@@ -1841,12 +1865,15 @@ export const DEFAULT_CONFIG: AppConfig = {
       iframeSandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
       anyHostIframeAllow: "autoplay; picture-in-picture; fullscreen",
       anyHostIframeSandbox: "allow-scripts allow-same-origin",
+      appIframeAllow: "autoplay; encrypted-media",
+      appIframeSandbox: "allow-scripts allow-same-origin",
       referrerPolicy: "strict-origin",
       defaultAspect: 16 / 9,
       minAspect: 0.5,
       maxAspect: 2.4,
       queueGapMs: 5000,
     },
+    phone: DEFAULT_PHONE,
     overlays: { stepBackMs: 1000 },
     setup: { fewSources: 5 },
     interests: {
@@ -2059,6 +2086,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     apiTimeoutMs: 15_000,
     deadlineGraceMs: 2000,
+    appUserAgentPlatform: "Linux; Android 10; K",
   },
   cooccurrence: {
     maxTags: 4000,

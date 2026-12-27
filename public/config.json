@@ -18,7 +18,22 @@
     "appName": "Fedi News Dashboard",
     "appWebsite": "https://github.com/blauertee/fedi-news-dashboard",
     "androidRedirectUri": "de.jakobheinrich.fedinews://oauth",
-    "registrationReuseMs": 3600000
+    "registrationReuseMs": 3600000,
+    "closedTabGraceMs": 1500
+  },
+  "reader": {
+    "article": {
+      "fetchTimeoutMs": 12000,
+      "maxBytes": 4194304,
+      "keep": 8,
+      "libraryUrl": "./vendor/readability/Readability.js",
+      "pageTypes": ["text/html", "application/xhtml+xml"],
+      "mediaTypes": ["VideoObject", "AudioObject", "PodcastEpisode", "RadioEpisode", "TVEpisode", "Movie", "Clip", "BroadcastEvent"],
+      "leadPictureWithinChars": 300
+    },
+    "extract": { "minTextChars": 500, "minParagraphChars": 40, "bylineWithinBlocks": 3, "bylineMaxChars": 140, "maxElements": 30000 },
+    "sanitize": { "maxDepth": 60, "pictureWidthPx": 1200, "minPicturePx": 80, "minDataImageChars": 600, "maxDataImageChars": 400000 },
+    "view": { "textSizes": [1.125, 1.3125, 1.5625], "defaultSize": 0 }
   },
   "mastodon": {
     "timelinePageLimit": 40,
@@ -1216,12 +1231,15 @@
       "iframeSandbox": "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
       "anyHostIframeAllow": "autoplay; picture-in-picture; fullscreen",
       "anyHostIframeSandbox": "allow-scripts allow-same-origin",
+      "appIframeAllow": "autoplay; encrypted-media",
+      "appIframeSandbox": "allow-scripts allow-same-origin",
       "referrerPolicy": "strict-origin",
       "defaultAspect": 1.7777777777777777,
       "minAspect": 0.5,
       "maxAspect": 2.4,
       "queueGapMs": 5000
     },
+    "phone": { "shortMaxHeightPx": 500, "barHideAfterPx": 32, "barShowAfterPx": 12 },
     "overlays": { "stepBackMs": 1000 },
     "setup": { "fewSources": 5 },
     "interests": {
@@ -1430,7 +1448,8 @@
       "maxBackoffMs": 900000
     },
     "apiTimeoutMs": 15000,
-    "deadlineGraceMs": 2000
+    "deadlineGraceMs": 2000,
+    "appUserAgentPlatform": "Linux; Android 10; K"
   },
   "cooccurrence": {
     "maxTags": 4000,

@@ -14,6 +14,8 @@ export interface NetFacadeOptions {
   /** In-flight cap per scraped host, inside the global scrape cap. */
   scrapePerHost: number;
   userAgent: string;
+  /** The same for web pages (`scrape`, `page`), where it differs: Android, which can't leave that to a browser. */
+  pageUserAgent?: string;
   /**
    * Timeout for calls to the user's instance (`api` / `request`) that don't
    * set their own. Without one a hung call would stall the refresh-lock holder
@@ -110,10 +112,22 @@ export class NetFacade {
     // Host slot first, then a global slot: waiting on a busy host must not
     // hold a global slot other hosts could use.
     return entry.pool
-      .run(() => this.scrapePool.run(() => this.sendAndRead(this.withDefaults(req))))
+      .run(() => this.scrapePool.run(() => this.sendAndRead(this.forPage(req))))
       .finally(() => {
         if (--entry.users === 0) this.hostPools.delete(host);
       });
+  }
+
+  /**
+   * The page of a story the user has just opened: like `scrape`, but it doesn't queue
+   * behind the pages a refresh is reading at the moment. Somebody is waiting for it.
+   */
+  page(req: NetRequest): Promise<NetResponse> {
+    return this.sendAndRead(this.forPage(req));
+  }
+
+  private forPage(req: NetRequest): NetRequest {
+    return this.withDefaults(req, this.options.pageUserAgent);
   }
 
   /** Default an instance call's timeout to `apiTimeoutMs`. */
@@ -166,10 +180,10 @@ export class NetFacade {
     }
   }
 
-  private withDefaults(req: NetRequest): NetRequest {
+  private withDefaults(req: NetRequest, userAgent = this.options.userAgent): NetRequest {
     return {
       ...req,
-      headers: { "User-Agent": this.options.userAgent, ...req.headers },
+      headers: { "User-Agent": userAgent, ...req.headers },
     };
   }
 }

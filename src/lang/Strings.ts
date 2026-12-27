@@ -41,6 +41,8 @@ export interface Strings {
     /** `{temperature}` */
     weatherTomorrow: string;
     actionsLabel: string;
+    /** The button that shows them where there is no room for a row of words. */
+    menu: string;
     sources: string;
     interests: string;
     saved: string;
@@ -1164,6 +1166,29 @@ export interface Strings {
     queueDone: string;
   };
   /** ui/statusText.ts — failures, by error kind (platform/net/NetErrors.ts). */
+  /** ui/ReadingView.ts: an article in the app itself. */
+  reading: {
+    /** What the view is called, for a screen reader. */
+    label: string;
+    back: string;
+    openBrowser: string;
+    /** The same in the bar of a narrow window. */
+    openBrowserShort: string;
+    textSize: string; // {step}, {of}
+    loading: string;
+    /** Heading over other outlets' articles on the same event. */
+    also: string;
+    /** Why there is no text: one sentence, above "Open in browser". */
+    problem: {
+      paywalled: string;
+      media: string;
+      noText: string;
+      tooLarge: string;
+      offline: string;
+      timeout: string;
+      failed: string;
+    };
+  };
   errors: {
     /** `{instance}` */
     auth: string;
@@ -1206,6 +1231,8 @@ export interface Strings {
     importButton: string;
     /** `{fileName}` */
     exportDone: string;
+    /** Where the user has just said where to: Android. */
+    exportDoneChosen: string;
     exportFailed: string;
     confirmTitle: string;
     /** `{date}` — when the file was saved, already formatted */
@@ -1426,6 +1453,8 @@ export interface Strings {
     reader: {
       label: string;
       hint: string;
+      /** Where that is the app's own view (Android). */
+      hintApp: string;
     };
     helper: {
       label: string;
@@ -1619,6 +1648,11 @@ export function formatTime(at: number, timeZone?: string): string {
 /** The day with its weekday ("Freitag, 25. Dezember", "Friday, December 25"). */
 export function formatDay(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { weekday: "long", day: "numeric", month: "long" }).format(at);
+}
+
+/** The same where there is hardly any room ("So., 27.12.", "Sun, 12/27"). */
+export function formatDayShort(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { weekday: "short", day: "numeric", month: "numeric" }).format(at);
 }
 
 /** Names in a row ("taz, FAZ und WDR"). */

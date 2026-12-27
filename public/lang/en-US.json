@@ -10,6 +10,7 @@
     "weatherNow": "{place} {temperature}",
     "weatherTomorrow": "{temperature} tomorrow",
     "actionsLabel": "Lists and settings",
+    "menu": "Menu",
     "sources": "Sources",
     "interests": "Interests",
     "saved": "Saved",
@@ -964,6 +965,24 @@
     "queueNow": "Watch now",
     "queueDone": "Those were all the videos."
   },
+  "reading": {
+    "label": "Reading view",
+    "back": "Back",
+    "openBrowser": "Open in browser",
+    "openBrowserShort": "Browser",
+    "textSize": "Text size {step} of {of}. Tap for the next",
+    "loading": "Getting the article …",
+    "also": "Other reports on this",
+    "problem": {
+      "paywalled": "The whole article is for subscribers only.",
+      "media": "This is something to watch or listen to.",
+      "noText": "There is no text on this page that could be shown here.",
+      "tooLarge": "This page is too long to be shown here.",
+      "offline": "The article can't be opened without an internet connection.",
+      "timeout": "The page isn't answering at the moment.",
+      "failed": "This page can't be opened here."
+    }
+  },
   "errors": {
     "auth": "Your sign-in to {instance} has expired.",
     "signIn": "Signing in didn't finish. Please try again.",
@@ -995,6 +1014,7 @@
     "exportButton": "Save to a file",
     "importButton": "Load from a file",
     "exportDone": "Saved. You'll find {fileName} in your downloads.",
+    "exportDoneChosen": "Saved where you chose.",
     "exportFailed": "Your settings couldn't be saved to a file. Please try again.",
     "confirmTitle": "Replace your settings?",
     "confirmIntro": "This file was saved on {date}. Loading it replaces the following on this device:",
@@ -1183,7 +1203,8 @@
     },
     "reader": {
       "label": "Open articles in reader view",
-      "hint": "Large, plain text and nothing else. To come back, close the tab. Pages without readable text open as usual."
+      "hint": "Large, plain text and nothing else. To come back, close the tab. Pages without readable text open as usual.",
+      "hintApp": "Just the text and the pictures, right here in the app. What can't be shown that way you open in the browser."
     },
     "helper": {
       "label": "Who helps with this page?",

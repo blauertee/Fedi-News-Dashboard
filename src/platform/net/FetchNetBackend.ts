@@ -139,6 +139,11 @@ function decoderFor(contentType: string | null, head: Uint8Array): TextDecoder {
   }
 }
 
+/** A page received whole (the native bridge can't stream): at most `maxBytes` of it, in the charset it declares. */
+export function decodePage(contentType: string | null, bytes: Uint8Array, maxBytes: number): string {
+  return decoderFor(contentType, bytes).decode(bytes.subarray(0, maxBytes));
+}
+
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(a.byteLength + b.byteLength);
   out.set(a);

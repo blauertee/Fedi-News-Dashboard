@@ -23,8 +23,12 @@ export interface NativeHttpOptions {
   method?: string;
   headers?: Record<string, string>;
   data?: string;
-  /** Native reads the body as text when told to; we always parse ourselves. */
-  responseType?: "text" | "json";
+  /**
+   * "text" is decoded natively, always as UTF-8; "arraybuffer" arrives as base64, so that a
+   * page can be decoded in the charset it declares. JSON and error pages are read the native
+   * way whatever is asked for.
+   */
+  responseType?: "text" | "json" | "arraybuffer";
   connectTimeout?: number;
   readTimeout?: number;
 }
@@ -50,20 +54,45 @@ export interface NativePreferences {
 export interface NativeBrowser {
   open(options: { url: string }): Promise<void>;
   close(): Promise<void>;
+  /** The Custom Tab is gone, whoever closed it. */
+  addListener(event: "browserFinished", cb: () => void): NativeListener;
 }
 
-/** `App` — lifecycle + the deep-link delivery used by the OAuth return. */
+/**
+ * Synchronous handle, NOT a promise — despite Capacitor's own TS types
+ * advertising `Promise<PluginListenerHandle> & PluginListenerHandle`, the
+ * on-device return value has no working `.then`. The hybrid type exists so
+ * callers *don't* have to await/then it: call `.remove()` straight off the
+ * return value.
+ */
+export interface NativeListener {
+  remove(): void;
+}
+
+/** `App` — lifecycle, the Back key and the deep-link delivery used by the OAuth return. */
 export interface NativeApp {
-  /**
-   * Synchronous handle, NOT a promise — despite Capacitor's own TS types
-   * advertising `Promise<PluginListenerHandle> & PluginListenerHandle`, the
-   * on-device return value has no working `.then`. The hybrid type exists so
-   * callers *don't* have to await/then it: call `.remove()` straight off the
-   * return value.
-   */
-  addListener(event: "appUrlOpen", cb: (data: { url: string }) => void): { remove(): void };
+  /** An event nobody listened to is kept and handed to the next listener: a link from an earlier try, too. */
+  addListener(event: "appUrlOpen", cb: (data: { url: string }) => void): NativeListener;
+  /** With a listener Capacitor does nothing by itself on Back; without one it goes back in the page, and never leaves the app. */
+  addListener(event: "backButton", cb: () => void): NativeListener;
   /** The URL that cold-started the app, when it was launched by a deep link. */
   getLaunchUrl(): Promise<{ url: string } | null>;
+  /** To the background, as Back does it on the start screen of any app: what is on the page stays. */
+  minimizeApp(): Promise<void>;
+}
+
+/** Capacitor's own `SystemBars`: status bar and gesture bar. */
+export interface NativeSystemBars {
+  /** What stands behind them: with "DARK" their symbols are light. */
+  setStyle(options: { style: "DARK" | "LIGHT" }): Promise<void>;
+  hide(options: Record<string, never>): Promise<void>;
+  show(options: Record<string, never>): Promise<void>;
+}
+
+/** This app's own plugin (android/…/FileSaverPlugin.java): the system's "Save as …" window. */
+export interface NativeFileSaver {
+  /** `saved`: false if the person closed that window. */
+  save(options: { name: string; mimeType: string; text: string }): Promise<{ saved: boolean }>;
 }
 
 export interface CapacitorGlobal {
@@ -73,6 +102,8 @@ export interface CapacitorGlobal {
     Preferences: NativePreferences;
     Browser: NativeBrowser;
     App: NativeApp;
+    SystemBars: NativeSystemBars;
+    FileSaver: NativeFileSaver;
   };
 }
 

@@ -10,6 +10,7 @@
     "weatherNow": "{place} {temperature}",
     "weatherTomorrow": "morgen {temperature}",
     "actionsLabel": "Listen und Einstellungen",
+    "menu": "Menü",
     "sources": "Quellen",
     "interests": "Interessen",
     "saved": "Gemerkt",
@@ -964,6 +965,24 @@
     "queueNow": "Jetzt ansehen",
     "queueDone": "Das waren alle Videos."
   },
+  "reading": {
+    "label": "Leseansicht",
+    "back": "Zurück",
+    "openBrowser": "Im Browser öffnen",
+    "openBrowserShort": "Im Browser",
+    "textSize": "Schriftgröße {step} von {of}. Tippen für die nächste",
+    "loading": "Der Artikel wird geholt …",
+    "also": "Andere Berichte dazu",
+    "problem": {
+      "paywalled": "Dieser Artikel ist nur mit einem Abo vollständig zu lesen.",
+      "media": "Das ist ein Beitrag zum Ansehen oder Anhören.",
+      "noText": "Auf dieser Seite ist kein Text, der sich hier zeigen lässt.",
+      "tooLarge": "Diese Seite ist zu umfangreich, um sie hier zu zeigen.",
+      "offline": "Ohne Internetverbindung lässt sich der Artikel nicht öffnen.",
+      "timeout": "Die Seite antwortet gerade nicht.",
+      "failed": "Diese Seite lässt sich hier nicht öffnen."
+    }
+  },
   "errors": {
     "auth": "Ihre Anmeldung bei {instance} ist abgelaufen.",
     "signIn": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuchen Sie es noch einmal.",
@@ -995,6 +1014,7 @@
     "exportButton": "In einer Datei speichern",
     "importButton": "Aus einer Datei laden",
     "exportDone": "Gespeichert. Sie finden {fileName} bei Ihren Downloads.",
+    "exportDoneChosen": "Gespeichert, wo Sie es ausgewählt haben.",
     "exportFailed": "Ihre Einstellungen konnten nicht in einer Datei gespeichert werden. Bitte versuchen Sie es noch einmal.",
     "confirmTitle": "Einstellungen ersetzen?",
     "confirmIntro": "Diese Datei wurde am {date} gespeichert. Wenn Sie sie laden, wird auf diesem Gerät Folgendes ersetzt:",
@@ -1183,7 +1203,8 @@
     },
     "reader": {
       "label": "Artikel in der Leseansicht öffnen",
-      "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal."
+      "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal.",
+      "hintApp": "Nur der Text und die Bilder, gleich hier in der App. Was sich so nicht zeigen lässt, öffnen Sie im Browser."
     },
     "helper": {
       "label": "Wer hilft bei dieser Seite?",
