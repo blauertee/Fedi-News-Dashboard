@@ -1205,6 +1205,7 @@
     },
     "frontPage": {
       "placeSaveMs": 300,
+      "restSlice": 12,
       "previewDelayMs": 400,
       "settleMs": 500,
       "restoreMs": 1800000,
@@ -1246,6 +1247,7 @@
       "carryOverRankFactor": 2,
       "outletShareMax": 0.25,
       "outletMinStories": 4,
+      "restMin": 3,
       "lastSeenWriteMs": 60000,
       "briefing": {
         "size": 7,
@@ -1295,28 +1297,24 @@
         "subjectMinStories": 4,
         "subjectKeepStories": 3,
         "rowSize": 3,
-        "expandSize": 3,
-        "maxExpansions": 2,
+        "shownSize": 9,
         "minStories": 3,
         "perOutletMax": 2,
         "recencyTauMs": 86400000
       },
       "videos": {
         "size": 3,
-        "expandSize": 3,
-        "maxExpansions": 3,
+        "shownSize": 12,
         "minStories": 2,
         "perOutletMax": 2,
         "afterSection": 2
       },
       "more": {
         "size": 9,
-        "expandSize": 6,
-        "maxExpansions": 2
+        "shownSize": 21
       },
       "history": {
         "max": 6,
-        "maxStories": 120,
         "titleMaxChars": 200,
         "urlMaxChars": 1024,
         "teaserMaxChars": 300

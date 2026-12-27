@@ -124,6 +124,16 @@
       "videos": "Those were the videos.",
       "more": "That was the rest of the news."
     },
+    "rest": {
+      "section": {
+        "one": "{section}: one more story",
+        "other": "{section}: {count} more stories"
+      },
+      "more": {
+        "one": "One more story",
+        "other": "{count} more stories"
+      }
+    },
     "upNext": "Next: “{title}”",
     "backToOverview": "Back to the overview",
     "allFinished": "You have been through this whole edition."
@@ -214,6 +224,7 @@
       "label": "Place",
       "lead": "{view}: big picture",
       "row": "{view}: place {at} of {of}",
+      "rest": "{view}: place {at} of {of}, among the further stories",
       "block": "{view}, “{block}”: place {at} of {of}",
       "none": "Not on the page",
       "reason": "Reason",
@@ -222,7 +233,8 @@
       "byImportance": "Rank by importance",
       "byScore": "Rank by personal score",
       "rank": "{rank} of {of}",
-      "noSection": "“{section}” has no section of its own in this edition: there are too few stories, or others have more."
+      "noSection": "“{section}” has no section of its own in this edition: there are too few stories, or others have more.",
+      "instead": "So it is in “{section}”, where its outlet puts it, too."
     },
     "placeWhy": {
       "lead": "The big picture of the overview goes to what most newsrooms report. If no story that meets all conditions for it is reported by more than one, importance decides.",
@@ -263,9 +275,6 @@
       "tagGone": "Hashtag no longer followed",
       "read": "Read already",
       "member": "Same event as another story",
-      "outletCap": "Enough from this outlet already",
-      "noRoom": "No room left",
-      "noBlock": "No section for it in this edition",
       "tagLimit": "Enough stories via hashtags already",
       "tagRepeat": "Something like it is there already",
       "tagFlagged": "Via hashtag, but opinion, satire or paywalled",

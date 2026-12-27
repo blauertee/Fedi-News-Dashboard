@@ -160,12 +160,12 @@ recent, items, left, limited}` when follows fill the page (`SourceSeeder`).
 
 The `edition` channel carries one record per composed edition (`compose` in
 `ui/editionLogic.ts`; dry runs for the update line aren't recorded): `{id, daypart,
-lead, blocks: [{key, stories, overflow}], relaxed, pool, expired, excluded, read,
+lead, blocks: [{key, stories, overflow, rest}], relaxed, pool, expired, excluded, read,
 candidates, sections, leadEligible, unplaced}`. `relaxed` lists every cap the pool
 didn't allow to keep, as `{cap, limit, actual}`; `sections` counts the candidates
 per section, whether or not there is such a section in the edition (`none`: nobody knows where they belong); `leadEligible` those that could have led, `0`
-if only an older story was left for the big picture, or none; `unplaced` stories are nowhere on the page: above all what a
-full section had no room for.
+if only an older story was left for the big picture, or none; `rest` waits behind the line at a section's end; `unplaced` stories are nowhere on the page:
+only hashtags' finds, of which there are a few at most.
 
 ```bash
 npm run debug -- samples edition 5
@@ -246,6 +246,7 @@ Scenarios: `stable` (five openings with refreshes in between show the identical 
 `still` (no change in the DOM while the page is looked at), `update` (the button, past
 editions, Back, "Check for news"), `sections` (as many tabs as there can be at 1440, 1024, 768 and 390 px: one line that scrolls,
 fades and has the current one in view, keys and arrows, the contents list; a past edition with sections the current one hasn't),
+`rest` (the line at a section's end: opened with the keyboard, moving nothing, asking nobody, open again in a new tab and in a past edition),
 `places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server

@@ -124,6 +124,16 @@
       "videos": "Das waren die Videos.",
       "more": "Das waren die weiteren Meldungen."
     },
+    "rest": {
+      "section": {
+        "one": "{section}: eine weitere Meldung",
+        "other": "{section}: {count} weitere Meldungen"
+      },
+      "more": {
+        "one": "Noch eine Meldung",
+        "other": "Noch {count} Meldungen"
+      }
+    },
     "upNext": "Als Nächstes: „{title}“",
     "backToOverview": "Zurück zum Überblick",
     "allFinished": "Sie haben diese Ausgabe ganz durchgesehen."
@@ -214,6 +224,7 @@
       "label": "Platz",
       "lead": "{view}: großes Bild",
       "row": "{view}: Platz {at} von {of}",
+      "rest": "{view}: Platz {at} von {of}, unter den weiteren Meldungen",
       "block": "{view}, „{block}“: Platz {at} von {of}",
       "none": "Nicht auf der Seite",
       "reason": "Grund",
@@ -222,7 +233,8 @@
       "byImportance": "Rang nach Wichtigkeit",
       "byScore": "Rang nach persönlicher Wertung",
       "rank": "{rank} von {of}",
-      "noSection": "„{section}“ hat in dieser Ausgabe keinen eigenen Bereich: Dafür gibt es zu wenige Meldungen, oder andere Bereiche haben mehr."
+      "noSection": "„{section}“ hat in dieser Ausgabe keinen eigenen Bereich: Dafür gibt es zu wenige Meldungen, oder andere Bereiche haben mehr.",
+      "instead": "Darum steht sie unter „{section}“, wo auch ihre Quelle sie einordnet."
     },
     "placeWhy": {
       "lead": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Berichtet über keine Meldung, die alle Bedingungen dafür erfüllt, mehr als eine, entscheidet die Wichtigkeit.",
@@ -263,9 +275,6 @@
       "tagGone": "Hashtag nicht mehr abonniert",
       "read": "Schon gelesen",
       "member": "Gleiches Ereignis wie eine andere Meldung",
-      "outletCap": "Schon genug von dieser Quelle",
-      "noRoom": "Kein Platz mehr",
-      "noBlock": "Kein Bereich dafür in dieser Ausgabe",
       "tagLimit": "Schon genug Meldungen über Hashtags",
       "tagRepeat": "Ähnliches steht schon da",
       "tagFlagged": "Über Hashtag, aber Meinung, Satire oder Abo",

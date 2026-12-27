@@ -106,8 +106,10 @@ export class HashtagFeature {
     const page = this.page!;
     const { shown } = page;
     if (!this.watcher || !shown || page.showsPast) return;
-    if (this.edition?.id !== shown.id) {
-      this.edition = { id: shown.id, stories: new Map(storiesOf(shown).map((s) => [s.url, s])), zones: page.zones() };
+    // Opening the rest of a section adds stories to the page.
+    const stories = storiesOf(shown);
+    if (this.edition?.id !== shown.id || this.edition.stories.size !== stories.length) {
+      this.edition = { id: shown.id, stories: new Map(stories.map((s) => [s.url, s])), zones: page.zones() };
     }
     const story = this.edition.stories.get(url);
     const zone = this.edition.zones.get(url);

@@ -402,7 +402,7 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
     .filter((_, n) => at[n] <= end && at[n] > end - 24 * HOUR)
     .map((i, n) => ({ ...i, section: sections[n % sections.length], popularity: 0.3 + (n % 7) / 20 }));
   const event = F.stories["meta"].map((n) => news[n].canonicalUrl).filter((u) => page.some((i) => i.canonicalUrl === u));
-  const placed = (edition) => edition.blocks.flatMap((b) => [...b.stories, ...b.overflow]);
+  const placed = (edition) => edition.blocks.flatMap((b) => [...b.stories, ...b.overflow, ...b.rest]);
 
   const plain = compose(page, null, { now: end });
   const before = placed(plain).filter((s) => event.includes(s.leadUrl)).length;

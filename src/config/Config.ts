@@ -379,6 +379,8 @@ export interface EditionConfig {
   outletShareMax: number;
   /** …but an outlet may always have this many stories, however short the page. */
   outletMinStories: number;
+  /** What a section has beyond the stories it shows waits behind a line — unless it is fewer than this: then they are shown, too. */
+  restMin: number;
   /** app/EditionStore.ts: "last seen" is written at most this often (ms). */
   lastSeenWriteMs: number;
   /** The top block: the lead and the next most important stories, not personalised. */
@@ -451,24 +453,23 @@ export interface EditionConfig {
     subjectMinStories: number;
     /** … or keeps the one it had in the edition before. */
     subjectKeepStories: number;
-    /** Stories visible in a section. */
+    /** The first row of a section: only these make a story "new" and count for an outlet's share of the page. */
     rowSize: number;
-    /** Stories one "More" adds… */
-    expandSize: number;
-    /** …and how often it can be pressed. */
-    maxExpansions: number;
+    /** Stories a section shows at first, that row among them; the others wait behind a line at its end. */
+    shownSize: number;
     /** With fewer stories there is no section, whichever it is; they go to the last block. */
     minStories: number;
-    /** Stories of one outlet among the first `rowSize`, and again behind them (exceeded only where the list would stay short). */
+    /** Stories of one outlet among the first `rowSize`, and again among the others shown at first (exceeded only where the list would stay short). */
     perOutletMax: number;
     /** Below the top block stories rank by score · e^(−age/τ); τ in ms. */
     recencyTauMs: number;
   };
   /** The block of videos that play in the app. */
   videos: {
+    /** As `section.rowSize`. */
     size: number;
-    expandSize: number;
-    maxExpansions: number;
+    /** Videos in the block at most; the others are ordinary stories of their sections. */
+    shownSize: number;
     /** With fewer playable videos there is no block; they stay ordinary stories. */
     minStories: number;
     perOutletMax: number;
@@ -477,16 +478,15 @@ export interface EditionConfig {
   };
   /** The last block, "More news": a section like the others, for the stories without one or from one too small to show. */
   more: {
+    /** As `section.rowSize` … */
     size: number;
-    expandSize: number;
-    maxExpansions: number;
+    /** … and `section.shownSize`. */
+    shownSize: number;
   };
   /** app/EditionStore.ts — past editions, readable after the pool dropped their stories. */
   history: {
-    /** Past editions kept (besides the current one). */
+    /** Past editions kept (besides the current one), with every story they had. */
     max: number;
-    /** Stories kept per edition, the ones on its section pages included. */
-    maxStories: number;
     titleMaxChars: number;
     /** A longer picture address is left out; a story with a longer address isn't kept. */
     urlMaxChars: number;
@@ -917,6 +917,8 @@ export interface AppConfig {
     frontPage: {
       /** Where the user is on the page is stored this long after the last scroll (ms). */
       placeSaveMs: number;
+      /** The rest of a section is drawn in slices of this many stories, so that a slow computer goes on reacting. */
+      restSlice: number;
       /** What a new edition would bring is worked out this long after the pool changed (ms). */
       previewDelayMs: number;
       /** This long after the page was drawn a message may still take its place above the stories (ms); later it must not move them. */
@@ -1828,6 +1830,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     frontPage: {
       placeSaveMs: 300,
+      restSlice: 12,
       previewDelayMs: 400,
       settleMs: 500,
       restoreMs: 30 * 60 * 1000,
@@ -1869,6 +1872,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       carryOverRankFactor: 2,
       outletShareMax: 0.25,
       outletMinStories: 4,
+      restMin: 3,
       lastSeenWriteMs: 60 * 1000,
       briefing: {
         size: 7,
@@ -1918,28 +1922,24 @@ export const DEFAULT_CONFIG: AppConfig = {
         subjectMinStories: 4,
         subjectKeepStories: 3,
         rowSize: 3,
-        expandSize: 3,
-        maxExpansions: 2,
+        shownSize: 9,
         minStories: 3,
         perOutletMax: 2,
         recencyTauMs: 24 * 60 * 60 * 1000,
       },
       videos: {
         size: 3,
-        expandSize: 3,
-        maxExpansions: 3,
+        shownSize: 12,
         minStories: 2,
         perOutletMax: 2,
         afterSection: 2,
       },
       more: {
         size: 9,
-        expandSize: 6,
-        maxExpansions: 2,
+        shownSize: 21,
       },
       history: {
         max: 6,
-        maxStories: 120,
         titleMaxChars: 200,
         urlMaxChars: 1024,
         teaserMaxChars: 300,

@@ -428,8 +428,8 @@ same items (`NewsPool` just carries them).
   (`sectionOfRubric`). And they **place a story nobody has filed** (`sectionByTopics`): under the root most of
   its topics lie under, of equals the one named first. Four roots are looked for under a country — politics,
   justice, conflict, disaster (`TopicRoot.byCountry`) —, so such a story is home news or the world's: by the
-  countries its headline names, else those its tags name, else the outlet's own; it is at home for whoever lives in one
-  of them. If nobody can tell the country, it has no section. `filed.by` notes that no publisher filed the story: where several
+  countries its headline names, else those its tags name; it is at home for whoever lives in one
+  of them. `filed.by` notes that no publisher filed the story: where several
   newsrooms report an event, one's rubric goes before what the topics of all the others come to; and a place of the
   user's region goes before that, too.
 
@@ -614,6 +614,13 @@ district. The next smaller unit (the Landkreis) is in the same chain of P131 and
 setting; nobody needs it as long as those sources are few.
 
 The reason stands in the explanation of the ranking ("the headline names “…”, a place in your region").
+
+*And an event several outlets report?* (`editionLogic.isEventRegional`.) It takes more than one of them having it under its region:
+regional papers and broadcasters file there whatever their readers should know. Advice of the European Central Bank opened the section for Bavaria because one
+of its reports stood under `/nachrichten/bayern/`. So where the reports' own sections would make an event regional, it is only
+if one of them **names a place of the region** in headline, tags or teaser (else `regional.filedOnly`), or most of the outlets have it there. "Fine for a tomato
+thrown at Söder", filed at the same address, stays: its teaser names Upper Bavaria. The rule can only take events out, and among those 2057 stories
+and the cached timelines it touches none: the table holds for every Land. Three events that wrongly passed for Saxony's went with a repair ("Sachsen-Anhalts" in the genitive).
 
 ### What the app still knows by list
 
@@ -1016,7 +1023,7 @@ a new one or comes back after a real break. The parts are deliberately apart:
   the pool changes: counting "3 new stories" and showing them match once.
 - **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
   (`ui/editionPage.ts`: a bounded copy of every story, all the views ever need), the
-  last `history.max` pages before it, `lastSeenAt`, and where the user is on the page.
+  last `history.max` pages before it, the rest of each edition's sections, `lastSeenAt`, and where the user is on the page.
   Making and storing the next edition takes `EDITION_LOCK`; a tab that finds that
   another was quicker takes that one.
 - **`app/FrontPageController.ts` acts**: asks `decideEdition` when the page is opened,
@@ -1091,7 +1098,7 @@ enter. Each story is claimed once, in this order:
    unread stories of the previous top block may stay (`Story.carriedFrom`).
 2. `videos`: what plays in the app. A video may also be in the top block; it is
    then not repeated here.
-3. `section`s: which ones there are **follows the news** (`sectionsFor`). Home, the world and the user's region stand as soon as there are
+3. `section`s, each with as many stories as it has: which ones there are **follows the news** (`sectionsFor`). Home, the world and the user's region stand as soon as there are
    `section.minStories` stories for a row. A subject becomes a section with `subjectMinStories` (4) besides
    those on the overview; one the edition before had stays with `subjectKeepStories` (3), so that tabs don't come
    and go with a single story. There are at most `section.max` (8), home and the world among them, the region on top; if more would do, the
@@ -1101,21 +1108,32 @@ enter. Each story is claimed once, in this order:
    `lead.sectionMinImportance`: a section with nothing strong is a plain list (`EditionBlock.lead`
    null). An outlet that has all its places on the page yields to another of equal coverage, but
    is never the reason that there is no picture (`section.bigStory` in `Edition.relaxed`). The others go by
-   the personal score, decayed. A story belongs where most of its newsrooms put it (`Story.section`, whether or not
-   there is such a section today).
+   the personal score, decayed. A story belongs where most of its newsrooms put it. **It never loses a section it had**: if the edition has none for its subject, it stands
+   where its publisher files it (`homesOf`, `settle`) — a strike that is "Work" by its topics and "Wirtschaft" to the paper is under
+   business on a day without enough stories on work, and counts there. Only the word of a publisher does that; a
+   subject nobody but the topics named goes to the last block.
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.
 5. `more`: a section like the others, large story included, for whatever belongs to none of them: stories nobody can place, and
-   subjects with too few; satire, too. What a full section has no room for isn't there, nor anywhere else on the page: that
-   used to fill up "More news" with the lesser stories of the largest sections.
+   subjects with too few that no publisher named; satire, too. Not what a full section has no room for.
+
+**Nothing falls off the page.** A section shows `section.shownSize` stories (9), "More news" `more.shownSize` (21). Everything else that belongs there is the
+block's `rest`, in the same order, behind one quiet line at its end: "World: 201 more stories". A press puts them below the others, in slices, moves nothing that is above, and asks
+nobody; there is no second line after it, as the edition has no more. Fewer than `restMin` (3) are shown straight away. The rest is several times as much as the page, and seldom looked at, so it
+has a **record of its own** for every edition kept (`editionRest:<id>`; `PageBlock.rest` only counts), read when somebody opens it: a page is
+drawn as quickly as before. Which views were opened is remembered per edition on this device (`openedRests`), so
+a new tab, Back and an earlier edition have them open again. A view with unopened stories isn't "finished" by reading
+what it shows, only by "Next". On the cached timelines 0 of 52,781 stories can't be reached; in 0.9.5 it was 15 % on a holiday, 62 % on
+a working day and 73 % with outlets only. Left out on purpose are still what the gate, the languages and the user's own settings hide, further reports of the same event
+("Also in …"), and more than a few finds of a hashtag.
 
 Apart from all that, `topics`, "On your topics": what a followed hashtag brought
 (`NewsItem.viaTag`), at most `topics.max`, `perTagMax` of one hashtag. Such a story never
 competes with the others, adds no weight to a story of the user's own sources, never
 counts as news, and goes when its hashtag does ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §3).
 
-**What it comes to**, on the replayed timelines of a holiday, a working day and an account that follows outlets only, against 0.9.5: 4, 7 and 8
-sections (5, 5 and 6), 26, 20 and 18 % of the stories under none of them (31, 30 and 23 %); a tab comes or goes in
+**What it comes to**, on the replayed timelines of a holiday, a working day and an account that follows outlets only, against 0.9.5: 5, 7 and 8
+sections (5, 5 and 6), 16 % of the stories in each under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
 0.2, 0 and 0.5 of the editions. The names are the dictionary's; they are stored with every edition (`EditionPage.names`), so
 that a page is drawn without reading it, and an earlier edition still has a section there is no
 longer. As no sentence can know which names there will be, those around them need no article ("Weiter: Kultur", `ui/viewNames`).
@@ -1126,8 +1144,8 @@ mouse, which can't push it, there is a small arrow in the fade. First the quiet 
 goes into the top line, where it always is in a narrow window: that depends on the names and the
 window only, so nothing on the page moves when it has something to say.
 
-The views show a block's `overflow` too; it is only counted apart, because just the
-visible part makes a story "new". `Story` can hold a cluster (`memberUrls`), as
+The views show a block's `overflow` too, up to `shownSize`; it is only counted apart, because just the
+first row makes a story "new" and counts for an outlet's share. `Story` can hold a cluster (`memberUrls`), as
 `pipeline/StoryClusterer` finds them (below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
 page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `Edition.relaxed`; blocks are never padded, and never empty.

@@ -888,7 +888,8 @@ The news pool keeps itself fresh — and the page still.
   slim bar that stays at the top, one line that scrolls where they don't fit.
   The overview has the lead with its picture and teaser, up to six more stories, what
   happened next to stories the user has read, and a table of contents: one line per
-  view with its first headline. A section shows all of its stories at once. Every view
+  view with its first headline. A section shows its best stories and keeps the others behind one line at
+  its end ("World: 34 more stories"), which opens in place: nothing falls off the page, and nothing is loaded without end. Every view
   ends with a sentence and one button to the next; the last one ends the edition.
 - **Finding the way.** Each view is a step in the browser's history: Back and Forward
   lead from view to view, each where it was left, and a new tab opens where the user

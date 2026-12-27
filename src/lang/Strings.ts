@@ -178,6 +178,13 @@ export interface Strings {
     /** `{title}` */
     upNext: string;
     backToOverview: string;
+    /** The line at the end of a section that has more stories than it shows; a press shows them. */
+    rest: {
+      /** `{section}` `{count}` */
+      section: Plural;
+      /** On "More news". `{count}` */
+      more: Plural;
+    };
     allFinished: string;
   };
   /** ui/FrontPage.ts — blocks only the overview has. */
@@ -296,6 +303,8 @@ export interface Strings {
       lead: string;
       /** `{view}` `{at}` `{of}` */
       row: string;
+      /** Behind the line at the view's end (`view.rest`). `{view}` `{at}` `{of}` */
+      rest: string;
       /** `{view}` `{block}` `{at}` `{of}` */
       block: string;
       none: string;
@@ -306,8 +315,10 @@ export interface Strings {
       byScore: string;
       /** `{rank}` `{of}` */
       rank: string;
-      /** On a story among the rest whose subject has no section in this edition; `{section}` */
+      /** On a story whose subject has no section in this edition; `{section}` */
       noSection: string;
+      /** …and which stands in another for that; follows it. `{section}` */
+      instead: string;
     };
     placeWhy: {
       lead: string;
@@ -344,9 +355,6 @@ export interface Strings {
       tagGone: string;
       read: string;
       member: string;
-      outletCap: string;
-      noRoom: string;
-      noBlock: string;
       tagLimit: string;
       tagRepeat: string;
       tagFlagged: string;

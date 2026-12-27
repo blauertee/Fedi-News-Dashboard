@@ -59,7 +59,7 @@ export function rankingPanel(input: RankingPanelInput, actions: RankingPanelActi
     return box;
   }
   const { story } = article;
-  const place = placesOf(input.page).get(input.url) ?? null;
+  const place = placesOf(input.page, input.record).get(input.url) ?? null;
   box.append(
     placeGroup(article, input, place, actions),
     ...(story ? [importanceGroup(story, input.record)] : []),
@@ -95,7 +95,7 @@ export function placeText({ view, role, at, of }: StoryPlace): string {
   const { ranking, view: views, overview } = getStrings();
   const params = { view: viewName(view), at, of };
   if (role === "lead") return format(ranking.place.lead, params);
-  if (role === "row") return format(ranking.place.row, params);
+  if (role === "row" || role === "rest") return format(ranking.place[role], params);
   return format(ranking.place.block, { ...params, block: role === "topics" ? overview.yourTopics : overview.followUps });
 }
 
@@ -164,7 +164,7 @@ function placeGroup(article: ExplainedArticle, { record, recorded }: RankingPane
   const other = record.articles.find((a) => a.url === omitted?.by);
   const inOverview = place?.view === "overview";
   // How an edition that was only worked out came about says nothing about the one on screen.
-  const why = place && (place.role === "lead" ? whyLead(record, place, recorded) : place.role === "row" ? null : place.role);
+  const why = place && (place.role === "lead" ? whyLead(record, place, recorded) : place.role === "row" || place.role === "rest" ? null : place.role);
   return group(
     "place",
     facts(
@@ -176,6 +176,7 @@ function placeGroup(article: ExplainedArticle, { record, recorded }: RankingPane
     ),
     why ? note(word(s.placeWhy, why)) : null,
     place?.view === "more" && article.section && !article.flags?.satire ? note(format(s.place.noSection, { section: viewName(article.section) })) : null,
+    article.subject && article.section ? note(`${format(s.place.noSection, { section: viewName(article.subject) })} ${format(s.place.instead, { section: viewName(article.section) })}`) : null,
     place ? note(s.orders[measureAt(record, place)]) : null,
     recorded && !inOverview && story?.barred && !article.viaTag ? note(word(s.selection.barred, story.barred)) : null,
   );
@@ -327,7 +328,7 @@ function loosened({ cap, limit, actual }: Relaxation): string {
 /** `top`: those above a story of the overview that couldn't lead say why. */
 function rivalList(list: readonly Rival[], record: EditionExplanation, page: EditionPage, top: boolean, actions: RankingPanelActions): HTMLElement {
   const s = getStrings().ranking.selection;
-  const places = placesOf(page);
+  const places = placesOf(page, record);
   const ol = el("ol", "rivals");
   for (const { article, rank, value, isSelf } of list) {
     const li = el("li", isSelf ? "rivals__self" : "");
@@ -371,7 +372,7 @@ function timeGroup(x: ExplainedArticle, { url, record, now }: RankingPanelInput,
   void now
     .then(({ explanation, page }) => {
       const article = explanation.articles.find((a) => a.url === url);
-      const after = article ? figures(article, placesOf(page).get(url) ?? null) : null;
+      const after = article ? figures(article, placesOf(page, explanation).get(url) ?? null) : null;
       rows.forEach((cell, i) => (cell.textContent = after ? after[i]! : "–"));
       if (!after) outcome.textContent = s.gone;
     })

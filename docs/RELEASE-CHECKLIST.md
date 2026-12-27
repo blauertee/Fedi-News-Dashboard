@@ -74,8 +74,10 @@ Use an account of your own first. Its server sees every one of these steps.
       besides those on the overview; the next day mostly the same ones, always in the same order. Go through each: does a reader look for
       these stories under that name? No crime, accident, court case or politics under a subject; those are under the country's name or
       *World*, and those aren't full of police reports. For each that is wrong: *Explain the ranking* says what named the section; worth noting.
-- [ ] **More news** has a large picture, too, and holds what belongs nowhere else: stories one can't say a section for, and one or two
-      on a subject that has none today. Not a dozen from home or *World*.
+- [ ] **More news** has a large picture, too, and holds what belongs nowhere else: stories one can't say a section for. No strike, no
+      trial, no border dispute among them that its paper files under business or politics.
+- [ ] **The line at the end of a long section** ("World: 34 more stories") → press it: they stand below the others, nothing above moves, no
+      further line follows. Open a new tab → still open. Scroll far down first and do it again → the same place.
 - [ ] **The tabs** with all sections, in a wide window, a narrow one and on a phone → one line; what doesn't fit fades at the edge;
       the arrow there, a finger, or the arrow keys lead to the rest; the current one is always in view.
 - [ ] Open yesterday's edition from the line under the date → its own sections, also one there isn't today.

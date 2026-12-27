@@ -117,7 +117,7 @@ export class EditionDesk {
     const trace = newTrace();
     const { edition } = composeWithReport(items, current?.provisional ? null : (current?.edition ?? null), context, trace);
     const explanation = await this.explain({ edition, trace, items, leadRank, interest: interest ?? null });
-    return { explanation, page: pageOf(edition, items, outletNames(items), await attempt("name the sections", subjectNames(this.deps.storage))) };
+    return { explanation, page: pageOf(edition, items, outletNames(items), await attempt("name the sections", subjectNames(this.deps.storage))).page };
   }
 
   private async explain(input: Omit<ExplainInput, "baselines" | "arrivals">): Promise<EditionExplanation> {

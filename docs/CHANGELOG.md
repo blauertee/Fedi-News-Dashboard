@@ -12,19 +12,26 @@ In plain words, for whoever uses the page or looks after it. How things work and
   *Culture* and *Sports*. A subject with fewer than four stories has no section, there are eight at most besides your region, and their
   order is always the same. An earlier edition keeps the sections it had.
 - **"More news" is a section like the others.** It has a big picture, too, and holds only what belongs nowhere else. It used to
-  be filled up with whatever a full section had no room for. Those stories, the lesser ones of a long section, are no longer on
-  the page.
+  be filled up with whatever a full section had no room for.
+- **Nothing falls off the page any more.** A section shows its best stories, and says at its end how many more there are: "World: 34
+  more stories". Press the line, and they stand below the others. They stay open for as long as you can look at that edition.
+  On a normal day more than half of all stories used to be nowhere on the page.
 
 **Better**
 
 - **Fewer stories without a section.** If a website doesn't say where a story belongs, what it is about decides. Politics,
-  crime and accidents stand under home news or *World*, depending on where they happened.
+  crime and accidents stand under home news or *World*, depending on where they happened, also if only the first lines say so, or if
+  the website's address doesn't name a country. If there is no section for a subject today, a story stays where its outlet puts it: a strike under
+  *Business*.
+- **"Your region" holds what is about your region.** If one of several outlets has an event under its region that has nothing to do with it,
+  such as advice of the European Central Bank, it stands elsewhere now. And politics of Saxony-Anhalt no longer pass for news of Saxony.
 - **What two newsrooms report can lead the overview**, whatever it is about. It took three before, so that a story in two
   papers could lose to one paper's piece on something else.
 - **The tabs stay on one line**, however many there are. Where they don't fit, push them sideways, or press the small arrow at the edge. With
   many of them, *Check for news* moves to the line at the very top.
 - **The videos are called *Videos*.** The tab was called *Watch*, in German "Anschauen", which told nobody what was there.
-- When you look for a town for the weather, the one in your own country stands first, as it does for your region.
+- When you look for a town for the weather, the one in your own country stands first, as it does for your region, also if there are
+  dozens of the same name.
 - The ranking explained says how a story came into its section, and why its subject has none today.
 - **Clearer topics under *Settings → Topics*.** "Society" was a drawer for everything: school, church, work, Christmas,
   families. *Education*, *Work* and *Religion* are topics of their own now, and so is *Weather*, which was a part of

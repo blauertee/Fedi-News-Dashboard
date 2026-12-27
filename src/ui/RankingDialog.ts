@@ -84,7 +84,7 @@ export class RankingDialog {
 
   private draw({ page, record, recorded }: RankingTable): void {
     const s = getStrings().ranking;
-    const places = placesOf(page);
+    const places = placesOf(page, record);
     const order = new Map([...places.keys()].map((url, i) => [url, i]));
     this.composedAt = record.composedAt;
     this.rows = record.articles.map((article) => ({

@@ -55,9 +55,22 @@ export interface PageBlock {
   section?: SectionId;
   /** The big story of the view, by address; null when none may stand out (`EditionBlock.lead`). */
   lead?: string | null;
-  /** Every story of the block, in page order. */
+  /** The stories its view shows from the start, in page order. */
   stories: StorySnapshot[];
+  /** What waits behind the line at its end. */
+  rest?: PageRest;
 }
+
+/** How many more there are — and the stories themselves once somebody has opened them (`EditionStore.loadRest`): never stored here. */
+export interface PageRest {
+  count: number;
+  stories?: StorySnapshot[];
+}
+
+/** The rest of an edition's sections, by view (`section`, or `more`). Most of an edition's stories, and seldom looked at: stored apart, read when wanted. */
+export type EditionRest = Record<string, StorySnapshot[]>;
+/** The view a block is, as `EditionRest` has it. */
+export const viewOf = ({ kind, section }: Pick<PageBlock, "kind" | "section">): string => section ?? kind;
 
 export interface EditionPage {
   id: string;
@@ -72,33 +85,44 @@ export interface EditionPage {
   names?: TopicNames;
 }
 
-/** The page of `edition`, its stories copied from the `pool` it was composed from. */
+/** The page of `edition` and what its sections have beyond it, the stories copied from the `pool` it was composed from. */
 export function pageOf(
   edition: Edition,
   pool: readonly NewsItem[],
   nameOf: (item: NewsItem) => string,
   names?: TopicNames,
-): EditionPage {
-  const { maxStories, urlMaxChars } = getConfig().ui.edition.history;
+): { page: EditionPage; rest: EditionRest } {
+  const { urlMaxChars } = getConfig().ui.edition.history;
   const items = new Map(pool.map((i) => [i.canonicalUrl, i]));
-  let room = maxStories;
+  const copies = (stories: readonly Story[]): StorySnapshot[] =>
+    stories.flatMap((s) => {
+      const item = items.get(s.leadUrl);
+      return item && item.canonicalUrl.length <= urlMaxChars ? [snapshot(s, item, items, nameOf)] : [];
+    });
+  const rest: EditionRest = {};
   const blocks = edition.blocks.map((block): PageBlock => {
-    const stories = [...block.stories, ...block.overflow]
-      .flatMap((s) => {
-        const item = items.get(s.leadUrl);
-        return item && item.canonicalUrl.length <= urlMaxChars ? [snapshot(s, item, items, nameOf)] : [];
-      })
-      .slice(0, room);
-    room -= stories.length;
+    const more = copies(block.rest);
+    if (more.length > 0) rest[viewOf(block)] = more;
     return {
       kind: block.kind,
       ...(block.section ? { section: block.section } : {}),
       ...(block.lead !== undefined ? { lead: block.lead } : {}),
-      stories,
+      stories: copies([...block.stories, ...block.overflow]),
+      ...(more.length > 0 ? { rest: { count: more.length } } : {}),
     };
   });
   const { id, composedAt, daypart, lead, country } = edition;
-  return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0), ...(country ? { country } : {}), ...(names ? { names } : {}) };
+  return { page: { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0), ...(country ? { country } : {}), ...(names ? { names } : {}) }, rest };
+}
+
+/** The same page without a word of its rest: that couldn't be kept, and a line that leads nowhere is worse than none. */
+export function withoutRest(page: EditionPage): EditionPage {
+  return { ...page, blocks: page.blocks.map(({ rest: _, ...block }) => block) };
+}
+
+/** How many stories an edition has, those behind a line included. */
+export function countOf(page: Pick<EditionPage, "blocks">): number {
+  return page.blocks.reduce((n, b) => n + b.stories.length + (b.rest?.count ?? 0), 0);
 }
 
 function snapshot(
@@ -184,7 +208,7 @@ export function titleOf(page: Pick<EditionPage, "blocks" | "lead">): string {
   return (stories.find((s) => s.url === page.lead) ?? stories[0])?.title ?? "";
 }
 
-/** Every story of a page, in page order. */
+/** Every story of a page that is or can be on the screen, in page order: of the rest what was opened. */
 export function storiesOf(page: Pick<EditionPage, "blocks">): StorySnapshot[] {
-  return page.blocks.flatMap((b) => b.stories);
+  return page.blocks.flatMap((b) => [...b.stories, ...(b.rest?.stories ?? [])]);
 }

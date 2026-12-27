@@ -35,7 +35,7 @@ const outlets = {};
 let visible = 0;
 console.log(`${edition.daypart} edition at ${new Date(now).toLocaleString()} — composed in ${ms.toFixed(1)} ms`);
 for (const block of edition.blocks) {
-  console.log(`\n${block.key} (${block.stories.length} + ${block.overflow.length} behind "More")`);
+  console.log(`\n${block.key} (${block.stories.length} + ${block.overflow.length} below, ${block.rest.length} behind its line)`);
   for (const s of block.stories) {
     const i = items.get(s.leadUrl);
     const hours = ((now - Date.parse(i.sourcePostCreatedAt)) / 3_600_000).toFixed(1);

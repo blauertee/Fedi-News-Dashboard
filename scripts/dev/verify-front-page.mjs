@@ -353,6 +353,114 @@ const scenarios = {
     } finally { s.close(); }
   },
 
+  /**
+   * Nothing falls off the page: what a section has beyond the stories it shows waits behind one quiet line at its end. A
+   * press puts it below the others, moves nothing that is above, and asks nobody; it stays open, here and in a new tab, and
+   * a past edition has it, too.
+   */
+  async rest() {
+    // Many of home and world, few of business, and many nobody can place.
+    const kinds = ["national", "world", "national", "world", undefined, "national", "business", "world", undefined];
+    const items = Array.from({ length: 180 }, (_, i) => item(i, { section: i % 9 === 6 && i > 80 ? "world" : kinds[i % 9], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 3 }, EVENING));
+    const line = (view) => `#view-${view} .rest`, stories = (view) => `[...document.querySelectorAll('#view-${view} .story')].map((e) => e.dataset.url)`;
+    const kept = "window.__fedi.storage.peek('CACHE', 'editionRest:' + window.__fedi.page().id)";
+    const openTab = async (s) => {
+      await s.send("Page.navigate", { url: "about:blank" });
+      await sleep(300);
+      await s.send("Page.navigate", { url: URL_ });
+      await started(s.send);
+      await s.until("!!document.querySelector('.view .story')", Boolean);
+    };
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      const asked = [], fake = server(), route = (req) => { if (!req.url.startsWith(URL_) && !/pictures\.example/.test(req.url)) asked.push(req.url); return fake.route(req); };
+      const s = await session("rest", { width, height, route, seed: seedScript({ items, lastFetchAt: EVENING }) });
+      try {
+        const page = await s.ev("window.__fedi.page().blocks.map((b) => ({ view: b.section ?? b.kind, shown: b.stories.length, rest: b.rest?.count ?? 0 }))"), rest = await s.ev(kept);
+        const of = (view) => page.find((b) => b.view === view);
+        check(`[${width}] the page only knows how many more there are`, of("national").rest > 20 && of("world").rest > 20 && of("more").rest > 5 && of("business").rest === 0 && (await s.ev("window.__fedi.page().blocks.every((b) => !b.rest?.stories)")), page);
+        check(`[${width}] every story of the pool is on it or behind a line`, new Set([...(await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((x) => x.url))")), ...Object.values(rest).flat().map((x) => x.url)]).size === items.length, page);
+        await s.click("#tab-business");
+        check(`[${width}] a section that shows all it has: no line`, (await s.ev("document.querySelector('#view-business .rest')")) === null && (await s.ev(stories("business"))).length === of("business").shown);
+
+        await s.click("#tab-world");
+        const text = DE.view.rest.section.other.replace("{section}", "Welt").replace("{count}", of("world").rest);
+        const before = { stories: await s.ev(stories("world")), boxes: await s.ev(Q.boxes) };
+        check(`[${width}] the line says how many, below the stories and above the end`, (await s.ev(`document.querySelector('${line("world")}').textContent`)) === text && before.stories.length === of("world").shown && (await s.ev(`(() => { const l = document.querySelector('${line("world")}'); return l.previousElementSibling.classList.contains('grid') && [...l.parentElement.children].indexOf(l) < [...l.parentElement.children].findIndex((e) => e.classList.contains('end')); })()`)), text);
+        check(`[${width}] …big enough to hit, nothing cut off`, (await s.ev(Q.small)).length === 0 && (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.raw)).length === 0, [await s.ev(Q.small), await s.ev(Q.cut)]);
+        await s.shot("closed");
+        await s.ev(`(() => { const l = document.querySelector('${line("world")}'); l.scrollIntoView({ block: 'center' }); l.focus({ preventScroll: true }); return 0; })()`);
+        const y = await s.ev(Q.scroll);
+        asked.length = 0;
+        await s.key("Enter");
+        const all = await s.until(stories("world"), (l) => l.length === of("world").shown + of("world").rest);
+        check(`[${width}] pressed: all of them, in the edition's order, after the ones that were there`, all.join() === [...before.stories, ...rest.world.map((x) => x.url)].join() && new Set(all).size === all.length, all.length);
+        const after = await s.ev(Q.boxes);
+        check(`[${width}] …nothing above has moved, nor the page`, Object.entries(before.boxes).every(([url, box]) => after[url] === box) && (await s.ev(Q.scroll)) === y && (await s.ev(Q.overflow)) <= 0);
+        check(`[${width}] …the line is gone, the keyboard at the first one it brought`, (await s.ev(`document.querySelector('${line("world")}')`)) === null && (await s.ev("document.activeElement.closest('.story')?.dataset.url")) === rest.world[0].url, await s.ev("document.activeElement.outerHTML.slice(0, 120)"));
+        check(`[${width}] …the end says what it always says, below all of them`, (await s.ev("document.querySelector('#view-world .end__title').textContent")) === DE.view.endOf.section.replace("{section}", "Welt") && (await s.ev("document.querySelector('#view-world .end').getBoundingClientRect().top > [...document.querySelectorAll('#view-world .story')].at(-1).getBoundingClientRect().bottom")));
+        check(`[${width}] …and nobody was asked for them`, asked.length === 0, asked);
+        await s.shot("opened");
+
+        // One of them is a story like any other.
+        const first = `#view-world .story[data-url="${rest.world[2].url}"]`;
+        await s.click(`${first} .save`);
+        await s.click(`${first} .title a`);
+        await s.until(`document.querySelector('${first}').classList.contains('is-read')`, Boolean);
+        check(`[${width}] one of them can be read and saved`, (await s.ev(`document.querySelector('${first}').className`)).includes("is-saved") && (await s.until("window.__fedi.storage.get('PROFILE', 'savedStories', 1).then((l) => l?.[0]?.url ?? null)", Boolean)) === rest.world[2].url && (await s.until("window.__fedi.storage.get('CACHE', 'readHistory', 1).then((l) => l?.[0]?.url ?? null)", Boolean)) === rest.world[2].url);
+
+        // Read all it shows: with more waiting behind the line that isn't the whole section.
+        const reads = (view) => s.ev(`(async () => { for (const a of document.querySelectorAll('#view-${view} .story:not(.is-read) .title a')) { a.click(); await new Promise((r) => setTimeout(r)); } return 1; })()`);
+        const finished = (view) => s.ev(`[document.querySelector('#tab-${view}').classList.contains('is-finished'), document.querySelector('.contents li[data-view="${view}"]').classList.contains('is-finished')]`);
+        await s.click("#tab-more");
+        check(`[${width}] "More news" has a line of its own`, (await s.ev(`document.querySelector('${line("more")}').textContent`)) === DE.view.rest.more.other.replace("{count}", of("more").rest));
+        await reads("more");
+        check(`[${width}] all it shows read, others behind the line: not through with it yet`, (await finished("more")).join() === "false,false", await finished("more"));
+        await s.click(line("more"));
+        await s.until(stories("more"), (l) => l.length === of("more").shown + of("more").rest);
+        await sleep(200);
+        await reads("more");
+        check(`[${width}] …all of them read: through, in the tab and in the list of contents`, (await finished("more")).join() === "true,true", await finished("more"));
+
+        // A new tab: open is what was opened, at the same place.
+        await s.click("#tab-world");
+        await s.ev(`document.querySelector('#view-world .story[data-url="${rest.world[9].url}"]').scrollIntoView(); 0`);
+        const place = await s.ev(Q.scroll);
+        await sleep(600);
+        await openTab(s);
+        check(`[${width}] a new tab: still open, at the same place far down`, (await s.ev(Q.tab)) === "world" && (await s.ev(stories("world"))).join() === all.join() && (await s.until(Q.scroll, (v) => v === place)) === place && (await s.ev(`document.querySelector('${first}').classList.contains('is-read')`)), [place, await s.ev(Q.scroll)]);
+        await s.click("#tab-national");
+        check(`[${width}] …what wasn't opened isn't`, (await s.ev(stories("national"))).length === of("national").shown && (await s.ev(`!!document.querySelector('${line("national")}')`)));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    // The next edition takes its place; the one before still has everything.
+    const s = await session("rest-past", { seed: seedScript({ items, lastFetchAt: EVENING }) });
+    try {
+      const before = await s.ev("window.__fedi.page().id"), world = await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'world')"), rest = await s.ev(kept);
+      await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", ${REV.wallItems}).then((w) => window.__fedi.storage.set("CACHE", "wallItems", w.slice(0, 60).concat(${JSON.stringify(fresh(12))}), ${REV.wallItems})).then(() => window.__fedi.storage.set("CACHE", "editionOutdated", true, 1)).then(() => 1)`);
+      await reload(s.send);
+      await s.until("window.__fedi.page()?.id ?? null", (id) => id !== null && id !== before);
+      await s.click(".when");
+      await s.until("document.querySelectorAll('.editions button').length", (n) => n > 1);
+      await s.ev(`document.querySelector('.editions button[data-edition="${before}"]').click()`);
+      await s.until("window.__fedi.page().id", (id) => id === before);
+      await s.click("#tab-world");
+      await s.click(line("world"));
+      const all = await s.until(stories("world"), (l) => l.length === world.stories.length + world.rest.count);
+      check("a past edition: the rest is there, though the pool has dropped it", rest.world.length > 20 && all.slice(world.stories.length).join() === rest.world.map((x) => x.url).join() && world.stories.every((x) => all.slice(0, world.stories.length).includes(x.url)), all.length);
+      await s.click(".notice__action");
+      await s.until("window.__fedi.page().id", (id) => id !== before);
+      await s.click(".when");
+      await s.until("document.querySelectorAll('.editions button').length", (n) => n > 1);
+      await s.ev(`document.querySelector('.editions button[data-edition="${before}"]').click()`);
+      await s.until("window.__fedi.page().id", (id) => id === before);
+      await s.click("#tab-world");
+      check("…looked at again it is still open", (await s.ev(stories("world"))).length === all.length);
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
   /** (4) Tabs, Back and Forward, places. */
   async places() {
     const s = await session("places", { seed: ready() });

@@ -1,7 +1,7 @@
-import { setViewsOf, viewEnd, viewGoTo, viewName } from "./viewNames.js";
+import { setViewsOf, viewEnd, viewGoTo, viewName, viewRest } from "./viewNames.js";
 import type { Place } from "../app/EditionStore.js";
 import type { Daypart } from "./editionLogic.js";
-import { titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
+import { storiesOf, titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import { Masthead, type MastheadActions, type UpdateState } from "./Masthead.js";
@@ -22,6 +22,7 @@ import {
 import { getConfig } from "../config/Config.js";
 import { format, getStrings, plural } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
+import { breath } from "../util/breath.js";
 import { button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
 import { legendLine } from "./StoryReadout.js";
@@ -37,6 +38,8 @@ export interface FrontPageActions
   onNoPictures(urls: string[]): void;
   /** "Undo" on a story sent away before the page was drawn. */
   onBringBack(story: StorySnapshot, card: StoryCard): void;
+  /** The line at a section's end was pressed: the page (`EditionPage`) gets the stories behind it (`frontPageModel.openRest`). */
+  onOpenRest(view: InnerViewId): Promise<void>;
   /** The user moved: remember where they are. */
   onPlace(place: Place): void;
   /** Back or Forward led to a place in another edition than the one on screen. */
@@ -82,9 +85,9 @@ const HISTORY_KEY = "fediFrontPage";
  * section it has, the videos, the rest — with the top line and the tabs above them.
  *
  * An edition is drawn once and then stands still. The only things that change are
- * those the user causes (read, saved, dismissed, "Also in …"), none of which moves
+ * those the user causes (read, saved, dismissed, "Also in …", the rest of a section at its end), none of which moves
  * another story, and the update control in the bar. A view is built when it is first
- * shown.
+ * shown, its rest when that is opened.
  *
  * Every view is an entry in the browser's history, so Back and Forward go from
  * view to view, each at the place it was left.
@@ -156,7 +159,7 @@ export class FrontPage {
 
   /** Addresses of every story of the edition on screen. */
   storyUrls(): Set<string> {
-    return new Set(this.page?.blocks.flatMap((b) => b.stories.map((s) => s.url)) ?? []);
+    return new Set(this.page ? storiesOf(this.page).map((s) => s.url) : []);
   }
 
   /** What the message on the page is about. */
@@ -428,7 +431,9 @@ export class FrontPage {
     section.append(el("h1", "vh", viewName(v.id)));
     const watching = v.id === "videos";
     if (v.lead) section.append(this.card(v.lead, "lead", watching));
-    if (v.stories.length > 0) section.append(this.grid(v.stories, "item", watching));
+    // The rest, once opened, goes on where the others end: one list.
+    if (v.stories.length > 0) section.append(this.grid([...v.stories, ...(v.rest?.stories ?? [])], "item", watching));
+    if (v.rest && !v.rest.stories) section.append(this.restLine(v, v.rest.count));
     if (v.followUps.length > 0) section.append(this.block("follow", s.overview.followUps, this.grid(v.followUps, "text", false)));
     if (v.topics.length > 0) section.append(this.block("topics", s.overview.yourTopics, this.grid(v.topics, "text", false)));
     if (v.already.length > 0) section.append(this.block(`already-${v.id}`, s.view.alreadyInOverview, this.lines(v.already)));
@@ -441,6 +446,36 @@ export class FrontPage {
     const grid = el("div", "grid");
     grid.append(...stories.map((s) => this.card(s, form, watching)));
     return grid;
+  }
+
+  /** The quiet line at the end of a section that has more: a press puts it all below the others, for good. */
+  private restLine(v: FrontView, count: number): HTMLElement {
+    const line = button("rest", "", () => void this.openRest(v, line));
+    line.append(el("span", "", viewRest(v.id as InnerViewId, count)), icon("down", true));
+    return line;
+  }
+
+  private async openRest(v: FrontView, line: HTMLButtonElement): Promise<void> {
+    const { page } = this;
+    const grid = line.previousElementSibling!;
+    line.disabled = true;
+    await this.actions.onOpenRest(v.id as InnerViewId);
+    if (this.page !== page) return; // another edition took its place meanwhile
+    const stories = v.rest?.stories ?? [];
+    const { restSlice } = getConfig().ui.frontPage;
+    for (let i = 0; i < stories.length && this.page === page; i += restSlice) {
+      const cards = stories.slice(i, i + restSlice).map((s) => this.card(s, "item", false));
+      grid.append(...cards);
+      if (i === 0) {
+        line.remove();
+        // The button pressed is gone: on with the first of what it brought.
+        cards[0]!.querySelector<HTMLElement>("a:not([tabindex]), button")?.focus({ preventScroll: true });
+      }
+      this.hideAway();
+      await breath();
+    }
+    line.remove(); // also if there was nothing behind it any more
+    if (this.page === page) this.refreshFinished();
   }
 
   private card(story: StorySnapshot, form: StoryForm, watching: boolean): HTMLElement {

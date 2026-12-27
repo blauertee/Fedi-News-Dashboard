@@ -20,7 +20,7 @@ const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Conf
 await loadConfig();
 const L = await import(`${B}/lang/Strings.js`);
 const M = await import(`${B}/ui/frontPageModel.js`);
-const { pageOf, asNewsItem, storiesOf } = await import(`${B}/ui/editionPage.js`);
+const { pageOf, asNewsItem, countOf, storiesOf } = await import(`${B}/ui/editionPage.js`);
 const E = await import(`${B}/ui/editionLogic.js`);
 const N = await import(`${B}/ui/viewNames.js`);
 const { subjectNames, saveTopicNames } = await import(`${B}/topics/topicNames.js`);
@@ -116,6 +116,19 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("finished overview: follow-ups count too", !M.isFinished(overview, new Set(["a", "b", "c"].map((i) => `https://news.example/${i}`))));
   check("first open view", M.firstOpen(views, new Set(["national"])).id === "world" && M.firstOpen(views, new Set(["national", "world", "sports", "videos", "more"])) === null);
 
+  // More than the view shows.
+  const long = page([{ kind: "section", section: "world", lead: url("w1"), stories: [story("w1"), story("w2")], rest: { count: 3 } }, { kind: "more", lead: null, stories: [story("m1")], rest: { count: 4 } }]);
+  const [before] = M.frontViews(long), shownRead = new Set([url("w1"), url("w2")]);
+  check("the rest: only counted, until somebody opens it", before.rest.count === 3 && before.rest.stories === undefined && ids(M.storiesIn(before)) === "w1,w2" && storiesOf(long).length === 3 && countOf(long) === 10);
+  check("…and as long as it is closed, having read what is shown doesn't finish the view", !M.isFinished(before, shownRead));
+  M.openRest(long, { world: [story("w3"), story("w4"), story("w5")], more: [story("m2")] }, ["world"]);
+  const [after, others] = M.frontViews(long);
+  check("…opened: stories of the view and the page like the others, after them, in their order", ids(M.storiesIn(after)) === "w1,w2,w3,w4,w5" && ids(storiesOf(long)) === "w1,w2,w3,w4,w5,m1" && before.rest.stories?.length === 3 && others.rest.stories === undefined);
+  check("…finished when all of them are read", !M.isFinished(after, shownRead) && M.isFinished(after, new Set(["w1", "w2", "w3", "w4", "w5"].map(url))));
+  check("…each further down the page", M.zonesOf([after]).get(url("w5")) === "lowRow");
+  M.openRest(long, null, ["more"]);
+  check("…none is kept any more: then there is none", M.frontViews(long)[1].rest.count === 0 && countOf(long) === 6 && M.isFinished(M.frontViews(long)[1], new Set([url("m1")])));
+
   const noLead = M.frontViews(page([{ kind: "briefing", lead: url("y"), stories: [story("x", { imageUrl: null }), story("y")] }]));
   check("no story fit to lead the edition: the overview's big story is the composer's second best", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
   check("nothing with a picture: no larger story", M.frontViews(page([{ kind: "briefing", stories: [story("x", { imageUrl: null })] }]))[0].lead === null);
@@ -142,13 +155,14 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   const names = await subjectNames(storage);
   check("names: right after an update, with nothing stored, they are the dictionary's", same(Object.keys(names), [...SUBJECT_ROOTS]) && names["Ausbildung"].de === "Bildung" && names["Ausbildung"].en === "Education", names);
   const want = {
-    "de-DE": { labels: ["Wirtschaft", "Arbeitswelt", "Technik", "Wissenschaft", "Gesundheit", "Umwelt", "Wetter", "Kultur", "Religion", "Bildung", "Sport"], go: "Weiter: Bildung", end: "Das war: Bildung.", home: ["Deutschland", "Weiter: Deutschland", "Das war: Deutschland."], world: "Weiter: Welt", more: "Weiter zu den übrigen Meldungen" },
-    "en-US": { labels: ["Business", "Work", "Technology", "Science", "Health", "Environment", "Weather", "Culture", "Religion", "Education", "Sports"], go: "On to: Education", end: "That was: Education.", home: ["Germany", "On to: Germany", "That was: Germany."], world: "On to: World", more: "On to the rest of the news" },
+    "de-DE": { labels: ["Wirtschaft", "Arbeitswelt", "Technik", "Wissenschaft", "Gesundheit", "Umwelt", "Wetter", "Kultur", "Religion", "Bildung", "Sport"], go: "Weiter: Bildung", end: "Das war: Bildung.", home: ["Deutschland", "Weiter: Deutschland", "Das war: Deutschland."], world: "Weiter: Welt", more: "Weiter zu den übrigen Meldungen", rest: ["Welt: 12 weitere Meldungen", "Sport: 3 weitere Meldungen", "Aus der Region: eine weitere Meldung", "Noch 1.240 Meldungen"] },
+    "en-US": { labels: ["Business", "Work", "Technology", "Science", "Health", "Environment", "Weather", "Culture", "Religion", "Education", "Sports"], go: "On to: Education", end: "That was: Education.", home: ["Germany", "On to: Germany", "That was: Germany."], world: "On to: World", more: "On to the rest of the news", rest: ["World: 12 more stories", "Sports: 3 more stories", "Your region: one more story", "1,240 more stories"] },
   };
   for (const [lang, w] of Object.entries(want)) {
     await L.loadStrings(lang);
     N.setViewsOf({ country: "DE", names });
     check(`${lang}: a subject is called what the dictionary calls it, on its tab and in the lists`, same(SUBJECT_ROOTS.map(N.viewName), w.labels) && same(SUBJECT_ROOTS.map(N.viewTab), w.labels), SUBJECT_ROOTS.map(N.viewName));
+    check(`${lang}: the line for the rest reads right with every name`, same([N.viewRest("world", 12), N.viewRest("sports", 3), N.viewRest("region", 1), N.viewRest("more", 1240)], w.rest) && SUBJECT_ROOTS.every((id) => N.viewRest(id, 5).startsWith(`${N.viewName(id)}: `)), [N.viewRest("world", 12), N.viewRest("region", 1), N.viewRest("more", 1240)]);
     check(`${lang}: …and stands in the general sentences`, N.viewGoTo("Ausbildung") === w.go && N.viewEnd("Ausbildung") === w.end, [N.viewGoTo("Ausbildung"), N.viewEnd("Ausbildung")]);
     check(`${lang}: home by its country, the world and the rest by their own words`, same([N.viewTab("national"), N.viewGoTo("national"), N.viewEnd("national")], w.home) && N.viewGoTo("world") === w.world && N.viewGoTo("more") === w.more);
     // A later version may do without a subject: what is stored with the edition still names it.
@@ -248,13 +262,13 @@ function item(id, over = {}) {
 {
   const a = item("a", { section: "world", outletName: "Paper", interestSignal: 0.4 });
   const [b, c, d] = [item("b", { outletName: "Radio" }), item("c", { outletDomain: "radio2.example", outletName: "Radio" }), item("d", { outletName: "Paper" })];
-  const edition = { id: "x", composedAt: NOW, daypart: "evening", lead: a.canonicalUrl, relaxed: [], known: [], blocks: [{ kind: "briefing", key: "briefing", stories: [{ leadUrl: a.canonicalUrl, memberUrls: [b, c, d].map((i) => i.canonicalUrl), follows: "Before" }], overflow: [{ leadUrl: "https://gone.example/", memberUrls: [] }] }] };
-  const p = pageOf(edition, [a, b, c, d], (i) => i.outletName);
+  const edition = { id: "x", composedAt: NOW, daypart: "evening", lead: a.canonicalUrl, relaxed: [], known: [], blocks: [{ kind: "briefing", key: "briefing", stories: [{ leadUrl: a.canonicalUrl, memberUrls: [b, c, d].map((i) => i.canonicalUrl), follows: "Before" }], overflow: [{ leadUrl: "https://gone.example/", memberUrls: [] }], rest: [] }] };
+  const { page: p } = pageOf(edition, [a, b, c, d], (i) => i.outletName);
   const s = p.blocks[0].stories[0];
-  const placed = pageOf({ ...edition, blocks: [{ ...edition.blocks[0], stories: [{ leadUrl: a.canonicalUrl, memberUrls: [], section: "culture" }] }] }, [a], () => "x").blocks[0].stories[0];
+  const placed = pageOf({ ...edition, blocks: [{ ...edition.blocks[0], stories: [{ leadUrl: a.canonicalUrl, memberUrls: [], section: "culture" }] }] }, [a], () => "x").page.blocks[0].stories[0];
   check("page: a story belongs where the composer put it, not where one of its articles says", placed.section === "culture" && a.section === "world");
   check("page: a story has everything to be drawn", s.outlet === "Paper" && s.publishedAt === a.sourcePostCreatedAt && s.postedBy === "outlet@home.example" && s.follows === "Before" && s.liked === true);
-  const old = pageOf(edition, [{ ...a, publishedAt: "2026-01-05T08:00:00.000Z" }, b, c, d], (i) => i.outletName).blocks[0].stories[0];
+  const old = pageOf(edition, [{ ...a, publishedAt: "2026-01-05T08:00:00.000Z" }, b, c, d], (i) => i.outletName).page.blocks[0].stories[0];
   check("page: an old article shared again shows its own date, not the post's", old.publishedAt === "2026-01-05T08:00:00.000Z");
   check("page: one article per further outlet, none of its own", s.members.length === 1 && s.members[0].outlet === "Radio");
   check("page: a story the pool lost is left out", p.blocks[0].stories.length === 1);
@@ -472,7 +486,7 @@ function item(id, over = {}) {
   const e = E.compose(poolNow, null, { now: when, followUpOf: await followUpMatcher(poolNow, [asRead(read1)], when) });
   const block = e.blocks.find((b) => b.kind === "continuity");
   const inTop = e.blocks[0].stories.map((s) => s.leadUrl);
-  check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);
+  check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow, ...b.rest].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);
 }
 
 // ---- waiting for a connection ------------------------------------------------------------------

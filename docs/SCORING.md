@@ -500,6 +500,10 @@ single light story from culture or technology is what the overview should *not* 
 filed and whose topics place them at home or abroad count as from there. On 134 editions of cached days 7 have another
 lead. By the blind grades (below) that is neither better nor worse, 1.48 on average against 1.46: far too few cases to tell.
 
+**A known weakness of it:** two newsrooms may agree on something light. On 19 December "Jan Böhmermann apologises for the 187th time", a farewell reported by two, led
+instead of a sentencing two others had: of equals the more important one, and that is no judgement of weight. Coverage doesn't tell grave from cheerful, and the words that would were the rule that
+failed on other days (below). It is one of 134 editions, and is left as it is.
+
 So a science story of this afternoon goes before what three newsrooms reported last night. Until 0.9.4 was finished
 the second step was missing, and a small list of sources without a story from the usual sections led with yesterday's.
 The explanation says which step it was (`leadCovered` or `lead`, `leadFresh`, `leadNone`); where an edition is only
@@ -548,7 +552,7 @@ haven't looked at, or leave it.
 story's key numbers on its picture. A click on them opens "Why am I seeing this?" with every
 number below the sentences; "Ranking of this edition" (from there, from the line above the
 stories, or from the settings) is a table of *all*
-articles that were up for selection, those that didn't make it with the reason. This is a
+articles that were up for selection, with their place — also among the further stories behind a section's line — or the reason why they have none. This is a
 part of the product, for whoever wants to know — not the developers' hook ([DEBUG.md](DEBUG.md)).
 
 **It only reads, and it knows no rule.** The ranking's functions return their numbers as

@@ -1,6 +1,6 @@
 import type { EditionPage } from "./editionPage.js";
 import type { InnerViewId, ViewId } from "./frontPageModel.js";
-import { format, getLocale, getStrings } from "../lang/Strings.js";
+import { format, getLocale, getStrings, plural } from "../lang/Strings.js";
 import { countryName } from "../lang/countries.js";
 import { nameIn, topicLabel } from "../topics/topicNames.js";
 
@@ -34,5 +34,10 @@ export const viewName = (id: ViewId): string => word(getStrings().view.names, id
 export const viewTab = (id: ViewId): string => word(getStrings().view.tabs, id) ?? subject(id);
 /** The button that leads there. */
 export const viewGoTo = (id: InnerViewId): string => word(getStrings().view.goTo, id) ?? format(getStrings().view.goTo.section, { section: viewName(id) });
+/** The line behind which the rest of its stories wait. */
+export const viewRest = (id: InnerViewId, count: number): string => {
+  const { rest } = getStrings().view;
+  return id === "more" ? plural(rest.more, count) : plural(rest.section, count, { section: viewName(id) });
+};
 /** What stands at its end. */
 export const viewEnd = (id: InnerViewId): string => word(getStrings().view.endOf, id) ?? format(getStrings().view.endOf.section, { section: viewName(id) });
