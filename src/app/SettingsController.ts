@@ -158,19 +158,21 @@ export class SettingsController {
         await mark("primarySources", ids.length > 0);
       },
       onRegional: async (ids) => {
-        await this.write(regionalOutlets(storage).replace(ids));
         this.renew = true;
-        await deps.onOutdated();
+        await this.write(regionalOutlets(storage).replace(ids).then(() => deps.onOutdated()));
       },
       onSatire: async (ids) => {
         const was = this.satire;
         this.satire = ids;
-        await this.write(new SatireSources(storage).say(ids.filter((id) => !was.includes(id)), was.filter((id) => !ids.includes(id))));
-        // The stories that are here already, too: marked at once, or no longer.
-        const [lists, book] = await Promise.all([loadOutletLists(storage), SourceBook.open(storage)]);
-        for (const item of deps.items()) applyOutletLists(item, lists, book);
+        // Said at once, and all of it one write: whoever closes the settings right after the click gets the edition made with it.
         this.renew = true;
-        await deps.onOutdated();
+        await this.write((async () => {
+          await new SatireSources(storage).say(ids.filter((id) => !was.includes(id)), was.filter((id) => !ids.includes(id)));
+          // The stories that are here already, too: marked at once, or no longer.
+          const [lists, book] = await Promise.all([loadOutletLists(storage), SourceBook.open(storage)]);
+          for (const item of deps.items()) applyOutletLists(item, lists, book);
+          await deps.onOutdated();
+        })());
       },
       region: () => region.region(),
       searchRegion: (query) => region.search(query, getLocale().split("-")[0]!),
