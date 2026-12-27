@@ -89,6 +89,33 @@ const byImportance = (pool, ctx = {}) => [...pool].sort((a, b) => E.importance([
   const nothing = compose([...old], together(old));
   check("nothing newer: no lead by the rules, but the overview shows its best all the same", nothing.lead === null && nothing.blocks[0].lead === old[0].canonicalUrl);
 }
+// Three steps, one after the other: the rule; the most important fresh story of any other section; the best older one.
+{
+  const old = event("old", 3, { ageH: 12, popularity: 0.99 });
+  const usual = item("usual", { section: "economy", popularity: 0.05, ageH: 7 });
+  const others = [item("culture", { section: "culture", popularity: 0.4, ageH: 5 }), item("science", { section: "science", popularity: 0.6, ageH: 5.5 }), item("nowhere", { section: undefined, popularity: 0.2, ageH: 0.1 })];
+  const barred = [
+    item("sport", { section: "sport", popularity: 0.99 }), item("talk", { section: "culture", popularity: 0.99, flags: { form: "interview" } }), item("joke", { section: "culture", popularity: 0.99, flags: { satire: true } }),
+    item("live", { section: "science", popularity: 0.99, flags: { live: true } }), item("bare", { section: "science", popularity: 0.99, imageUrl: null }), item("tagesschau", { section: "culture", popularity: 0.99, title: "tagesschau in 100 Sekunden" }),
+  ];
+  const told = (pool, ctx = {}) => {
+    const trace = E.newTrace();
+    const e = compose(pool, { ...together(old), ...ctx }, trace);
+    return { step: trace.lead.why, could: trace.lead.eligible, lead: leadOf(e), large: id(e.blocks[0].lead), first: id(e.blocks[0].stories[0].leadUrl) };
+  };
+  const is = (step, lead, could) => ({ step, could, lead: step === null ? null : lead, large: lead, first: lead });
+  check("step 1: one fresh story of the usual sections, however light, goes before everything else", same(told([...old, ...others, ...barred, usual]), is("lead", "usual", 1)), told([...old, ...others, ...barred, usual]));
+  check("step 2: none of those: the most important fresh one, whatever its section — not the older one three newsrooms report", same(told([...old, ...others, ...barred]), is("leadFresh", "science", 3)), told([...old, ...others, ...barred]));
+  check("…not the newest", told([...old, ...others]).lead === byImportance(others)[0] && told([...old, ...others]).lead !== "nowhere");
+  const pair = event("pair", 2, { section: "culture", popularity: 0, ageH: 7.9 });
+  check("…by importance, in which newsrooms count, too: two of them are not enough for the first step outside the usual sections", told([...old, ...pair], together(old, pair)).step === "leadFresh" && told([...old, ...pair, usual], together(old, pair)).lead === "usual");
+  const { step, could, lead, large } = told([...old, ...barred, item("lone", { ageH: 9 })]);
+  check("step 3: only what may never lead is fresh: the best older one", step === null && could === 0 && lead === null && large === "old-0", [step, could, lead, large]);
+  // Far down: too light for the overview by itself.
+  const many = Array.from({ length: 20 }, (_, i) => item(`m${i}`, { ageH: 8.5, popularity: 0.99 }));
+  const light = item("light", { section: "science", popularity: 0, ageH: 7.9 });
+  check("…also if the only fresh one wouldn't have come onto the overview otherwise", same(told([...many, ...old, light]), is("leadFresh", "light", 1)), told([...many, ...old, light]));
+}
 {
   const final = event("final", 6, { section: "sport", popularity: 0.99 });
   const e = compose([...final, item("x", { popularity: 0.1 }), ...Array.from({ length: 4 }, (_, i) => item(`s${i}`, { section: "sport" }))], together(final));

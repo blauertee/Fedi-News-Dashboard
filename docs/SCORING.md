@@ -470,7 +470,7 @@ with that date, and one whose page can't be read and whose card has no date stil
 different newsrooms behind it; but coverage counts only from two on (`lead.clusterMinOutlets`).
 Between equals, and when no event has two, the order of importance decides — **never "the newest"**.
 
-A story may lead the overview if it
+A story may lead the overview by this rule if it
 
 - comes from a newsroom, has a picture and no warning on it, is no opinion, satire, live blog or
   recurring format, and nothing for subscribers only;
@@ -481,7 +481,20 @@ A story may lead the overview if it
 - is from an eligible section, or reported by three newsrooms, whatever section they put it in;
 - is **eight hours old at most**.
 
-If nothing is that fresh, the overview still shows its strongest story that meets all but the last two.
+**Fresh goes before old, in three steps** (`pickLead`):
+
+1. The rule above, if any story meets all of it.
+2. Else the most *important* story of the last eight hours from whatever other section, or none
+   (`FRESH_RULES`: everything but the section). Coverage counts here only as a part of importance. Sport, satire
+   and pieces that report no event don't lead at this step either.
+3. Only if nothing of the last eight hours may lead does an older story have the big picture: of those on the
+   overview that meet all but section and age, the one most newsrooms report, else the most important. The edition counts as having no
+   lead then (`Edition.lead` is null).
+
+So a science story of this afternoon goes before what three newsrooms reported last night. Until 0.9.4 was finished
+the second step was missing, and a small list of sources without a story from the usual sections led with yesterday's.
+The explanation says which step it was (`leadCovered` or `lead`, `leadFresh`, `leadNone`); where an edition is only
+worked out afterwards nobody knows, and it tells the rule (`leadRule`).
 
 **In a section** the same order and conditions hold, but for the section itself and the age, which may be a day —
 and the story has to be strong: two newsrooms, or an importance of 0.75 (`sectionMinImportance`; one newsroom's
@@ -546,7 +559,7 @@ To change a rule, change what its function returns, and give new keys their word
 | Personal score | `Ranker.scoreTerms`; per topic `TopicScorer` with a `terms` list | |
 | Importance; the same with age, below the top block | `importanceTerms`; `personalTerms` (`ui/editionLogic`) | |
 | Conditions for the lead, and for the big picture of a section | `LEAD_RULES`, `SECTION_RULES` (both start with `BIG_STORY_RULES`); what isn't asked: `NOT_ASKED` | `ranking.checks`, `ranking.notAsked` |
-| Which of them has it | `byCoverage` | `ranking.placeWhy` |
+| Which of them has it | `byCoverage`; the steps of the overview: `pickLead` | `ranking.placeWhy` |
 | What makes an article no report | `flagStory` (`pipeline.storyFlagger.forms`) | `ranking.facts.form` |
 | Why a story is from the user's region | `region/regionMatcher` (`NewsItem.regional`) | `ranking.facts.regionBy` |
 | By what a part of the page goes | `TOP`, `BELOW` | `ranking.orders`, `ranking.measures` |

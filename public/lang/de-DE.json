@@ -245,7 +245,9 @@
     "placeWhy": {
       "lead": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Berichtet über keine Meldung, die alle Bedingungen dafür erfüllt, mehr als eine, entscheidet die Wichtigkeit.",
       "leadCovered": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Unter den Meldungen, die alle Bedingungen dafür erfüllen, ist es diese.",
-      "leadNone": "Keine Meldung erfüllte alle Bedingungen für das große Bild. Darum steht dort die wichtigste im Überblick, die eines haben darf.",
+      "leadFresh": "Keine frische Meldung erfüllte alle Bedingungen für das große Bild. Darum bekam es die wichtigste frische aus den übrigen Bereichen, die eines haben dürfen.",
+      "leadRule": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten; sonst entscheidet die Wichtigkeit. Erfüllt keine frische Meldung alle Bedingungen dafür, bekommt es die wichtigste frische aus den übrigen Bereichen, die eines haben dürfen.",
+      "leadNone": "Keine frische Meldung durfte das große Bild haben. Darum steht dort die stärkste ältere im Überblick: worüber die meisten Redaktionen berichten, sonst die wichtigste.",
       "sectionLead": "Das große Bild eines Bereichs bekommt, worüber die meisten Redaktionen berichten; bei Gleichstand entscheidet die Wichtigkeit. Ist keine Meldung stark genug, hat der Bereich kein großes Bild. Ihre Interessen zählen erst für die Reihe darunter.",
       "videoLead": "Oben steht das erste Video der Reihe.",
       "followUp": "Sie führt eine Meldung fort, die Sie gelesen haben.",
@@ -350,7 +352,8 @@
         "primary": "Leitquelle",
         "lead": "wichtigste, die alle Bedingungen erfüllt",
         "leadCovered": "die meisten Redaktionen berichten",
-        "leadNone": "wichtigste mit Bild, keine erfüllte alles",
+        "leadFresh": "wichtigste frische, keine erfüllte alles",
+        "leadNone": "stärkste ältere, keine frische möglich",
         "fewPosts": "Quelle kaum bekannt"
       },
       "legend": {
@@ -908,7 +911,6 @@
     "languagesText": "In welchen Sprachen sollen Meldungen erscheinen? Meldungen in anderen Sprachen zeigt die Seite dann nicht, auch wenn jemand sie weiterempfiehlt.",
     "sharedText": "Was soll die Seite mit Meldungen machen, die keine Ihrer Quellen veröffentlicht, sondern nur jemand weitergegeben hat?",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick einen Vorsprung haben?",
-    "regionText": "Möchten Sie einen eigenen Bereich mit Meldungen aus der Gegend? Dann geben Sie den Wohnort ein, ein Dorf genügt. Ohne Ort gibt es diesen Bereich nicht.",
     "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",
     "helperText": "Wer hilft, wenn etwas nicht mehr geht? Der Name steht dann auf der Seite. Ein Vorname genügt.",
     "helperLabel": "Vorname",

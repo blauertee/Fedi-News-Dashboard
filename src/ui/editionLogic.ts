@@ -556,8 +556,8 @@ export interface CompositionTrace {
   order: Record<Measure, string[]>;
   /** What the top block, the big story of a section and all the others go by. */
   measures: { top: Measure; below: Measure };
-  /** How many could have led; and why the lead does (`ranking.placeWhy`), null without one. */
-  lead: { eligible: number; why: "lead" | "leadCovered" | null };
+  /** How many could have led at the step that decided (`pickLead`); and why the lead does (`ranking.placeWhy`), null without one. */
+  lead: { eligible: number; why: "lead" | "leadCovered" | "leadFresh" | null };
   steps: TopStep[];
   barred: Map<string, TopBar>;
 }
@@ -864,6 +864,15 @@ const OVERVIEW_RULES: readonly Rule[] = [
   },
 ];
 
+const FRESH: Rule = {
+  key: "fresh",
+  holds: (c, now) => ageOf([c.lead], now) <= getConfig().ui.edition.lead.maxAgeMs,
+  saying: () => ({ age: { span: getConfig().ui.edition.lead.maxAgeMs } }),
+};
+
+/** What it takes to lead the page when nobody meets `LEAD_RULES`: whichever section it is from, if that may lead at all. */
+const FRESH_RULES: readonly Rule[] = [...OVERVIEW_RULES, FRESH];
+
 /** What a story of the top block must be to lead the page (see `ui.edition.lead`). A rule added here holds, and is shown. */
 const LEAD_RULES: readonly Rule[] = [
   ...OVERVIEW_RULES,
@@ -873,11 +882,7 @@ const LEAD_RULES: readonly Rule[] = [
     holds: (c) => (c.section !== null && getConfig().ui.edition.lead.eligibleSections.includes(c.section)) || c.newsrooms >= getConfig().ui.edition.lead.anySectionMinOutlets,
     saying: () => ({ sections: { sections: getConfig().ui.edition.lead.eligibleSections }, count: { count: getConfig().ui.edition.lead.anySectionMinOutlets } }),
   },
-  {
-    key: "fresh",
-    holds: (c, now) => ageOf([c.lead], now) <= getConfig().ui.edition.lead.maxAgeMs,
-    saying: () => ({ age: { span: getConfig().ui.edition.lead.maxAgeMs } }),
-  },
+  FRESH,
 ];
 
 /** What it takes to be the big story of a section. One with nothing strong is a plain list. */
@@ -903,12 +908,19 @@ function bigStoryOf(candidates: readonly Candidate[], rules: readonly Rule[], ct
   return candidates.filter((c) => !c.format && rules.every(({ holds }) => holds(c, ctx.now))).sort(byCoverage)[0] ?? null;
 }
 
-/** The story that leads the page, and how many could. */
+/**
+ * The story that leads the page, and how many could at the step that decided. Fresh goes before
+ * everything: if no fresh story meets all conditions, the most important fresh one of any other
+ * section that may lead does. Null only if there is none of those either; then the best older one
+ * has the big picture (`composeWithReport`), and the page counts as having no lead.
+ */
 function pickLead(candidates: readonly Candidate[], ctx: EditionContext, trace?: CompositionTrace): { lead: Candidate | null; eligible: number } {
-  const lead = bigStoryOf(candidates, LEAD_RULES, ctx);
-  const eligible = candidates.filter((c) => LEAD_RULES.every(({ holds }) => holds(c, ctx.now))).length;
-  if (trace) trace.lead = { eligible, why: lead === null ? null : coverageOf(lead) > 0 ? "leadCovered" : "lead" };
-  return { lead, eligible };
+  const able = (rules: readonly Rule[]): Candidate[] => candidates.filter((c) => !c.format && rules.every(({ holds }) => holds(c, ctx.now)));
+  const full = able(LEAD_RULES).sort(byCoverage);
+  const from = full.length > 0 ? full : able(FRESH_RULES).sort(TOP.order);
+  const lead = from[0] ?? null;
+  if (trace) trace.lead = { eligible: from.length, why: lead === null ? null : from !== full ? "leadFresh" : coverageOf(lead) > 0 ? "leadCovered" : "lead" };
+  return { lead, eligible: from.length };
 }
 
 /**

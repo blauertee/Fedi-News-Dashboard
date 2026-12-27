@@ -2041,6 +2041,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         { term: "checks.event" },
         { term: "lead.lead" },
         { term: "lead.leadCovered" },
+        { term: "lead.leadFresh" },
         { term: "lead.sectionLead" },
         { term: "lead.leadNone" },
         { term: "remarks.fewPosts" },

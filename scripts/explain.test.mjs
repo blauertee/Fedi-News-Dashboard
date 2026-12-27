@@ -25,7 +25,7 @@ const { pageOf } = await import(`${B}/ui/editionPage.js`);
 const { frontViews, storiesIn } = await import(`${B}/ui/frontPageModel.js`);
 const { explainEdition } = await import(`${B}/explain/record.js`);
 const { measureAt, placesOf, rivals } = await import(`${B}/explain/story.js`);
-const { readoutOf } = await import(`${B}/explain/readout.js`);
+const { readoutOf, whyLead } = await import(`${B}/explain/readout.js`);
 const { legendEntries, partText, readoutFacts } = await import(`${B}/ui/StoryReadout.js`);
 const { BoostLog } = await import(`${B}/explain/BoostLog.js`);
 const { total } = await import(`${B}/domain/terms.js`);
@@ -265,10 +265,12 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   check(`${name}: the steps are the top block`, same(trace.steps.map((s) => s.url).sort(), [...top].sort()) && top.every((u) => stands.get(u).story.barred === undefined));
   check(`${name}: …and the others say what barred them`, [...stands.values()].every((a) => a.viaTag || a.omitted?.why === "read" || top.includes(a.url) || a.story.barred !== undefined));
 
-  const could = [...stands.values()].filter((a) => !a.viaTag && a.story.checks.every((c) => c.ok));
-  check(`${name}: whoever meets every condition is who could have led`, could.length === report.leadEligible && record.lead.eligible === could.length, [could.length, report.leadEligible]);
-  if (could.length > 0) {
-    const value = (a) => a.story.by.importance.value;
+  const meets = (...but) => [...stands.values()].filter((a) => !a.viaTag && a.story.checks.every((c) => c.ok || but.includes(c.key)));
+  const all = meets(), could = all.length > 0 ? all : meets("section");
+  check(`${name}: whoever meets every condition is who could have led, else every fresh one of another section`, could.length === report.leadEligible && record.lead.eligible === could.length, [could.length, report.leadEligible]);
+  const value = (a) => a.story.by.importance.value;
+  if (all.length === 0 && could.length > 0) check(`${name}: of those the most important leads`, value(stands.get(edition.lead)) === Math.max(...could.map(value)) && record.lead.why === "leadFresh", record.lead);
+  else if (could.length > 0) {
     const newsrooms = (a) => a.story.by.importance.terms.find((t) => t.key === "coverage").with.count.count;
     const counted = (a) => (newsrooms(a) >= K.lead.clusterMinOutlets ? newsrooms(a) : 0);
     const best = could.reduce((a, b) => (counted(b) - counted(a) || value(b) - value(a)) > 0 ? b : a);
@@ -669,6 +671,16 @@ async function desk(on, seed = 21) {
   check("…interests that couldn't be read are left out, not made up", !short(at(row, { scoreBy: undefined })).includes("I "));
   const facts = plain(readoutFacts(at(lead)));
   check("in words, as on the large picture and for a screen reader", facts === "Wichtigkeit 1,51, Rang 1 von 68, Favoriten 10, geteilt 0, Beliebtheit 0,34, Interessen –, 2,7 Std. alt, Alter ×0,84, 2 Redaktionen berichten, Leitquelle, die meisten Redaktionen berichten, Quelle kaum bekannt", facts);
+  // Which of its steps chose the lead, on the picture and in the panel.
+  const words = read("public/lang/de-DE.json").ranking;
+  const lone = { view: "overview", role: "lead", why: "leadNone" };
+  for (const [why, place] of [["lead", lead], ["leadCovered", lead], ["leadFresh", lead], ["leadNone", lone]]) {
+    record.lead.why = why === "leadNone" ? null : why;
+    const said = Object.keys(words.readout.long).filter((k) => k.startsWith("lead") && plain(readoutFacts(at(place))).includes(words.readout.long[k]));
+    check(`the reason of the lead: ${why}, and no other`, same(said, [why]) && whyLead(record, place, true) === why && words.placeWhy[why].length > 0, said);
+  }
+  check("…worked out afterwards nobody knows the step: the panel tells the rule, the picture nothing", whyLead(record, lead, false) === "leadRule" && words.placeWhy.leadRule.length > 0 && !at(lead, {}, false).parts.some((p) => p.key.startsWith("lead")));
+  record.lead.why = "leadCovered";
   const anew = at(row, {}, false);
   check("worked out afterwards: marked, and said", anew.isRecomputed && !at(row).isRecomputed && readoutFacts(anew).startsWith("neu berechnet, Wichtigkeit"));
   check("nothing known about a story: no numbers", readoutOf(record, undefined, row, false).parts.length === 0 && readoutFacts(readoutOf(record, undefined, row, false)) === read("public/lang/de-DE.json").ranking.gone);

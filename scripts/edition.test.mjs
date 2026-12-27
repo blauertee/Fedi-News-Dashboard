@@ -264,8 +264,10 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     compose([item("pop", { section: "world", popularity: 0.95 }), item("prim", { section: "world", popularity: 0.3 })], null,
       ctx({ primarySources: new Set(["oprim.example"]) })).lead === "https://oprim.example/prim");
 
-  const none = compose([item(1, { section: "sport" }), item(2, { section: "culture" }), item(3)]);
-  check("no eligible lead: a top block without one", none.lead === null && top(none).length === 3);
+  const none = compose([item(1, { section: "sport", popularity: 0.9 }), item(2, { section: "culture", popularity: 0.5 }), item(3, { popularity: 0.1 })]);
+  check("none of the usual sections: another one's story leads, not the sport", none.lead === "https://o2.example/2" && top(none).length === 3, none.lead);
+  const nobody = compose([item(1, { section: "sport" }), item(2, { imageUrl: null })]);
+  check("nobody may lead: a top block without one", nobody.lead === null && top(nobody).length === 2);
   const flagged = compose(["opinion", "satire", "paywalled"].map((f, i) => item(i, { section: "world", flags: { [f]: true } })));
   check("flagged stories stay out of the top block but not off the page", top(flagged).length === 0 && pageUrls(flagged).length === 3);
 }
@@ -317,8 +319,8 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     five.blocks.map((b) => `${b.key}:${b.stories.length}`).join() === "briefing:5", JSON.stringify(five.blocks.map((b) => b.key)));
 
   const untagged = compose(Array.from({ length: 60 }, (_, i) => item(i, { outletDomain: `o${i % 9}.example` })));
-  check("nothing has a section: top block + more news, no lead",
-    untagged.blocks.map((b) => b.key).join() === "briefing,more" && untagged.lead === null && block(untagged, "more").overflow.length > 0);
+  check("nothing has a section: top block + more news, and the most important one leads",
+    untagged.blocks.map((b) => b.key).join() === "briefing,more" && untagged.lead === top(untagged)[0] && block(untagged, "more").overflow.length > 0);
 
   const one = compose(Array.from({ length: 12 }, (_, i) => item(i, { outletDomain: "only.example" })));
   check("one outlet: the top block stops at its minimum, the rest is more news",

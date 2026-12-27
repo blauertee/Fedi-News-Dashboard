@@ -162,8 +162,8 @@ The `edition` channel carries one record per composed edition (`compose` in
 lead, blocks: [{key, stories, overflow}], relaxed, pool, expired, excluded, read,
 candidates, sections, leadEligible, unplaced}`. `relaxed` lists every cap the pool
 didn't allow to keep, as `{cap, limit, actual}`; `sections` counts the candidates
-per section (`none`: no section known); `leadEligible: 0` explains a page without a
-lead; `unplaced` stories aren't even behind a "More" button.
+per section (`none`: no section known); `leadEligible` those that could have led, `0`
+if only an older story was left for the big picture, or none; `unplaced` stories aren't even behind a "More" button.
 
 ```bash
 npm run debug -- samples edition 5

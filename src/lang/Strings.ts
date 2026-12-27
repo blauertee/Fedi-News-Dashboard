@@ -322,6 +322,8 @@ export interface Strings {
     placeWhy: {
       lead: string;
       leadCovered: string;
+      leadFresh: string;
+      leadRule: string;
       leadNone: string;
       sectionLead: string;
       videoLead: string;
@@ -452,6 +454,7 @@ export interface Strings {
         unwarned: string;
         lead: string;
         leadCovered: string;
+        leadFresh: string;
         sectionLead: string;
         leadNone: string;
         fewPosts: string;
@@ -1088,7 +1091,6 @@ export interface Strings {
     languagesText: string;
     sharedText: string;
     primaryText: string;
-    regionText: string;
     textSizeText: string;
     helperText: string;
     helperLabel: string;

@@ -99,8 +99,9 @@ function valued(spec: ReadoutSpec, key: string, value: Said, saying: Saying | un
   return { key: spec.as ?? key, with: { ...saying, value }, sign };
 }
 
-/** Why a story has its view's big picture; an edition only worked out doesn't know it of the one on screen. */
+/** Why a story has its view's big picture. An edition only worked out doesn't know which step chose the one on screen: then the rule is told (`leadRule`). */
 export function whyLead(record: EditionExplanation, place: StoryPlace, isRecorded: boolean): string | null {
   if (place.role !== "lead") return null;
-  return (place.view === "overview" && place.why === "lead" && isRecorded ? record.lead.why : place.why) ?? null;
+  if (place.view === "overview" && place.why === "lead") return isRecorded ? record.lead.why : "leadRule";
+  return place.why ?? null;
 }

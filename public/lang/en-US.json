@@ -245,7 +245,9 @@
     "placeWhy": {
       "lead": "The big picture of the overview goes to what most newsrooms report. If no story that meets all conditions for it is reported by more than one, importance decides.",
       "leadCovered": "The big picture of the overview goes to what most newsrooms report. Among the stories that meet all conditions for it, that is this one.",
-      "leadNone": "No story met all conditions for the big picture, so the most important one of the overview that may have one stands there.",
+      "leadFresh": "No fresh story met all conditions for the big picture, so it went to the most important fresh one from the other sections that may have it.",
+      "leadRule": "The big picture of the overview goes to what most newsrooms report; otherwise importance decides. If no fresh story meets all conditions for it, it goes to the most important fresh one from the other sections that may have it.",
+      "leadNone": "No fresh story may have the big picture, so the strongest older one of the overview stands there: what most newsrooms report, otherwise the most important one.",
       "sectionLead": "The big picture of a section goes to what most newsrooms report; in a tie importance decides. If no story is strong enough, the section has no big picture. Your interests only count for the row below.",
       "videoLead": "The first video of the row stands at the top.",
       "followUp": "It continues a story you have read.",
@@ -350,7 +352,8 @@
         "primary": "Main source",
         "lead": "most important to meet all conditions",
         "leadCovered": "reported by most newsrooms",
-        "leadNone": "most important with a picture; none met all",
+        "leadFresh": "most important fresh one; none met all",
+        "leadNone": "strongest older one; no fresh one could",
         "fewPosts": "Outlet hardly known"
       },
       "legend": {
@@ -908,7 +911,6 @@
     "languagesText": "Which languages should stories be in? The page doesn't show stories in other languages then, even if somebody recommends them.",
     "sharedText": "What should the page do with stories that none of your sources posted, but somebody merely passed on?",
     "primaryText": "Which one to three outlets should get a head start in the overview?",
-    "regionText": "Would you like a section of its own for stories from the area? Then enter the home town, a village will do. Without a town there is no such section.",
     "textSizeText": "Best chosen by the person who will read the page. It changes right away.",
     "helperText": "Who helps when something stops working? The page then shows this name. A first name is enough.",
     "helperLabel": "First name",
