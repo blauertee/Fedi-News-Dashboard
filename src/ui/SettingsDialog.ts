@@ -30,7 +30,6 @@ export type OutletChoice = CheckOption;
 export interface SettingsValues {
   appearance: Appearance;
   simpleMode: boolean;
-  helperName: string;
   feedSource: FeedSource;
   /** How far back the pool reaches, in hours. */
   hours: number;
@@ -81,7 +80,6 @@ export interface SettingsActions extends WeatherActions, RegionActions, HashtagA
   onAppearance(appearance: Appearance): void;
   onSimpleMode(on: boolean): void;
   /** Saves the tidied name and returns it. */
-  onHelperName(name: string): Promise<string>;
   onBackgroundRefresh(on: boolean): void;
   onReaderView(on: boolean): void;
   onPrimary(ids: string[]): Promise<void>;
@@ -130,7 +128,7 @@ const FOCUS: Record<SettingsFocus, { page: PageId; target: string }> = {
 
 /**
  * Settings, in two windows. The short one is all there is in simple mode: text
- * size, light or dark, whom to ask — and the way to the other, "For the helper".
+ * size, light or dark — and the way to the other, "All settings".
  * That one has everything, in a few short pages. Every change takes effect at
  * once; a changed source, time span, language of stories or rule for boosts when the window closes.
  */
@@ -140,7 +138,6 @@ export class SettingsDialog {
   private readonly picker: DialogParts;
   /** Text size and theme, once per window. */
   private readonly looks: { size: HTMLElement; theme: HTMLElement }[] = [];
-  private readonly helpText = el("p", "");
   private readonly tabs = {} as Record<PageId, HTMLButtonElement>;
   private readonly pages = {} as Record<PageId, HTMLElement>;
   private readonly note = el("p", "hint sets__note");
@@ -167,17 +164,15 @@ export class SettingsDialog {
   private buildShort(): void {
     const s = getStrings().settings;
     const look = this.look("settings-short");
-    const help = el("div", "group");
-    help.append(el("span", "group__label", s.help), this.helpText);
-    const label = el("span", "", s.forHelper);
-    label.append(el("span", "", s.forHelperText));
-    const toHelper = button("for-helper", "", () => {
+    const label = el("span", "", s.all);
+    label.append(el("span", "", s.allText));
+    const toAll = button("all-settings", "", () => {
       this.short.dialog.close();
       this.showFull("display");
     });
-    toHelper.id = "settings-for-helper";
-    toHelper.append(label, icon("right"));
-    this.short.body.append(look.size, look.theme, help, toHelper);
+    toAll.id = "settings-all";
+    toAll.append(label, icon("right"));
+    this.short.body.append(look.size, look.theme, toAll);
   }
 
   /** Names left, one page right (on a narrow screen: above). */
@@ -213,11 +208,10 @@ export class SettingsDialog {
     this.full.body.replaceWith(box);
   }
 
-  /** `focus`: go straight to one of the helper's settings. */
+  /** `focus`: go straight to one of the settings of the full window. */
   async open(focus?: SettingsFocus): Promise<void> {
     const v = (this.values = await this.opts.load());
     if (this.short.dialog.open || this.full.dialog.open) return;
-    this.helpText.textContent = v.helperName ? format(getStrings().settings.helpAsk, { helper: v.helperName }) : getStrings().settings.helpAskSomeone;
     this.tick();
     if (v.simpleMode && !focus) return showOverlay(this.short.dialog);
     this.showFull(focus ? FOCUS[focus].page : "display");
@@ -506,20 +500,11 @@ export class SettingsDialog {
 
   private simple(v: SettingsValues): HTMLElement[] {
     const s = getStrings().settings;
-    const { helper } = getStrings().startPage;
-    const name = textField("settings-helper", helper.label, v.helperName, getConfig().startPage.plainStatus.maxHelperNameChars, (value) => {
-      void this.opts.onHelperName(value).then((saved) => {
-        name.value = v.helperName = saved;
-        this.helpText.textContent = saved ? format(s.helpAsk, { helper: saved }) : s.helpAskSomeone;
-        this.say(s.saved);
-      });
-    });
     return [
       toggleRow("settings-simple", s.simple, s.simpleHint, v.simpleMode, (on) => {
         v.simpleMode = on;
         this.opts.onSimpleMode(on);
       }),
-      settingRow(helper.label, helper.hint, name),
       settingRow(s.openSetup, s.openSetupHint, this.leave("settings-setup", s.openSetupButton, () => this.opts.onOpenSetup())),
     ];
   }

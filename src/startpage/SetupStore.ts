@@ -4,7 +4,7 @@ import { SETUP_STATE } from "../platform/storage/keys.js";
 const { key: KEY, rev: REVISION } = SETUP_STATE;
 
 /**
- * What a helper goes through once when setting the page up for someone, in the
+ * What whoever sets the page up goes through once, in the
  * order the checklist (`ui/SetupView.ts`) shows it; "simpleMode" ends it.
  */
 export const SETUP_STEPS = [
@@ -16,13 +16,12 @@ export const SETUP_STEPS = [
   "town",
   "region",
   "textSize",
-  "helperName",
   "extras",
   "simpleMode",
 ] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
-/** "skipped": the helper decided against it, so the checklist needn't ask again. */
+/** "skipped": the user decided against it, so the checklist needn't ask again. */
 export type StepState = "open" | "done" | "skipped";
 
 type Settled = Exclude<StepState, "open">;

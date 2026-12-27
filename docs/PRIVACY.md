@@ -30,7 +30,7 @@ storage on Android), never sent anywhere:
 - the stories you saved, your main and regional sources, the languages stories may be in,
   what to do with stories that were only boosted, text size and look;
 - the town for the weather (its name and a rounded position, never the exact one),
-  the name of the person who helps with the page, and which setup steps are done;
+  and which setup steps are done;
 - the news themselves: the pool of stories, the current edition and the last few, the
   stories you read lately or sent away, where you were on the page, refresh cursors and
   per-website statistics used for ranking;
@@ -46,8 +46,8 @@ deletes everything. (If you have them deleted, a random number stays behind: it 
 another open tab from writing the old settings back, and says nothing about you.)
 
 If you use **Settings → Back up and sign out → Save to a file**, your interests, hidden
-websites, saved stories, language and settings — the weather town and the helper's
-name included — are written to a file in your downloads — on
+websites, saved stories, language and settings — the weather town
+included — are written to a file in your downloads — on
 your device, where you put it; nothing is uploaded. The file never contains
 your sign-in, your server's address or the list of what you read. Treat it as private: it
 shows what you like to read about.
@@ -367,5 +367,4 @@ declaration — and Firefox's prompt on update — will say so.
 
 ## Contact
 
-Questions about this extension go to the person who installed it for you, or
-to the project's maintainer.
+Questions about this extension go to the project's maintainer.

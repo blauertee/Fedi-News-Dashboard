@@ -223,7 +223,7 @@ const scenarios = {
     const s401 = await session("errorsDe", { width: 390, ...due({ apiStatus: 401 }) });
     await run(s401, async () => {
       const said = await until(s401.ev, Q.notice, Boolean);
-      check("401 → a German message for the user", said.endsWith(DE.startPage.status.askSomeone), said);
+      check("401 → a German message for the user", said.endsWith(DE.startPage.status.signIn), said);
       await s401.click(".notice__toggle");
       check("…and one for the helper, with 'Erneut anmelden'", (await s401.ev("document.querySelector('.notice__helper').textContent")) === DE.errors.auth.replace("{instance}", INSTANCE) + DE.errors.signInAgain, await s401.ev("document.querySelector('.notice__helper').textContent"));
       await fits(s401, "[390] auth error");

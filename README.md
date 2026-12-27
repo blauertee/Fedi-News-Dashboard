@@ -34,9 +34,9 @@ only, never yet on a real phone.
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
 > design maps onto the directory structure.
 >
-> **Installing it for someone:** [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md)
+> **Installing it to stay:** [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md)
 > walks through getting the Firefox extension signed by Mozilla (`make ext-sign`)
-> and installing it as the new-tab and home page on another person's PC. What the app sends where:
+> and installing it as the new-tab and home page, on your own PC or somebody else's. What the app sends where:
 > [docs/PRIVACY.md](docs/PRIVACY.md). What each version brought: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
@@ -457,7 +457,7 @@ What each tier holds, and where it routes:
 | Tier | Holds | Dev page | Plugin | Android |
 |---|---|---|---|---|
 | **S — Secrets** | access token, per-instance `client_id`/`secret`, scopes, instance | IndexedDB (dev-grade) | isolated `storage.local` [+WebCrypto] | `Preferences` (app-private) |
-| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the languages of stories, what to do with shared posts, the start page's choices (weather town, reader view, helper's name, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
+| **P — Profile** | learned topic tree + **per-topic affinity `a∈[−1,1]` + lock flags** (learned from opens / "not interested", or set in the dialog), **blocked outlet domains**, **saved stories**, text size and look, the outlet lists (main sources, regional, satire), the languages of stories, what to do with shared posts, the start page's choices (weather town, reader view, simple mode; the setup steps stay on the device), the user-edited knobs (time span, refresh interval), the UI language, the feed source (home or a list — account-bound) | IndexedDB | IndexedDB | IndexedDB |
 | **C — Cache** | the news pool (items + metadata + scores), the current and the last editions, what was read lately, per-outlet baseline **ring buffers**, **tag co-occurrence counts**, follows snapshot | IndexedDB | IndexedDB | IndexedDB |
 
 **Token (tier S).** A cookie can't carry it — no same-origin backend to receive it,
@@ -516,7 +516,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 - **Export** copies the portable PROFILE keys (`topics:tree`, `topics:splits`, `blockedOutlets`,
   `feedKnobs`, `progressiveKnobs`, `backgroundRefresh`, `uiLocale`, `appearance`,
   `savedStories`, `storyLanguages`, `sharedPosts`, the outlet lists `primarySources`, `regionalOutlets`, `satireSources`, `notSatire`, `homeRegion`, and
-  the start page's `weatherPlace`, `readerView`, `helperName`, `simpleMode`) with the storage
+  the start page's `weatherPlace`, `readerView`, `simpleMode`) with the storage
   revision each was written with, skipping any whose revision is stale. Account-bound keys
   (`feedSource`, `setupState`, `hashtagFollow`), `explainRanking` (a tool for this device), SECRET and CACHE are never read. The download is a Blob behind
   an `<a download>` — no `window.open`, no new tab.
@@ -830,9 +830,9 @@ The news pool keeps itself fresh — and the page still.
   `ui.edition.staleRefreshMs`, and could. The stories on the page stay as they are; where
   the control needs more room (a row of its own on a phone) the page scrolls along.
 - **Trouble in plain words.** [`plainStatus`](src/ui/plainStatus.ts) says what a
-  problem means for the user and whom to ask — *"No new stories since yesterday 5 PM.
-  Please let Anna know."* — and only when it matters; the technical message and its
-  button (**Sign in again**, **Try again**) wait behind "For the helper". Offline
+  problem means and what to do — *"There have been no new stories since 5 PM yesterday.
+  Please sign in again."* — and only when it matters; the technical message and its
+  button (**Sign in again**, **Try again**) stand below, in simple mode behind "What you can do". Offline
   names the edition on screen. After a rate limit the scheduler waits until the
   server's reset. A message that comes while the page is being looked at waits for the
   next view, so no story moves; only "offline" and "signed out" show at once, if the page
@@ -924,8 +924,8 @@ The news pool keeps itself fresh — and the page still.
   sources**, which stand for a story several outlets report and matter more on the
   overview; which are **satire**; the **region** the user lives in, by the name of a village; hidden websites) · *Topics* · *Reading and weather* · *Simple
   mode* · *Back up and sign out*. Every change takes effect at once. In **simple mode**
-  the settings are a short window with text size, appearance and whom to ask for help;
-  the rest waits behind *For the helper*, and Sources and Interests leave the top line.
+  the settings are a short window with text size and appearance;
+  the rest waits behind *All settings*, and Sources and Interests leave the top line.
 - **Only the languages one reads.** Followed accounts boost what they like, in any
   language. *Settings → News → Languages of stories* limits the page to a chosen set,
   strictly: no story in another language in any block, among *Also in …*, in the number
@@ -985,13 +985,12 @@ The extension *is* the browser's new-tab page, so it does a start page's jobs to
 - **Reader view** — in Firefox on a computer, articles open in the browser's reader
   view (on by default), falling back to the normal page where the reader has
   nothing to show; closing the tab returns to the page.
-- **For the person who helps** — their name for plain messages ("Bitte sagen Sie
-  Anna Bescheid"), the setup checklist, and simple mode.
+- **Set up in one go** — the setup checklist, for oneself or for somebody else, and simple mode.
 
 None of it costs a request when the page opens. How it works:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#start-page-services); what is sent
-where: [docs/PRIVACY.md](docs/PRIVACY.md); the helper's checklist:
-[docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md#c4-setting-it-up-for-someone--the-helpers-list).
+where: [docs/PRIVACY.md](docs/PRIVACY.md); the checklist, step by step:
+[docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md#c4-setting-it-up-step-by-step).
 
 ### Topics followed automatically
 

@@ -146,6 +146,17 @@ for (const locale of fileLocales) {
   }
 }
 
+// ---- who is spoken to ---------------------------------------------------------------
+
+{
+  // The page is for anybody, also for whoever has set it up for themselves: there is nobody else to ask or to tell.
+  const SOMEBODY_ELSE = /\bhelfer|\bbescheid\b|wenden sie sich an|eingerichtet hat|für jemanden|\bhelper\b|\bset up (?:this|the) page\b|\blet \{?\w+\}? .*know\b|for someone\b/i;
+  for (const locale of fileLocales) {
+    const said = [...leaves(readJson(`public/lang/${locale}.json`))].filter(([, { value }]) => SOMEBODY_ELSE.test(JSON.stringify(value))).map(([path]) => path);
+    check(`${locale}: no text sends the user to the person who set the page up`, said.length === 0, said.join(", "));
+  }
+}
+
 // ---- the names of the views -------------------------------------------------------
 
 {

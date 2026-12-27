@@ -1,6 +1,6 @@
-# Installing Fedi News on someone's Firefox (Windows 11)
+# Installing Fedi News in Firefox (Windows 11)
 
-This guide is for putting the dashboard on another person's PC so that it simply
+This guide is for putting the dashboard on a PC, your own or another person's, so that it simply
 **is** the start page there: every new tab and the home button show the news. It runs in ordinary release Firefox, stays installed across restarts and
 updates, and needs **no Firefox setting weakened, no server and no background
 program** — just one add-on file.
@@ -13,7 +13,7 @@ command here does the whole round trip.
 
 - **Part A** — one-time setup on your machine (≈ 15 minutes)
 - **Part B** — making a signed release (`make ext-sign`, each time)
-- **Part C** — on the PC of the person you set it up for (install, first sign-in, later updates)
+- **Part C** — on the PC it is for (install, first sign-in, later updates)
 - **Part D** — optional automatic updates
 - **Part E** — fallbacks, and why other routes were not taken
 
@@ -261,10 +261,11 @@ If a notice at the top ever says **"Stories are missing their pictures
 and summaries"** (German: "Bei den Nachrichten fehlen Bilder und
 Zusammenfassungen"), the website permission from C.1 was switched off (e.g. in
 the add-on's settings). Click **Allow access** ("Zugriff erlauben") and confirm in
-Firefox's prompt; the notice disappears. In simple mode it says that pictures are missing
-and whom to tell; the button is behind **For the helper** ("Für Helfer").
+Firefox's prompt; the notice disappears. In simple mode the button is behind **What you can do** ("Was Sie tun können").
 
-### C.4 Setting it up for someone — the helper's list
+### C.4 Setting it up, step by step
+
+Written for whoever sets it up for another person; for yourself it is the same list.
 
 Everything here is optional, takes ten minutes, and is done once. The **setup** after
 signing in goes through it in this order; every step can be skipped or changed later in
@@ -295,9 +296,7 @@ brings the list back.
    follow a paper or broadcaster from there. Without a town there is no such section. Later: Settings → *Sources*.
 6. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
    it together on that screen. Light or dark is under Settings → *Display*.
-7. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for
-   messages that tell the person whom to ask when something stops working.
-8. **Extras** ("Zusätzliches"), three switches:
+7. **Extras** ("Zusätzliches"), three switches:
    - **Open articles in reader view** ("Artikel in der Leseansicht öffnen") is already on:
      articles open as large, plain text in Firefox's reader. Show the person **once** that
      closing the tab (`Ctrl`+`W` or the ✕) brings them back. The reader's **Text and layout**
@@ -312,14 +311,14 @@ brings the list back.
      ("Interessen"). Agree on it with them: it changes something on their account
      ([PRIVACY.md](PRIVACY.md#1-your-mastodon-server--the-one-you-sign-in-to)). What is
      followed, and why, is listed under Settings → *Topics*.
-9. **Finish: simple mode** ("Einfacher Modus"), last: it takes Sources and Interests out of the
-   top line and leaves text size, appearance and your name in the settings; the rest is
-   behind *For the helper* ("Für Helfer"). It is a tidier page, not a lock.
-10. Open a new tab and check: the page and the weather are there straight away. Show the
+8. **Finish: simple mode** ("Einfacher Modus"), last, if a plainer page is wanted: it takes Sources and Interests out of the
+   top line and leaves text size and appearance in the settings; the rest is
+   behind *All settings* ("Alle Einstellungen"). It is a tidier page, not a lock.
+9. Open a new tab and check: the page and the weather are there straight away. Show the
    person **"Show n new stories"** ("… neue Meldungen anzeigen") — nothing on the page
    changes until it is pressed or the page is opened after a break — and **Save**
    ("Merken").
-11. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
+10. **Save a backup:** Settings → *Back up and sign out* → **Save to a file**. It contains all of
    the above (but not the sign-in), so a new computer is set up by loading it. On the
    new computer Firefox asks for the location permission again: Settings →
    *Reading and weather* → **Allow**.

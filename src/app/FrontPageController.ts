@@ -39,7 +39,7 @@ import { placesOf } from "../explain/story.js";
 import { BoostLog } from "../explain/BoostLog.js";
 import type { TopicScoreFn } from "../topics/TopicScorer.js";
 import { ExplainSwitch } from "./ExplainSwitch.js";
-import { plainStatus, whomToAsk } from "../ui/plainStatus.js";
+import { plainStatus } from "../ui/plainStatus.js";
 import { actionLabel } from "../ui/statusText.js";
 import { retryAtOf, toAppError, type AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
@@ -851,10 +851,10 @@ export class FrontPageController {
     void this.showTrouble();
   }
 
-  /** What is wrong, in words for the user, if it is worth saying; the fix is behind "For the helper". */
+  /** What is wrong, in words for the user, if it is worth saying; the fix is behind "What you can do". */
   async showTrouble(): Promise<void> {
-    const { services, instance } = this.deps;
-    const [lastRefreshAt, helperName] = await Promise.all([this.deps.lastRefreshAt(), services.prefs.helperName()]);
+    const { instance } = this.deps;
+    const lastRefreshAt = await this.deps.lastRefreshAt();
     this.refreshedAt = lastRefreshAt;
     let status = plainStatus({
       error: this.error?.kind ?? null,
@@ -864,13 +864,12 @@ export class FrontPageController {
       lastRefreshAt,
       editionAt: this.page.shown?.composedAt ?? null,
       now: Date.now(),
-      helperName,
       instance,
       asked: this.asked,
     });
     // Without any story the empty page itself says why.
     if (!this.page.shown && status?.situation !== "offline") status = null;
-    // The page has only just begun to look, and says so: no reason yet to send for help.
+    // The page has only just begun to look, and says so: no reason yet for alarm.
     if (this.isOverdue && this.overdue!.failures === 0 && !this.isCutOff) status = null;
     if (this.isCutOff || !status) this.poolChanged(); // the update control goes by it as well
     const why = { urgent: this.isCutOff, asked: this.asked };
@@ -893,16 +892,12 @@ export class FrontPageController {
     const access = this.deps.platform.hostAccess;
     if (!access) return;
     const { prefs } = this.deps.services;
-    const [granted, simple, helperName] = await Promise.all([
-      attempt("check the website permission", access.granted()),
-      prefs.simpleMode(),
-      prefs.helperName(),
-    ]);
+    const [granted, simple] = await Promise.all([attempt("check the website permission", access.granted()), prefs.simpleMode()]);
     const s = getStrings().hostAccess;
     const why = { urgent: true, asked: answered !== undefined };
     if (granted !== false) return this.page.setNotice("pictures", null, why);
     this.page.setNotice("pictures", {
-      text: simple ? `${s.picturesMissing} ${whomToAsk(helperName)}` : s.title,
+      text: simple ? s.picturesMissing : s.title,
       helper: {
         text: answered === false ? `${s.body} ${s.declined}` : s.body,
         // Straight into the request — no await before it (user-gesture rule).

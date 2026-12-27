@@ -2,7 +2,7 @@ import type { SetupProgress, SetupStep, StepState } from "../startpage/SetupStor
 import { getConfig } from "../config/Config.js";
 import { getStrings, format, formatList, plural } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
-import { setChoice, switchInput, textField } from "./formParts.js";
+import { setChoice, switchInput } from "./formParts.js";
 import { icon } from "./icons.js";
 import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
@@ -29,8 +29,7 @@ interface StepParts {
 }
 
 /**
- * The setup checklist: what a helper goes through once for the person who will
- * read the page. One step is open at a time; the others show what was chosen. It is
+ * The setup checklist: what whoever sets the page up goes through once, for themselves or for somebody else. One step is open at a time; the others show what was chosen. It is
  * a page of its own in place of the news, which are fetched meanwhile.
  */
 export class SetupView {
@@ -64,7 +63,6 @@ export class SetupView {
         body: () => this.textSize(),
         value: () => ({ normal: settings.textSizeNormal, large: settings.textSizeLarge, xlarge: settings.textSizeXLarge })[v().appearance.textSize],
       },
-      helperName: { body: () => this.helper(), value: () => v().helperName },
       extras: { body: () => this.extras(), value: () => "" },
       simpleMode: { body: () => this.finish(), value: () => "" },
     };
@@ -266,18 +264,6 @@ export class SetupView {
     });
     setChoice(size, v.appearance.textSize);
     return [el("p", "hint", getStrings().setup.textSizeText), size, this.next("textSize", null)];
-  }
-
-  private helper(): HTMLElement[] {
-    const s = getStrings().setup;
-    const v = this.values!;
-    const name = textField("setup-helper", s.helperLabel, v.helperName, getConfig().startPage.plainStatus.maxHelperNameChars, (value) => {
-      v.helperName = value.trim();
-      void this.opts.actions.onHelperName(value).then((saved) => (v.helperName = saved));
-    });
-    const field = el("label", "field");
-    field.append(el("span", "field__label", s.helperLabel), name);
-    return [el("p", "hint", s.helperText), field, this.next("helperName", () => name.value.trim() !== "")];
   }
 
   private extras(): HTMLElement[] {

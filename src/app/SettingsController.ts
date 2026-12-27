@@ -118,11 +118,6 @@ export class SettingsController {
         void this.write(prefs.setSimpleMode(on)).then(() => deps.onStartPage("simple"));
         void mark("simpleMode", on);
       },
-      onHelperName: async (name) => {
-        const saved = (await this.write(prefs.setHelperName(name))) ?? "";
-        await mark("helperName", saved !== "");
-        return saved;
-      },
       onBackgroundRefresh: (on) => {
         void this.write(settings.setBackgroundRefresh(on));
         if (!on) deps.onBackgroundOff();
@@ -255,10 +250,9 @@ export class SettingsController {
     const known = outletsIn(items.filter((i) => matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.satire) && !matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.notSatire)));
     // Not what somebody said is none, though Discover has marked it since: it isn't treated as satire either.
     this.satire = [...new Set([...marked.filter((id) => !lists.notSatire.has(id)), ...known.map((o) => o.id)])];
-    const [appearance, simpleMode, helperName, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
+    const [appearance, simpleMode, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
-      prefs.helperName(),
       prefs.readerView(),
       this.weather(),
       services.region.region(),
@@ -274,7 +268,6 @@ export class SettingsController {
     return {
       appearance,
       simpleMode,
-      helperName,
       feedSource: settings.feedSource,
       hours: settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
       refreshMinutes: Math.round(settings.progressiveKnobs.REFRESH_INTERVAL_MS / MINUTE_MS),

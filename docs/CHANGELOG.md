@@ -3,10 +3,20 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Unreleased
+## 0.9.7
 
 **Better**
 
+- **In German the last section is called "Vermischtes"**, as in a newspaper, no longer "Weitere Meldungen". In English it stays *More news*.
+- **Old articles don't stand among the day's news.** If somebody shares an article from last month, it waits behind the line at the end
+  of its section and says its date, with the year: "from April 18, 2021". The limit is a week. On a quiet day one in ten stories used to be older than that.
+- **No outlet's request for support is news.** Posts that ask for subscriptions, members or donations and lead to no article aren't on the overview,
+  never large and not among the videos.
+- **What somebody said, and nothing else, doesn't open the page.** If a headline is only a quote, it is mostly an interview. It is large
+  only if two newsrooms report it.
+- **Local papers' stories are home news.** What a paper has under one of its towns used to stand under *More news*. Now it is in the section of
+  your country, after the news that matters to the whole of it. If the town is in your region, it still is in *Your region*.
+- **No outlet fills *More news* any more.** Like every section it shows a few stories of each at first; the others are behind the line.
 - **What a story is about has to be clear before it decides the section.** If a website doesn't say where a story belongs, one topic among
   many was enough: an essay about parents stood under *Business*, because it mentions the railway. Now the topics have to agree, one in the headline
   counts more than the others, and a company's name alone doesn't make business news. If it isn't clear, the story stands under *More news*.
@@ -18,7 +28,24 @@ In plain words, for whoever uses the page or looks after it. How things work and
 - Discrimination, human rights, poverty and welfare belong to *Politics* now, and drugs to *Justice*. If you hide or like one of these, that applies to
   them, too.
 
-When you update, the news is fetched anew once. What you have read and saved, and your settings, stay.
+**Repaired**
+
+- **The same article twice in a section.** It happened when a website had given it a second address.
+- **A region that was set, and no word about its missing section after a reload.** The page says each time you open it that your region is still being set up, or that there are
+  too few stories from there; and in plainer words.
+
+**Gone**
+
+- **The name to ask for when something is wrong**, in the setup and the settings. The page says what to do instead, and the texts are
+  written for whoever uses it, set up by themselves or by somebody else. The name is deleted from this device.
+
+**The Android app is still a preview.** It has these changes, too, and still nobody has used it on a real phone.
+
+**When you update from 0.9.6**
+
+- The news is fetched anew once, so the first edition takes a little longer. If you had switched on *Explain the ranking*, the notes on editions made before are
+  gone. In the setup, should you open it again, the steps are open once more; what you chose in them holds.
+- What you have read and saved, the editions of the last days, your interests, sources, region and settings stay.
 
 ## 0.9.6
 

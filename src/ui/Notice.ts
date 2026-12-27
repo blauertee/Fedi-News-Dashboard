@@ -10,7 +10,7 @@ export interface NoticeAction {
 export interface Notice {
   text: string;
   action?: NoticeAction;
-  /** What is technically wrong and the button that fixes it, behind "For the helper". */
+  /** What is technically wrong and the button that fixes it, behind "What you can do". */
   helper?: { text: string; action: NoticeAction | null };
   /** A passing remark: one quiet line, gone with the next step. */
   line?: boolean;
@@ -49,7 +49,7 @@ export class NoticeSlot {
     return this.element.classList.contains("notices--gone") ? null : this.shownKind;
   }
 
-  /** In simple mode the technical part waits behind "For the helper"; else it is said straight away. */
+  /** In simple mode the technical part waits behind "What you can do"; else it is said straight away. */
   setSimple(simple: boolean): void {
     this.simple = simple;
   }
@@ -108,7 +108,7 @@ function draw(n: Notice, simple: boolean): HTMLElement {
       toggle.setAttribute("aria-expanded", String(!more.hidden));
     });
     toggle.setAttribute("aria-expanded", "false");
-    toggle.append(getStrings().notice.forHelper, icon("down", true));
+    toggle.append(getStrings().notice.whatToDo, icon("down", true));
     if (simple) box.append(toggle);
     box.append(more);
   }

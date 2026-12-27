@@ -81,6 +81,9 @@ const Q = {
     .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5)).map((x) => x.what)`,
 };
 
+/** Any text on the page, shown or not, that sends the user to somebody else — or a name such as was stored for that until 0.9.6; null: none. */
+const ELSEWHERE = "(document.body.textContent.match(/.{0,30}(?:Anna\\b|Bescheid|eingerichtet hat|wenden Sie sich an|Für Helfer|For the helper|who set up this page).{0,30}/)?.slice(0, 1) ?? null)";
+
 async function session(name, { width = 1366, height = 768, lang = "de-DE", now = EVENING, seed, route = server().route, before = "", theme } = {}) {
   const browser = await launch({ width, height, args: ["--disable-web-security", `--lang=${lang}`, `--accept-lang=${lang}`, "--autoplay-policy=no-user-gesture-required"], quiet: true }); // a scripted click is no gesture
   const { send } = browser;
@@ -867,25 +870,45 @@ const scenarios = {
       check("…and the weather is there before the news", seen.indexOf("weather") >= 0 && seen.indexOf("weather") < seen.indexOf("news"), seen);
       reportErrors(s);
     } finally { s.close(); }
+
+    // Only what is known of the stories has another form now, not the edition.
+    const kept = await session("updated-pool", { now: NOON, seed: seedScript({ items: pool(60, NOON), lastFetchAt: NOON - 5 * MINUTE }), route: fake.route, before: watch });
+    try {
+      const page = "[window.__fedi.page().id, ...[...document.querySelectorAll('.view .story')].map((e) => e.dataset.url)].join()";
+      await kept.until(Q.order, (o) => o.length > 0);
+      const before = await kept.ev(page);
+      await kept.ev(`window.__fedi.storage.set("CACHE", "wallItems", ${JSON.stringify(pool(60, NOON))}, ${REV.wallItems - 1}).then(() => 1)`);
+      await reload(kept.send);
+      await kept.until(Q.order, (o) => o.length > 0);
+      check("after an update that discards the stories only: the edition stands as it was, at once", (await kept.ev(page)) === before && !(await kept.ev("window.__seen")).some((x) => x === "waiting" || x === "empty"), await kept.ev("window.__seen"));
+      const fetched = await kept.until(`window.__fedi.storage.get("CACHE", "wallItems", ${REV.wallItems}).then((w) => w?.length ?? 0)`, (n) => n >= 60, 30_000);
+      check("…the news are fetched anew behind it", fetched >= 60 && (await kept.ev(page)) === before, fetched);
+      reportErrors(kept);
+    } finally { kept.close(); }
   },
 
   /** (8) Signed out by the server. */
   async signedOut() {
-    for (const [helper, want] of [["Anna", "Bitte sagen Sie Anna Bescheid."], ["", "Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat."]]) {
-      const profile = { ...(helper ? { helperName: [helper, 1] } : {}), simpleMode: [true, 1] };
-      const s = await session("signed-out", { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING - 20 * MINUTE, profile }), route: server({ apiStatus: 401, delayMs: 1200 }).route });
+    for (const simple of [true, false]) {
+      // Until 0.9.6 there was a name to ask for here.
+      const profile = { helperName: ["Anna", 1], simpleMode: [simple, 1] };
+      const s = await session(`signed-out${simple ? "-simple" : ""}`, { seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING - 20 * MINUTE, profile }), route: server({ apiStatus: 401, delayMs: 1200 }).route });
       try {
         const said = await s.until(Q.notice, Boolean, 20_000);
-        check(`[helper: ${helper || "none"}] a rejected sign-in, in plain words`, said.startsWith("Seit heute 16 Uhr kommen keine neuen Nachrichten.") && said.endsWith(want), said);
+        check(`[${simple ? "simple mode" : "usual"}] a rejected sign-in, in plain words: what it means, and what to do`, said.startsWith("Seit heute 16 Uhr kommen keine neuen Nachrichten. Bitte melden Sie sich neu an."), said);
+        check("…nobody else to ask, nor the name that was stored for it", (await s.ev(ELSEWHERE)) === null && (await s.until("window.__fedi.storage.list('PROFILE').then((k) => k.includes('helperName'))", (there) => !there)) === false, await s.ev(ELSEWHERE));
         check("…the edition stays", (await s.ev(Q.order)).length === 7);
         check("…no button that couldn't help", (await s.until(Q.update, (u) => u.state === "silent")).state === "silent");
         await s.shot("over");
         check("…it stands above the stories", (await s.ev("document.querySelector('.notice').getBoundingClientRect().bottom < document.querySelector('.lead').getBoundingClientRect().top")) === true);
         check("…no claim to be up to date", (await s.until(Q.state, (v) => v === "")) === "");
-        check("…the fix is there, but not in the way", (await s.ev("document.querySelector('.notice__helper').hidden")) === true);
-        await s.shot(helper ? "named" : "unnamed");
-        await s.click(".notice__toggle");
-        check("…for the helper", (await s.ev("document.querySelector('.notice__fix').textContent")) === DE.errors.signInAgain && (await s.ev("document.querySelector('.notice__helper').offsetParent !== null")));
+        check(simple ? "…the fix is there, but not in the way" : "…with the button beside it", (await s.ev("document.querySelector('.notice__helper').hidden")) === simple);
+        await s.shot("notice");
+        if (simple) {
+          check("…behind words that say so", (await s.ev("document.querySelector('.notice__toggle').textContent")) === "Was Sie tun können");
+          await s.click(".notice__toggle");
+        }
+        check("…one press signs in again", (await s.ev("document.querySelector('.notice__fix').textContent")) === DE.errors.signInAgain && (await s.ev("document.querySelector('.notice__helper').offsetParent !== null")));
         reportErrors(s);
       } finally { s.close(); }
     }
@@ -1007,7 +1030,7 @@ const scenarios = {
   async setup() {
     const step = "document.querySelector('.is-open')?.dataset.step ?? null";
     const rows = "[...document.querySelectorAll('.step-row')].map((r) => r.dataset.step + ':' + (r.classList.contains('is-done') ? 'done ' : r.classList.contains('is-skipped') ? 'skipped ' : '') + (r.querySelector('small')?.textContent ?? ''))";
-    const state = "window.__fedi.storage.get('PROFILE', 'setupState', 4)";
+    const state = "window.__fedi.storage.get('PROFILE', 'setupState', 5)";
     {
       const fake = server({ timeline: Array.from({ length: 120 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING)) });
       const s = await session("setup", { height: 650, route: fake.route });
@@ -1051,10 +1074,8 @@ const scenarios = {
         // Reloaded in the middle: it goes on where it was.
         await s.until(`${state}.then((v) => v.steps.town)`, Boolean);
         await reload(s.send);
-        check("opened again in the middle: the first open step", (await s.until(step, Boolean)) === "helperName", await s.ev(rows));
+        check("opened again in the middle: the first open step", (await s.until(step, Boolean)) === "extras", await s.ev(rows));
         check("…and what was chosen is still there", (await s.until(rows, (r) => r[3].includes(names[0])))[3].startsWith(`primarySources:done ${names[0]} und ${names[1]}`), await s.ev(rows));
-        await s.ev("(() => { const i = document.querySelector('#setup-helper'); i.value = 'Anna'; i.dispatchEvent(new Event('change')); return 0; })()");
-        await next();
         check("the optional features: following topics is off, and is switched on here", (await s.ev(step)) === "extras" && (await s.ev("document.querySelector('#setup-hashtags').checked")) === false);
         await s.shot("extras");
         await s.click("#setup-hashtags");
@@ -1068,17 +1089,17 @@ const scenarios = {
         await s.click("#setup-finish");
         await s.until("!document.querySelector('#setup')", Boolean);
         check("finished: the news, in simple mode", (await s.until(Q.order, (o) => o.length > 0, 30_000)).length > 0 && (await s.ev("document.querySelector('#discover-btn').offsetParent")) === null);
-        const kept = await s.ev(`Promise.all([${state}, ...["primarySources", "helperName", "simpleMode"].map((k) => window.__fedi.storage.get("PROFILE", k, 1))])`);
-        check("…everything stored", kept[0].running === false && kept[0].steps.simpleMode === "done" && kept[1].length === 2 && kept[2] === "Anna" && kept[3] === true, kept);
+        const kept = await s.ev(`Promise.all([${state}, ...["primarySources", "simpleMode"].map((k) => window.__fedi.storage.get("PROFILE", k, 1))])`);
+        check("…everything stored", kept[0].running === false && kept[0].steps.simpleMode === "done" && kept[1].length === 2 && kept[2] === true, kept);
         await reload(s.send);
         await s.until(Q.order, (o) => o.length > 0);
         check("…and it doesn't come up again", (await s.ev("document.querySelector('#setup')")) === null);
         await s.click("#settings-btn");
         await s.until(Q.dialog, Boolean);
-        await s.click("#settings-for-helper");
+        await s.click("#settings-all");
         await s.click("#settings-tab-simple");
         await s.click("#settings-setup");
-        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 9).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
+        check("opened again from the settings, everything settled", (await s.until(step, Boolean)) === "simpleMode" && (await s.ev(rows)).slice(0, 8).every((r) => /:(done|skipped) /.test(r)), await s.ev(rows));
         await s.click("#setup-later");
         check("\"Continue later\": back to the news", (await s.until("!document.querySelector('#setup') && document.querySelector('#front-page').offsetParent !== null", Boolean)) === true);
         reportErrors(s);
@@ -1087,7 +1108,7 @@ const scenarios = {
     for (const lang of ["de-DE", "en-US"]) {
       for (const [width, height, textSize] of [[1366, 650, "normal"], [1093, 520, "large"], [390, 844, "large"]]) {
         const tag = `${lang} ${width}`;
-        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], setupState: [{ steps: {}, running: true, offered: true }, 4] } });
+        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], setupState: [{ steps: {}, running: true, offered: true }, 5] } });
         const s = await session(`setup-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", seed });
         try {
           for (let at = await s.until(step, Boolean); at; ) {
@@ -1693,7 +1714,7 @@ const scenarios = {
       await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
       await s.click(".menu [data-action=less]");
       await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', town: 'skipped', region: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 4)");
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', town: 'skipped', region: 'skipped', textSize: 'done', extras: 'done' }, running: false, offered: true }, 5)");
       for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
         await s.click(button);
         await sleep(300);
@@ -1744,7 +1765,7 @@ const scenarios = {
           await s.click("#settings-btn");
           await s.until(Q.dialog, Boolean);
           check(`${tag} the switch is not in the short settings`, !(await s.ev(visible("#settings-hashtags"))));
-          await s.click("#settings-for-helper");
+          await s.click("#settings-all");
           await s.click("#settings-tab-topics");
         } else await settings(s);
         check(`${tag} …it is off, with a sentence on what it does`, (await s.ev("document.querySelector('#settings-hashtags').checked")) === false && (await s.ev("document.querySelector('#settings-page-topics').innerText")).includes(T.hint));
@@ -2027,7 +2048,7 @@ const scenarios = {
         if (simple) {
           await s.click("#settings-btn");
           await s.until(Q.dialog, Boolean);
-          await s.click("#settings-for-helper");
+          await s.click("#settings-all");
           await s.key("Escape");
           await s.until(Q.dialog, (d) => d === null);
           // The setup has the same picker; here through the message a refresh sends.
@@ -2084,7 +2105,7 @@ const scenarios = {
         }
         const raw = {};
         const look = async (where) => {
-          const found = await s.ev(Q.raw);
+          const found = [...(await s.ev(Q.raw)), ...((await s.ev(ELSEWHERE)) ?? [])];
           if (found.length > 0) raw[where] = found;
         };
         await look("overview");
@@ -2239,7 +2260,7 @@ const scenarios = {
       await s.key("Escape");
       await s.click("#settings-btn");
       await s.until(Q.dialog, Boolean);
-      check("settings: text size, look and whom to ask — the rest behind one button", (await s.ev(visible("#settings-for-helper"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-short').textContent")).includes("Bitte wenden Sie sich an Anna."));
+      check("settings: text size and look — all of them behind one button", (await s.ev(visible("#settings-all"))) && !(await s.ev(visible("#settings-hours"))) && (await s.ev("document.querySelector('#settings-short').textContent")).includes(DE.settings.all) && (await s.ev(ELSEWHERE)) === null, await s.ev(ELSEWHERE));
       await s.shot("simple");
       const size = () => s.ev("parseFloat(getComputedStyle(document.documentElement).fontSize)");
       check("normal text is the default", (await size()) === 16, await size());
@@ -2249,9 +2270,9 @@ const scenarios = {
       check("dark, at once", (await s.ev("getComputedStyle(document.body).backgroundColor")) === "rgb(17, 19, 22)");
       await s.click("input[name=settings-short-size][value=normal]");
       await s.click("input[name=settings-short-theme][value=light]");
-      await s.click("#settings-for-helper");
+      await s.click("#settings-all");
       const pages = await s.ev("[...document.querySelectorAll('.sets__nav button')].map((b) => b.textContent)");
-      check("\"For the helper\": seven short pages", JSON.stringify(pages) === JSON.stringify(Object.values(DE.settings.groups)), pages);
+      check("\"All settings\": seven short pages", JSON.stringify(pages) === JSON.stringify(Object.values(DE.settings.groups)), pages);
       await s.key("ArrowDown");
       check("…the arrow keys move between them", (await s.ev("document.activeElement.id")) === "settings-tab-news" && (await s.ev(visible("#settings-hours"))) && !(await s.ev(visible("#settings-language"))));
       await s.click("#settings-tab-sources");
@@ -2264,7 +2285,7 @@ const scenarios = {
       check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#pick-dialog .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
       for (const n of [1, 2, 3]) await s.click(`#pick-dialog .check:nth-child(${n}) input`);
       check("…three at most", (await s.ev("document.querySelectorAll('#pick-dialog input:disabled').length")) > 0);
-      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 4)", (v) => v?.steps.primarySources === "done"))?.steps.primarySources === "done");
+      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 5)", (v) => v?.steps.primarySources === "done"))?.steps.primarySources === "done");
       await s.click("#pick-done");
       check("…and named in the settings, which are still open", (await s.until("document.querySelector('#settings-page-sources .set__value').textContent", (t) => t.split(",").length === 3)).split(",").length === 3 && /settings/.test(await s.ev(Q.dialog)));
       await s.click("#settings-tab-simple");

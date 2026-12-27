@@ -60,8 +60,6 @@ export const HOME_REGION = { key: "homeRegion", rev: 1 } as const;
 export const READER_VIEW = { key: "readerView", rev: 1 } as const;
 /** Text size of the app's own reading view: a place in `reader.view.textSizes` (`startpage/StartPagePrefs`). */
 export const READING_SIZE = { key: "readingSize", rev: 1 } as const;
-/** Whom to ask when something is wrong, a name (`startpage/StartPagePrefs`). */
-export const HELPER_NAME = { key: "helperName", rev: 1 } as const;
 /** Simple mode, a boolean (`startpage/StartPagePrefs`). */
 export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
 /** Stories kept for later, a `SavedStory[]` (`app/SavedStore`). */
@@ -79,16 +77,16 @@ export const EXPLAIN_RANKING = { key: "explainRanking", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 3: whether the checklist is
- *  to be shown is kept beside the steps. Rev 4: the step `region`, for `regionalOutlets`. */
-export const SETUP_STATE = { key: "setupState", rev: 4 } as const;
+ *  to be shown is kept beside the steps. Rev 4: the step `region`, for `regionalOutlets`. Rev 5: no step `helperName`. */
+export const SETUP_STATE = { key: "setupState", rev: 5 } as const;
 /** Hashtags the app follows for the user, the switch for it and what was undone
  *  (`hashtags/HashtagStore`). Account-bound: both the consent and the record of
  *  what was changed belong to one Mastodon account, so it is never exported. */
 export const HASHTAG_FOLLOW = { key: "hashtagFollow", rev: 1 } as const;
 
 /**
- * PROFILE keys of features that are gone. Nothing reads them any more; a
+ * PROFILE keys of features that are gone. Nothing reads them any more, and what is left of them is deleted (`app/ProfileTransfer.forgetRetired`); a
  * settings file saved back then may still hold them, and loading it skips them
  * silently instead of calling the file damaged.
  */
-export const RETIRED_PROFILE_KEYS: readonly string[] = ["shortcuts", "dailyClip", "wallFilter"];
+export const RETIRED_PROFILE_KEYS: readonly string[] = ["shortcuts", "dailyClip", "wallFilter", "helperName"];

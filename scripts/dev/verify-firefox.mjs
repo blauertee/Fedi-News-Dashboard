@@ -517,8 +517,11 @@ try {
   if (prompt) {
     await chrome(`PopupNotifications.getNotification("addon-webext-permissions").mainAction.callback({});`);
   }
-  const hidden = await waitFor(() => page("return !document.querySelector('.notice')"), 4000);
-  check("accepting it takes the message away again", hidden);
+  // Another one may stand there then: the region that is set has no section in this edition.
+  const said = "return document.querySelector('.notice__text')?.textContent ?? ''";
+  const hidden = await waitFor(async () => (await page(said)) !== L.hostAccess.title, 4000);
+  const next = await page(said);
+  check(`accepting it takes the message away again${next ? `; what there is to say besides: "${next}"` : ""}`, hidden);
   const granted = await page(`return browser.permissions.contains({ origins: ["<all_urls>"] })`);
   check("…and the permission is back", granted === true);
 

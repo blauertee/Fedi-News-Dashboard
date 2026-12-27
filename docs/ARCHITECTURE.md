@@ -199,7 +199,7 @@ src/                        TypeScript only — compiled to native ES modules
   startpage/                The jobs of a browser start page — see "Start page services" below
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
     text.ts                 Tidying typed / remote short texts; ownFirst.ts: of towns found, the one at home first
-    StartPagePrefs.ts       PROFILE: weather town, reader view, helper's name, simple mode
+    StartPagePrefs.ts       PROFILE: weather town, reader view, simple mode
     SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device,
                             and whether the checklist is to be shown
     DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
@@ -247,7 +247,7 @@ src/                        TypeScript only — compiled to native ES modules
     ReadingView.ts          The reading view: bar, text, or why there is none; articleDom.ts: elements from the data
     phone.ts                Says on <html> whether the screen is a phone's held sideways (`data-short`)
     watchQueue.ts           "Watch all": the finite, user-started queue as a pure state machine
-    plainStatus.ts          Errors / offline / signed out in words for the reader; technical text behind it
+    plainStatus.ts          Errors / offline / signed out in plain words, and what to do; technical text behind it
     dom.ts                  el(): build small DOM pieces without innerHTML
     statusText.ts           Error kind → technical message + action
     DiscoverPanel.ts        Find news sources: filters, search, streamed rows, Follow / Follow all
@@ -1012,7 +1012,7 @@ Refreshes fill the **news pool**; the page shows an edition composed from it (be
   bounded by `refresh.scheduler.taskTimeoutMs` (`withDeadline`: abandoned runs
   can't commit and the lock is released). Failures are `AppError` kinds; the
   scheduler reports runs to `App` (and waits for a rate limit's reset);
-  `plainStatus` finds the words for the user, `statusText` those for the helper.
+  `plainStatus` finds the words for the user, `statusText` the technical ones below.
 - **Rebuilds.** A feed-source or time-span change clears the pool (items,
   both cursors, timestamp) and the editions under the lock, posts `reset` (other tabs
   reload settings and follow once the lock frees), cold-loads and composes anew.
@@ -1398,7 +1398,7 @@ weather, `ui/SettingsDialog` and
   because Firefox sometimes drops an address set earlier.
 - **Plain messages.** `plainStatus(input)` turns error kind, offline, signed-out and
   the last refresh time into a sentence for the reader and keeps
-  `technical: { text, action }` for the helper. `FrontPageController.showTrouble`
+  `technical: { text, action }`. `FrontPageController.showTrouble`
   places it, with the edition on screen as `editionAt`.
 - **Setup.** `SetupStore` records per device which steps are done or skipped —
   wherever they are set, in the settings too — and whether the checklist is running:
@@ -1407,7 +1407,7 @@ weather, `ui/SettingsDialog` and
   works with the same `SettingsActions` as the settings, and stores every change at
   once. The page behind it goes on as always; if main sources or a region were chosen
   before anybody saw the first edition, that is made again. `StartPagePrefs.simpleMode`
-  leaves Sources, Interests and the helper's settings out of sight.
+  leaves Sources, Interests and most settings out of sight.
 
 ## The reading view
 

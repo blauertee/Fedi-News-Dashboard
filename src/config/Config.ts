@@ -572,13 +572,12 @@ export interface StartPageConfig {
     minQueryChars: number;
     maxNameChars: number;
   };
-  /** ui/plainStatus.ts — messages for the person reading, not for a technician. */
+  /** ui/plainStatus.ts — messages in plain words, not a technician's. */
   plainStatus: {
     /** A server or network hiccup is mentioned only once nothing new has come for this long (ms). */
     quietMs: number;
-    /** …and the helper is suggested only after this long (ms). */
-    askHelperAfterMs: number;
-    maxHelperNameChars: number;
+    /** …and called unusual, with what one can do, only after this long (ms). */
+    unusualAfterMs: number;
     /** Hours at which morning, midday, afternoon and evening begin in what people say, ascending. */
     dayPartHours: number[];
   };
@@ -2196,8 +2195,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     plainStatus: {
       quietMs: 3 * 60 * 60 * 1000,
-      askHelperAfterMs: 24 * 60 * 60 * 1000,
-      maxHelperNameChars: 40,
+      unusualAfterMs: 24 * 60 * 60 * 1000,
       dayPartHours: [5, 11, 14, 18],
     },
   },

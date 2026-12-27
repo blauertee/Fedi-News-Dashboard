@@ -145,7 +145,7 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **An update** (from 0.9.1 on, once a second version is signed) → the page says that it is
       putting the edition together, then shows it; the weather is back, interests, saved stories
       and earlier editions are still there.
-- [ ] **Simple mode** → only *Saved* and *Settings* at the top; *For the helper* leads to
+- [ ] **Simple mode** → only *Saved* and *Settings* at the top; *All settings* leads to
       everything else.
 - [ ] **A backup** (Settings → *Back up and sign out*) → a file in the downloads; loaded on
       another computer it brings interests, sources, text size and saved stories.

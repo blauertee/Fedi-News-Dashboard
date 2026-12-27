@@ -873,7 +873,8 @@ export interface Strings {
   };
   /** ui/Notice.ts */
   notice: {
-    forHelper: string;
+    /** The technical part of a message, and the button that fixes it. */
+    whatToDo: string;
   };
   /** ui/HashtagSettings.ts, ui/hashtagText.ts, app/HashtagFeature.ts — hashtags followed for the user. `{tag}` throughout. */
   hashtags: {
@@ -966,12 +967,9 @@ export interface Strings {
     themeAuto: string;
     themeLight: string;
     themeDark: string;
-    help: string;
-    /** `{helper}` */
-    helpAsk: string;
-    helpAskSomeone: string;
-    forHelper: string;
-    forHelperText: string;
+    /** In simple mode: the button to all the others. */
+    all: string;
+    allText: string;
     /** The list of pages, for screen readers. */
     nav: string;
     groups: {
@@ -1083,7 +1081,7 @@ export interface Strings {
     empty: string;
     done: string;
   };
-  /** ui/SetupView.ts — for the helper who sets the page up. */
+  /** ui/SetupView.ts — for whoever sets the page up. */
   setup: {
     title: string;
     intro: string;
@@ -1103,7 +1101,6 @@ export interface Strings {
       town: string;
       region: string;
       textSize: string;
-      helperName: string;
       extras: string;
       simpleMode: string;
     };
@@ -1112,8 +1109,6 @@ export interface Strings {
     sharedText: string;
     primaryText: string;
     textSizeText: string;
-    helperText: string;
-    helperLabel: string;
     extrasText: string;
     finishText: string;
     finishButton: string;
@@ -1470,19 +1465,14 @@ export interface Strings {
       /** Where that is the app's own view (Android). */
       hintApp: string;
     };
-    helper: {
-      label: string;
-      hint: string;
-    };
     /** ui/plainStatus.ts — for the person reading, not for a technician. */
     status: {
       /** `{since}` */
       nothingNewSince: string;
       nothingNew: string;
       waiting: string;
-      /** `{helper}` */
-      askHelper: string;
-      askSomeone: string;
+      signIn: string;
+      tooLong: string;
       /** `{edition}` */
       offline: string;
       offlineNothing: string;

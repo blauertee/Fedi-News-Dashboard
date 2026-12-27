@@ -449,7 +449,7 @@ const scenarios = {
       text = await s.panel(".lead .readout");
       check("the big picture: says so, first among those that could", (await s.ev(Q.value("place", "Platz"))) === "Überblick: großes Bild" && !text.includes(DE.ranking.notRecorded) && text.includes("durften groß stehen"), text.slice(0, 300));
       const answers = await s.ev("[...document.querySelectorAll('#why-dialog .checklist li')].map((l) => [l.dataset.rule, l.querySelector('b').textContent])");
-      check("…it meets all thirteen conditions, those of its section among them, each in words", answers.length === 13 && answers.every(([, a]) => a === "Ja"), answers);
+      check("…it meets all fourteen conditions, those of its section among them, each in words", answers.length === 14 && answers.every(([, a]) => a === "Ja"), answers);
       const record = await s.ev(`window.__fedi.storage.peek('CACHE', 'editionExplanations').then(([e]) => { const a = e.articles.find((x) => x.url === ${JSON.stringify(lead)}); return { i: a.story.by.importance, older: a.story.whatIf[0].value, p: a.popularity, fav: a.favourites, boosts: a.reblogs, rank: a.story.rank, ranked: e.ranked }; })`);
       const de = (n) => n.toFixed(2).replace(".", ",");
       check("…its importance, popularity, reactions and rank are the recorded ones", (await s.ev(Q.value("importance", "Wichtigkeit"))) === de(record.i.value) && (await s.ev(Q.value("popularity", "Beliebtheit"))) === de(record.p) && text.includes(`Favoriten ${record.fav}, geteilt ${record.boosts}`) && (await s.ev(Q.value("place", "Rang nach Wichtigkeit"))) === `${record.rank.importance} von ${record.ranked}`, [record, await s.ev(Q.value("importance", "Wichtigkeit"))]);

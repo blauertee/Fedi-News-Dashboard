@@ -693,11 +693,11 @@
     "changeTown": "Ort ändern"
   },
   "notice": {
-    "forHelper": "Für Helfer"
+    "whatToDo": "Was Sie tun können"
   },
   "hashtags": {
     "label": "Themen automatisch abonnieren",
-    "hint": "Wird hier über Wochen oft über ein Thema gelesen, abonniert die Seite auf dem Mastodon-Konto den passenden Hashtag und zeigt im Überblick einige Meldungen mehr dazu. Jeder neue wird angekündigt und lässt sich zurücknehmen, beim Ausschalten werden alle abbestellt.",
+    "hint": "Lesen Sie über Wochen oft über ein Thema, abonniert die Seite auf Ihrem Mastodon-Konto den passenden Hashtag und zeigt im Überblick einige Meldungen mehr dazu. Jeder neue wird angekündigt und lässt sich zurücknehmen, beim Ausschalten werden alle abbestellt.",
     "list": "Automatisch abonniert",
     "none": "Bisher keiner. Bis die Seite sicher ist, vergehen meist einige Monate. Schneller geht es, wenn Sie ein Thema unter „Interessen anpassen“ auf „Viel mehr“ stellen.",
     "reason": {
@@ -778,11 +778,8 @@
     "themeAuto": "Automatisch",
     "themeLight": "Hell",
     "themeDark": "Dunkel",
-    "help": "Hilfe",
-    "helpAsk": "Bitte wenden Sie sich an {helper}.",
-    "helpAskSomeone": "Bitte wenden Sie sich an die Person, die diese Seite eingerichtet hat.",
-    "forHelper": "Für Helfer",
-    "forHelperText": "Alle weiteren Einstellungen",
+    "all": "Alle Einstellungen",
+    "allText": "Nachrichten, Quellen, Themen, Wetter und mehr",
     "nav": "Bereiche der Einstellungen",
     "groups": {
       "display": "Anzeige",
@@ -896,7 +893,7 @@
   },
   "setup": {
     "title": "Einrichten",
-    "intro": "Richten Sie die Seite für jemanden ein, Schritt für Schritt. Alles lässt sich später ändern.",
+    "intro": "Richten Sie die Seite ein, Schritt für Schritt. Alles lässt sich später ändern.",
     "later": "Später weitermachen",
     "next": "Weiter",
     "skip": "Überspringen",
@@ -912,7 +909,6 @@
       "town": "Wetter",
       "region": "Ihre Region",
       "textSize": "Schriftgröße",
-      "helperName": "Hilfe",
       "extras": "Zusätzliches",
       "simpleMode": "Fertig"
     },
@@ -920,11 +916,9 @@
     "languagesText": "In welchen Sprachen sollen Meldungen erscheinen? Meldungen in anderen Sprachen zeigt die Seite dann nicht, auch wenn jemand sie weiterempfiehlt.",
     "sharedText": "Was soll die Seite mit Meldungen machen, die keine Ihrer Quellen veröffentlicht, sondern nur jemand weitergegeben hat?",
     "primaryText": "Welche ein bis drei Medien sollen im Überblick einen Vorsprung haben?",
-    "textSizeText": "Am besten wählt die Größe, wer die Seite später liest. Sie ändert sich sofort.",
-    "helperText": "Wer hilft, wenn etwas nicht mehr geht? Der Name steht dann auf der Seite. Ein Vorname genügt.",
-    "helperLabel": "Vorname",
+    "textSizeText": "Wählen Sie die Größe, die sich an diesem Bildschirm bequem lesen lässt. Sie ändert sich sofort.",
     "extrasText": "Was Sie sonst noch an- oder ausschalten können.",
-    "finishText": "Im einfachen Modus zeigt die Seite nur noch die Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster. Alles andere finden Sie dort unter „Für Helfer“.",
+    "finishText": "Im einfachen Modus zeigt die Seite nur noch die Nachrichten, „Gemerkt“ und ein kurzes Einstellungsfenster. Alles andere finden Sie dort unter „Alle Einstellungen“.",
     "finishButton": "Einfachen Modus einschalten",
     "finishOther": "Ohne einfachen Modus fertig"
   },
@@ -1213,16 +1207,12 @@
       "hint": "Große, schlichte Schrift ohne Beiwerk. Zurück kommen Sie, indem Sie den Tab schließen. Seiten ohne lesbaren Text öffnen sich ganz normal.",
       "hintApp": "Nur der Text und die Bilder, gleich hier in der App. Was sich so nicht zeigen lässt, öffnen Sie im Browser."
     },
-    "helper": {
-      "label": "Wer hilft bei dieser Seite?",
-      "hint": "Ein Vorname genügt. Er erscheint, wenn etwas nicht mehr geht."
-    },
     "status": {
       "nothingNewSince": "Seit {since} kommen keine neuen Nachrichten.",
       "nothingNew": "Im Moment kommen keine neuen Nachrichten.",
       "waiting": "Die Seite versucht es von selbst weiter.",
-      "askHelper": "Bitte sagen Sie {helper} Bescheid.",
-      "askSomeone": "Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat.",
+      "signIn": "Bitte melden Sie sich neu an.",
+      "tooLong": "Das ist ungewöhnlich lange.",
       "offline": "Keine Internetverbindung. Sie sehen {edition}.",
       "offlineNothing": "Keine Internetverbindung. Sobald sie wieder da ist, kommen die Nachrichten von selbst.",
       "sinceToday": "heute {hour}",
@@ -1249,7 +1239,7 @@
   },
   "hostAccess": {
     "title": "Bei den Nachrichten fehlen Bilder und Zusammenfassungen",
-    "picturesMissing": "Bei den Nachrichten fehlen gerade Bilder.",
+    "picturesMissing": "Bei den Nachrichten fehlen gerade Bilder. Der Browser braucht dafür Ihre Erlaubnis.",
     "body": "Diese Seite darf die Webseiten der Medien nicht mehr lesen. Wenn Sie es wieder erlauben, bekommen neue Meldungen auch wieder Bilder und Zusammenfassungen.",
     "grant": "Zugriff erlauben",
     "declined": "Der Zugriff wurde nicht erlaubt. Sie können es jederzeit erneut versuchen."

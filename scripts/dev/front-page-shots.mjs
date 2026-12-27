@@ -122,9 +122,9 @@ const OVER = {
   read: `window.open = () => null; [...document.querySelectorAll(".view:not([hidden]) .item .title a")].slice(0, 4).forEach((a) => a.click()); ${wait(500)} ${click("#saved-btn")} ${wait(500)} ${click("#saved-tab-read")}`,
   interests: click("#interests-btn"),
   settings: click("#settings-btn"),
-  ...Object.fromEntries(["display", "news", "sources", "topics", "extras", "simple", "account"].map((p) => [`settings-${p}`, `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click(`#settings-tab-${p}`)}`])),
-  pick: `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click("#settings-tab-sources")} ${click("#settings-primary")}`,
-  logout: `${click("#settings-btn")} ${wait(500)} ${click("#settings-for-helper")} ${wait(300)} ${click("#settings-logout")}`,
+  ...Object.fromEntries(["display", "news", "sources", "topics", "extras", "simple", "account"].map((p) => [`settings-${p}`, `${click("#settings-btn")} ${wait(500)} ${click("#settings-all")} ${wait(300)} ${click(`#settings-tab-${p}`)}`])),
+  pick: `${click("#settings-btn")} ${wait(500)} ${click("#settings-all")} ${wait(300)} ${click("#settings-tab-sources")} ${click("#settings-primary")}`,
+  logout: `${click("#settings-btn")} ${wait(500)} ${click("#settings-all")} ${wait(300)} ${click("#settings-logout")}`,
   player: `${click("#tab-videos")} ${wait(300)} ${click(".view:not([hidden]) .title a")}`,
 };
 for (const view of views) {

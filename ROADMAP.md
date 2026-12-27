@@ -224,12 +224,12 @@ _Storage seam_
 - [x] One story per event ("Also in …"), main and regional sources, "What happened next"
 - [x] Read, save, dismiss and block without moving another story; exact undo
 - [x] Saved stories (in the settings file) and recently read ones
-- [x] Simple mode; settings for everybody and for the helper; text size, light and dark
-- [x] Plain messages for the user, the technical fix behind "For the helper"
+- [x] Simple mode with a short window of settings, all of them one button away; text size, light and dark
+- [x] Plain messages that say what to do, the technical part below
 - [x] **Done when:** opening the page five times in one edition shows the identical page while
       refreshes go on behind it (`scripts/dev/verify-front-page.mjs`), and a warm open on a slow
       computer blocks for no more than 200 ms (`scripts/dev/front-page-perf.mjs`)
-- [x] A setup checklist for the helper (`ui/SetupView.ts`, `startpage/SetupStore.ts`): after the
+- [x] A setup checklist (`ui/SetupView.ts`, `startpage/SetupStore.ts`): after the
       first sign-in, and again from the settings
 - [x] Settings in short pages; sign-in, Discover, Interests and the confirmations in the same
       design (`ui/dialog.ts`, `ui/formParts.ts`)

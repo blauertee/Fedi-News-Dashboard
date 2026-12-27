@@ -1,8 +1,7 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { HELPER_NAME, READER_VIEW, READING_SIZE, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
+import { READER_VIEW, READING_SIZE, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
-import { tidyText, isTidyText } from "./text.js";
 import { isWeatherPlace, type WeatherPlace } from "./weather/weather.js";
 
 const log = createLogger("start-page");
@@ -47,21 +46,7 @@ export class StartPagePrefs {
     return this.save(READING_SIZE, size);
   }
 
-  /** The name of the person who looks after this page; "" if none was given. */
-  async helperName(): Promise<string> {
-    const v = await this.storage.get<unknown>("PROFILE", HELPER_NAME.key, HELPER_NAME.rev);
-    return isHelperName(v) ? v : "";
-  }
-
-  /** Saves the tidied name (empty clears it) and returns what was saved. */
-  async setHelperName(raw: string): Promise<string> {
-    const name = tidyText(raw, getConfig().startPage.plainStatus.maxHelperNameChars);
-    if (name) await this.save(HELPER_NAME, name);
-    else await this.storage.delete("PROFILE", HELPER_NAME.key);
-    return name;
-  }
-
-  /** Simple mode: the plain page for the reader, chosen by the helper as the last setup step. */
+  /** Simple mode: the plain page, chosen as the last setup step. */
   async simpleMode(): Promise<boolean> {
     return (await this.storage.get<unknown>("PROFILE", SIMPLE_MODE.key, SIMPLE_MODE.rev)) === true;
   }
@@ -78,8 +63,4 @@ export class StartPagePrefs {
 
 export function isReadingSize(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < getConfig().reader.view.textSizes.length;
-}
-
-export function isHelperName(v: unknown): v is string {
-  return isTidyText(v, getConfig().startPage.plainStatus.maxHelperNameChars);
 }

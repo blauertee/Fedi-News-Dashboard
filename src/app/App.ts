@@ -14,7 +14,7 @@ import { interestRows } from "../topics/interestRows.js";
 import { TopicCatalog } from "../topics/TopicCatalog.js";
 import { LogoutDialog } from "../ui/LogoutDialog.js";
 import { ProfileTransferSection } from "../ui/ProfileTransferSection.js";
-import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
+import { forgetRetired, ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
 import { steppedBack } from "../ui/overlays.js";
@@ -399,6 +399,7 @@ export class App {
       discover: this.createDiscover(api, services),
     };
     void attempt("note a setup step", services.setup.mark("signedIn"));
+    void attempt("forget settings nothing reads any more", forgetRetired(this.platform.storage));
     this.installOnlineState();
     this.wallChannel.subscribe((msg) => this.onWallMessage(msg));
     // A tab that was frozen or discarded may have missed messages: catch up from
@@ -601,7 +602,7 @@ export class App {
     if (await flags.takeResume()) return this.session?.discover.open();
     if (this.session?.setup.isShown) return; // finding sources is its first step
     if (!getConfig().ui.discover.firstRunAutoOpen || (this.session?.pool.currentItems.length ?? 0) > 0) return;
-    if (await this.session?.services.prefs.simpleMode()) return; // that is the helper's to do
+    if (await this.session?.services.prefs.simpleMode()) return; // it shows the news and nothing else by itself
     if (await flags.takeFirstRun()) this.session?.discover.open();
   }
 

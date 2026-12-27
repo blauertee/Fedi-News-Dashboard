@@ -693,11 +693,11 @@
     "changeTown": "Change town"
   },
   "notice": {
-    "forHelper": "For the helper"
+    "whatToDo": "What you can do"
   },
   "hashtags": {
     "label": "Follow topics automatically",
-    "hint": "When a topic is read a lot here over weeks, the page follows the matching hashtag on the Mastodon account and shows a few more stories on it in the overview. Each new one is announced and can be undone; switching this off unfollows them all.",
+    "hint": "When you read a lot about a topic over weeks, the page follows the matching hashtag on your Mastodon account and shows a few more stories on it in the overview. Each new one is announced and can be undone; switching this off unfollows them all.",
     "list": "Followed automatically",
     "none": "None so far. It usually takes some months until the page is sure. It is quicker if you set a topic to “Much more” under “Adjust interests”.",
     "reason": {
@@ -778,11 +778,8 @@
     "themeAuto": "Automatic",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "help": "Help",
-    "helpAsk": "Please ask {helper}.",
-    "helpAskSomeone": "Please ask the person who set up this page.",
-    "forHelper": "For the helper",
-    "forHelperText": "All other settings",
+    "all": "All settings",
+    "allText": "News, sources, topics, weather and more",
     "nav": "Settings sections",
     "groups": {
       "display": "Display",
@@ -896,7 +893,7 @@
   },
   "setup": {
     "title": "Setting up",
-    "intro": "Set the page up for someone, step by step. Everything can be changed later.",
+    "intro": "Set the page up, step by step. Everything can be changed later.",
     "later": "Continue later",
     "next": "Next",
     "skip": "Skip",
@@ -912,7 +909,6 @@
       "town": "Weather",
       "region": "Your region",
       "textSize": "Text size",
-      "helperName": "Help",
       "extras": "Extras",
       "simpleMode": "Finish"
     },
@@ -920,11 +916,9 @@
     "languagesText": "Which languages should stories be in? The page doesn't show stories in other languages then, even if somebody recommends them.",
     "sharedText": "What should the page do with stories that none of your sources posted, but somebody merely passed on?",
     "primaryText": "Which one to three outlets should get a head start in the overview?",
-    "textSizeText": "Best chosen by the person who will read the page. It changes right away.",
-    "helperText": "Who helps when something stops working? The page then shows this name. A first name is enough.",
-    "helperLabel": "First name",
+    "textSizeText": "Choose the size that is comfortable to read on this screen. It changes right away.",
     "extrasText": "What else you can switch on or off.",
-    "finishText": "In simple mode the page shows only the news, “Saved” and a short settings window. You'll find everything else there under “For the helper”.",
+    "finishText": "In simple mode the page shows only the news, “Saved” and a short settings window. You'll find everything else there under “All settings”.",
     "finishButton": "Switch on simple mode",
     "finishOther": "Finish without simple mode"
   },
@@ -1213,16 +1207,12 @@
       "hint": "Large, plain text and nothing else. To come back, close the tab. Pages without readable text open as usual.",
       "hintApp": "Just the text and the pictures, right here in the app. What can't be shown that way you open in the browser."
     },
-    "helper": {
-      "label": "Who helps with this page?",
-      "hint": "A first name is enough. It is shown when something stops working."
-    },
     "status": {
       "nothingNewSince": "There have been no new stories since {since}.",
       "nothingNew": "No new stories are arriving at the moment.",
       "waiting": "The page keeps trying by itself.",
-      "askHelper": "Please let {helper} know.",
-      "askSomeone": "Please let the person who set up this page know.",
+      "signIn": "Please sign in again.",
+      "tooLong": "That is unusually long.",
       "offline": "No internet connection. You are seeing {edition}.",
       "offlineNothing": "No internet connection. The news will appear by itself once it is back.",
       "sinceToday": "{hour} today",
@@ -1249,7 +1239,7 @@
   },
   "hostAccess": {
     "title": "Stories are missing their pictures and summaries",
-    "picturesMissing": "The stories are missing their pictures at the moment.",
+    "picturesMissing": "The stories are missing their pictures at the moment. The browser needs your permission for them.",
     "body": "This page is no longer allowed to read the outlets' websites. Allow it again, and new stories will have pictures and summaries once more.",
     "grant": "Allow access",
     "declined": "Access was not allowed. You can try again at any time."

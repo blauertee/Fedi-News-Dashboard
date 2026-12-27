@@ -15,7 +15,7 @@ log.settings.minLevel = 6;
 const { getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Config.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
-const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
+const { forgetRetired, ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 const { runRefreshCycle } = await import(`${B}/app/RefreshCycle.js`);
 const { createStartPageServices } = await import(`${B}/startpage/services.js`);
 const { SetupStore, SETUP_STEPS } = await import(`${B}/startpage/SetupStore.js`);
@@ -263,10 +263,9 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
 {
   const storage = memStorage();
   const prefs = new StartPagePrefs(storage);
-  check("defaults", (await prefs.readerView()) === true && (await prefs.simpleMode()) === false && (await prefs.helperName()) === "" && (await prefs.weatherPlace()) === null);
+  check("defaults", (await prefs.readerView()) === true && (await prefs.simpleMode()) === false && (await prefs.weatherPlace()) === null);
   await prefs.setReaderView(false);
   await prefs.setSimpleMode(true);
-  check("helper name tidied", (await prefs.setHelperName("  Anna\n Lena‮ ")) === "Anna Lena" && (await prefs.helperName()) === "Anna Lena");
   await prefs.setWeatherPlace({ name: "Münster", region: "", lat: 52, lon: 7.6 });
   check("round trip", (await prefs.readerView()) === false && (await prefs.simpleMode()) === true);
 
@@ -298,18 +297,17 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   const transfer = new ProfileTransfer(storage);
   const { text } = await transfer.exportFile();
   const file = JSON.parse(text);
-  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["helperName", "readerView", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
+  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["readerView", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
   const other = memStorage();
   await new SetupStore(other).mark("signedIn");
   const plan = transfer.parse(text);
   await new ProfileTransfer(other).apply(plan.plan);
   const moved = new StartPagePrefs(other);
-  check("imported on another computer", (await moved.helperName()) === "Anna Lena" && (await moved.weatherPlace()).name === "Münster");
+  check("imported on another computer", (await moved.weatherPlace()).name === "Münster");
   check("…whose own setup state stays", (await new SetupStore(other).progress()).settled === 1);
   const evil = [
     ["weatherPlace", { name: "X", region: "", lat: 51.96236, lon: 7.62571 }],
-    ["helperName", "x".repeat(500)],
-    ["helperName", ""],
+    ["readerView", "x".repeat(500)],
     ["simpleMode", 1],
   ];
   for (const [key, value] of evil) {
@@ -318,6 +316,14 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   }
   const old = transfer.parse(JSON.stringify({ ...file, entries: { ...file.entries, dailyClip: { rev: 1, value: "x" }, shortcuts: { rev: 1, value: [{ url: "javascript:1" }] } } }));
   check("a file from the time of shortcuts and clips loads, without them", old.ok && !old.plan.entries.has("shortcuts") && !old.plan.entries.has("dailyClip") && old.plan.skipped.length === 0, old);
+  // Until 0.9.6 the settings had a name to ask for when something is wrong.
+  const named = transfer.parse(JSON.stringify({ ...file, entries: { ...file.entries, helperName: { rev: 1, value: "Anna" } } }));
+  check("a file that still has the name of somebody to ask loads, without it", named.ok && !named.plan.entries.has("helperName") && named.plan.skipped.length === 0 && named.plan.entries.size === Object.keys(file.entries).length, named);
+  const left = memStorage();
+  await left.set("PROFILE", "helperName", "Anna", 1);
+  await left.set("PROFILE", "simpleMode", true, 1);
+  await forgetRetired(left);
+  check("…and what is stored of it on this device is deleted, nothing else", same(await left.list("PROFILE"), ["simpleMode"]), await left.list("PROFILE"));
 }
 
 // ---- plain messages -----------------------------------------------------------------------------------------------
@@ -325,15 +331,14 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   globalThis.__APP_STRINGS__ = { "en-US": JSON.parse(read("public/lang/en-US.json")), "de-DE": JSON.parse(read("public/lang/de-DE.json")) };
   const at = (day, h, m = 0) => new Date(2026, 11, day, h, m).getTime();
   const now = at(25, 10);
-  const base = { error: null, offline: false, signedIn: true, lastRefreshAt: at(25, 9, 50), now, helperName: "Anna", instance: "mastodon.social" };
+  const base = { error: null, offline: false, signedIn: true, lastRefreshAt: at(25, 9, 50), now, instance: "mastodon.social" };
   const text = (over) => P.plainStatus({ ...base, ...over })?.text ?? null;
 
   await L.loadStrings("de-DE");
   const cases = [
     ["all is well", {}, null],
-    ["token rejected", { error: "auth", lastRefreshAt: at(24, 17, 25) }, "Seit gestern 17 Uhr kommen keine neuen Nachrichten. Bitte sagen Sie Anna Bescheid."],
-    ["token rejected, no helper named", { error: "auth", lastRefreshAt: at(24, 17), helperName: "" }, "Seit gestern 17 Uhr kommen keine neuen Nachrichten. Bitte sagen Sie der Person Bescheid, die diese Seite eingerichtet hat."],
-    ["signed out, never refreshed", { signedIn: false, lastRefreshAt: null }, "Im Moment kommen keine neuen Nachrichten. Bitte sagen Sie Anna Bescheid."],
+    ["token rejected", { error: "auth", lastRefreshAt: at(24, 17, 25) }, "Seit gestern 17 Uhr kommen keine neuen Nachrichten. Bitte melden Sie sich neu an."],
+    ["signed out, never refreshed", { signedIn: false, lastRefreshAt: null }, "Im Moment kommen keine neuen Nachrichten. Bitte melden Sie sich neu an."],
     ["offline", { offline: true, lastRefreshAt: at(24, 20) }, "Keine Internetverbindung. Sie sehen die Ausgabe von gestern Abend."],
     ["offline beats a rejected token", { offline: true, error: "auth", lastRefreshAt: at(25, 8) }, "Keine Internetverbindung. Sie sehen die Ausgabe von heute Morgen."],
     ["offline with nothing saved", { offline: true, lastRefreshAt: null }, "Keine Internetverbindung. Sobald sie wieder da ist, kommen die Nachrichten von selbst."],
@@ -341,7 +346,8 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
     ["offline for weeks", { offline: true, lastRefreshAt: at(3, 20) }, "Keine Internetverbindung. Sie sehen die Ausgabe vom 3. Dezember."],
     ["a short hiccup isn't mentioned", { error: "server", lastRefreshAt: at(25, 9) }, null],
     ["server trouble for hours", { error: "timeout", lastRefreshAt: at(25, 6) }, "Seit heute 6 Uhr kommen keine neuen Nachrichten. Die Seite versucht es von selbst weiter."],
-    ["server trouble for days", { error: "network", lastRefreshAt: at(21, 8) }, "Seit Montag 8 Uhr kommen keine neuen Nachrichten. Bitte sagen Sie Anna Bescheid."],
+    ["server trouble for days", { error: "network", lastRefreshAt: at(21, 8) }, "Seit Montag 8 Uhr kommen keine neuen Nachrichten. Das ist ungewöhnlich lange."],
+    ["server trouble from the start", { error: "network", lastRefreshAt: null }, "Im Moment kommen keine neuen Nachrichten."],
     ["a wrong clock isn't an outage", { error: "server", lastRefreshAt: at(26, 9) }, null],
   ];
   for (const [name, over, want] of cases) check(`plain (de): ${name}`, text(over) === want, text(over));
@@ -353,15 +359,15 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   }
   check("plain (de): also when no refresh is known", offline(8, 25, { lastRefreshAt: null }) === seen("von heute Morgen"));
   const t = P.plainStatus({ ...base, error: "auth" });
-  check("the technical message and action stay available", t.situation === "askHelper" && t.technical.action === "signIn" && t.technical.text.includes("mastodon.social"), t);
+  check("the technical message and action stay available", t.situation === "signIn" && t.technical.action === "signIn" && t.technical.text.includes("mastodon.social"), t);
   check("signed out: the action is signing in", P.plainStatus({ ...base, signedIn: false }).technical.action === "signIn");
   const kinds = ["auth", "signIn", "network", "timeout", "server", "rateLimited", "notFound", "rejected", "unknown"];
-  check("every error kind has words after a day", kinds.every((error) => text({ error, lastRefreshAt: at(23, 9) })?.includes("Anna")));
+  check("every error kind has words after a day", kinds.every((error) => text({ error, lastRefreshAt: at(23, 9) })?.endsWith(["auth", "signIn"].includes(error) ? "Bitte melden Sie sich neu an." : "Das ist ungewöhnlich lange.")));
   check("no technical words for the reader", kinds.every((error) => !/server|token|mastodon|http/i.test(text({ error, lastRefreshAt: at(23, 9) }))));
 
   await L.loadStrings("en-US");
   const en = (over) => text(over)?.replace(/ /g, " ");
-  check("plain (en): rejected", en({ error: "auth", lastRefreshAt: at(24, 17) }) === "There have been no new stories since 5 PM yesterday. Please let Anna know.", en({ error: "auth", lastRefreshAt: at(24, 17) }));
+  check("plain (en): rejected", en({ error: "auth", lastRefreshAt: at(24, 17) }) === "There have been no new stories since 5 PM yesterday. Please sign in again.", en({ error: "auth", lastRefreshAt: at(24, 17) }));
   check("plain (en): offline", en({ offline: true, lastRefreshAt: at(24, 20) }) === "No internet connection. You are seeing yesterday evening's edition.");
 }
 

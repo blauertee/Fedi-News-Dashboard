@@ -5,11 +5,9 @@ import { daypartOf, daypartStart, editionDay } from "./editionLogic.js";
 import { errorText, type ErrorAction } from "./statusText.js";
 
 /**
- * The state of the page in words for the person *reading* it — not for whoever
- * maintains it. Says what it means for them ("no new stories since yesterday
- * 5 PM"), whom to ask, and nothing they could do wrong. The technical message
- * and its action ("Sign in again") stay available behind it (`technical`) for
- * the helper. `plainSituation` decides (pure); `plainStatus` finds the words.
+ * The state of the page in plain words, without a technician's. Says what it means
+ * ("no new stories since yesterday 5 PM") and, if something has to be done, what. The technical message
+ * and its action ("Sign in again") stay available behind it (`technical`). `plainSituation` decides (pure); `plainStatus` finds the words.
  */
 
 export interface PlainStatusInput {
@@ -29,8 +27,6 @@ export interface PlainStatusInput {
    */
   editionAt?: number | null;
   now: number;
-  /** `StartPagePrefs.helperName()`; "" = none given. */
-  helperName: string;
   /** The server's name, for the technical message. */
   instance: string;
   /** The user has just asked for news: then even a short hiccup needs an answer. */
@@ -41,30 +37,31 @@ export interface PlainStatusInput {
  * - `fine`     — nothing to say (also: a hiccup too short to matter)
  * - `offline`  — no internet connection
  * - `waiting`  — nothing new for a while, but it will sort itself out
- * - `askHelper` — someone has to do something, and it isn't the reader
+ * - `signIn`   — nothing more will come until the user signs in again
+ * - `unusual`  — it has gone on for so long that somebody should look at what is wrong
  */
-export type PlainSituation = "fine" | "offline" | "waiting" | "askHelper";
+export type PlainSituation = "fine" | "offline" | "waiting" | "signIn" | "unusual";
 
 export interface PlainStatus {
   situation: Exclude<PlainSituation, "fine">;
   text: string;
-  /** For the helper: what is technically wrong and the button that fixes it. */
+  /** What is technically wrong and the button that fixes it. */
   technical: { text: string; action: ErrorAction };
 }
 
-export function plainSituation(s: Omit<PlainStatusInput, "helperName" | "instance">): PlainSituation {
+export function plainSituation(s: Omit<PlainStatusInput, "instance">): PlainSituation {
   // Without a connection nothing else can be judged — or fixed.
   if (s.offline) return "offline";
-  if (!s.signedIn || s.error === "auth" || s.error === "signIn") return "askHelper";
+  if (!s.signedIn || s.error === "auth" || s.error === "signIn") return "signIn";
   if (s.error === null) return "fine";
-  const { quietMs, askHelperAfterMs } = getConfig().startPage.plainStatus;
+  const { quietMs, unusualAfterMs } = getConfig().startPage.plainStatus;
   // A time from the future (a corrected clock) says nothing: treat as just now.
   const age = s.lastRefreshAt === null ? Infinity : Math.max(0, s.now - s.lastRefreshAt);
-  if (age >= askHelperAfterMs) return "askHelper";
+  if (age >= unusualAfterMs) return "unusual";
   return age < quietMs && !s.asked ? "fine" : "waiting";
 }
 
-/** The message to show, or null when there is nothing the reader needs to know. */
+/** The message to show, or null when there is nothing the user needs to know. */
 export function plainStatus(input: PlainStatusInput): PlainStatus | null {
   const situation = plainSituation(input);
   if (situation === "fine") return null;
@@ -75,20 +72,15 @@ export function plainStatus(input: PlainStatusInput): PlainStatus | null {
 }
 
 function plainText(situation: Exclude<PlainSituation, "fine">, input: PlainStatusInput, s: Strings["startPage"]["status"]): string {
-  const { lastRefreshAt: last, editionAt, now, helperName } = input;
+  const { lastRefreshAt: last, editionAt, now } = input;
   if (situation === "offline") {
     if (editionAt != null) return format(s.offline, { edition: printedPhrase(editionAt, now) });
     return last === null ? s.offlineNothing : format(s.offline, { edition: editionPhrase(last, now) });
   }
   const what = last === null ? s.nothingNew : format(s.nothingNewSince, { since: sincePhrase(last, now) });
-  if (situation === "waiting") return `${what} ${s.waiting}`;
-  return `${what} ${whomToAsk(helperName)}`;
-}
-
-/** "Bitte sagen Sie Anna Bescheid." */
-export function whomToAsk(helperName: string): string {
-  const s = getStrings().startPage.status;
-  return helperName ? format(s.askHelper, { helper: helperName }) : s.askSomeone;
+  // "For as long as anybody knows" isn't unusually long.
+  if (situation === "unusual" && last === null) return what;
+  return `${what} ${{ waiting: s.waiting, signIn: s.signIn, unusual: s.tooLong }[situation]}`;
 }
 
 /** Calendar days between two moments, on this device's clock. */

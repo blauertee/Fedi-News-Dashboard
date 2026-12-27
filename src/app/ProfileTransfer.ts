@@ -7,7 +7,6 @@ import {
   FEED_KNOBS,
   FEED_SOURCE,
   HASHTAG_FOLLOW,
-  HELPER_NAME,
   PRIMARY_SOURCES,
   PROFILE_EPOCH,
   PROGRESSIVE_KNOBS,
@@ -35,7 +34,7 @@ import { isAppearance } from "./AppearanceStore.js";
 import { isSavedList } from "./SavedStore.js";
 import { isLanguageList } from "./StoryLanguageStore.js";
 import { isSharedPosts } from "./SharedPostsStore.js";
-import { isHelperName, isReadingSize } from "../startpage/StartPagePrefs.js";
+import { isReadingSize } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { isHomeRegion } from "../region/region.js";
 import { APP_VERSION } from "./version.js";
@@ -144,7 +143,6 @@ function transferRules(): Map<string, TransferRule> {
     [HOME_REGION.key, { rev: HOME_REGION.rev, part: "settings", valid: isHomeRegion }],
     [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
     [READING_SIZE.key, { rev: READING_SIZE.rev, part: "settings", valid: isReadingSize }],
-    [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
     [SAVED_STORIES.key, { rev: SAVED_STORIES.rev, part: "saved", valid: isSavedList }],
     [STORY_LANGUAGES.key, { rev: STORY_LANGUAGES.rev, part: "settings", valid: isLanguageList }],
@@ -161,6 +159,12 @@ function transferRules(): Map<string, TransferRule> {
  * nothing).
  */
 export const ACCOUNT_BOUND_KEYS: readonly string[] = [FEED_SOURCE.key, SETUP_STATE.key, HASHTAG_FOLLOW.key, EXPLAIN_RANKING.key];
+
+/** Delete what features that are gone have left in PROFILE: nobody would see it any more, nor could take it back. */
+export async function forgetRetired(storage: StorageFacade): Promise<void> {
+  const left = (await storage.list("PROFILE")).filter((key) => RETIRED_PROFILE_KEYS.includes(key));
+  for (const key of left) await storage.delete("PROFILE", key);
+}
 
 /** Every PROFILE key this build knows (portable, account-bound, the storage's own epoch), for the registry test. */
 export function knownProfileKeys(): string[] {

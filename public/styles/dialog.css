@@ -19,9 +19,9 @@
 /* The user's part of the settings */
 .group__label { display: block; margin-bottom: var(--s2); font-size: var(--t-m); font-weight: 600; }
 .sample { display: grid; justify-items: center; line-height: 1.15; }
-.for-helper { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: 3.5rem; margin-top: var(--s7) !important; padding: .5rem 1rem .5rem 1.25rem; border-radius: var(--r-pic); background: var(--fill); text-align: left; }
-.for-helper:hover { background: var(--fill-2); }
-.for-helper span span { display: block; color: var(--muted); font-size: var(--t-s); line-height: 1.35; }
+.all-settings { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: 3.5rem; margin-top: var(--s7) !important; padding: .5rem 1rem .5rem 1.25rem; border-radius: var(--r-pic); background: var(--fill); text-align: left; }
+.all-settings:hover { background: var(--fill-2); }
+.all-settings span span { display: block; color: var(--muted); font-size: var(--t-s); line-height: 1.35; }
 
 /* Why am I seeing this */
 .why__story { color: var(--muted); }
