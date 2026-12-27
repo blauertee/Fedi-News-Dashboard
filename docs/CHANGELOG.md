@@ -3,18 +3,39 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Unreleased
+## 0.9.6
+
+**New**
+
+- **The sections follow the news.** Next to home news, *World* and your region there were always the same four. Now there are
+  those that today's stories are about: *Technology*, *Health*, *Environment*, *Education* and others, beside *Business*, *Science*,
+  *Culture* and *Sports*. A subject with fewer than four stories has no section, there are eight at most besides your region, and their
+  order is always the same. An earlier edition keeps the sections it had.
+- **"More news" is a section like the others.** It has a big picture, too, and holds only what belongs nowhere else. It used to
+  be filled up with whatever a full section had no room for. Those stories, the lesser ones of a long section, are no longer on
+  the page.
 
 **Better**
 
+- **Fewer stories without a section.** If a website doesn't say where a story belongs, what it is about decides. Politics,
+  crime and accidents stand under home news or *World*, depending on where they happened.
+- **What two newsrooms report can lead the overview**, whatever it is about. It took three before, so that a story in two
+  papers could lose to one paper's piece on something else.
+- **The tabs stay on one line**, however many there are. Where they don't fit, push them sideways, or press the small arrow at the edge. With
+  many of them, *Check for news* moves to the line at the very top.
+- **The videos are called *Videos*.** The tab was called *Watch*, in German "Anschauen", which told nobody what was there.
+- When you look for a town for the weather, the one in your own country stands first, as it does for your region.
+- The ranking explained says how a story came into its section, and why its subject has none today.
 - **Clearer topics under *Settings → Topics*.** "Society" was a drawer for everything: school, church, work, Christmas,
   families. *Education*, *Work* and *Religion* are topics of their own now, and so is *Weather*, which was a part of
   *Environment*. *Entertainment* belongs to *Culture*.
 - **A newspaper's name is no culture.** Outlets put names such as "NDR Info" on their stories, and those counted as stories
   about culture whatever they were about.
 
-**When you update from 0.9.4**
+**When you update from 0.9.5**
 
+- The news and the current edition are fetched anew once, and the earlier editions of the last days are gone. What you have read and saved, your
+  interests, sources and settings stay.
 - Everything you chose for a topic stays, and what you like counts as before. But hiding a topic hides what belongs to it, and
   that has changed for a few:
   - **If you hid "Society"**, church, school, work and Christmas are shown again: only what is called "Society" itself stays
