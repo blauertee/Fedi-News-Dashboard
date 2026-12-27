@@ -77,6 +77,23 @@ const answer = {
   for (const bad of [null, {}, { place: "A", name: "B", country: "de", id: 1 }, { place: "A", name: "B", country: "DE", id: 1.5 }, { place: "A", name: "B", country: "DE", id: 1, more: 1 }, { place: "", name: "B", country: "DE", id: 1 }]) check(`refused: ${JSON.stringify(bad)}`, !isHomeRegion(bad));
 }
 
+{
+  // What the service really said: the town's namesake abroad first, an airfield and a hill among them, no `admin3` in some countries.
+  const live = JSON.parse(read("scripts/fixtures/region/open-meteo.bamberg.json"));
+  const found = parseRegions(live);
+  check("a real answer is read: towns with their regions, no airfield, no hill", found.length === 6 && found.every((f) => isHomeRegion({ place: f.place, name: f.name, country: f.country, id: f.id })) && !found.some((f) => /Flugplatz|Hill/.test(f.place)), found);
+  const net = { scrape: async () => ({ ok: true, status: 200, json: async () => live }) };
+  const firsts = async (query, language) => (await new RegionFinder(net).search(query, language)).map((f) => `${f.place} ${f.country}`);
+  const german = await firsts(" bamberg", "de");
+  check("the town in the country of the language stands before its namesakes; a longer name doesn't", german.slice(0, 4).join() === "Bamberg DE,Bamberg US,Bamberg AT,Bambergen DE", german);
+  const had = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { languages: ["en-US", "de-AT", "de"] }, configurable: true });
+  const austrian = await firsts("Bamberg", "de");
+  check("…of the browser's, if it says one for the page's language", austrian[0] === "Bamberg AT" && austrian.length === 6, austrian);
+  if (had) Object.defineProperty(globalThis, "navigator", had);
+  else delete globalThis.navigator;
+}
+
 // ---- Wikidata ---------------------------------------------------------------------------------------------
 
 const Q = (n) => `<http://www.wikidata.org/entity/Q${n}>`;
@@ -120,6 +137,24 @@ getConfig().region.gazetteer.retryAfterMs = 0;
   check("…quotes in a name survive", of('Sankt "Anton"') !== undefined);
   check("all it says is the region's number", asked[0].query.includes('"2763586"') && !asked.slice(1).some((a) => a.query.includes("2763586")) && !JSON.stringify(asked[0]).includes("Alpbach"));
   check("half an answer is none, whatever its status says", (() => { try { parseRows('?a\n"x"@de\njava.lang.Error', ["text"]); return false; } catch { return true; } })() && (() => { try { parseRows("<html>", ["text"]); return false; } catch { return true; } })());
+}
+{
+  // What it really said for a large region (scripts/fixtures/region): an error with status 500 after a minute, then all of it by the subdivisions.
+  const live = JSON.parse(read("scripts/fixtures/region/wikidata.bayern.json"));
+  const asked = [];
+  const net = { scrape: async ({ body }) => {
+    const query = new URLSearchParams(body).get("query");
+    const kind = /P1566/.test(query) ? "region" : /VALUES/.test(query) ? "namesakes" : /P150\*/.test(query) ? "subdivisions" : "places";
+    asked.push([kind, query]);
+    return { ok: kind !== "places", status: kind === "places" ? 500 : 200, headers: {}, text: async () => live[kind] };
+  } };
+  const g = await new GazetteerClient(net).fetch(2951839);
+  const of = (name) => g.names.find((n) => n[0] === name);
+  check("Wikidata's real answers for Bavaria are read, the error passed over", asked.map((a) => a[0]).join() === "region,places,subdivisions,namesakes" && g.region === 980 && of("Freistaat Bayern")[1] === 980 && of("Scheßlitz")[1] === 238951 && of("Nuremberg")[1] === 2090, [asked.map((a) => a[0]), g.names.length]);
+  check("…a village with namesakes elsewhere is doubtful, one whose main village has an item of its own isn't", of("Hausen")[2] === 1 && of("Gmund am Tegernsee")[2] === 0 && /NOT EXISTS \{ \?d wdt:P131 \?in \. \?in rdfs:label \?name \}/.test(asked[3][1]), [of("Hausen"), of("Gmund am Tegernsee")]);
+  const places = new RegionPlaces(g, dictionary);
+  const named = (title) => nearMark({ canonicalUrl: "https://blatt.example/a/1-x", title, description: "", tags: [], lang: "de" }, places, "t").sure === true;
+  check("…and stories that name one of them are from there", ["Scheßlitz baut eine Brücke", "Streit in Bamberg", "Fest in Gmund am Tegernsee"].every(named) && !["Markt in Hausen", "Hallstadt baut eine Brücke", "Brücke gesperrt"].some(named));
 }
 {
   const slow = wikidata({ fail: (kind) => (kind === "places" ? "half" : null) });

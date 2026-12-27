@@ -17,7 +17,8 @@ interface Run {
  * — whatever lies in it, directly or not (P131), has a number of inhabitants (P1082) and an
  * article in some Wikipedias. Three small questions instead of one large one: which item the
  * region is, what is in it, which of those names mean something else as well (a surname, a
- * word with a disambiguation page, a place outside the region).
+ * word with a disambiguation page, a place outside the region). The main village of a municipality
+ * often has an item of its own: in a place of the same name, it is that place and no other.
  *
  * All it tells Wikidata is the number of the region, never the town. The query service gives up
  * after a minute and sometimes answers with half a result and "200 OK"; so every row is
@@ -63,7 +64,7 @@ export class GazetteerClient {
  hint:Query hint:optimizer "None" .
  VALUES ?name { ${names.slice(i, i + namesPerRequest).join(" ")} }
  ?d rdfs:label ?name .
- { ?d wdt:P31 ?c . FILTER(?c IN (${doubtfulClasses.map((q) => `wd:${q}`).join(", ")})) } UNION { ?d wdt:P1082 ?n }
+ { ?d wdt:P31 ?c . FILTER(?c IN (${doubtfulClasses.map((q) => `wd:${q}`).join(", ")})) } UNION { ?d wdt:P1082 ?n . FILTER NOT EXISTS { ?d wdt:P131 ?in . ?in rdfs:label ?name } }
 }`, ["text", "item"]);
       for (const [name, item] of answer) if (!within.has(item!.text)) doubtful.add(name!.text);
     }

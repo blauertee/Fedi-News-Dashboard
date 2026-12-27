@@ -507,16 +507,19 @@ unit *and its GeoNames number*, the same in every language. Wikidata has that nu
 **no name is ever compared to find the region**, and none is written down in the app. The setting
 (`homeRegion`: town, unit, country, number) is PROFILE and moves with the settings file.
 Weather and region are two settings on purpose: the weather keeps no more than a rounded
-position, may be off, or be for somewhere else.
+position, may be off, or be for somewhere else. The service lists namesakes in an order of its own (for "Bamberg" the
+one in South Carolina first), so a town called exactly so in the country of the user's language goes to the top.
 
 *Its places.* The topic dictionary knows some 550 places, a handful in each Land; local news is about
 the others. So `GazetteerClient` fetches the region's places once from Wikidata (CC0): whatever lies in
 it, directly or not (P131), has inhabitants (P1082) and an article in three Wikipedias, with its German
 and English names, the best known 3500 at most; then which of these names are also a surname, an
-ambiguous word or a place elsewhere. That is 130 names (3 KB) for a small Land, 3500 (87 KB) for the largest;
+ambiguous word or a place elsewhere. (The main village of a municipality often has an item of its own, with the same
+name; lying in it, it is no place elsewhere.) That is 130 names (3 KB) for a small Land, 3500 (87 KB) for the largest;
 3 to 7 requests and 2 to 40 seconds, up to a minute for Bavaria. They are kept in CACHE for half a
 year. The query service was reached 45 times in half an hour for nine regions and refused once
-(502); large regions come near its limit of 60 seconds, and then it sends half an answer with "200 OK". So
+(502); large regions come near its limit of 60 seconds, and then it sends half an answer with "200 OK", or an
+error (500), as for Bavaria, whose places took 65 seconds in all on 27 December 2026 (`scripts/fixtures/region` has the answers). So
 every row is checked, a broken or empty answer counts as none, and the second try goes by the official
 subdivisions (P150), which is quicker and finds 88 to 100 % of the same. All questions together get two
 and a half minutes (`region.gazetteer.maxRunMs`). If all fails the region holds with what the dictionary
