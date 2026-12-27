@@ -298,7 +298,7 @@
         "landtagswahl", "landesregierung", "ministerpraesident", "koalition", "buergergeld",
         "grundsicherung", "mindestlohn", "innenministerium"
       ],
-      "everydayRoots": ["culture", "entertainment", "society"],
+      "everydayRoots": ["culture", "Religion", "Ausbildung", "society", "Weihnachten", "Familie", "Lebensstil"],
       "graveRoots": ["justice", "disaster", "conflict"],
       "tagHints": {
         "economy": [
@@ -926,10 +926,11 @@
         { "pattern": "schauspieler|sänger|musiker|schriftsteller|regisseur|autor\\b|rapper|\\bactor\\b|actress|singer|musician|writer|filmmaker|film director|author|moderator|presenter|comedian|kabarettist", "kind": "person", "parent": "culture" },
         { "pattern": "unternehmer|manager|entrepreneur|business(?:man|woman|person)|executive\\b(?! department)|investor", "kind": "person", "parent": "business" },
         { "pattern": "wissenschaftler|physiker|chemiker|biologe|informatiker|historiker|mathematiker|scientist|physicist|chemist|biologist|historian|economist|ökonom(?:in)?\\b", "kind": "person", "parent": "science" },
-        { "pattern": "bischof|papst|theologe|bishop|pope|theologian|journalist", "kind": "person", "parent": "society" },
+        { "pattern": "bischof|papst|theologe|bishop|pope|theologian", "kind": "person", "parent": "Religion" },
+        { "pattern": "journalist", "kind": "person", "parent": "culture" },
         { "pattern": "(?:fußball|sport|eishockey|handball|basketball)\\w*(?:verein|club|klub|mannschaft|verband|liga)|(?:football|hockey|basketball|sports) (?:club|team|league|association)", "kind": "org", "parent": "sports" },
         { "pattern": "partei\\b|political party|ministerium|behörde|ministry|government agency|executive department|regierung\\b", "kind": "org", "parent": "politics" },
-        { "pattern": "zeitung|zeitschrift|rundfunk|fernsehsender|newspaper|magazine|broadcaster|television (?:channel|network)|nachrichtenagentur|news agency", "kind": "org", "parent": "culture" },
+        { "pattern": "zeitung|zeitschrift|rundfunk|fernsehsender|newspaper|magazine|broadcaster|television (?:channel|network)|nachrichtenagentur|news agency", "kind": "org", "parent": null },
         { "pattern": "(?:software|internet|technologie|halbleiter)\\w*(?:unternehmen|konzern|hersteller)|(?:technology|software|semiconductor|internet) company", "kind": "org", "parent": "technology" },
         { "pattern": "unternehmen\\b|konzern|hersteller|company|corporation|manufacturer", "kind": "org", "parent": "business" },
         { "pattern": "betriebssystem|programmiersprache|software|messenger|webbrowser|operating system|programming language|social networking|smartphone|chatbot", "kind": "product", "parent": "technology" },
@@ -1113,7 +1114,8 @@
         "news", "nachrichten", "breaking", "breakingnews", "eilmeldung", "aktuell", "politik",
         "politics", "deutschland", "germany", "deutsch", "germans", "video", "videos", "foto",
         "photo", "medien", "presse", "info", "heute", "meinung", "kommentar", "podcast", "interview",
-        "live", "liveticker", "fediverse", "mastodon"
+        "live", "liveticker", "fediverse", "mastodon", "welt", "world", "gesellschaft", "society",
+        "unterhaltung", "entertainment", "opinion"
       ]
     },
     "supply": {

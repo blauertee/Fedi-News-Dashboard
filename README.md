@@ -676,7 +676,7 @@ used, by which outlets and together with which others; a known concept counts fr
 counts fade, so the list is bounded by what is in the news. Knowledge decides the
 second: [`TopicHierarchy`](src/topics/TopicHierarchy.ts) files a topic under the
 broader topic the dictionary names (Friedrich Merz → politics, Köln →
-Nordrhein-Westfalen), below the [`SEED_TOPIC_ROOTS`](src/domain/taxonomy.ts), or
+Nordrhein-Westfalen), below the fifteen [`TOPIC_ROOTS`](src/domain/taxonomy.ts), or
 under none if that isn't certain. (Deriving the tree from which tags occur together,
 as an earlier version did, got 60 % of the links wrong.) Counting is batched: one
 write per pipeline run, capped by `cooccurrence.maxTags` / `maxPairs`.

@@ -3,6 +3,27 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Unreleased
+
+**Better**
+
+- **Clearer topics under *Settings → Topics*.** "Society" was a drawer for everything: school, church, work, Christmas,
+  families. *Education*, *Work* and *Religion* are topics of their own now, and so is *Weather*, which was a part of
+  *Environment*. *Entertainment* belongs to *Culture*.
+- **A newspaper's name is no culture.** Outlets put names such as "NDR Info" on their stories, and those counted as stories
+  about culture whatever they were about.
+
+**When you update from 0.9.4**
+
+- Everything you chose for a topic stays, and what you like counts as before. But hiding a topic hides what belongs to it, and
+  that has changed for a few:
+  - **If you hid "Society"**, church, school, work and Christmas are shown again: only what is called "Society" itself stays
+    hidden. Hide *Religion*, *Education*, *Work* or *Christmas* if you don't want to see those.
+  - **If you hid "Environment"**, the weather is shown again; it has a topic of its own.
+  - **If you hid "Culture"**, entertainment such as games and series is hidden as well, and newspapers and broadcasters as a
+    topic are not any more. If you hid only "Entertainment", nothing changes: other culture stays.
+  - What you hid or liked under *World* and *Opinion* stays as it is.
+
 ## 0.9.5
 
 **Repaired**

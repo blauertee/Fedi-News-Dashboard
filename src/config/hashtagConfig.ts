@@ -245,7 +245,8 @@ export const DEFAULT_HASHTAGS: HashtagFollowConfig = {
       "news", "nachrichten", "breaking", "breakingnews", "eilmeldung", "aktuell", "politik",
       "politics", "deutschland", "germany", "deutsch", "germans", "video", "videos", "foto",
       "photo", "medien", "presse", "info", "heute", "meinung", "kommentar", "podcast", "interview",
-      "live", "liveticker", "fediverse", "mastodon",
+      "live", "liveticker", "fediverse", "mastodon", "welt", "world", "gesellschaft", "society",
+      "unterhaltung", "entertainment", "opinion",
     ],
   },
   supply: {
