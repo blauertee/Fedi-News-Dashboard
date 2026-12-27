@@ -8,7 +8,7 @@ import { button, el, link } from "./dom.js";
 import { storyTime } from "./frontPageModel.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
-import { goTo, hideWhileReading, holdPlace, readTo, type ReadTo } from "./phone.js";
+import { hideWhileReading, holdPlace, readTo, returnTo, type ReadTo } from "./phone.js";
 
 /** An article as the page knows it, before its own page is read. */
 export interface KnownArticle {
@@ -141,7 +141,7 @@ export class ReadingView {
     if (result.ok) this.draw(about, result.article);
     else this.page.replaceChildren(...this.head(about, null), this.problem(result.why), ...this.around(about));
     // Unless it took long enough for somebody to have moved on by themselves.
-    if (at && this.scroller.scrollTop === 0) goTo(this.scroller, this.pieces(), at);
+    if (at && this.scroller.scrollTop === 0) returnTo(this.scroller, this.pieces(), at);
   }
 
   private draw(about: ArticleContext, article: ReadableArticle): void {

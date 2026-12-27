@@ -114,7 +114,7 @@ export function readTo(scroller: HTMLElement, pieces: Iterable<Element>): ReadTo
 }
 
 /** Scroll there again, also if the lines have another length by now. */
-export function goTo(scroller: HTMLElement, pieces: Iterable<Element>, { piece, share }: ReadTo): void {
+export function returnTo(scroller: HTMLElement, pieces: Iterable<Element>, { piece, share }: ReadTo): void {
   const box = [...pieces][piece]?.getBoundingClientRect();
   if (box) scroller.scrollBy(0, box.top + share * box.height - scroller.getBoundingClientRect().top);
 }

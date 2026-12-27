@@ -447,7 +447,7 @@ export class FrontPage {
     this.hideAway();
     this.masthead.select(id);
     const list = this.lists.get(id);
-    if (!near || !list?.goTo(near)) window.scrollTo(0, y);
+    if (!near || !list?.returnTo(near)) window.scrollTo(0, y);
     if (list) this.fill(id, list);
   }
 

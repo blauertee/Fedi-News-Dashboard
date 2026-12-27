@@ -66,7 +66,7 @@ export class SlicedList {
   }
 
   /** Scroll to where `near` says the user was. False: that story isn't in here. */
-  goTo({ url, off }: Near): boolean {
+  returnTo({ url, off }: Near): boolean {
     const at = this.show(url);
     if (!at) return false;
     const y = window.scrollY + at.getBoundingClientRect().top + off;
