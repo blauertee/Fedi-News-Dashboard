@@ -15,7 +15,7 @@ import { debug, isDebugEnabled } from "../util/debug.js";
  * in any order give the same stories. Only the item's own words are compared
  * (title, teaser, tags): TF-IDF vectors per language, cosine similarity, and a
  * list of conditions a pair must meet on top of it (`compare`). See
- * docs/ARCHITECTURE.md, "Same story".
+ * docs/ARCHITECTURE.md, "Same story". One thing goes before all of that: an article under a second address (`copiesOf`).
  *
  * How telling a word is depends on the day's news, so the words are weighed
  * against a pool. `storyMatcher(pool)` weighs them once and answers everything
@@ -144,6 +144,8 @@ interface Doc {
   places: string[];
   /** Everything it says, folded, a space around every word. */
   text: string;
+  /** What an article under another address has word for word (`copiesOf`); null: too little to tell it by. */
+  copy: string | null;
   rare: Set<number>;
   /** Per token: those right after it somewhere in the title or the teaser. */
   followers: Map<number, number[]>;
@@ -183,7 +185,9 @@ function* matching(
     yield;
   }
   const alike = new Set(pairs.map((p) => pairKey(p.i, p.j)));
-  const groups = group(docs, pairs, cfg);
+  const copies = copiesOf(docs);
+  for (const [i, j] of copies) alike.add(pairKey(i, j));
+  const groups = joined(group(docs, pairs, cfg), copies);
 
   const same = (a: NewsItem, b: NewsItem): boolean => {
     if (a.canonicalUrl === b.canonicalUrl) return true;
@@ -346,6 +350,7 @@ interface Parsed {
   names: number[];
   named: number[];
   text: string;
+  copy: string | null;
   teaser: number[];
   /** Per token: what its places in the item count for. */
   places: Map<number, number>;
@@ -412,7 +417,10 @@ function* index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): Steps<{ do
     const inTitle = turnsIn(headline, lexicon);
     const turns = { title: inTitle, anywhere: inTitle | turnsIn(below, lexicon) };
     const text = ` ${[...texts[0], ...texts[1], ...wordsOf(item.tags.join(" "))].map((w) => w.text).join(" ")} `;
-    return { item, language, title, names, named, text, teaser, places, format, turns };
+    // The name of the format alone is the headline of every issue ("In 100 Sekunden"), and may come with the same line each time.
+    const own = words(format ? headline.replace(lexicon.format!, " ") : headline).filter((w) => !isNumber(w) && w.length >= cfg.minWordLength).length;
+    const copy = own >= cfg.copyMinTitleWords && texts[1].length > 0 ? texts.map((words) => words.map((w) => w.text).join(" ")).join(" | ") : null;
+    return { item, language, title, names, named, text, copy, teaser, places, format, turns };
   };
   const parsed: Parsed[] = [];
   for (const item of unique(pool)) {
@@ -430,7 +438,7 @@ function* index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): Steps<{ do
     for (const t of places.keys()) count.having[t]! += 1;
   }
 
-  const weigh = ({ item, language, title, names, named, text, teaser, places, format, turns }: Parsed): Doc => {
+  const weigh = ({ item, language, title, names, named, text, copy, teaser, places, format, turns }: Parsed): Doc => {
     const written = (tokens: readonly number[]): string[] => tokens.map((t) => vocabulary[t]!);
     const doc: Doc = {
       item,
@@ -445,6 +453,7 @@ function* index(pool: readonly NewsItem[], cfg: StoryClustererKnobs): Steps<{ do
       names: written(names),
       places: written(named),
       text,
+      copy,
       rare: new Set(),
       followers: new Map(),
     };
@@ -740,6 +749,36 @@ function group(
     members[b] = [];
   }
   return groupOf;
+}
+
+/**
+ * An article under a second address: the same outlet, headline and teaser, word for word. Outlets rename the address of a page
+ * they keep up to date, and posts link the old one and the new. That is no question of likeness, so none of the
+ * conditions above is asked: not the language, not how long ago, nor whether it is a recurring format — each of its
+ * issues has a line of its own ("Die Lage am Abend: Hollywoods letzter Titan"). A headline alone isn't enough: "Good morning, …" stands over
+ * another text every day. Pairs with the first of each kind.
+ */
+function copiesOf(docs: readonly Doc[]): [number, number][] {
+  const first = new Map<string, number>();
+  const pairs: [number, number][] = [];
+  docs.forEach((d, j) => {
+    if (d.copy === null) return;
+    const key = `${d.outlet} | ${d.copy}`;
+    const i = first.get(key);
+    if (i === undefined) first.set(key, j);
+    else pairs.push([i, j]);
+  });
+  return pairs;
+}
+
+/** The groups with those of each pair made one: what is about the same article is about the same event. */
+function joined(groups: readonly number[], pairs: readonly [number, number][]): number[] {
+  const all = [...groups];
+  for (const [i, j] of pairs) {
+    const [to, from] = [all[i]!, all[j]!];
+    if (to !== from) all.forEach((g, x) => g === from && (all[x] = to));
+  }
+  return all;
 }
 
 function storiesOf(docs: readonly Doc[], groups: readonly number[]): Doc[][] {

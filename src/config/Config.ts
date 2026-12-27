@@ -157,6 +157,8 @@ export interface StoryClustererKnobs {
   windowMs: number;
   /** The same for two items of one outlet (tomorrow's forecast reads like today's). */
   sameOutletWindowMs: number;
+  /** Same outlet, headline and teaser word for word: one article under two addresses — if the headline has this many words of its own, without the name of a recurring format. */
+  copyMinTitleWords: number;
   /**
    * Facts (a word, or a name of several words) both titles must share. Tags don't
    * help here: some outlets stuff them.
@@ -1546,6 +1548,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       certainThreshold: 0.7,
       windowMs: 24 * 60 * 60 * 1000,
       sameOutletWindowMs: 20 * 60 * 60 * 1000,
+      copyMinTitleWords: 4,
       minSharedTitle: 2,
       oneFactSimilarity: 0.4,
       oneFactRare: 5,

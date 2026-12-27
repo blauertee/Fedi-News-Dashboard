@@ -283,8 +283,9 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   const other = item(...FLOOD_2, { ageH: 5 });
   const stories = clusterStories([first, followUp, other]);
   check("another outlet doesn't bring an outlet's two articles together", !together(stories, first, followUp) && stories.length === 2);
-  const tomorrow = item(...FLOOD, { outletDomain, ageH: 10 + K.sameOutletWindowMs / HOUR + 1 });
-  check("what an outlet repeats every day stays apart", !sameStory(first, tomorrow));
+  const later = 10 + K.sameOutletWindowMs / HOUR + 1;
+  check("what an outlet writes much the same the next day stays apart", !sameStory(first, item(FLOOD[0], FLOOD[1].replace("heftigen", "schweren"), { outletDomain, ageH: later })));
+  check("…a line it repeats every day, too", !sameStory(item("Das Wetter morgen", "So wird es in den Regionen.", { outletDomain }), item("Das Wetter morgen", "So wird es in den Regionen.", { outletDomain, ageH: later })));
 }
 {
   // What "elsewhere" goes by.
@@ -303,6 +304,24 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
   })());
 }
 {
+  // An article under two addresses: a page that is kept up to date gets a new one, and both are linked.
+  const twice = (title, text, over = {}, second = {}) => {
+    const [a, b] = [item(title, text, { outletDomain: "blatt.example", ...over }), item(title, text, { outletDomain: "blatt.example", ...over, ...second })];
+    const m = storyMatcher([a, b]);
+    return { stories: m.cluster([a, b]).length, same: m.sameStory(a, b) && m.alike(a, b) };
+  };
+  const evening = "Clint Eastwood ist gestorben, ein früherer Präsident kritisiert den Kanzler. Und: ein Streit um Abfindungen. Das ist die Lage am Dienstagabend.";
+  const one = ({ stories, same }) => stories === 1 && same;
+  check("one address after another: an issue of a recurring format is there once", one(twice("Die Lage am Abend: Hollywoods letzter Titan", evening)));
+  check("…a live ticker, too, whatever its address was at noon", one(twice("Wahl im Liveticker: Landtag stimmt für den Antrag der Regierung", "Alle Entwicklungen der Sitzung.", {}, { ageH: 9 })));
+  check("…in a language the matcher doesn't know", one(twice("Il giocatore di basket ha detto di aver sofferto", "Ne ha parlato in un video pubblicato online")));
+  check("…a day and a half later", one(twice("Kein Verbrenner-Aus ab 2035: Warum sich Tankstellen verändern", "Der Verkauf von Benzin geht zurück, die Pächter suchen neue Geschäfte.", {}, { ageH: 34 })));
+  check("two issues of a format are two", twice("Tagesschau in 100 Sekunden", "Die wichtigsten Nachrichten des Tages.", {}, { ageH: 13 }).stories === 2);
+  check("…also with a time in the headline", twice("tagesschau 20:00 Uhr", "Die Nachrichten der ARD.", {}, { ageH: 25 }).stories === 2);
+  check("the headline alone is not enough", twice("Guten Morgen, Musterland: Der Nachrichtenüberblick", "Streit im Bundesrat, Schnee im Süden.", {}, { ageH: 24, description: "Neue Preise bei der Bahn, Glatteis im Norden." }).stories === 2);
+  check("…nor are headline and no teaser", twice("Der Morgen im ganzen Land heute", "", {}, { ageH: 24 }).stories === 2);
+  check("another outlet with the same agency text is another report, and goes by the usual rules", storyMatcher([item("Die Lage am Abend: Hollywoods letzter Titan", evening), item("Die Lage am Abend: Hollywoods letzter Titan", evening)]).cluster([]).length === 0 && twice("Die Lage am Abend: Hollywoods letzter Titan", evening, {}, { outletDomain: "anzeiger.example" }).stories === 2);
+
   const formats = [
     "tagesschau in 100 Sekunden",
     "tagesschau 20:00 Uhr, 22.12.2026",

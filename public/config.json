@@ -514,6 +514,7 @@
       "certainThreshold": 0.7,
       "windowMs": 86400000,
       "sameOutletWindowMs": 72000000,
+      "copyMinTitleWords": 4,
       "minSharedTitle": 2,
       "oneFactSimilarity": 0.4,
       "oneFactRare": 5,
