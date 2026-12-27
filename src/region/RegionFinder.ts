@@ -2,8 +2,7 @@ import type { NetFacade } from "../platform/net/NetFacade.js";
 import { AppError, HttpError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
 import { tidyText } from "../startpage/text.js";
-import { countryOfLocale } from "../lang/countries.js";
-import { browserLanguages, primarySubtag } from "../lang/locale.js";
+import { ownFirst } from "../startpage/ownFirst.js";
 import { isHomeRegion, type RegionMatch } from "./region.js";
 
 /**
@@ -19,18 +18,8 @@ export class RegionFinder {
     const params = new URLSearchParams({ name: query, count: String(maxMatches), language, format: "json" });
     const res = await this.net.scrape({ url: `${geocodingUrl}?${params}`, responseType: "json", timeoutMs: searchTimeoutMs });
     if (!res.ok) throw new HttpError(`place search: HTTP ${res.status}`, res.status);
-    return ownFirst(parseRegions(await res.json().catch(() => null)), query, language);
+    return ownFirst(parseRegions(await res.json().catch(() => null)), { query, language }, (m) => ({ name: m.place, country: m.country }));
   }
-}
-
-/**
- * The place called exactly so in the country of the user's language (`de-AT`, else where it is mostly
- * spoken) before its namesakes: the service has the Bamberg in South Carolina first.
- */
-function ownFirst(found: readonly RegionMatch[], query: string, language: string): RegionMatch[] {
-  const country = countryOfLocale([...browserLanguages().filter((l) => primarySubtag(l) === language), language]);
-  const isOwn = (m: RegionMatch): boolean => m.country === country && m.place.toLowerCase() === query.trim().toLowerCase();
-  return [...found.filter(isOwn), ...found.filter((m) => !isOwn(m))];
 }
 
 /** The answer; without a match it has no `results`. Mountains and airports are left out, and what lies in no known unit. */

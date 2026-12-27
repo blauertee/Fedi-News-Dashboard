@@ -96,6 +96,12 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("places: name, region, coarse coordinates", same(found[0], { name: "Münster", region: "Nordrhein-Westfalen, Deutschland", lat: 52, lon: 7.6 }), found[0]);
   check("places: every match valid and coarse", found.length === 5 && found.every(W.isWeatherPlace), found);
   check("places: two towns of one name in one region can be told apart", new Set(found.map((p) => `${p.name}|${p.region}`)).size === 5, found);
+  // Really asked: the service has the namesake in South Carolina first.
+  const bamberg = JSON.parse(readFileSync(new URL("fixtures/region/open-meteo.bamberg.json", import.meta.url), "utf8"));
+  const regions = (asked) => O.parsePlaces(bamberg, asked).map((p) => `${p.name}, ${p.region}`);
+  check("places: the town in the user's own country stands first, as for the region", regions({ query: "bamberg ", language: "de" })[0] === "Bamberg, Bayern, Deutschland" && regions({ query: "Bamberg", language: "en" })[0] === "Bamberg, South Carolina, Vereinigte Staaten", regions({ query: "bamberg ", language: "de" }));
+  check("places: …the others keep their order, and none is lost", regions({ query: "Bamberg", language: "de" }).length === regions().length && regions({ query: "Bamberg", language: "de" }).slice(1).join("|") === regions().filter((r) => r !== "Bamberg, Bayern, Deutschland").join("|"));
+  check("places: …a longer name isn't what was asked for", regions({ query: "Bamb", language: "de" }).join() === regions().join());
   check("places: no match", same(O.parsePlaces({ generationtime_ms: 0.08 }), []));
   check("places: junk entries skipped", same(O.parsePlaces({ results: [null, { name: "X" }, { name: "Y", latitude: 200, longitude: 0 }, { name: "‮", latitude: 1, longitude: 1 }] }), []));
   for (const bad of [null, [], { ...found[0], lat: 51.96 }, { ...found[0], lat: NaN }, { ...found[0], lon: 181 }, { ...found[0], name: "" }, { ...found[0], exact: 1 }]) {
