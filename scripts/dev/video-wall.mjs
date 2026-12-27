@@ -218,6 +218,7 @@ export function seedItems(instance, articles = 14) {
     outletDomain: "dai.ly",
     imageUrl: null,
   });
-  for (let k = 0; k < articles; k++) items.push({ ...item(k, { ageMin: 1 }, now), imageUrl: null, popularity: 1 });
+  // One has a picture: otherwise a video would be the only fresh story that can lead the overview.
+  for (let k = 0; k < articles; k++) items.push({ ...item(k, { ageMin: 1 }, now), imageUrl: k === 0 ? `${MS}/cache/preview_cards/images/1/original/article.jpg` : null, popularity: 1 });
   return items;
 }

@@ -17,7 +17,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createWriteStream, appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const MINUTE = 60_000;
@@ -28,7 +28,7 @@ const USUAL_LIMIT = 10 * MINUTE;
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(`--${name}`) ? args.splice(args.indexOf(`--${name}`), 2)[1] : null);
 const firefox = option("firefox");
-const out = option("out") ?? join(tmpdir(), "fedi-verify-all");
+const out = resolve(option("out") ?? join(tmpdir(), "fedi-verify-all")); // a browser's file picker takes whole paths only
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const inFirefox = (name, ...more) => (dir) => [name, "--firefox", firefox, ...(name === "profile-firefox" ? [] : ["--out", dir]), ...more];
 const checks = {
