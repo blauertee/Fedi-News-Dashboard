@@ -996,7 +996,7 @@ export class FrontPageController {
     await attempt("forget who boosted what", new BoostLog(this.deps.platform.storage).clear());
   }
 
-  /** The video after this one in "Worth watching", for the player's "Next video". */
+  /** The video after this one among the videos, for the player's "Next video". */
   private videoAfter(item: NewsItem): NewsItem | null {
     const view = this.page.viewById("videos");
     const videos = view ? storiesIn(view).map(asNewsItem).filter((v) => this.player.canPlay(v)) : [];

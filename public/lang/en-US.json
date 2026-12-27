@@ -98,7 +98,7 @@
       "national": "{country}",
       "world": "World",
       "region": "Your region",
-      "videos": "Worth watching",
+      "videos": "Videos",
       "more": "More news"
     },
     "tabs": {
@@ -106,7 +106,7 @@
       "national": "{country}",
       "world": "World",
       "region": "Region",
-      "videos": "Watch",
+      "videos": "Videos",
       "more": "More"
     },
     "finished": "finished",
@@ -116,7 +116,7 @@
     "alreadyInOverview": "Already in the overview",
     "goTo": {
       "section": "On to: {section}",
-      "videos": "On to Worth watching",
+      "videos": "On to the videos",
       "more": "On to the rest of the news"
     },
     "endOf": {
@@ -245,7 +245,7 @@
     },
     "uses": {
       "top": "The overview and the big pictures of the sections go by it.",
-      "below": "The rows of the sections, “Worth watching” and “More news” go by it, not the overview and not the big pictures.",
+      "below": "The rows of the sections, of the videos and of “More news” go by it, not the overview and not the big pictures.",
       "both": "The whole page goes by it.",
       "neither": "Nothing on the page goes by it at the moment."
     },
@@ -500,7 +500,7 @@
         "carried": "Overview, from the previous edition",
         "sectionOutlet": "Section, same outlet",
         "sectionBig": "One outlet's places, for a section's big picture",
-        "videoOutlet": "“Worth watching”, same outlet",
+        "videoOutlet": "Videos, same outlet",
         "share": "One outlet's share of the page"
       }
     },

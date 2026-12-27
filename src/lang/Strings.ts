@@ -1126,7 +1126,7 @@ export interface Strings {
     dialogLabel: string;
     close: string;
     fullscreen: string;
-    /** On the main video of "Worth watching". */
+    /** On the main one of the videos. */
     watch: string;
     /** `{title}` */
     upNext: string;

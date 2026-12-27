@@ -98,7 +98,7 @@
       "national": "{country}",
       "world": "Welt",
       "region": "Aus der Region",
-      "videos": "Zum Anschauen",
+      "videos": "Videos",
       "more": "Weitere Meldungen"
     },
     "tabs": {
@@ -106,7 +106,7 @@
       "national": "{country}",
       "world": "Welt",
       "region": "Region",
-      "videos": "Anschauen",
+      "videos": "Videos",
       "more": "Weitere"
     },
     "finished": "durchgesehen",
@@ -116,7 +116,7 @@
     "alreadyInOverview": "Schon im Überblick",
     "goTo": {
       "section": "Weiter: {section}",
-      "videos": "Weiter zum Anschauen",
+      "videos": "Weiter zu den Videos",
       "more": "Weiter zu den übrigen Meldungen"
     },
     "endOf": {
@@ -245,7 +245,7 @@
     },
     "uses": {
       "top": "Nach ihr richten sich der Überblick und die großen Bilder der Bereiche.",
-      "below": "Nach ihr richten sich die Reihen der Bereiche, „Zum Anschauen“ und „Weitere Meldungen“ – nicht der Überblick und nicht die großen Bilder.",
+      "below": "Nach ihr richten sich die Reihen der Bereiche, der Videos und der weiteren Meldungen – nicht der Überblick und nicht die großen Bilder.",
       "both": "Nach ihr richtet sich die ganze Seite.",
       "neither": "Nach ihr richtet sich zurzeit nichts auf der Seite."
     },
@@ -500,7 +500,7 @@
         "carried": "Überblick, aus der vorigen Ausgabe",
         "sectionOutlet": "Bereich, gleiche Quelle",
         "sectionBig": "Plätze einer Quelle, für das große Bild eines Bereichs",
-        "videoOutlet": "„Zum Anschauen“, gleiche Quelle",
+        "videoOutlet": "Videos, gleiche Quelle",
         "share": "Anteil einer Quelle an der Seite"
       }
     },

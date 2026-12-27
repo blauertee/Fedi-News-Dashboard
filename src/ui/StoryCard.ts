@@ -58,7 +58,7 @@ export class StoryCard {
     readonly form: StoryForm,
     editionAt: number,
     private readonly actions: StoryActions,
-    /** In "Worth watching": every story there is a video, also an article with a clip. */
+    /** Among the videos: every story there is one, also an article with a clip. */
     private readonly watching = false,
   ) {
     const s = getStrings().story;

@@ -261,7 +261,7 @@ const scenarios = {
    * the sections it had.
    */
   async sections() {
-    const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Anschauen", more: "Weitere" };
+    const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Videos", more: "Weitere" };
     const subjects = ["business", "technology", "science", "health", "culture", "sports"];
     // Six subjects, home, the world and the region; two more subjects with fewer stories; and some without any.
     const kinds = ["national", "world", "region", ...subjects, "national", "world", ...subjects, "Religion", undefined];

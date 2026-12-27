@@ -883,8 +883,9 @@ The news pool keeps itself fresh — and the page still.
 
 ## UI
 
-- **One page, a few short views.** *Overview · Germany (or whichever country the user is at home in) · World · Region · Economy ·
-  Science · Culture · Sport · Watch · More* — tabs in a slim bar that stays at the top.
+- **One page, a few short views.** *Overview · Germany (or whichever country the user is at home in) · World · Region*, then the
+  subjects this edition has enough stories on (*Business · Technology · Health · Culture · Sports …*), *Videos · More* — tabs in a
+  slim bar that stays at the top, one line that scrolls where they don't fit.
   The overview has the lead with its picture and teaser, up to six more stories, what
   happened next to stories the user has read, and a table of contents: one line per
   view with its first headline. A section shows all of its stories at once. Every view
@@ -993,7 +994,7 @@ what it is worth: [docs/HASHTAG-FOLLOW.md](docs/HASHTAG-FOLLOW.md).
 ### Inline video
 
 Videos play **on the page**, in a player that takes the whole window: press a video,
-watch, close. They have a view of their own (*Watch*).
+watch, close. They have a view of their own (*Videos*).
 
 - **What can play.** `pipeline/VideoResolver.ts` (pure, unit-tested) decides
   from what the pipeline already holds — the card, the attachments, the page's
