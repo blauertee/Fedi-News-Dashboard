@@ -1864,7 +1864,9 @@ const scenarios = {
         check("they come with somebody else's refresh: offered, the page stands still", (await s.until(Q.notice, (n) => n === onPage.ready)) === onPage.ready && JSON.stringify(await s.ev(Q.order)) === before, await s.ev(Q.notice));
         await s.click(".notice__action");
         const tabs = await s.until(Q.tabs, (t) => t.includes("region"));
-        check("…pressed: the section, and nothing more to say", tabs.includes("region") && (await s.ev(Q.notice)) === null, [tabs, await s.ev(Q.notice)]);
+        // The notice goes a moment after the edition is there: what is still to be said is read from storage first.
+        const said = await s.until(Q.notice, (n) => n === null);
+        check("…pressed: the section, and nothing more to say", tabs.includes("region") && said === null, [tabs, said]);
         check("…with the keyboard at the new edition", (await s.ev("document.activeElement?.id")) === "view-overview", await s.ev("document.activeElement?.id"));
         reportErrors(s);
       } finally { s.close(); }
