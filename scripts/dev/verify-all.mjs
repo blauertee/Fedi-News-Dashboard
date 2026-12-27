@@ -1,7 +1,7 @@
 /**
  * Every browser check, one after the other, on what is built now — before a release.
  *
- *   npm run build && make extension app
+ *   npm run build && make extension app android
  *   node scripts/dev/verify-all.mjs --firefox /path/to/firefox [--out dir] [name …]
  *
  * Serves the dev page itself, on a port of its own. Each check has a time limit of its
@@ -40,6 +40,8 @@ const checks = {
   profile: (dir) => ["profile", dir],
   "profile-firefox": inFirefox("profile-firefox"),
   video: (dir) => ["video", "--offline", dir],
+  phone: (dir) => ["phone", dir],
+  reader: (dir) => ["reader", dir],
   firefox: inFirefox("firefox"),
   "firefox-video": inFirefox("firefox", "--video", "--offline"),
   "start-page": inFirefox("start-page", "--offline"),

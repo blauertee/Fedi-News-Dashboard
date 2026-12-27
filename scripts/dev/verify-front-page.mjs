@@ -43,7 +43,7 @@ const Q = {
   update: "(() => { const u = document.querySelector('.update'); const b = u?.querySelector('.btn'); return { state: u?.dataset.state, label: b?.getAttribute('aria-label') ?? u?.textContent ?? '' }; })()",
   state: "document.querySelector('.beside__state').textContent",
   notice: "document.querySelector('.notice__text')?.textContent ?? null",
-  line: "document.querySelector('.when__edition').textContent",
+  line: "document.querySelector('.when__line').textContent",
   scroll: "Math.round(scrollY)",
   dialog: "document.querySelector('dialog[open]')?.id || document.querySelector('dialog[open]')?.className || null",
   /** Where a story's own parts are. */

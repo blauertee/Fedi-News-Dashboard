@@ -182,7 +182,7 @@ const scenarios = {
         check(`[${width}] "${DE.update.upToDate}"`, state === DE.update.upToDate, state);
         check(`[${width}] the tabs: home news by the country`, JSON.stringify(await s.ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.textContent)")) === JSON.stringify(["overview", "national", "world", "region", "economy", "science", "culture", "sport", "videos", "more"].map((v) => DE.view.tabs[v].replace("{country}", "Deutschland"))));
         check(`[${width}] the top buttons`, JSON.stringify(await s.ev("[...document.querySelectorAll('.top__do .act[id]')].map((b) => b.textContent)")) === JSON.stringify([DE.top.sources, DE.top.interests, DE.top.saved, DE.top.settings]));
-        check(`[${width}] the edition by its part of the day`, new RegExp(`^(${Object.values(DE.edition.names).join("|")}) · Stand \\d{1,2}:\\d{2}$`).test(await s.ev("document.querySelector('.when__edition').textContent")), await s.ev("document.querySelector('.when__edition').textContent"));
+        check(`[${width}] the edition by its part of the day`, new RegExp(`^(${Object.values(DE.edition.names).join("|")}) · Stand \\d{1,2}:\\d{2}$`).test(await s.ev("document.querySelector('.when__line').textContent")), await s.ev("document.querySelector('.when__line').textContent"));
         check(`[${width}] times with "Uhr"`, /\d{1,2}:\d{2} Uhr|gestern/.test(await s.ev("document.querySelector('.meta').textContent")), await s.ev("document.querySelector('.meta').textContent"));
         check(`[${width}] a story's buttons`, (await s.ev("document.querySelector('.save__word').textContent")) === DE.story.save && (await s.ev("document.querySelector('.act__word').textContent")) === DE.story.options);
         await fits(s, `[${width}] overview`);
