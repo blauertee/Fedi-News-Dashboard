@@ -65,6 +65,16 @@ export class SlicedList {
     return element.hidden ? (element.nextElementSibling as HTMLElement | null) : element;
   }
 
+  /** Scroll to where `near` says the user was. False: that story isn't in here. */
+  goTo({ url, off }: Near): boolean {
+    const at = this.show(url);
+    if (!at) return false;
+    const y = window.scrollY + at.getBoundingClientRect().top + off;
+    window.scrollTo(0, y);
+    this.owe(y - window.scrollY);
+    return true;
+  }
+
   /** Draw what is on the screen. */
   showInSight(): void {
     this.steadily([...this.rooms.keys()].filter((room) => {
@@ -111,7 +121,7 @@ export class SlicedList {
   near(): Near | undefined {
     const above = this.children().filter((e) => e.offsetParent !== null && e.getBoundingClientRect().top <= 0).at(-1);
     const url = above?.dataset["url"] ?? (above?.previousElementSibling as HTMLElement | null)?.dataset["url"]; // a stub stands behind its story
-    return above && url ? { url, off: Math.round(-above.getBoundingClientRect().top) } : undefined;
+    return above && url ? { url, off: -above.getBoundingClientRect().top } : undefined;
   }
 
   /** Draw these, and scroll along with what becomes higher or lower above what the user is looking at. */
@@ -123,7 +133,10 @@ export class SlicedList {
     this.onDrawn();
     if (!held) return;
     const by = held.getBoundingClientRect().top - before + this.owed;
-    const left = by - scrollAlong(by);
+    this.owe(by - scrollAlong(by));
+  }
+
+  private owe(left: number): void {
     this.owed = Math.abs(left) < 1 ? left : 0; // more than that: the page ended
   }
 
