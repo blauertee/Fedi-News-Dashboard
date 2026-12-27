@@ -26,6 +26,9 @@ import type { SteerAction, StoryCard } from "../ui/StoryCard.js";
 import { SavedDialog } from "../ui/SavedDialog.js";
 import { Toast } from "../ui/Toast.js";
 import { VideoPlayerDialog } from "../ui/VideoPlayerDialog.js";
+import { ReadingView, type ArticleContext, type KnownArticle } from "../ui/ReadingView.js";
+import { closeTopOverlay } from "../ui/overlays.js";
+import { ArticleReader } from "../reader/ArticleReader.js";
 import { WeatherDialog } from "../ui/WeatherDialog.js";
 import { WhyDialog } from "../ui/WhyDialog.js";
 import { RankingDialog, type RankingTable } from "../ui/RankingDialog.js";
@@ -43,7 +46,7 @@ import { getConfig } from "../config/Config.js";
 import { format, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { attempt } from "../util/attempt.js";
 import { createLogger } from "../util/log.js";
-import { httpUrl } from "../util/url.js";
+import { domainOf, httpUrl } from "../util/url.js";
 
 const log = createLogger("front-page");
 
@@ -107,6 +110,8 @@ export class FrontPageController {
   readonly history: ReadHistoryStore;
   readonly player: VideoPlayerDialog;
   readonly page: FrontPage;
+  /** Articles in the app itself, on a target that opens them so (`Platform.inAppReader`). */
+  private readonly reading: ReadingView | null = null;
   private readonly desk: EditionDesk;
   private readonly toast = new Toast();
   private readonly why: WhyDialog;
@@ -185,6 +190,7 @@ export class FrontPageController {
         void attempt("learn from a click", deps.learner.reinforce(item.topics));
       },
       onStart: (item) => this.markRead(item.canonicalUrl),
+      onShown: (shown) => platform.deviceBars?.hide(shown),
       nextAfter: (item) => this.videoAfter(item),
       save: {
         has: (item) => this.savedUrls.has(item.canonicalUrl),
@@ -249,6 +255,7 @@ export class FrontPageController {
           if (saved) this.savedUrls.add(story.url);
           else this.savedUrls.delete(story.url);
           this.page.setSaved(story.url, saved);
+          this.reading?.setSaved(story.url, saved);
         };
         const done = await attempt("remove a saved story", this.saved.remove(story.url).then(() => true));
         if (!done) return this.toast.show(getStrings().toast.notKept);
@@ -259,6 +266,67 @@ export class FrontPageController {
         });
       },
     });
+    if (platform.inAppReader) this.reading = this.createReadingView(root, platform.inAppReader); // last: it opens over all of these
+  }
+
+  /** Close what stands over the page: the player, else the window on top — in the reading view the article on top. */
+  closeTopmost(): boolean {
+    if (this.player.isOpen) {
+      this.player.close();
+      return true;
+    }
+    if (this.reading?.isOpen) {
+      this.reading.back();
+      return true;
+    }
+    return closeTopOverlay();
+  }
+
+  private createReadingView(root: HTMLElement, opener: NonNullable<Platform["inAppReader"]>): ReadingView {
+    const reader = new ArticleReader(this.deps.platform.net);
+    const { prefs } = this.deps.services;
+    const view = new ReadingView(root, {
+      read: (url) => reader.read(url),
+      about: (url) => this.contextOf(url),
+      onOpenExternal: (url) => opener.open(url),
+      onOpen: (url) => {
+        const story = this.storyOf(url) ?? this.storyWith(url);
+        if (story) this.open(story, url);
+        else opener.openArticle(url);
+      },
+      onSave: (article, saved) => {
+        this.page.setSaved(article.url, saved);
+        void this.save(article, saved).then(() => this.savedDialog.refresh());
+      },
+      textSize: () => prefs.readingSize(),
+      onTextSize: (size) => void attempt("keep the text size", prefs.setReadingSize(size)),
+    });
+    opener.attach((url) => void attempt("show an article", view.show(url)));
+    return view;
+  }
+
+  /** What the page knows of an article: a story on it, one in "Also in …", one saved or read earlier — or just its address. */
+  private async contextOf(url: string): Promise<ArticleContext> {
+    const isSaved = this.savedUrls.has(url);
+    const known = ({ url, title, outlet, publishedAt }: KnownArticle): KnownArticle => ({ url, title, outlet, publishedAt });
+    const story = this.storyOf(url);
+    if (story) {
+      const onPage = this.page.shown ? storiesOf(this.page.shown) : [];
+      const followUps = onPage.filter((s) => s.url !== url && s.follows === story.title).map(known);
+      const { description, imageUrl, members, follows } = story;
+      return { ...known(story), teaser: description.trim(), imageUrl, isSaved, also: members.map(known), followUps, ...(follows === undefined ? {} : { follows }) };
+    }
+    const around = this.storyWith(url);
+    const member = around?.members.find((m) => m.url === url);
+    const listed = member ?? [...(await this.saved.list()), ...(await this.history.list())].find((s) => s.url === url);
+    const also = around && member ? [around, ...around.members].filter((m) => m.url !== url).map(known) : [];
+    return { ...(listed ? known(listed) : { url, title: "", outlet: domainOf(url), publishedAt: "" }), teaser: "", imageUrl: null, isSaved, also, followUps: [] };
+  }
+
+  /** The story another outlet's article belongs to. */
+  private storyWith(url: string): StorySnapshot | null {
+    const shown = this.page.shown;
+    return (shown && storiesOf(shown).find((s) => s.members.some((m) => m.url === url))) ?? null;
   }
 
   // ---- opening, leaving, coming back ------------------------------------------------------
@@ -816,7 +884,7 @@ export class FrontPageController {
 
   private open(story: StorySnapshot, url: string): void {
     const { opener } = this.deps.platform;
-    if (story.kind === "article" || url !== story.url) opener.openArticle(url);
+    if (story.kind === "article" || url !== story.url) opener.openArticle(url, { paywalled: url === story.url && story.flags?.paywalled === true });
     else opener.open(url);
     this.seen(story);
   }
@@ -856,7 +924,7 @@ export class FrontPageController {
   }
 
   /** Save a story, or no longer; its button says so already. */
-  private async save(story: StorySnapshot, saved: boolean): Promise<void> {
+  private async save(story: KnownArticle, saved: boolean): Promise<void> {
     const s = getStrings().toast;
     const first = saved && this.savedUrls.size === 0;
     const mark = (on: boolean): void => void (on ? this.savedUrls.add(story.url) : this.savedUrls.delete(story.url));
@@ -866,6 +934,7 @@ export class FrontPageController {
       // Not kept, so the button must not say it was.
       mark(!saved);
       this.page.setSaved(story.url, !saved);
+      this.reading?.setSaved(story.url, !saved);
       this.toast.show(s.notKept);
     } else if (!saved) this.toast.show(s.removed);
     else if (first) this.toast.show(s.firstSaved);

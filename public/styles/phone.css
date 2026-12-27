@@ -1,0 +1,131 @@
+/* A phone held sideways: wide, and very short. `data-short` stands on the document then
+   (ui/phone.ts; how short that is, in the config: ui.phone.shortMaxHeightPx), never on a computer.
+   Three rules: one slim line of controls, which goes while one reads on; the width is used, so
+   pictures stand beside text; windows give their height to their content. Sizes stand here. */
+:root[data-short] {
+  --slim: 2.75rem;      /* the line at the top, a finger high */
+  --t-lead: 1.4375rem;  /* 23 */
+  --t-end: 1.375rem;
+  --t-title: 1.125rem;
+  --s7: 2rem;
+  --s8: 2rem;
+  scroll-padding-top: calc(var(--slim) + 1rem + var(--sa-top));
+}
+:root[data-short] .app > * { --gutter: 1rem; }
+
+/* ---- the slim line: tabs, news if there are any, date, weather, menu (ui/Masthead.ts puts the top line in the bar) */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-short] :is(.bar, .reading__bar) { transition: translate .18s ease-out; }
+}
+:root[data-short] :is(.bar, .reading__bar).is-away { translate: 0 calc(-100% - var(--sa-top)); }
+:root[data-short] .bar__in { flex-wrap: nowrap; gap: .25rem; min-height: var(--slim); }
+:root[data-short] .tabs { flex: 1 1 0; margin: 0 0 0 -.5rem; padding: 0 .25rem; }
+:root[data-short] .tabs.is-cut { padding-right: 2.5rem; }
+:root[data-short] .tab { padding-inline: .5rem; font-size: var(--t-s); }
+:root[data-short] .update { flex: none; margin: 0; }
+:root[data-short] .update .btn:not(.btn--text) { min-height: 2.25rem; margin: 0; padding-inline: .75rem; font-size: var(--t-s); }
+/* The button stays a finger high to the touch. */
+:root[data-short] .update .btn:not(.btn--text) { position: relative; }
+:root[data-short] .update .btn:not(.btn--text)::after { content: ""; position: absolute; inset: -.25rem 0; }
+:root[data-short] .update__long { display: none; }
+:root[data-short] .update__short { display: inline; }
+:root[data-short] .update--quiet { display: none; }
+:root[data-short] .update[data-state="none"] { display: grid; }  /* the answer to a question */
+
+/* The same line as in a narrow window, on the bar's right: date, weather, "Check for news" as a symbol, menu. */
+:root[data-short] .bar .top { flex: none; display: flex; flex-wrap: nowrap; gap: 0; width: auto; min-height: 0; margin: 0 -.75rem 0 0; padding: 0; }
+:root[data-short] .bar .when { display: flex; align-items: center; gap: .25rem; min-height: 2.75rem; margin: 0; padding: 0 .375rem 0 .5rem; }
+:root[data-short] .bar :is(.when__date, .when__edition > span) { display: none; }
+:root[data-short] .bar .when__edition { color: var(--ink); font-size: var(--t-s); }
+:root[data-short] .bar .when__short { display: block; font-size: var(--t-s); white-space: nowrap; }
+:root[data-short] .bar .beside { flex: 0 0 auto; width: 4.25rem; }
+:root[data-short] .bar .beside:not(:has(.beside__weather:not([hidden]))) { display: none; }
+:root[data-short] .bar .beside__weather { margin-block: 0; justify-content: center; }
+:root[data-short] .bar .beside__state { display: none; }
+:root[data-short] .bar :is(.top__again, .top__menu) { display: inline-flex; justify-content: center; margin: 0; padding: 0; color: var(--ink); }
+:root[data-short] .bar .top__again[hidden] { display: none; }
+:root[data-short] .bar .top__do { display: none; }
+:root[data-short] .bar .top__do.is-shown { position: absolute; z-index: 20; top: calc(100% + .125rem); right: 0; display: grid; width: max-content; min-width: 16rem; max-height: calc(100dvh - var(--slim) - var(--sa-top) - var(--sa-bottom) - .75rem); margin: 0; padding: .375rem; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--whisper); }
+:root[data-short] .bar .top__do .act { display: flex; gap: .75rem; min-height: 2.875rem; padding: .25rem .875rem; font-size: var(--t-tab); }
+:root[data-short] .bar .top__do .act .i { display: block; color: var(--muted); }
+:root[data-short] .bar .top__do .top__check { display: none; }  /* the symbol does it */
+:root[data-short] .bar .editions { left: auto; right: 0; top: calc(100% + .125rem); width: min(28rem, 100vw - 2rem); max-height: calc(100dvh - var(--slim) - var(--sa-top) - var(--sa-bottom) - .75rem); overflow-y: auto; }
+
+/* ---- stories: picture beside text, rows in two columns */
+:root[data-short] .view { padding-top: .375rem; }
+:root[data-short] .view > .grid { margin-top: var(--s5); }
+:root[data-short] .notice { margin-top: .25rem; padding-block: .25rem; }
+:root[data-short] .notice--line { padding: 0; }
+:root[data-short] .lead:not(.no-pic) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: 1.25rem; }
+:root[data-short] .lead .story__text { margin-top: -.125rem; }
+:root[data-short] .lead .title { margin-top: .125rem; font-size: var(--t-lead); }
+:root[data-short] .teaser { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: .375rem; font-size: var(--t-s); line-height: 1.45; }
+:root[data-short] .lead .acts { margin-top: 0; }
+:root[data-short] .watch { margin-top: .625rem; }
+:root[data-short] .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1.5rem; }
+:root[data-short] .item:not(.no-pic) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); column-gap: .875rem; }
+:root[data-short] .item .pic { order: 0; float: none; width: auto; margin: 0; }
+:root[data-short] .item:not(.no-pic) .title { min-height: 0; }
+:root[data-short] .item:not(.no-pic) .acts { margin-right: 0; }
+:root[data-short] :is(.item, .text) .title { font-size: 1.0625rem; }
+:root[data-short] .item .done { margin-left: .25rem; font-size: 0; }  /* the tick alone: the column has no room for the word */
+:root[data-short] .item > .readout--on-pic { grid-column: 1 / 2; }
+:root[data-short] .lines { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+:root[data-short] .contents { margin-inline: 0; padding: var(--s4) var(--s5) var(--s5); border-radius: var(--r-panel); }
+:root[data-short] .contents ol { margin-inline: -1rem; }
+:root[data-short] .contents__line { grid-template-columns: 11rem minmax(0, 1fr) auto; min-height: 2.75rem; padding: .125rem 1rem; }
+:root[data-short] .contents__first { grid-column: auto; grid-row: auto; font-size: inherit; color: inherit; }
+:root[data-short] .contents .btn { width: auto; min-width: 18rem; }
+:root[data-short] .wait { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: 1.25rem; }
+:root[data-short] .column { padding-block: 1.25rem 2rem; }
+/* Large text: a line in two columns would be too short. */
+@container page (max-width: 39.99rem) {
+  :root[data-short] :is(.grid, .lines) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- windows: the whole screen, a low head, the content scrolls between it and the buttons */
+:root[data-short] .dlg:not(.dlg--s) { inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
+:root[data-short] .dlg--s { max-height: calc(100dvh - 1rem - var(--sa-top) - var(--sa-bottom)); }
+:root[data-short] .dlg__head { flex-wrap: nowrap; min-height: 2.75rem; padding: 0 .5rem 0 1rem; }
+:root[data-short] .dlg__title { font-size: var(--t-title); }
+:root[data-short] .dlg__close { margin-left: auto; font-size: var(--t-s); }
+:root[data-short] .dlg__body { padding: .25rem max(1rem, (100% - 46rem) / 2) 1.25rem; }
+:root[data-short] .dlg__body > * + * { margin-top: var(--s4); }
+:root[data-short] .dlg__foot { flex-wrap: nowrap; padding: .375rem 1rem .5rem; }
+:root[data-short] .dlg__foot .btn { flex: 0 1 auto; }
+:root[data-short] .sets { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); overflow: hidden; }
+:root[data-short] .sets__nav { grid-auto-flow: row; justify-content: stretch; gap: 0; margin: 0; padding: 0 .5rem 1rem; overflow: auto; }
+:root[data-short] .sets__nav button { white-space: normal; font-size: var(--t-s); }
+:root[data-short] .sets__page { overflow-y: auto; padding: .375rem 1rem 1.25rem; }
+:root[data-short] .weather { grid-template-columns: minmax(0, 9fr) minmax(0, 10fr); gap: .5rem 1.25rem; }
+:root[data-short] .weather__today { margin-inline: 0; padding: .75rem 1rem; }
+:root[data-short] .days li { grid-template-columns: minmax(0, 1fr) 2.25rem 6.25rem 2.25rem 2.25rem; min-height: 2.25rem; }
+
+/* ---- the player: the picture as high as the screen, the buttons in a narrow column beside it */
+:root[data-short] .video-dialog[open] { --aside: 5.75rem; display: grid; grid-template-columns: minmax(0, 1fr) var(--aside); grid-template-rows: minmax(0, 1fr) auto; gap: 0; align-content: stretch; justify-content: stretch; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); overflow: hidden; }
+:root[data-short] .video-dialog__stage { grid-area: 1 / 1 / -1 / 2; align-self: center; justify-self: center; width: min(100%, (100vh - var(--sa-top) - var(--sa-bottom)) * var(--video-aspect)); width: min(100%, (100dvh - var(--sa-top) - var(--sa-bottom)) * var(--video-aspect)); margin: 0; border-radius: 0; }
+:root[data-short] .video-dialog__side { grid-area: 1 / 2; display: flex; align-items: stretch; gap: .25rem; padding: .375rem; }
+:root[data-short] .video-dialog__close { order: 0; margin: 0; }
+:root[data-short] .video-dialog :is(.video-dialog__title, .video-dialog__meta, .video-dialog__next-title, .video-dialog__help-label) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+:root[data-short] .video-dialog__actions { order: 0; gap: .25rem; margin-top: .25rem; padding: 0; }
+/* Symbol over word. */
+:root[data-short] .video-dialog__side .btn { flex-direction: column; gap: .125rem; min-height: 3rem; padding: .375rem .125rem; font-size: var(--t-xs); font-weight: 400; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
+:root[data-short] .video-dialog__below { grid-area: 2 / 2; flex-direction: column; justify-content: end; width: auto; min-height: 0; margin: 0; padding: 0 .375rem .375rem; font-size: var(--t-xs); line-height: 1.25; text-align: center; }
+:root[data-short] .video-dialog__help { margin: 0; }
+:root[data-short] .video-dialog__site { flex-direction: column; gap: .125rem; width: 100%; padding: .375rem .125rem; font-size: var(--t-xs); line-height: 1.2; hyphens: auto; }
+:root[data-short] .video-dialog__gap-title { font-size: var(--t-l); }
+
+/* ---- the reading view: its narrow column, the text beside the picture */
+:root[data-short] .reading { --bar: 2.75rem; }
+:root[data-short] .reading__page { padding-top: .75rem; }
+:root[data-short] .reading__title { font-size: 1.4375rem; }
+:root[data-short] .reading__lead { float: right; width: 42%; margin: 1.125rem 0 .75rem 1.25rem; }
+:root[data-short] .reading__lead figcaption { font-size: var(--t-xs); }
+:root[data-short] .reading__text { margin-top: .75rem; }
+:root[data-short] .reading__text :is(h2, h3, h4) { margin-top: 1.4em; }
+/* Nothing to read: the sentence and the button come before the picture, so that both are on the screen. */
+:root[data-short] .reading__page:has(.reading__problem) .reading__lead { display: none; }
+:root[data-short] .reading__problem { margin-top: .5rem; }
+:root[data-short] .reading__teaser { font-size: var(--t-s); line-height: 1.45; }
+:root[data-short] .reading__teaser + .reading__why { margin-top: .75rem; }
+:root[data-short] .reading__problem .btns { margin-top: .625rem; }

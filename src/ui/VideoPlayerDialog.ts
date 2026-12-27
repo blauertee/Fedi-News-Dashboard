@@ -30,6 +30,8 @@ export interface VideoPlayerOptions {
   onStart?(item: NewsItem): void;
   /** "Save" in the player; without it there is no such button. */
   save?: { has(item: NewsItem): boolean; set(item: NewsItem, saved: boolean): void };
+  /** The player has taken the screen, or given it back. */
+  onShown?(shown: boolean): void;
   /** The next playable video after this one, if any (outside a queue). */
   nextAfter?(item: NewsItem): NewsItem | null;
 }
@@ -149,7 +151,8 @@ export class VideoPlayerDialog {
     this.nextButton.append(icon("next"), s.next);
     const full = button("btn video-dialog__full", "", () => void this.stage.requestFullscreen().catch(() => undefined));
     full.append(icon("full"), s.fullscreen);
-    full.hidden = !document.fullscreenEnabled;
+    // Where the page is an app its window is the screen already, and the player has all of it.
+    full.hidden = !document.fullscreenEnabled || opts.embeds.isApp === true;
     this.saveButton = button("btn video-dialog__save", "", () => {
       const { item } = this;
       if (!item) return;
@@ -247,6 +250,7 @@ export class VideoPlayerDialog {
       this.returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
       this.returnFocusUrl = item.canonicalUrl;
       this.dialog.showModal();
+      this.opts.onShown?.(true);
       if (this.backPending) this.pushAfterBack = true;
       else this.pushHistory();
     }
@@ -378,6 +382,7 @@ export class VideoPlayerDialog {
     this.item = null;
     if (!wasOpen) return;
     this.dialog.close();
+    this.opts.onShown?.(false);
     this.pushAfterBack = false;
     if (this.historyPushed) this.popHistory();
     this.restoreFocus();
@@ -430,11 +435,12 @@ export class VideoPlayerDialog {
   private buildFrame(src: string, rule: EmbedRule, session: number): HTMLIFrameElement {
     const cfg = getConfig().ui.videoPlayer;
     const anyHost = rule.hosts.includes("*"); // a host nobody vetted: tighter
+    const isApp = this.opts.embeds.isApp === true; // a pop-up would replace the app: tighter still
     const frame = document.createElement("iframe");
     frame.className = "video-dialog__media";
-    frame.setAttribute("allow", anyHost ? cfg.anyHostIframeAllow : cfg.iframeAllow);
-    frame.setAttribute("allowfullscreen", "");
-    frame.setAttribute("sandbox", anyHost ? cfg.anyHostIframeSandbox : cfg.iframeSandbox);
+    frame.setAttribute("allow", isApp ? cfg.appIframeAllow : anyHost ? cfg.anyHostIframeAllow : cfg.iframeAllow);
+    if (!isApp) frame.setAttribute("allowfullscreen", "");
+    frame.setAttribute("sandbox", isApp ? cfg.appIframeSandbox : anyHost ? cfg.anyHostIframeSandbox : cfg.iframeSandbox);
     frame.setAttribute("referrerpolicy", cfg.referrerPolicy);
     frame.setAttribute("title", this.item?.title ?? getStrings().video.dialogLabel);
     frame.addEventListener("load", () => {
@@ -450,6 +456,7 @@ export class VideoPlayerDialog {
     el.controls = true;
     el.autoplay = true;
     el.playsInline = true;
+    if (this.opts.embeds.isApp) el.setAttribute("controlslist", "nofullscreen nodownload"); // buttons that would do nothing
     el.preload = "auto";
     if (video.loop) {
       el.loop = true;

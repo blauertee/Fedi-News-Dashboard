@@ -1,5 +1,5 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { HELPER_NAME, READER_VIEW, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
+import { HELPER_NAME, READER_VIEW, READING_SIZE, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { tidyText, isTidyText } from "./text.js";
@@ -37,6 +37,16 @@ export class StartPagePrefs {
     return this.save(READER_VIEW, on);
   }
 
+  /** Text size of the app's reading view: a place in `reader.view.textSizes`. */
+  async readingSize(): Promise<number> {
+    const v = await this.storage.get<unknown>("PROFILE", READING_SIZE.key, READING_SIZE.rev);
+    return isReadingSize(v) ? v : getConfig().reader.view.defaultSize;
+  }
+
+  setReadingSize(size: number): Promise<void> {
+    return this.save(READING_SIZE, size);
+  }
+
   /** The name of the person who looks after this page; "" if none was given. */
   async helperName(): Promise<string> {
     const v = await this.storage.get<unknown>("PROFILE", HELPER_NAME.key, HELPER_NAME.rev);
@@ -64,6 +74,10 @@ export class StartPagePrefs {
     await this.storage.set("PROFILE", slot.key, value, slot.rev);
     log.info("start page setting saved", { key: slot.key });
   }
+}
+
+export function isReadingSize(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < getConfig().reader.view.textSizes.length;
 }
 
 export function isHelperName(v: unknown): v is string {

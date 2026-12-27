@@ -40,6 +40,8 @@ export interface SettingsValues {
   backgroundRefresh?: boolean;
   /** Undefined where articles can't open in a reader view. */
   readerView?: boolean;
+  /** …which is the app's own, not the browser's. */
+  readsInApp?: boolean;
   weather: WeatherChoice;
   /** "Explain the ranking" is on. */
   explainRanking: boolean;
@@ -497,7 +499,7 @@ export class SettingsDialog {
     return [
       ...(v.readerView === undefined
         ? []
-        : [toggleRow("settings-reader", reader.label, reader.hint, v.readerView, (on) => this.opts.onReaderView(on))]),
+        : [toggleRow("settings-reader", reader.label, v.readsInApp ? reader.hintApp : reader.hint, v.readerView, (on) => this.opts.onReaderView(on))]),
       settingRow(weather.title, weather.hint, weatherPicker("settings", v.weather, this.opts, (now) => (v.weather = now)), true),
     ];
   }

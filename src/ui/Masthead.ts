@@ -3,9 +3,10 @@ import type { PastEditionInfo } from "../app/EditionStore.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
 import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId } from "./frontPageModel.js";
-import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
+import { format, formatDay, formatDayShort, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { arrowTarget, button, el } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
+import { isShort, onShortChange } from "./phone.js";
 import { weatherSymbol } from "./weatherSymbols.js";
 
 /** Whether there is anything new — the one thing on the page that may change by itself. */
@@ -56,7 +57,18 @@ export class Masthead {
   readonly bar = el("div", "bar");
   private readonly when: HTMLButtonElement;
   private readonly date = el("span", "when__date");
-  private readonly line = el("span", "");
+  private readonly line = el("span", "when__line");
+  /** The edition without its time, for very large text on a phone. */
+  private readonly lineShort = el("span", "when__name");
+  /** The date where there is only one line for everything. */
+  private readonly dateShort = el("b", "when__short");
+  /** Stands where the top line ends and the bar begins. */
+  private readonly mark = el("div", "");
+  /** Lists and settings: a row of words, or — where there is only one line for everything — what the menu button shows. */
+  private readonly nav = el("nav", "top__do");
+  private readonly menuButton: HTMLButtonElement;
+  /** "Check for news" as a symbol, where the line has room for one. */
+  private readonly again: HTMLButtonElement;
   private readonly weather = el("p", "beside__weather");
   /** Stays the same element when the weather changes: the focus comes back to it. */
   private readonly toWeather: HTMLButtonElement;
@@ -83,8 +95,8 @@ export class Masthead {
     this.when.setAttribute("aria-haspopup", "true");
     this.when.setAttribute("aria-expanded", "false");
     const edition = el("span", "when__edition");
-    edition.append(this.line, icon("down"));
-    this.when.append(this.date, edition);
+    edition.append(this.line, this.lineShort, icon("down"));
+    this.when.append(this.date, this.dateShort, edition);
 
     const beside = el("div", "beside");
     this.weather.hidden = true;
@@ -95,7 +107,8 @@ export class Masthead {
     this.state.setAttribute("role", "status");
     beside.append(this.weather, this.state);
 
-    const nav = el("nav", "top__do");
+    const { nav } = this;
+    nav.id = "top-actions";
     nav.setAttribute("aria-label", s.top.actionsLabel);
     const act = (id: string, label: string, name: IconName, open: () => void): HTMLButtonElement => {
       const b = button("act", "", open);
@@ -114,10 +127,23 @@ export class Masthead {
       ...this.helperOnly,
       act("saved-btn", s.top.saved, "save", () => actions.onOpenSaved()),
       act("settings-btn", s.top.settings, "sliders", () => actions.onOpenSettings()),
-      this.topNew,
     );
+    this.again = button("act top__again", "", () => this.actions.onCheck());
+    this.again.setAttribute("aria-label", s.update.check);
+    this.again.append(icon("again"));
+    this.menuButton = button("act top__menu", "", () => (this.isMenuOpen ? this.closeMenu(true) : this.openMenu()));
+    this.menuButton.id = "menu-btn";
+    this.menuButton.setAttribute("aria-label", s.top.menu);
+    this.menuButton.setAttribute("aria-controls", nav.id);
+    this.menuButton.setAttribute("aria-expanded", "false");
+    this.menuButton.append(icon("menu"));
+    // Before the button itself is heard: the window it opens gives the focus back to what has it now, which must still be there then.
+    nav.addEventListener("click", (e) => {
+      const isCheck = this.topCheck.contains(e.target as Node); // that answers in the menu
+      if (this.isMenuOpen && !isCheck) this.closeMenu(true);
+    }, true);
     this.editions.hidden = true;
-    this.top.append(this.when, beside, nav, this.editions);
+    this.top.append(this.when, beside, this.again, nav, this.topNew, this.menuButton, this.editions);
 
     this.tabs.setAttribute("role", "tablist");
     this.tabs.setAttribute("aria-label", s.view.tabsLabel);
@@ -137,9 +163,12 @@ export class Masthead {
     this.setEdition(null, null);
 
     document.addEventListener("pointerdown", (e) => {
-      if (!this.editions.hidden && !this.top.contains(e.target as Node)) this.closeEditions(false);
+      const at = e.target as Node;
+      if (!this.editions.hidden && !this.top.contains(at)) this.closeEditions(false);
+      if (this.isMenuOpen && !this.nav.contains(at) && !this.menuButton.contains(at)) this.closeMenu(false);
     });
     this.top.addEventListener("keydown", (e) => {
+      if (this.isMenuOpen && e.key === "Escape") return this.closeMenu(true);
       if (this.editions.hidden) return;
       if (e.key === "Escape") return this.closeEditions(true);
       const items = [...this.editions.querySelectorAll<HTMLButtonElement>("button")];
@@ -152,8 +181,10 @@ export class Masthead {
 
   /** Watch when the bar starts to stick: only then does it get its line. Call once it is in the page. */
   watchBar(): void {
-    const mark = el("div", "");
+    const { mark } = this;
     this.bar.before(mark);
+    onShortChange(() => this.arrange());
+    this.arrange();
     if (typeof IntersectionObserver !== "function") return;
     window.addEventListener("resize", () => this.fitTabs());
     // The room beside the date goes with the window, the text size, the buttons and the date.
@@ -161,6 +192,18 @@ export class Masthead {
     new IntersectionObserver(([entry]) => {
       this.bar.classList.toggle("is-stuck", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0);
     }).observe(mark);
+  }
+
+  /** On a phone held sideways the top line stands in the bar: one slim line for everything (`styles/phone.css`). */
+  private arrange(): void {
+    const isOneLine = isShort() && !this.bar.hidden;
+    if (isOneLine === this.bar.contains(this.top)) return;
+    this.closeEditions(false);
+    this.closeMenu(false);
+    if (isOneLine) this.bar.firstElementChild!.append(this.top);
+    else this.mark.before(this.top);
+    this.fitTabs();
+    this.fitWeather();
   }
 
   setSimple(simple: boolean): void {
@@ -187,7 +230,9 @@ export class Masthead {
     const s = getStrings().top;
     const date = formatDay(now);
     this.date.textContent = date;
+    this.dateShort.textContent = formatDayShort(now);
     this.line.textContent = shown ? editionLine(shown, now) : "";
+    this.lineShort.textContent = shown ? editionName(shown, now) : "";
     if (shown) {
       this.when.setAttribute("aria-label", format(s.editionButton, { date, edition: editionName(shown, now), time: formatTime(shown.composedAt) }));
     } else this.when.setAttribute("aria-label", date);
@@ -195,7 +240,7 @@ export class Masthead {
 
   /** The name of an edition being prepared, in place of the line. */
   setPending(name: string): void {
-    this.line.textContent = name;
+    this.line.textContent = this.lineShort.textContent = name;
   }
 
   /**
@@ -255,6 +300,7 @@ export class Masthead {
     // One view needs no choice, hence no bar: the update control stands in the top line then.
     this.bar.hidden = views.length < 2;
     this.top.classList.toggle("top--nobar", views.length === 1);
+    this.arrange();
   }
 
   select(id: ViewId): void {
@@ -312,13 +358,15 @@ export class Masthead {
     const isOver = state.kind === "silent" || offer !== null;
     this.topCheck.hidden = isOver && this.bar.hidden;
     this.topCheck.classList.toggle("is-over", isOver);
-    this.topCheck.disabled = state.kind === "checking";
-    this.topCheck.textContent = state.kind === "checking" ? s.checking : s.check;
+    this.again.hidden = isOver;
+    this.again.disabled = this.topCheck.disabled = state.kind === "checking";
+    this.topCheck.replaceChildren(icon("again"), el("span", "", state.kind === "checking" ? s.checking : s.check));
     const nothing = format(s.noneNew, { time: formatTime(this.shown?.composedAt ?? Date.now()) });
     // While it is being looked into, what was said last still holds.
     const said =
       state.kind === "current" || state.kind === "none" ? s.upToDate : state.kind === "filling" ? s.filling : state.kind === "checking" ? this.state.textContent : "";
     if (this.state.textContent !== said) this.state.replaceChildren(el("span", "", said ?? ""));
+    this.topCheck.dataset["said"] = said ?? ""; // in the menu it stands below the words
     this.topNew.hidden = offer === null || !this.bar.hidden;
     if (offer) this.topNew.textContent = offer.long;
 
@@ -343,6 +391,26 @@ export class Masthead {
     if (checking) check.setAttribute("aria-disabled", "true");
     this.update.replaceChildren(check);
     if (hadFocus) check.focus({ preventScroll: true });
+  }
+
+  // ---- the menu of a narrow window ---------------------------------------------------
+
+  private get isMenuOpen(): boolean {
+    return this.nav.classList.contains("is-shown");
+  }
+
+  private openMenu(): void {
+    this.closeEditions(false);
+    this.nav.classList.add("is-shown");
+    this.menuButton.setAttribute("aria-expanded", "true");
+    [...this.nav.querySelectorAll("button")].find((b) => b.offsetParent !== null && !b.disabled)?.focus({ preventScroll: true });
+  }
+
+  private closeMenu(refocus: boolean): void {
+    if (!this.isMenuOpen) return;
+    this.nav.classList.remove("is-shown");
+    this.menuButton.setAttribute("aria-expanded", "false");
+    if (refocus) this.menuButton.focus({ preventScroll: true });
   }
 
   // ---- list of editions --------------------------------------------------------------
@@ -374,6 +442,14 @@ export class Masthead {
     this.editions.hidden = false;
     this.when.setAttribute("aria-expanded", "true");
     this.editions.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  /** Close the menu or the list of editions; whether one was open. */
+  closePopover(): boolean {
+    const wasOpen = !this.editions.hidden || this.isMenuOpen;
+    this.closeEditions(true);
+    this.closeMenu(true);
+    return wasOpen;
   }
 
   private closeEditions(refocus: boolean): void {

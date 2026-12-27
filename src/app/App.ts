@@ -18,6 +18,7 @@ import { ProfileTransfer, type ImportPlan } from "./ProfileTransfer.js";
 import { isExtension } from "../platform/ext/webext.js";
 import { errorText } from "../ui/statusText.js";
 import { steppedBack } from "../ui/overlays.js";
+import { firstThatApplies } from "../platform/back/BackKey.js";
 import type { EmptyState } from "../ui/FrontPage.js";
 import { FrontPageController } from "./FrontPageController.js";
 import { SettingsController } from "./SettingsController.js";
@@ -145,6 +146,7 @@ export class App {
     log.info("app starting");
     this.applyShellStrings();
     this.installDebug();
+    this.platform.backKey?.onPress(() => this.goBack());
 
     // OAuth redirect return (dev page / standalone): exchange the `?code` for a
     // token, then clean the URL. The extension flow returns the code inline in
@@ -182,6 +184,21 @@ export class App {
     }
 
     await this.runDashboard(session.instance);
+  }
+
+  /**
+   * The phone's Back key: closes the topmost of what is open — player, reading view, dialog,
+   * setup, menu —, then goes back a view. False if nothing of that is left to do: then the app
+   * is left. (Each of them has a history entry of its own as well, for the Back of a browser.)
+   */
+  private goBack(): boolean {
+    const { session } = this;
+    if (!session) return false; // the sign-in
+    return firstThatApplies([
+      () => session.front.closeTopmost(),
+      () => session.setup.isShown && (void this.closeSetup(true), true),
+      () => session.front.page.stepBack(),
+    ]);
   }
 
   /** Dev only: expose core services + live samples on window.__fedi. */
@@ -963,9 +980,8 @@ export class App {
     await this.startScheduler();
   }
 
-  /** The Settings block for saving / loading the profile, or none where files can't be handled (Android). */
-  private transferSection(): { transferSection?: HTMLElement } {
-    if (!this.platform.files.supported) return {};
+  /** The Settings block for saving / loading the profile. */
+  private transferSection(): { transferSection: HTMLElement } {
     const transfer = new ProfileTransfer(this.platform.storage);
     const section = new ProfileTransferSection(this.root, {
       files: this.platform.files,

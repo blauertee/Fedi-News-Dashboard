@@ -1,5 +1,5 @@
 import { webext } from "../platform/ext/webext.js";
-import { capacitor } from "../platform/native/capacitor.js";
+import { capacitor, type NativeListener } from "../platform/native/capacitor.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import { AppError } from "../platform/net/NetErrors.js";
 import { getConfig } from "../config/Config.js";
@@ -134,30 +134,41 @@ export class CapacitorAuthFlow implements AuthFlow {
     return authorizeIn(authorizeUrl, (url) => this.openTab(url));
   }
 
-  /** Show the page in a Custom Tab; resolves with the deep link it ends in. */
+  /**
+   * Show the page in a Custom Tab; resolves with the deep link it ends in, or rejects
+   * (kind `signIn`) if the user closes the tab.
+   */
   private async openTab(authorizeUrl: string): Promise<string> {
     const { Browser, App } = capacitor().Plugins;
+    const state = paramsOf(authorizeUrl)?.get("state");
 
     // Subscribe *before* opening: the OS can deliver the deep link faster than
-    // this promise is awaited, and an event fired into no listener is lost.
-    // `addListener` returns its handle synchronously — not a promise, despite
-    // the type Capacitor advertises (see NativeApp) — so `.remove()` is called
-    // directly on it once we're done, never chained through `.then()`. `handle`
-    // is captured in an outer variable (not referenced from inside the
-    // executor) because a `Promise` executor runs synchronously, before its
-    // own `const` binding is initialized.
-    let handle: { remove(): void } | undefined;
-    const returned = new Promise<string>((resolve) => {
-      handle = App.addListener("appUrlOpen", ({ url }) => resolve(url));
+    // this promise is awaited. `addListener` returns its handle synchronously —
+    // not a promise, despite the type Capacitor advertises (see NativeListener) —
+    // so `.remove()` is called directly on it, never chained through `.then()`.
+    const listeners: NativeListener[] = [];
+    const returned = new Promise<string>((resolve, reject) => {
+      listeners.push(
+        // Android keeps a link that came while nobody listened: the late answer to an
+        // earlier try, which must not pass for the answer to this one.
+        App.addListener("appUrlOpen", ({ url }) => paramsOf(url)?.get("state") === state && resolve(url)),
+        // Also comes when the redirect has put the tab away: then the link is just about to arrive, or has.
+        Browser.addListener("browserFinished", () => {
+          setTimeout(() => reject(new AppError("the sign-in page was closed", "signIn")), getConfig().auth.closedTabGraceMs);
+        }),
+      );
     });
+    returned.catch(() => undefined); // may be settled before anybody waits for it
 
-    await Browser.open({ url: authorizeUrl });
-    const url = await returned;
-    handle?.remove();
-    await Browser.close().catch(() => {
-      /* already dismissed by the redirect — nothing to close */
-    });
-    return url;
+    try {
+      await Browser.open({ url: authorizeUrl });
+      return await returned;
+    } finally {
+      for (const listener of listeners) listener.remove();
+      await Browser.close().catch(() => {
+        /* already dismissed by the redirect — nothing to close */
+      });
+    }
   }
 
   /** Cold start: the app was launched *by* the redirect, so read the launch URL. */

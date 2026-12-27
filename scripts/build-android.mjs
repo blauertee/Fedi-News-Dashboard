@@ -60,6 +60,13 @@ for (const f of await readdir(join(root, "public/lang"))) {
 await mkdir(join(outDir, "topics"), { recursive: true });
 for (const f of ["topics.txt", "satire.txt"]) await copyFile(join(root, "public/topics", f), join(outDir, "topics", f));
 
+// Mozilla's Readability for the reading view, unbundled: a script element loads it with the
+// first article (src/reader/ArticleReader.ts). Only this target has that view, so only this
+// build ships it. Its licence goes along.
+const library = "vendor/readability";
+await mkdir(join(outDir, library), { recursive: true });
+for (const f of ["Readability.js", "LICENSE"]) await copyFile(join(root, "public", library, f), join(outDir, library, f));
+
 // Version for Gradle, from the single source of truth. versionCode must be a
 // monotonically increasing integer: major*10000 + minor*100 + patch.
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));

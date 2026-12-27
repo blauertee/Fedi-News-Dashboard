@@ -1,0 +1,74 @@
+/* An article in the app itself (ui/ReadingView.ts): one calm column of 60 to 70 characters, a slim
+   bar above it. The text lies under the bar all the way up, so the bar can go (phone.css). */
+.reading { --reading-size: 1.125rem; --bar: 3rem; --gutter: 1.25rem;
+  width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overflow: hidden; }
+.reading::backdrop { background: var(--bg); }
+/* Behind the phone's clock and symbols nothing scrolls past. */
+.reading::before { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: var(--sa-top); background: var(--bg); }
+
+.reading__bar { container: bar / inline-size; position: absolute; z-index: 1; inset: var(--sa-top) 0 auto; height: var(--bar); display: flex; align-items: center; gap: .125rem; padding: 0 calc(.375rem + var(--sa-right)) 0 calc(.375rem + var(--sa-left)); border-bottom: 1px solid var(--line); background: var(--bg); }
+.reading__bar .act { justify-content: center; color: var(--ink); }
+.reading__back { margin-right: auto; }
+.reading__save.is-on { color: var(--accent); }
+.reading__save.is-on .i { fill: currentColor; }
+.reading__short { display: none; }
+@container bar (max-width: 35.99rem) {
+  .reading__long { display: none; }
+  .reading__short { display: inline; }
+}
+@container bar (max-width: 20.99rem) {
+  .reading__back span { display: none; }
+}
+
+.reading__scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: calc(var(--bar) + var(--sa-top) + 1rem); padding: calc(var(--bar) + var(--sa-top)) var(--sa-right) var(--sa-bottom) var(--sa-left); }
+.reading__page { width: min(100% - 2 * var(--gutter), var(--reading-size) * 33); margin-inline: auto; padding-block: 1.25rem var(--s7); }
+.reading__title { margin-top: var(--s1); font-size: 1.75rem; line-height: 1.2; letter-spacing: -.012em; hyphens: auto; hyphenate-limit-chars: 15 6 5; }
+.reading__lead { margin-top: var(--s4); }
+.reading__lead img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; border-radius: var(--r-pic); background: var(--fill); }
+.reading figcaption { margin-top: .5rem; color: var(--muted); font-size: var(--t-s); line-height: 1.4; text-wrap: pretty; }
+
+.reading__text { margin-top: var(--s5); font-size: var(--reading-size); line-height: 1.62; overflow-wrap: break-word; }
+.reading__text > * + * { margin-top: .95em; }
+.reading__byline { color: var(--muted); font-size: var(--t-s); line-height: 1.4; }
+.reading__text :is(h2, h3, h4) { margin-top: 1.7em; font-size: 1.15em; line-height: 1.3; }
+.reading__text :is(h3, h4) { font-size: 1em; }
+.reading__text a { color: var(--accent); text-decoration: underline 1px; text-underline-offset: .18em; }
+.reading__text a:hover { color: var(--accent-hover); }
+.reading__text :is(ul, ol) { padding-left: 1.4em; }
+.reading__text ul { list-style: disc; }
+.reading__text ol { list-style: decimal; }
+.reading__text li + li, .reading__text li > * + * { margin-top: .4em; }
+.reading__text li::marker { color: var(--muted); }
+.reading__text dt { font-weight: 600; }
+.reading__text blockquote { padding-left: 1em; border-left: 3px solid var(--line); color: var(--muted); }
+.reading__text blockquote > * + * { margin-top: .6em; }
+.reading__text figure { margin-block: 1.5em; }
+.reading__text img { display: block; max-width: 100%; height: auto; border-radius: var(--r-pic); background: var(--fill); }
+.reading__text :is(code, pre) { font-family: ui-monospace, "Roboto Mono", monospace; font-size: .9em; }
+.reading__text pre { overflow-x: auto; padding: .75em 1em; border-radius: var(--r-ctl); background: var(--fill); line-height: 1.45; }
+.reading__text mark { background: var(--accent-soft); color: inherit; }
+.reading__text hr { margin-block: 1.7em; border: 0; border-top: 1px solid var(--line); }
+.reading__table { overflow-x: auto; }
+.reading__table table { border-collapse: collapse; font-size: .9em; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.reading__table :is(td, th) { padding: .4em .75em .4em 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.reading__table caption { padding-bottom: .4em; color: var(--muted); text-align: left; }
+
+/* Below the text: to the page it is from, and what the news have around the story. */
+.reading__more { clear: both; padding-top: var(--s6); }
+.reading__more .rows { margin-top: var(--s1); }
+
+/* Nothing to show: one sentence and the way to the browser, under what is known. */
+.reading__problem { margin-top: var(--s5); }
+.reading__problem .btns { margin-top: var(--s4); gap: var(--s3); }
+.reading__teaser { font-size: var(--reading-size); line-height: 1.62; }
+.reading__why { color: var(--muted); text-wrap: pretty; }
+.reading__teaser + .reading__why { margin-top: var(--s5); }
+
+/* On its way: the shape of a text, standing still. */
+.reading__line { height: .8em; border-radius: .25rem; background: var(--fill); }
+.reading__line:last-child { width: 60%; }
+
+@media (min-width: 700px) {
+  .reading { --gutter: 2rem; }
+  .reading__title { font-size: 2rem; }
+}

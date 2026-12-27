@@ -56,8 +56,10 @@ export const WEATHER_PLACE = { key: "weatherPlace", rev: 1 } as const;
  *  Land or canton it is in, the country. Absent: there is no regional section. */
 export const HOME_REGION = { key: "homeRegion", rev: 1 } as const;
 /** "Open articles in reader view", a boolean (`startpage/StartPagePrefs`). Only
- *  Firefox on a computer acts on it, but it is the person's choice: exported. */
+ *  Firefox on a computer and the Android app act on it, but it is the person's choice: exported. */
 export const READER_VIEW = { key: "readerView", rev: 1 } as const;
+/** Text size of the app's own reading view: a place in `reader.view.textSizes` (`startpage/StartPagePrefs`). */
+export const READING_SIZE = { key: "readingSize", rev: 1 } as const;
 /** Whom to ask when something is wrong, a name (`startpage/StartPagePrefs`). */
 export const HELPER_NAME = { key: "helperName", rev: 1 } as const;
 /** Simple mode, a boolean (`startpage/StartPagePrefs`). */

@@ -1,5 +1,19 @@
 package de.jakobheinrich.fedinews;
 
+import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import java.net.CookieHandler;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(FileSaverPlugin.class); // before the bridge is made
+        super.onCreate(savedInstanceState);
+        // Capacitor's cookie plugin, used or not, puts a cookie jar under every native request
+        // of the app: what one website sets would be stored and sent back the next time. The app
+        // reads pages as somebody without a history (docs/PRIVACY.md), so there is none. The
+        // page's own script runs only after this, and with it the first request.
+        CookieHandler.setDefault(null);
+    }
+}

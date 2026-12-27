@@ -1,3 +1,4 @@
+import { capacitor } from "../native/capacitor.js";
 import { getConfig } from "../../config/Config.js";
 
 /** A file the user picked: enough to check its size before reading it. */
@@ -7,6 +8,9 @@ export interface PickedFile {
   text(): Promise<string>;
 }
 
+/** Where a file went: among the browser's downloads, to a place the user chose, or nowhere, as they thought better of it. */
+export type SavedTo = "downloads" | "chosen" | null;
+
 /**
  * Handing the user a file to keep, and letting them pick one to load — the
  * seam behind "Save my settings to a file" / "Load settings from a file".
@@ -14,10 +18,8 @@ export interface PickedFile {
  * chosen once in `app/Bootstrap.ts`.
  */
 export interface FileTransfer {
-  /** False where neither direction works; the UI hides the controls then. */
-  readonly supported: boolean;
-  /** Offer `text` as a download named `fileName`. */
-  save(fileName: string, text: string, mimeType: string): void;
+  /** Give the user `text` as a file named `fileName`. */
+  save(fileName: string, text: string, mimeType: string): Promise<SavedTo>;
   /** Let the user pick one file (`accept` filters the picker); null if they cancel. */
   pick(accept: string): Promise<PickedFile | null>;
 }
@@ -27,9 +29,7 @@ export interface FileTransfer {
  * download>` (no `window.open`, no new tab), and a hidden `<input type=file>`.
  */
 export class BrowserFileTransfer implements FileTransfer {
-  readonly supported = true;
-
-  save(fileName: string, text: string, mimeType: string): void {
+  async save(fileName: string, text: string, mimeType: string): Promise<SavedTo> {
     const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
     const a = document.createElement("a");
     a.href = url;
@@ -39,6 +39,7 @@ export class BrowserFileTransfer implements FileTransfer {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), getConfig().profileTransfer.revokeUrlDelayMs);
+    return "downloads";
   }
 
   pick(accept: string): Promise<PickedFile | null> {
@@ -54,18 +55,19 @@ export class BrowserFileTransfer implements FileTransfer {
 }
 
 /**
- * Android (Capacitor WebView): a Blob download goes nowhere there, and the app
- * ships no Filesystem/Share plugin to write a file natively — so the feature is
- * switched off on this target rather than offering buttons that fail.
+ * Android (Capacitor WebView): a download goes nowhere there, so the file is written by
+ * the app's own small plugin, to wherever the user says in the system's "Save as …" window
+ * (which needs no permission). Picking one works like in a browser, through the WebView —
+ * without a filter: a file that came from a computer often has no type on a phone, and would
+ * be greyed out. What is in it is checked anyway.
  */
-export class UnsupportedFileTransfer implements FileTransfer {
-  readonly supported = false;
-
-  save(): void {
-    throw new Error("file transfer is not available on this target");
+export class NativeFileTransfer extends BrowserFileTransfer {
+  override async save(fileName: string, text: string, mimeType: string): Promise<SavedTo> {
+    const { saved } = await capacitor().Plugins.FileSaver.save({ name: fileName, mimeType, text });
+    return saved ? "chosen" : null;
   }
 
-  pick(): Promise<PickedFile | null> {
-    return Promise.resolve(null);
+  override pick(): Promise<PickedFile | null> {
+    return super.pick("");
   }
 }

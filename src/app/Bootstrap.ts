@@ -30,7 +30,11 @@ import {
   PageEmbedSupport,
 } from "../platform/video/EmbedSupport.js";
 import type { FileTransfer } from "../platform/files/FileTransfer.js";
-import { BrowserFileTransfer, UnsupportedFileTransfer } from "../platform/files/FileTransfer.js";
+import { BrowserFileTransfer, NativeFileTransfer } from "../platform/files/FileTransfer.js";
+import { InAppReaderOpener } from "../platform/open/InAppReaderOpener.js";
+import { NativeBackKey, type BackKey } from "../platform/back/BackKey.js";
+import { NativeDeviceBars, type DeviceBars } from "../platform/native/DeviceBars.js";
+import { pageUserAgent } from "../platform/native/pageUserAgent.js";
 import { getConfig } from "../config/Config.js";
 
 export interface Platform {
@@ -38,6 +42,12 @@ export interface Platform {
   storage: StorageFacade;
   authFlow: AuthFlow;
   opener: Opener;
+  /** The same opener where articles open in the app's own reading view: the page hands it that view. Null: elsewhere. */
+  inAppReader: InAppReaderOpener | null;
+  /** The phone's Back key (Android); null where Back is a browser's. */
+  backKey: BackKey | null;
+  /** The phone's status and gesture bar (Android); null in a browser. */
+  deviceBars: DeviceBars | null;
   /** Cross-tab mutual exclusion (Web Locks, else an in-tab mutex). */
   locks: LockRunner;
   /** Opens a named cross-tab message channel (BroadcastChannel, else a no-op). */
@@ -54,8 +64,12 @@ export interface Platform {
    * it is offered only then.
    */
   backgroundRefresh: boolean;
-  /** Articles can open in the browser's reader view (Firefox on a computer) — the switch for it is offered only then. */
-  readerView: boolean;
+  /**
+   * Where articles can open as plain text: in the browser's reader view (Firefox on a
+   * computer), in the app's own reading view (Android), or not at all. The switch for it is
+   * offered only if they can.
+   */
+  readerView: "browser" | "app" | null;
   /** Consent to send the weather town's rough position (Firefox asks; elsewhere the click is the consent). */
   locationConsent: DataConsent;
 }
@@ -75,22 +89,27 @@ export function bootstrapPlatform(): Platform {
     scrapeConcurrency: netConfig.scrapeConcurrency,
     scrapePerHost: netConfig.scrapePerHost,
     userAgent: app.userAgent,
+    ...(isNative() ? { pageUserAgent: pageUserAgent(navigator.userAgent, netConfig.appUserAgentPlatform) } : {}),
     apiTimeoutMs: netConfig.apiTimeoutMs,
     deadlineGraceMs: netConfig.deadlineGraceMs,
   });
-  const readerView = !isNative() && isExtension() && supportsReaderTabs();
+  const inAppReader = isNative() ? selectInAppReader(storage) : null;
+  const readerTabs = !isNative() && isExtension() && supportsReaderTabs();
   return {
     net,
     storage,
     authFlow: selectAuthFlow(storage),
-    opener: selectOpener(net, storage, readerView),
+    opener: inAppReader ?? selectOpener(net, storage, readerTabs),
+    inAppReader,
+    backKey: isNative() ? new NativeBackKey() : null,
+    deviceBars: isNative() ? new NativeDeviceBars() : null,
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
     embeds: selectEmbedSupport(),
-    files: isNative() ? new UnsupportedFileTransfer() : new BrowserFileTransfer(),
+    files: isNative() ? new NativeFileTransfer() : new BrowserFileTransfer(),
     backgroundRefresh: hasBackgroundRefresh(),
-    readerView,
+    readerView: inAppReader ? "app" : readerTabs ? "browser" : null,
     locationConsent: selectLocationConsent(!isNative() && isExtension()),
   };
 }
@@ -124,17 +143,21 @@ function hasBackgroundRefresh(): boolean {
   return permissions.includes("alarms");
 }
 
-function selectOpener(net: NetFacade, storage: StorageFacade, readerView: boolean): Opener {
-  // Android: a Custom Tab over the app. Everywhere else: a new browser tab —
-  // in Firefox on a computer with articles in the reader view, if wanted.
-  if (isNative()) return new CapacitorBrowserOpener();
-  if (!readerView) return new WebOpener();
+/** Android: a Custom Tab over the app — and articles in the app's own reading view, if wanted. */
+function selectInAppReader(storage: StorageFacade): InAppReaderOpener {
+  const prefs = new StartPagePrefs(storage);
+  return new InAppReaderOpener({ outside: new CapacitorBrowserOpener(), enabled: () => prefs.readerView() });
+}
+
+function selectOpener(net: NetFacade, storage: StorageFacade, readerTabs: boolean): Opener {
+  // A new browser tab — in Firefox on a computer with articles in the reader view, if wanted.
+  if (!readerTabs) return new WebOpener();
   const prefs = new StartPagePrefs(storage);
   return new ReaderOpener({ tabs: webext().tabs, net, enabled: () => prefs.readerView() });
 }
 
 function selectEmbedSupport(): EmbedSupport {
-  // Android: no provider iframes (they could navigate the WebView away).
+  // Android: like a web page, but in frames that can't lead away from the app.
   // Extension: a tab-scoped Referer rule where a player needs one. Dev page /
   // standalone: an http(s) page sends its origin; file:// can't.
   if (isNative()) return new NativeEmbedSupport();

@@ -13,6 +13,7 @@ import {
   PROGRESSIVE_KNOBS,
   NOT_SATIRE,
   READER_VIEW,
+  READING_SIZE,
   HOME_REGION,
   REGIONAL_OUTLETS,
   RETIRED_PROFILE_KEYS,
@@ -34,7 +35,7 @@ import { isAppearance } from "./AppearanceStore.js";
 import { isSavedList } from "./SavedStore.js";
 import { isLanguageList } from "./StoryLanguageStore.js";
 import { isSharedPosts } from "./SharedPostsStore.js";
-import { isHelperName } from "../startpage/StartPagePrefs.js";
+import { isHelperName, isReadingSize } from "../startpage/StartPagePrefs.js";
 import { isWeatherPlace } from "../startpage/weather/weather.js";
 import { isHomeRegion } from "../region/region.js";
 import { APP_VERSION } from "./version.js";
@@ -142,6 +143,7 @@ function transferRules(): Map<string, TransferRule> {
     [WEATHER_PLACE.key, { rev: WEATHER_PLACE.rev, part: "settings", valid: isWeatherPlace }],
     [HOME_REGION.key, { rev: HOME_REGION.rev, part: "settings", valid: isHomeRegion }],
     [READER_VIEW.key, { rev: READER_VIEW.rev, part: "settings", valid: isBoolean }],
+    [READING_SIZE.key, { rev: READING_SIZE.rev, part: "settings", valid: isReadingSize }],
     [HELPER_NAME.key, { rev: HELPER_NAME.rev, part: "settings", valid: isHelperName }],
     [SIMPLE_MODE.key, { rev: SIMPLE_MODE.rev, part: "settings", valid: isBoolean }],
     [SAVED_STORIES.key, { rev: SAVED_STORIES.rev, part: "saved", valid: isSavedList }],

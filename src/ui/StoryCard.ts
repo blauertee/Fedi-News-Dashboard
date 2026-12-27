@@ -373,22 +373,30 @@ export class StoryCard {
 /** The one open menu on the page. */
 let open: { close(refocus: boolean): void } | null = null;
 
-export function closeMenu(refocus = false): void {
+/** Whether there was one. */
+export function closeMenu(refocus = false): boolean {
   const was = open;
   open = null;
   was?.close(refocus);
+  return was !== null;
 }
 
 /** Below the button; near the lower edge beside it instead, so the headline stays readable. */
 function placeMenu(menu: HTMLElement): void {
   const margin = getConfig().ui.story.menuMarginPx;
-  const over = menu.getBoundingClientRect().bottom + margin - window.innerHeight;
+  // What a phone's bars and camera take at the edges is the page's padding.
+  const app = menu.closest(".app");
+  const { paddingRight = "0", paddingBottom = "0" } = app ? getComputedStyle(app) : {};
+  // Not the window's own size: a phone's grows for the moment the menu hangs over its edge.
+  const { clientWidth, clientHeight } = document.documentElement;
+  const bottom = clientHeight - parseFloat(paddingBottom);
+  const over = menu.getBoundingClientRect().bottom + margin - bottom;
   if (over > 0) {
     menu.classList.add("menu--beside");
     menu.style.top = "0";
-    menu.style.top = `${-Math.max(0, menu.getBoundingClientRect().bottom + margin - window.innerHeight)}px`;
+    menu.style.top = `${-Math.max(0, menu.getBoundingClientRect().bottom + margin - bottom)}px`;
   }
-  const wide = menu.getBoundingClientRect().right + margin - document.documentElement.clientWidth;
+  const wide = menu.getBoundingClientRect().right + margin - (clientWidth - parseFloat(paddingRight));
   if (wide > 0) menu.style.left = `${menu.offsetLeft - wide}px`;
 }
 

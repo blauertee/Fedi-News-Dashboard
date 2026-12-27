@@ -30,10 +30,11 @@
 .top__check.is-over { visibility: hidden; }  /* its room stays, so that nothing below moves */
 /* A single view needs no bar: its control stands up here. */
 .top--nobar .top__check { display: inline-flex; }
-.top__new { margin-left: .625rem; }
+.top__new { margin-left: 0; }
+.top__again, .top__menu, .when__short, .when__name { display: none; }  /* narrow windows: below */
 
 /* The bar: tabs left, update control right, 53 px in all. */
-.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid transparent; }
+.bar { position: sticky; top: var(--sa-top); z-index: 5; background: var(--bg); border-bottom: 1px solid transparent; }
 .bar.is-stuck { border-color: var(--line); }
 .bar__in { display: flex; align-items: center; gap: var(--s2); min-height: 3.25rem; }
 .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: .125rem; padding: .25rem; margin: -.25rem -.25rem -.25rem calc(-.75rem - .25rem); overflow-x: auto; scrollbar-width: none; }
@@ -97,12 +98,17 @@
   .top__do .act { font-size: var(--t-s); }
 }
 @container page (max-width: 43.74rem) {
-  .top { column-gap: var(--s2); padding-top: .5rem; }
+  /* One line: date and edition, weather, menu. The actions are in the menu, "Check for news" with its answer first. */
+  .top { display: grid; grid-template-columns: minmax(0, auto) minmax(2.75rem, 1fr) 2.75rem; column-gap: 0; min-height: 3.5rem; padding-top: .125rem; }
+  .when { min-width: 0; }
+  :is(.when__date, .when__short, .when__edition > span) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  :is(.when__date, .when__short) { font-size: var(--t-m); line-height: 1.25; }
+  .when__edition { font-size: var(--t-xs); }
   .beside > * { justify-content: flex-end; }
-  .top__do { flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; margin-inline: -.3125rem; }
-  .top__do .act { padding-inline: .3125rem; }
-  :root:not([data-text="xlarge"]) .top__do .act { font-size: max(15px, min(var(--t-s), 4cqi)); }  /* three of them in one line, never smaller than the smallest text */
-  .top--new .top__check { display: none; }  /* the row it may leave free up here goes to the button below the tabs */
+  .beside .beside__weather { margin-block: 0; }
+  .beside__state { display: none; }
+  .top__menu { display: inline-flex; justify-content: center; margin-right: -.75rem; padding: 0; color: var(--ink); }
+  .top--nobar .top__new { grid-column: 1 / -1; margin-block: .25rem .5rem; }
   .beside__tomorrow { display: none; }
   .bar__in { flex-wrap: wrap; gap: 0; }
   .tabs { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-left: calc(var(--gutter) - .625rem); }
@@ -113,5 +119,20 @@
   .update__short { display: none; }
   .notice { padding-inline: 1rem; }
   .notice--line { padding-inline: 0; }
+}
+/* The menu of a narrow window: the row of actions, one below the other. */
+@container page (max-width: 43.74rem) {
+  .top__do { display: none; }
+  .top__do.is-shown { position: absolute; z-index: 20; top: calc(100% - .25rem); right: -.25rem; display: grid; width: max-content; min-width: 16rem; max-width: 100%; margin: 0; padding: .375rem; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--whisper); }
+  .top__do .act { display: flex; gap: .75rem; min-height: 3rem; padding: .25rem .875rem; font-size: var(--t-tab); text-align: left; }
+  .top__do .act .i { display: block; color: var(--muted); }
+  .top__do .top__check { display: grid; grid-template-columns: 1.25rem auto; align-content: center; justify-content: start; row-gap: 0; }
+  .top__do .top__check.is-over { display: none; }
+  .top__check::after { content: attr(data-said); grid-column: 2; color: var(--muted); font-size: var(--t-s); }
+}
+/* Large text: the date in short. */
+@container page (max-width: 21.99rem) {
+  .when__date, .when__line { display: none; }
+  .when__short, .when__name { display: block; }
 }
 @media (max-height: 600px) { .top { min-height: 3.5rem; padding-top: .125rem; } }

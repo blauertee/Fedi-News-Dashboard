@@ -33,6 +33,13 @@ export function topOverlay(): HTMLDialogElement | null {
   return open[open.length - 1] ?? null;
 }
 
+/** Close the dialog on top, as the phone's Back key does; false if none is open. */
+export function closeTopOverlay(): boolean {
+  const top = topOverlay();
+  top?.close();
+  return top !== null;
+}
+
 /**
  * Resolves once no step back is under way — to be waited for before a reload, which
  * the browser drops when the step lands: "Sign out" would leave the page standing.

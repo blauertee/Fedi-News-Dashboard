@@ -18,6 +18,12 @@ const log = createLogger("embed");
  * `chrome-extension://`) and a `file://` page send none.
  */
 export interface EmbedSupport {
+  /**
+   * This page is an app of its own, without tabs around it: a player may open no window and
+   * can't fill the screen by itself (the page's player does). It gets the frame made for that
+   * (`ui.videoPlayer.appIframeAllow`, `.appIframeSandbox`).
+   */
+  readonly isApp?: boolean;
   /** Whether a player from `rule` can play on this target at all (else: open the site). */
   canEmbed(rule: EmbedRule): boolean;
   /**
@@ -151,19 +157,31 @@ export class ExtensionEmbedSupport implements EmbedSupport {
 }
 
 /**
- * Android (Capacitor WebView): provider players are not offered — their own
- * links and pop-ups ("Watch on YouTube", share, logos) would navigate the
- * WebView itself away and destroy the running app (see `platform/open`), and
- * there is no way to vet each player for that. Plain video files still play
- * in the app; everything else opens in a Custom Tab.
+ * Android (Capacitor WebView): players work as on the dev page. The app's page has a web
+ * origin, `https://localhost`, which goes out as the Referer YouTube asks for — no rule and
+ * nothing native is needed for that.
+ *
+ * What they must not do is lead away: in a WebView a link or pop-up of the player ("Watch on
+ * YouTube", share, logos) would replace the running app. So their frame is sandboxed without
+ * pop-ups and without a way to the top window (`isApp`); such a link does nothing, and the way
+ * to the site is the page's own button, through the `Opener`. (Should a navigation get past
+ * that, Capacitor hands every address but the app's own to the browser.)
+ *
+ * One condition: on a WebView too old for origin-bound message channels Capacitor's bridge is an
+ * object every frame can reach, a stranger's player too — and with it the sign-in. There only
+ * plain video files play in the app, as they need no frame.
  */
 export class NativeEmbedSupport implements EmbedSupport {
+  readonly isApp = true;
+
   canEmbed(): boolean {
-    return false;
+    // The safe channel is an event target; the old object has nothing but `postMessage`.
+    const bridge = (globalThis as { androidBridge?: { addEventListener?: unknown } }).androidBridge;
+    return typeof bridge?.addEventListener === "function";
   }
 
   async prepare(): Promise<boolean> {
-    return false;
+    return this.canEmbed();
   }
 
   async release(): Promise<void> {}

@@ -279,7 +279,7 @@ export class SettingsController {
       hours: settings.feedKnobs.MIN_TIME_WINDOW_MS / HOUR_MS,
       refreshMinutes: Math.round(settings.progressiveKnobs.REFRESH_INTERVAL_MS / MINUTE_MS),
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
-      ...(platform.readerView ? { readerView } : {}),
+      ...(platform.readerView ? { readerView, readsInApp: platform.readerView === "app" } : {}),
       weather,
       region,
       explainRanking,

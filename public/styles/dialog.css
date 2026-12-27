@@ -1,12 +1,13 @@
 /* The window the page's dialogs are made of (ui/dialog.ts), and what is in the small ones:
    the short settings, "Why am I seeing this?", "Saved and read", confirmations. */
-.dlg { container: dlg / inline-size; width: min(38rem, 100vw - 2rem); max-width: none; height: fit-content; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--ink); box-shadow: var(--whisper); overflow: hidden; }
+/* In a window with bars or a camera of the phone's in it, it keeps clear of them (--sa-*: 0 everywhere else). */
+.dlg { --room: calc(100vw - 2rem - var(--sa-left) - var(--sa-right)); container: dlg / inline-size; inset: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); width: min(38rem, var(--room)); max-width: none; height: fit-content; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem - var(--sa-top) - var(--sa-bottom)); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--ink); box-shadow: var(--whisper); overflow: hidden; }
 .dlg[open] { display: flex; flex-direction: column; }
 .dlg::backdrop { background: var(--scrim); }
-.dlg--s { width: min(32rem, 100vw - 2rem); }
-.dlg--l { width: min(50rem, 100vw - 2rem); }
-.dlg--xl { width: min(62rem, 100vw - 2rem); }
-.dlg--tall { height: min(100vh - 2rem, 46rem); height: min(100dvh - 2rem, 46rem); }
+.dlg--s { width: min(32rem, var(--room)); }
+.dlg--l { width: min(50rem, var(--room)); }
+.dlg--xl { width: min(62rem, var(--room)); }
+.dlg--tall { height: min(100vh - 2rem, 46rem); height: min(100dvh - 2rem - var(--sa-top) - var(--sa-bottom), 46rem); }
 
 .dlg__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 1rem 1.25rem .75rem var(--s6); }
 .dlg__title { font-size: var(--t-title); line-height: 1.25; letter-spacing: -.01em; }
@@ -57,13 +58,13 @@ input[type="radio"].dot { grid-row: 1 / span 2; appearance: none; width: 1.375re
 input[type="radio"].dot:checked { border: .4375rem solid var(--accent); }
 
 @media (max-width: 699px) {
-  .dlg, .dlg--s, .dlg--l, .dlg--xl, .dlg--tall { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-  .dlg--s { height: fit-content; margin-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+  .dlg, .dlg--s, .dlg--l, .dlg--xl, .dlg--tall { inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-height: none; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); border: 0; border-radius: 0; }
+  .dlg--s { height: fit-content; margin-bottom: 0; padding-top: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
   .dlg__head { flex-wrap: wrap-reverse; gap: 0 .25rem; padding: .75rem .375rem .5rem 1rem; }
   .dlg__title { font-size: var(--t-h); hyphens: auto; }
   .dlg__close { margin-left: auto; }
   .dlg__body { padding: .25rem 1rem var(--s6); }
   .dlg__foot { padding: var(--s3) 1rem var(--s4); }
   .dlg__foot .btn { flex: 1 1 auto; }
-  .dlg--s { max-height: 100dvh; }
+  .dlg--s { max-height: calc(100dvh - var(--sa-top)); }
 }

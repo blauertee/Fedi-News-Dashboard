@@ -293,7 +293,7 @@ export class SetupView {
       list.append(label);
     };
     if (v.readerView !== undefined) {
-      add("setup-reader", startPage.reader.label, startPage.reader.hint, v.readerView, (on) => {
+      add("setup-reader", startPage.reader.label, v.readsInApp ? startPage.reader.hintApp : startPage.reader.hint, v.readerView, (on) => {
         v.readerView = on;
         actions.onReaderView(on);
       });

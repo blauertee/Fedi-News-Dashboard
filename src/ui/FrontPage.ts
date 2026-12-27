@@ -25,6 +25,8 @@ import { button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
 import { legendLine } from "./StoryReadout.js";
 import type { Readout } from "../explain/readout.js";
+import { firstThatApplies } from "../platform/back/BackKey.js";
+import { hideWhileReading, holdPlace, watchShort } from "./phone.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("front-page");
@@ -73,6 +75,8 @@ interface Entry {
   edition: string;
   view: ViewId;
   y: number;
+  /** How many of our entries lie before this one. */
+  depth?: number;
 }
 const HISTORY_KEY = "fediFrontPage";
 
@@ -132,7 +136,10 @@ export class FrontPage {
     this.main.id = "front-page";
     this.main.tabIndex = -1;
     root.replaceChildren(skip, this.masthead.top, this.masthead.bar, this.notices.element, this.main, this.foot);
+    watchShort();
     this.masthead.watchBar();
+    hideWhileReading(window, [this.masthead.bar]);
+    holdPlace(window, this.masthead.bar, () => this.built.get(this.view)?.querySelectorAll(".story, .stub, .block__title, .lines li, .contents li, .end") ?? []);
 
     history.scrollRestoration = "manual";
     window.addEventListener("scroll", () => this.placeSoon(), { passive: true });
@@ -378,6 +385,30 @@ export class FrontPage {
     this.writeEntry({ edition: this.page.id, view: id, y: 0 }, "push");
     this.savePlace();
     if (focus) this.built.get(id)?.focus({ preventScroll: true });
+  }
+
+  /**
+   * The phone's Back key: closes what is open on the page, else goes back a view. False at the
+   * start — the first view of the current edition, however many have been looked at since —, from
+   * where it leaves the app.
+   */
+  stepBack(): boolean {
+    return firstThatApplies([
+      () => closeMenu(true),
+      () => this.masthead.closePopover(),
+      () => {
+        const first = this.views[0]?.id;
+        if (!first || (this.view === first && !this.isPast)) return false;
+        if ((this.ownEntry()?.depth ?? 0) > 0) history.back();
+        else if (this.isPast) this.actions.onEdition(null);
+        else this.go(first); // opened in the middle, where the user was the last time
+        return true;
+      },
+    ]);
+  }
+
+  private ownEntry(): Entry | undefined {
+    return (history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
   }
 
   /** "Next": done with this view, on to that one. */
@@ -654,7 +685,9 @@ export class FrontPage {
 
   private writeEntry(entry: Entry, how: "push" | "replace"): void {
     try {
-      const state = { ...(how === "replace" ? (history.state as object | null) : {}), [HISTORY_KEY]: entry };
+      const depth = (this.ownEntry()?.depth ?? (how === "push" ? 0 : undefined)) as number | undefined;
+      const own = depth === undefined ? entry : { ...entry, depth: how === "push" ? depth + 1 : depth };
+      const state = { ...(how === "replace" ? (history.state as object | null) : {}), [HISTORY_KEY]: own };
       if (how === "push") history.pushState(state, "");
       else history.replaceState(state, "");
     } catch (err) {

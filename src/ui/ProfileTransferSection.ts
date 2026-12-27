@@ -28,8 +28,7 @@ export interface ProfileTransferSectionOptions {
  * The "Back up or move your settings" block of the Settings dialog: save the
  * profile to a file, or load one after a confirmation that says what will be
  * replaced. Owns its DOM (a setting for the Settings dialog plus its own
- * confirmation); the App decides whether it is shown at all
- * (`FileTransfer.supported`).
+ * confirmation).
  */
 export class ProfileTransferSection {
   readonly element: HTMLElement;
@@ -71,8 +70,8 @@ export class ProfileTransferSection {
     const s = getStrings().profileTransfer;
     try {
       const { fileName, text } = await this.opts.exportFile();
-      this.opts.files.save(fileName, text, getConfig().profileTransfer.mimeType);
-      this.say(format(s.exportDone, { fileName }), false);
+      const where = await this.opts.files.save(fileName, text, getConfig().profileTransfer.mimeType);
+      this.say(where === "downloads" ? format(s.exportDone, { fileName }) : where === "chosen" ? s.exportDoneChosen : "", false);
     } catch (err) {
       log.warn("export failed", err);
       this.say(s.exportFailed, true);

@@ -86,8 +86,8 @@
 .rank__links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin-left: -.75rem; }
 
 /* The table */
-.ranking.dlg { width: min(84rem, 100vw - 2rem); }
-.ranking.dlg--tall { height: calc(100vh - 2rem); height: calc(100dvh - 2rem); }
+.ranking.dlg { width: min(84rem, var(--room)); }
+.ranking.dlg--tall { height: calc(100vh - 2rem); height: calc(100dvh - 2rem - var(--sa-top) - var(--sa-bottom)); }
 .ranking__intro { display: grid; gap: var(--s3); }
 .ranking__intro .hint { max-width: 60rem; }
 .ranking .dlg__body > * + * { margin-top: var(--s4); }
