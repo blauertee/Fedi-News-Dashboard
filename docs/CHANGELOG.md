@@ -3,25 +3,56 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Unreleased
+## 0.9.6
+
+**New**
+
+- **The sections follow the news.** Next to home news, *World* and your region there were always the same four. Now there are
+  those that today's stories are about: *Technology*, *Health*, *Environment*, *Education* and others, beside *Business*, *Science*,
+  *Culture* and *Sports*. A subject with fewer than four stories has no section, there are eight at most besides your region, and their
+  order is always the same. An earlier edition keeps the sections it had.
+- **"More news" is a section like the others.** It has a big picture, too, and holds only what belongs nowhere else. It used to
+  be filled up with whatever a full section had no room for.
+- **Nothing falls off the page any more.** A section shows its best stories, and says at its end how many more there are: "World: 34
+  more stories". Press the line, and they stand below the others. They stay open for as long as you can look at that edition.
+  On a normal day more than half of all stories used to be nowhere on the page.
 
 **New: the Android app is back**
 
 - It has everything the page has learned since it was last built: editions, sections, videos, the region, the weather, the
   setup.
-- **Articles open in the app**, as plain text with their pictures and nothing else around it. Three text sizes (the letters at the top), saving, the browser one tap away, and
-  below the text what other outlets wrote about it. If a page can't be shown that way — for subscribers, a video, a page that
-  asks about cookies first — it says so in a sentence, over a button to the browser. In the settings it can be switched off.
+- **Articles open in the app**, as plain text with their pictures and nothing else around it. Three text sizes (the letters at the top),
+  saving, the browser one tap away, and below the text what other outlets wrote about it. If a page can't be shown that way — for subscribers, a
+  video, a page that asks about cookies first — it says so in a sentence, over a button to the browser. In the settings it can be switched off.
 - **Held sideways** the phone's width is used: the picture stands beside the text, stories in two columns. One slim line
   at the top has everything; it goes while you read on and comes back with the first move up. A video has the
   whole screen. Turned round, page and article stay where you are.
 - YouTube, Vimeo, ARD Mediathek and ARTE play in the app, no longer only plain video files.
 - The settings can be saved to a file and loaded from one.
 
-**Better, on every narrow window**
+**Better**
 
-- One line at the top instead of three: date and edition, the weather, and a menu with *Sources*, *Interests*, *Saved* and *Settings*.
-  *Check for news* is its first entry and says there whether all is up to date.
+- **Fewer stories without a section.** If a website doesn't say where a story belongs, what it is about decides. Politics,
+  crime and accidents stand under home news or *World*, depending on where they happened, also if only the first lines say so, or if
+  the website's address doesn't name a country. If there is no section for a subject today, a story stays where its outlet puts it: a strike under
+  *Business*.
+- **"Your region" holds what is about your region.** If one of several outlets has an event under its region that has nothing to do with it,
+  such as advice of the European Central Bank, it stands elsewhere now. And politics of Saxony-Anhalt no longer pass for news of Saxony.
+- **What two newsrooms report can lead the overview**, whatever it is about. It took three before, so that a story in two
+  papers could lose to one paper's piece on something else.
+- **The tabs stay on one line**, however many there are. Where they don't fit, push them sideways, or press the small arrow at the edge. With
+  many of them, *Check for news* moves to the line at the very top.
+- **On a narrow window there is one line at the top** instead of three: date and edition, the weather, and a menu with
+  *Sources*, *Interests*, *Saved* and *Settings*. *Check for news* is its first entry and says there whether all is up to date.
+- **The videos are called *Videos*.** The tab was called *Watch*, in German "Anschauen", which told nobody what was there.
+- When you look for a town for the weather, the one in your own country stands first, as it does for your region, also if there are
+  dozens of the same name.
+- The ranking explained says how a story came into its section, and why its subject has none today.
+- **Clearer topics under *Settings → Topics*.** "Society" was a drawer for everything: school, church, work, Christmas,
+  families. *Education*, *Work* and *Religion* are topics of their own now, and so is *Weather*, which was a part of
+  *Environment*. *Entertainment* belongs to *Culture*.
+- **A newspaper's name is no culture.** Outlets put names such as "NDR Info" on their stories, and those counted as stories
+  about culture whatever they were about.
 
 **Repaired, in the Android app**
 
@@ -30,6 +61,19 @@ In plain words, for whoever uses the page or looks after it. How things work and
 - No button lies under the clock, the camera or the bar at the bottom any more.
 - No cookies. Websites could set them, and got them back the next time; the app was never meant to do that.
 - Without a connection the app says so, and tries again. Headlines of some older websites have their umlauts.
+
+**When you update from 0.9.5**
+
+- The news and the current edition are fetched anew once, and the earlier editions of the last days are gone. What you have read and saved, your
+  interests, sources and settings stay.
+- Everything you chose for a topic stays, and what you like counts as before. But hiding a topic hides what belongs to it, and
+  that has changed for a few:
+  - **If you hid "Society"**, church, school, work and Christmas are shown again: only what is called "Society" itself stays
+    hidden. Hide *Religion*, *Education*, *Work* or *Christmas* if you don't want to see those.
+  - **If you hid "Environment"**, the weather is shown again; it has a topic of its own.
+  - **If you hid "Culture"**, entertainment such as games and series is hidden as well, and newspapers and broadcasters as a
+    topic are not any more. If you hid only "Entertainment", nothing changes: other culture stays.
+  - What you hid or liked under *World* and *Opinion* stays as it is.
 
 ## 0.9.5
 

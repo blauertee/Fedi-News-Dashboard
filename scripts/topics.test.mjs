@@ -48,7 +48,8 @@ const stats = await import(`${B}/topics/tagStatistics.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { TopicTagger } = await import(`${B}/pipeline/stages/TopicTagger.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
-const { SEED_TOPIC_ROOTS } = await import(`${B}/domain/taxonomy.js`);
+const { SEED_TOPIC_ROOTS, TOPIC_ROOTS } = await import(`${B}/domain/taxonomy.js`);
+const { BRANCH, PARENTS } = await import("./dev/topics/curated.mjs");
 
 let passed = 0;
 const failures = [];
@@ -188,10 +189,44 @@ const inUse = (tree) => Object.values(tree).filter((n) => n.df > 0);
     return seen.size > cfg.profileTransfer.maxTopicDepth;
   });
   check("no circles, and never deeper than a saved profile may be", loops.length === 0, loops.map((e) => e.id));
-  check("every root but \"other\" is a topic", SEED_TOPIC_ROOTS.filter((r) => r !== "other").every((r) => index.get(r)?.parent === null));
   check("no country belongs to a root (hiding \"world\" must not hide it)", ["Deutschland", "Frankreich", "Vereinigte Staaten"].every((c) => index.get(c)?.parent === null));
   check("it names its sources and licence", /Wikidata/.test(dictionaryText) && /CC BY-SA 4\.0/.test(dictionaryText) && /IPTC/.test(dictionaryText));
   check("a broken line is skipped, not fatal", EntityIndex.parse("garbage\n\tx\n!\n!\tzz\ta,b\nA\t1\ts\t\tA\t\ta").size === 1);
+}
+
+// ---- the tree of docs/TOPICS.md §3.4 -------------------------------------------------
+
+{
+  // Whoever adds a root decides that a general reader would take it for the name of a section, and writes it down there.
+  const documented = ["politics", "business", "Arbeit (Sozialwissenschaften)", "technology", "science", "health", "environment", "Wetter", "culture", "Religion", "Ausbildung", "sports", "justice", "conflict", "disaster"];
+  const doc = file("../docs/TOPICS.md").split("### 3.4")[1].split("### 3.5")[0];
+  check("the roots are the documented ones, and no others", isDeepStrictEqual([...SEED_TOPIC_ROOTS], documented), SEED_TOPIC_ROOTS);
+  check("… documented they are", documented.every((id) => doc.includes(`| \`${id}\` |`)) && (doc.match(/^\| `[^`]+` \|/gm) ?? []).length === documented.length, documented.filter((id) => !doc.includes(`| \`${id}\` |`)));
+  check("the dictionary is built for exactly these", isDeepStrictEqual(new Set(Object.values(BRANCH).filter(Boolean)), new Set(documented)));
+  check("… which stand at its top", documented.every((id) => index.get(id)?.parent === null), documented.filter((id) => index.get(id)?.parent !== null));
+  const topOf = (id) => {
+    let at = index.get(id);
+    while (at.parent) at = index.get(at.parent);
+    return at.id;
+  };
+  const sizes = new Map();
+  for (const { id } of index.entities()) sizes.set(topOf(id), (sizes.get(topOf(id)) ?? 0) + 1);
+  const heaps = [...sizes].filter(([id, n]) => n > 20 && !documented.includes(id) && index.get(id).kind !== "place");
+  check("nothing else gathers topics like a root", heaps.length === 0, heaps);
+  check("no root is empty", documented.every((id) => sizes.get(id) >= 5), [...sizes].filter(([id]) => documented.includes(id)));
+  check("readers look for four of them under a country", isDeepStrictEqual(TOPIC_ROOTS.filter((r) => r.byCountry).map((r) => r.id), ["politics", "justice", "conflict", "disaster"]));
+
+  const under = (id, root) => topOf(id) === root;
+  check("school, work, church and weather have roots of their own", under("Schule", "Ausbildung") && under("Gewerkschaft", "Arbeit (Sozialwissenschaften)") && under("Papst", "Religion") && under("Regen", "Wetter") && under("Schnee", "Wetter"));
+  const alone = ["society", "world", "opinion", "Weihnachten", "Silvester", "Ostern", "Familie", "Kind", "Lebensstil", "Reise"];
+  check("society, a place, a form, feasts and everyday life have none", alone.every((id) => index.get(id)?.parent === null && !documented.includes(id)), alone.filter((id) => index.get(id)?.parent !== null));
+  check("… nor has what belongs to them", ["Weihnachtsmarkt", "Heiliger Abend", "Armut", "Diskriminierung", "Einsamkeit"].every((id) => !documented.includes(topOf(id))));
+  check("nothing is filed under society any more", ![...index.entities()].some((e) => e.parent === "society") && !PARENTS.society);
+  check("entertainment is below culture, not the same as it", index.get("entertainment")?.parent === "culture" && idOf("en:entertainment") === "entertainment" && under("Netflix", "culture") && index.get("Netflix").parent === "entertainment");
+  check("an outlet among the tags is no subject", ["NDR Info", "Die Tageszeitung", "The New York Times"].every((id) => index.get(id)?.parent === null));
+  check("somebody of several trades belongs to none of them for one", index.get("Jesus von Nazaret")?.parent === null && index.get("Joanne K. Rowling")?.parent === "culture");
+  check("roots and \"society\" say too little for a headline", ["society", "politics", "culture", "entertainment", "world"].every((id) => index.get(id).general && !linker.isTelling(id)));
+  check("… weather, religion and education say enough", ["Wetter", "Religion", "Ausbildung"].every((id) => linker.isTelling(id)));
 }
 
 // ---- a week of real stories --------------------------------------------------------
@@ -242,6 +277,11 @@ const week = await read(stories);
   check("… and follow it when it changes", topicLabel("politics") === "Politics" && tree["Köln"].label === "Cologne");
   await loadStrings("de-DE");
   check("without a stored name the id is readable", topicLabel("Bundesrat (Österreich)") === "Bundesrat" && topicLabel("doppelhaushalt") === "Doppelhaushalt" && topicLabel("socialDemocrats") === "Social Democrats");
+  const roots = async (locale) => {
+    await loadStrings(locale);
+    return ["Ausbildung", "Religion", "Wetter", "Arbeit (Sozialwissenschaften)"].map(topicLabel).join();
+  };
+  check("the roots are called by the dictionary's names", (await roots("en-US")) === "Education,Religion,Weather,Work" && (await roots("de-DE")) === "Bildung,Religion,Wetter,Arbeitswelt");
   check("an unknown topic is written the way outlets write it", stats.bestSpelling({ sicherheitslucken: 9, "Sicherheitslücken": 4 }) === "Sicherheitslücken");
 }
 
@@ -336,6 +376,19 @@ const week = await read(stories);
   check("… and nothing else", score(["Köln"]).gate === 1 && score(["doppelhaushalt"]).gate === 1);
   await topics.setInterest("sports", 0);
 
+  // What was chosen for the roots there were until 0.9.4 still means that topic, and only what is filed under it today.
+  await topics.setInterest("entertainment", -1);
+  const quiet = await new TopicScorer(hierarchy, counts).snapshot();
+  check("entertainment hidden: its own topics are, culture isn't", quiet(["entertainment"]).gate === 0 && quiet(["Computerspiel"]).gate === 0 && quiet(["culture"]).gate === 1 && quiet(["Literatur"]).gate === 1);
+  await topics.setInterest("entertainment", 0);
+  await topics.setInterest("culture", -1);
+  check("culture hidden: entertainment as well", (await new TopicScorer(hierarchy, counts).snapshot())(["Computerspiel"]).gate === 0);
+  await topics.setInterest("culture", 0);
+  await topics.setInterest("society", -1);
+  const narrow = await new TopicScorer(hierarchy, counts).snapshot();
+  check("society hidden: the tag is, church, school and Christmas aren't", narrow(["society"]).gate === 0 && ["Papst", "Schule", "Weihnachten", "Familie"].every((t) => narrow([t]).gate === 1));
+  await topics.setInterest("society", 0);
+
   // An edition made while a tab opens reads the dictionary only if that can change a score.
   let read = 0;
   const counting = { current: () => hierarchy.current(), linker: () => (read++, hierarchy.linker()) };
@@ -394,7 +447,7 @@ const week = await read(stories);
   check("the catalog knows name, kind, number and broader topic", ai?.qid === "Q11660" && ai.kind === "subject" && ai.parent?.id === "technology" && ai.parent.label === "Technik", ai);
   check("… what was taken for the same", ai.aliases.length >= 1 && !ai.aliases.some((a) => foldKey(a) === foldKey(ai.label)), ai.aliases);
   check("… and what turns up with it", ai.related.length > 0 && ai.related.every((r) => r.id !== ai.id && r.label));
-  check("sorted by use, without empty roots", list.every((t, i) => i === 0 || list[i - 1].stories >= t.stories) && !list.some((t) => t.id === "other"));
+  check("sorted by use, without empty roots", list.every((t, i) => i === 0 || list[i - 1].stories >= t.stories) && list.every((t) => !t.root || t.stories > 0 || list.some((o) => o.parent?.id === t.id)));
   const related = stats.relatedTopics(week.data, new Set(Object.keys(week.tree)), K.statistics.related);
   check("related topics were seen together in several outlets", [...related].every(([a, list]) => list.every((b) => Object.keys(week.data.by[a]).filter((o) => week.data.by[b][o]).length >= K.statistics.related.minOutlets)));
   check("… and never are a rubric's whole page", !(related.get("politics") ?? []).includes("Deutschland"));

@@ -1,6 +1,6 @@
 import type { SectionId } from "../domain/models.js";
 import { editionDay, type Daypart } from "./editionLogic.js";
-import type { EditionPage, PageBlock, StorySnapshot } from "./editionPage.js";
+import { viewOf, type EditionPage, type EditionRest, type PageBlock, type PageRest, type StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
@@ -15,6 +15,9 @@ export type ViewId = "overview" | SectionId | "videos" | "more";
 /** Every view but the first: the ones a contents line and a "Next" button lead to. */
 export type InnerViewId = Exclude<ViewId, "overview">;
 
+/** A view's id as it stands in an address ("#arbeit-sozialwissenschaften") and in the ids of elements, which know no spaces. */
+export const slugOf = (id: ViewId): string => id.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
 export interface FrontView {
   id: ViewId;
   /** The larger story at the top; null where none stands out. */
@@ -28,6 +31,8 @@ export interface FrontView {
   topics: StorySnapshot[];
   /** Top stories that belong to this section, already on the overview. */
   already: StorySnapshot[];
+  /** What else the section has, behind a line; null: nothing. With its `stories` once opened (`openRest`). */
+  rest: PageRest | null;
 }
 
 /** The edition's views in page order: overview, sections, videos, the rest. Empty when it has no story. */
@@ -35,12 +40,13 @@ export function frontViews(page: EditionPage): FrontView[] {
   const of = (kind: string): StorySnapshot[] => page.blocks.find((b) => b.kind === kind)?.stories ?? [];
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
+  const more = page.blocks.filter((b) => b.kind === "more");
   const inner: FrontView[] = [
-    ...sections.map((b) => view(b.section!, b.stories, leadOf(b), "sectionLead")),
+    ...sections.map((b) => ({ ...view(b.section!, b.stories, leadOf(b), "sectionLead"), rest: b.rest ?? null })),
     // The first video carries the buttons that start them, so there is always one.
     ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null, "videoLead"),
-    // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
-    ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
+    // A section like the others; but where nothing in it is worth a big picture, a joke or a column doesn't open it.
+    ...more.map((b) => ({ ...view("more", [...b.stories].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), leadOf(b), "sectionLead"), rest: b.rest ?? null })),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const briefing = page.blocks.find((b) => b.kind === "briefing");
   const overview = view("overview", top, briefing ? leadOf(briefing) : null, page.lead === null ? "leadNone" : "lead");
@@ -53,22 +59,34 @@ function leadOf({ lead, stories }: PageBlock): StorySnapshot | null {
   return stories.find((s) => s.url === lead) ?? null;
 }
 
-function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null = null): FrontView[] {
+function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null): FrontView[] {
   return stories.length === 0 ? [] : [view(id, stories, lead, why)];
 }
 
 function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null): FrontView {
-  return { id, lead, leadWhy: lead && why, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
+  return { id, lead, leadWhy: lead && why, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [], rest: null };
 }
 
-/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (in the others the composer sees to that). */
+/**
+ * Put the rest of these views on the page, for as long as this tab has it: from now on its stories are stories of the page
+ * like the others (`storiesOf`, `storiesIn`). A view whose stories aren't kept any more has no rest.
+ */
+export function openRest(page: Pick<EditionPage, "blocks">, rest: EditionRest | null, views: readonly string[]): void {
+  for (const block of page.blocks) {
+    if (!block.rest || block.rest.stories || !views.includes(viewOf(block))) continue;
+    const stories = rest?.[viewOf(block)] ?? [];
+    Object.assign(block.rest, { count: stories.length, stories });
+  }
+}
+
+/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (elsewhere the composer sees to that). */
 function mayLead({ flags }: StorySnapshot): boolean {
   return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
 }
 
-/** Every story of a view that is drawn in it, in order. */
+/** Every story of a view that is drawn in it, in order; the rest if it was opened. */
 export function storiesIn(v: FrontView): StorySnapshot[] {
-  return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps, ...v.topics];
+  return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps, ...v.topics, ...(v.rest?.stories ?? [])];
 }
 
 /** In which zone of the page each story stands: how likely one is opened depends on that, too (`hashtags/evidence`). */
@@ -79,6 +97,7 @@ export function zonesOf(views: readonly FrontView[]): Map<string, Zone> {
     const overview = v.id === "overview";
     if (v.lead) zones.set(v.lead.url, overview ? "lead" : "sectionLead");
     v.stories.forEach((s, i) => zones.set(s.url, overview ? "top" : i < lowRowFrom ? "row" : "lowRow"));
+    for (const s of v.rest?.stories ?? []) zones.set(s.url, "lowRow");
     for (const s of v.followUps) zones.set(s.url, "followUp");
     for (const s of v.topics) zones.set(s.url, "topics");
   }
@@ -97,9 +116,9 @@ export function nextView(views: readonly FrontView[], id: ViewId): FrontView | n
   return at < 0 ? null : (views[at + 1] ?? null);
 }
 
-/** Whether the user is through with a view: every story in it read or sent away. */
+/** Whether the user is through with a view: every story in it read or sent away. As long as some wait unopened, only "Next" says so. */
 export function isFinished(v: FrontView, settled: { has(url: string): boolean }): boolean {
-  return storiesIn(v).every((s) => settled.has(s.url));
+  return (v.rest === null || v.rest.stories !== undefined) && storiesIn(v).every((s) => settled.has(s.url));
 }
 
 /** The first inner view the user isn't through with, or null. */

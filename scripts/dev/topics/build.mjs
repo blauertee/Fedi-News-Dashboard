@@ -25,7 +25,7 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { createGunzip, gzipSync } from "node:zlib";
 import { CACHE, ROOT, UA, app, bare, has, readJson, sha, sleep, sparql, writeJson } from "./lib.mjs";
-import { ADJECTIVES, GENERAL, NAMES, NOT_IN_TEXT, OPEN, PARENTS, ROOTS, SAME } from "./curated.mjs";
+import { ADJECTIVES, BRANCH, GENERAL, NAMES, NOT_IN_TEXT, OPEN, PARENTS, SAME, SHORT_IDS } from "./curated.mjs";
 
 const { foldKey, tagText, unwrap, umlautKey, shorterForms, isJunk } = await app("topics/tagText");
 const { EntityIndex, KIND_LETTERS } = await app("topics/EntityIndex");
@@ -172,7 +172,7 @@ for (const l of LANGS) {
 for (const c of iptc.values()) if (c.qid) want(c.qid, 0);
 for (const [q] of await sparql("countries", "SELECT ?i WHERE { ?i wdt:P31 wd:Q3624078 . ?i wikibase:sitelinks ?s . FILTER(?s>100) }")) want(q, 0);
 for (const [q] of await sparql("states", "SELECT ?i WHERE { VALUES ?c { wd:Q1221156 wd:Q261543 wd:Q23058 wd:Q5107 } ?i wdt:P31 ?c . ?i wikibase:sitelinks ?s . FILTER(?s>50) }")) want(q, 0);
-for (const q of [...Object.keys(ROOTS), ...Object.values(SAME), ...Object.keys(NAMES).filter((k) => /^Q\d+$/.test(k))]) want(q, 0);
+for (const q of [...Object.keys(SHORT_IDS), ...Object.values(SAME), ...Object.keys(NAMES).filter((k) => /^Q\d+$/.test(k))]) want(q, 0);
 const byTitleInNames = new Map((await sparql(`names-${sha(Object.keys(NAMES).join())}`, `SELECT ?i ?t WHERE { VALUES ?t { ${Object.keys(NAMES).filter((k) => !/^Q\d+$/.test(k)).map((t) => `${JSON.stringify(t)}@de`).join(" ")} } ?a schema:name ?t . ?a schema:isPartOf <https://de.wikipedia.org/> . ?a schema:about ?i }`)).map(([q, t]) => [t, q]));
 const names = new Map(Object.entries(NAMES).flatMap(([k, words]) => {
   const q = /^Q\d+$/.test(k) ? k : byTitleInNames.get(k);
@@ -325,10 +325,10 @@ for (const e of E.values()) {
     const n = top.reduce((a, x) => a + x[1], 0);
     e.name[l] = top[0] && top[0][1] >= 3 && top[0][1] >= 0.4 * n ? top[0][0] : upper(bare(e.title[l] ?? e.label[l] ?? ""));
   }
-  if (ROOTS[e.qid]) e.name = { de: ROOTS[e.qid][1], en: ROOTS[e.qid][2] };
+  if (SHORT_IDS[e.qid]) e.name = { de: SHORT_IDS[e.qid][1], en: SHORT_IDS[e.qid][2] };
 }
 // The id is the German article's title (else the English one's): readable, unique, and the same whichever language led here.
-const idOf = (e) => ROOTS[e.qid]?.[0] ?? upper(e.title.de ?? e.title.en ?? e.label.de ?? e.label.en ?? "");
+const idOf = (e) => SHORT_IDS[e.qid]?.[0] ?? upper(e.title.de ?? e.title.en ?? e.label.de ?? e.label.en ?? "");
 
 // ---- kinds and broader topics ---------------------------------------------------
 
@@ -350,10 +350,9 @@ function kindOf(e) {
 }
 for (const e of E.values()) e.kind = kindOf(e);
 
-/** IPTC code → our root topic. */
-const BRANCH = { "01000000": "culture", "02000000": "justice", "03000000": "disaster", "04000000": "business", "05000000": "society", "06000000": "environment", "07000000": "health", "08000000": "society", "09000000": "society", 10000000: "society", 11000000: "politics", 12000000: "society", 13000000: "science", 14000000: "society", 15000000: "sports", 16000000: "conflict", 17000000: "environment", 20000225: "technology", 20000304: "culture", 20000756: "technology" };
+const rootIds = new Set(Object.values(BRANCH).filter(Boolean));
 /** Too abstract to file anything under. */
-const SKIP = new Set(["Q546113", "Q4830453", "Q105985", "Q3958441", "Q18810687"]);
+const SKIP = new Set(["Q546113", "Q4830453", "Q105985", "Q3958441", "Q18810687", "Q8425", "Q361306"]);
 const codeOf = new Map([...iptc.values()].filter((c) => c.qid).map((c) => [c.qid, c.code]));
 for (const [q, c] of await sparql("p-P5429", "SELECT ?i ?o WHERE { ?i wikibase:sitelinks ?s . FILTER(?s >= 20) ?i wdt:P5429 ?o }")) {
   const k = c.replace(/^medtop:|^subj:/, "");
@@ -364,12 +363,13 @@ const chain = (code) => {
   for (let c = iptc.get(code); c; c = iptc.get(c.parent)) out.push(c);
   return out;
 };
-const branch = (code) => chain(code).map((c) => BRANCH[c.code]).find(Boolean) ?? null;
+/** The root a subject is under; "" if its branch is none, undefined for no subject at all. */
+const branch = (code) => chain(code).map((c) => BRANCH[c.code]).find((b) => b !== undefined);
 /** The nearest broader IPTC subject people really tag with, else its branch. As a qid or a root id. */
 function upFrom(code, self) {
   for (const c of chain(code)) {
-    if (BRANCH[c.code]) return BRANCH[c.code];
-    if (c.qid && c.qid !== self && !SKIP.has(c.qid) && (E.get(target(c.qid))?.uses ?? 0) >= HOT) return ROOTS[target(c.qid)]?.[0] ?? target(c.qid);
+    if (BRANCH[c.code] !== undefined) return BRANCH[c.code] || null;
+    if (c.qid && c.qid !== self && !SKIP.has(c.qid) && (E.get(target(c.qid))?.uses ?? 0) >= HOT) return SHORT_IDS[target(c.qid)]?.[0] ?? target(c.qid);
   }
   return null;
 }
@@ -380,17 +380,17 @@ for (const [n, p] of Object.entries({ ...PATHS, sport1: "wdt:P641", occField: "w
   path[n] = new Map();
   for (const [q, a] of await sparql(`x${stamp}-path-${n}`, `SELECT DISTINCT ?i ?a WHERE { ${values} ?i ${p} ?a . ${subjects} }`)) if (q !== a) (path[n].get(q) ?? path[n].set(q, []).get(q)).push(a);
 }
-const OCCUPATION = { Q82955: "politics", Q193391: "politics", Q372436: "politics", Q43845: "business", Q131524: "business", Q188094: "business", Q806798: "business", Q1930187: "culture", Q33999: "culture", Q177220: "culture", Q639669: "culture", Q36180: "culture", Q2526255: "culture", Q947873: "culture", Q245068: "culture", Q901: "science", Q169470: "science", Q593644: "science", Q864503: "science", Q189290: "conflict", Q47064: "conflict", Q42603: "society", Q2259532: "society" };
+const OCCUPATION = { Q82955: "politics", Q193391: "politics", Q372436: "politics", Q43845: "business", Q131524: "business", Q188094: "business", Q806798: "business", Q1930187: "culture", Q33999: "culture", Q177220: "culture", Q639669: "culture", Q36180: "culture", Q2526255: "culture", Q947873: "culture", Q245068: "culture", Q901: "science", Q169470: "science", Q593644: "science", Q864503: "science", Q189290: "conflict", Q47064: "conflict", Q42603: "Religion", Q2259532: "Religion", Q250867: "Religion", Q611644: "Religion", Q25393460: "Religion", Q1234713: "Religion" };
 
 const byId = new Map();
-const claim = (e) => (ROOTS[e.qid] ? 8 : 0) + (e.title.de ? 4 : 0) + (e.title.en ? 2 : 0) + (names.has(e.qid) ? 1 : 0);
+const claim = (e) => (SHORT_IDS[e.qid] ? 8 : 0) + (e.title.de ? 4 : 0) + (e.title.en ? 2 : 0) + (names.has(e.qid) ? 1 : 0);
 for (const e of E.values()) {
   const had = byId.get(idOf(e));
   if (!SAME[e.qid] && (!had || claim(e) > claim(had) || (claim(e) === claim(had) && e.sitelinks > had.sitelinks))) byId.set(idOf(e), e);
 }
 const hand = new Map(Object.entries(PARENTS).flatMap(([p, list]) => list.map((id) => [id, p || null])));
 function parentOf(e) {
-  if (ROOTS[e.qid]) return [null, "root"];
+  if (rootIds.has(idOf(e))) return [null, "root"];
   if (hand.has(idOf(e))) return [hand.get(idOf(e)), "hand"];
   const P = e.prop;
   const occupations = P.P106 ?? [];
@@ -400,17 +400,24 @@ function parentOf(e) {
   };
   if (codeOf.has(e.qid)) {
     const c = codeOf.get(e.qid);
-    const up = BRANCH[c] ?? upFrom(iptc.get(c).parent, e.qid);
-    if (up) return [up, "iptc"];
+    const up = BRANCH[c] || upFrom(iptc.get(c).parent, e.qid);
+    if (up || branch(c) === "") return [up, "iptc"]; // under no root: the IPTC knows it, so nobody else is asked
   }
   if (e.kind === "person") {
     if (occupations.includes("Q82955")) return ["politics", "occupation"];
     if (P.P641) return [sport(), "sport"];
-    const known = occupations.map((o) => OCCUPATION[o]).find(Boolean);
+    const most = (list) => {
+      const count = (x) => list.filter((y) => y === x).length;
+      return [...new Set(list)].sort((a, b) => count(b) - count(a)).map((x) => [x, count(x)])[0] ?? [null, 0];
+    };
+    // What most of their occupations are, of equals the first one named.
+    const [known] = most(occupations.map((o) => OCCUPATION[o]).filter(Boolean));
     if (known) return [known, "occupation"];
-    const fields = (path.occField.get(e.qid) ?? []).map((q) => branch(codeOf.get(q))).filter(Boolean);
-    const count = (x) => fields.filter((f) => f === x).length;
-    return [fields.sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1))[0] ?? null, "field"];
+    // Else the field of the others, if it is that of more than half of them: Jesus, a healer and a preacher, is no matter of health.
+    // Homeopathy and holistic medicine, two subjects under one, are one field.
+    const fields = new Map((path.occField.get(e.qid) ?? []).map((q) => codeOf.get(q)).map((c) => [iptc.get(c).parent || c, branch(c)]));
+    const [field, n] = most([...fields.values()].filter(Boolean));
+    return [2 * n > occupations.length ? field : null, "field"];
   }
   if (e.kind === "place") {
     // Listed under two countries: Crimea and the Donbas are Ukraine's (UN resolution 68/262).
@@ -426,7 +433,8 @@ function parentOf(e) {
   if (e.kind === "org") {
     if (isA(e, "party")) return ["politics", "party"];
     if (P.P641 || isA(e, "team")) return [sport() ?? "sports", "sport"];
-    if (isA(e, "broadcaster", "newspaper", "periodical", "newsAgency")) return ["culture", "media"];
+    // An outlet's name among the tags mostly says who reported it: "NDR Info" makes a lack of doctors no matter of culture.
+    if (isA(e, "broadcaster", "newspaper", "periodical", "newsAgency")) return [null, "outlet"];
     if (isA(e, "agency", "ministry")) return [(path.field1.get(e.qid) ?? []).map((q) => upFrom(codeOf.get(q), e.qid)).find(Boolean) ?? "politics", "agency"];
     const industry = (path.ind1.get(e.qid) ?? []).map((q) => upFrom(codeOf.get(q), e.qid)).find(Boolean);
     if (industry || isA(e, "business")) return [industry ?? "business", "industry"];
@@ -443,17 +451,16 @@ function parentOf(e) {
     const near = (path[n].get(e.qid) ?? []).sort((a, b) => depth(b) - depth(a) || (a < b ? -1 : 1));
     for (const q of near) {
       const t = target(q);
-      const up = !SKIP.has(q) && t !== e.qid && (E.get(t)?.uses ?? 0) >= HOT ? (ROOTS[t]?.[0] ?? t) : upFrom(codeOf.get(q), e.qid);
+      const up = !SKIP.has(q) && t !== e.qid && (E.get(t)?.uses ?? 0) >= HOT ? (SHORT_IDS[t]?.[0] ?? t) : upFrom(codeOf.get(q), e.qid);
       if (up) return [up, n];
     }
   }
   return [null, ""];
 }
-const rootIds = new Set(Object.values(ROOTS).map((r) => r[0]));
 const parent = new Map();
 for (const e of E.values()) {
   const [p, why] = parentOf(e);
-  const id = p === null || why === "hand" || rootIds.has(p) ? p : idOf(E.get(target(p)));
+  const id = p === null || !/^Q\d+$/.test(p) ? p : idOf(E.get(target(p)));
   parent.set(idOf(e), { id: id === idOf(e) ? null : id, why });
 }
 for (const id of [...parent.keys()].sort()) {
@@ -478,14 +485,15 @@ for (const e of E.values()) {
   if (SAME[e.qid] || !idOf(e) || byId.get(idOf(e)) !== e || isJunk(bare(idOf(e))) || idOf(e).includes("\t")) continue;
   // An obscure place, firm or film that shares a common word's spelling does more harm than good.
   const obscure = ["place", "org", "work", "product"].includes(e.kind) && e.sitelinks < 8 && e.uses < 3;
-  if (ROOTS[e.qid] || names.has(e.qid) || isIptc.has(e.qid) || (e.kind === "country" && e.sitelinks > 100) || (e.uses >= 1 && !obscure)) keep(e);
+  if (SHORT_IDS[e.qid] || names.has(e.qid) || isIptc.has(e.qid) || (e.kind === "country" && e.sitelinks > 100) || (e.uses >= 1 && !obscure)) keep(e);
 }
 const shipped = [...needed].map((id) => byId.get(id)).filter(Boolean).sort((a, b) => (idOf(a) < idOf(b) ? -1 : 1));
 const shippedQ = new Set(shipped.map((e) => e.qid));
 const usedKeys = new Set([...uses.keys()].flatMap((k) => [foldKey(tagText(k.slice(3))), foldKey(unwrap(tagText(k.slice(3))))]));
 
 // In a text, a subject's spelling must be its name or a hand-made one, or one that news sites tag with, or several words: "warmer" leads to heating, but not in a headline.
-const general = new Set(GENERAL);
+// "Politics" and "society" say too little as well: all that have a short id. "Weather" and "religion" say something.
+const general = new Set([...GENERAL, ...Object.values(SHORT_IDS).map(([id]) => id)]);
 for (const id of [...general, ...Object.keys(ADJECTIVES)]) if (!needed.has(id)) console.log("curated for headlines, but no topic:", id);
 const untold = new Set(NOT_IN_TEXT.map((w) => w.slice(0, 3) + foldKey(w.slice(3))));
 const callsIt = (e, l, k) =>

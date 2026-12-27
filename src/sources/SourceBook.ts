@@ -1,4 +1,4 @@
-import type { Account, MastodonStatus, PageClaim, SectionId } from "../domain/models.js";
+import type { Account, MastodonStatus, PageClaim, RubricId } from "../domain/models.js";
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { SiteFacts } from "./standing.js";
 import { isCarrier, isHosted, noNewsKind, siteOf } from "./sourceKind.js";
@@ -27,8 +27,8 @@ interface SiteNotes {
   by: Record<string, number>;
   /** The days it was brought on, latest last. */
   days: number[];
-  /** Stories per section, of those whose page or address said where they belong. */
-  sections: Partial<Record<SectionId, number>>;
+  /** Stories per rubric, of those whose page or address said where they belong. */
+  sections: Partial<Record<RubricId, number>>;
 }
 
 /** Where a followed account's own links lead. */
@@ -119,20 +119,20 @@ export class SourceBook {
     this.site(siteOf(domainOf(url)))[claim] += 1;
   }
 
-  /** A story of the site had a section of its own. */
-  classified(url: string, section: SectionId): void {
+  /** A story of the site said which rubric it belongs to. */
+  classified(url: string, rubric: RubricId): void {
     const { sections } = this.site(siteOf(domainOf(url)));
-    sections[section] = (sections[section] ?? 0) + 1;
+    sections[rubric] = (sections[rubric] ?? 0) + 1;
   }
 
   /**
-   * The section nearly all of a site's stories are in, for one that names none — or
+   * The rubric nearly all of a site's stories are in, for one that names none — or
    * undefined: half of what netzpolitik.org writes is politics, and a wrong section is
    * worse than none.
    */
-  usualSection(domain: string): SectionId | undefined {
+  usualSection(domain: string): RubricId | undefined {
     const { usualSectionMinStories, usualSectionShare } = getConfig().pipeline.sources.standing;
-    const counts = Object.entries(this.notes.sites[siteOf(domain)]?.sections ?? {}) as [SectionId, number][];
+    const counts = Object.entries(this.notes.sites[siteOf(domain)]?.sections ?? {}) as [RubricId, number][];
     const total = counts.reduce((sum, [, n]) => sum + n, 0);
     const [top] = counts.sort((a, b) => b[1] - a[1]);
     return top && total >= usualSectionMinStories && top[1] / total >= usualSectionShare ? top[0] : undefined;

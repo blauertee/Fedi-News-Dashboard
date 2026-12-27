@@ -68,7 +68,7 @@ function check(name, cond, detail) {
 const HOUR = 3_600_000;
 const NOW = new Date(2026, 11, 22, 18, 0).getTime();
 const K = getConfig().ui.edition;
-const SECTIONS = K.section.order;
+const SECTIONS = ["national", "world", "region", "business", "health", "culture", "sports"];
 const VIDEO = { kind: "file", src: "https://v.example/a.mp4", poster: null, width: 0, height: 0, durationSec: 60, provider: "", rule: "file" };
 
 /** Deterministic PRNG so that everything is reproducible. */
@@ -258,7 +258,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
 
   // The selection as told against the edition as it is.
   const stands = new Map(record.articles.filter((a) => a.story).map((a) => [a.url, a]));
-  const placed = edition.blocks.flatMap((b) => [...b.stories, ...b.overflow].map((s) => [s.leadUrl, b.key]));
+  const placed = edition.blocks.flatMap((b) => [...b.stories, ...b.overflow, ...b.rest].map((s) => [s.leadUrl, b.key]));
   check(`${name}: every story of the edition says its block`, placed.every(([u, key]) => stands.get(u)?.story.block === key && !stands.get(u).omitted));
   check(`${name}: everything else says why not`, record.articles.every((a) => (a.omitted !== undefined) !== (a.story?.block !== undefined)), record.articles.filter((a) => (a.omitted !== undefined) === (a.story?.block !== undefined)).map((a) => a.url));
   const top = edition.blocks.find((b) => b.kind === "briefing")?.stories.map((s) => s.leadUrl) ?? [];
@@ -285,14 +285,15 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   check(`${name}: the article that stands for an event says what for`, [...stands.values()].every((a) => a.story.others.length === 0 || a.story.preferredFor !== undefined));
   check(`${name}: …and it is what the matcher goes by`, [...stands.values()].every((a) => a.story.others.every((u) => a.viaTag || byUrl.get(u).viaTag || preference(byUrl.get(a.url), byUrl.get(u), leadRank).order < 0)));
 
-  const page = pageOf(edition, pool, outletNames(pool));
-  const places = placesOf(page);
+  const { page, rest } = pageOf(edition, pool, outletNames(pool));
+  const places = placesOf(page, record);
   const views = frontViews(page);
-  check(`${name}: places are those of the views as drawn`, [...places].every(([url, { view, role, at, why }]) => {
+  check(`${name}: places are those of the views as drawn`, [...places].every(([url, { view, role, at, of, why }]) => {
     if ((role === "lead") !== (why !== undefined) && view !== "videos") return false;
     const v = views.find((x) => x.id === view);
+    if (role === "rest") return rest[view][at - 1 - v.stories.length - Number(v.lead !== null)].url === url && of === v.stories.length + Number(v.lead !== null) + v.rest.count;
     return role === "lead" ? v.lead.url === url && at === 1 : role === "row" ? v.stories[at - 1 - Number(v.lead !== null)].url === url : (role === "followUp" ? v.followUps : v.topics)[at - 1].url === url;
-  }) && places.size === new Set(views.flatMap((v) => storiesIn(v).map((s) => s.url))).size);
+  }) && places.size === new Set([...views.flatMap((v) => storiesIn(v)), ...Object.values(rest).flat()].map((s) => s.url)).size);
   check(`${name}: a story stands among its rivals, in order`, own.every((a) => {
     const { list } = rivals(record, a);
     return list.some((r) => r.isSelf) && list.length <= 2 * getConfig().explain.neighbours + 1 && list.every((r, i) => i === 0 || (r.rank > list[i - 1].rank && r.value <= list[i - 1].value));
@@ -333,7 +334,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     const got = lead(over);
     check(`fails only "${rule}": doesn't lead, and that line says so`, got.lead === plain.canonicalUrl && same(got.checks.filter((c) => !c.ok).map((c) => c.key), [rule]), got);
   }
-  check("sport fails two: its section, and that it is barred however many report it", same(lead({ section: "sport" }).checks.filter((c) => !c.ok).map((c) => c.key), ["barred", "section"]));
+  check("sport fails two: its section, and that it is barred however many report it", same(lead({ section: "sports" }).checks.filter((c) => !c.ok).map((c) => c.key), ["barred", "section"]));
   // An old article somebody shared again: old it is, and the explanation says since when.
   {
     const published = new Date(NOW - 20 * 24 * HOUR).toISOString();
@@ -372,20 +373,10 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   expect("read", why([...base, pair[0], { ...pair[1], read: true }], { cluster })("one"), pair[1].canonicalUrl);
   expect("member", why([...base, ...pair], { cluster })("two"), pair[0].canonicalUrl);
   expect("member", why([...base, { ...pair[0], viaTag: "T" }, pair[1]], { cluster })("one"), pair[1].canonicalUrl);
-  // A flood of one outlet, among enough others: its turn comes while its places are taken.
-  const flood = [
-    ...Array.from({ length: 160 }, (_, i) => item(`loud${i}`, { outletDomain: "loud.example", section: SECTIONS[i % 7], popularity: 0.9, score: 1.9, ageH: 1 + i / 100 })),
-    ...Array.from({ length: 80 }, (_, i) => item(`q${i}`, { outletDomain: `q${i % 8}.example`, section: SECTIONS[i % 7], popularity: 0.2, score: 0.2, ageH: 1 + i / 100 })),
-  ];
-  const flooded = why(flood);
-  const capped = flood.filter((i) => flooded(i.canonicalUrl.split("/").pop())?.why === "outletCap");
-  check("not shown: the outlet's places are taken — only ever one that posts a lot", capped.length > 0 && capped.every((i) => i.outletDomain === "loud.example"), capped.length);
-  seen.add("outletCap");
-  // Six full sections, forty stories without one, and two of sport: too few for a block, too low for the rest.
-  const crowd = Array.from({ length: 342 }, (_, i) => item(`c${i}`, { outletDomain: `c${i % 30}.example`, ...(i < 300 ? { section: SECTIONS[i % 6] } : i < 340 ? {} : { section: "sport" }), score: 1 - i / 400 }));
-  expect("noRoom", why(crowd)("c290"));
-  expect("noRoom", why(crowd)("c339"));
-  expect("noBlock", why(crowd)("c341"));
+  // Six full sections, forty stories without one, two of sport: too much for the views, but nothing is left out for that.
+  const crowd = Array.from({ length: 342 }, (_, i) => item(`c${i}`, { outletDomain: `c${i % 30}.example`, ...(i < 300 ? { section: SECTIONS[i % 6] } : i < 340 ? {} : { section: "sports" }), score: 1 - i / 400 }));
+  const full = why(crowd);
+  check("a crowded day is no reason to leave a story out", crowd.every((i) => full(i.canonicalUrl.split("/").pop()) === undefined));
   const tags = (n, over = (i) => ({ viaTag: `T${i}` })) => Array.from({ length: n }, (_, i) => item(`t${i}`, { score: 0.8 - i / 100, popularity: 0.5, ...over(i) }));
   expect("tagLimit", why([...base, ...tags(6)])("t5"));
   expect("tagLimit", why([...base, ...tags(4, () => ({ viaTag: "Same" }))])("t3"));
@@ -567,7 +558,7 @@ async function desk(on, seed = 21) {
   check("a record is bounded: articles, posts, topics, titles", record.articles.length === maxArticles && record.dropped === 150 && record.articles.every((a) => a.posts.length <= maxPosts && a.topics.length <= maxTopics && a.title.length <= titleMaxChars && a.postCount === 12));
   check("…and stays under 2.5 MB at the very most", bytes < 2_500_000, bytes);
   const urls = new Set(record.articles.map((a) => a.url));
-  check("…whatever is on the page is in it", edition.blocks.every((b) => [...b.stories, ...b.overflow].every((s) => urls.has(s.leadUrl))));
+  check("…whatever is on the page is in it", edition.blocks.every((b) => [...b.stories, ...b.overflow, ...b.rest].every((s) => urls.has(s.leadUrl))));
   const usual = JSON.stringify(explained.find((x) => x.name === "made up 400/20").record).length;
   check("an ordinary one takes about 3 KB a story", usual < 400 * 3500, usual);
   if (process.env.VERBOSE) console.log(`record: 400 articles ${usual} chars, at most ${bytes}`);
@@ -622,7 +613,7 @@ async function desk(on, seed = 21) {
   const bad = [];
   const measures = new Set();
   for (const { name, record, edition, pool } of explained) {
-    for (const [url, place] of placesOf(pageOf(edition, pool, outletNames(pool)))) {
+    for (const [url, place] of placesOf(pageOf(edition, pool, outletNames(pool)).page, record)) {
       const a = record.articles.find((x) => x.url === url);
       const { parts } = readoutOf(record, a, place, true);
       // The big picture of a section goes to its most important story, too.
@@ -723,7 +714,7 @@ async function desk(on, seed = 21) {
       for (const w of a.story?.whatIf ?? []) keys.whatIf.add(w.key);
     }
     if (record.lead.why) keys.placeWhy.add(record.lead.why);
-    for (const p of placesOf(pageOf(edition, pool, outletNames(pool))).values()) if (p.why) keys.placeWhy.add(p.why);
+    for (const p of placesOf(pageOf(edition, pool, outletNames(pool)).page, record).values()) if (p.why) keys.placeWhy.add(p.why);
   }
   for (const tag of ["de-DE", "en-US"]) {
     const words = read(`public/lang/${tag}.json`).ranking;
@@ -738,7 +729,7 @@ async function desk(on, seed = 21) {
 
 {
   const { storage } = memory();
-  const story = item("o", { canonicalUrl: "https://www.taz.de/sport/artikel-1/", outletDomain: "taz.de", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: ["Klimawandel"], section: "sport", lang: "de" });
+  const story = item("o", { canonicalUrl: "https://www.taz.de/sport/artikel-1/", outletDomain: "taz.de", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: ["Klimawandel"], section: "sports", lang: "de" });
   const o = await originsOf(storage, story);
   check("origins: a tag, and what the headline names", o.topics.get("Klimawandel")?.from === "tag" && [...o.topics.values()].some((t) => t.from === "title"), [...o.topics]);
   check("origins: section by address, language by its words", o.section === "url" && o.languageByWords === true, o);
@@ -748,6 +739,28 @@ async function desk(on, seed = 21) {
   for (let i = 0; i < 9; i++) book.classified("https://rechner.example/a", "science");
   await book.close();
   check("origins: …or from what the outlet usually writes about", (await originsOf(storage, { ...story, canonicalUrl: "https://rechner.example/x-1", outletDomain: "rechner.example", title: "Hier steht nichts", tags: [], section: "science" })).section === "outlet");
+  check("origins: …which is a rubric: the topics made it more precise", (await originsOf(storage, { ...story, canonicalUrl: "https://rechner.example/x-1", outletDomain: "rechner.example", title: "Hier steht nichts", tags: [], section: "technology" })).section === "outlet");
+}
+
+// What put a story where it stands: its publisher, its topics, or the other articles on the event.
+{
+  const pool = [
+    ...Array.from({ length: 30 }, (_, i) => item(`f${i}`, { section: SECTIONS[i % 2], popularity: 0.9 })),
+    item("said", { section: "culture", filed: { section: "culture" }, popularity: 0.2 }), item("about", { section: "culture", filed: { section: "culture", by: "topics" }, popularity: 0.2 }),
+    item("odd", { section: "culture", filed: { section: "culture" }, popularity: 0.2 }), item("two", { section: "health", filed: { section: "health" } }), item("three", { section: "health", filed: { section: "health" } }),
+    ...Array.from({ length: 5 }, (_, i) => item(`n${i}`, { popularity: 0.1, score: 0.1 })),
+  ];
+  const at = (id) => `https://o${id}.example/${id}`;
+  const trace = E.newTrace();
+  const edition = E.compose(pool, null, { now: NOW, cluster: () => [{ leadUrl: at("odd"), memberUrls: [at("two"), at("three")] }] }, trace);
+  const record = explainEdition({ edition, trace, items: pool, interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 });
+  const of = (id) => record.articles.find((a) => a.url === at(id));
+  check("a section by its publisher says so by saying nothing", of("said").section === "culture" && of("said").sectionBy === undefined);
+  check("…by its topics", of("about").section === "culture" && of("about").sectionBy === "topics");
+  check("…by the others who report the event: it is noted where the story stands", of("odd").section === "health" && of("odd").sectionBy === "others", of("odd"));
+  check("a story without a section says what a big picture takes, as the rest has one", of("n1").section === undefined && of("n1").story.sectionChecks.some((c) => c.key === "strong"));
+  const rest = rivals(record, of("n1")).list.map((r) => r.article.url), home = rivals(record, of("f2")).list.map((r) => r.article.section);
+  check("…and stands among those of the rest, not those a full section had no room for", rest.every((u) => /\/(n\d|said|about|odd)$/.test(u)) && new Set(home).size === 1, rest);
 }
 
 // ---- numbers as they are written -------------------------------------------------------------------------------------------------------------------

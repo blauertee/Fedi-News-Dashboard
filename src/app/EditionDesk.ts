@@ -17,6 +17,7 @@ import { explainEdition, type EditionExplanation, type ExplainInput } from "../e
 import type { TopicScoreFn } from "../topics/TopicScorer.js";
 import { OutletBaselineStore } from "../pipeline/OutletBaselineStore.js";
 import { outletNames } from "../pipeline/outletName.js";
+import { subjectNames } from "../topics/topicNames.js";
 import { storyMatcherInSlices, type StoryMatcher } from "../pipeline/StoryClusterer.js";
 import { followUpMatcher } from "../pipeline/followUps.js";
 import { outletRank } from "../pipeline/outletIdentity.js";
@@ -116,7 +117,7 @@ export class EditionDesk {
     const trace = newTrace();
     const { edition } = composeWithReport(items, current?.provisional ? null : (current?.edition ?? null), context, trace);
     const explanation = await this.explain({ edition, trace, items, leadRank, interest: interest ?? null });
-    return { explanation, page: pageOf(edition, items, outletNames(items)) };
+    return { explanation, page: pageOf(edition, items, outletNames(items), await attempt("name the sections", subjectNames(this.deps.storage))).page };
   }
 
   private async explain(input: Omit<ExplainInput, "baselines" | "arrivals">): Promise<EditionExplanation> {

@@ -16,9 +16,9 @@ export const TOPICS = Object.fromEntries([
 ].map(([label, interest, locked = false], i) => [label.toLowerCase(), { id: label.toLowerCase(), label, parents: [], children: [], df: 40 - i, interest, locked }]));
 
 /** Storage revisions the seeds write with (src/app/*Store.ts, platform/storage/keys.ts). */
-export const REV = { wallItems: 13, weather: 3, lastFetchAt: 1, edition: 7, pastEditions: 6, editionExplanations: 4, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 3, cooccurrence: 4 };
+export const REV = { wallItems: 15, weather: 3, lastFetchAt: 1, edition: 9, pastEditions: 8, editionExplanations: 6, lastSeenAt: 1, readHistory: 1, dismissed: 2, olderCursor: 3, progressiveKnobs: 2, hashtagFollow: 1, hashtagEvidence: 1, hashtagPool: 2, sourceBook: 3, cooccurrence: 4 };
 
-const SECTIONS = ["national", "world", "region", "economy", "science", "culture", "sport"];
+const SECTIONS = ["national", "world", "region", "business", "science", "culture", "sports"];
 /** The region the made-up user lives in, and what is known of its places. */
 export const REGION = { place: "Alpbach", name: "Tirol", country: "DE", id: 2763586 };
 const REGION_AT = 1_000_000;
@@ -67,7 +67,7 @@ export function item(i, over = {}, now = Date.now()) {
 /** A pool for a full edition: every section, four videos, a few stories without a section, one event in three outlets. */
 export function pool(count = 60, now = Date.now()) {
   const items = Array.from({ length: count }, (_, i) => item(i, i % 13 === 12 ? { section: undefined } : {}, now));
-  for (const [k, i] of [3, 10, 17, 24].entries()) {
+  for (const [k, i] of [3, 10, 18, 26].entries()) {
     if (!items[i]) continue;
     Object.assign(items[i], { kind: "video", video: { kind: "file", src: `https://pictures.example/clip${i}.mp4`, poster: null, width: 640, height: 360, durationSec: 60 + 75 * k, provider: "", rule: "file" } });
   }

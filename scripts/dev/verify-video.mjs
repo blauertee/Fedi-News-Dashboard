@@ -11,7 +11,7 @@
  *   fixtures   the resolver tables of scripts/video.fixtures.mjs through the
  *              real DOMParser (card snippets, hostile HTML, trimmed real page
  *              heads → MetadataEnricher.parsePage → resolveVideo)
- *   page       dev page, English + German, 1280px + 390px: "Worth watching" with
+ *   page       dev page, English + German, 1280px + 390px: the videos with
  *              every video that plays here, the player dialog (built iframe
  *              attributes, Esc / Close / Back close it, focus returns,
  *              teardown, "Next video", the interest nudge) — and no request
@@ -231,7 +231,7 @@ const Q = {
 /** Whether the browser's current history entry is the open player's. */
 const PLAYER_ENTRY = "Object.keys(history.state ?? {}).some((k) => /video/i.test(k))";
 const playSel = (url) => `.view:not([hidden]) .story[data-url="${url}"] .title a`;
-/** Wait for the edition, then go to "Worth watching". */
+/** Wait for the edition, then go to the videos. */
 async function toVideos(s) {
   await until(() => s.ev(Q.stories), (n) => n > 0, 15000);
   await s.ev("document.querySelector('#tab-videos')?.click()");
@@ -323,7 +323,7 @@ const scenarios = {
     }
   },
 
-  /** "Worth watching" + player UI on the dev page, both languages, both widths. */
+  /** The videos + player UI on the dev page, both languages, both widths. */
   async page() {
     for (const locale of ["en-US", "de-DE"]) {
       const L = lang(locale);

@@ -1,4 +1,4 @@
-import type { NearMark, NewsItem } from "../domain/models.js";
+import { rubricOf, type NearMark, type NewsItem } from "../domain/models.js";
 import type { EntityIndex, TopicEntity } from "../topics/EntityIndex.js";
 import { countryOfLabel, scanNames, withoutS } from "../topics/placeNames.js";
 import { foldKey, umlautKey } from "../topics/tagText.js";
@@ -80,15 +80,15 @@ export class RegionPlaces {
   namedIn(text: string, language: string | null): Named[] {
     const languages = language === "en" ? ["en", "de"] : ["de", "en"];
     return scanNames(text, getConfig().topics.places.maxNameWords, ({ spelling, words, hyphen }) => {
-      const hit = this.lookUp(spelling, languages) ?? undefined;
-      const genitive = hit ? undefined : withoutS(foldKey(spelling)) !== null ? this.lookUp(spelling.slice(0, -1), languages) : undefined;
-      const found = hit ?? genitive;
+      const own = this.lookUp(spelling, languages);
+      const genitive = own || withoutS(foldKey(spelling)) === null ? undefined : this.lookUp(spelling.slice(0, -1), languages);
+      const found = own ?? genitive;
       if (found) return { item: found.item, spelling, // "Breitscheidplatz-Anschlag" is about the square; a village before a hyphen may be half of another name.
         doubtful: found.doubtful || (hyphen && !this.isKnown(found.item)) };
       const theirs = words === 1 && language !== "en" ? this.ofPeople(spelling, languages) : undefined;
       if (theirs) return { ...theirs, spelling, doubtful: theirs.doubtful || hyphen };
-      // Another place's name goes as a whole: "Sachsen-Anhalt" isn't Sachsen.
-      return this.lookUp(spelling, languages) === null ? null : undefined;
+      // Another place's name goes as a whole: "Sachsen-Anhalt" isn't Sachsen, nor is "Sachsen-Anhalts".
+      return own === null || genitive === null ? null : undefined;
     }).map((h) => h.value);
   }
 
@@ -140,11 +140,11 @@ export function nearMark(item: Text, places: RegionPlaces, stamp: string): NearM
   const folders = pathLabels(item.canonicalUrl);
   const local = [...item.tags, ...folders].some((l) => locals.has(foldLabel(l)));
   const elsewhere = folders.some((f) => !locals.has(foldLabel(f)) && places.isElsewhere(f, language));
-  const mark: NearMark = { stamp, ...(local ? { local: true as const } : {}), ...(elsewhere ? { elsewhere: true as const } : {}) };
-
   const folder = folders.map((f) => places.labelled(f, language)).find(Boolean);
   const inTitle = places.namedIn(item.title, language);
   const inTeaser = places.namedIn(item.description, language);
+  const told = [...inTitle, ...inTeaser].some((n) => !n.doubtful || n.item === folder?.item);
+  const mark: NearMark = { stamp, ...(local ? { local: true as const } : {}), ...(elsewhere ? { elsewhere: true as const } : {}), ...(told ? { told: true as const } : {}) };
   const tagged = item.tags.flatMap((t) => places.labelled(t, language) ?? []);
   const said = (by: NearMark["by"], n: Named, isBacked = false): NearMark => {
     const how = isBacked || (!n.doubtful && by !== "tags") ? { sure: true as const } : {};
@@ -167,10 +167,7 @@ export function nearMark(item: Text, places: RegionPlaces, stamp: string): NearM
 }
 
 /** Why a story counts as regional: the place, or that its outlet is from here. */
-export interface Regional {
-  by: "title" | "address" | "tags" | "outlet";
-  place?: string;
-}
+export type Regional = NonNullable<NewsItem["regional"]>;
 
 /**
  * The stories of a pool that are from the region, by address. An outlet is from here if the
@@ -206,17 +203,20 @@ export function regionalStories(items: readonly NewsItem[], isCurrent: (stamp: s
   };
   const found = new Map<string, Regional>();
   for (const i of near) {
-    const { place, by, sure, local, elsewhere } = i.near!;
-    const section = i.filed?.section;
+    const { place, by, sure, local, elsewhere, told } = i.near!;
+    const filedOnly = told ? {} : { filedOnly: true as const };
+    // What its publisher calls it. What only its topics lead to doesn't stand against a place it names.
+    const section = i.filed?.by === "topics" ? undefined : i.filed?.section;
+    const rubric = section && rubricOf(section);
     // A match is a match, whichever town it is in.
-    if (section && ownSections.includes(section)) continue;
+    if (rubric && ownSections.includes(rubric)) continue;
     const home = fromHere(i);
     // What its page files under "abroad" is about abroad, whoever met here for it.
     const isAbroad = section === "world" && !local && by !== "address";
     // A tag alone says little, even here: a paper tags half of what it prints with its own town.
     const isEnough = sure === true || (home && (by !== "tags" || local === true || !section));
-    if (place !== undefined && by && !isAbroad && isEnough) found.set(i.canonicalUrl, { by, place });
-    else if (home && !elsewhere && (local || (isMarked(i) && !section))) found.set(i.canonicalUrl, { by: "outlet" });
+    if (place !== undefined && by && !isAbroad && isEnough) found.set(i.canonicalUrl, { by, place, ...(by === "address" ? filedOnly : {}) });
+    else if (home && !elsewhere && (local || (isMarked(i) && !section))) found.set(i.canonicalUrl, { by: "outlet", ...filedOnly });
   }
   return found;
 }

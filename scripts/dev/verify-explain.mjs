@@ -95,7 +95,7 @@ const seed = (profile = {}, cache = {}, items = pool) => seedScript({
   profile: { "topics:tree": [Object.fromEntries([node(topicOf(0), 0.7), node(topicOf(3), -0.4), node(topicOf(8), 0.45)]), 3], primarySources: [["tagesschau.de"], 1], ...profile },
 });
 /** Stories that arrive while the page is open: the next of the real ones. */
-const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["national", "world", "economy"][n % 3], engagement: { favourites: 30, reblogs: 5 }, sharers: { [`n${n}`]: { favourites: 30, reblogs: 5, at: NOW, acct: `neu${n}@social.invalid`, followed: true } }, popularity: 0.95, score: 0.95 }));
+const later = news(NOW - HOUR / 2, NOW + 8 * HOUR).slice(0, 12).map((i, n) => ({ ...i, canonicalUrl: `${i.canonicalUrl}?n`, sourcePostCreatedAt: new Date(NOW - (n + 1) * MINUTE).toISOString(), section: ["national", "world", "business"][n % 3], engagement: { favourites: 30, reblogs: 5 }, sharers: { [`n${n}`]: { favourites: 30, reblogs: 5, at: NOW, acct: `neu${n}@social.invalid`, followed: true } }, popularity: 0.95, score: 0.95 }));
 
 // Only German stories wanted and the weather on: every sixth story is said to be French, and one has no tag at all.
 const spotted = { ...pool[0], canonicalUrl: "https://ohne-schlagwort.example/papst-leo-in-rom", outletDomain: "ohne-schlagwort.example", title: "Papst Leo spricht in Rom über den Krieg in der Ukraine", description: "Er rief zum Frieden auf.", tags: [], topics: [], sharers: { ohne: { favourites: 1, reblogs: 0, at: NOW, acct: "ohne@social.invalid", followed: true } } };
@@ -270,7 +270,9 @@ const scenarios = {
       const base = await measure(process.env.BASE_URL, how);
       check(`${name}: every view and the top line are the identical DOM in the identical boxes as before`, JSON.stringify(here.views) === JSON.stringify(base.views), firstDifference(here.views.join("\n"), base.views.join("\n")));
       check(`${name}: the dialog, too`, here.why === base.why);
-      check(`${name}: the same keys in storage`, JSON.stringify([here.stored.sort(), here.profile.sort()]) === JSON.stringify([base.stored.sort(), base.profile.sort()]), [here.stored, base.stored]);
+      // A record for each edition bears its id, and that the time it was made.
+      const keys = ({ stored, profile }) => JSON.stringify([stored.map((k) => k.replace(/^(editionRest:).*/, "$1")).sort(), profile.sort()]);
+      check(`${name}: the same keys in storage`, keys(here) === keys(base), [here.stored, base.stored]);
     }
   },
 
@@ -493,7 +495,11 @@ const scenarios = {
       await s.ev("(() => { for (let i = 0; i < 20 && !document.querySelector('.ranking__more').hidden; i++) document.querySelector('.ranking__more').click(); })()");
       check("\"more\" until all are there", (await s.ev("document.querySelectorAll('#ranking-dialog tbody tr').length")) === total);
       const reasons = await s.ev("[...new Set([...document.querySelectorAll('#ranking-dialog tr:not(.is-placed) .ranking__place')].map((t) => t.textContent))]");
-      check("what isn't on the page says why", reasons.length >= 2 && reasons.every((r) => Object.values(DE.ranking.omitted).includes(r)), reasons);
+      check("what isn't on the page says why", reasons.length >= 1 && reasons.every((r) => Object.values(DE.ranking.omitted).includes(r)), reasons);
+      // Most stories are neither shown nor left out: they wait behind the line at their section's end.
+      const waiting = DE.ranking.place.rest.split("{of}")[1];
+      const behind = await s.ev(`[...document.querySelectorAll('#ranking-dialog tr.is-placed .ranking__place')].filter((t) => t.textContent.endsWith(${JSON.stringify(waiting)})).length`), rest = await s.ev("window.__fedi.page().blocks.reduce((n, b) => n + (b.rest?.count ?? 0), 0)");
+      check("…what waits behind a section's line has its place there", rest > 10 && behind === rest, [behind, rest]);
       const missing = await s.ev("(() => { const tr = [...document.querySelectorAll('#ranking-dialog tbody tr:not(.is-placed)')].at(-1); tr.querySelector('td').click(); return tr.dataset.url; })()");
       await s.until(Q.rankText, (t) => t.length > 100);
       check("a click on its line opens its own numbers, over the table", (await s.ev(Q.dialog)) === "why-dialog" && (await s.ev(Q.value("place", "Platz"))) === "Nicht auf der Seite" && (await s.ev(Q.value("place", "Grund"))) !== null && (await s.ev("document.querySelector('.rank__address').textContent")) === missing, [await s.ev(Q.dialog), await s.ev(Q.value("place", "Platz")), await s.ev(Q.value("place", "Grund")), await s.ev("document.querySelector('.rank__address')?.textContent"), missing]);

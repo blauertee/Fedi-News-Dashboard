@@ -1,4 +1,4 @@
-import type { SectionId } from "../domain/models.js";
+import type { RubricId } from "../domain/models.js";
 
 /**
  * The `region` slice of the config: the user's own region (src/region/*). `Config.ts` puts it in its
@@ -7,6 +7,8 @@ import type { SectionId } from "../domain/models.js";
 export interface RegionConfig {
   /** region/RegionFinder.ts: Open-Meteo's place search (GeoNames data, CC BY 4.0). */
   geocodingUrl: string;
+  /** Matches asked for (100 at most), and offered, the town in the user's country first. */
+  askMatches: number;
   maxMatches: number;
   searchTimeoutMs: number;
   maxNameChars: number;
@@ -48,13 +50,14 @@ export interface RegionConfig {
     homeMinShare: number;
     /** … and this many times as many as have an address that names a place outside. */
     homeOverOthers: number;
-    /** Sections a story stays in although it is from the region. */
-    ownSections: SectionId[];
+    /** Rubrics whose stories stay where they are although they are from the region. */
+    ownSections: RubricId[];
   };
 }
 
 export const DEFAULT_REGION: RegionConfig = {
   geocodingUrl: "https://geocoding-api.open-meteo.com/v1/search",
+  askMatches: 50,
   maxMatches: 8,
   searchTimeoutMs: 15_000,
   maxNameChars: 80,

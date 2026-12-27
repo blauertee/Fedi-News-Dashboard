@@ -12,6 +12,7 @@ process.env.TZ = "Europe/Berlin"; // times of day are part of what is tested
 const B = "../public/dist";
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 globalThis.__APP_CONFIG__ = read("public/config.json");
+globalThis.__APP_TOPICS__ = readFileSync(new URL("../public/topics/topics.txt", import.meta.url), "utf8");
 globalThis.__APP_STRINGS__ = { "en-US": read("public/lang/en-US.json"), "de-DE": read("public/lang/de-DE.json") };
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
@@ -19,8 +20,11 @@ const { loadConfig, getConfig, DEFAULT_CONFIG } = await import(`${B}/config/Conf
 await loadConfig();
 const L = await import(`${B}/lang/Strings.js`);
 const M = await import(`${B}/ui/frontPageModel.js`);
-const { pageOf, asNewsItem, storiesOf } = await import(`${B}/ui/editionPage.js`);
+const { pageOf, asNewsItem, countOf, storiesOf } = await import(`${B}/ui/editionPage.js`);
 const E = await import(`${B}/ui/editionLogic.js`);
+const N = await import(`${B}/ui/viewNames.js`);
+const { subjectNames, saveTopicNames } = await import(`${B}/topics/topicNames.js`);
+const { SUBJECT_ROOTS } = await import(`${B}/domain/taxonomy.js`);
 const { outletNameFrom, outletNameOf, nameOfDomain, outletNames } = await import(`${B}/pipeline/outletName.js`);
 const { followUpMatcher } = await import(`${B}/pipeline/followUps.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
@@ -87,11 +91,11 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
     { kind: "section", section: "national", lead: url("g2"), stories: [story("g1", { imageUrl: null }), story("g2"), story("g3")] },
     { kind: "section", section: "world", lead: url("w2"), stories: [story("w1", { flags: { satire: true } }), story("w2"), story("w3")] },
     { kind: "videos", stories: [story("v1", { kind: "video", video: VIDEO }), story("v2", { kind: "video", video: { ...VIDEO, durationSec: 7200 } }), story("v3", { video: VIDEO })] },
-    { kind: "section", section: "sport", lead: null, stories: [story("s1", { imageUrl: null }), story("s2", { imageUrl: null })] },
-    { kind: "more", stories: [story("m1", { flags: { satire: true } }), story("m2")] },
+    { kind: "section", section: "sports", lead: null, stories: [story("s1", { imageUrl: null }), story("s2", { imageUrl: null })] },
+    { kind: "more", lead: null, stories: [story("m1", { flags: { satire: true } }), story("m2")] },
   ], { lead: "https://news.example/b" });
   const views = M.frontViews(p);
-  check("views: overview, sections, videos, the rest — whatever order the blocks have", views.map((v) => v.id).join() === "overview,national,world,sport,videos,more", views.map((v) => v.id));
+  check("views: overview, sections, videos, the rest — whatever order the blocks have", views.map((v) => v.id).join() === "overview,national,world,sports,videos,more", views.map((v) => v.id));
   const [overview, national, world, sport, videos, more] = views;
   check("overview: the composer's choice stands out, the others follow in order", overview.lead.url.endsWith("/b") && ids(overview.stories) === "a,c" && ids(overview.followUps) === "f");
   check("section: its larger story is the composer's choice, too", national.lead.url.endsWith("/g2") && ids(national.stories) === "g1,g3");
@@ -100,7 +104,9 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("section: every story of it, once", national.stories.length + 1 === 3 && M.storiesIn(world).length === 3);
   check("videos: those on the overview are listed too", (() => { const v = M.frontViews(page([{ kind: "briefing", stories: [story("t", { kind: "video", video: { kind: "file", src: "https://x.example/a.mp4", poster: null, durationSec: 9 } })] }, { kind: "videos", stories: [story("u", { kind: "video" })] }])); return ids(v[1].already) === "t"; })());
   check("section: its top stories are listed as already read about on the overview", ids(world.already) === "a,c" && ids(national.already) === "b" && sport.already.length === 0);
-  check("the rest has no larger story", more.lead === null && more.stories.length === 2);
+  check("the rest: where nothing is worth a larger story there is none", more.lead === null && more.stories.length === 2);
+  const [strong] = M.frontViews(page([{ kind: "more", lead: url("m3"), stories: [story("m1", { flags: { satire: true } }), story("m2"), story("m3")] }]));
+  check("…else the composer's choice stands there, as in any section, and for the same reason", strong.lead.url.endsWith("/m3") && strong.leadWhy === "sectionLead" && ids(strong.stories) === "m2,m1", strong);
   check("contents line: the first headline; not a joke's, if there is another", M.firstTitle(national) === "Title g2" && M.firstTitle(more) === "Title m2" && M.firstTitle({ ...more, stories: [more.stories[1]] }) === "Title m1");
   check("the way on: from view to view, ending after the last", M.nextView(views, "national").id === "world" && M.nextView(views, "videos").id === "more" && M.nextView(views, "more") === null && M.nextView(views, "culture") === null);
   check("watch all: the short ones, in page order", ids(M.queueOf(videos)) === "v1,v3");
@@ -108,7 +114,20 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   const settled = new Set(["g1", "g2"].map((i) => `https://news.example/${i}`));
   check("finished: only when every story is read or sent away", !M.isFinished(national, settled) && M.isFinished(national, new Set([...settled, "https://news.example/g3"])));
   check("finished overview: follow-ups count too", !M.isFinished(overview, new Set(["a", "b", "c"].map((i) => `https://news.example/${i}`))));
-  check("first open view", M.firstOpen(views, new Set(["national"])).id === "world" && M.firstOpen(views, new Set(["national", "world", "sport", "videos", "more"])) === null);
+  check("first open view", M.firstOpen(views, new Set(["national"])).id === "world" && M.firstOpen(views, new Set(["national", "world", "sports", "videos", "more"])) === null);
+
+  // More than the view shows.
+  const long = page([{ kind: "section", section: "world", lead: url("w1"), stories: [story("w1"), story("w2")], rest: { count: 3 } }, { kind: "more", lead: null, stories: [story("m1")], rest: { count: 4 } }]);
+  const [before] = M.frontViews(long), shownRead = new Set([url("w1"), url("w2")]);
+  check("the rest: only counted, until somebody opens it", before.rest.count === 3 && before.rest.stories === undefined && ids(M.storiesIn(before)) === "w1,w2" && storiesOf(long).length === 3 && countOf(long) === 10);
+  check("…and as long as it is closed, having read what is shown doesn't finish the view", !M.isFinished(before, shownRead));
+  M.openRest(long, { world: [story("w3"), story("w4"), story("w5")], more: [story("m2")] }, ["world"]);
+  const [after, others] = M.frontViews(long);
+  check("…opened: stories of the view and the page like the others, after them, in their order", ids(M.storiesIn(after)) === "w1,w2,w3,w4,w5" && ids(storiesOf(long)) === "w1,w2,w3,w4,w5,m1" && before.rest.stories?.length === 3 && others.rest.stories === undefined);
+  check("…finished when all of them are read", !M.isFinished(after, shownRead) && M.isFinished(after, new Set(["w1", "w2", "w3", "w4", "w5"].map(url))));
+  check("…each further down the page", M.zonesOf([after]).get(url("w5")) === "lowRow");
+  M.openRest(long, null, ["more"]);
+  check("…none is kept any more: then there is none", M.frontViews(long)[1].rest.count === 0 && countOf(long) === 6 && M.isFinished(M.frontViews(long)[1], new Set([url("m1")])));
 
   const noLead = M.frontViews(page([{ kind: "briefing", lead: url("y"), stories: [story("x", { imageUrl: null }), story("y")] }]));
   check("no story fit to lead the edition: the overview's big story is the composer's second best", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);
@@ -128,6 +147,36 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   check("an empty edition has no views", M.frontViews(page([])).length === 0);
   check("no top block: the page starts with the first section", M.frontViews(page([{ kind: "section", section: "world", stories: [story("x")] }])).map((v) => v.id).join() === "world");
   check("only follow-ups: still an overview, without a larger story", (() => { const [v] = M.frontViews(page([{ kind: "continuity", stories: [story("x")] }])); return v.id === "overview" && v.lead === null && v.followUps.length === 1; })());
+}
+
+// ---- what the views are called -------------------------------------------------------------
+{
+  const storage = memStorage();
+  const names = await subjectNames(storage);
+  check("names: right after an update, with nothing stored, they are the dictionary's", same(Object.keys(names), [...SUBJECT_ROOTS]) && names["Ausbildung"].de === "Bildung" && names["Ausbildung"].en === "Education", names);
+  const want = {
+    "de-DE": { labels: ["Wirtschaft", "Arbeitswelt", "Technik", "Wissenschaft", "Gesundheit", "Umwelt", "Wetter", "Kultur", "Religion", "Bildung", "Sport"], go: "Weiter: Bildung", end: "Das war: Bildung.", home: ["Deutschland", "Weiter: Deutschland", "Das war: Deutschland."], world: "Weiter: Welt", more: "Weiter zu den übrigen Meldungen", rest: ["Welt: 12 weitere Meldungen", "Sport: 3 weitere Meldungen", "Aus der Region: eine weitere Meldung", "Noch 1.240 Meldungen"] },
+    "en-US": { labels: ["Business", "Work", "Technology", "Science", "Health", "Environment", "Weather", "Culture", "Religion", "Education", "Sports"], go: "On to: Education", end: "That was: Education.", home: ["Germany", "On to: Germany", "That was: Germany."], world: "On to: World", more: "On to the rest of the news", rest: ["World: 12 more stories", "Sports: 3 more stories", "Your region: one more story", "1,240 more stories"] },
+  };
+  for (const [lang, w] of Object.entries(want)) {
+    await L.loadStrings(lang);
+    N.setViewsOf({ country: "DE", names });
+    check(`${lang}: a subject is called what the dictionary calls it, on its tab and in the lists`, same(SUBJECT_ROOTS.map(N.viewName), w.labels) && same(SUBJECT_ROOTS.map(N.viewTab), w.labels), SUBJECT_ROOTS.map(N.viewName));
+    check(`${lang}: the line for the rest reads right with every name`, same([N.viewRest("world", 12), N.viewRest("sports", 3), N.viewRest("region", 1), N.viewRest("more", 1240)], w.rest) && SUBJECT_ROOTS.every((id) => N.viewRest(id, 5).startsWith(`${N.viewName(id)}: `)), [N.viewRest("world", 12), N.viewRest("region", 1), N.viewRest("more", 1240)]);
+    check(`${lang}: …and stands in the general sentences`, N.viewGoTo("Ausbildung") === w.go && N.viewEnd("Ausbildung") === w.end, [N.viewGoTo("Ausbildung"), N.viewEnd("Ausbildung")]);
+    check(`${lang}: home by its country, the world and the rest by their own words`, same([N.viewTab("national"), N.viewGoTo("national"), N.viewEnd("national")], w.home) && N.viewGoTo("world") === w.world && N.viewGoTo("more") === w.more);
+    // A later version may do without a subject: what is stored with the edition still names it.
+    N.setViewsOf({ names: { "Gewesen (Thema)": { de: "Früher", en: "Once" } } });
+    check(`${lang}: a past edition brings the names of its sections`, N.viewTab("Gewesen (Thema)") === { "de-DE": "Früher", "en-US": "Once" }[lang]);
+    check(`${lang}: …without one it isn't the raw id of the topic`, N.viewTab("national") === L.getStrings().view.homeNews && !N.viewTab("Gewesen (Thema)").includes("("));
+  }
+  const kept = { edition: { id: "x", composedAt: NOW, daypart: "evening", lead: null, relaxed: [], known: [], blocks: [] }, page: null };
+  const store = new EditionStore(storage), made = await store.save(kept.edition, []);
+  check("names: every edition is stored with them", made.page.names["Arbeit (Sozialwissenschaften)"].de === "Arbeitswelt" && (await store.load()).page.names.Wetter.en === "Weather");
+  await saveTopicNames(storage, Object.fromEntries(SUBJECT_ROOTS.map((id) => [id, { de: `${id}!`, en: `${id}!` }])));
+  check("names: once they are stored the dictionary isn't read for them", (await subjectNames(storage)).Wetter.de === "Wetter!");
+  await saveTopicNames(storage, {});
+  check("addresses and ids of elements know no spaces", M.slugOf("Arbeit (Sozialwissenschaften)") === "arbeit-sozialwissenschaften" && M.slugOf("sports") === "sports" && SUBJECT_ROOTS.every((id) => /^[a-z-]+$/.test(M.slugOf(id))) && new Set(SUBJECT_ROOTS.map(M.slugOf)).size === SUBJECT_ROOTS.length);
 }
 
 // ---- words: times, days, editions ---------------------------------------------------------
@@ -213,11 +262,13 @@ function item(id, over = {}) {
 {
   const a = item("a", { section: "world", outletName: "Paper", interestSignal: 0.4 });
   const [b, c, d] = [item("b", { outletName: "Radio" }), item("c", { outletDomain: "radio2.example", outletName: "Radio" }), item("d", { outletName: "Paper" })];
-  const edition = { id: "x", composedAt: NOW, daypart: "evening", lead: a.canonicalUrl, relaxed: [], known: [], blocks: [{ kind: "briefing", key: "briefing", stories: [{ leadUrl: a.canonicalUrl, memberUrls: [b, c, d].map((i) => i.canonicalUrl), follows: "Before" }], overflow: [{ leadUrl: "https://gone.example/", memberUrls: [] }] }] };
-  const p = pageOf(edition, [a, b, c, d], (i) => i.outletName);
+  const edition = { id: "x", composedAt: NOW, daypart: "evening", lead: a.canonicalUrl, relaxed: [], known: [], blocks: [{ kind: "briefing", key: "briefing", stories: [{ leadUrl: a.canonicalUrl, memberUrls: [b, c, d].map((i) => i.canonicalUrl), follows: "Before" }], overflow: [{ leadUrl: "https://gone.example/", memberUrls: [] }], rest: [] }] };
+  const { page: p } = pageOf(edition, [a, b, c, d], (i) => i.outletName);
   const s = p.blocks[0].stories[0];
+  const placed = pageOf({ ...edition, blocks: [{ ...edition.blocks[0], stories: [{ leadUrl: a.canonicalUrl, memberUrls: [], section: "culture" }] }] }, [a], () => "x").page.blocks[0].stories[0];
+  check("page: a story belongs where the composer put it, not where one of its articles says", placed.section === "culture" && a.section === "world");
   check("page: a story has everything to be drawn", s.outlet === "Paper" && s.publishedAt === a.sourcePostCreatedAt && s.postedBy === "outlet@home.example" && s.follows === "Before" && s.liked === true);
-  const old = pageOf(edition, [{ ...a, publishedAt: "2026-01-05T08:00:00.000Z" }, b, c, d], (i) => i.outletName).blocks[0].stories[0];
+  const old = pageOf(edition, [{ ...a, publishedAt: "2026-01-05T08:00:00.000Z" }, b, c, d], (i) => i.outletName).page.blocks[0].stories[0];
   check("page: an old article shared again shows its own date, not the post's", old.publishedAt === "2026-01-05T08:00:00.000Z");
   check("page: one article per further outlet, none of its own", s.members.length === 1 && s.members[0].outlet === "Radio");
   check("page: a story the pool lost is left out", p.blocks[0].stories.length === 1);
@@ -338,7 +389,7 @@ function item(id, over = {}) {
   const realNow = Date.now;
   Date.now = () => NOW;
   const storage = memStorage();
-  const sections = ["national", "world", "economy", "culture"];
+  const sections = ["national", "world", "business", "culture"];
   const pool = new NewsPool(Array.from({ length: 60 }, (_, i) => item(`p${i}`, { outletDomain: `o${i % 12}.example`, section: sections[i % 4], popularity: (i % 10) / 10, ageH: 1 + (i % 9) })));
   const editions = new EditionStore(storage);
   const history = new ReadHistoryStore(storage);
@@ -435,7 +486,7 @@ function item(id, over = {}) {
   const e = E.compose(poolNow, null, { now: when, followUpOf: await followUpMatcher(poolNow, [asRead(read1)], when) });
   const block = e.blocks.find((b) => b.kind === "continuity");
   const inTop = e.blocks[0].stories.map((s) => s.leadUrl);
-  check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);
+  check("composer: follow-ups stand in their own block, once per story read, never twice on the page", block === undefined ? inTop.some((u) => /veto/i.test(news.find((i) => i.canonicalUrl === u).title)) : block.stories.length === 1 && block.stories[0].follows === read1.title && !e.blocks.some((b) => b !== block && [...b.stories, ...b.overflow, ...b.rest].some((s) => s.leadUrl === block.stories[0].leadUrl)), block);
 }
 
 // ---- waiting for a connection ------------------------------------------------------------------

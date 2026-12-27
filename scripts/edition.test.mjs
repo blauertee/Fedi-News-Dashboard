@@ -21,6 +21,8 @@ await loadConfig();
 const E = await import(`${B}/ui/editionLogic.js`);
 const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { SECTION_IDS } = await import(`${B}/domain/models.js`);
+const { SUBJECT_ROOTS } = await import(`${B}/domain/taxonomy.js`);
 
 let passed = 0;
 const failures = [];
@@ -74,7 +76,8 @@ function item(id, over = {}) {
     ...rest,
   };
 }
-const SECTIONS = K.section.order;
+/** Some of them, in the order of the page. */
+const SECTIONS = ["national", "world", "region", "business", "science", "culture", "sports"];
 /** A pool like a real day's: every section, some without one, some videos, varied ages. */
 function realPool(n, outlets, seed = 1, over = () => ({})) {
   const r = rng(seed);
@@ -96,7 +99,8 @@ function realPool(n, outlets, seed = 1, over = () => ({})) {
 }
 
 const urlsOf = (stories) => stories.flatMap((s) => [s.leadUrl, ...s.memberUrls]);
-const pageUrls = (e) => e.blocks.flatMap((b) => [...urlsOf(b.stories), ...urlsOf(b.overflow)]);
+const allOf = (b) => [...b.stories, ...b.overflow, ...b.rest];
+const pageUrls = (e) => e.blocks.flatMap((b) => urlsOf(allOf(b)));
 const block = (e, key) => e.blocks.find((b) => b.key === key);
 const top = (e) => block(e, "briefing")?.stories.map((s) => s.leadUrl) ?? [];
 const most = (values) => Math.max(0, ...Object.values(values.reduce((m, v) => ({ ...m, [v]: (m[v] ?? 0) + 1 }), {})));
@@ -133,14 +137,20 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
 // ---- invariants over many pools ----------------------------------------------------
 
 {
-  let once = true, noEmpty = true, noRead = true, briefCaps = true, share = true, rows = true, order = true, headed = true, page = 0;
+  let once = true, whole = true, atFirst = true, noEmpty = true, noRead = true, briefCaps = true, share = true, rows = true, order = true, headed = true, page = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const outlets = [1, 2, 3, 4, 6, 10, 20][seed % 7];
     const pool = realPool([4, 12, 40, 120, 300][seed % 5], outlets, seed);
     const by = new Map(pool.map((i) => [i.canonicalUrl, i]));
-    const e = compose(pool);
+    const { edition: e, report } = E.composeWithReport(pool, null, ctx());
     const all = pageUrls(e);
     once &&= new Set(all).size === all.length;
+    whole &&= report.unplaced === 0 && all.length === pool.filter((i) => !i.read).length;
+    atFirst &&= e.blocks.every((b) => {
+      const { shownSize } = b.kind === "more" ? K.more : b.kind === "videos" ? K.videos : K.section;
+      const n = b.stories.length + b.overflow.length;
+      return b.rest.length === 0 ? n < shownSize + K.restMin : n <= shownSize && b.rest.length >= K.restMin && ["section", "more"].includes(b.kind);
+    });
     noEmpty &&= e.blocks.every((b) => b.stories.length > 0);
     noRead &&= all.every((u) => !by.get(u).read);
     const brief = top(e).map((u) => by.get(u));
@@ -153,20 +163,21 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     share &&= most(visible) <= K.outletShareMax * visible.length || has(e, "outletShareMax");
     const sections = e.blocks.filter((b) => b.kind === "section");
     headed &&= sections.length <= K.section.max && sections.every((b) => b.stories.length === K.section.rowSize);
-    headed &&= sections.every((b) => [...b.stories, ...b.overflow].every((s) => by.get(s.leadUrl).section === b.section));
-    headed &&= sections.every((b) => b.overflow.length <= K.section.expandSize * K.section.maxExpansions);
+    headed &&= sections.every((b) => allOf(b).every((s) => by.get(s.leadUrl).section === b.section && s.section === b.section));
     const ranks = sections.map((b) => SECTIONS.indexOf(b.section));
     order &&= ranks.every((v, i) => i === 0 || v > ranks[i - 1]);
     rows &&= sections.every((b) => most(b.stories.map((s) => by.get(s.leadUrl).outletDomain)) <= K.section.perOutletMax) || has(e, "section.perOutletMax");
     page = Math.max(page, visible.length);
   }
   check("no story is on the page twice", once);
+  check("nothing falls off the page: every unread story of the pool can be reached", whole);
+  check("each view shows so many at first; the others wait behind a line, never fewer than `restMin`, and never videos", atFirst);
   check("no block is empty", noEmpty);
   check("no read story enters", noRead);
   check("top block: size, outlet and section caps hold or are reported", briefCaps);
   check("one outlet stays within its share of the page, or it is reported", share);
   check("sections: at most `max`, a full row each, only their own stories", headed);
-  check("sections keep the configured order", order);
+  check("sections keep the order of the page", order);
   check("section rows hold the per-outlet cap or report it", rows);
   check("a full page is about 40 stories", page >= 36 && page <= 42, String(page));
 
@@ -240,7 +251,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   };
   loses("without a picture", { imageUrl: null });
   loses("older than maxAgeMs", { ageH: K.lead.maxAgeMs / HOUR + 0.1, popularity: 1, sharers: Object.fromEntries(Array.from({ length: 9e3 }, (_, i) => [i, {}])) });
-  loses("from sport", { section: "sport" });
+  loses("from sport", { section: "sports" });
   loses("without a section", { section: undefined });
   loses("already read", { read: true });
   loses("an opinion piece", { flags: { opinion: true } });
@@ -264,9 +275,9 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     compose([item("pop", { section: "world", popularity: 0.95 }), item("prim", { section: "world", popularity: 0.3 })], null,
       ctx({ primarySources: new Set(["oprim.example"]) })).lead === "https://oprim.example/prim");
 
-  const none = compose([item(1, { section: "sport", popularity: 0.9 }), item(2, { section: "culture", popularity: 0.5 }), item(3, { popularity: 0.1 })]);
+  const none = compose([item(1, { section: "sports", popularity: 0.9 }), item(2, { section: "culture", popularity: 0.5 }), item(3, { popularity: 0.1 })]);
   check("none of the usual sections: another one's story leads, not the sport", none.lead === "https://o2.example/2" && top(none).length === 3, none.lead);
-  const nobody = compose([item(1, { section: "sport" }), item(2, { imageUrl: null })]);
+  const nobody = compose([item(1, { section: "sports" }), item(2, { imageUrl: null })]);
   check("nobody may lead: a top block without one", nobody.lead === null && top(nobody).length === 2);
   const flagged = compose(["opinion", "satire", "paywalled"].map((f, i) => item(i, { section: "world", flags: { [f]: true } })));
   check("flagged stories stay out of the top block but not off the page", top(flagged).length === 0 && pageUrls(flagged).length === 3);
@@ -278,7 +289,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     item("solo", { section: "world", popularity: 0.9 }),
     item("a", { section: "world", popularity: 0.2 }),
     item("b", { section: "world", popularity: 0.2 }),
-    item("c", { section: "sport" }),
+    item("c", { section: "sports" }),
   ];
   const [solo, a, b, c] = items.map((i) => i.canonicalUrl);
   const cluster = () => [{ leadUrl: a, memberUrls: [b, "https://gone.example/", solo] }, { leadUrl: b, memberUrls: [c] }];
@@ -327,20 +338,98 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     one.blocks.map((b) => b.key).join() === "briefing,more" && top(one).length === K.briefing.minSize &&
     has(one, "briefing.perOutletMax") && has(one, "outletShareMax"));
 
-  const two = compose([0, 1].flatMap((n) => [item(`s${n}`, { section: "sport" })]).concat(Array.from({ length: 20 }, (_, i) => item(i, { section: "world", outletDomain: `o${i % 7}.example` }))));
+  const two = compose([0, 1].flatMap((n) => [item(`s${n}`, { section: "sports" })]).concat(Array.from({ length: 20 }, (_, i) => item(i, { section: "world", outletDomain: `o${i % 7}.example` }))));
   check("a section below minStories gets no heading; its stories aren't lost",
-    !block(two, "section:sport") && ["s0", "s1"].every((id) => pageUrls(two).some((u) => u.endsWith(`/${id}`))));
+    !block(two, "section:sports") && ["s0", "s1"].every((id) => pageUrls(two).some((u) => u.endsWith(`/${id}`))));
 }
 
-// Section order: fixed, whatever the user likes; affinity only settles what the config leaves open.
+// ---- which sections an edition has ---------------------------------------------------------------
+
+{
+  /** So many stories of each section, by ever other outlets, and a full overview that takes none of them. `tag`: of another edition. */
+  const day = (sizes, over = {}, tag = "top") => [
+    ...Array.from({ length: K.briefing.size }, (_, i) => item(`${tag}${i}`, { popularity: 1, sharers: Object.fromEntries(Array.from({ length: 50 }, (_, n) => [`t${i}-${n}`, {}])), section: ["national", "world", "politics"][i % 3] })),
+    ...Object.entries(sizes).flatMap(([s, n]) => Array.from({ length: n }, (_, i) => item(`${s}-${i}`.replace(/[^\w-]/g, "_"), { ...(s === "none" ? {} : { section: s }), popularity: 0.1, score: 0.1 + i / 100, ageH: 7, ...over }))),
+  ];
+  const shown = (e) => e.blocks.filter((b) => b.kind === "section").map((b) => b.section);
+  const tabs = (sizes, before = null) => shown(compose(day(sizes), before && compose(day(before, {}, "then"), null, ctx({ now: NOW - HOUR })))).join();
+  const inMore = (e, name) => urlsOf(block(e, "more") ? allOf(block(e, "more")) : []).some((u) => u.includes(`/${name}-`));
+  const byTopics = { filed: { by: "topics" } };
+
+  check("every subject of the topic tree can be a section, politics and the like can't", SECTION_IDS.join() === ["national", "world", "region", ...SUBJECT_ROOTS].join() && SUBJECT_ROOTS.length === 11 && !SECTION_IDS.includes("politics"));
+  const { subjectMinStories: least, subjectKeepStories: keep, minStories, max } = K.section;
+  check("the numbers: four stories for a subject, three to stay, eight sections", least === 4 && keep === 3 && max === 8 && minStories === 3);
+  const frame = { national: 9, world: 9 };
+  check("four stories make a subject a section", tabs({ ...frame, health: least }) === "national,world,health", tabs({ ...frame, health: least }));
+  check("…three don't, and they are among the rest", tabs({ ...frame, health: least - 1 }) === "national,world" && inMore(compose(day({ ...frame, health: least - 1 })), "health"));
+  check("…unless it was there in the edition before", tabs({ ...frame, health: keep }, { ...frame, health: 5 }) === "national,world,health");
+  check("…two are too few even then", tabs({ ...frame, health: keep - 1 }, { ...frame, health: 5 }) === "national,world");
+  check("…nor does it help that another one was there", tabs({ ...frame, health: keep }, { ...frame, culture: 5 }) === "national,world");
+  check("home, world and the region stand with three, as ever", tabs({ national: 3, world: 3, region: 3 }) === "national,world,region" && tabs({ ...frame, region: 2 }) === "national,world");
+  check("stories on the overview don't count for it", !shown(compose(Array.from({ length: least }, (_, i) => item(`only${i}`, { section: "health", popularity: 0.9 })))).includes("health"));
+
+  // More subjects than room.
+  const many = { business: 9, technology: 8, science: 7, health: 6, environment: 5, culture: 12, Religion: 4, sports: 20 };
+  check("too many: the largest stay, in the order of the page", tabs({ ...frame, ...many }) === "national,world,business,technology,science,health,culture,sports", tabs({ ...frame, ...many }));
+  check("…the region comes on top", tabs({ ...frame, region: 3, ...many }) === "national,world,region,business,technology,science,health,culture,sports");
+  check("…without foreign news there is room for one more", tabs({ national: 9, ...many }) === "national,business,technology,science,health,environment,culture,sports");
+  const left = compose(day({ ...frame, ...many }));
+  check("…what got none is where its publisher puts it: environment under science, religion under culture", !block(left, "more") && [["environment", "science", 5], ["Religion", "culture", 4]].every(([s, to, n]) => allOf(block(left, `section:${to}`)).filter((x) => x.leadUrl.includes(`/${s}-`) && x.section === to).length === n), left.blocks.map((b) => b.key));
+  const unfiled = compose(day({ ...frame, ...many }, byTopics));
+  check("…or among the rest, if only its topics said so", inMore(unfiled, "environment") && inMore(unfiled, "Religion") && !inMore(unfiled, "health"));
+  check("as many for two: the one that was there stays", tabs({ ...frame, ...many, environment: 6 }) === "national,world,business,technology,science,health,culture,sports" && tabs({ ...frame, ...many, environment: 6 }, { ...frame, ...many, health: 0, environment: 6 }) === "national,world,business,technology,science,environment,culture,sports");
+  check("never sorted by size: a day of sport and a day without have the same order", tabs({ ...frame, sports: 40, business: 4 }) === "national,world,business,sports");
+  check("a root nobody looks for under its own name is no section, however many stories say so", tabs({ ...frame, politics: 30 }) === "national,world");
+  const e = compose(day({ ...frame, ...many }));
+  check("each story says where it stands; among the rest, where it would", unfiled.blocks.flatMap(allOf).filter((s) => s.leadUrl.includes("/Religion-")).every((s) => s.section === "Religion") && block(compose(day({ none: 5 })), "more").stories.some((s) => !("section" in s)));
+
+  // ---- a story keeps the section its publisher gave it
+  const work = "Arbeit (Sozialwissenschaften)", workUrl = "/Arbeit__Sozialwissenschaften_-";
+  const strike = compose(day({ ...frame, business: 5, [work]: 2 }));
+  check("a strike filed under business stays there when work has no section", shown(strike).join() === "national,world,business" && allOf(block(strike, "section:business")).filter((s) => s.leadUrl.includes(workUrl) && s.section === "business").length === 2 && !block(strike, "more"), strike.blocks.map((b) => b.key));
+  check("…has one of its own when there are enough", tabs({ ...frame, business: 5, [work]: 4 }) === `national,world,business,${work}`);
+  check("…and may be what business lacked", tabs({ ...frame, business: 2, [work]: 2 }) === "national,world,business" && tabs({ ...frame, business: 2 }) === "national,world");
+  check("…but not with topics alone: nobody called it business", shown(compose(day({ ...frame, business: 2, [work]: 2 }, byTopics))).join() === "national,world");
+  check("no section for the whole rubric either: among the rest", inMore(compose(day({ ...frame, business: 1, [work]: 2 })), "Arbeit__Sozialwissenschaften_"));
+  const pairOf = (x, y, pool) => { const [a, b] = [item("pa", { ageH: 7, popularity: 0.1, flags: { paywalled: true }, ...x }), item("pb", { ageH: 7, popularity: 0.1, flags: { paywalled: true }, ...y })]; return compose([...pool, a, b], null, ctx({ cluster: () => [{ leadUrl: a.canonicalUrl, memberUrls: [b.canonicalUrl] }] })); };
+  const where = (e) => e.blocks.find((b) => b.kind !== "briefing" && allOf(b).some((s) => s.leadUrl.endsWith("/pa")))?.key;
+  check("reported by two, filed differently: where the other one puts it, if the first one's section is missing", where(pairOf({ section: "health" }, { section: "world" }, day(frame))) === "section:world" && where(pairOf({ section: "health" }, { section: "world" }, day({ ...frame, science: 5 }))) === "section:science");
+  const above = compose([...day({ ...frame, business: 5 }), item("strike", { section: work, popularity: 1, sharers: Object.fromEntries(Array.from({ length: 90 }, (_, n) => [`w${n}`, {}])) })]);
+  check("a story on the overview says the section it would stand in, too", block(above, "briefing").stories.find((s) => s.leadUrl.endsWith("/strike"))?.section === "business", block(above, "briefing").stories);
+
+  // ---- from the region: the event, not where one outlet files it
+  const near = (over) => ({ section: "region", filed: { section: "national", country: "DE" }, regional: { by: "address", place: "bayern", ...over } });
+  const region = (x, y) => where(pairOf(x, y, day({ ...frame, region: 5, business: 5 })));
+  const home = { country: "DE" };
+  const regionAt = (x, y) => { const pool = day({ ...frame, region: 5, business: 5 }), [a, b] = [item("pa", { ageH: 7, popularity: 0.1, flags: { paywalled: true }, ...x }), item("pb", { ageH: 7, popularity: 0.1, flags: { paywalled: true }, ...y })]; return where(compose([...pool, a, b], null, ctx({ ...home, cluster: () => [{ leadUrl: a.canonicalUrl, memberUrls: [b.canonicalUrl] }] }))); };
+  check("one outlet has it under its region, no report names a place there: not regional", regionAt({}, near({ filedOnly: true })) === "section:national" && regionAt({ section: "business" }, near({ filedOnly: true })) === "section:business");
+  check("…it is if a report names one", region({}, near()) === "section:region" && region({}, near({ by: "title" })) === "section:region");
+  check("…or if most outlets have it there", region(near({ filedOnly: true }), near({ filedOnly: true })) === "section:region" && where(compose([...day({ ...frame, region: 5 }), item("pa", { ageH: 7, popularity: 0.1, flags: { paywalled: true }, ...near({ filedOnly: true }) })])) === "section:region");
+
+  // ---- the rest
+  const full = day({ national: 40, world: 6, none: 2 });
+  const f = compose(full), rest = block(f, "more");
+  check("what a full section has no room for isn't among the rest", allOf(rest).length === 2 && rest.stories.every((s) => s.leadUrl.includes("/none-")), rest);
+  check("…and where everything has a section there is no rest", !block(compose(day({ national: 40, world: 6 })), "more"));
+  const nation = block(f, "section:national"), score = new Map(full.map((i) => [i.canonicalUrl, i.score]));
+  check("…it waits in its own section, the best first", nation.stories.length + nation.overflow.length === K.section.shownSize && nation.rest.length === 40 - K.section.shownSize && nation.rest.every((s, i, l) => i === 0 || score.get(l[i - 1].leadUrl) >= score.get(s.leadUrl)), nation.rest.length);
+  const almost = (n) => block(compose(day({ national: K.section.shownSize + n, world: 6 })), "section:national");
+  check("one or two more are simply shown", almost(K.restMin - 1).rest.length === 0 && almost(K.restMin - 1).overflow.length === K.section.shownSize - K.section.rowSize + K.restMin - 1 && almost(K.restMin).rest.length === K.restMin);
+  const crowded = compose(day({ ...frame, none: 60 }));
+  check("the rest has a rest of its own", block(crowded, "more").stories.length + block(crowded, "more").overflow.length === K.more.shownSize && block(crowded, "more").rest.length === 60 - K.more.shownSize);
+  // One outlet writes about sport, and has filled its share of the page with other things.
+  const loud = compose([...day({}), ...["national", "world", "business", "sports"].flatMap((s) => Array.from({ length: 6 }, (_, i) => item(`${s}${i}`, { section: s, outletDomain: "loud.example", popularity: 0.1, score: 0.1, ageH: 7 })))]);
+  check("a section doesn't go because its only outlet has its places elsewhere", shown(loud).join() === "national,world,business,sports" && loud.blocks.filter((b) => b.kind === "section").every((b) => b.stories.length === K.section.rowSize) && has(loud, "outletShareMax"), loud.blocks.map((b) => [b.key, b.stories.length]));
+  const strong = day({ ...frame, none: 6 }, { ageH: 1, popularity: 0.5 });
+  check("the rest has a big picture, by the rule of the sections", block(compose(strong), "more").lead === block(compose(strong), "more").stories[0].leadUrl);
+  check("…none if nothing is strong enough", block(compose(day({ ...frame, none: 6 }, { ageH: 20 })), "more").lead === null);
+  check("…a joke is none, nor a column", block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { satire: true } } : i))), "more").lead === null && block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { opinion: true } } : i))), "more").lead === null);
+}
+
+// Section order: fixed, whatever the user likes.
 {
   const pool = SECTIONS.flatMap((s, i) => Array.from({ length: 8 }, (_, j) => item(`${s}${j}`, { section: s, outletDomain: `o${(i + j) % 9}.example`, score: i / 10 })));
-  const keys = () => compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section);
-  check("section order ignores scores", keys().join() === SECTIONS.join());
-  const saved = K.section.order;
-  K.section.order = ["national", "world"];
-  check("sections the order leaves out follow, always in the same order", keys().join() === "national,world,culture,economy,region,science,sport", keys().join());
-  K.section.order = saved;
+  check("section order ignores scores", compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section).join() === SECTIONS.join());
 }
 
 // ---- videos ----------------------------------------------------------------------------------
@@ -350,7 +439,9 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   const clips = (n, over = {}) => Array.from({ length: n }, (_, i) => item(`v${i}`, { kind: "video", video: VIDEO, section: "culture", outletDomain: `v${i}.example`, ageH: 5, ...over }));
   const e = compose([...base, ...clips(8)]);
   const v = block(e, "videos");
-  check("videos: capped, with one more row behind the button", v.stories.length === K.videos.size && v.overflow.length <= K.videos.expandSize * K.videos.maxExpansions);
+  check("videos: a row and what fits below it; no line behind which others wait", v.stories.length === K.videos.size && v.stories.length + v.overflow.length <= K.videos.shownSize && v.rest.length === 0);
+  const flood = compose([...base, ...clips(30)]);
+  check("…those that don't fit are stories of their sections", allOf(block(flood, "videos")).length === K.videos.shownSize && allOf(block(flood, "section:culture")).filter((s) => /\/v\d+$/.test(s.leadUrl)).length + top(flood).filter((u) => /\/v\d+$/.test(u)).length === 30 - K.videos.shownSize);
   check("videos sit after the second section", e.blocks.indexOf(v) === 1 + K.videos.afterSection);
   check("a single video gets no block and stays an ordinary story", !block(compose([...base, ...clips(1)]), "videos") && pageUrls(compose([...base, ...clips(1)])).some((u) => u.endsWith("/v0")));
   check("silent loops aren't videos to watch", !block(compose([...base, ...clips(8, { video: { ...VIDEO, loop: true } })]), "videos"));
@@ -542,16 +633,38 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     editions.push(compose(pool, null, ctx({ now: NOW + i * HOUR })));
     await store.save(editions[i], pool);
   }
+  const bare = (e) => ({ ...e, blocks: e.blocks.map((b) => ({ ...b, rest: [] })) });
   const current = editions.at(-1);
-  check("store: the last saved edition is the current one, unchanged", JSON.stringify((await store.load()).edition) === JSON.stringify(current));
+  check("store: the last saved edition is the current one, unchanged but for the rest", JSON.stringify((await store.load()).edition) === JSON.stringify(bare(current)));
   const past = await store.listPastEditions();
   check("store: the last `max` before it, newest first",
     past.map((p) => p.id).join() === editions.slice(-1 - K.history.max, -1).reverse().map((e) => e.id).join());
   check("store: the list has what a menu needs", past.every((p) => p.title && p.count > 0 && p.daypart === "evening") && past[0].composedAt === editions.at(-2).composedAt);
   const loaded = await store.loadPastEdition(past[0].id);
-  check("store: a past edition keeps its blocks and all their stories",
+  check("store: a past edition keeps its blocks and all the stories they show",
     loaded.blocks.map((b) => b.kind).join() === editions.at(-2).blocks.map((b) => b.kind).join() &&
-    loaded.blocks.flatMap((b) => b.stories.map((s) => s.url)).join() === editions.at(-2).blocks.flatMap((b) => [...b.stories, ...b.overflow]).map((s) => s.leadUrl).slice(0, K.history.maxStories).join());
+    loaded.blocks.flatMap((b) => b.stories.map((s) => s.url)).join() === editions.at(-2).blocks.flatMap((b) => [...b.stories, ...b.overflow]).map((s) => s.leadUrl).join());
+
+  // The rest: apart, for as long as its edition is kept.
+  const big = realPool(300, 12, 77), wide = compose(big, null, ctx({ now: NOW + 10 * HOUR })), lines = wide.blocks.filter((b) => b.rest.length > 0);
+  await store.save(wide, big);
+  const { page } = await store.load(), rest = await store.loadRest(wide.id);
+  check("store: the page only counts the rest", lines.length > 3 && page.blocks.every((b, i) => (b.rest?.count ?? 0) === wide.blocks[i].rest.length && b.rest?.stories === undefined), page.blocks.map((b) => b.rest));
+  check("…which has a record of its own, by view, in the edition's order", lines.every((b) => rest[b.section ?? b.kind].map((s) => s.url).join() === b.rest.map((s) => s.leadUrl).join()) && Object.keys(rest).length === lines.length);
+  check("…and nothing is missing from the two together", page.blocks.flatMap((b) => b.stories).length + Object.values(rest).flat().length === big.filter((i) => !i.read).length);
+  await store.saveOpened(wide.id, "national");
+  await store.saveOpened(wide.id, "world");
+  await store.saveOpened(wide.id, "national");
+  check("store: what was opened is remembered for its edition", (await store.loadOpened(wide.id)).join() === "national,world" && (await store.loadOpened("other")).length === 0);
+  const more = realPool(200, 9, 78);
+  for (let i = 1; i <= K.history.max; i++) await store.save(compose(more, null, ctx({ now: NOW + 10 * HOUR + i * MIN })), more);
+  check("store: a past edition keeps its rest, what was open in it, and counts it", (await store.loadRest(wide.id)) !== null && (await store.loadOpened(wide.id)).length === 2 && (await store.listPastEditions()).at(-1).count === big.filter((i) => !i.read).length, (await store.listPastEditions()).map((p) => p.count));
+  await store.save(compose(more, null, ctx({ now: NOW + 11 * HOUR })), more);
+  check("…until it is forgotten", (await store.loadRest(wide.id)) === null && (await store.loadOpened(wide.id)).length === 0 && [...m.keys()].filter((k) => k.startsWith("CACHE/editionRest:")).length <= K.history.max + 1);
+  const full = new EditionStore(new StorageFacade({ ...backend, set: async (tier, key, value) => { if (key.startsWith("editionRest:")) throw new Error("full"); await backend.set(tier, key, value); } }));
+  const cut = await full.save(wide, big);
+  check("store: no room for the rest: the page doesn't promise it", cut.page.blocks.every((b) => b.rest === undefined) && cut.page.blocks.length === wide.blocks.length);
+  for (let i = 0; i < K.history.max + 3; i++) await store.save(editions[i], realPool(60, 8, i + 1));
   const snap = loaded.blocks[0].stories[0];
   check("store: a snapshot can be drawn on its own", snap.title && /^O\d$/.test(snap.outlet) && "imageUrl" in snap && Date.parse(snap.publishedAt) > 0, JSON.stringify(snap));
   const now = await store.load();
@@ -592,7 +705,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   await store.save(current, []);
   await store.clear();
   check("store: clear forgets the editions, not when the user was here",
-    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadPlace(e.id)) === null && (await store.loadLastSeen()) !== null);
+    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadPlace(e.id)) === null && (await store.loadLastSeen()) !== null && ![...m.keys()].some((k) => k.startsWith("CACHE/editionRest:")));
 }
 
 // ---- cost ------------------------------------------------------------------------------------------------------
@@ -608,7 +721,8 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   }
   const median = times.sort((a, b) => a - b)[7];
   check("composing 500 items takes well under 50 ms", median < 50, `${median.toFixed(1)} ms`);
-  check("the stored edition is small", JSON.stringify(prev).length < 40_000, `${JSON.stringify(prev).length} chars`);
+  const stored = JSON.stringify({ ...prev, blocks: prev.blocks.map((b) => ({ ...b, rest: [] })) }).length;
+  check("the stored edition is small", stored < 40_000, `${stored} chars`);
   if (process.env.VERBOSE) console.log(`compose(500): median ${median.toFixed(1)} ms, edition ${JSON.stringify(prev).length} chars`);
 }
 

@@ -9,6 +9,7 @@
  *   warm open   a stored edition: navigation → first story painted, and the longest
  *               main-thread task until everything has settled
  *   tab switch  click → the other view painted, for a view opened the first time and again
+ *   the rest    a press on the line at a section's end → its first stories painted, and the longest task until all stand there
  *   new edition click on "Show n new stories" → painted, composed from the whole pool
  *   refresh     the page is open and "Check for news" brings 40 stories: the topic
  *               dictionary is read, pages are parsed, stories tagged and scored, the
@@ -269,10 +270,29 @@ try {
     show("tab switch, view shown again", again);
   }
 
+  const [unfolded, unfolding, sizes] = [[], [], []];
+  for (let i = 0; i < most; i++) {
+    // Another section each time: once opened it stays open.
+    const view = await ev(`[...document.querySelectorAll(".tab[id^=tab-]")].map((t) => t.id.slice(4)).filter((v) => v !== "overview" && v !== "videos")[${i}] ?? null`);
+    if (!view) break;
+    await click(`#tab-${view}`);
+    if (!(await ev(`!!document.querySelector('#view-${view} .rest')`))) continue;
+    await settled();
+    const before = await ev(`(window.__tasks.length = 0, document.querySelectorAll('#view-${view} .story').length)`);
+    unfolded.push(await click(`#view-${view} .rest`, `document.querySelectorAll('#view-${view} .story').length > ${before}`));
+    await settled();
+    unfolding.push(Math.max(0, ...(await ev("window.__tasks")).map((t) => t.ms)));
+    sizes.push((await ev(`document.querySelectorAll('#view-${view} .story').length`)) - before);
+  }
+  if (unfolded.length) {
+    show(`the rest of a section (${Math.min(...sizes)}-${Math.max(...sizes)}): painted after`, unfolded);
+    show("the rest of a section: longest task", unfolding);
+  }
+
   const [composed, blocked] = [[], []];
   for (let i = 0; i < most; i++) {
     // Each time a little more important than the last: on a fast machine they are all equally new.
-    const news = Array.from({ length: 8 }, (_, k) => item(2000 + 10 * i + k, { ageMin: 0, outletDomain: `new${i}-${k}.example`, section:["national", "world", "economy", "culture"][k % 4], popularity: 0.95 + i / 1000, score: 0.95 + i / 1000 }, NOW + 60_000 * i));
+    const news = Array.from({ length: 8 }, (_, k) => item(2000 + 10 * i + k, { ageMin: 0, outletDomain: `new${i}-${k}.example`, section:["national", "world", "business", "culture"][k % 4], popularity: 0.95 + i / 1000, score: 0.95 + i / 1000 }, NOW + 60_000 * i));
     await ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(news)}, updated: [] }); 0`);
     await until("!!document.querySelector('.update[data-state=new] .btn')");
     await settled();

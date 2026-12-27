@@ -236,6 +236,7 @@ function poolViewOf({ n, df }, rubrics, outlets, more = {}, roots = []) {
   check("brand, date, number, format of one outlet", why("taz").includes("outletBrand") && why("btw25").includes("dated") && why("wahl2025").includes("dated") && why("100312362").includes("malformed") && why("sonntagstalk").includes("singleOutlet"));
   const named = poolViewOf({ n: 1000, df: { economy: 9 } }, { wirtschaft: ["a.de", "b.de"] }, [], { economy: { names: ["economy", "business", "wirtschaft"] } }, ["business"]);
   check("a topic is judged by its proper name, too", why("economy", named).includes("seedRoot") && why("economy", named).includes("rubric"), why("economy", named));
+  check("what was a root once is still too broad", ["gesellschaft", "society", "welt", "world", "unterhaltung", "entertainment", "meinung", "opinion"].every((t) => why(t).includes("stoplisted")));
   check("a tag named like an object property is no rubric", !why("constructor").includes("rubric"));
 }
 
@@ -901,7 +902,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
     claim: "news", canonicalUrl: `https://o${n % 9}.de/${n}`, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date(NOW - 3_600_000 - n * 1000).toISOString(),
     kind: "article", title: `Story ${n}`, description: "", imageUrl: "https://o.de/x.jpg", outletDomain: `o${n % 9}.de`, tags: [], topics: [],
     engagement: { favourites: 0, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false,
-    section: ["national", "world", "economy", "sport"][n % 4], ...more,
+    section: ["national", "world", "business", "sports"][n % 4], ...more,
   });
   const own = Array.from({ length: 60 }, (_, i) => story(i));
   const strong = { popularity: 1, score: 5, sourcePostCreatedAt: new Date(NOW - 1000).toISOString() };
@@ -909,18 +910,18 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
   const edition = compose([...own, ...via], null, { now: NOW });
   const viaUrls = new Set(via.map((i) => i.canonicalUrl));
   const block = edition.blocks.find((b) => b.kind === "topics");
-  const elsewhere = edition.blocks.filter((b) => b.kind !== "topics").flatMap((b) => [...b.stories, ...b.overflow]).filter((s) => viaUrls.has(s.leadUrl));
+  const elsewhere = edition.blocks.filter((b) => b.kind !== "topics").flatMap((b) => [...b.stories, ...b.overflow, ...b.rest]).filter((s) => viaUrls.has(s.leadUrl));
   check("tag stories have their own block and are nowhere else", block?.stories.length === getConfig().ui.edition.topics.max && elsewhere.length === 0, edition.blocks.map((b) => [b.key, b.stories.length]));
   check("…never the lead", !viaUrls.has(edition.lead));
   const tagOf = (s) => via.find((i) => i.canonicalUrl === s.leadUrl).viaTag;
   const per = block.stories.map(tagOf);
-  check("…at most two of one hashtag, nothing behind a button", per.every((t) => per.filter((x) => x === t).length <= 2) && block.overflow.length === 0, per);
+  check("…at most two of one hashtag, nothing behind a line", per.every((t) => per.filter((x) => x === t).length <= 2) && block.overflow.length === 0 && block.rest.length === 0, per);
   check("…below what happened next, above the sections", edition.blocks.findIndex((b) => b.kind === "topics") === edition.blocks.findIndex((b) => b.kind === "section") - 1);
   check("strangers' finds alone make no edition", compose(via, null, { now: NOW }).blocks.length === 0);
   const repeated = compose([...own, ...via], null, { now: NOW, sameStory: (a, b) => a.section === b.section });
   check("nothing the overview has already", !repeated.blocks.some((b) => b.kind === "topics"), repeated.blocks.map((b) => b.key));
 
-  const page = pageOf(edition, [...own, ...via], (i) => i.outletDomain);
+  const { page } = pageOf(edition, [...own, ...via], (i) => i.outletDomain);
   const [overview, ...inner] = frontViews(page);
   check("the overview has them, no other view", overview.id === "overview" && overview.topics.length === 4 && inner.every((v) => v.topics.length === 0 && storiesIn(v).every((s) => !s.viaTag)));
   const zones = zonesOf([overview, ...inner]);
@@ -939,8 +940,8 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
 
   check("without tag stories the page is as before", !compose(own, null, { now: NOW }).blocks.some((b) => b.kind === "topics"));
   const mixed = compose([...own, ...via], null, { now: NOW, cluster: () => [{ leadUrl: via[0].canonicalUrl, memberUrls: [own[0].canonicalUrl] }] });
-  const joined = mixed.blocks.filter((b) => b.kind !== "topics").flatMap((b) => [...b.stories, ...b.overflow]).find((s) => s.memberUrls.length > 0);
-  check("a story a followed outlet has too is that outlet's, and gains nothing", joined === undefined && !mixed.blocks.flatMap((b) => [...b.stories, ...b.overflow]).some((s) => s.leadUrl === via[0].canonicalUrl), joined);
+  const joined = mixed.blocks.filter((b) => b.kind !== "topics").flatMap((b) => [...b.stories, ...b.overflow, ...b.rest]).find((s) => s.memberUrls.length > 0);
+  check("a story a followed outlet has too is that outlet's, and gains nothing", joined === undefined && !mixed.blocks.flatMap((b) => [...b.stories, ...b.overflow, ...b.rest]).some((s) => s.leadUrl === via[0].canonicalUrl), joined);
 }
 
 {

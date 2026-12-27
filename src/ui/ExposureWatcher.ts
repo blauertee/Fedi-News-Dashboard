@@ -43,8 +43,8 @@ export class ExposureWatcher {
       { threshold: visibleShare },
     );
     this.changes = new MutationObserver(() => this.observeAll());
-    // Views are added whole and never change inside; a new edition replaces them.
-    this.changes.observe(container, { childList: true });
+    // Views are added whole, and a new edition replaces them; the rest of a section comes later, inside its view.
+    this.changes.observe(container, { childList: true, subtree: true });
     document.addEventListener("visibilitychange", this.onVisibility);
     this.observeAll();
   }

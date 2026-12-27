@@ -11,11 +11,9 @@ import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
 import { DEFAULT_REGION, type RegionConfig } from "./regionConfig.js";
 import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
 import { DEFAULT_PHONE, DEFAULT_READER, type PhoneConfig, type ReaderConfig } from "./readerConfig.js";
-import type { SectionId, StoryForm } from "../domain/models.js";
+import type { RubricId, StoryForm } from "../domain/models.js";
 import { deepMerge } from "../util/merge.js";
 
-/** Sections a page's labels can name. Which story is from the user's region is another question (`region/regionMatcher`). */
-export type LabelledSection = Exclude<SectionId, "region">;
 
 /**
  * The single home for every tunable parameter in the app. Values are sourced
@@ -382,6 +380,8 @@ export interface EditionConfig {
   outletShareMax: number;
   /** …but an outlet may always have this many stories, however short the page. */
   outletMinStories: number;
+  /** What a section has beyond the stories it shows waits behind a line — unless it is fewer than this: then they are shown, too. */
+  restMin: number;
   /** app/EditionStore.ts: "last seen" is written at most this often (ms). */
   lastSeenWriteMs: number;
   /** The top block: the lead and the next most important stories, not personalised. */
@@ -415,10 +415,10 @@ export interface EditionConfig {
   };
   /** Which story may lead the page. */
   lead: {
-    /** Only stories of these sections … */
-    eligibleSections: SectionId[];
+    /** Only stories of these sections (a rubric stands for every section it covers) … */
+    eligibleSections: (RubricId | "region")[];
     /** … and never of these, however many report them. */
-    barredSections: SectionId[];
+    barredSections: RubricId[];
     /** On the overview a lead may be this old (ms). */
     maxAgeMs: number;
     /** A section's big story may be this old (ms). */
@@ -446,48 +446,48 @@ export interface EditionConfig {
     max: number;
     perTagMax: number;
   };
-  /** The named sections. */
+  /** The sections: home, world and region, and the subjects there are enough stories on (`domain/models`). */
   section: {
-    /** The page's order, the same every day. Sections left out come last, the reader's favourite first. */
-    order: SectionId[];
-    /** Sections on the page at most. */
+    /** Sections on the page at most, home and world among them; the region comes on top. Of the subjects the largest stay. */
     max: number;
-    /** Stories visible in a section. */
+    /** Stories, those on the overview not counted, from which on a subject has a section … */
+    subjectMinStories: number;
+    /** … or keeps the one it had in the edition before. */
+    subjectKeepStories: number;
+    /** The first row of a section: only these make a story "new" and count for an outlet's share of the page. */
     rowSize: number;
-    /** Stories one "More" adds… */
-    expandSize: number;
-    /** …and how often it can be pressed. */
-    maxExpansions: number;
-    /** With fewer stories a section isn't shown; they go to the last block. */
+    /** Stories a section shows at first, that row among them; the others wait behind a line at its end. */
+    shownSize: number;
+    /** With fewer stories there is no section, whichever it is; they go to the last block. */
     minStories: number;
-    /** Stories of one outlet among the first `rowSize`, and again behind them (exceeded only where the list would stay short). */
+    /** Stories of one outlet among the first `rowSize`, and again among the others shown at first (exceeded only where the list would stay short). */
     perOutletMax: number;
     /** Below the top block stories rank by score · e^(−age/τ); τ in ms. */
     recencyTauMs: number;
   };
   /** The block of videos that play in the app. */
   videos: {
+    /** As `section.rowSize`. */
     size: number;
-    expandSize: number;
-    maxExpansions: number;
+    /** Videos in the block at most; the others are ordinary stories of their sections. */
+    shownSize: number;
     /** With fewer playable videos there is no block; they stay ordinary stories. */
     minStories: number;
     perOutletMax: number;
     /** Placed after this many sections. */
     afterSection: number;
   };
-  /** The last block, "More news": stories without a section or from one too small to show. */
+  /** The last block, "More news": a section like the others, for the stories without one or from one too small to show. */
   more: {
+    /** As `section.rowSize` … */
     size: number;
-    expandSize: number;
-    maxExpansions: number;
+    /** … and `section.shownSize`. */
+    shownSize: number;
   };
   /** app/EditionStore.ts — past editions, readable after the pool dropped their stories. */
   history: {
-    /** Past editions kept (besides the current one). */
+    /** Past editions kept (besides the current one), with every story they had. */
     max: number;
-    /** Stories kept per edition, the ones on its section pages included. */
-    maxStories: number;
     titleMaxChars: number;
     /** A longer picture address is left out; a story with a longer address isn't kept. */
     urlMaxChars: number;
@@ -552,7 +552,9 @@ export interface StartPageConfig {
       /** …within this many days. */
       turnDays: number;
     };
-    /** Matches offered for a town name. */
+    /** Matches asked for (100 at most): the service has an order of its own, and the town in the user's country may be far down. */
+    askPlaces: number;
+    /** …and offered, that town first. */
     maxPlaces: number;
     minQueryChars: number;
     maxNameChars: number;
@@ -761,14 +763,14 @@ export interface AppConfig {
       leadingMarksPattern: string;
     };
     /**
-     * pipeline/stages/SectionClassifier.ts — the words that name a front-page
-     * section. Labels are compared folded: lower case, umlauts written out,
+     * pipeline/stages/SectionClassifier.ts — the words that name a rubric. Which section of the
+     * page a story of it belongs to, the story's topics say as well (`domain/taxonomy`). Labels are compared folded: lower case, umlauts written out,
      * everything but letters and digits a hyphen ("Köln" = "koeln", "Science &
      * Environment" = "science-environment").
      */
     sectionClassifier: {
-      /** Labels (page sections, breadcrumbs, URL directories) of each section. */
-      aliases: Record<LabelledSection, string[]>;
+      /** Labels (page sections, breadcrumbs, URL directories) of each rubric. */
+      aliases: Record<RubricId, string[]>;
       /** Labels that cover domestic and foreign politics alike; settled by the hints below. */
       politicsLabels: string[];
       /**
@@ -776,26 +778,24 @@ export interface AppConfig {
        * — by the places the story names, else the outlet's own.
        */
       newsLabels: string[];
-      /** Labels for whatever fits nowhere else ("Panorama"): the story's own words decide. */
+      /** Labels for whatever fits nowhere else ("Panorama"): what the story is about decides. */
       mixedLabels: string[];
       /** Labels of an outlet's own area ("Lokales"): no section, but at home for the outlet; with a region set, `region/regionMatcher` asks for them, too. */
       localLabels: string[];
       /** Words in tags and headline for a country's own institutions: those of the outlet's country. */
       institutions: string[];
-      /** Root topics (`domain/taxonomy`) of culture and everyday life: they bring a story of a mixed bag to `culture` … */
-      everydayRoots: string[];
-      /** … unless one of these is among its topics, too. */
-      graveRoots: string[];
-      /** Tags and headline words that name a section when the page and the outlet don't. */
-      tagHints: Partial<Record<LabelledSection, string[]>>;
+      /** Tags and headline words that name a rubric when the page and the outlet don't. */
+      tagHints: Partial<Record<RubricId, string[]>>;
       /** With more tags than this a single one of these words decides nothing. */
       loneHintMaxTags: number;
+      /** One of at least this many letters also counts as the beginning of a longer word, where a headline mustn't name a subject. */
+      subjectStemChars: number;
       /** Two-letter domains that say nothing about a country, as everybody uses them. Any other is its ISO 3166 code … */
       genericTlds: string[];
       /** … but for these. */
       tldCountries: Record<string, string>;
       /** Labels outlets also put on stories about something else … */
-      contestedSections: SectionId[];
+      contestedSections: RubricId[];
       /** … which this many keywords of one other section, and none of its own, show. */
       contestingKeywords: number;
     };
@@ -925,6 +925,8 @@ export interface AppConfig {
     frontPage: {
       /** Where the user is on the page is stored this long after the last scroll (ms). */
       placeSaveMs: number;
+      /** The rest of a section is drawn in slices of this many stories, so that a slow computer goes on reacting. */
+      restSlice: number;
       /** What a new edition would bring is worked out this long after the pool changed (ms). */
       previewDelayMs: number;
       /** This long after the page was drawn a message may still take its place above the stories (ms); later it must not move them. */
@@ -1435,8 +1437,6 @@ export const DEFAULT_CONFIG: AppConfig = {
       mixedLabels: ["panorama", "gesellschaft"],
       localLabels: ["region", "regional", "lokales", "local"],
       institutions: ["bundestag", "bundesregierung", "bundeskanzler"],
-      everydayRoots: ["culture", "entertainment", "society"],
-      graveRoots: ["justice", "disaster", "conflict"],
       tagHints: {
         economy: ["wirtschaft"],
         science: ["wissenschaft"],
@@ -1448,6 +1448,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       contestedSections: ["economy"],
       contestingKeywords: 2,
       loneHintMaxTags: 12,
+      subjectStemChars: 6,
     },
     storyFlagger: {
       opinionLdTypes: ["OpinionNewsArticle"],
@@ -1853,6 +1854,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     frontPage: {
       placeSaveMs: 300,
+      restSlice: 12,
       previewDelayMs: 400,
       settleMs: 500,
       restoreMs: 30 * 60 * 1000,
@@ -1897,6 +1899,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       carryOverRankFactor: 2,
       outletShareMax: 0.25,
       outletMinStories: 4,
+      restMin: 3,
       lastSeenWriteMs: 60 * 1000,
       briefing: {
         size: 7,
@@ -1921,7 +1924,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         barredForms: ["interview", "feature", "appeal", "digest"],
         primarySourceBonus: 0.3,
         clusterMinOutlets: 2,
-        anySectionMinOutlets: 3,
+        anySectionMinOutlets: 2,
         formatPatterns: [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",
@@ -1942,31 +1945,28 @@ export const DEFAULT_CONFIG: AppConfig = {
         perTagMax: 2,
       },
       section: {
-        order: ["national", "world", "region", "economy", "science", "culture", "sport"],
-        max: 7,
+        max: 8,
+        subjectMinStories: 4,
+        subjectKeepStories: 3,
         rowSize: 3,
-        expandSize: 3,
-        maxExpansions: 2,
+        shownSize: 9,
         minStories: 3,
         perOutletMax: 2,
         recencyTauMs: 24 * 60 * 60 * 1000,
       },
       videos: {
         size: 3,
-        expandSize: 3,
-        maxExpansions: 3,
+        shownSize: 12,
         minStories: 2,
         perOutletMax: 2,
         afterSection: 2,
       },
       more: {
         size: 9,
-        expandSize: 6,
-        maxExpansions: 2,
+        shownSize: 21,
       },
       history: {
         max: 6,
-        maxStories: 120,
         titleMaxChars: 200,
         urlMaxChars: 1024,
         teaserMaxChars: 300,
@@ -2127,6 +2127,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         turnDegrees: 5,
         turnDays: 4,
       },
+      askPlaces: 50,
       maxPlaces: 5,
       minQueryChars: 2,
       maxNameChars: 80,

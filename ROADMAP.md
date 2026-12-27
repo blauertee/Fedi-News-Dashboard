@@ -219,7 +219,7 @@ _Storage seam_
 - [x] Editions: composed once from the news pool, stored with their stories, drawn without a
       request, never changed; a new one after a break, in another part of the day, or on request
       (`ui/editionLogic.ts`, `app/EditionStore.ts`, `app/EditionDesk.ts`, `app/FrontPageController.ts`)
-- [x] Views (overview, seven sections, videos, the rest), each with an end and a way on; Back and
+- [x] Views (overview, the sections the day has, videos, the rest), each with an end and a way on; Back and
       Forward, places kept across tabs; a table of contents
 - [x] One story per event ("Also in …"), main and regional sources, "What happened next"
 - [x] Read, save, dismiss and block without moving another story; exact undo

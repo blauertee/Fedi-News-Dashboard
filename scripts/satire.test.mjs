@@ -178,7 +178,7 @@ const story = (domain, accts = [], over = {}) => ({ outletDomain: domain, sharer
   const gate = await loadStoryGate(storage);
   const ctx = { now: NOW, standingOf: (i) => gate.standingOf(i) };
   const composed = E.compose(pool, null, ctx);
-  const where = (edition) => edition.blocks.flatMap((b) => [...b.stories, ...b.overflow].filter(funny).map(() => b.kind));
+  const where = (edition) => edition.blocks.flatMap((b) => [...b.stories, ...b.overflow, ...b.rest].filter(funny).map(() => b.kind));
   check("on the page they are under \"More news\" only", where(composed).length > 0 && where(composed).every((k) => k === "more"), where(composed));
   check("…no large picture, no overview", composed.lead !== null && !funny(composed.lead) && composed.blocks.every((b) => !b.lead || !funny(b.lead)));
   // The control: as it was without the data.
@@ -198,7 +198,7 @@ const story = (domain, accts = [], over = {}) => ({ outletDomain: domain, sharer
   const event = E.compose(pool, null, { ...ctx, cluster }, trace);
   const told = trace.stories.find((s) => s.story.leadUrl === a.canonicalUrl);
   check("a joke about an event is none of its reports: no \"Also in …\", no coverage", same(told.story.memberUrls, [b.canonicalUrl]) && told.by.importance.terms.find((t) => t.key === "coverage").with.count.count === 2, told.story);
-  check("…and stands for itself", event.blocks.flatMap((x) => [...x.stories, ...x.overflow]).some((s) => s.leadUrl === joke.canonicalUrl) || trace.omitted.has(joke.canonicalUrl));
+  check("…and stands for itself", event.blocks.flatMap((x) => [...x.stories, ...x.overflow, ...x.rest]).some((s) => s.leadUrl === joke.canonicalUrl) || trace.omitted.has(joke.canonicalUrl));
   check("an update of nothing but jokes is none", E.qualifyingCount(pool, { ...composed, known: composed.known.filter((k) => !new Set(E.compose(pool.filter(funny), null, ctx).known).has(k)) }, ctx) === 0);
 }
 

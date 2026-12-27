@@ -18,7 +18,7 @@ import { StoryLanguageStore } from "./StoryLanguageStore.js";
 import { PageGate } from "./loadStoryGate.js";
 import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
 import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
-import { editionFrom, queueOf, storiesIn } from "../ui/frontPageModel.js";
+import { editionFrom, openRest, queueOf, storiesIn } from "../ui/frontPageModel.js";
 import { FrontPage, type EmptyState, type PageState } from "../ui/FrontPage.js";
 import type { UpdateState } from "../ui/Masthead.js";
 import type { Notice } from "../ui/Notice.js";
@@ -225,6 +225,12 @@ export class FrontPageController {
       onBringBack: (story, card) => {
         this.page.unhideStory(card);
         void attempt("undo", this.steering.restore(story.url));
+      },
+      onOpenRest: async (view) => {
+        const page = this.page.shown;
+        if (!page) return;
+        openRest(page, (await attempt("open the rest of a section", this.editions.loadRest(page.id))) ?? null, [view]);
+        void attempt("note what is open", this.editions.saveOpened(page.id, view));
       },
       onPlace: (place) => void attempt("note the place", this.editions.savePlace(place)),
       onCheck: () => void attempt("check for news", this.check()),
@@ -640,7 +646,7 @@ export class FrontPageController {
     const { current } = this;
     if (!current) return this.showEmpty();
     const { page } = current;
-    const [stored, broken, readouts] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id), this.readouts(page)]);
+    const [stored, broken, readouts] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id), this.readouts(page), this.reopen(page)]);
     this.broken = new Set(broken);
     const left = note === undefined ? stored : null;
     const place = at ? { ...at, done: left?.done ?? [] } : left;
@@ -654,6 +660,14 @@ export class FrontPageController {
     if (note !== undefined) this.page.focusView();
     this.say({ kind: "current" });
     this.poolChanged();
+  }
+
+  /** What was opened of an edition on this device is open again. */
+  private async reopen(page: EditionPage): Promise<void> {
+    await attempt("open what was open", (async () => {
+      const views = await this.editions.loadOpened(page.id);
+      if (views.length > 0) openRest(page, await this.editions.loadRest(page.id), views);
+    })());
   }
 
   private showEmpty(): void {
@@ -793,6 +807,7 @@ export class FrontPageController {
     if (id === null) return this.showCurrent(entry);
     const page = await this.editions.loadPastEdition(id);
     if (!page) return this.showCurrent("replace");
+    await this.reopen(page);
     const s = getStrings().edition;
     this.page.show(page, { ...this.pageState(at), dismissed: new Set(), current: this.current?.page ?? null, ...(await this.readouts(page)) }, entry);
     this.page.setNotice("note", null);
@@ -1011,7 +1026,7 @@ export class FrontPageController {
     if (!this.ranked) return { readouts: null };
     const { record, recorded } = this.ranked;
     const articles = new Map(record.articles.map((a) => [a.url, a]));
-    return { readouts: new Map([...placesOf(page)].map(([url, place]) => [url, readoutOf(record, articles.get(url), place, recorded)])) };
+    return { readouts: new Map([...placesOf(page, record)].map(([url, place]) => [url, readoutOf(record, articles.get(url), place, recorded)])) };
   }
 
   private async explainNow(): ReturnType<EditionDesk["explainNow"]> {
@@ -1065,7 +1080,7 @@ export class FrontPageController {
     await attempt("forget who boosted what", new BoostLog(this.deps.platform.storage).clear());
   }
 
-  /** The video after this one in "Worth watching", for the player's "Next video". */
+  /** The video after this one among the videos, for the player's "Next video". */
   private videoAfter(item: NewsItem): NewsItem | null {
     const view = this.page.viewById("videos");
     const videos = view ? storiesIn(view).map(asNewsItem).filter((v) => this.player.canPlay(v)) : [];

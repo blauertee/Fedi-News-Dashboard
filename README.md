@@ -507,7 +507,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.5",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.6",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -683,7 +683,7 @@ used, by which outlets and together with which others; a known concept counts fr
 counts fade, so the list is bounded by what is in the news. Knowledge decides the
 second: [`TopicHierarchy`](src/topics/TopicHierarchy.ts) files a topic under the
 broader topic the dictionary names (Friedrich Merz → politics, Köln →
-Nordrhein-Westfalen), below the [`SEED_TOPIC_ROOTS`](src/domain/taxonomy.ts), or
+Nordrhein-Westfalen), below the fifteen [`TOPIC_ROOTS`](src/domain/taxonomy.ts), or
 under none if that isn't certain. (Deriving the tree from which tags occur together,
 as an earlier version did, got 60 % of the links wrong.) Counting is batched: one
 write per pipeline run, capped by `cooccurrence.maxTags` / `maxPairs`.
@@ -890,11 +890,13 @@ The news pool keeps itself fresh — and the page still.
 
 ## UI
 
-- **One page, a few short views.** *Overview · Germany (or whichever country the user is at home in) · World · Region · Economy ·
-  Science · Culture · Sport · Watch · More* — tabs in a slim bar that stays at the top.
+- **One page, a few short views.** *Overview · Germany (or whichever country the user is at home in) · World · Region*, then the
+  subjects this edition has enough stories on (*Business · Technology · Health · Culture · Sports …*), *Videos · More* — tabs in a
+  slim bar that stays at the top, one line that scrolls where they don't fit.
   The overview has the lead with its picture and teaser, up to six more stories, what
   happened next to stories the user has read, and a table of contents: one line per
-  view with its first headline. A section shows all of its stories at once. Every view
+  view with its first headline. A section shows its best stories and keeps the others behind one line at
+  its end ("World: 34 more stories"), which opens in place: nothing falls off the page, and nothing is loaded without end. Every view
   ends with a sentence and one button to the next; the last one ends the edition.
 - **Finding the way.** Each view is a step in the browser's history: Back and Forward
   lead from view to view, each where it was left, and a new tab opens where the user
@@ -1005,7 +1007,7 @@ what it is worth: [docs/HASHTAG-FOLLOW.md](docs/HASHTAG-FOLLOW.md).
 ### Inline video
 
 Videos play **on the page**, in a player that takes the whole window: press a video,
-watch, close. They have a view of their own (*Watch*).
+watch, close. They have a view of their own (*Videos*).
 
 - **What can play.** `pipeline/VideoResolver.ts` (pure, unit-tested) decides
   from what the pipeline already holds — the card, the attachments, the page's
@@ -1081,7 +1083,8 @@ the screen stays where it is — the one rule behind everything here.
 - **Composing** ([`editionLogic`](src/ui/editionLogic.ts), pure): items that report the
   same event become one story ([`StoryClusterer`](src/pipeline/StoryClusterer.ts)). The top
   block goes by importance — recency, how many outlets report it, popularity — with
-  limits per outlet and section; interests play no part there. The sections go by the
+  limits per outlet and section; interests play no part there. Below it, home, the world, the user's region, and the
+  subjects the day's stories are about: which ones there are follows the news, their order never changes. The sections go by the
   personalised score. Read, dismissed and hidden stories stay out, satire and opinion
   out of the top.
 - **When there is a new one** (`decideEdition`): on opening or coming back to the page

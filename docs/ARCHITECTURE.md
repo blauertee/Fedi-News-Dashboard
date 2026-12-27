@@ -149,7 +149,7 @@ src/                        TypeScript only — compiled to native ES modules
       MetadataEnricher.ts   4. Reverse fetch: JSON-LD > OG > IPTC; harvest raw tags + og:video/VideoObject
       TopicTagger.ts        5. Tags → topics (spellings merged, rubrics dropped), else the headline's; count them
       StoryClassifier.ts    5b. NewsItem.section + flags: the two below, with the outlet looked up in the lists
-      SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags (pure)
+      SectionClassifier.ts      Section from articleSection > breadcrumb > meta > URL > outlet > tags > topics (pure)
       StoryFlagger.ts           Opinion, satire, paywalled, live (pure)
       Ranker.ts             6. Normalized popularity + score (p+β·boost)·gate
   sources/                  Whose stories make the page — see "Whose stories" below
@@ -198,7 +198,7 @@ src/                        TypeScript only — compiled to native ES modules
     HashtagStore.ts         What is followed, refused, to be announced (PROFILE, account-bound); state.ts: its shape
   startpage/                The jobs of a browser start page — see "Start page services" below
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
-    text.ts                 Tidying typed / remote short texts
+    text.ts                 Tidying typed / remote short texts; ownFirst.ts: of towns found, the one at home first
     StartPagePrefs.ts       PROFILE: weather town, reader view, helper's name, simple mode
     SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device,
                             and whether the checklist is to be shown
@@ -231,7 +231,7 @@ src/                        TypeScript only — compiled to native ES modules
     SettingsDialog.ts       Settings: the short window of simple mode, and the full one in pages
     formParts.ts            Rows, switches, choices and tick lists of settings and setup
     weatherPicker.ts        The town for the weather: search, matches, off; regionPicker.ts: the same for the region
-    viewNames.ts            What the views are called; the user's country by its own name
+    viewNames.ts            What the views are called: the user's country by its own name, a subject by the topic dictionary's
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
@@ -253,7 +253,7 @@ src/                        TypeScript only — compiled to native ES modules
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     terms.ts                What a number is made of: named terms and checks; `total` works them out
-    taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
+    taxonomy.ts             Topic types + seeded-but-open TOPIC_ROOTS (TOPICS.md §3.4)
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
@@ -422,28 +422,63 @@ Beyond title, picture and score, a `NewsItem` says what kind of story it is and
 whose. All of it is set in the pipeline, so a tab and the background produce the
 same items (`NewsPool` just carries them).
 
-- **`section`** — `national | world | region | economy | science | culture | sport`
-  (`SECTION_IDS` in `domain/models.ts`), or absent: where the story stands *for this user* (next
-  section). It follows from **`filed`**, what the story says of itself. `SectionClassifier` asks, in
+- **`section`** — `national | world | region`, or a **subject**: one of the eleven roots of the topic tree
+  that readers look for under their own name, from `business` to `sports` (`SECTION_IDS` in `domain/models.ts`,
+  `TOPIC_ROOTS` in `domain/taxonomy.ts`); or absent: where the story belongs *for this user* (next
+  section). Which of them an edition has is another matter ("Editions"). It follows from **`filed`**, what the story
+  says of itself: first what its publisher calls it, then what it is about.
+
+  *The publisher's rubric.* `SectionClassifier` asks, in
   this order, JSON-LD `articleSection`, the breadcrumb, section meta tags, the
   URL's directories, and finally tags and headline words;
   the first clear answer wins. One label is doubted: outlets file the business side of
   anything under "Wirtschaft", so keywords that all name another section win over it
-  (`contestedSections`). A story that says nothing gets the section of nearly all others of its
+  (`contestedSections`). A story that says nothing gets the rubric of nearly all others of its
   outlet, which is learned (`SourceBook.usualSection`: 90 % of at least eight), so there is none for
   netzpolitik.org, half technology and half politics. Until 0.9.3 the app came with 21 such defaults. Without
   them 11 of 2444 stories of German pools stand elsewhere or nowhere, all of heise.de, which writes about
   other things too; in five languages 36 of 3896. Most outlets with one subject say so on every page.
   Three kinds of rubric say little by themselves. "Politik" is settled by whom and what tags and
   headline name. Crime, courts, accidents, disasters and the weather (`newsLabels`) are **news, not
-  culture**: of the country the places named are in, else the outlet's own. And mixed bags such as
-  "Panorama" (`mixedLabels`) go to `culture` only if the story's topics speak of culture or
-  everyday life (`everydayRoots`) and of no crime, disaster or war (`graveRoots`); else a place
-  decides, and without one the story has no section.
+  culture**: of the country the places named are in, else as below. And mixed bags such as
+  "Panorama" (`mixedLabels`) say nothing: what the story is about decides, unless that is a crime, a disaster or a war, too;
+  else a place.
   The word lists in `pipeline.sectionClassifier` hold **rubrics and other vocabulary, no names of places
-  or people**: those are looked up in the topic dictionary ([TOPICS.md](TOPICS.md) §11).
-  No answer beats a wrong one: 75 % of the 370 hand-labelled stories in `fixtures/supply` get a
-  section, 97 % of those a right one; `sections.test.mjs` holds the line.
+  or people**: those are looked up in the topic dictionary ([TOPICS.md](TOPICS.md) §11). Nor does any setting name a root of the
+  topic tree: which subjects there are, which rubric covers which, and which are news of a country stands in
+  `domain/taxonomy.ts` alone (`sections.test.mjs` checks it).
+
+  *The story's topics* do two things, and nothing else. They **make a rubric more precise** that is broader than a
+  section: "Wissen" is health or technology if most of the story's topics lie there, else science
+  (`sectionOfRubric`). And they **place a story nobody has filed** (`sectionByTopics`): under the root most of
+  its topics lie under, of equals the one named first. Four roots are looked for under a country — politics,
+  justice, conflict, disaster (`TopicRoot.byCountry`) —, so such a story is home news or the world's: by the
+  countries its headline names, else those its tags name; it is at home for whoever lives in one
+  of them. `filed.by` notes that no publisher filed the story: where several
+  newsrooms report an event, one's rubric goes before what the topics of all the others come to; and a place of the
+  user's region goes before that, too.
+
+  *Whose news, if headline and tags don't say?* (`whoseNews`.) Of the country the **teaser** names — a German outlet's "Attacks before
+  the truce" is about Ukraine; only places and politics count there, not the nationality of a witness. Else of
+  the outlet's own, by its address. Many have none (`npr.org`, `netzpolitik.org`): then the outlet's **language** is noted instead
+  (`filed.language`), and the story is home news where most people speak it. So npr.org is news from abroad in Germany, and netzpolitik.org isn't.
+  The same goes for a story its page calls "Politik" and no more (`openPolitics`). And the last thing asked of a story
+  nothing else places: a headline that names places of **two countries or more** is about what is between them
+  (`sectionBetween`: "Poland welcomes Germany's new rules at the border"), unless it names a subject beside them, or
+  nothing but countries — that is a match.
+
+  These rules place, or place better, 112 of 7272 different stories of the cached timelines. Read one by one, for a reader in
+  Germany: 84 rightly, 19 acceptably, 9 wrongly. Of 201 places such stories (politics, crime, war, disasters) had under "More news" in 134 editions 1 is
+  left. Three rules were tried and left out, as they cost more than they won: a single country in a headline that says something
+  else as well ("From Ulm to California": a local paper's series on emigrants); an outlet's habit of writing about its own
+  country, with the language in place of the address (npr.org writes about football, too); a rubric's word at the head of a headline
+  ("Unwetter: …"), which is 1 story in 1154. What stays under "More news" has no topic at all, or one the dictionary files nowhere.
+
+  No answer beats a wrong one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a
+  section, 96 % of those a right one; `sections.test.mjs` holds the line. Without the topics it was 75 % and 97 %:
+  they place 31 stories more, 27 of them rightly. On 160 stories drawn from three sets of real timelines and judged blind (would a
+  reader look for it there?), 82 % of those placed were right, 16 % acceptable, 3 % wrong; 24 % had no
+  section, of which 15 of 41 rightly.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live?, form? }` (`StoryFlagger`,
   `pipeline.storyFlagger`), each only there if something says so. They don't touch the ranking;
   they are there to keep such stories out of the top block and from being a big picture
@@ -534,7 +569,8 @@ unit *and its GeoNames number*, the same in every language. Wikidata has that nu
 (`homeRegion`: town, unit, country, number) is PROFILE and moves with the settings file.
 Weather and region are two settings on purpose: the weather keeps no more than a rounded
 position, may be off, or be for somewhere else. The service lists namesakes in an order of its own (for "Bamberg" the
-one in South Carolina first), so a town called exactly so in the country of the user's language goes to the top.
+one in South Carolina first), so a town called exactly so in the country of the user's language goes to the top — if it is among the
+matches at all: 50 are asked for (`askMatches`, and `askPlaces` for the weather), 8 and 5 offered.
 
 *Its places.* The topic dictionary knows some 550 places, a handful in each Land; local news is about
 the others. So `GazetteerClient` fetches the region's places once from Wikidata (CC0): whatever lies in
@@ -604,6 +640,13 @@ setting; nobody needs it as long as those sources are few.
 
 The reason stands in the explanation of the ranking ("the headline names “…”, a place in your region").
 
+*And an event several outlets report?* (`editionLogic.isEventRegional`.) It takes more than one of them having it under its region:
+regional papers and broadcasters file there whatever their readers should know. Advice of the European Central Bank opened the section for Bavaria because one
+of its reports stood under `/nachrichten/bayern/`. So where the reports' own sections would make an event regional, it is only
+if one of them **names a place of the region** in headline, tags or teaser (else `regional.filedOnly`), or most of the outlets have it there. "Fine for a tomato
+thrown at Söder", filed at the same address, stays: its teaser names Upper Bavaria. The rule can only take events out, and among those 2057 stories
+and the cached timelines it touches none: the table holds for every Land. Three events that wrongly passed for Saxony's went with a repair ("Sachsen-Anhalts" in the genitive).
+
 ### What the app still knows by list
 
 The rule is that no list written by hand says which brands, outlets or places matter. Until
@@ -621,14 +664,14 @@ said otherwise. "Named" means that single outlets or brands stand in it.
 | `videoResolver.embedRules` | 7 | players that may be embedded. **Named** | A security decision per provider; it has to be a list |
 | `storyFlagger.paywall…`, `metadataEnricher.tagLists` | 5 outlets, 7 entries | how spiegel.de, welt.de and heise.de mark subscriber stories, and where the BBC and netzpolitik.org put their tags. **Named** | Repairs for pages that declare it wrongly or not at all; without them these stories pass as free, or with fewer topics. Nothing general would do it |
 | `storyFlagger.liveTitlePatterns`, `edition.lead.formatPatterns`, `storyClusterer.formatPatterns` | 7 + 9 + 12 patterns | headlines of recurring formats; four broadcasts by name ("tagesschau in 100 Sekunden"). **Named** in part | The general ones do most; the names could go if formats were learned from headlines that repeat |
-| `sectionClassifier.aliases` and labels | 222 + 56 | rubrics: "Inland", "Panorama", "Lokales" | The vocabulary of newspapers, not a choice among them. A few were seen at one outlet only ("ejz-sport") |
+| `sectionClassifier.aliases` and labels | 222 + 56 | rubrics: "Inland", "Panorama", "Lokales", and for which of six they stand | The vocabulary of newspapers, not a choice among them. A few were seen at one outlet only ("ejz-sport") |
 | `sectionClassifier.tagHints`, `.institutions` | 80 + 20 | words that name a subject. A few brands and clubs among them ("netflix", "fc-bayern"). **Named** in part | The topic dictionary could replace it: its concepts have a subject |
 | `storyFlagger.forms`, `.opinion…` | some 80 labels and patterns | how interviews, features, comments call themselves | Vocabulary, like the rubrics |
 | `storyClusterer.languages`, `language.detector.words`, `topics.text.notTopics` | some 1200, 17 KB, 230 | common words of 2 and 18 languages, words that are no topic | Language, not content |
-| `hashtagFollow.specificity.stoplist` | 28 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
+| `hashtagFollow.specificity.stoplist` | 35 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
 | `discovery.wikidata.classes`, `.languages` | 54 classes, 6 languages with 27 countries | which kinds of Wikidata item are news outlets, and which countries a language is looked for in | Classes, not outlets |
 | `discovery.publisherInstances` | 3 servers | ard.social, zdf.social, social.heise.de: servers whose accounts are the publisher's own. **Named** | Only a place to look, shown as suggestions. It could be found by comparing a server's address with its outlets' websites |
-| `scripts/dev/topics/curated.mjs` | some 1000 entries | corrections to the topic dictionary at build time: what is the same, what is filed where, 422 words too general for a topic. **Named** in part | Read against 200 random links ([TOPICS.md](TOPICS.md)); it decides what topics are called, never what is shown |
+| `scripts/dev/topics/curated.mjs` | some 1000 entries | corrections to the topic dictionary at build time: what is the same, which subjects are roots, what is filed where, 422 words too general for a topic. **Named** in part | Read against 200 random links ([TOPICS.md](TOPICS.md)); it decides what topics are called, never what is shown |
 
 ### Whose stories
 
@@ -1005,7 +1048,7 @@ a new one or comes back after a real break. The parts are deliberately apart:
   the pool changes: counting "3 new stories" and showing them match once.
 - **`app/EditionStore.ts` remembers** (CACHE) — the current edition and its **page**
   (`ui/editionPage.ts`: a bounded copy of every story, all the views ever need), the
-  last `history.max` pages before it, `lastSeenAt`, and where the user is on the page.
+  last `history.max` pages before it, the rest of each edition's sections, `lastSeenAt`, and where the user is on the page.
   Making and storing the next edition takes `EDITION_LOCK`; a tab that finds that
   another was quicker takes that one.
 - **`app/FrontPageController.ts` acts**: asks `decideEdition` when the page is opened,
@@ -1072,7 +1115,7 @@ enter. Each story is claimed once, in this order:
    important. It must come from a newsroom, have a picture and no warning on it, be the report of an
    event (`StoryFlags.form`) and one story (no live blog or recurring format: `StoryFlags.live`,
    `lead.formatPatterns`), no older than `lead.maxAgeMs`, never from `lead.barredSections` (sport), and
-   from an eligible section or be reported by `lead.anySectionMinOutlets` newsrooms. If none qualifies,
+   from an eligible section — home, world, region, business and work — or be reported by `lead.anySectionMinOutlets` (2) newsrooms. If none qualifies,
    `Edition.lead` is null and the strongest of the block that may stands there.
    Stories of unknown sources are in this block only if there are too few others.
    Opinion, satire and paywalled stories (`StoryFlags`) stay out of this block, satire out of all but the last. A
@@ -1080,24 +1123,54 @@ enter. Each story is claimed once, in this order:
    unread stories of the previous top block may stay (`Story.carriedFrom`).
 2. `videos`: what plays in the app. A video may also be in the top block; it is
    then not repeated here.
-3. `section`s from `NewsItem.section`, always in the configured order, each with at
-   least `section.minStories` stories. The large one at the top is chosen by the same rule, not
+3. `section`s, each with as many stories as it has: which ones there are **follows the news** (`sectionsFor`). Home, the world and the user's region stand as soon as there are
+   `section.minStories` stories for a row. A subject becomes a section with `subjectMinStories` (4) besides
+   those on the overview; one the edition before had stays with `subjectKeepStories` (3), so that tabs don't come
+   and go with a single story. There are at most `section.max` (8), home and the world among them, the region on top; if more would do, the
+   largest stay. **Their order is always the same**, that of `TOPIC_ROOTS`, never by size: nobody would find them
+   again. The large story at the top is chosen by the same rule as the lead, not
    older than `lead.sectionMaxAgeMs` — and only if two newsrooms report it or its importance is at least
    `lead.sectionMinImportance`: a section with nothing strong is a plain list (`EditionBlock.lead`
    null). An outlet that has all its places on the page yields to another of equal coverage, but
    is never the reason that there is no picture (`section.bigStory` in `Edition.relaxed`). The others go by
-   the personal score, decayed. A story is in the section most of its newsrooms put it in.
+   the personal score, decayed. A story belongs where most of its newsrooms put it. **It never loses a section it had**: if the edition has none for its subject, it stands
+   where its publisher files it (`homesOf`, `settle`) — a strike that is "Work" by its topics and "Wirtschaft" to the paper is under
+   business on a day without enough stories on work, and counts there. Only the word of a publisher does that; a
+   subject nobody but the topics named goes to the last block.
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.
-5. `more`: stories without a section, then what is left.
+5. `more`: a section like the others, large story included, for whatever belongs to none of them: stories nobody can place, and
+   subjects with too few that no publisher named; satire, too. Not what a full section has no room for.
+
+**Nothing falls off the page.** A section shows `section.shownSize` stories (9), "More news" `more.shownSize` (21). Everything else that belongs there is the
+block's `rest`, in the same order, behind one quiet line at its end: "World: 201 more stories". A press puts them below the others, in slices, moves nothing that is above, and asks
+nobody; there is no second line after it, as the edition has no more. Fewer than `restMin` (3) are shown straight away. The rest is several times as much as the page, and seldom looked at, so it
+has a **record of its own** for every edition kept (`editionRest:<id>`; `PageBlock.rest` only counts), read when somebody opens it: a page is
+drawn as quickly as before. Which views were opened is remembered per edition on this device (`openedRests`), so
+a new tab, Back and an earlier edition have them open again. A view with unopened stories isn't "finished" by reading
+what it shows, only by "Next". On the cached timelines 0 of 52,781 stories can't be reached; in 0.9.5 it was 15 % on a holiday, 62 % on
+a working day and 73 % with outlets only. Left out on purpose are still what the gate, the languages and the user's own settings hide, further reports of the same event
+("Also in …"), and more than a few finds of a hashtag.
 
 Apart from all that, `topics`, "On your topics": what a followed hashtag brought
 (`NewsItem.viaTag`), at most `topics.max`, `perTagMax` of one hashtag. Such a story never
 competes with the others, adds no weight to a story of the user's own sources, never
 counts as news, and goes when its hashtag does ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §3).
 
-The views show a block's `overflow` too; it is only counted apart, because just the
-visible part makes a story "new". `Story` can hold a cluster (`memberUrls`), as
+**What it comes to**, on the replayed timelines of a holiday, a working day and an account that follows outlets only, against 0.9.5: 5, 7 and 8
+sections (5, 5 and 6), 16 % of the stories in each under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
+0.2, 0 and 0.5 of the editions. The names are the dictionary's; they are stored with every edition (`EditionPage.names`), so
+that a page is drawn without reading it, and an earlier edition still has a section there is no
+longer. As no sentence can know which names there will be, those around them need no article ("Weiter: Kultur", `ui/viewNames`).
+
+**The tabs** are one line, however many there are (twelve at most: overview, home, world, region, six subjects, videos, the rest).
+Where they don't fit, the row scrolls sideways, fades where it goes on, and has the current one in view (`Masthead.fitTabs`); with a
+mouse, which can't push it, there is a small arrow in the fade. First the quiet "Check for news" gives up its place beside them and
+goes into the top line, where it always is in a narrow window: that depends on the names and the
+window only, so nothing on the page moves when it has something to say.
+
+The views show a block's `overflow` too, up to `shownSize`; it is only counted apart, because just the
+first row makes a story "new" and counts for an outlet's share. `Story` can hold a cluster (`memberUrls`), as
 `pipeline/StoryClusterer` finds them (below); without an injected `Clusterer` every item is its own story. No outlet fills more than `outletShareMax` of the visible
 page. Caps a thin pool can't keep are relaxed in a fixed order and listed in
 `Edition.relaxed`; blocks are never padded, and never empty.

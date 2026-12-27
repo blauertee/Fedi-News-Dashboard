@@ -28,6 +28,20 @@ export function countryByName(name: string): string | null {
   return null;
 }
 
+const spoken = new Map<string, string | null>();
+
+/** The language most people of a country speak ("AT" → de), a lower-case primary subtag; null if the browser doesn't know. */
+export function languageOfCountry(code: string): string | null {
+  if (!spoken.has(code)) {
+    try {
+      spoken.set(code, new Intl.Locale(`und-${code}`).maximize().language ?? null);
+    } catch {
+      spoken.set(code, null); // not a country
+    }
+  }
+  return spoken.get(code)!;
+}
+
 /** The country of the first of these languages: the one it names (`de-AT`), else where it is mostly spoken (`de` → DE). */
 export function countryOfLocale(tags: readonly string[]): string | null {
   for (const tag of tags) {

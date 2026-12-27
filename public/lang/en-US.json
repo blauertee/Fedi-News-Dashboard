@@ -99,11 +99,7 @@
       "national": "{country}",
       "world": "World",
       "region": "Your region",
-      "economy": "Business & money",
-      "science": "Science & technology",
-      "culture": "Culture & life",
-      "sport": "Sport",
-      "videos": "Worth watching",
+      "videos": "Videos",
       "more": "More news"
     },
     "tabs": {
@@ -111,11 +107,7 @@
       "national": "{country}",
       "world": "World",
       "region": "Region",
-      "economy": "Business",
-      "science": "Science",
-      "culture": "Culture",
-      "sport": "Sport",
-      "videos": "Watch",
+      "videos": "Videos",
       "more": "More"
     },
     "finished": "finished",
@@ -124,26 +116,24 @@
     "contents": "In this edition",
     "alreadyInOverview": "Already in the overview",
     "goTo": {
-      "national": "On to: {country}",
-      "world": "On to World",
-      "region": "On to your region",
-      "economy": "On to Business & money",
-      "science": "On to Science & technology",
-      "culture": "On to Culture & life",
-      "sport": "On to Sport",
-      "videos": "On to Worth watching",
+      "section": "On to: {section}",
+      "videos": "On to the videos",
       "more": "On to the rest of the news"
     },
     "endOf": {
-      "national": "That was: {country}.",
-      "world": "That was World.",
-      "region": "That was your region.",
-      "economy": "That was Business & money.",
-      "science": "That was Science & technology.",
-      "culture": "That was Culture & life.",
-      "sport": "That was Sport.",
+      "section": "That was: {section}.",
       "videos": "Those were the videos.",
       "more": "That was the rest of the news."
+    },
+    "rest": {
+      "section": {
+        "one": "{section}: one more story",
+        "other": "{section}: {count} more stories"
+      },
+      "more": {
+        "one": "One more story",
+        "other": "{count} more stories"
+      }
     },
     "upNext": "Next: “{title}”",
     "backToOverview": "Back to the overview",
@@ -235,6 +225,7 @@
       "label": "Place",
       "lead": "{view}: big picture",
       "row": "{view}: place {at} of {of}",
+      "rest": "{view}: place {at} of {of}, among the further stories",
       "block": "{view}, “{block}”: place {at} of {of}",
       "none": "Not on the page",
       "reason": "Reason",
@@ -242,7 +233,9 @@
       "readInstead": "What was read",
       "byImportance": "Rank by importance",
       "byScore": "Rank by personal score",
-      "rank": "{rank} of {of}"
+      "rank": "{rank} of {of}",
+      "noSection": "“{section}” has no section of its own in this edition: there are too few stories, or others have more.",
+      "instead": "So it is in “{section}”, where its outlet puts it, too."
     },
     "placeWhy": {
       "lead": "The big picture of the overview goes to what most newsrooms report. If no story that meets all conditions for it is reported by more than one, importance decides.",
@@ -265,7 +258,7 @@
     },
     "uses": {
       "top": "The overview and the big pictures of the sections go by it.",
-      "below": "The rows of the sections, “Worth watching” and “More news” go by it, not the overview and not the big pictures.",
+      "below": "The rows of the sections, of the videos and of “More news” go by it, not the overview and not the big pictures.",
       "both": "The whole page goes by it.",
       "neither": "Nothing on the page goes by it at the moment."
     },
@@ -283,9 +276,6 @@
       "tagGone": "Hashtag no longer followed",
       "read": "Read already",
       "member": "Same event as another story",
-      "outletCap": "Enough from this outlet already",
-      "noRoom": "No room left",
-      "noBlock": "Too few stories in its section",
       "tagLimit": "Enough stories via hashtags already",
       "tagRepeat": "Something like it is there already",
       "tagFlagged": "Via hashtag, but opinion, satire or paywalled",
@@ -520,7 +510,7 @@
         "carried": "Overview, from the previous edition",
         "sectionOutlet": "Section, same outlet",
         "sectionBig": "One outlet's places, for a section's big picture",
-        "videoOutlet": "“Worth watching”, same outlet",
+        "videoOutlet": "Videos, same outlet",
         "share": "One outlet's share of the page"
       }
     },
@@ -537,6 +527,7 @@
       "section": "Section",
       "sectionNone": "none recognized",
       "sectionPage": "by what the article's page says",
+      "sectionNarrowed": "{how}, and more precisely by its topics",
       "sectionBy": {
         "url": "seen from the article's address",
         "politics": "politics; at home or abroad by tags and headline",
@@ -544,7 +535,9 @@
         "mixed": "miscellaneous, placed by keywords and headline",
         "keywords": "by its tags, against its rubric",
         "outlet": "as nearly all stories of this outlet",
-        "tags": "by tags and headline"
+        "tags": "by tags and headline",
+        "topics": "by its topics; politics, crime, wars and disasters by country",
+        "others": "as other articles on the same event"
       },
       "regionBy": {
         "title": "the headline names “{place}”, a place in your region",

@@ -133,21 +133,20 @@ export interface Strings {
     overdue: string;
     toCurrent: string;
   };
-  /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. Read them through ui/viewNames.ts. */
+  /**
+   * The views of an edition: full names, tab names, the way from one to the next. The subjects among the sections have
+   * no words here: they are called what the topic dictionary calls them, and stand in the general sentences. Read all through ui/viewNames.ts.
+   */
   view: {
     tabsLabel: string;
     /** Fills `{country}` as long as nobody knows which country the user is at home in. */
     homeNews: string;
     names: {
       overview: string;
-      /** `{country}` — here and in the three groups below */
+      /** `{country}` — here and in the tabs */
       national: string;
       world: string;
       region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
       videos: string;
       more: string;
     };
@@ -156,10 +155,6 @@ export interface Strings {
       national: string;
       world: string;
       region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
       videos: string;
       more: string;
     };
@@ -171,30 +166,27 @@ export interface Strings {
     contents: string;
     alreadyInOverview: string;
     goTo: {
-      national: string;
-      world: string;
-      region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
+      /** `{section}`, a name without an article: "Weiter: Wirtschaft", "Weiter: Deutschland" */
+      section: string;
       videos: string;
       more: string;
     };
     endOf: {
-      national: string;
-      world: string;
-      region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
+      /** `{section}` */
+      section: string;
       videos: string;
       more: string;
     };
     /** `{title}` */
     upNext: string;
     backToOverview: string;
+    /** The line at the end of a section that has more stories than it shows; a press shows them. */
+    rest: {
+      /** `{section}` `{count}` */
+      section: Plural;
+      /** On "More news". `{count}` */
+      more: Plural;
+    };
     allFinished: string;
   };
   /** ui/FrontPage.ts — blocks only the overview has. */
@@ -313,6 +305,8 @@ export interface Strings {
       lead: string;
       /** `{view}` `{at}` `{of}` */
       row: string;
+      /** Behind the line at the view's end (`view.rest`). `{view}` `{at}` `{of}` */
+      rest: string;
       /** `{view}` `{block}` `{at}` `{of}` */
       block: string;
       none: string;
@@ -323,6 +317,10 @@ export interface Strings {
       byScore: string;
       /** `{rank}` `{of}` */
       rank: string;
+      /** On a story whose subject has no section in this edition; `{section}` */
+      noSection: string;
+      /** …and which stands in another for that; follows it. `{section}` */
+      instead: string;
     };
     placeWhy: {
       lead: string;
@@ -359,9 +357,6 @@ export interface Strings {
       tagGone: string;
       read: string;
       member: string;
-      outletCap: string;
-      noRoom: string;
-      noBlock: string;
       tagLimit: string;
       tagRepeat: string;
       tagFlagged: string;
@@ -682,6 +677,8 @@ export interface Strings {
       section: string;
       sectionNone: string;
       sectionPage: string;
+      /** `{how}` — one of these, made more precise by the topics */
+      sectionNarrowed: string;
       sectionBy: {
         url: string;
         politics: string;
@@ -690,6 +687,8 @@ export interface Strings {
         keywords: string;
         outlet: string;
         tags: string;
+        topics: string;
+        others: string;
       };
       /** Why it counts as from the user's region; `{place}` */
       regionBy: {
@@ -1137,7 +1136,7 @@ export interface Strings {
     dialogLabel: string;
     close: string;
     fullscreen: string;
-    /** On the main video of "Worth watching". */
+    /** On the main one of the videos. */
     watch: string;
     /** `{title}` */
     upNext: string;

@@ -1,7 +1,6 @@
 import type { TopicId } from "../domain/taxonomy.js";
 import type { EntityIndex, TopicEntity } from "./EntityIndex.js";
 import type { TopicsConfig } from "../config/topicsConfig.js";
-import { isSeedRoot } from "../domain/taxonomy.js";
 import { getConfig } from "../config/Config.js";
 import { foldKey } from "./tagText.js";
 
@@ -99,14 +98,14 @@ function isUnder(index: EntityIndex, id: TopicId, roots: readonly TopicId[]): bo
   return false;
 }
 
-/** Whether a topic is one a story can be recognised by: known, no root, and not too general. */
+/** Whether a topic is one a story can be recognised by: known, and not too general. */
 export function isTelling(index: EntityIndex, id: TopicId): boolean {
   const entity = index.get(id);
   return entity !== undefined && !isVague(entity);
 }
 
-/** Says too little to be worth reading out of a headline. */
-const isVague = (entity: TopicEntity): boolean => entity.general === true || isSeedRoot(entity.id);
+/** Says too little to be worth reading out of a headline: "Politics", "society", "a man". */
+const isVague = (entity: TopicEntity): boolean => entity.general === true;
 
 /** Longest names first, none inside another. */
 function hitsIn(index: EntityIndex, text: string, language: Language, where: SpottedTopic["where"], cfg: Knobs): Hit[] {

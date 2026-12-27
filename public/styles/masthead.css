@@ -28,17 +28,35 @@
 .top__do .act { font-size: var(--t-m); color: var(--ink); white-space: nowrap; }
 .top__check { display: none; }
 .top__check.is-over { visibility: hidden; }  /* its room stays, so that nothing below moves */
-/* A single view needs no bar: its control stands up here. */
-.top--nobar .top__check { display: inline-flex; }
+/* A single view needs no bar, and many tabs need all of it: its control stands up here. */
+.top--nobar .top__check, .top--full .top__check { display: inline-flex; }
+.top__check .i { display: none; }  /* for the menu of a narrow window */
 .top__new { margin-left: 0; }
 .top__again, .top__menu, .when__short, .when__name { display: none; }  /* narrow windows: below */
 
-/* The bar: tabs left, update control right, 53 px in all. */
+/* The bar: tabs left, update control right, 53 px in all. One line, however many tabs there are: their row scrolls
+   sideways and fades where it goes on. */
 .bar { position: sticky; top: var(--sa-top); z-index: 5; background: var(--bg); border-bottom: 1px solid transparent; }
 .bar.is-stuck { border-color: var(--line); }
-.bar__in { display: flex; align-items: center; gap: var(--s2); min-height: 3.25rem; }
-.tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: .125rem; padding: .25rem; margin: -.25rem -.25rem -.25rem calc(-.75rem - .25rem); overflow-x: auto; scrollbar-width: none; }
-.tabs.is-cut { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); padding-right: 2.5rem; }  /* more tabs than room */
+.bar__in { position: relative; display: flex; align-items: center; gap: var(--s2); min-height: 3.25rem; }
+.strip { position: relative; flex: 1 1 auto; min-width: 0; margin: -.25rem -.25rem -.25rem calc(-.75rem - .25rem); }
+.tabs { position: relative; display: flex; gap: .125rem; padding: .25rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tabs.is-cut { --gone: 0rem; --back: 0rem; --forth: 0rem; --fade: linear-gradient(to right, transparent min(var(--gone), var(--back)), #000 var(--back), #000 calc(100% - var(--forth)), transparent calc(100% - min(var(--gone), var(--forth)))); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.tabs.is-cut-back { --back: 2.5rem; }
+.tabs.is-cut-forth { --forth: 2.5rem; }
+/* A mouse can't push the row: a quiet arrow in the fade does. */
+.strip__end { display: none; position: absolute; top: .25rem; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: var(--r-pill); color: var(--muted); }
+.strip__end:hover { background: var(--fill); color: var(--ink); }
+.strip__end--back { left: .25rem; }
+.strip__end--forth { right: .25rem; }
+@media (hover: hover) and (pointer: fine) {
+  .tabs.is-cut { --gone: 2.5rem; }
+  .tabs.is-cut-back { --back: 5rem; }
+  .tabs.is-cut-forth { --forth: 5rem; }
+  .tabs.is-cut-back ~ .strip__end--back, .tabs.is-cut-forth ~ .strip__end--forth { display: grid; }
+}
+.bar__quiet { position: absolute; right: 0; padding-inline: .75rem; font-size: var(--t-s); white-space: nowrap; visibility: hidden; pointer-events: none; }  /* only its width counts */
+.bar--full .update--quiet { display: none; }
 .tab { flex: none; display: grid; align-content: center; min-height: 2.75rem; padding: 0 .75rem; border-radius: var(--r-pill); font-size: var(--t-tab); text-align: center; white-space: nowrap; }
 .tab::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }  /* bold never changes the width */
 .tab:hover { background: var(--fill); }
@@ -83,7 +101,8 @@
   .update__long { display: none; }
   .update__short { display: inline; }
   .tab { padding-inline: .5625rem; font-size: var(--t-s); }
-  .tabs { gap: 0; margin-left: calc(-.5625rem - .25rem); }
+  .tabs { gap: 0; }
+  .strip { margin-left: calc(-.5625rem - .25rem); }
   .update .btn:not(.btn--text) { padding-inline: 1rem; font-size: var(--t-s); }
   .top__do .act .i { display: none; }
 }
@@ -91,8 +110,10 @@
 @container page (max-width: 62.49rem) {
   .top__check { display: inline-flex; }
   .update--quiet { display: none; }
-  .tabs { margin-right: calc(-1 * var(--gutter)); }
-  .bar--new .tabs { margin-right: 0; }
+  .strip { margin-right: calc(-1 * var(--gutter)); }
+  .tabs { padding-right: calc(var(--gutter) - .5625rem); }  /* pushed to its end, the last name stands where the page ends */
+  .bar--new .strip { margin-right: 0; }
+  .bar--new .tabs { padding-right: .25rem; }
 }
 @container page (max-width: 54.99rem) {
   .top__do .act { font-size: var(--t-s); }
@@ -111,8 +132,9 @@
   .top--nobar .top__new { grid-column: 1 / -1; margin-block: .25rem .5rem; }
   .beside__tomorrow { display: none; }
   .bar__in { flex-wrap: wrap; gap: 0; }
-  .tabs { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-left: calc(var(--gutter) - .625rem); }
-  .bar--new .tabs { margin-right: calc(-1 * var(--gutter)); }
+  .strip { flex: 1 0 calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); }
+  .tabs, .bar--new .tabs { padding-inline: calc(var(--gutter) - .625rem); }
+  .bar--new .strip { margin-right: calc(-1 * var(--gutter)); }
   .update { flex: 1 0 100%; margin: .25rem 0 .5rem; justify-items: stretch; }
   .update .btn:not(.btn--text) { margin: 0; }
   .update__long { display: inline; }

@@ -3,6 +3,7 @@ import type { NetRequest } from "../../platform/net/NetBackend.js";
 import { AppError, HttpError } from "../../platform/net/NetErrors.js";
 import { getConfig } from "../../config/Config.js";
 import { tidyText } from "../text.js";
+import { ownFirst } from "../ownFirst.js";
 import type { WeatherProvider } from "./WeatherProvider.js";
 import { isTimeZone, localTime } from "./localTime.js";
 import {
@@ -36,9 +37,9 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   async searchPlaces(query: string, language: string): Promise<WeatherPlace[]> {
-    const { geocodingUrl, maxPlaces } = getConfig().startPage.weather;
-    const params = new URLSearchParams({ name: query, count: String(maxPlaces), language, format: "json" });
-    return parsePlaces(await this.getJson(`${geocodingUrl}?${params}`));
+    const { geocodingUrl, askPlaces } = getConfig().startPage.weather;
+    const params = new URLSearchParams({ name: query, count: String(askPlaces), language, format: "json" });
+    return parsePlaces(await this.getJson(`${geocodingUrl}?${params}`), { query, language });
   }
 
   async forecast(place: WeatherPlace): Promise<WeatherReport> {
@@ -79,11 +80,11 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** The place search's answer; no match at all comes back without `results`. */
-export function parsePlaces(body: unknown): WeatherPlace[] {
+/** The place search's answer, the town in the user's own country first (`asked`); no match at all comes back without `results`. */
+export function parsePlaces(body: unknown, asked?: { query: string; language: string }): WeatherPlace[] {
   if (!isObject(body)) throw malformed();
   const { maxNameChars, maxPlaces } = getConfig().startPage.weather;
-  const found: { place: WeatherPlace; district: string }[] = [];
+  const found: { place: WeatherPlace; district: string; country: string }[] = [];
   for (const r of Array.isArray(body["results"]) ? body["results"] : []) {
     if (!isObject(r) || !isNumber(r["latitude"]) || !isNumber(r["longitude"])) continue;
     if (Math.abs(r["latitude"]) > 90 || Math.abs(r["longitude"]) > 180) continue;
@@ -94,11 +95,12 @@ export function parsePlaces(body: unknown): WeatherPlace[] {
     const place = coarsePlace({ name, region: tidyText(region, maxNameChars), lat: r["latitude"], lon: r["longitude"] });
     // On the coarse grid a town and its own district are one place.
     if (found.some((f) => f.place.name === name && f.place.lat === place.lat && f.place.lon === place.lon)) continue;
-    found.push({ place, district: text("admin2") });
+    found.push({ place, district: text("admin2"), country: text("country_code").toUpperCase() });
   }
   // Two towns of one name in one region ("Munster, Grand Est"): their districts tell them apart.
   const alike = (a: WeatherPlace, b: WeatherPlace): boolean => a.name === b.name && a.region === b.region;
-  return found.slice(0, maxPlaces).map(({ place, district }) => {
+  const ordered = asked ? ownFirst(found, asked, (f) => ({ name: f.place.name, country: f.country })) : found;
+  return ordered.slice(0, maxPlaces).map(({ place, district }) => {
     if (found.filter((f) => alike(f.place, place)).length < 2) return place;
     return { ...place, region: tidyText(joined([district, place.region], place.name), maxNameChars) };
   });

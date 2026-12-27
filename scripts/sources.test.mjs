@@ -369,7 +369,7 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("only a newsroom's story leads", lead([item({ section: "national", popularity: 0.99 }), newsroom({ popularity: 0.1 })]) === 1);
   check("nor one with a warning, however big", lead([newsroom({ popularity: 0.99, sensitive: true }), newsroom({ popularity: 0.1 })]) === 1);
   check("main sources first", lead([newsroom({ popularity: 0.99 }), newsroom({ outletDomain: "haupt.example", popularity: 0.1 })], { primarySources: new Set(["haupt.example"]) }) === 1);
-  const light = K.section.order.find((s) => !K.lead.eligibleSections.includes(s));
+  const light = "culture";
   const many = Array.from({ length: K.lead.anySectionMinOutlets }, () => newsroom({ section: light, ageH: 2 }));
   check("a light section doesn't lead by one report", lead([newsroom({ section: light, popularity: 0.99 }), newsroom({ popularity: 0.1 })]) === 1);
   check("…but what many newsrooms report does", lead([newsroom({ popularity: 0.1 }), ...many], grouped(many)) === 1);
@@ -377,6 +377,13 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   const says = (section) => newsroom({ section });
   check("a story is in the section most of its newsrooms put it in", sectionOf(says("culture"), says("national"), says("national")) === "national");
   check("…a blog has no say, nor who names none; divided, the leading article decides", sectionOf(says("national"), item({ section: "culture" }), item({ section: "culture" })) === "national" && sectionOf(says(undefined), says("world")) === "world" && sectionOf(says("culture"), says("national")) === "culture");
+
+  const about = (section) => newsroom({ section, filed: { section, by: "topics" } });
+  check("…one publisher's word goes before what the topics of all others come to", sectionOf(about("culture"), about("culture"), says("health")) === "health");
+  const word = (section) => newsroom({ section, filed: { section, by: "tags" } });
+  check("…nor is a word in one headline a publisher's: it has one vote among the topics of the others", sectionOf(word("technology"), about("Religion"), about("Religion")) === "Religion" && sectionOf(word("technology"), about("Religion"), says("culture")) === "culture");
+  check("…which count where no publisher says anything", sectionOf(says(undefined), about("culture"), about("health"), about("health")) === "health");
+  check("…a place of the user's region is no mere topic", sectionOf(about("culture"), newsroom({ section: "region", filed: { section: "culture", by: "topics" } }), newsroom({ section: "region", filed: { section: "culture", by: "topics" } })) === "region");
 
   // The composer's word reaches the page: a section whose best story may not stand out has no big one.
   const shy = Array.from({ length: 8 }, (_, i) => item({ outletDomain: `s${i}.example`, section: "science", popularity: 0.9 - i / 100 }));
@@ -386,20 +393,20 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("a section of unknown sources has no big story, one of newsrooms has", block("section:science")?.lead === null && typeof block("section:world")?.lead === "string", e.blocks.map((b) => [b.key, b.lead]));
 
   // One outlet has every picture of a section, and all its places on the page are taken: a hole is worse.
-  const plenty = Array.from({ length: 9 }, (_, i) => newsroom({ outletDomain: "viel.example", section: ["national", "world", "economy"][i % 3], popularity: 0.9, score: 0.9 }));
-  const others = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `u${i}.example`, section: ["national", "world", "economy"][i % 3], popularity: 0.3, score: 0.3 }));
-  const sport = (o) => Array.from({ length: 6 }, (_, i) => newsroom({ outletDomain: `w${i}.example`, section: "sport", imageUrl: null, ...o }));
-  const only = newsroom({ outletDomain: "viel.example", section: "sport", popularity: 0.2, score: 0.1 });
-  const sportOf = (pool) => { const e = compose(pool); return { e, sport: e.blocks.find((b) => b.key === "section:sport") }; };
+  const plenty = Array.from({ length: 9 }, (_, i) => newsroom({ outletDomain: "viel.example", section: ["national", "world", "business"][i % 3], popularity: 0.9, score: 0.9 }));
+  const others = Array.from({ length: 12 }, (_, i) => newsroom({ outletDomain: `u${i}.example`, section: ["national", "world", "business"][i % 3], popularity: 0.3, score: 0.3 }));
+  const sport = (o) => Array.from({ length: 6 }, (_, i) => newsroom({ outletDomain: `w${i}.example`, section: "sports", imageUrl: null, ...o }));
+  const only = newsroom({ outletDomain: "viel.example", section: "sports", popularity: 0.2, score: 0.1 });
+  const sportOf = (pool) => { const e = compose(pool); return { e, sport: e.blocks.find((b) => b.key === "section:sports") }; };
   const full = sportOf([...plenty, ...others, ...sport(), only]);
   const big = full.e.relaxed.find((r) => r.cap === "section.bigStory");
   check("a section's only picture stands large although its outlet has all its places", full.sport?.lead === only.canonicalUrl && full.sport.stories[0].leadUrl === only.canonicalUrl, full.sport);
   check("…and the edition says so", big && big.actual === big.limit + 1, full.e.relaxed);
   const choice = sportOf([...plenty, ...others, ...sport().map((i, k) => (k ? i : { ...i, imageUrl: "https://i.example/p.jpg", popularity: 0.1 })), { ...only, popularity: 0.99 }]);
   check("…but an outlet that still has places comes first", new URL(choice.sport.lead).hostname === "w0.example" && !choice.e.relaxed.some((r) => r.cap === "section.bigStory"), [choice.sport.lead, choice.e.relaxed]);
-  const late = newsroom({ outletDomain: "x.example", section: "sport", ageH: K.lead.sectionMaxAgeMs / HOUR + 3 });
+  const late = newsroom({ outletDomain: "x.example", section: "sports", ageH: K.lead.sectionMaxAgeMs / HOUR + 3 });
   check("one of the day before is none any more: a plain list", sportOf([...others, ...sport(), late]).sport.lead === null && sportOf([...others, ...sport(), late, only]).sport.lead === only.canonicalUrl);
-  check("…a month-old article isn't", sportOf([...others, ...sport(), reshared({ section: "sport" })]).sport.lead === null);
+  check("…a month-old article isn't", sportOf([...others, ...sport(), reshared({ section: "sports" })]).sport.lead === null);
 }
 
 // ---- one event, several reports; topics -------------------------------------------------------------

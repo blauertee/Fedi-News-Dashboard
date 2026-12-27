@@ -9,8 +9,8 @@ import { getConfig } from "../config/Config.js";
 /** Where a story stands on the page: its view, and its number there. */
 export interface StoryPlace {
   view: ViewId;
-  /** `lead`: the view's big picture. `followUp`, `topics`: in those blocks of the overview. */
-  role: "lead" | "row" | "followUp" | "topics";
+  /** `lead`: the view's big picture. `rest`: behind the line at its end. `followUp`, `topics`: in those blocks of the overview. */
+  role: "lead" | "row" | "rest" | "followUp" | "topics";
   /** From 1, the big picture included. */
   at: number;
   of: number;
@@ -18,16 +18,25 @@ export interface StoryPlace {
   why?: string;
 }
 
-/** Where every story of a page stands, by address — in the views as they are drawn. */
-export function placesOf(page: EditionPage): Map<string, StoryPlace> {
+/** Where every story of a page stands, by address — in the views as they are drawn. What waits behind a line the page only counts: `record` knows it. */
+export function placesOf(page: EditionPage, record: Pick<EditionExplanation, "articles">): Map<string, StoryPlace> {
+  const behind = new Map<string, { url: string }[]>();
+  for (const { url, story } of record.articles) {
+    if (!story?.rest || !story.block) continue;
+    const list = behind.get(story.block) ?? [];
+    list[story.rest - 1] = { url };
+    behind.set(story.block, list);
+  }
   const places = new Map<string, StoryPlace>();
   for (const v of frontViews(page)) {
     const put = (role: StoryPlace["role"], stories: readonly { url: string }[], from = 0, of = stories.length): void =>
       stories.forEach((s, i) => places.set(s.url, { view: v.id, role, at: from + i + 1, of, ...(role === "lead" && v.leadWhy ? { why: v.leadWhy } : {}) }));
     const lead = v.lead ? [v.lead] : [];
-    const of = lead.length + v.stories.length;
+    const shown = lead.length + v.stories.length;
+    const of = shown + (v.rest?.count ?? 0);
     put("lead", lead, 0, of);
     put("row", v.stories, lead.length, of);
+    if (v.rest) put("rest", behind.get(v.id === "more" ? v.id : `section:${v.id}`) ?? [], shown, of);
     put("followUp", v.followUps);
     put("topics", v.topics);
   }
@@ -60,14 +69,17 @@ export function rivals(record: EditionExplanation, article: ExplainedArticle): {
   const block = article.story?.block;
   const measure = measureOf(record, block, article.story?.lead);
   const isTop = (key: string | undefined): boolean => key === "briefing" || key === "continuity";
+  const sections = new Set(record.articles.map((a) => a.story?.block));
+  /** Where a story below the overview could stand: in its section, or with the rest if this edition has none for it. */
+  const homeOf = (a: ExplainedArticle): string => (!a.flags?.satire && sections.has(`section:${a.section}`) ? `section:${a.section}` : "more");
   const sameField = (a: ExplainedArticle): boolean => {
     if (Boolean(a.viaTag) !== Boolean(article.viaTag)) return false;
     if (isTop(block) || article.viaTag) return true;
     const other = a.story!.block;
     if (isTop(other)) return false;
-    // The videos were chosen from all sections, the rest holds what is left of any.
-    if (block === "videos") return other === "videos";
-    return block === "more" ? other === "more" || a.omitted !== undefined : a.section === article.section;
+    // The videos were chosen from all sections.
+    if (block === "videos" || other === "videos") return block === other;
+    return homeOf(a) === homeOf(article);
   };
   const field = record.articles
     .filter((a) => a.story?.rank && sameField(a))

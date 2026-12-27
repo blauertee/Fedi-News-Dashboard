@@ -2,8 +2,9 @@ import type { StorageFacade } from "../platform/storage/StorageFacade.js";
 import type { NewsItem } from "../domain/models.js";
 import type { Daypart, Edition } from "../ui/editionLogic.js";
 import type { EditionExplanation } from "../explain/record.js";
-import { pageOf, storiesOf, titleOf, type EditionPage } from "../ui/editionPage.js";
+import { countOf, pageOf, titleOf, withoutRest, type EditionPage, type EditionRest } from "../ui/editionPage.js";
 import { outletNames } from "../pipeline/outletName.js";
+import { subjectNames } from "../topics/topicNames.js";
 import { EDITION_LOCK } from "./RefreshProtocol.js";
 import { LocalLockRunner, type LockRunner } from "../platform/sync/LockRunner.js";
 import { getConfig } from "../config/Config.js";
@@ -15,11 +16,19 @@ const log = createLogger("edition");
 const EDITION_KEY = "edition";
 /** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`.
  *  Rev 5: composed of stories that say their language (the pool's rev 10): one from before can't be held against the languages chosen.
- *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). Rev 7: `country`; the section `national`; `flags.form`. */
-const EDITION_REVISION = 7;
+ *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). Rev 7: `country`; the section `national`; `flags.form`.
+ *  Rev 8: subjects as sections, `Story.section`, `names`. Rev 9: each block's `rest`. */
+const EDITION_REVISION = 9;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. Rev 6: `country`; the section `national`; `flags.form`. */
-const PAST_REVISION = 6;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. Rev 6: `country`; the section `national`; `flags.form`. Rev 7: subjects as sections, `names`. Rev 8: each block's `rest`. */
+const PAST_REVISION = 8;
+/** What the sections of an edition have beyond their pages: a record for each edition kept, under its id. */
+const REST_PREFIX = "editionRest:";
+/** Bump when the shape of `EditionRest` changes — then the two above as well, or a page would count stories nobody finds. */
+const REST_REVISION = 1;
+/** In which views of which editions that was opened on this device: it stays open there. */
+const OPENED_KEY = "openedRests";
+const OPENED_REVISION = 1;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
@@ -32,8 +41,8 @@ const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
 /** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
 const EXPLANATIONS_KEY = "editionExplanations";
-/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. Rev 4: the section `national`, `flags.form`, `regional`, a story's `sectionChecks`. */
-const EXPLANATIONS_REVISION = 4;
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. Rev 4: the section `national`, `flags.form`, `regional`, a story's `sectionChecks`. Rev 5: subjects as sections. Rev 6: `regional.filedOnly`, a story's `subject` and place in the `rest`. */
+const EXPLANATIONS_REVISION = 6;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {
@@ -63,7 +72,7 @@ export interface PastEditionInfo {
   id: string;
   composedAt: number;
   daypart: Daypart;
-  /** Remembered stories. */
+  /** Its stories. */
   count: number;
   /** Its lead's title. */
   title: string;
@@ -74,7 +83,8 @@ export interface PastEditionInfo {
  * here — CACHE tier, shared by every tab (a logout drops it all). An edition is
  * stored with a copy of its stories (`ui/editionPage`), so opening the page
  * needs this one record and nothing from the pool. Past editions sit in a record
- * of their own that is only read when somebody asks for them. Changes take
+ * of their own that is only read when somebody asks for them, and so does what each edition's sections have beyond
+ * the stories they show (`EditionRest`): several times as many. Changes take
  * `EDITION_LOCK`: only one tab makes the next edition.
  */
 export class EditionStore {
@@ -137,14 +147,18 @@ export class EditionStore {
   /** No edition takes its place: it is a past one now. */
   private async retire(current: CurrentEdition | null): Promise<void> {
     await this.shelve(current);
+    await this.tidy(null);
     await this.storage.delete("CACHE", EDITION_KEY);
     await this.storage.delete("CACHE", OUTDATED_KEY);
   }
 
   private async put(edition: Edition, pool: readonly NewsItem[], provisional: boolean): Promise<CurrentEdition> {
+    const names = await attempt("name the sections", subjectNames(this.storage));
+    const { page, rest } = pageOf(edition, pool, outletNames(pool), names);
+    const isKept = await attempt("store the rest of the edition", this.keepRest(edition.id, rest));
     const current: CurrentEdition = {
-      edition,
-      page: pageOf(edition, pool, outletNames(pool)),
+      edition: { ...edition, blocks: edition.blocks.map((b) => ({ ...b, rest: [] })) }, // the composer doesn't ask for it again
+      page: isKept ? page : withoutRest(page),
       ...(provisional ? { provisional } : {}),
     };
     // A full disk is no reason to show nothing: this tab has its edition, the next one makes its own.
@@ -158,6 +172,7 @@ export class EditionStore {
     await this.storage.set("CACHE", EDITION_KEY, current, EDITION_REVISION);
     await this.storage.delete("CACHE", OUTDATED_KEY);
     if (before?.edition.id !== id) await this.shelve(before);
+    await this.tidy(id);
     log.debug("edition saved", { id, provisional: current.provisional === true });
   }
 
@@ -166,6 +181,40 @@ export class EditionStore {
     if (!before || before.provisional || before.page.blocks.length === 0) return;
     const kept = [before.page, ...(await this.past()).filter((e) => e.id !== before.page.id)];
     await this.storage.set("CACHE", PAST_KEY, kept.slice(0, getConfig().ui.edition.history.max), PAST_REVISION);
+  }
+
+  private async keepRest(id: string, rest: EditionRest): Promise<true> {
+    if (Object.keys(rest).length > 0) await this.storage.set("CACHE", REST_PREFIX + id, rest, REST_REVISION);
+    return true;
+  }
+
+  /** Forget the rest of editions nobody can look at any more, and what was open in them. */
+  private async tidy(current: string | null): Promise<void> {
+    const kept = new Set([current, ...(await this.past()).map((e) => e.id)]);
+    const rests = (await this.storage.list("CACHE", REST_PREFIX)).filter((key) => key.startsWith(REST_PREFIX));
+    for (const key of rests) if (!kept.has(key.slice(REST_PREFIX.length))) await this.storage.delete("CACHE", key);
+    const opened = await this.opened();
+    const left = Object.entries(opened).filter(([id]) => kept.has(id));
+    if (left.length < Object.keys(opened).length) await this.storage.set("CACHE", OPENED_KEY, Object.fromEntries(left), OPENED_REVISION);
+  }
+
+  /** What the sections of edition `id` have beyond the stories they show; null: nothing, or it isn't kept. */
+  async loadRest(id: string): Promise<EditionRest | null> {
+    return this.storage.get<EditionRest>("CACHE", REST_PREFIX + id, REST_REVISION);
+  }
+
+  private async opened(): Promise<Record<string, string[]>> {
+    return (await this.storage.get<Record<string, string[]>>("CACHE", OPENED_KEY, OPENED_REVISION)) ?? {};
+  }
+
+  /** The views of edition `id` whose rest was opened on this device. */
+  async loadOpened(id: string): Promise<string[]> {
+    return (await this.opened())[id] ?? [];
+  }
+
+  async saveOpened(id: string, view: string): Promise<void> {
+    const opened = await this.opened();
+    await this.storage.set("CACHE", OPENED_KEY, { ...opened, [id]: [...new Set([...(opened[id] ?? []), view])] }, OPENED_REVISION);
   }
 
   /** Keep it for as long as its edition can be looked at, and the last few of the others. */
@@ -195,7 +244,7 @@ export class EditionStore {
       id: e.id,
       composedAt: e.composedAt,
       daypart: e.daypart,
-      count: storiesOf(e).length,
+      count: countOf(e),
       title: titleOf(e),
     }));
   }
@@ -251,6 +300,7 @@ export class EditionStore {
       await this.storage.delete("CACHE", BROKEN_KEY);
       await this.storage.delete("CACHE", OUTDATED_KEY);
       await this.storage.delete("CACHE", EXPLANATIONS_KEY);
+      await this.tidy(null);
     });
   }
 

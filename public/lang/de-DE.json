@@ -99,11 +99,7 @@
       "national": "{country}",
       "world": "Welt",
       "region": "Aus der Region",
-      "economy": "Wirtschaft & Geld",
-      "science": "Wissen & Technik",
-      "culture": "Kultur & Leben",
-      "sport": "Sport",
-      "videos": "Zum Anschauen",
+      "videos": "Videos",
       "more": "Weitere Meldungen"
     },
     "tabs": {
@@ -111,11 +107,7 @@
       "national": "{country}",
       "world": "Welt",
       "region": "Region",
-      "economy": "Wirtschaft",
-      "science": "Wissen",
-      "culture": "Kultur",
-      "sport": "Sport",
-      "videos": "Anschauen",
+      "videos": "Videos",
       "more": "Weitere"
     },
     "finished": "durchgesehen",
@@ -124,26 +116,24 @@
     "contents": "In dieser Ausgabe",
     "alreadyInOverview": "Schon im Überblick",
     "goTo": {
-      "national": "Weiter: {country}",
-      "world": "Weiter in die Welt",
-      "region": "Weiter in die Region",
-      "economy": "Weiter zu Wirtschaft & Geld",
-      "science": "Weiter zu Wissen & Technik",
-      "culture": "Weiter zu Kultur & Leben",
-      "sport": "Weiter zum Sport",
-      "videos": "Weiter zum Anschauen",
+      "section": "Weiter: {section}",
+      "videos": "Weiter zu den Videos",
       "more": "Weiter zu den übrigen Meldungen"
     },
     "endOf": {
-      "national": "Das war: {country}.",
-      "world": "Das war die Welt.",
-      "region": "Das war Ihre Region.",
-      "economy": "Das war Wirtschaft & Geld.",
-      "science": "Das war Wissen & Technik.",
-      "culture": "Das war Kultur & Leben.",
-      "sport": "Das war der Sport.",
+      "section": "Das war: {section}.",
       "videos": "Das waren die Videos.",
       "more": "Das waren die weiteren Meldungen."
+    },
+    "rest": {
+      "section": {
+        "one": "{section}: eine weitere Meldung",
+        "other": "{section}: {count} weitere Meldungen"
+      },
+      "more": {
+        "one": "Noch eine Meldung",
+        "other": "Noch {count} Meldungen"
+      }
     },
     "upNext": "Als Nächstes: „{title}“",
     "backToOverview": "Zurück zum Überblick",
@@ -235,6 +225,7 @@
       "label": "Platz",
       "lead": "{view}: großes Bild",
       "row": "{view}: Platz {at} von {of}",
+      "rest": "{view}: Platz {at} von {of}, unter den weiteren Meldungen",
       "block": "{view}, „{block}“: Platz {at} von {of}",
       "none": "Nicht auf der Seite",
       "reason": "Grund",
@@ -242,7 +233,9 @@
       "readInstead": "Gelesen wurde",
       "byImportance": "Rang nach Wichtigkeit",
       "byScore": "Rang nach persönlicher Wertung",
-      "rank": "{rank} von {of}"
+      "rank": "{rank} von {of}",
+      "noSection": "„{section}“ hat in dieser Ausgabe keinen eigenen Bereich: Dafür gibt es zu wenige Meldungen, oder andere Bereiche haben mehr.",
+      "instead": "Darum steht sie unter „{section}“, wo auch ihre Quelle sie einordnet."
     },
     "placeWhy": {
       "lead": "Das große Bild im Überblick bekommt, worüber die meisten Redaktionen berichten. Berichtet über keine Meldung, die alle Bedingungen dafür erfüllt, mehr als eine, entscheidet die Wichtigkeit.",
@@ -265,7 +258,7 @@
     },
     "uses": {
       "top": "Nach ihr richten sich der Überblick und die großen Bilder der Bereiche.",
-      "below": "Nach ihr richten sich die Reihen der Bereiche, „Zum Anschauen“ und „Weitere Meldungen“ – nicht der Überblick und nicht die großen Bilder.",
+      "below": "Nach ihr richten sich die Reihen der Bereiche, der Videos und der weiteren Meldungen – nicht der Überblick und nicht die großen Bilder.",
       "both": "Nach ihr richtet sich die ganze Seite.",
       "neither": "Nach ihr richtet sich zurzeit nichts auf der Seite."
     },
@@ -283,9 +276,6 @@
       "tagGone": "Hashtag nicht mehr abonniert",
       "read": "Schon gelesen",
       "member": "Gleiches Ereignis wie eine andere Meldung",
-      "outletCap": "Schon genug von dieser Quelle",
-      "noRoom": "Kein Platz mehr",
-      "noBlock": "Zu wenige Meldungen in ihrem Bereich",
       "tagLimit": "Schon genug Meldungen über Hashtags",
       "tagRepeat": "Ähnliches steht schon da",
       "tagFlagged": "Über Hashtag, aber Meinung, Satire oder Abo",
@@ -520,7 +510,7 @@
         "carried": "Überblick, aus der vorigen Ausgabe",
         "sectionOutlet": "Bereich, gleiche Quelle",
         "sectionBig": "Plätze einer Quelle, für das große Bild eines Bereichs",
-        "videoOutlet": "„Zum Anschauen“, gleiche Quelle",
+        "videoOutlet": "Videos, gleiche Quelle",
         "share": "Anteil einer Quelle an der Seite"
       }
     },
@@ -537,6 +527,7 @@
       "section": "Bereich",
       "sectionNone": "keiner erkannt",
       "sectionPage": "nach den Angaben der Artikelseite",
+      "sectionNarrowed": "{how}, genauer nach ihren Themen",
       "sectionBy": {
         "url": "erkennbar an der Adresse des Artikels",
         "politics": "Politik; im Inland oder Ausland nach Schlagwörtern und Überschrift",
@@ -544,7 +535,9 @@
         "mixed": "Vermischtes, nach Schlagwörtern und Überschrift zugeordnet",
         "keywords": "nach den Schlagwörtern, entgegen der Rubrik",
         "outlet": "wie fast alle Meldungen dieser Quelle",
-        "tags": "nach Schlagwörtern und Überschrift"
+        "tags": "nach Schlagwörtern und Überschrift",
+        "topics": "nach ihren Themen; Politik, Verbrechen, Kriege und Unglücke nach dem Land",
+        "others": "wie andere Artikel zum selben Ereignis"
       },
       "regionBy": {
         "title": "Die Überschrift nennt „{place}“, einen Ort Ihrer Region",

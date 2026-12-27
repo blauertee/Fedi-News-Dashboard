@@ -1,4 +1,6 @@
 import { viewName } from "./viewNames.js";
+import { rubricOf, type SectionId } from "../domain/models.js";
+import { SUBJECT_ROOTS, wholeOf } from "../domain/taxonomy.js";
 import type { EditionExplanation, ExplainedArticle, ExplainedStory } from "../explain/record.js";
 import type { StoryOrigins } from "../explain/origins.js";
 import type { EditionPage } from "./editionPage.js";
@@ -57,7 +59,7 @@ export function rankingPanel(input: RankingPanelInput, actions: RankingPanelActi
     return box;
   }
   const { story } = article;
-  const place = placesOf(input.page).get(input.url) ?? null;
+  const place = placesOf(input.page, input.record).get(input.url) ?? null;
   box.append(
     placeGroup(article, input, place, actions),
     ...(story ? [importanceGroup(story, input.record)] : []),
@@ -93,7 +95,7 @@ export function placeText({ view, role, at, of }: StoryPlace): string {
   const { ranking, view: views, overview } = getStrings();
   const params = { view: viewName(view), at, of };
   if (role === "lead") return format(ranking.place.lead, params);
-  if (role === "row") return format(ranking.place.row, params);
+  if (role === "row" || role === "rest") return format(ranking.place[role], params);
   return format(ranking.place.block, { ...params, block: role === "topics" ? overview.yourTopics : overview.followUps });
 }
 
@@ -162,7 +164,7 @@ function placeGroup(article: ExplainedArticle, { record, recorded }: RankingPane
   const other = record.articles.find((a) => a.url === omitted?.by);
   const inOverview = place?.view === "overview";
   // How an edition that was only worked out came about says nothing about the one on screen.
-  const why = place && (place.role === "lead" ? whyLead(record, place, recorded) : place.role === "row" ? null : place.role);
+  const why = place && (place.role === "lead" ? whyLead(record, place, recorded) : place.role === "row" || place.role === "rest" ? null : place.role);
   return group(
     "place",
     facts(
@@ -173,6 +175,8 @@ function placeGroup(article: ExplainedArticle, { record, recorded }: RankingPane
       story?.rank ? { term: s.place.byScore, value: format(s.place.rank, { rank: story.rank.personal, of }) } : null,
     ),
     why ? note(word(s.placeWhy, why)) : null,
+    place?.view === "more" && article.section && !article.flags?.satire ? note(format(s.place.noSection, { section: viewName(article.section) })) : null,
+    article.subject && article.section ? note(`${format(s.place.noSection, { section: viewName(article.subject) })} ${format(s.place.instead, { section: viewName(article.section) })}`) : null,
     place ? note(s.orders[measureAt(record, place)]) : null,
     recorded && !inOverview && story?.barred && !article.viaTag ? note(word(s.selection.barred, story.barred)) : null,
   );
@@ -324,7 +328,7 @@ function loosened({ cap, limit, actual }: Relaxation): string {
 /** `top`: those above a story of the overview that couldn't lead say why. */
 function rivalList(list: readonly Rival[], record: EditionExplanation, page: EditionPage, top: boolean, actions: RankingPanelActions): HTMLElement {
   const s = getStrings().ranking.selection;
-  const places = placesOf(page);
+  const places = placesOf(page, record);
   const ol = el("ol", "rivals");
   for (const { article, rank, value, isSelf } of list) {
     const li = el("li", isSelf ? "rivals__self" : "");
@@ -368,7 +372,7 @@ function timeGroup(x: ExplainedArticle, { url, record, now }: RankingPanelInput,
   void now
     .then(({ explanation, page }) => {
       const article = explanation.articles.find((a) => a.url === url);
-      const after = article ? figures(article, placesOf(page).get(url) ?? null) : null;
+      const after = article ? figures(article, placesOf(page, explanation).get(url) ?? null) : null;
       rows.forEach((cell, i) => (cell.textContent = after ? after[i]! : "–"));
       if (!after) outcome.textContent = s.gone;
     })
@@ -392,13 +396,28 @@ function figures(article: ExplainedArticle, place: StoryPlace | null): string[] 
   ];
 }
 
+/** What names a story's section, in words; the topics make it more precise where the publisher's own word covers several. */
+function sectionHow({ section, sectionBy, regional }: ExplainedArticle, origins: StoryOrigins | null): string | undefined {
+  const s = getStrings().ranking.facts;
+  if (!section) return undefined;
+  if (section === "region" && regional) return format(s.regionBy[regional.by], { place: regional.place ?? "" });
+  if (sectionBy === "topics" || sectionBy === "others") return s.sectionBy[sectionBy];
+  if (!origins) return undefined;
+  const how = sectionBy ? s.sectionBy[sectionBy] : origins.section && origins.section in s.sectionBy ? s.sectionBy[origins.section as keyof typeof s.sectionBy] : s.sectionPage;
+  return isNarrow(section) ? format(s.sectionNarrowed, { how }) : how;
+}
+/** Whether it is one of several subjects of a rubric, and not the one that stands for it. */
+function isNarrow(section: SectionId): boolean {
+  const rubric = rubricOf(section);
+  return SUBJECT_ROOTS.includes(section) && rubric !== undefined && rubric !== "national" && rubric !== "world" && wholeOf(rubric) !== section;
+}
+
 function factsGroup(article: ExplainedArticle, { outlets }: EditionExplanation, origins: StoryOrigins | null, actions: RankingPanelActions): HTMLElement {
   const { ranking, view, story: words } = getStrings();
   const s = ranking.facts;
   const outlet = outlets[article.outlet]!;
   const { section, lang, flags } = article;
   const kinds = [flags?.opinion ? words.flag.opinion : "", flags?.satire ? words.flag.satire : "", flags?.paywalled ? words.flag.paywalled : "", flags?.live ? s.live : "", flags?.form ? s.form[flags.form] : ""].filter(Boolean);
-  const source = origins?.section;
   const external = (href: string | null, label: string): HTMLElement | null => (href ? button("btn btn--text", label, () => actions.onOpenExternal(href)) : null);
   const row = el("div", "rank__links");
   const [open, post] = [external(httpUrl(article.url), s.openArticle), external(article.postUrl ? httpUrl(article.postUrl) : null, s.openPost)];
@@ -416,7 +435,7 @@ function factsGroup(article: ExplainedArticle, { outlets }: EditionExplanation, 
       {
         term: s.section,
         value: section ? viewName(section) : s.sectionNone,
-        how: article.regional ? format(s.regionBy[article.regional.by], { place: article.regional.place ?? "" }) : !section || !origins ? undefined : source && source in s.sectionBy ? s.sectionBy[source as keyof typeof s.sectionBy] : s.sectionPage,
+        how: sectionHow(article, origins),
       },
       {
         term: s.language,

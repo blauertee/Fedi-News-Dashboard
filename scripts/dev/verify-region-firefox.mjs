@@ -159,7 +159,7 @@ const THERE = ["Scheßlitz", "Hallstadt", "Pollenfeld"];
 const news = () => Array.from({ length: 60 }, (_, i) => {
   const { near, ...it } = item(i);
   const local = i % 6 === 2;
-  return { ...it, imageUrl: null, lang: "de", filed: { section: local ? "economy" : ["national", "world", "economy", "science", "culture"][i % 5] }, title: local ? `${THERE[((i - 2) / 6) % 3]}: ${it.title}` : it.title };
+  return { ...it, imageUrl: null, lang: "de", filed: { section: local ? "business" : ["national", "world", "business", "science", "culture"][i % 5] }, title: local ? `${THERE[((i - 2) / 6) % 3]}: ${it.title}` : it.title };
 });
 const seed = (profile = {}) =>
   page(

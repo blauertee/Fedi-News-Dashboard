@@ -96,6 +96,18 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("places: name, region, coarse coordinates", same(found[0], { name: "Münster", region: "Nordrhein-Westfalen, Deutschland", lat: 52, lon: 7.6 }), found[0]);
   check("places: every match valid and coarse", found.length === 5 && found.every(W.isWeatherPlace), found);
   check("places: two towns of one name in one region can be told apart", new Set(found.map((p) => `${p.name}|${p.region}`)).size === 5, found);
+  // Really asked: the service has the namesake in South Carolina first.
+  const bamberg = JSON.parse(readFileSync(new URL("fixtures/region/open-meteo.bamberg.json", import.meta.url), "utf8"));
+  const regions = (asked) => O.parsePlaces(bamberg, asked).map((p) => `${p.name}, ${p.region}`);
+  check("places: the town in the user's own country stands first, as for the region", regions({ query: "bamberg ", language: "de" })[0] === "Bamberg, Bayern, Deutschland" && regions({ query: "Bamberg", language: "en" })[0] === "Bamberg, South Carolina, Vereinigte Staaten", regions({ query: "bamberg ", language: "de" }));
+  // Many namesakes: the one at home is far down the service's list.
+  const { askPlaces, maxPlaces } = getConfig().startPage.weather, town = (country_code, country, i) => ({ name: "Neustadt", latitude: 40 + i / 5, longitude: 9, country_code, country, admin1: `Region ${i}` });
+  const many = [...Array.from({ length: 30 }, (_, i) => town("US", "USA", i)), town("DE", "Deutschland", 40)], sent = [];
+  const provider = new O.OpenMeteoProvider({ scrape: async ({ url }) => { const count = Number(new URL(url).searchParams.get("count")); sent.push(count); return { ok: true, status: 200, json: async () => ({ results: many.slice(0, count) }) }; } });
+  const offered = await provider.searchPlaces("Neustadt", "de");
+  check("places: enough are asked for to find the town at home, and only a few offered", sent[0] === askPlaces && askPlaces > many.length && askPlaces <= 100 && offered.length === maxPlaces && offered[0].region === "Region 40, Deutschland", [sent, offered]);
+  check("places: …the others keep their order, and none is lost", regions({ query: "Bamberg", language: "de" }).length === regions().length && regions({ query: "Bamberg", language: "de" }).slice(1).join("|") === regions().filter((r) => r !== "Bamberg, Bayern, Deutschland").join("|"));
+  check("places: …a longer name isn't what was asked for", regions({ query: "Bamb", language: "de" }).join() === regions().join());
   check("places: no match", same(O.parsePlaces({ generationtime_ms: 0.08 }), []));
   check("places: junk entries skipped", same(O.parsePlaces({ results: [null, { name: "X" }, { name: "Y", latitude: 200, longitude: 0 }, { name: "‮", latitude: 1, longitude: 1 }] }), []));
   for (const bad of [null, [], { ...found[0], lat: 51.96 }, { ...found[0], lat: NaN }, { ...found[0], lon: 181 }, { ...found[0], name: "" }, { ...found[0], exact: 1 }]) {

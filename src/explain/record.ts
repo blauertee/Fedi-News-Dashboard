@@ -59,7 +59,12 @@ export interface ExplainedArticle {
   /** When the article came out by its own word (epoch ms), if that was before the post: its age counts from then. */
   publishedAt?: number;
   postUrl?: string;
+  /** Where it belongs: for one that stands for its story, where the story does. */
   section?: SectionId;
+  /** What put it there, if not its publisher's rubric: its words, what it is about, or the other articles on the event. */
+  sectionBy?: "tags" | "topics" | "others";
+  /** What it belongs to rather, had the edition such a section (`TracedStory.subject`). */
+  subject?: SectionId;
   /** Why it counts as from the user's region, if it does. */
   regional?: NewsItem["regional"];
   flags?: StoryFlags;
@@ -96,6 +101,8 @@ export interface ExplainedStory extends Pick<TracedStory, "by" | "checks" | "sec
   block?: string;
   /** It is that block's big story. */
   lead?: true;
+  /** It waits behind the line at the block's end (`EditionBlock.rest`), as this number of those there, from 1. */
+  rest?: number;
   /** How it came into the top block, and as which number — or why not. */
   top?: Omit<TopStep, "url"> & { step: number };
   barred?: TopBar;
@@ -135,7 +142,10 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
   const byTag = (url: string): boolean => stories.get(url)!.lead.viaTag !== undefined;
   const importance = ranks(trace.order.importance.filter(takesPart), byTag);
   const personal = ranks(trace.order.personal.filter(takesPart), byTag);
-  const blocks = new Map(edition.blocks.flatMap((b) => [...b.stories, ...b.overflow].map((s) => [s.leadUrl, { key: b.key, story: s, isLead: b.lead === s.leadUrl }] as const)));
+  const blocks = new Map(edition.blocks.flatMap((b) => [
+    ...[...b.stories, ...b.overflow].map((s) => [s.leadUrl, { key: b.key, story: s, isLead: b.lead === s.leadUrl, rest: 0 as number }] as const),
+    ...b.rest.map((s, i) => [s.leadUrl, { key: b.key, story: s, isLead: false, rest: i + 1 }] as const),
+  ]));
   const steps = new Map(trace.steps.map(({ url, ...step }, i) => [url, { ...step, step: i + 1 }]));
 
   const storyOf = (traced: TracedStory): ExplainedStory => {
@@ -154,6 +164,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
       ...(importance.has(url) ? { rank: { importance: importance.get(url)!, personal: personal.get(url)! } } : {}),
       ...(placed ? { block: placed.key } : {}),
       ...(placed?.isLead ? { lead: true as const } : {}),
+      ...(placed?.rest ? { rest: placed.rest } : {}),
       ...(top ? { top } : {}),
       ...(barred ? { barred } : {}),
       ...(placed?.story.follows !== undefined ? { follows: placed.story.follows } : {}),
@@ -167,6 +178,9 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
     const traced = stories.get(url);
     const postedAt = Date.parse(item.sourcePostCreatedAt);
     const publishedAt = cameOutAt(item);
+    const section = traced ? traced.section : item.section;
+    const subject = traced?.subject;
+    const sectionBy = (subject ?? section) !== item.section ? "others" : item.filed?.by;
     return {
       url,
       title: item.title.slice(0, explain.titleMaxChars),
@@ -174,7 +188,7 @@ export function explainEdition({ edition, trace, items, interest, baselines, lea
       postedAt: Number.isNaN(postedAt) ? null : postedAt,
       ...(publishedAt < postedAt ? { publishedAt } : {}),
       ...(item.postUrl ? { postUrl: item.postUrl } : {}),
-      ...(item.section ? { section: item.section } : {}),
+      ...(section ? { section, ...(sectionBy ? { sectionBy } : {}), ...(subject ? { subject } : {}) } : {}),
       ...(item.regional ? { regional: item.regional } : {}),
       ...(item.flags ? { flags: item.flags } : {}),
       ...(item.lang ? { lang: item.lang } : {}),

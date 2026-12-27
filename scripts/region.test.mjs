@@ -84,6 +84,13 @@ const answer = {
   check("a real answer is read: towns with their regions, no airfield, no hill", found.length === 6 && found.every((f) => isHomeRegion({ place: f.place, name: f.name, country: f.country, id: f.id })) && !found.some((f) => /Flugplatz|Hill/.test(f.place)), found);
   const net = { scrape: async () => ({ ok: true, status: 200, json: async () => live }) };
   const firsts = async (query, language) => (await new RegionFinder(net).search(query, language)).map((f) => `${f.place} ${f.country}`);
+  {
+    const { askMatches, maxMatches } = getConfig().region, town = (country_code, i) => ({ name: "Neustadt", feature_code: "PPL", country_code, admin1_id: i + 1, admin1: `Region ${i}`, admin2: `Kreis ${i}` });
+    const many = [...Array.from({ length: 30 }, (_, i) => town("US", i)), town("DE", 40)];
+    const far = new RegionFinder({ scrape: async ({ url }) => ({ ok: true, status: 200, json: async () => ({ results: many.slice(0, Number(new URL(url).searchParams.get("count"))) }) }) });
+    const offered = await far.search("Neustadt", "de");
+    check("the town at home is found far down the service's list, and only a few are offered", askMatches > many.length && askMatches <= 100 && offered.length === maxMatches && offered[0].country === "DE", offered);
+  }
   const german = await firsts(" bamberg", "de");
   check("the town in the country of the language stands before its namesakes; a longer name doesn't", german.slice(0, 4).join() === "Bamberg DE,Bamberg US,Bamberg AT,Bambergen DE", german);
   const had = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -324,9 +331,9 @@ function world({ fail, consent = true } = {}) {
 const gazetteer = await new GazetteerClient(wikidata().net).fetch(2763586);
 const places = new RegionPlaces(gazetteer, dictionary);
 let serial = 0;
-const story = (title, { url = `https://blatt.example/news/${++serial}-x`, tags = [], description = "", section, country, lang = "de" } = {}) => ({
+const story = (title, { url = `https://blatt.example/news/${++serial}-x`, tags = [], description = "", section, country, by, lang = "de" } = {}) => ({
   canonicalUrl: url, title, description, tags, lang, outletDomain: new URL(url).hostname, sharers: {},
-  ...(section || country ? { filed: { ...(section ? { section } : {}), ...(country ? { country } : {}) } } : {}),
+  ...(section || country ? { filed: { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(by ? { by } : {}) } } : {}),
 });
 const marked = (item) => Object.assign(item, { near: nearMark(item, places, "t") });
 const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s) => s === "t", isMarked).get(item.canonicalUrl) ?? null;
@@ -344,6 +351,8 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
     ["two tags", story("Schule wird größer", { tags: ["Alpbach", "Innsbruck"] })],
     ["a tag the teaser names, too", story("Schule wird größer", { tags: ["Alpbach"], description: "In Alpbach wird gebaut." })],
     ["whatever its page files it under", story("Oper in Innsbruck eröffnet", { section: "culture" })],
+    ["whatever its topics come to: only the publisher's own word keeps a story elsewhere", story("Innsbruck baut ein Stadion", { section: "sports", by: "topics" })],
+    ["…or home news", story("Rat in Innsbruck stimmt zu", { section: "world", by: "topics" })],
   ];
   for (const [name, item] of yes) check(`from there: ${name}`, why(item) !== null, item.near);
   const no = [
@@ -352,14 +361,18 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
     ["a single tag", story("Minister tritt zurück", { tags: ["Innsbruck"] })],
     ["a people that sounds like it", story("Alpen: viel Schnee")],
     ["written small", story("ein alpbach im gebirge")],
-    ["sport: a town is a team there", story("Innsbruck schlägt Salzburg", { section: "sport" })],
+    ["sport: a town is a team there", story("Innsbruck schlägt Salzburg", { section: "sports" })],
     ["what its page files under abroad", story("Außenminister treffen sich in Innsbruck", { section: "world" })],
     ["a longer name with the region's in it", story("Osttirol-Haus in Tirolersdorf")],
   ];
   for (const [name, item] of no) check(`not from there: ${name}`, why(item) === null, [item.near, why(item)]);
-  check("the reason names the place and where it stands", same(why(yes[2][1]), { by: "title", place: "Alpbach" }) && same(why(yes[8][1]), { by: "address", place: "alpbach" }));
+  check("the reason names the place and where it stands", same(why(yes[2][1]), { by: "title", place: "Alpbach" }) && same(why(yes[8][1]), { by: "address", place: "alpbach", filedOnly: true }));
+  const under = (title, description = "") => why(story(title, { url: `https://blatt.example/alpbach/${++serial}-x`, description }));
+  check("only filed there, or does it say so itself: headline or teaser name the place, or another of the region", under("Schule wird größer").filedOnly === true && under("Schule wird größer", "Der Rat von Alpbach stimmte zu.").filedOnly === undefined && under("Schule wird größer", "In Innsbruck fiel die Entscheidung.").filedOnly === undefined && under("Schule wird größer", "In Berlin fiel die Entscheidung.").filedOnly === true);
   const land = new RegionPlaces({ region: 1202, names: [["Sachsen", 1202, 0]] }, dictionary);
-  check("Sachsen-Anhalt isn't Sachsen", nearMark(story("Sachsen-Anhalt spart"), land, "t").place === undefined && nearMark(story("Sachsen spart"), land, "t").place === "Sachsen");
+  const inLand = (title) => nearMark(story(title), land, "t").place;
+  check("Sachsen-Anhalt isn't Sachsen", inLand("Sachsen-Anhalt spart") === undefined && inLand("Sachsen spart") === "Sachsen");
+  check("…nor is it in the genitive", inLand("Sachsen-Anhalts Justizminister tritt an") === undefined && inLand("Sachsens Justizminister tritt an") === "Sachsens", inLand("Sachsen-Anhalts Justizminister tritt an"));
   check("…a town of the dictionary is in its Land, without a list of places", nearMark(story("Leipzig baut"), new RegionPlaces({ region: 1202, names: [["Leipzig", 2079, 0]] }, dictionary), "t").sure === true);
   const wort = new RegionPlaces({ region: 1, names: [["Wört", 7, 0]] }, dictionary);
   check("Wört is no Wort", nearMark(story("Das letzte Wort"), wort, "t").place === undefined && nearMark(story("Fest in Wört"), wort, "t").place === "Wört");
@@ -372,14 +385,14 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   const paper = local("bote.example", [...names.map((n) => `Fest in ${n}`), "Neue Bänke für den Park", "Der Wald braucht Regen"]);
   const found = (items, isMarked) => regionalStories(items, (s) => s === "t", isMarked ?? (() => false));
   const own = found(paper);
-  check("a paper whose local pages name many places of the region is from there: its local pages count", own.size === 6 && same(own.get(paper[4].canonicalUrl), { by: "outlet" }), [...own.values()]);
+  check("a paper whose local pages name many places of the region is from there: its local pages count", own.size === 6 && same(own.get(paper[4].canonicalUrl), { by: "outlet", filedOnly: true }), [...own.values()]);
   const far = local("fern.example", ["Fest in Oberhof", "Markt in Oberhof", "Unfall in Oberhof", "Schule in Oberhof", "Neue Bänke für den Park"]);
   check("one village with a namesake makes no paper of the region, however often it is named", found(far).size === 0);
   const wide = [...local("sender.example", ["a1", "a2", "a3"], "regional/tirol"), ...local("sender.example", ["b1", "b2", "b3"], "regional/salzburg"), ...local("sender.example", ["b4", "b5"], "regional/bayern"), ...local("sender.example", ["Neue Bänke"], "regional")];
   check("a broadcaster with a page for every Land isn't, only its page for this one", same([...found(wide).keys()].map((u) => u.split("/")[4]), ["tirol", "tirol", "tirol"]), [...found(wide).keys()]);
   const chosen = local("neu.example", ["Neue Bänke für den Park"]);
   const plain = marked(story("Chor sucht Stimmen", { url: "https://neu.example/a/x-y" }));
-  const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "economy" }));
+  const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "business" }));
   check("the helper's word holds from the first story: local pages, and those without a section", found([...chosen, plain, filed], (i) => i.outletDomain === "neu.example").size === 2);
 }
 

@@ -9,10 +9,12 @@ below was measured in December 2026 on the corpus described in §2.
 ## 1. What topics are for
 
 Publishers tag their stories; the app turns those tags into **topics**. They have
-four jobs: learn what the user is interested in, let the user see and steer it,
-hide or boost stories in the score ([SCORING.md](SCORING.md)), and say which
-hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9). They no longer provide the front page's sections — those
-come from the pages themselves (`pipeline/stages/SectionClassifier`). Where a story has no
+five jobs: learn what the user is interested in, let the user see and steer it,
+hide or boost stories in the score ([SCORING.md](SCORING.md)), say which
+hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9), and give the front page its subjects: the roots of the
+tree are its sections, called what the dictionary calls them. Which section a story is in its page says first;
+its topics make that more precise, or say it where the page doesn't
+([ARCHITECTURE.md](ARCHITECTURE.md), "What the front page reads from an item"). Where a story has no
 tags that say anything, its headline does (§10).
 
 The first version folded tags algorithmically and derived a tree from which tags
@@ -85,9 +87,9 @@ answers without a request. `scripts/dev/topics/` builds it:
   intelligence for 99 %; `Georgia` splits 49/44 and stays open); Wikidata labels;
   aliases. A spelling that another article claims is not used, and one that is
   ambiguous in its own language is not explained by another ("Rat" is never a rat).
-- **By hand** (`curated.mjs`): the root topics, 26 pairs of items that mean one
+- **By hand** (`curated.mjs`): which of the IPTC's subjects are roots (§3.4), 26 pairs of items that mean one
   thing in the news, names for 70 concepts, some 50 words that stay open, the
-  broader topic of the 290 most used concepts, and what of all this can be read out
+  broader topic of 272 of the most used concepts, and what of all this can be read out
   of a headline (§10.3).
 
 ### 3.3 Counts (`tagStatistics.ts`, `CooccurrenceStore.ts`)
@@ -113,7 +115,74 @@ people; the administrative chain for places; sport or industry for organisations
 otherwise the shortest Wikidata path to an IPTC subject. Broader topics nobody
 tags with are skipped, so it stays shallow. Without a certain answer there is **no
 parent**: that costs nothing, while a wrong one hides stories once its parent is
-hidden. Countries have none on purpose — hiding "World" must not hide Germany.
+hidden. Countries have none on purpose, nor have outlets: a newspaper among the tags mostly says
+who reported it, and "NDR Info" made a lack of doctors a matter of culture.
+
+**The roots.** A root is what a general reader would accept as the name of a section. They are the top
+subjects of the IPTC, as far as that holds; what is under a root is what the IPTC has there. In the fixed
+order of `TOPIC_ROOTS` (`domain/taxonomy.ts`), with the concepts filed under each and the stories, of 4035 of
+December 2026, most of whose topics lie there:
+
+| Root | Called | The IPTC's subject | Concepts | Stories |
+| --- | --- | --- | --- | --- |
+| `politics` | Politik / Politics | politics and government | 443 | 767 |
+| `business` | Wirtschaft / Business | economy, business and finance | 368 | 240 |
+| `Arbeit (Sozialwissenschaften)` | Arbeitswelt / Work | labour | 34 | 18 |
+| `technology` | Technik / Technology | technology and engineering; computing | 153 | 254 |
+| `science` | Wissenschaft / Science | science and technology, without the former | 84 | 90 |
+| `health` | Gesundheit / Health | health | 80 | 63 |
+| `environment` | Umwelt / Environment | environment | 43 | 42 |
+| `Wetter` | Wetter / Weather | weather | 9 | 46 |
+| `culture` | Kultur / Culture | arts, culture, entertainment and media | 225 | 201 |
+| `Religion` | Religion / Religion | religion, without its feasts | 51 | 43 |
+| `Ausbildung` | Bildung / Education | education | 31 | 27 |
+| `sports` | Sport / Sports | sport | 268 | 148 |
+| `justice` | Justiz / Justice | crime, law and justice | 103 | 128 |
+| `conflict` | Krieg und Konflikte / War and conflict | conflict, war and peace | 67 | 106 |
+| `disaster` | Unglücke / Disasters | disaster, accident and emergency incident | 32 | 40 |
+
+55 % of the stories reach a root; the others have no topic, or none that belongs to one. 1380 of the 3371 concepts are under
+none: places, outlets, words of everyday life.
+
+**What is no root, and why.** Until 0.9.4 there were four more:
+
+- **Society** was a drawer of our own: education, labour, religion, lifestyle, human interest and the IPTC's
+  "society" in one. Of 14 stories under it, judged without knowing that, it was the right word for 8. The first
+  three are roots now. Under the other three is what has nothing in common for a reader (families, poverty, birthdays,
+  zoos); it has no broader topic.
+- **Entertainment** is a part of culture for the IPTC. It is filed below culture, not made one with it: whoever hid it
+  has not hidden all culture.
+- **World** is a place and **Opinion** a form. Nothing was ever filed under either.
+
+**Feasts** have no broader topic: "Christmas" says when something happens. The IPTC has them under religion, where the
+traffic, the weather and the markets of December would have made up most of it.
+
+They all are topics as before, under the ids they had.
+
+**Four roots with a mark** (`byCountry`): politics, justice, conflict and disaster are subjects, but readers look for
+them under the country something happened in. `domain/taxonomy.ts` says what was measured. The other eleven can be sections of the
+front page, in the order of the table; `rubric` there says which of the four rubrics of publishers each belongs to
+("Wissen" covers technology, science, health, environment and weather), `isWhole` which of them stands for the rubric.
+
+**Chosen by hand** for this, in `curated.mjs`; everything else follows from the IPTC and the rules above:
+
+| What | Which | Why |
+| --- | --- | --- |
+| `BRANCH`: which subjects are roots | the 17 at the top of the IPTC, and four below | society, lifestyle and human interest are none; technology is no science; the media are culture, not business; feasts are no religion |
+| below culture | entertainment | see above |
+| under weather | El Niño, heavy rain, snow, winter | Wikidata leads them nowhere |
+| under religion | the Protestant Church in Germany, faith, church service | the same |
+| under Christmas, hence under no root | Christmas markets, trees, Father Christmas | the rules lead to culture |
+| under politics | National Socialism, Islamism | the rules lead to racism; hiding that must not hide these |
+| under nothing | everyday life, supporters' association, Newsbeat | the rules lead to culture, politics, technology |
+
+Those are 16 names. The hand-made lists for "society" (24) and of outlets under culture (3) are gone.
+
+**People** belong to what most of their occupations are. Occupations that say it only by their field count if that is
+the field of more than half of them: Jesus, a healer and a preacher, is no matter of health any more. The price is a few
+who now have no broader topic, a lawyer among them.
+
+`topics.test.mjs` fails if a root appears that isn't in the first table, or anything else gathers topics like one.
 
 ### 3.5 Asking Wikipedia (`WikipediaLookup.ts`) — optional, off
 
@@ -128,7 +197,7 @@ unreachable: the pause it asks for is kept, and tags stay as they are.
 
 A known topic's id is **its article's title in the German Wikipedia** (else the
 English one): `Künstliche Intelligenz`, whichever language and spelling led there.
-Root topics keep their short ids (`politics`); an unknown word is its key
+The oldest roots, and what was one until 0.9.4, keep their short ids (`politics`, `society`); an unknown word is its key
 (`doppelhaushalt`). The Wikidata number is an attribute (`TopicEntity.qid`), not the
 id. Why not `wd:Q11660`? A readable id needs no lookup to be shown, still means
 something in a saved settings file and in the log, folds to a real hashtag, and —
@@ -282,7 +351,8 @@ an account, or what was opened, liked or hidden. See [PRIVACY.md](PRIVACY.md).
 - A tag's language is its page's. Hashtags of a post whose page couldn't be read
   are only understood if German and English agree on them.
 - Words spelled alike in two languages that nobody knows are one topic ("Rat").
-- `Bildung` and `Ausbildung` are one topic (Wikipedia's German article covers both).
+- `Bildung` and `Ausbildung` are one topic (Wikipedia's German article covers both). So under Education there is
+  a survey about temporary jobs, too: of 16 stories there 8 were right and 4 wrong.
 
 ## 9. Rebuilding the dictionary
 
@@ -392,7 +462,8 @@ in front. The headline is cut into words, and the longest run of up to six that 
 spelling in the dictionary counts, with the endings a name takes on in a sentence
 ("Israels", "in der Europäischen Union", "Trump's"). Every doubt means no:
 
-- **What is too general** (422 of the 3371 concepts, `GENERAL` in `curated.mjs`): "Mensch",
+- **What is too general** (437 of the 3371 concepts: `GENERAL` in `curated.mjs`, and "Politics", "Culture", "Society" and the
+  others with a short id; "Weather", "Religion" and "Education" do say something): "Mensch",
   "Regierung", "Streit", "Kosten" stood in 13 to 70 headlines and teasers of well-tagged
   stories each and were a tag there once or never. As a tag they still count.
 - **What means something else in a sentence**: a subject's one-word alias that is neither its

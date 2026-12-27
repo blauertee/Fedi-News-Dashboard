@@ -1,6 +1,6 @@
 {
   "name": "fedi-news-dashboard",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "private": true,
   "type": "module",
   "description": "Client-side Fediverse news & video dashboard. One source tree: dev static page -> browser extension -> Android.",
