@@ -34,7 +34,7 @@ const cfg = await loadConfig();
 const { RUBRIC_IDS, rubricOf } = await import(`${B}/domain/models.js`);
 const { TOPIC_ROOTS, SUBJECT_ROOTS, wholeOf } = await import(`${B}/domain/taxonomy.js`);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const { classifySection, sectionBetween, sectionByTopics, foldLabel, pathLabels, placedSection } = await import(`${B}/pipeline/stages/SectionClassifier.js`);
+const { classifySection, countryOfOutlet, sectionBetween, sectionByTopics, foldLabel, pathLabels, placedSection } = await import(`${B}/pipeline/stages/SectionClassifier.js`);
 const { flagStory } = await import(`${B}/pipeline/stages/StoryFlagger.js`);
 const { classifyStory, applyOutletLists } = await import(`${B}/pipeline/stages/StoryClassifier.js`);
 const { parsePage, hasPaywallMark } = await import(`${B}/pipeline/stages/MetadataEnricher.js`);
@@ -218,7 +218,31 @@ function check(name, cond, detail) {
   const byTopics = [
     ["a subject", { topics: ["Krankenhaus"] }, "health"],
     ["the one most topics lie under", { topics: ["Oper", "Krankenhaus", "Pflege"] }, "health"],
-    ["of equals the one named first", { topics: ["Oper", "Krankenhaus"] }, "culture"],
+    ["of equals none", { topics: ["Oper", "Krankenhaus"] }, null],
+    ["…unless one is what happened: a theft at a petrol station", { topics: ["Tankstelle", "Polizei"] }, "national DE"],
+    // One of many tags mustn't decide.
+    ["one incidental tag of eight", { title: "Mythos Elternschaft", topics: ["society", "Alltag", "Säugling", "eltern", "Deutsche Bahn", "neugeboren", "gns", "Oper"] }, null],
+    ["one of five on an essay about a country", { title: "Die falsche Erzählung über Israel", topics: ["Gazastreifen", "Israel", "Literatur", "Naher Osten", "Palästina (Staat)"] }, null],
+    ["…but if the headline names it, it does", { title: "Streit um die Oper in Köln", topics: ["Köln", "Berlin", "umbau", "kosten", "Oper"] }, "culture"],
+    ["…also what is no tag at all", { title: "Wie der Klimawandel die Welt teilt", topics: ["entwicklung", "globalersuden", "hitzewellen", "science"] }, "environment"],
+    ["two of eight that agree, and no other beside them", { topics: ["a1", "b2", "c3", "d4", "e5", "f6", "Krankenhaus", "Pflege"] }, "health"],
+    ["…two against two don't", { topics: ["a1", "b2", "c3", "d4", "Oper", "Theater", "Krankenhaus", "Pflege"] }, null],
+    ["…nor two of twenty", { topics: [..."abcdefghijklmnopqr"].map((c) => c.repeat(4)).concat("Krankenhaus", "Pflege") }, null],
+    ["what says nothing isn't counted: a form, a drawer, the paper itself", { topics: ["opinion", "society", "Die Tageszeitung", "Krankenhaus"] }, "health"],
+    ["a company alone is no business news", { title: "Fahranfängerin im Mercedes zu schnell unterwegs", topics: ["Mercedes-Benz"] }, null],
+    ["…with a subject of business it is", { title: "Mercedes baut Stellen ab", topics: ["Mercedes-Benz", "Elektroauto"] }, "business"],
+    ["…a football club is about football", { topics: ["FC Bayern München"] }, "sports"],
+    ["a bench is no bank", { title: "Der Schlosspark hat eine neue Bank" }, null],
+    ["…banks are", { title: "Banken senken die Zinsen" }, "business"],
+    ["the insurer isn't meant by an alliance", { title: "Eine neue Allianz im Norden" }, null],
+    // Words too general for a topic, and the teaser: enough for a country, and for nothing else.
+    ["the government, a minister-president: news of the country", { title: "Regierung: Neustart im Kleinen", url: "https://news.at/x" }, "national AT"],
+    ["…in English, too", { title: "Solar farm approval to be quashed by government", language: "en", url: "https://news.co.uk/x" }, "national GB"],
+    ["…money and time aren't", { title: "Das liebe Geld und die Zeit" }, null],
+    ["a crime in the teaser", { title: "Zwei Türöffnungen und Rauch", teaser: "Die Feuerwehr rückte aus. Danach war Ruhe." }, "national DE"],
+    ["…only in its first sentence", { title: "Ein stiller Abend", teaser: "Es war ruhig. Die Feuerwehr rückte nicht aus." }, null],
+    ["…and no subject from there", { title: "Ein stiller Abend", teaser: "Im Krankenhaus wird gesungen." }, null],
+    ["…nor beside one", { title: "Ein stiller Abend", teaser: "Im Krankenhaus half die Polizei." }, null],
     ["a root itself counts, too", { topics: ["Wetter"] }, "Wetter"],
     ["no topic", { topics: [] }, null],
     ["topics nobody knows, or that belong nowhere", { topics: ["doppelhaushalt", "Berlin", "Weihnachten"] }, null],
@@ -229,6 +253,12 @@ function check(name, cond, detail) {
     ["…a word for its own institutions says the same", { topics: ["Polizei"], title: "Bundesrat berät über Polizei", tags: ["Frankreich"], url: "https://news.at/x" }, "national AT"],
     ["…but the teaser goes before that: a German outlet writes about the war as well", { topics: ["Krieg"], title: "Angriffe vor der Waffenruhe", teaser: "Die Ukraine meldet viele Drohnen." }, "national UA"],
     ["…not before the headline", { topics: ["Krieg"], title: "Angriffe auf Kiew", teaser: "In Berlin berät die Regierung." }, "national UA"],
+    ["deported from here: home news, although the headline names a country abroad only", { topics: ["Migration", "Abschiebung (Recht)", "Pflege", "Fachkräftemangel"], title: "Pflegehelferin in den Irak abgeschoben", teaser: "In Schleswig-Holstein wird eine junge Frau nachts abgeholt." }, "national IQ+DE"],
+    ["…that the country itself is mentioned isn't enough", { topics: ["Krieg"], title: "Kämpfe im Irak", teaser: "Auch in Deutschland wächst die Sorge." }, "national IQ"],
+    ["a Rep. is no German party", { topics: ["politics"], title: "Rep. Raskin on the plan", language: "en", url: "https://news.example/x" }, "national (en)"],
+    ["…nor is a centre", { topics: ["Droge"], title: "Zentrum für Drogenbekämpfung: neue Routen", url: "https://news.at/x" }, "national AT"],
+    ["…the SPD is", { topics: ["politics"], title: "SPD berät sich", url: "https://news.at/x" }, "national DE"],
+    ["the European Central Bank is nobody's own, wherever it sits", { topics: ["Europäische Zentralbank"], title: "EZB berät über neue Regeln" }, "world"],
     ["…nor for a people it mentions", { topics: ["Polizei"], title: "Zwei Festnahmen", teaser: "Unter den Zeugen sind zwei Franzosen und ein italienischer Koch." }, "national DE"],
     ["…an address that says nothing: whoever speaks its language", { topics: ["Polizei"], title: "Zwei Festnahmen", url: "https://news.example/x" }, "national (de)"],
     ["…if not even that is known, it stays open", { topics: ["Polizei"], title: "Zwei Festnahmen", url: "https://news.example/x", language: null }, null],
@@ -238,6 +268,14 @@ function check(name, cond, detail) {
     ["…of a continent", { topics: ["Dürre"], title: "Dürre in Afrika" }, "world"],
   ];
   for (const [name, signals, want] of byTopics) check(`by topics: ${name}`, about(signals) === want, about(signals));
+  // Whose an address is. The ending of a service that passes on what others publish is half a word, no country.
+  const whose = (url, over = {}) => countryOfOutlet(url, { language: "de", ...over });
+  for (const url of ["https://bsky.brid.gy/r/https://bsky.app/profile/x/post/1", "https://youtu.be/abc", "https://nyti.ms/4abc", "https://redd.it/abc", "https://archive.ph/abc"]) {
+    check(`no country: ${url}`, whose(url) === null && whose(url, { language: "en" }) === null && whose(url, { language: null }) === null, [whose(url), whose(url, { language: "en" }), whose(url, { language: null })]);
+  }
+  check("…a German post through a bridge is home news", about({ url: "https://bsky.brid.gy/r/x", title: "Bundespräsident Steinmeier warnt", topics: ["politics"] }) === "national DE", about({ url: "https://bsky.brid.gy/r/x", title: "Bundespräsident Steinmeier warnt", topics: ["politics"] }));
+  check("an outlet's own address is its country's", whose("https://zeitung.at/x") === "AT" && whose("https://www.bbc.co.uk/x", { language: "en" }) === "GB" && whose("https://lemonde.fr/x", { language: "fr" }) === "FR");
+  check("…in another language than the one mostly spoken there only if its page is an article", whose("https://lapresse.ca/x", { language: "fr" }) === null && whose("https://lapresse.ca/x", { language: "fr", claim: "news" }) === "CA" && whose("https://zeitung.at/x", { language: null }) === null && whose("https://zeitung.at/x", { language: null, claim: "news" }) === "AT" && whose("https://redd.it/x", { claim: "page" }) === null);
   // The last thing asked: a headline between countries.
   const between = [
     ["home and a neighbour", "Weniger Kontrollen - Polen begrüßt flexiblere Regeln Deutschlands an den Grenzen", "national PL+DE"],
@@ -277,8 +315,9 @@ function check(name, cond, detail) {
     classifyStory(item, { url, page: parsePage(new MiniDOMParser().parseFromString("<html><head></head></html>")), postText: "" }, lists, PLACES);
     return item.section;
   };
-  const open = "„Hinter der Forderung nach Bürokratieabbau stehen Verteilungskonflikte“";
+  const open = "Was uns umgetrieben hat – und worauf wir unseren Blick richten";
   check(`left open: ${open}`, section(open) === undefined, section(open));
+  check("…what its words are about is politics here, technology there", section("„Hinter der Forderung nach Bürokratieabbau stehen Verteilungskonflikte“") === "national" && section("Neue Lücke im Betriebssystem") === "technology");
   check("…what is between home and another country is home news", section("Innenminister Dobrindt verhandelt mit den USA über Zugriff auf deutsche Polizeidaten") === "national");
 }
 
@@ -294,6 +333,8 @@ function check(name, cond, detail) {
   };
   const only = file("blatt.de", { topics: ["Krankenhaus"] });
   check("placed by its topics, and noted as such", only.filed.section === "health" && only.filed.by === "topics" && only.section === "health", only.filed);
+  const words = file("blatt.de", { title: "Regierung: Neustart im Kleinen" });
+  check("…by words that only tell news of a country, and noted as such", same(words.filed, { section: "national", country: "DE", by: "words" }), words.filed);
   check("…a word of the headline, too", file("blatt.de", { title: "Neue Oper eröffnet", topics: [] }).filed.by === "tags");
   check("…a rubric is noted without", file("blatt.de", { path: "wissen/x", topics: ["Krankenhaus"] }).filed.by === undefined);
   const open = file("blatt.de", { path: "politik/x", title: "Merz trifft Trump", topics: ["politics"] });
@@ -308,7 +349,7 @@ function check(name, cond, detail) {
   const computers = SourceBook.empty();
   for (let i = 0; i < 10; i++) file("rechner.de", { path: `digital/${i}`, topics: ["Künstliche Intelligenz"] }, computers);
   check("an outlet's usual rubric is learned from its pages", computers.usualSection("rechner.de") === "science");
-  check("…goes before the topics of a story that says nothing, which make it more precise", file("rechner.de", { topics: ["Oper", "Krankenhaus"] }, computers).filed.section === "health" && file("rechner.de", { topics: ["Oper"] }, computers).filed.section === "science");
+  check("…goes before the topics of a story that says nothing, which make it more precise", file("rechner.de", { topics: ["Oper", "Theater", "Krankenhaus"] }, computers).filed.section === "health" && file("rechner.de", { topics: ["Oper"] }, computers).filed.section === "science");
   const silent = SourceBook.empty();
   for (let i = 0; i < 20; i++) file("stumm.de", { topics: ["Krankenhaus"] }, silent);
   check("…and never from topics alone: the page would confirm itself", silent.usualSection("stumm.de") === undefined);
@@ -332,7 +373,7 @@ function pageOf({ meta = {}, ld = [] }) {
   const articles = json("fixtures/supply/articles.json");
   const lists = await loadOutletLists(new StorageFacade(memBackend()));
   const linker = new TopicLinker(PLACES);
-  const tagger = new TopicTagger({ dictionary: PLACES, links: (raws, c) => linker.linkAll(raws, c), inText: (text, c) => linker.inText(text, c), isTelling: (id) => linker.isTelling(id) }, {});
+  const tagger = new TopicTagger({ dictionary: PLACES, links: (raws, c) => linker.linkAll(raws, c), inText: (text, c) => linker.inText(text, c), isTelling: (id) => linker.isTelling(id), isSubject: (id) => linker.isSubject(id) }, {});
   const stats = { all: tally(), readable: tally(), holdout: tally(), topics: tally() };
   function tally() {
     return { n: 0, classified: 0, right: 0 };
@@ -429,7 +470,7 @@ function pageOf({ meta = {}, ld = [] }) {
       return item;
     };
     for (let i = 0; i < 10; i++) read(`politik/meldung-${i}`, title);
-    const now = read("x/y", "Was nun?"), before = { canonicalUrl: "https://x.example/", title: "Was nun?", tags: [], outletDomain: host, sharers: {} };
+    const now = read("x/y", "Was nun?"), before = { canonicalUrl: "https://x.example/", title: "Was nun?", tags: [], outletDomain: host, sharers: {}, lang: "de" };
     applyOutletLists(before, lists, book);
     check(`${host}: the same for a story that was here before`, JSON.stringify(before.filed) === JSON.stringify(now.filed), [before.filed, now.filed]);
     return ["DE", "AT", "FR"].map((home) => placedSection(now.filed ?? {}, home) ?? "-").join();

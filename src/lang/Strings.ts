@@ -686,6 +686,7 @@ export interface Strings {
         outlet: string;
         tags: string;
         topics: string;
+        words: string;
         others: string;
       };
       /** Why it counts as from the user's region; `{place}` */

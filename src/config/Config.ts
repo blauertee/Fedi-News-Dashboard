@@ -780,6 +780,21 @@ export interface AppConfig {
       tagHints: Partial<Record<RubricId, string[]>>;
       /** With more tags than this a single one of these words decides nothing. */
       loneHintMaxTags: number;
+      /** When a story's topics decide on its section (`SectionClassifier.leading`): one of many tags mustn't. */
+      topicVotes: {
+        /** A topic the headline names weighs as much as this many that are only tags. */
+        inHeadline: number;
+        /** The root most of the weight lies under needs this share of it … */
+        minShare: number;
+        /** … or this many topics … */
+        agreeing: number;
+        /** … with at least this share … */
+        agreeingShare: number;
+        /** … and this many times the weight of any other root. */
+        agreeingLead: number;
+        /** Topics of these kinds say nothing about the subject by themselves: a company, a product. */
+        loneKinds: string[];
+      };
       /** One of at least this many letters also counts as the beginning of a longer word, where a headline mustn't name a subject. */
       subjectStemChars: number;
       /** Two-letter domains that say nothing about a country, as everybody uses them. Any other is its ISO 3166 code … */
@@ -1424,6 +1439,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       contestedSections: ["economy"],
       contestingKeywords: 2,
       loneHintMaxTags: 12,
+      topicVotes: { inHeadline: 3, minShare: 0.34, agreeing: 2, agreeingShare: 0.125, agreeingLead: 1.2, loneKinds: ["org", "product"] },
       subjectStemChars: 6,
     },
     storyFlagger: {

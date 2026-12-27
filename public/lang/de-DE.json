@@ -536,6 +536,7 @@
         "outlet": "wie fast alle Meldungen dieser Quelle",
         "tags": "nach Schlagwörtern und Überschrift",
         "topics": "nach ihren Themen; Politik, Verbrechen, Kriege und Unglücke nach dem Land",
+        "words": "nach dem Land: Überschrift oder Anfang nennen Politik, Polizei, Krieg oder ein Unglück",
         "others": "wie andere Artikel zum selben Ereignis"
       },
       "regionBy": {

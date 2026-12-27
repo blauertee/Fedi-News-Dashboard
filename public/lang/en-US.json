@@ -536,6 +536,7 @@
         "outlet": "as nearly all stories of this outlet",
         "tags": "by tags and headline",
         "topics": "by its topics; politics, crime, wars and disasters by country",
+        "words": "by country: its headline or first sentence names politics, the police, a war or a disaster",
         "others": "as other articles on the same event"
       },
       "regionBy": {

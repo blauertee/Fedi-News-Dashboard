@@ -1,9 +1,12 @@
-import { RUBRIC_IDS, type NewsItem, type RubricId, type SectionId } from "../../domain/models.js";
+import { RUBRIC_IDS, type NewsItem, type PageClaim, type RubricId, type SectionId } from "../../domain/models.js";
 import { TOPIC_ROOTS, wholeOf, type TopicId, type TopicRoot } from "../../domain/taxonomy.js";
 import { getConfig, type AppConfig } from "../../config/Config.js";
-import { EntityIndex } from "../../topics/EntityIndex.js";
+import { EntityIndex, type TopicKind } from "../../topics/EntityIndex.js";
 import { countriesIn, countryOfLabel, EVERYWHERE } from "../../topics/placeNames.js";
+import { namesNews, spotTopics } from "../../topics/TopicSpotter.js";
 import { languageOfCountry } from "../../lang/countries.js";
+import { isCarrier, noNewsKind } from "../../sources/sourceKind.js";
+import { hostMatches } from "../../util/url.js";
 
 /**
  * Everything known about where a story belongs, most authoritative first. The
@@ -27,10 +30,12 @@ export interface SectionSignals {
   language?: string | null;
   /** What the story is about (`NewsItem.topics`). */
   topics?: readonly TopicId[];
+  /** What its page declared itself to be: one that is a dated article is on its outlet's own site (`countryOfOutlet`). */
+  claim?: PageClaim;
 }
 
 /** What decided — for the debug tap and the tests. */
-export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "tags" | "topics";
+export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "tags" | "topics" | "words";
 
 export interface SectionResult {
   /** Null: only the country is known. */
@@ -137,30 +142,45 @@ export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLAC
   const T = tables();
   const found = classifyRubric(s, places, T);
   if (found?.source === "mixed" || (found === null && isMixedBag(s, T))) {
-    const roots = rootsOf(s.topics ?? [], places);
-    if (roots[0] && !roots.some((r) => r.byCountry)) return { section: roots[0].id, source: "topics" };
+    const votes = votesOf(s, places);
+    const root = leading(votes);
+    if (root && !votes.sides.some((v) => v.root.byCountry)) return { section: root.id, source: "topics" };
   }
-  return found?.section ? { ...found, section: sectionOfRubric(found.section, s.topics ?? [], places) } : found;
-}
-
-/** The section a story of this rubric belongs to: the root most of its topics lie under, among those the rubric covers. */
-export function sectionOfRubric(rubric: RubricId, topics: readonly TopicId[], places: EntityIndex = NO_PLACES): SectionId {
-  if (rubric === "national" || rubric === "world") return rubric;
-  return rootsOf(topics, places).find((r) => r.rubric === rubric)?.id ?? wholeOf(rubric);
+  return found?.section ? { ...found, section: sectionOfRubric(found.section, s, places) } : found;
 }
 
 /**
- * The section what a story is about leads to, for one its publisher files under none: the root most of its
- * topics lie under. Politics, crime, war and disasters are looked for under the country they are
+ * The section a story of this rubric belongs to: the root most of its topics lie under, among those the rubric covers, or the rubric as
+ * a whole. That it is one of these its publisher has said, so a single topic will do here.
+ */
+export function sectionOfRubric(rubric: RubricId, s: SectionSignals, places: EntityIndex = NO_PLACES): SectionId {
+  if (rubric === "national" || rubric === "world") return rubric;
+  return votesOf(s, places).sides.find((v) => v.root.rubric === rubric)?.root.id ?? wholeOf(rubric);
+}
+
+/**
+ * The section what a story is about leads to, for one its publisher files under none: the root its topics agree
+ * on (`leading`). Politics, crime, war and disasters are looked for under the country they are
  * about (`TopicRoot.byCountry`): those the headline names, else those the tags name, else `whoseNews` it is.
  */
 export function sectionByTopics(s: SectionSignals, places: EntityIndex = NO_PLACES): SectionResult | null {
-  const [root] = rootsOf(s.topics ?? [], places);
-  if (!root) return null;
-  if (!root.byCountry) return { section: root.id, source: "topics" };
-  const T = tables();
+  const root = leading(votesOf(s, places));
+  if (root && !root.byCountry) return { section: root.id, source: "topics" };
+  if (!root && !isNewsByWords(s, places)) return null;
+  const T = tables(), source = root ? "topics" : "words";
   const country = countriesNamed({ ...s, tags: [] }, places, T) ?? countriesNamed({ ...s, title: "" }, places, T);
-  return country === null ? whoseNews(s, places, T, "topics") : about(country, "topics");
+  return country === null ? whoseNews(s, places, T, source) : about(root && !root.isEvent ? alsoAtHome(country, s, places) : country, source);
+}
+
+/**
+ * The countries a headline names, and the outlet's own if the teaser says it happened in a place there: "Nurse deported to Iraq" — "in
+ * Schleswig-Holstein" — is home news, not only the world's. The country's name alone doesn't say that: most news from abroad come back to it.
+ */
+function alsoAtHome(country: string, s: SectionSignals, places: EntityIndex): string {
+  const home = countryOfOutlet(s.url, s);
+  if (home === null || country.split("+").includes(home)) return country;
+  const isThere = countriesIn(places, s.teaser ?? "", s.language ?? null).some((m) => m.isPlace && !m.isAdjective && !m.isWhole && m.codes.includes(home));
+  return isThere ? joined([country, home]) : country;
 }
 
 /**
@@ -174,7 +194,7 @@ function whoseNews(s: SectionSignals, places: EntityIndex, T: Tables, source: Se
 
 /** News of the outlet's own country. */
 function ownNews(s: SectionSignals, T: Tables, source: SectionSource): RubricResult | null {
-  const home = countryOfOutlet(s.url, T);
+  const home = countryOfOutlet(s.url, s);
   if (home) return about(home, source);
   return s.language ? { section: "national", language: s.language, source } : null;
 }
@@ -216,7 +236,7 @@ function about(country: string | null, source: SectionSource): RubricResult {
 
 /** What the publisher's own words come to. */
 function classifyRubric(s: SectionSignals, places: EntityIndex, T: Tables): RubricResult | null {
-  const home = countryOfOutlet(s.url, T);
+  const home = countryOfOutlet(s.url, s);
   // "Inland" is never said without whose, else it would be at home for everybody.
   const filedUnder = (section: RubricId, source: SectionSource, country = home): RubricResult =>
     section === "national" ? (country ? about(country, source) : (ownNews(s, T, source) ?? about(null, source))) : section === "world" ? { ...worldly(s, home, places, T), source } : { section, source };
@@ -378,20 +398,78 @@ function leanOf(s: SectionSignals, home: string | null, places: EntityIndex, T: 
  * for a country's institutions ("Bundesrat") mean those of the outlet's. Null: none.
  */
 function countriesNamed(s: SectionSignals, places: EntityIndex, T: Tables): string | null {
-  const own = [...(s.tags ?? []), s.title ?? ""].flatMap(phrases).some((w) => T.institutions.has(w)) ? countryOfOutlet(s.url, T) : null;
+  const own = [...(s.tags ?? []), s.title ?? ""].flatMap(phrases).some((w) => T.institutions.has(w)) ? countryOfOutlet(s.url, s) : null;
   const codes = new Set([...(own ? [own] : []), ...namedCountries(s, places, T, "anything").flatMap((c) => c.split("+"))]);
   return codes.size === 0 ? null : [...codes].join("+");
 }
 
-/** The roots a story's topics lie under, that of the most topics first; of equals the one that is named first. */
-function rootsOf(topics: readonly TopicId[], places: EntityIndex): TopicRoot[] {
-  const votes = new Map<TopicRoot, number>();
-  for (const id of new Set(topics)) {
-    const top = topOf(places, id);
-    const root = TOPIC_ROOTS.find((r) => r.id === top);
-    if (root) votes.set(root, (votes.get(root) ?? 0) + 1);
+/** The topics on one side: those under one root, or under any of those that lead to a country. */
+interface Side {
+  /** Of several `byCountry` ones, the first: they lead to the same place. */
+  root: TopicRoot;
+  kinds: (TopicKind | undefined)[];
+  weight: number;
+}
+
+/**
+ * What a story's topics and the subjects its headline names have to say on its section, the strongest side first. A topic the headline
+ * names weighs more than one that is a tag only: publishers tag whatever a story touches on. Not one that only describes something else
+ * there: "Pflegehelferin in den Irak abgeschoben" is about no nursing.
+ */
+function votesOf(s: SectionSignals, places: EntityIndex): { sides: Side[]; total: number } {
+  const { inHeadline } = getConfig().pipeline.sectionClassifier.topicVotes;
+  const named = new Map(spotTopics(places, { title: s.title ?? "", teaser: "", language: s.language ?? null }).map((t) => [t.id, t.isAttribute ? 1 : inHeadline]));
+  const sides = new Map<TopicRoot | "country", Side>();
+  let total = 0;
+  for (const id of new Set([...(s.topics ?? []), ...named.keys()])) {
+    const root = rootOf(places, id);
+    const entity = places.get(id);
+    // "Opinion", "society", the paper itself: no subject this could be instead.
+    if (!root && entity && (entity.general || entity.kind === "org")) continue;
+    const weight = entity?.kind === "place" ? 1 : (named.get(id) ?? 1);
+    total += weight;
+    if (!root) continue;
+    const key = root.byCountry ? "country" : root;
+    const side = sides.get(key) ?? { root, kinds: [], weight: 0 };
+    side.kinds.push(entity?.kind);
+    side.weight += weight;
+    sides.set(key, side);
   }
-  return [...votes].sort((a, b) => b[1] - a[1]).map(([root]) => root);
+  const strength = (v: Side): number => v.weight + (v.root.byCountry ? 0.5 : 0); // of equals the event, not what it is about: a theft at a petrol station
+  return { sides: [...sides.values()].sort((a, b) => strength(b) - strength(a)), total };
+}
+
+/**
+ * The root a story's topics agree on, or null: one of many tags mustn't decide ("Deutsche Bahn", one of eight on an essay about
+ * parents). It takes a good share of all topics — or several of one root, clearly more than of any other. And a company or a
+ * product alone (`loneKinds`) says nothing about the subject (`TopicRoot.byIndustry`).
+ */
+function leading({ sides, total }: { sides: readonly Side[]; total: number }): TopicRoot | null {
+  const { minShare, agreeing, agreeingShare, agreeingLead, loneKinds } = getConfig().pipeline.sectionClassifier.topicVotes;
+  const [best, second] = sides;
+  if (!best || (second?.weight === best.weight && !best.root.byCountry)) return null;
+  if (best.root.byIndustry && best.kinds.every((kind) => kind !== undefined && loneKinds.includes(kind))) return null;
+  const isAgreed = best.kinds.length >= agreeing && best.weight >= agreeingShare * total && best.weight >= agreeingLead * (second?.weight ?? 0);
+  return best.weight >= minShare * total || isAgreed ? best.root : null;
+}
+
+/**
+ * Whether the words say that something happened, where no topic does: the headline names what is too general for a topic but leaves no
+ * doubt that it is news of a country ("Regierung", "Krieg"; `TopicEntity.isNews`), or the teaser's first sentence names a crime, an
+ * accident, a war, a matter of politics. Good enough for the country it is about, which is all that is made of it: as a subject a
+ * teaser's words are wrong too often.
+ */
+function isNewsByWords(s: SectionSignals, places: EntityIndex): boolean {
+  const language = s.language ?? null;
+  const [first = ""] = (s.teaser ?? "").split(/(?<=[.!?]) /, 1);
+  const topics = spotTopics(places, { title: first, teaser: "", language }).map((t) => t.id);
+  return namesNews(places, s.title ?? "", language) || (topics.length > 0 && topics.every((id) => !rootOf(places, id) || rootOf(places, id)!.byCountry) && topics.some((id) => rootOf(places, id)));
+}
+
+/** The root a topic lies under, if it does. */
+function rootOf(places: EntityIndex, id: TopicId): TopicRoot | undefined {
+  const top = topOf(places, id);
+  return TOPIC_ROOTS.find((r) => r.id === top);
 }
 
 /** The broadest topic a topic is filed under; itself if there is none. */
@@ -451,11 +529,20 @@ function tagSection(
 /**
  * The country an outlet's address ends on, as an ISO 3166 code, or null: `.com` says
  * nothing, nor does a country's domain that everybody uses (`genericTlds`: `.tv`, `.io`).
+ *
+ * And only the address of the outlet itself is that of its country. Services that pass on what others publish like endings that complete a word:
+ * youtu.be isn't Belgian, nor redd.it Italian. So the ending doesn't count at a carrier, an archive or a shortener the app knows for what it
+ * is, nor where the story's language isn't known to be the one spoken there — unless its page has declared itself a dated article: La
+ * Presse writes French under `.ca`.
  */
-export function countryOfOutlet(url: string, T: Tables = tables()): string | null {
+export function countryOfOutlet(url: string, { language, claim }: Pick<SectionSignals, "language" | "claim"> = {}): string | null {
   const tld = tldOf(url);
-  if (tld.length !== 2 || T.genericTlds.has(tld)) return null;
-  return getConfig().pipeline.sectionClassifier.tldCountries[tld] ?? tld.toUpperCase();
+  if (tld.length !== 2 || tables().genericTlds.has(tld)) return null;
+  const host = new URL(url).hostname;
+  if (isCarrier(host) || noNewsKind(`https://${host}/`) !== null || hostMatches(url, getConfig().url.shortenerHosts)) return null;
+  const country = getConfig().pipeline.sectionClassifier.tldCountries[tld] ?? tld.toUpperCase();
+  const isArticle = claim === "news" || claim === "article";
+  return isArticle || (language && languageOfCountry(country) === language) ? country : null;
 }
 
 /**
