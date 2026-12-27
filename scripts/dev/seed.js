@@ -48,7 +48,7 @@
   }
   await s.set("SECRET", "instance", "social.invalid", 1);
   await s.set("SECRET", "accessToken", "x", 1);
-  await s.set("CACHE", "wallItems", items, 12); // REV.wallItems of front-page.fixtures.mjs
+  await s.set("CACHE", "wallItems", items, 14); // REV.wallItems of front-page.fixtures.mjs
   await s.set("CACHE", "lastFetchAt", Date.now(), 1);
   return "seeded";
 })();

@@ -1,28 +1,39 @@
-import type { TopicId } from "./taxonomy.js";
+import { SUBJECT_ROOTS, TOPIC_ROOTS, type SubjectRubric, type TopicId } from "./taxonomy.js";
 
 /** The two things we keep; everything else is filtered out. */
 export type ContentKind = "article" | "video";
 
 /**
- * The front page's fixed sections. Structural, like the topic roots: the page
- * layout and the locale files name exactly these ids. `national` is domestic
- * news and politics of the user's country, whichever that is (`app/HomeDesk`), `world`
- * everything abroad, `region` the user's own state (only once one is set), `economy` also
- * money and consumer topics, `science` also health, climate and technology,
- * `culture` also society, media and travel. Their order and rules on
- * the page: `ui.edition.section` in config.
+ * The sections with a place of their own, whatever the news are about. `national` is domestic news
+ * and politics of the user's country, whichever that is (`app/HomeDesk`), `world` everything
+ * abroad, `region` the user's own state (only once one is set).
  */
-export type SectionId = "national" | "world" | "region" | "economy" | "science" | "culture" | "sport";
+export type PlaceSection = "national" | "world" | "region";
+export const PLACE_SECTIONS: readonly PlaceSection[] = ["national", "world", "region"];
 
-export const SECTION_IDS: readonly SectionId[] = [
-  "national",
-  "world",
-  "region",
-  "economy",
-  "science",
-  "culture",
-  "sport",
-];
+/**
+ * A section of the front page: one of those, or a subject — a root of the topic tree that readers
+ * look for under its own name (`SUBJECT_ROOTS`). Which subjects an edition has follows from its
+ * stories (`ui/editionLogic`, `ui.edition.section` in config); what they are called, from the topic dictionary.
+ */
+export type SectionId = PlaceSection | TopicId;
+
+/** Every section there can be, in the order of the page. */
+export const SECTION_IDS: readonly SectionId[] = [...PLACE_SECTIONS, ...SUBJECT_ROOTS];
+
+/**
+ * What a publisher's own words can say of where a story belongs (`pipeline/stages/SectionClassifier`).
+ * `economy` is also money and consumer topics, `science` also health, climate and technology, `culture`
+ * also media and travel.
+ */
+export type RubricId = "national" | "world" | SubjectRubric;
+export const RUBRIC_IDS: readonly RubricId[] = ["national", "world", "economy", "science", "culture", "sport"];
+
+/** The rubric a section's stories are filed under by those who publish them; undefined for the region, which is nobody's rubric. */
+export function rubricOf(section: SectionId): RubricId | undefined {
+  if (section === "national" || section === "world") return section;
+  return TOPIC_ROOTS.find((r) => r.id === section)?.rubric;
+}
 
 /**
  * An article that isn't the report of an event: a conversation; a reportage, a portrait, a
@@ -298,10 +309,11 @@ export interface NewsItem {
   section?: SectionId;
   /**
    * What the story itself says of that, whoever reads it: its section, and the country it is
-   * about if that is what the section rests on (ISO 3166, several joined by `+`).
+   * about if that is what the section rests on (ISO 3166, several joined by `+`). `by`: it has no rubric; only
+   * the words of its tags and headline name the section, or what it is about does.
    * `section` follows from it and from where the user is at home (`app/HomeDesk`).
    */
-  filed?: { section?: SectionId; country?: string };
+  filed?: { section?: SectionId; country?: string; by?: "tags" | "topics" };
   /** What it says of the user's region, once one is set (`region/regionMatcher`). */
   near?: NearMark;
   /** Why it is under `region`: the place it names and where, or that its outlet is from there. */

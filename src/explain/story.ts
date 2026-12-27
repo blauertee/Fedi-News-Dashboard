@@ -60,14 +60,17 @@ export function rivals(record: EditionExplanation, article: ExplainedArticle): {
   const block = article.story?.block;
   const measure = measureOf(record, block, article.story?.lead);
   const isTop = (key: string | undefined): boolean => key === "briefing" || key === "continuity";
+  const sections = new Set(record.articles.map((a) => a.story?.block));
+  /** Where a story below the overview could stand: in its section, or with the rest if this edition has none for it. */
+  const homeOf = (a: ExplainedArticle): string => (!a.flags?.satire && sections.has(`section:${a.section}`) ? `section:${a.section}` : "more");
   const sameField = (a: ExplainedArticle): boolean => {
     if (Boolean(a.viaTag) !== Boolean(article.viaTag)) return false;
     if (isTop(block) || article.viaTag) return true;
     const other = a.story!.block;
     if (isTop(other)) return false;
-    // The videos were chosen from all sections, the rest holds what is left of any.
-    if (block === "videos") return other === "videos";
-    return block === "more" ? other === "more" || a.omitted !== undefined : a.section === article.section;
+    // The videos were chosen from all sections.
+    if (block === "videos" || other === "videos") return block === other;
+    return homeOf(a) === homeOf(article);
   };
   const field = record.articles
     .filter((a) => a.story?.rank && sameField(a))

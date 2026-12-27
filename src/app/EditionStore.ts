@@ -4,6 +4,7 @@ import type { Daypart, Edition } from "../ui/editionLogic.js";
 import type { EditionExplanation } from "../explain/record.js";
 import { pageOf, storiesOf, titleOf, type EditionPage } from "../ui/editionPage.js";
 import { outletNames } from "../pipeline/outletName.js";
+import { subjectNames } from "../topics/topicNames.js";
 import { EDITION_LOCK } from "./RefreshProtocol.js";
 import { LocalLockRunner, type LockRunner } from "../platform/sync/LockRunner.js";
 import { getConfig } from "../config/Config.js";
@@ -15,11 +16,12 @@ const log = createLogger("edition");
 const EDITION_KEY = "edition";
 /** Bump when the shape of `CurrentEdition` changes (see AGENTS.md). Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`.
  *  Rev 5: composed of stories that say their language (the pool's rev 10): one from before can't be held against the languages chosen.
- *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). Rev 7: `country`; the section `national`; `flags.form`. */
-const EDITION_REVISION = 7;
+ *  Rev 6: each block's `lead`, and only stories that passed the gate (`sources/gate`; the pool's rev 11). Rev 7: `country`; the section `national`; `flags.form`.
+ *  Rev 8: subjects as sections, `Story.section`, `names`. */
+const EDITION_REVISION = 8;
 const PAST_KEY = "pastEditions";
-/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. Rev 6: `country`; the section `national`; `flags.form`. */
-const PAST_REVISION = 6;
+/** Bump when the shape of `EditionPage` changes. Rev 3: a video's `fallbacks`. Rev 4: the `topics` block, `viaTag`. Rev 5: each block's `lead`. Rev 6: `country`; the section `national`; `flags.form`. Rev 7: subjects as sections, `names`. */
+const PAST_REVISION = 7;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
@@ -32,8 +34,8 @@ const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
 /** Explanations of the last few editions, newest first. Nothing reads or writes them while the switch is off (`ExplainSwitch`). */
 const EXPLANATIONS_KEY = "editionExplanations";
-/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. Rev 4: the section `national`, `flags.form`, `regional`, a story's `sectionChecks`. */
-const EXPLANATIONS_REVISION = 4;
+/** Bump when the shape of `EditionExplanation` changes. New terms and checks in its lists don't change it. Rev 2: `lead`. Rev 3: `publishedAt`. Rev 4: the section `national`, `flags.form`, `regional`, a story's `sectionChecks`. Rev 5: subjects as sections. */
+const EXPLANATIONS_REVISION = 5;
 
 /** The current edition: what the composer decided, and the page drawn from it. */
 export interface CurrentEdition {
@@ -142,9 +144,10 @@ export class EditionStore {
   }
 
   private async put(edition: Edition, pool: readonly NewsItem[], provisional: boolean): Promise<CurrentEdition> {
+    const names = await attempt("name the sections", subjectNames(this.storage));
     const current: CurrentEdition = {
       edition,
-      page: pageOf(edition, pool, outletNames(pool)),
+      page: pageOf(edition, pool, outletNames(pool), names),
       ...(provisional ? { provisional } : {}),
     };
     // A full disk is no reason to show nothing: this tab has its edition, the next one makes its own.

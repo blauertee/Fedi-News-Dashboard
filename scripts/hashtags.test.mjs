@@ -902,7 +902,7 @@ const writes = (w) => w.server.requests.filter((r) => r.startsWith("POST"));
     claim: "news", canonicalUrl: `https://o${n % 9}.de/${n}`, postUrl: null, sharers: {}, sourcePostCreatedAt: new Date(NOW - 3_600_000 - n * 1000).toISOString(),
     kind: "article", title: `Story ${n}`, description: "", imageUrl: "https://o.de/x.jpg", outletDomain: `o${n % 9}.de`, tags: [], topics: [],
     engagement: { favourites: 0, reblogs: 0 }, popularity: 0.5, score: 0.5, interestSignal: 0, gatingTopic: null, read: false,
-    section: ["national", "world", "economy", "sport"][n % 4], ...more,
+    section: ["national", "world", "business", "sports"][n % 4], ...more,
   });
   const own = Array.from({ length: 60 }, (_, i) => story(i));
   const strong = { popularity: 1, score: 5, sourcePostCreatedAt: new Date(NOW - 1000).toISOString() };

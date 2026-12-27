@@ -1,4 +1,5 @@
-import type { NewsItem, SectionId, StoryFlags, StoryForm } from "../domain/models.js";
+import { PLACE_SECTIONS, SECTION_IDS, rubricOf, type NewsItem, type SectionId, type StoryFlags, type StoryForm } from "../domain/models.js";
+import { SUBJECT_ROOTS } from "../domain/taxonomy.js";
 import { isHidden } from "../pipeline/stages/Ranker.js";
 import { matchedOutletId, outletIdentity } from "../pipeline/outletIdentity.js";
 import { atLeast, type Standing } from "../sources/standing.js";
@@ -34,6 +35,8 @@ export interface Story {
   leadUrl: string;
   /** The other articles of the cluster, lead excluded. Empty without a clusterer. */
   memberUrls: readonly string[];
+  /** Where it belongs, whether or not there is such a section in the edition; absent when nobody can tell. */
+  section?: SectionId;
   /** Kept from an earlier top block: when the edition that first had it was composed (epoch ms). */
   carriedFrom?: number;
   /** In the `continuity` block: the title of the story the user read earlier. */
@@ -52,11 +55,11 @@ export interface EditionBlock {
   kind: BlockKind;
   /** Stable within the edition: the kind, or `section:<id>`. */
   key: string;
-  /** Set on sections; titles are `edition.sections.<id>`, the other blocks' `edition.blocks.<kind>`. */
+  /** Set on sections. */
   section?: SectionId;
   /**
    * The story that stands out, by address — the block's first — or null when none may.
-   * On the top block and the sections; absent on the others.
+   * On the top block, the sections and the last block; absent on the others.
    */
   lead?: string | null;
   /** Visible from the start; never empty. */
@@ -504,9 +507,9 @@ export type Omission =
   | "member"
   /** Its outlet had all the places it may have when its turn came. */
   | "outletCap"
-  /** Its section is on the page, or it has none, and better placed stories took all the room. */
+  /** Better placed stories took all the room of its section; or among the rest, if nobody can tell where it belongs. */
   | "noRoom"
-  /** Its section has too few stories for a block, and there was no room among the rest either. */
+  /** There is no section for its subject, and there was no room among the rest either. */
   | "noBlock"
   /** Brought by a hashtag: there are enough of those; one like it is on the page already; opinion, satire
    *  or paywalled; or the page has no story of the user's own sources. */
@@ -531,7 +534,7 @@ export interface TracedStory {
   by: Record<Measure, Breakdown>;
   /** Everything it takes to lead the page; it could have if all of them hold. */
   checks: Check[];
-  /** What the big picture of its section takes besides, where the overview asks something else; absent without a section. */
+  /** What the big picture of its section, or of "More news", takes besides, where the overview asks something else; absent for a hashtag's find, which stands in neither. */
   sectionChecks?: Check[];
   /** Its importance if one thing were different, by the very same rule. */
   whatIf: { key: string; value: number; with?: Saying }[];
@@ -606,7 +609,7 @@ export function composeWithReport(
   const candidates = all.filter((c) => c.lead.viaTag === undefined);
   const top = pickBriefing(candidates, previous, ctx, trace);
   const next = pickFollowUps(candidates, top.picks, ctx);
-  const page = layoutBelow(candidates, [...top.picks, ...next], ctx, trace);
+  const page = layoutBelow(candidates, [...top.picks, ...next], previous, ctx, trace);
 
   const blocks: EditionBlock[] = [];
   const add = (kind: BlockKind, row: Row, section?: SectionId): void => {
@@ -699,12 +702,13 @@ function prepare(
     const lead = members[0]!;
     const age = ageOf(members, ctx.now);
     const flags = ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags;
+    const section = sectionOfStory(members, ctx);
     return {
-      story,
+      story: section === null ? story : { ...story, section },
       lead,
       members,
       outlet: lead.outletDomain,
-      section: sectionOfStory(members, ctx),
+      section,
       flagged: isFlagged(flags),
       satire: flags?.satire === true,
       live: flags?.live === true,
@@ -766,7 +770,7 @@ function traceStories(trace: CompositionTrace, unread: readonly Candidate[], rea
       { key: "single", ok: !c.format },
       ...LEAD_RULES.map((rule) => checked(rule, c, ctx.now)),
     ],
-    ...(c.section === null ? {} : { sectionChecks: SECTION_RULES.filter((r) => !LEAD_RULES.includes(r)).map((rule) => checked(rule, c, ctx.now)) }),
+    ...(viaTag(c) ? {} : { sectionChecks: SECTION_RULES.filter((r) => !LEAD_RULES.includes(r)).map((rule) => checked(rule, c, ctx.now)) }),
     whatIf: [
       { key: "older", value: importance(c.members, { ...ctx, now: ctx.now + olderMs }), with: { span: { span: olderMs } } },
       { key: "mostPopular", value: importance(c.members.map((m) => ({ ...m, popularity: 1 })), ctx) },
@@ -782,10 +786,13 @@ function checked({ key, holds, saying }: Rule, c: Candidate, now: number): Check
 /**
  * The section most of the newsrooms that report a story put it in; where they are
  * divided, the leading article's, else the first one named. One outlet that files a
- * court ruling under society doesn't decide for the others, nor does one that says nothing.
+ * court ruling under society doesn't decide for the others, nor does one that says nothing: a word in
+ * a headline, or what the topics come to, counts only if no publisher files it anywhere.
  */
-function sectionOfStory(members: readonly NewsItem[], ctx: EditionContext): SectionId | null {
+function sectionOfStory(all: readonly NewsItem[], ctx: EditionContext): SectionId | null {
   const of = (m: NewsItem): SectionId | null => (ctx.sectionOf ? ctx.sectionOf(m) : m.section) ?? null;
+  const filed = all.filter((m) => of(m) !== null && (m.filed?.by === undefined || of(m) === "region"));
+  const members = filed.length > 0 ? filed : all;
   const votes = new Map<SectionId, number>();
   for (const m of members) {
     const section = isNewsroom(m, ctx) ? of(m) : null;
@@ -844,6 +851,10 @@ interface Rule {
   saying?: () => Saying;
 }
 
+/** Whether a section is one of a list of the config, in which a rubric stands for every section it covers. */
+const isAmong = (section: SectionId | null, list: readonly string[]): boolean => section !== null && list.includes(rubricOf(section) ?? section);
+const sectionsOf = (list: readonly string[]): SectionId[] => SECTION_IDS.filter((id) => isAmong(id, list));
+
 /** What a story must be to stand at the top of a view, large and with its picture. */
 const BIG_STORY_RULES: readonly Rule[] = [
   { key: "newsroom", holds: (c) => c.newsroom },
@@ -859,8 +870,8 @@ const OVERVIEW_RULES: readonly Rule[] = [
   ...BIG_STORY_RULES,
   {
     key: "barred",
-    holds: (c) => c.section === null || !getConfig().ui.edition.lead.barredSections.includes(c.section),
-    saying: () => ({ sections: { sections: getConfig().ui.edition.lead.barredSections } }),
+    holds: (c) => !isAmong(c.section, getConfig().ui.edition.lead.barredSections),
+    saying: () => ({ sections: { sections: sectionsOf(getConfig().ui.edition.lead.barredSections) } }),
   },
 ];
 
@@ -879,13 +890,13 @@ const LEAD_RULES: readonly Rule[] = [
   {
     key: "section",
     // What many newsrooms report is a big story, whatever section they put it in, or none.
-    holds: (c) => (c.section !== null && getConfig().ui.edition.lead.eligibleSections.includes(c.section)) || c.newsrooms >= getConfig().ui.edition.lead.anySectionMinOutlets,
-    saying: () => ({ sections: { sections: getConfig().ui.edition.lead.eligibleSections }, count: { count: getConfig().ui.edition.lead.anySectionMinOutlets } }),
+    holds: (c) => isAmong(c.section, getConfig().ui.edition.lead.eligibleSections) || c.newsrooms >= getConfig().ui.edition.lead.anySectionMinOutlets,
+    saying: () => ({ sections: { sections: sectionsOf(getConfig().ui.edition.lead.eligibleSections) }, count: { count: getConfig().ui.edition.lead.anySectionMinOutlets } }),
   },
   FRESH,
 ];
 
-/** What it takes to be the big story of a section. One with nothing strong is a plain list. */
+/** What it takes to be the big story of a section, or of the last block. One with nothing strong is a plain list. */
 const SECTION_RULES: readonly Rule[] = [
   ...BIG_STORY_RULES,
   {
@@ -1098,7 +1109,7 @@ interface Below {
   visible: number;
   /** Most visible stories of one outlet, top block included. */
   outletMost: number;
-  /** A section's big story is of an outlet that had all its places already. */
+  /** The big story of a section, or of the last block, is of an outlet that had all its places already. */
   bigStoriesOver: boolean;
 }
 
@@ -1111,6 +1122,7 @@ interface Below {
 function layoutBelow(
   all: readonly Candidate[],
   top: readonly Candidate[],
+  previous: Edition | null,
   ctx: EditionContext,
   trace?: CompositionTrace,
 ): Pick<Below, "sections" | "videos" | "more"> & { relaxed: Relaxation[] } {
@@ -1122,10 +1134,11 @@ function layoutBelow(
   const fullPage = briefing.size + section.max * section.rowSize + videos.size + more.size;
 
   let budget = Math.max(outletMinStories, Math.floor(share * Math.min(fullPage, all.length)));
-  let page = layout(rest, top, budget, ctx);
+  const before = new Set(previous?.blocks.flatMap((b) => b.section ?? []));
+  let page = layout(rest, top, before, budget, ctx);
   while (page.outletMost > share * page.visible && budget > outletMinStories) {
     budget -= 1;
-    const tighter = layout(rest, top, budget, ctx);
+    const tighter = layout(rest, top, before, budget, ctx);
     if (tighter.visible < page.visible) {
       budget += 1;
       break;
@@ -1133,7 +1146,7 @@ function layoutBelow(
     page = tighter;
   }
   // Laid out once more by the same rules, this time with notes on what found no place.
-  if (trace) layout(rest, top, budget, ctx, trace);
+  if (trace) layout(rest, top, before, budget, ctx, trace);
 
   const relaxed: Relaxation[] = [];
   if (page.outletMost > outletShareMax * page.visible) {
@@ -1155,13 +1168,15 @@ function layoutBelow(
  * One pass over the rest of the page with a fixed outlet budget. Each story is
  * claimed once, in this order: top block, videos, sections, more. So a video
  * may be in the top block, and is then not repeated among the videos; and one
- * that doesn't fit the videos block is an ordinary story of its section.
- * Satire is in none of them but the last ("More news"), with its label: under a heading that names
+ * that doesn't fit the videos block is an ordinary story of its section. What a full section has no
+ * room for is nowhere: "More news" holds what belongs to no section of this edition, and nothing else.
+ * Satire is in none of them but the last, with its label: under a heading that names
  * a country or a subject somebody could take it for news in passing.
  */
 function layout(
   rest: readonly Candidate[],
   top: readonly Candidate[],
+  before: ReadonlySet<SectionId>,
   budget: number,
   ctx: EditionContext,
   trace?: CompositionTrace,
@@ -1238,10 +1253,6 @@ function layout(
     if (group) group.push(c);
     else groups.set(c.section, [c]);
   }
-  const place = (id: SectionId): number => (S.order.includes(id) ? S.order.indexOf(id) : S.order.length);
-  const order = [...groups.keys()]
-    .filter((id) => groups.get(id)!.length >= S.minStories)
-    .sort((a, b) => place(a) - place(b) || byText(a, b));
   /** An outlet that has all its places already gets one more rather than that there is no picture, or one of a story fewer newsrooms report. */
   const pickBig = (group: readonly Candidate[]): Candidate | null => {
     const best = bigStoryOf(group, SECTION_RULES, ctx);
@@ -1250,8 +1261,7 @@ function layout(
   };
   const sections: Below["sections"] = [];
   let bigStoriesOver = false;
-  for (const id of order) {
-    if (sections.length >= S.max) break;
+  for (const id of sectionsFor(new Map([...groups].map(([id, group]) => [id, group.length])), before)) {
     // The big story is the strongest one, whatever the user likes; the others go by their interests.
     const group = groups.get(id)!;
     const big = pickBig(group);
@@ -1263,22 +1273,42 @@ function layout(
     sections.push({ id, row: claim(row) });
   }
 
-  // Homeless stories first; what a shown section had no room for only fills up.
   const shownIds = new Set(sections.map((s) => s.id));
-  const left = rest.filter((c) => !taken.has(c));
   const homed = (c: Candidate): boolean => c.section !== null && shownIds.has(c.section) && !c.satire;
-  const tail = [...left.filter((c) => !homed(c)), ...left.filter(homed)];
-  let more = rowOf(tail, M, Infinity);
+  const left = rest.filter((c) => !taken.has(c));
+  const homeless = left.filter((c) => !homed(c));
+  const big = pickBig(homeless);
+  const tail = big ? [big, ...homeless.filter((c) => c !== big)] : homeless;
+  let more: Row = { ...rowOf(tail, M, Infinity, big), lead: big };
   if (more.visible.length === 0) {
     // Every outlet left is at its budget: one row, rather than a button without a block.
-    more = { visible: tail.slice(0, S.rowSize), overflow: tail.slice(S.rowSize).slice(0, M.expandSize * M.maxExpansions) };
+    more = { visible: tail.slice(0, S.rowSize), overflow: tail.slice(S.rowSize).slice(0, M.expandSize * M.maxExpansions), lead: null };
   }
+  if (big && (shownPer.get(big.outlet) ?? 0) >= budget) bigStoriesOver = true;
   claim(more);
-  for (const c of trace ? tail : []) {
+  for (const c of trace ? left : []) {
     if (taken.has(c)) continue;
     trace!.omitted.set(c.story.leadUrl, { why: capped!.has(c) ? "outletCap" : c.section === null || c.satire || homed(c) ? "noRoom" : "noBlock" });
   }
   return { sections, videos, more, visible, outletMost: Math.max(0, ...shownPer.values()), bigStoriesOver };
+}
+
+/**
+ * Which sections an edition has, in the order of the page, by how many stories there are for each. Home, world
+ * and the user's region stand as soon as there is a row for them. The subjects follow the news: `subjectMinStories` make one a
+ * section, and one that was there before (`before`) stays with `subjectKeepStories`, so that the
+ * tabs don't come and go with a single story. Where there are too many the largest stay — but their place is always the
+ * same, or nobody would find them again.
+ */
+export function sectionsFor(sizes: ReadonlyMap<SectionId, number>, before: ReadonlySet<SectionId>): SectionId[] {
+  const { max, minStories, subjectMinStories, subjectKeepStories } = getConfig().ui.edition.section;
+  const size = (id: SectionId): number => sizes.get(id) ?? 0;
+  const places = PLACE_SECTIONS.filter((id) => size(id) >= minStories);
+  const subjects = SUBJECT_ROOTS.filter((id) => size(id) >= (before.has(id) ? subjectKeepStories : subjectMinStories))
+    // A stable sort: of equals the one that was there before, then the first on the page.
+    .sort((a, b) => size(b) - size(a) || Number(before.has(b)) - Number(before.has(a)))
+    .slice(0, Math.max(0, max - places.filter((id) => id !== "region").length));
+  return [...places, ...SUBJECT_ROOTS.filter((id) => subjects.includes(id))];
 }
 
 // ---- small helpers --------------------------------------------------------------

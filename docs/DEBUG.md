@@ -94,11 +94,12 @@ pages, newItems, exhausted, partial}` per "Look further back" and one
 
 The `section` channel shows how each story got its front-page section and flags:
 `{url, section, country, source, ld, breadcrumb, meta, flags}`, where `source` names what
-decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `news`, `mixed`, `outlet`,
-`tags`) and `country` whose affairs they are, if that matters. Whether that is home, and what is from the
-user's region, is worked out for the edition: `section`, `near` and `regional` of the items. A `null` section with labels in `ld`/`breadcrumb` usually
+decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `news`, `mixed`, `keywords`, `tags`; `usual`: what the outlet usually
+writes about; `topics`: nothing but what the story is about) and `country` whose affairs they are, if that matters (`DE+FR`: both). Whether
+that is home, and what is from the user's region, is worked out for the edition: `section`, `near` and `regional` of the
+items. A subject is named by its root in the topic tree. A `null` section, or `topics`, with labels in `ld`/`breadcrumb` usually
 means a word missing from `pipeline.sectionClassifier`, a wrong country a name in the topic
-dictionary ([TOPICS.md](TOPICS.md) §11).
+dictionary ([TOPICS.md](TOPICS.md) §11), a wrong subject by `topics` a topic under the wrong root (§3.4).
 
 The `language` channel carries one record per page that wasn't opened because its story is
 certainly in a language that wasn't chosen: `{url, title, lang, page}`. The language of every
@@ -162,8 +163,9 @@ The `edition` channel carries one record per composed edition (`compose` in
 lead, blocks: [{key, stories, overflow}], relaxed, pool, expired, excluded, read,
 candidates, sections, leadEligible, unplaced}`. `relaxed` lists every cap the pool
 didn't allow to keep, as `{cap, limit, actual}`; `sections` counts the candidates
-per section (`none`: no section known); `leadEligible` those that could have led, `0`
-if only an older story was left for the big picture, or none; `unplaced` stories aren't even behind a "More" button.
+per section, whether or not there is such a section in the edition (`none`: nobody knows where they belong); `leadEligible` those that could have led, `0`
+if only an older story was left for the big picture, or none; `unplaced` stories are nowhere on the page: above all what a
+full section had no room for.
 
 ```bash
 npm run debug -- samples edition 5
@@ -241,7 +243,9 @@ node --experimental-websocket scripts/dev/verify-front-page.mjs /tmp/shots still
 
 Scenarios: `stable` (five openings with refreshes in between show the identical page),
 `still` (no change in the DOM while the page is looked at), `update` (the button, past
-editions, Back, "Check for news"), `places` (tabs, history, scroll positions, a new tab),
+editions, Back, "Check for news"), `sections` (as many tabs as there can be at 1440, 1024, 768 and 390 px: one line that scrolls,
+fades and has the current one in view, keys and arrows, the contents list; a past edition with sections the current one hasn't),
+`places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
 down; offline), `woken` (the page is there before the network: for a moment, for longer, used

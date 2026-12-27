@@ -9,10 +9,12 @@ below was measured in December 2026 on the corpus described in §2.
 ## 1. What topics are for
 
 Publishers tag their stories; the app turns those tags into **topics**. They have
-four jobs: learn what the user is interested in, let the user see and steer it,
-hide or boost stories in the score ([SCORING.md](SCORING.md)), and say which
-hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9). They no longer provide the front page's sections — those
-come from the pages themselves (`pipeline/stages/SectionClassifier`). Where a story has no
+five jobs: learn what the user is interested in, let the user see and steer it,
+hide or boost stories in the score ([SCORING.md](SCORING.md)), say which
+hashtags are worth following ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §9), and give the front page its subjects: the roots of the
+tree are its sections, called what the dictionary calls them. Which section a story is in its page says first;
+its topics make that more precise, or say it where the page doesn't
+([ARCHITECTURE.md](ARCHITECTURE.md), "What the front page reads from an item"). Where a story has no
 tags that say anything, its headline does (§10).
 
 The first version folded tags algorithmically and derived a tree from which tags
@@ -158,7 +160,9 @@ traffic, the weather and the markets of December would have made up most of it.
 They all are topics as before, under the ids they had.
 
 **Four roots with a mark** (`byCountry`): politics, justice, conflict and disaster are subjects, but readers look for
-them under the country something happened in. `domain/taxonomy.ts` says what was measured.
+them under the country something happened in. `domain/taxonomy.ts` says what was measured. The other eleven can be sections of the
+front page, in the order of the table; `rubric` there says which of the four rubrics of publishers each belongs to
+("Wissen" covers technology, science, health, environment and weather), `isWhole` which of them stands for the rubric.
 
 **Chosen by hand** for this, in `curated.mjs`; everything else follows from the IPTC and the rules above:
 

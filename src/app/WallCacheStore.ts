@@ -17,8 +17,9 @@ const KEY = "wallItems";
  *  whether the user follows it (`followed`) — without them nothing could be gated.
  *  Rev 12: optional `publishedAt` — an old article without it would pass for new. Rev 13:
  *  `filed` — what a story says of its section, whoever reads it —, `near`, `flags.form`; the
- *  section `national`. */
-const REVISION = 13;
+ *  section `national`. Rev 14: `filed` names a subject of the topic tree, and says whether only the
+ *  topics lead there (`by`). */
+const REVISION = 14;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;

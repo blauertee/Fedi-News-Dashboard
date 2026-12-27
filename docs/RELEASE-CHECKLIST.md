@@ -70,8 +70,15 @@ Use an account of your own first. Its server sees every one of these steps.
       places are still being fetched; a minute or two later, without touching anything, that they are there → *Show new edition* → the tab.
       With no source from the area it says instead that there are too few stories.
 - [ ] Read the button below *In this edition* on the overview: it names the next section, home news by the country.
-- [ ] **Culture & life** → films, books, people, everyday life. No crime, accident, court case or weather
-      warning; those are under the country's name or *World*. And that section isn't full of police reports.
+- [ ] **Which sections there are.** With outlets only: home, *World* and four to six subjects, each with four stories or more
+      besides those on the overview; the next day mostly the same ones, always in the same order. Go through each: does a reader look for
+      these stories under that name? No crime, accident, court case or politics under a subject; those are under the country's name or
+      *World*, and those aren't full of police reports. For each that is wrong: *Explain the ranking* says what named the section; worth noting.
+- [ ] **More news** has a large picture, too, and holds what belongs nowhere else: stories one can't say a section for, and one or two
+      on a subject that has none today. Not a dozen from home or *World*.
+- [ ] **The tabs** with all sections, in a wide window, a narrow one and on a phone → one line; what doesn't fit fades at the edge;
+      the arrow there, a finger, or the arrow keys lead to the rest; the current one is always in view.
+- [ ] Open yesterday's edition from the line under the date → its own sections, also one there isn't today.
 - [ ] **The story at the top**, twice: with many newsrooms followed, it is one that several of them report
       ("Also in …"); with **three or four sources only**, it is a story one would put there, not simply the newest.
       No sport, no interview, nothing older than eight hours.

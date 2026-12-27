@@ -1,4 +1,4 @@
-import type { NearMark, NewsItem } from "../domain/models.js";
+import { rubricOf, type NearMark, type NewsItem } from "../domain/models.js";
 import type { EntityIndex, TopicEntity } from "../topics/EntityIndex.js";
 import { countryOfLabel, scanNames, withoutS } from "../topics/placeNames.js";
 import { foldKey, umlautKey } from "../topics/tagText.js";
@@ -207,9 +207,11 @@ export function regionalStories(items: readonly NewsItem[], isCurrent: (stamp: s
   const found = new Map<string, Regional>();
   for (const i of near) {
     const { place, by, sure, local, elsewhere } = i.near!;
-    const section = i.filed?.section;
+    // What its publisher calls it. What only its topics lead to doesn't stand against a place it names.
+    const section = i.filed?.by === "topics" ? undefined : i.filed?.section;
+    const rubric = section && rubricOf(section);
     // A match is a match, whichever town it is in.
-    if (section && ownSections.includes(section)) continue;
+    if (rubric && ownSections.includes(rubric)) continue;
     const home = fromHere(i);
     // What its page files under "abroad" is about abroad, whoever met here for it.
     const isAbroad = section === "world" && !local && by !== "address";

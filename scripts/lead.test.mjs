@@ -92,10 +92,10 @@ const byImportance = (pool, ctx = {}) => [...pool].sort((a, b) => E.importance([
 // Three steps, one after the other: the rule; the most important fresh story of any other section; the best older one.
 {
   const old = event("old", 3, { ageH: 12, popularity: 0.99 });
-  const usual = item("usual", { section: "economy", popularity: 0.05, ageH: 7 });
+  const usual = item("usual", { section: "business", popularity: 0.05, ageH: 7 });
   const others = [item("culture", { section: "culture", popularity: 0.4, ageH: 5 }), item("science", { section: "science", popularity: 0.6, ageH: 5.5 }), item("nowhere", { section: undefined, popularity: 0.2, ageH: 0.1 })];
   const barred = [
-    item("sport", { section: "sport", popularity: 0.99 }), item("talk", { section: "culture", popularity: 0.99, flags: { form: "interview" } }), item("joke", { section: "culture", popularity: 0.99, flags: { satire: true } }),
+    item("sport", { section: "sports", popularity: 0.99 }), item("talk", { section: "culture", popularity: 0.99, flags: { form: "interview" } }), item("joke", { section: "culture", popularity: 0.99, flags: { satire: true } }),
     item("live", { section: "science", popularity: 0.99, flags: { live: true } }), item("bare", { section: "science", popularity: 0.99, imageUrl: null }), item("tagesschau", { section: "culture", popularity: 0.99, title: "tagesschau in 100 Sekunden" }),
   ];
   const told = (pool, ctx = {}) => {
@@ -108,7 +108,7 @@ const byImportance = (pool, ctx = {}) => [...pool].sort((a, b) => E.importance([
   check("step 2: none of those: the most important fresh one, whatever its section — not the older one three newsrooms report", same(told([...old, ...others, ...barred]), is("leadFresh", "science", 3)), told([...old, ...others, ...barred]));
   check("…not the newest", told([...old, ...others]).lead === byImportance(others)[0] && told([...old, ...others]).lead !== "nowhere");
   const pair = event("pair", 2, { section: "culture", popularity: 0, ageH: 7.9 });
-  check("…by importance, in which newsrooms count, too: two of them are not enough for the first step outside the usual sections", told([...old, ...pair], together(old, pair)).step === "leadFresh" && told([...old, ...pair, usual], together(old, pair)).lead === "usual");
+  check("…but what two newsrooms report is step 1, wherever it stands, and goes before one's story from the usual sections", told([...old, ...pair], together(old, pair)).step === "leadCovered" && told([...old, ...pair, usual], together(old, pair)).lead === "pair-0");
   const { step, could, lead, large } = told([...old, ...barred, item("lone", { ageH: 9 })]);
   check("step 3: only what may never lead is fresh: the best older one", step === null && could === 0 && lead === null && large === "old-0", [step, could, lead, large]);
   // Far down: too light for the overview by itself.
@@ -117,15 +117,28 @@ const byImportance = (pool, ctx = {}) => [...pool].sort((a, b) => E.importance([
   check("…also if the only fresh one wouldn't have come onto the overview otherwise", same(told([...many, ...old, light]), is("leadFresh", "light", 1)), told([...many, ...old, light]));
 }
 {
-  const final = event("final", 6, { section: "sport", popularity: 0.99 });
-  const e = compose([...final, item("x", { popularity: 0.1 }), ...Array.from({ length: 4 }, (_, i) => item(`s${i}`, { section: "sport" }))], together(final));
+  const final = event("final", 6, { section: "sports", popularity: 0.99 });
+  const e = compose([...final, item("x", { popularity: 0.1 }), ...Array.from({ length: 4 }, (_, i) => item(`s${i}`, { section: "sports" }))], together(final));
   check("sport never leads the start view, not with six newsrooms", leadOf(e) === "x");
-  const only = compose([...final, item("s", { section: "sport" })], together(final));
+  const only = compose([...final, item("s", { section: "sports" })], together(final));
   check("…nor does it stand there for want of anything else", only.lead === null && (only.blocks[0].kind !== "briefing" || only.blocks[0].lead === null));
-  const sport = compose([...["national", "world", "economy"].flatMap((section) => event(section, 4, { section, popularity: 0.9 })), ...Array.from({ length: 6 }, (_, i) => item(`s${i}`, { section: "sport" }))]);
-  check("…its own section has it as large as any", sectionOf(sport, "sport")?.lead != null);
-  const culture = event("culture", 3, { section: "culture" });
-  check("another section leads once three newsrooms report it", leadOf(compose([...culture, item("x")], together(culture))) === "culture-0" && leadOf(compose([...culture.slice(1), item("x")], together(culture.slice(1)))) === "x");
+  const sport = compose([...["national", "world", "business"].flatMap((section) => event(section, 4, { section, popularity: 0.9 })), ...Array.from({ length: 6 }, (_, i) => item(`s${i}`, { section: "sports" }))]);
+  check("…its own section has it as large as any", sectionOf(sport, "sports")?.lead != null);
+}
+// What one newsroom reports leads from home, the world, the region and business; what two report, from anywhere.
+{
+  const from = (section, n) => { const one = event("one", n, { section, popularity: 0.99 }); return leadOf(compose([...one, item("x", { popularity: 0.1 })], together(one))); };
+  const usual = ["national", "world", "region", "business", "Arbeit (Sozialwissenschaften)"], others = ["technology", "science", "health", "environment", "Wetter", "culture", "Religion", "Ausbildung"];
+  check("one newsroom's story leads from the sections of the news and of business", usual.every((s) => from(s, 1) === "one-0"), usual.map((s) => from(s, 1)));
+  check("…not from the other subjects, nor from none", [...others, undefined].every((s) => from(s, 1) === "x"), others.map((s) => from(s, 1)));
+  check("two newsrooms are enough from any of them, or from none", [...usual, ...others, undefined].every((s) => from(s, 2) === "one-0"), others.map((s) => from(s, 2)));
+  check("…but for sport", from("sports", 1) === "x" && from("sports", 5) === "x");
+  const placed = item("placed", { section: "national", filed: { section: "national", country: "DE", by: "topics" }, popularity: 0.99 });
+  check("a story its topics put at home leads like any other from there", leadOf(compose([placed, item("x", { popularity: 0.1 })])) === "placed");
+  const trace = E.newTrace();
+  compose([item("y", { section: "culture" }), item("x")], {}, trace);
+  const said = trace.stories.find((s) => id(s.story.leadUrl) === "y").checks.find((c) => c.key === "section");
+  check("the reason names the sections, a rubric by all it covers", !said.ok && same([...said.with.sections.sections].sort(), [...usual].sort()) && said.with.count.count === 2, said);
 }
 for (const form of K.lead.barredForms) {
   const talk = event("talk", 3, { flags: { form } });
@@ -136,8 +149,8 @@ for (const form of K.lead.barredForms) {
 // ---- a section with nothing strong is a plain list ------------------------------------------------------------------
 
 {
-  const top = Array.from({ length: 12 }, (_, i) => item(`t${i}`, { section: ["national", "world", "economy"][i % 3], popularity: 0.9 }));
-  const row = (over) => Array.from({ length: 4 }, (_, i) => item(`c${i}`, { section: "culture", popularity: 0.3, ageH: 14 + i, ...over }));
+  const top = Array.from({ length: 12 }, (_, i) => item(`t${i}`, { section: ["national", "world", "business"][i % 3], popularity: 0.9 }));
+  const row = (over) => Array.from({ length: 6 }, (_, i) => item(`c${i}`, { section: "culture", popularity: 0.3, ageH: 14 + i, ...over }));
   const weak = compose([...top, ...row()]);
   check("a section of yesterday's light stories: a list, no picture", sectionOf(weak, "culture").lead === null && sectionOf(weak, "culture").stories.length === 3);
   check("…fresh ones are worth one", sectionOf(compose([...top, ...row({ ageH: 2 })]), "culture").lead !== null);
@@ -153,8 +166,8 @@ for (const form of K.lead.barredForms) {
   check("the overview has its best whatever that is worth", quiet.lead !== null);
 
   // One outlet has all its places already.
-  const plenty = Array.from({ length: 12 }, (_, i) => item(`p${i}`, { outletDomain: "viel.example", section: ["national", "world", "economy"][i % 3], popularity: 0.95, score: 0.95, ageH: 0.5 }));
-  const others = Array.from({ length: 14 }, (_, i) => item(`u${i}`, { section: ["national", "world", "economy"][i % 3], popularity: 0.4, score: 0.4 }));
+  const plenty = Array.from({ length: 12 }, (_, i) => item(`p${i}`, { outletDomain: "viel.example", section: ["national", "world", "business"][i % 3], popularity: 0.95, score: 0.95, ageH: 0.5 }));
+  const others = Array.from({ length: 14 }, (_, i) => item(`u${i}`, { section: ["national", "world", "business"][i % 3], popularity: 0.4, score: 0.4 }));
   const plain = Array.from({ length: 5 }, (_, i) => item(`w${i}`, { section: "culture", popularity: 0.1, score: 0.1, ageH: 3 }));
   const full = [item("full-0", { outletDomain: "viel.example", section: "culture", popularity: 0, score: 0, ageH: 12 }), item("full-1", { section: "culture", popularity: 0, score: 0, ageH: 12 })];
   const told = sectionOf(compose([...plenty, ...others, ...plain, ...full], together(full)), "culture");
@@ -166,7 +179,7 @@ for (const form of K.lead.barredForms) {
 {
   let seed = 3;
   const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
-  const pool = Array.from({ length: 90 }, (_, i) => item(`r${i}`, { ageH: random() * 30, popularity: random(), score: random(), outletDomain: `o${Math.floor(random() * 25)}.example`, section: ["national", "world", "economy", "culture", "sport", "science"][Math.floor(random() * 6)], ...(random() < 0.1 ? { flags: { form: "interview" } } : {}) }));
+  const pool = Array.from({ length: 90 }, (_, i) => item(`r${i}`, { ageH: random() * 30, popularity: random(), score: random(), outletDomain: `o${Math.floor(random() * 25)}.example`, section: ["national", "world", "business", "culture", "sports", "science"][Math.floor(random() * 6)], ...(random() < 0.1 ? { flags: { form: "interview" } } : {}) }));
   const groups = Array.from({ length: 6 }, (_, g) => pool.slice(g * 4, g * 4 + 1 + Math.floor(random() * 4)));
   const ctx = together(...groups);
   const trace = E.newTrace();

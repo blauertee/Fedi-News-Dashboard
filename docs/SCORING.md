@@ -478,7 +478,8 @@ A story may lead the overview by this rule if it
   letter or appeal, no market report or press review. They are recognised by the page's
   labels, the address, the headline, the teaser (`pipeline.storyFlagger.forms`);
 - is **no sport** (`barredSections`), however many report it: that leads its own section;
-- is from an eligible section, or reported by three newsrooms, whatever section they put it in;
+- is from home, the world, the user's region, or business and work (`eligibleSections`), or reported by **two newsrooms**, whatever section they
+  put it in, or none;
 - is **eight hours old at most**.
 
 **Fresh goes before old, in three steps** (`pickLead`):
@@ -491,12 +492,20 @@ A story may lead the overview by this rule if it
    overview that meet all but section and age, the one most newsrooms report, else the most important. The edition counts as having no
    lead then (`Edition.lead` is null).
 
+**Two newsrooms from anywhere, one only from the news.** Until 0.9.5 it took three, outside those four sections. But a quarter to a third of all stories had no section at
+all, among them much of the day's politics, and with a handful of sources hardly anything has three newsrooms: on 25 December
+a mother and child from Syria held at an airport, reported by two, lost to one paper's piece on a search in old
+files. What one newsroom alone reports still leads only from the sections of the news and of business: a
+single light story from culture or technology is what the overview should *not* open with. Those stories nobody had
+filed and whose topics place them at home or abroad count as from there. On 134 editions of cached days 7 have another
+lead. By the blind grades (below) that is neither better nor worse, 1.48 on average against 1.46: far too few cases to tell.
+
 So a science story of this afternoon goes before what three newsrooms reported last night. Until 0.9.4 was finished
 the second step was missing, and a small list of sources without a story from the usual sections led with yesterday's.
 The explanation says which step it was (`leadCovered` or `lead`, `leadFresh`, `leadNone`); where an edition is only
 worked out afterwards nobody knows, and it tells the rule (`leadRule`).
 
-**In a section** the same order and conditions hold, but for the section itself and the age, which may be a day —
+**In a section**, "More news" included, the same order and conditions hold, but for the section itself and the age, which may be a day —
 and the story has to be strong: two newsrooms, or an importance of 0.75 (`sectionMinImportance`; one newsroom's
 unremarkable story falls below it some twelve hours after it came). **Otherwise the section has no big picture**, it is a plain
 list. An outlet that has all its places on the page already yields to another of equal coverage, but

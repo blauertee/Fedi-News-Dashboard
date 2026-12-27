@@ -2,7 +2,7 @@ import { viewTab } from "./viewNames.js";
 import type { PastEditionInfo } from "../app/EditionStore.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
-import { editionDayLabel, editionLine, editionName, type FrontView, type ViewId } from "./frontPageModel.js";
+import { editionDayLabel, editionLine, editionName, slugOf, type FrontView, type ViewId } from "./frontPageModel.js";
 import { format, formatDay, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { arrowTarget, button, el } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
@@ -244,9 +244,9 @@ export class Masthead {
     this.tabOf = new Map(
       views.map(({ id }) => {
         const tab = button("tab", viewTab(id), () => this.actions.onView(id));
-        tab.id = `tab-${id}`;
+        tab.id = `tab-${slugOf(id)}`;
         tab.setAttribute("role", "tab");
-        tab.setAttribute("aria-controls", `view-${id}`);
+        tab.setAttribute("aria-controls", `view-${slugOf(id)}`);
         tab.dataset["label"] = viewTab(id);
         return [id, tab];
       }),

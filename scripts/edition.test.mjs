@@ -21,6 +21,8 @@ await loadConfig();
 const E = await import(`${B}/ui/editionLogic.js`);
 const { EditionStore } = await import(`${B}/app/EditionStore.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
+const { SECTION_IDS } = await import(`${B}/domain/models.js`);
+const { SUBJECT_ROOTS } = await import(`${B}/domain/taxonomy.js`);
 
 let passed = 0;
 const failures = [];
@@ -74,7 +76,8 @@ function item(id, over = {}) {
     ...rest,
   };
 }
-const SECTIONS = K.section.order;
+/** Some of them, in the order of the page. */
+const SECTIONS = ["national", "world", "region", "business", "science", "culture", "sports"];
 /** A pool like a real day's: every section, some without one, some videos, varied ages. */
 function realPool(n, outlets, seed = 1, over = () => ({})) {
   const r = rng(seed);
@@ -166,7 +169,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("top block: size, outlet and section caps hold or are reported", briefCaps);
   check("one outlet stays within its share of the page, or it is reported", share);
   check("sections: at most `max`, a full row each, only their own stories", headed);
-  check("sections keep the configured order", order);
+  check("sections keep the order of the page", order);
   check("section rows hold the per-outlet cap or report it", rows);
   check("a full page is about 40 stories", page >= 36 && page <= 42, String(page));
 
@@ -240,7 +243,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   };
   loses("without a picture", { imageUrl: null });
   loses("older than maxAgeMs", { ageH: K.lead.maxAgeMs / HOUR + 0.1, popularity: 1, sharers: Object.fromEntries(Array.from({ length: 9e3 }, (_, i) => [i, {}])) });
-  loses("from sport", { section: "sport" });
+  loses("from sport", { section: "sports" });
   loses("without a section", { section: undefined });
   loses("already read", { read: true });
   loses("an opinion piece", { flags: { opinion: true } });
@@ -264,9 +267,9 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     compose([item("pop", { section: "world", popularity: 0.95 }), item("prim", { section: "world", popularity: 0.3 })], null,
       ctx({ primarySources: new Set(["oprim.example"]) })).lead === "https://oprim.example/prim");
 
-  const none = compose([item(1, { section: "sport", popularity: 0.9 }), item(2, { section: "culture", popularity: 0.5 }), item(3, { popularity: 0.1 })]);
+  const none = compose([item(1, { section: "sports", popularity: 0.9 }), item(2, { section: "culture", popularity: 0.5 }), item(3, { popularity: 0.1 })]);
   check("none of the usual sections: another one's story leads, not the sport", none.lead === "https://o2.example/2" && top(none).length === 3, none.lead);
-  const nobody = compose([item(1, { section: "sport" }), item(2, { imageUrl: null })]);
+  const nobody = compose([item(1, { section: "sports" }), item(2, { imageUrl: null })]);
   check("nobody may lead: a top block without one", nobody.lead === null && top(nobody).length === 2);
   const flagged = compose(["opinion", "satire", "paywalled"].map((f, i) => item(i, { section: "world", flags: { [f]: true } })));
   check("flagged stories stay out of the top block but not off the page", top(flagged).length === 0 && pageUrls(flagged).length === 3);
@@ -278,7 +281,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     item("solo", { section: "world", popularity: 0.9 }),
     item("a", { section: "world", popularity: 0.2 }),
     item("b", { section: "world", popularity: 0.2 }),
-    item("c", { section: "sport" }),
+    item("c", { section: "sports" }),
   ];
   const [solo, a, b, c] = items.map((i) => i.canonicalUrl);
   const cluster = () => [{ leadUrl: a, memberUrls: [b, "https://gone.example/", solo] }, { leadUrl: b, memberUrls: [c] }];
@@ -327,20 +330,65 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
     one.blocks.map((b) => b.key).join() === "briefing,more" && top(one).length === K.briefing.minSize &&
     has(one, "briefing.perOutletMax") && has(one, "outletShareMax"));
 
-  const two = compose([0, 1].flatMap((n) => [item(`s${n}`, { section: "sport" })]).concat(Array.from({ length: 20 }, (_, i) => item(i, { section: "world", outletDomain: `o${i % 7}.example` }))));
+  const two = compose([0, 1].flatMap((n) => [item(`s${n}`, { section: "sports" })]).concat(Array.from({ length: 20 }, (_, i) => item(i, { section: "world", outletDomain: `o${i % 7}.example` }))));
   check("a section below minStories gets no heading; its stories aren't lost",
-    !block(two, "section:sport") && ["s0", "s1"].every((id) => pageUrls(two).some((u) => u.endsWith(`/${id}`))));
+    !block(two, "section:sports") && ["s0", "s1"].every((id) => pageUrls(two).some((u) => u.endsWith(`/${id}`))));
 }
 
-// Section order: fixed, whatever the user likes; affinity only settles what the config leaves open.
+// ---- which sections an edition has ---------------------------------------------------------------
+
+{
+  /** So many stories of each section, by ever other outlets, and a full overview that takes none of them. `tag`: of another edition. */
+  const day = (sizes, over = {}, tag = "top") => [
+    ...Array.from({ length: K.briefing.size }, (_, i) => item(`${tag}${i}`, { popularity: 1, sharers: Object.fromEntries(Array.from({ length: 50 }, (_, n) => [`t${i}-${n}`, {}])), section: ["national", "world", "politics"][i % 3] })),
+    ...Object.entries(sizes).flatMap(([s, n]) => Array.from({ length: n }, (_, i) => item(`${s}-${i}`.replace(/[^\w-]/g, "_"), { ...(s === "none" ? {} : { section: s }), popularity: 0.1, score: 0.1 + i / 100, ageH: 7, ...over }))),
+  ];
+  const shown = (e) => e.blocks.filter((b) => b.kind === "section").map((b) => b.section);
+  const tabs = (sizes, before = null) => shown(compose(day(sizes), before && compose(day(before, {}, "then"), null, ctx({ now: NOW - HOUR })))).join();
+  const inMore = (e, name) => urlsOf([...block(e, "more").stories, ...block(e, "more").overflow]).some((u) => u.includes(`/${name}-`));
+
+  check("every subject of the topic tree can be a section, politics and the like can't", SECTION_IDS.join() === ["national", "world", "region", ...SUBJECT_ROOTS].join() && SUBJECT_ROOTS.length === 11 && !SECTION_IDS.includes("politics"));
+  const { subjectMinStories: least, subjectKeepStories: keep, minStories, max } = K.section;
+  check("the numbers: four stories for a subject, three to stay, eight sections", least === 4 && keep === 3 && max === 8 && minStories === 3);
+  const frame = { national: 9, world: 9 };
+  check("four stories make a subject a section", tabs({ ...frame, health: least }) === "national,world,health", tabs({ ...frame, health: least }));
+  check("…three don't, and they are among the rest", tabs({ ...frame, health: least - 1 }) === "national,world" && inMore(compose(day({ ...frame, health: least - 1 })), "health"));
+  check("…unless it was there in the edition before", tabs({ ...frame, health: keep }, { ...frame, health: 5 }) === "national,world,health");
+  check("…two are too few even then", tabs({ ...frame, health: keep - 1 }, { ...frame, health: 5 }) === "national,world");
+  check("…nor does it help that another one was there", tabs({ ...frame, health: keep }, { ...frame, culture: 5 }) === "national,world");
+  check("home, world and the region stand with three, as ever", tabs({ national: 3, world: 3, region: 3 }) === "national,world,region" && tabs({ ...frame, region: 2 }) === "national,world");
+  check("stories on the overview don't count for it", !shown(compose(Array.from({ length: least }, (_, i) => item(`only${i}`, { section: "health", popularity: 0.9 })))).includes("health"));
+
+  // More subjects than room.
+  const many = { business: 9, technology: 8, science: 7, health: 6, environment: 5, culture: 12, Religion: 4, sports: 20 };
+  check("too many: the largest stay, in the order of the page", tabs({ ...frame, ...many }) === "national,world,business,technology,science,health,culture,sports", tabs({ ...frame, ...many }));
+  check("…the region comes on top", tabs({ ...frame, region: 3, ...many }) === "national,world,region,business,technology,science,health,culture,sports");
+  check("…without foreign news there is room for one more", tabs({ national: 9, ...many }) === "national,business,technology,science,health,environment,culture,sports");
+  const left = compose(day({ ...frame, ...many }));
+  check("…what got none is among the rest", inMore(left, "environment") && inMore(left, "Religion"));
+  check("as many for two: the one that was there stays", tabs({ ...frame, ...many, environment: 6 }) === "national,world,business,technology,science,health,culture,sports" && tabs({ ...frame, ...many, environment: 6 }, { ...frame, ...many, health: 0, environment: 6 }) === "national,world,business,technology,science,environment,culture,sports");
+  check("never sorted by size: a day of sport and a day without have the same order", tabs({ ...frame, sports: 40, business: 4 }) === "national,world,business,sports");
+  check("a root nobody looks for under its own name is no section, however many stories say so", tabs({ ...frame, politics: 30 }) === "national,world");
+  const e = compose(day({ ...frame, ...many }));
+  check("each story says where it belongs, section or not", e.blocks.flatMap((b) => [...b.stories, ...b.overflow]).filter((s) => s.leadUrl.includes("/Religion-")).every((s) => s.section === "Religion") && [...block(compose(day({ none: 5 })), "more").stories].some((s) => !("section" in s)));
+
+  // ---- the rest
+  const full = day({ national: 40, world: 6, none: 2 });
+  const f = compose(full), rest = block(f, "more");
+  check("what a full section has no room for isn't among the rest", rest.stories.length === 2 && rest.overflow.length === 0 && rest.stories.every((s) => s.leadUrl.includes("/none-")), rest);
+  check("…and where everything has a section there is no rest", !block(compose(day({ national: 40, world: 6 })), "more"));
+  const report = E.composeWithReport(full, null, ctx()).report;
+  check("…it is counted as without a place", report.unplaced === 40 - K.section.rowSize - K.section.expandSize * K.section.maxExpansions, report);
+  const strong = day({ ...frame, none: 6 }, { ageH: 1, popularity: 0.5 });
+  check("the rest has a big picture, by the rule of the sections", block(compose(strong), "more").lead === block(compose(strong), "more").stories[0].leadUrl);
+  check("…none if nothing is strong enough", block(compose(day({ ...frame, none: 6 }, { ageH: 20 })), "more").lead === null);
+  check("…a joke is none, nor a column", block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { satire: true } } : i))), "more").lead === null && block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { opinion: true } } : i))), "more").lead === null);
+}
+
+// Section order: fixed, whatever the user likes.
 {
   const pool = SECTIONS.flatMap((s, i) => Array.from({ length: 8 }, (_, j) => item(`${s}${j}`, { section: s, outletDomain: `o${(i + j) % 9}.example`, score: i / 10 })));
-  const keys = () => compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section);
-  check("section order ignores scores", keys().join() === SECTIONS.join());
-  const saved = K.section.order;
-  K.section.order = ["national", "world"];
-  check("sections the order leaves out follow, always in the same order", keys().join() === "national,world,culture,economy,region,science,sport", keys().join());
-  K.section.order = saved;
+  check("section order ignores scores", compose(pool).blocks.filter((b) => b.kind === "section").map((b) => b.section).join() === SECTIONS.join());
 }
 
 // ---- videos ----------------------------------------------------------------------------------

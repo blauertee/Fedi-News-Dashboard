@@ -298,8 +298,6 @@
         "landtagswahl", "landesregierung", "ministerpraesident", "koalition", "buergergeld",
         "grundsicherung", "mindestlohn", "innenministerium"
       ],
-      "everydayRoots": ["culture", "Religion", "Ausbildung", "society", "Weihnachten", "Familie", "Lebensstil"],
-      "graveRoots": ["justice", "disaster", "conflict"],
       "tagHints": {
         "economy": [
           "wirtschaft", "wirtschaftspolitik", "boerse", "aktien", "dax", "inflation", "konjunktur", "ezb",
@@ -1271,7 +1269,7 @@
         "barredForms": ["interview", "feature", "appeal", "digest"],
         "primarySourceBonus": 0.3,
         "clusterMinOutlets": 2,
-        "anySectionMinOutlets": 3,
+        "anySectionMinOutlets": 2,
         "formatPatterns": [
           "\\bin 100 sekunden\\b",
           "\\blive-?(blog|ticker)\\b",
@@ -1292,8 +1290,9 @@
         "perTagMax": 2
       },
       "section": {
-        "order": ["national", "world", "region", "economy", "science", "culture", "sport"],
-        "max": 7,
+        "max": 8,
+        "subjectMinStories": 4,
+        "subjectKeepStories": 3,
         "rowSize": 3,
         "expandSize": 3,
         "maxExpansions": 2,

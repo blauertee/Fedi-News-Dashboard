@@ -1,5 +1,5 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import type { NewsItem, SectionId } from "../domain/models.js";
+import { rubricOf, type NewsItem, type RubricId, type SectionId } from "../domain/models.js";
 import type { SectionSource } from "../pipeline/stages/SectionClassifier.js";
 import { sectionOf } from "../pipeline/stages/StoryClassifier.js";
 import { languageOfStory } from "../pipeline/storyLanguage.js";
@@ -21,7 +21,7 @@ export interface StoryOrigins {
 }
 
 /** One country's affairs are national for some and the world for others. */
-const isSame = (filed: SectionId, placed: SectionId | undefined): boolean => filed === placed || [filed, placed].every((s) => s === "national" || s === "world");
+const isSame = (filed: SectionId | RubricId, placed: SectionId | undefined): boolean => filed === placed || [filed, placed].every((s) => s === "national" || s === "world");
 
 export type OriginatedItem = Pick<NewsItem, "canonicalUrl" | "title" | "description" | "tags" | "topics" | "outletDomain" | "sharers" | "section" | "lang">;
 
@@ -46,7 +46,7 @@ export async function originsOf(storage: StorageFacade, item: OriginatedItem): P
   const usual = (await SourceBook.open(storage)).usualSection(outlet);
   return {
     topics,
-    section: section?.section && isSame(section.section, item.section) ? section.source : usual && isSame(usual, item.section) ? "outlet" : null,
+    section: section?.section && isSame(section.section, item.section) ? section.source : usual && item.section && isSame(usual, rubricOf(item.section)) ? "outlet" : null,
     languageByWords: lang !== null && languageOfStory({ title, description, url }).lang === lang,
   };
 }

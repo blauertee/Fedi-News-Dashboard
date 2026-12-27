@@ -131,21 +131,20 @@ export interface Strings {
     overdue: string;
     toCurrent: string;
   };
-  /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. Read them through ui/viewNames.ts. */
+  /**
+   * The views of an edition: full names, tab names, the way from one to the next. The subjects among the sections have
+   * no words here: they are called what the topic dictionary calls them, and stand in the general sentences. Read all through ui/viewNames.ts.
+   */
   view: {
     tabsLabel: string;
     /** Fills `{country}` as long as nobody knows which country the user is at home in. */
     homeNews: string;
     names: {
       overview: string;
-      /** `{country}` — here and in the three groups below */
+      /** `{country}` — here and in the tabs */
       national: string;
       world: string;
       region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
       videos: string;
       more: string;
     };
@@ -154,10 +153,6 @@ export interface Strings {
       national: string;
       world: string;
       region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
       videos: string;
       more: string;
     };
@@ -169,24 +164,14 @@ export interface Strings {
     contents: string;
     alreadyInOverview: string;
     goTo: {
-      national: string;
-      world: string;
-      region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
+      /** `{section}`, a name without an article: "Weiter: Wirtschaft", "Weiter: Deutschland" */
+      section: string;
       videos: string;
       more: string;
     };
     endOf: {
-      national: string;
-      world: string;
-      region: string;
-      economy: string;
-      science: string;
-      culture: string;
-      sport: string;
+      /** `{section}` */
+      section: string;
       videos: string;
       more: string;
     };
@@ -321,6 +306,8 @@ export interface Strings {
       byScore: string;
       /** `{rank}` `{of}` */
       rank: string;
+      /** On a story among the rest whose subject has no section in this edition; `{section}` */
+      noSection: string;
     };
     placeWhy: {
       lead: string;
@@ -680,6 +667,8 @@ export interface Strings {
       section: string;
       sectionNone: string;
       sectionPage: string;
+      /** `{how}` — one of these, made more precise by the topics */
+      sectionNarrowed: string;
       sectionBy: {
         url: string;
         politics: string;
@@ -688,6 +677,8 @@ export interface Strings {
         keywords: string;
         outlet: string;
         tags: string;
+        topics: string;
+        others: string;
       };
       /** Why it counts as from the user's region; `{place}` */
       regionBy: {

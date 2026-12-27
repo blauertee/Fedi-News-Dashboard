@@ -98,10 +98,6 @@
       "national": "{country}",
       "world": "World",
       "region": "Your region",
-      "economy": "Business & money",
-      "science": "Science & technology",
-      "culture": "Culture & life",
-      "sport": "Sport",
       "videos": "Worth watching",
       "more": "More news"
     },
@@ -110,10 +106,6 @@
       "national": "{country}",
       "world": "World",
       "region": "Region",
-      "economy": "Business",
-      "science": "Science",
-      "culture": "Culture",
-      "sport": "Sport",
       "videos": "Watch",
       "more": "More"
     },
@@ -123,24 +115,12 @@
     "contents": "In this edition",
     "alreadyInOverview": "Already in the overview",
     "goTo": {
-      "national": "On to: {country}",
-      "world": "On to World",
-      "region": "On to your region",
-      "economy": "On to Business & money",
-      "science": "On to Science & technology",
-      "culture": "On to Culture & life",
-      "sport": "On to Sport",
+      "section": "On to: {section}",
       "videos": "On to Worth watching",
       "more": "On to the rest of the news"
     },
     "endOf": {
-      "national": "That was: {country}.",
-      "world": "That was World.",
-      "region": "That was your region.",
-      "economy": "That was Business & money.",
-      "science": "That was Science & technology.",
-      "culture": "That was Culture & life.",
-      "sport": "That was Sport.",
+      "section": "That was: {section}.",
       "videos": "Those were the videos.",
       "more": "That was the rest of the news."
     },
@@ -241,7 +221,8 @@
       "readInstead": "What was read",
       "byImportance": "Rank by importance",
       "byScore": "Rank by personal score",
-      "rank": "{rank} of {of}"
+      "rank": "{rank} of {of}",
+      "noSection": "“{section}” has no section of its own in this edition: there are too few stories, or others have more."
     },
     "placeWhy": {
       "lead": "The big picture of the overview goes to what most newsrooms report. If no story that meets all conditions for it is reported by more than one, importance decides.",
@@ -284,7 +265,7 @@
       "member": "Same event as another story",
       "outletCap": "Enough from this outlet already",
       "noRoom": "No room left",
-      "noBlock": "Too few stories in its section",
+      "noBlock": "No section for it in this edition",
       "tagLimit": "Enough stories via hashtags already",
       "tagRepeat": "Something like it is there already",
       "tagFlagged": "Via hashtag, but opinion, satire or paywalled",
@@ -536,6 +517,7 @@
       "section": "Section",
       "sectionNone": "none recognized",
       "sectionPage": "by what the article's page says",
+      "sectionNarrowed": "{how}, and more precisely by its topics",
       "sectionBy": {
         "url": "seen from the article's address",
         "politics": "politics; at home or abroad by tags and headline",
@@ -543,7 +525,9 @@
         "mixed": "miscellaneous, placed by keywords and headline",
         "keywords": "by its tags, against its rubric",
         "outlet": "as nearly all stories of this outlet",
-        "tags": "by tags and headline"
+        "tags": "by tags and headline",
+        "topics": "by its topics; politics, crime, wars and disasters by country",
+        "others": "as other articles on the same event"
       },
       "regionBy": {
         "title": "the headline names “{place}”, a place in your region",

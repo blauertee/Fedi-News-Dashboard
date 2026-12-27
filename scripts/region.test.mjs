@@ -324,9 +324,9 @@ function world({ fail, consent = true } = {}) {
 const gazetteer = await new GazetteerClient(wikidata().net).fetch(2763586);
 const places = new RegionPlaces(gazetteer, dictionary);
 let serial = 0;
-const story = (title, { url = `https://blatt.example/news/${++serial}-x`, tags = [], description = "", section, country, lang = "de" } = {}) => ({
+const story = (title, { url = `https://blatt.example/news/${++serial}-x`, tags = [], description = "", section, country, by, lang = "de" } = {}) => ({
   canonicalUrl: url, title, description, tags, lang, outletDomain: new URL(url).hostname, sharers: {},
-  ...(section || country ? { filed: { ...(section ? { section } : {}), ...(country ? { country } : {}) } } : {}),
+  ...(section || country ? { filed: { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(by ? { by } : {}) } } : {}),
 });
 const marked = (item) => Object.assign(item, { near: nearMark(item, places, "t") });
 const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s) => s === "t", isMarked).get(item.canonicalUrl) ?? null;
@@ -344,6 +344,8 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
     ["two tags", story("Schule wird größer", { tags: ["Alpbach", "Innsbruck"] })],
     ["a tag the teaser names, too", story("Schule wird größer", { tags: ["Alpbach"], description: "In Alpbach wird gebaut." })],
     ["whatever its page files it under", story("Oper in Innsbruck eröffnet", { section: "culture" })],
+    ["whatever its topics come to: only the publisher's own word keeps a story elsewhere", story("Innsbruck baut ein Stadion", { section: "sports", by: "topics" })],
+    ["…or home news", story("Rat in Innsbruck stimmt zu", { section: "world", by: "topics" })],
   ];
   for (const [name, item] of yes) check(`from there: ${name}`, why(item) !== null, item.near);
   const no = [
@@ -352,7 +354,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
     ["a single tag", story("Minister tritt zurück", { tags: ["Innsbruck"] })],
     ["a people that sounds like it", story("Alpen: viel Schnee")],
     ["written small", story("ein alpbach im gebirge")],
-    ["sport: a town is a team there", story("Innsbruck schlägt Salzburg", { section: "sport" })],
+    ["sport: a town is a team there", story("Innsbruck schlägt Salzburg", { section: "sports" })],
     ["what its page files under abroad", story("Außenminister treffen sich in Innsbruck", { section: "world" })],
     ["a longer name with the region's in it", story("Osttirol-Haus in Tirolersdorf")],
   ];
@@ -379,7 +381,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   check("a broadcaster with a page for every Land isn't, only its page for this one", same([...found(wide).keys()].map((u) => u.split("/")[4]), ["tirol", "tirol", "tirol"]), [...found(wide).keys()]);
   const chosen = local("neu.example", ["Neue Bänke für den Park"]);
   const plain = marked(story("Chor sucht Stimmen", { url: "https://neu.example/a/x-y" }));
-  const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "economy" }));
+  const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "business" }));
   check("the helper's word holds from the first story: local pages, and those without a section", found([...chosen, plain, filed], (i) => i.outletDomain === "neu.example").size === 2);
 }
 

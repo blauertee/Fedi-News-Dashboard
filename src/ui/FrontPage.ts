@@ -1,4 +1,4 @@
-import { setViewCountry, viewEnd, viewGoTo, viewName } from "./viewNames.js";
+import { setViewsOf, viewEnd, viewGoTo, viewName } from "./viewNames.js";
 import type { Place } from "../app/EditionStore.js";
 import type { Daypart } from "./editionLogic.js";
 import { titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
@@ -13,6 +13,7 @@ import {
   frontViews,
   isFinished,
   nextView,
+  slugOf,
   zonesOf,
   type FrontView,
   type InnerViewId,
@@ -77,8 +78,8 @@ interface Entry {
 const HISTORY_KEY = "fediFrontPage";
 
 /**
- * The front page: an edition as a few short views — the overview, one per
- * section, the videos, the rest — with the top line and the tabs above them.
+ * The front page: an edition as a few short views — the overview, one for each
+ * section it has, the videos, the rest — with the top line and the tabs above them.
  *
  * An edition is drawn once and then stands still. The only things that change are
  * those the user causes (read, saved, dismissed, "Also in …"), none of which moves
@@ -262,7 +263,7 @@ export class FrontPage {
     this.saved = new Set(state.saved);
     this.away = new Set(state.dismissed);
     this.broken = new Set(state.broken);
-    setViewCountry(page.country);
+    setViewsOf(page);
     this.views = frontViews(page);
     const place = state.place?.edition === page.id ? state.place : null;
     this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
@@ -280,7 +281,7 @@ export class FrontPage {
     const titled = (p: EditionPage): EditionPage & { title: string } => ({ ...p, title: titleOf(p) });
     this.masthead.setEdition(titled(page), this.isPast ? titled(current!) : null);
     this.refreshFinished();
-    const start = this.views.find((v) => v.id === place?.view)?.id ?? this.views[0]?.id ?? "overview";
+    const start = (place && this.viewCalled(place.view)) ?? this.views[0]?.id ?? "overview";
     const y = start === place?.view ? place.y : 0;
     this.setUpdate(this.update); // before there are stories to keep in their place: the room it takes is part of the drawing
     this.select(start, y);
@@ -420,9 +421,9 @@ export class FrontPage {
   private draw(v: FrontView): HTMLElement {
     const s = getStrings();
     const section = el("section", "view");
-    section.id = `view-${v.id}`;
+    section.id = `view-${slugOf(v.id)}`;
     section.setAttribute("role", "tabpanel");
-    section.setAttribute("aria-labelledby", `tab-${v.id}`);
+    section.setAttribute("aria-labelledby", `tab-${slugOf(v.id)}`);
     section.tabIndex = -1;
     section.append(el("h1", "vh", viewName(v.id)));
     const watching = v.id === "videos";
@@ -581,8 +582,8 @@ export class FrontPage {
     if (!this.page) return;
     if (!entry) {
       if (state !== null) return; // the video player's, by Forward
-      // An address like "#sport" was typed.
-      const named = this.viewInAddress();
+      // An address like "#sports" was typed.
+      const named = this.viewCalled(location.hash.slice(1));
       if (named && named !== this.view) this.go(named);
       return;
     }
@@ -608,8 +609,8 @@ export class FrontPage {
     return named ? { view: named, y: 0 } : null;
   }
 
-  private viewInAddress(): ViewId | null {
-    return this.views.find((v) => v.id === location.hash.slice(1))?.id ?? null;
+  private viewCalled(name: string): ViewId | null {
+    return this.views.find((v) => v.id === name || slugOf(v.id) === name)?.id ?? null;
   }
 
   /** Bring keyboard and screen reader to the view on screen. */

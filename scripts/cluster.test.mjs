@@ -397,7 +397,7 @@ const FLOOD_2 = ["DR Kongo: Mindestens 115 Tote nach schwerem Regen in Kinshasa"
 
 {
   const end = Date.parse("2026-12-24T19:00:00Z");
-  const sections = ["world", "national", "economy", "science", "culture"];
+  const sections = ["world", "national", "business", "science", "culture"];
   const page = news
     .filter((_, n) => at[n] <= end && at[n] > end - 24 * HOUR)
     .map((i, n) => ({ ...i, section: sections[n % sections.length], popularity: 0.3 + (n % 7) / 20 }));

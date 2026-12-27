@@ -9,9 +9,20 @@
  * none of them stands on its own.
  */
 
+/**
+ * What publishers call the subjects on their own pages: "Wirtschaft", "Wissen", "Kultur", "Sport" and their
+ * kin (`pipeline.sectionClassifier.aliases`). Broader than a root: under "Wissen" they file technology
+ * and health as well.
+ */
+export type SubjectRubric = "economy" | "science" | "culture" | "sport";
+
 /** A top-level category of the topic tree. */
 export interface TopicRoot {
   id: TopicId;
+  /** Which rubric publishers file its stories under. Every root has one that isn't `byCountry`: those can be sections of the page. */
+  rubric?: SubjectRubric;
+  /** A story of that rubric is this one's, unless its topics name another root of the same rubric. */
+  isWhole?: true;
   /**
    * A subject of its own, but not one readers look for under its own name: they look under the
    * country it happened in. Newsrooms do the same: of the stories of December 2026 that had a
@@ -29,20 +40,22 @@ export interface TopicRoot {
  * the name of a section (docs/TOPICS.md §3.4). Structural: the dictionary is built for exactly
  * these (`BRANCH` in scripts/dev/topics/curated.mjs), and `scripts/topics.test.mjs` holds the two together.
  * How they are called, the dictionary says (`topicLabel`).
+ *
+ * The page's sections stand in this order, whichever of them an edition has (`ui/editionLogic`).
  */
 export const TOPIC_ROOTS: readonly TopicRoot[] = [
   { id: "politics", byCountry: true },
-  { id: "business" },
-  { id: "Arbeit (Sozialwissenschaften)" },
-  { id: "technology" },
-  { id: "science" },
-  { id: "health" },
-  { id: "environment" },
-  { id: "Wetter" },
-  { id: "culture" },
-  { id: "Religion" },
-  { id: "Ausbildung" },
-  { id: "sports" },
+  { id: "business", rubric: "economy", isWhole: true },
+  { id: "Arbeit (Sozialwissenschaften)", rubric: "economy" },
+  { id: "technology", rubric: "science" },
+  { id: "science", rubric: "science", isWhole: true },
+  { id: "health", rubric: "science" },
+  { id: "environment", rubric: "science" },
+  { id: "Wetter", rubric: "science" },
+  { id: "culture", rubric: "culture", isWhole: true },
+  { id: "Religion", rubric: "culture" },
+  { id: "Ausbildung", rubric: "culture" },
+  { id: "sports", rubric: "sport", isWhole: true },
   { id: "justice", byCountry: true },
   { id: "conflict", byCountry: true },
   { id: "disaster", byCountry: true },
@@ -50,6 +63,14 @@ export const TOPIC_ROOTS: readonly TopicRoot[] = [
 
 /** Their ids. */
 export const SEED_TOPIC_ROOTS: readonly TopicId[] = TOPIC_ROOTS.map((r) => r.id);
+
+/** The roots that can be sections of the page, in its order. */
+export const SUBJECT_ROOTS: readonly TopicId[] = TOPIC_ROOTS.filter((r) => !r.byCountry).map((r) => r.id);
+
+/** The root a story of a rubric belongs to if its topics say nothing more precise. */
+export function wholeOf(rubric: SubjectRubric): TopicId {
+  return TOPIC_ROOTS.find((r) => r.rubric === rubric && r.isWhole)!.id;
+}
 
 /**
  * A topic's identity (`topics/TopicLinker`): for one the dictionary or Wikipedia

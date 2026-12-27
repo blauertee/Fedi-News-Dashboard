@@ -242,7 +242,7 @@ async function load(timeline, pages, languages = null) {
 // ---- strictly these languages ---------------------------------------------------------------
 
 const NOW = new Date(2026, 11, 22, 18, 0).getTime();
-const SECTIONS = getConfig().ui.edition.section.order;
+const SECTIONS = ["national", "world", "region", "business", "science", "culture", "sports"];
 const item = (id, over = {}) => {
   const outletDomain = over.outletDomain ?? `o${id}.example`;
   return {

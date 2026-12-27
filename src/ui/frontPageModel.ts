@@ -15,6 +15,9 @@ export type ViewId = "overview" | SectionId | "videos" | "more";
 /** Every view but the first: the ones a contents line and a "Next" button lead to. */
 export type InnerViewId = Exclude<ViewId, "overview">;
 
+/** A view's id as it stands in an address ("#arbeit-sozialwissenschaften") and in the ids of elements, which know no spaces. */
+export const slugOf = (id: ViewId): string => id.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
 export interface FrontView {
   id: ViewId;
   /** The larger story at the top; null where none stands out. */
@@ -35,12 +38,13 @@ export function frontViews(page: EditionPage): FrontView[] {
   const of = (kind: string): StorySnapshot[] => page.blocks.find((b) => b.kind === kind)?.stories ?? [];
   const top = of("briefing");
   const sections = page.blocks.filter((b) => b.kind === "section");
+  const more = page.blocks.filter((b) => b.kind === "more");
   const inner: FrontView[] = [
     ...sections.map((b) => view(b.section!, b.stories, leadOf(b), "sectionLead")),
     // The first video carries the buttons that start them, so there is always one.
     ...split("videos", of("videos"), of("videos").find(mayLead) ?? of("videos")[0] ?? null, "videoLead"),
-    // They belong together only because they fit nowhere else: none leads, and a joke or a column doesn't open them.
-    ...split("more", [...of("more")].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), null),
+    // A section like the others; but where nothing in it is worth a big picture, a joke or a column doesn't open it.
+    ...more.map((b) => view("more", [...b.stories].sort((a, b) => Number(mayLead(b)) - Number(mayLead(a))), leadOf(b), "sectionLead")),
   ].map((v) => ({ ...v, already: top.filter((s) => (v.id === "videos" ? s.kind === "video" && s.video !== undefined : s.section === v.id)) }));
   const briefing = page.blocks.find((b) => b.kind === "briefing");
   const overview = view("overview", top, briefing ? leadOf(briefing) : null, page.lead === null ? "leadNone" : "lead");
@@ -53,7 +57,7 @@ function leadOf({ lead, stories }: PageBlock): StorySnapshot | null {
   return stories.find((s) => s.url === lead) ?? null;
 }
 
-function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null = null): FrontView[] {
+function split(id: InnerViewId, stories: StorySnapshot[], lead: StorySnapshot | null, why: string | null): FrontView[] {
   return stories.length === 0 ? [] : [view(id, stories, lead, why)];
 }
 
@@ -61,7 +65,7 @@ function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null, 
   return { id, lead, leadWhy: lead && why, stories: stories.filter((s) => s !== lead), followUps: [], topics: [], already: [] };
 }
 
-/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (in the others the composer sees to that). */
+/** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (elsewhere the composer sees to that). */
 function mayLead({ flags }: StorySnapshot): boolean {
   return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
 }

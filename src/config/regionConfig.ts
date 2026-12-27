@@ -1,4 +1,4 @@
-import type { SectionId } from "../domain/models.js";
+import type { RubricId } from "../domain/models.js";
 
 /**
  * The `region` slice of the config: the user's own region (src/region/*). `Config.ts` puts it in its
@@ -48,8 +48,8 @@ export interface RegionConfig {
     homeMinShare: number;
     /** … and this many times as many as have an address that names a place outside. */
     homeOverOthers: number;
-    /** Sections a story stays in although it is from the region. */
-    ownSections: SectionId[];
+    /** Rubrics whose stories stay where they are although they are from the region. */
+    ownSections: RubricId[];
   };
 }
 

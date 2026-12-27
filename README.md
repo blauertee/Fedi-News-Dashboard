@@ -1067,7 +1067,8 @@ the screen stays where it is — the one rule behind everything here.
 - **Composing** ([`editionLogic`](src/ui/editionLogic.ts), pure): items that report the
   same event become one story ([`StoryClusterer`](src/pipeline/StoryClusterer.ts)). The top
   block goes by importance — recency, how many outlets report it, popularity — with
-  limits per outlet and section; interests play no part there. The sections go by the
+  limits per outlet and section; interests play no part there. Below it, home, the world, the user's region, and the
+  subjects the day's stories are about: which ones there are follows the news, their order never changes. The sections go by the
   personalised score. Read, dismissed and hidden stories stay out, satire and opinion
   out of the top.
 - **When there is a new one** (`decideEdition`): on opening or coming back to the page

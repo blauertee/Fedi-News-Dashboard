@@ -1,4 +1,5 @@
 import type { ContentKind, NewsItem, SectionId, StoryFlags, VideoInfo } from "../domain/models.js";
+import type { TopicNames } from "../topics/topicNames.js";
 import type { BlockKind, Daypart, Edition, Story } from "./editionLogic.js";
 import { getConfig } from "../config/Config.js";
 import { cameOutOn } from "../util/age.js";
@@ -31,6 +32,7 @@ export interface StorySnapshot {
   /** When it came out, never later than the post (`util/age`); ISO 8601. */
   publishedAt: string;
   kind: ContentKind;
+  /** Where it belongs (`Story.section`). */
   section?: SectionId;
   flags?: StoryFlags;
   video?: VideoInfo;
@@ -66,6 +68,8 @@ export interface EditionPage {
   blocks: PageBlock[];
   /** `Edition.country`: what its `national` section is called. */
   country?: string;
+  /** What its subjects are called (`topics/topicNames.subjectNames`). */
+  names?: TopicNames;
 }
 
 /** The page of `edition`, its stories copied from the `pool` it was composed from. */
@@ -73,6 +77,7 @@ export function pageOf(
   edition: Edition,
   pool: readonly NewsItem[],
   nameOf: (item: NewsItem) => string,
+  names?: TopicNames,
 ): EditionPage {
   const { maxStories, urlMaxChars } = getConfig().ui.edition.history;
   const items = new Map(pool.map((i) => [i.canonicalUrl, i]));
@@ -93,7 +98,7 @@ export function pageOf(
     };
   });
   const { id, composedAt, daypart, lead, country } = edition;
-  return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0), ...(country ? { country } : {}) };
+  return { id, composedAt, daypart, lead, blocks: blocks.filter((b) => b.stories.length > 0), ...(country ? { country } : {}), ...(names ? { names } : {}) };
 }
 
 function snapshot(
@@ -125,7 +130,7 @@ function snapshot(
     imageUrl: item.sensitive ? null : (short(item.imageUrl) ?? short(item.video?.poster ?? null)),
     publishedAt: cameOutOn(item),
     kind: item.kind,
-    ...(item.section ? { section: item.section } : {}),
+    ...(story.section ? { section: story.section } : {}),
     ...(item.flags ? { flags: item.flags } : {}),
     ...(item.video ? { video: item.sensitive ? { ...item.video, poster: null } : item.video } : {}),
     postUrl: short(item.postUrl),
