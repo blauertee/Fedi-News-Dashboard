@@ -21,7 +21,7 @@ In plain words, for whoever uses the page or looks after it. How things work and
 
 - It has everything the page has learned since it was last built: editions, sections, videos, the region, the weather, the
   setup.
-- **Articles open in the app**, as plain text with their pictures and nothing else around it. Three text sizes (the letters at the top),
+- **Articles open in the app**, as plain text with their pictures. Adverts and offers to subscribe are left out where the page sets them apart. Three text sizes (the letters at the top),
   saving, the browser one tap away, and below the text what other outlets wrote about it. If a page can't be shown that way — for subscribers, a
   video, a page that asks about cookies first — it says so in a sentence, over a button to the browser. In the settings it can be switched off.
 - **Held sideways** the phone's width is used: the picture stands beside the text, stories in two columns. One slim line

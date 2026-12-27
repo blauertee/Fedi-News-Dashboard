@@ -175,6 +175,8 @@ tab over the app have been seen by nobody until somebody does this.** `make apk`
       → it stands as it was.
 - [ ] **Hold it sideways**, both ways round → nothing under the camera or the buttons at the side; one line at the top, gone after a
       bit of reading, back with a move up. Turn it in the middle of a section and of a long article → the same story, the same paragraph.
+- [ ] Push the **tabs** along with a finger, both ways up → they follow and fade at the end; the one chosen is in sight. At the end of a section press "… weitere
+      Meldungen" → they stand below, sideways in two columns; turn the phone there → the same story. New stories meanwhile → the button is in the line, or below the tabs.
 - [ ] Every window sideways: settings (all pages), interests, saved, the weather, *Warum sehe ich das?*, news sources → the last line can be
       reached, *Schließen* always. With the **keyboard** open in *Interessen* and in the town's search: the field stays in sight.
 - [ ] **Videos**: a file (tagesschau), YouTube, ARD Mediathek, Vimeo, ARTE → play with sound in the app, sideways on the whole screen, without clock and buttons;

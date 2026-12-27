@@ -447,10 +447,10 @@ the background, the bars. It notes what the app asks of the phone. No request le
 
 It is a desktop Chrome with a stand-in, not a WebView with the native parts: those are in [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md#4-on-a-real-phone).
 
-- `verify-phone.mjs` — the layout and what a phone does to it: seven screens (sideways with the cut-out on either side,
+- `verify-phone.mjs` — the layout and what a phone does to it: eight screens (sideways with the cut-out on either side,
   upright, tablets) in three text sizes, every view, the menu, the list of editions, every window, the player and the reading view: nothing over the edge,
   nothing under the cut-out or a bar, 44 px for a finger, the lines at the top within their share of a short screen, every window's last control to
-  be reached. Then: the line at the top goes and comes, turning the phone keeps the place (page and article), Back from everything there is, the
+  be reached. Then: as many sections as there can be, the rest of one opened, its end, stories arriving meanwhile, on five of the screens; the line at the top goes and comes, turning the phone keeps the place (page and article), Back from everything there is, the
   sign-in and every way it can end, videos, the settings' file. `PARTS=turning,backKey` runs some, `WWW=<dir>` looks at another build's bundle.
 - `verify-reader.mjs` — the reading view: Mozilla's real Readability and the browser's real parser on made-up pages, hostile ones among
   them (`scripts/reader.fixtures.mjs`, `scripts/fixtures/reader`); what is asked of whom, and that it is without cookies, Referer

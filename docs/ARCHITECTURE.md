@@ -1382,7 +1382,10 @@ targets a new tab.
   led to a question about cookies), `tooLarge`, `offline`, `timeout`, `failed`. Only the last three offer another try. A story known to be for subscribers goes to the browser
   at once: the user may be signed in there.
 - **What Readability leaves in** and shouldn't: the headline once more, headings of lists of links with nothing below them (`withoutFrame`),
-  the outlet as its own author (`isOutlet`). Adverts written as paragraphs stay: telling them from text would need rules per outlet.
+  the outlet as its own author (`isOutlet`).
+- **Boxes that advertise something** — another article, a subscription — are one link around several blocks of text (`isTeaser`), on whichever site: they are left
+  out. A link around a picture and its caption, around one paragraph, or around more than `reader.sanitize.maxTeaserChars` (nobody closed it) is not one. On the ten real
+  articles this was tried with it took four boxes, all of them of that kind, and no text. Adverts written as ordinary paragraphs stay: telling them from text would need rules per outlet.
 - **It is an entry in the browser's history**, like every window, so Back closes it. The front page behind stays as it was; the story is marked read, and learned from, as anywhere.
 
 ## On a phone
@@ -1390,9 +1393,11 @@ targets a new tab.
 - **`data-short`** on `<html>` is set by `ui/phone.ts` while a touch screen is wider than high, and at most `ui.phone.shortMaxHeightPx` high; every rule for it is in
   `styles/phone.css`, with its sizes at the top. A narrow window — a phone held upright, or half a computer's screen — goes by container queries, like the rest of the page
   (`masthead.css`).
-- **One line.** `Masthead.arrange()` moves the top line into the bar in short mode; the menu is the same row of buttons, shown as a popover (`is-shown`). The bar goes
+- **One line.** Where there is little width, date, weather and menu are one line above the tabs; `Masthead.arrange()` moves it into the bar in short mode, beside the strip with the tabs, which scrolls
+  and fades as everywhere. The menu is the same row of buttons, shown as a popover (`is-shown`). "Check for news" is a symbol in the line where there is room for one (short mode, or
+  a window of 34 rem and more), else first in the menu; in a wide window it is in words, beside the tabs or, with many of them, above. The bar goes
   after `barHideAfterPx` down and comes back after `barShowAfterPx` up, or when the keyboard gets into it.
-- **Turning the phone** changes every height on the page. `FrontPage.holdPlace` remembers the story at the top edge and puts it there again; the
+- **Turning the phone** changes every height on the page. `FrontPage.holdPlace` remembers the story at the top edge and puts it there again, also far down in the opened rest of a section; the
   reading view does it with the paragraph.
 - **Safe areas**: `--sa-top` … in `tokens.css`, from Capacitor's values or `env()`. Whatever touches an edge uses them: bars, windows, menus, the toast, the player.
 - **Back** (`FrontPageController.closeTopmost`, then `App.goBack`): menu → window → player → article → the view before → the app in the background. Only the page's own
