@@ -18,7 +18,7 @@ import { StoryLanguageStore } from "./StoryLanguageStore.js";
 import { PageGate } from "./loadStoryGate.js";
 import { daypartOf, decideAfterRefresh, decideEdition, type EditionDecision } from "../ui/editionLogic.js";
 import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../ui/editionPage.js";
-import { editionFrom, openRest, queueOf, storiesIn } from "../ui/frontPageModel.js";
+import { afterPress, editionFrom, openRest, queueOf, storiesIn } from "../ui/frontPageModel.js";
 import { FrontPage, type EmptyState, type PageState } from "../ui/FrontPage.js";
 import type { UpdateState } from "../ui/Masthead.js";
 import type { Notice } from "../ui/Notice.js";
@@ -229,8 +229,9 @@ export class FrontPageController {
       onOpenRest: async (view) => {
         const page = this.page.shown;
         if (!page) return;
-        openRest(page, (await attempt("open the rest of a section", this.editions.loadRest(page.id))) ?? null, [view]);
-        void attempt("note what is open", this.editions.saveOpened(page.id, view));
+        const count = afterPress(page, view);
+        openRest(page, (await attempt("open the rest of a section", this.editions.loadRest(page.id))) ?? null, { [view]: count });
+        void attempt("note what is open", this.editions.saveOpened(page.id, view, count));
       },
       onPlace: (place) => void attempt("note the place", this.editions.savePlace(place)),
       onCheck: () => void attempt("check for news", this.check()),
@@ -665,8 +666,8 @@ export class FrontPageController {
   /** What was opened of an edition on this device is open again. */
   private async reopen(page: EditionPage): Promise<void> {
     await attempt("open what was open", (async () => {
-      const views = await this.editions.loadOpened(page.id);
-      if (views.length > 0) openRest(page, await this.editions.loadRest(page.id), views);
+      const opened = await this.editions.loadOpened(page.id);
+      if (Object.keys(opened).length > 0) openRest(page, await this.editions.loadRest(page.id), opened);
     })());
   }
 

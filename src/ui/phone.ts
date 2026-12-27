@@ -60,6 +60,22 @@ export function moveBar(state: BarState, y: number, page: number, limits: { barH
   return { y, isDown, turnedAt, isAway };
 }
 
+/** How far the page was scrolled along (`scrollAlong`) since the bar last looked. */
+let along = 0;
+
+/**
+ * Something above what is being looked at has become higher (or, below 0, lower) by so much: scroll the page along.
+ * To the user it stands still, and so it does to the bar. Returns how far it went: whole pixels, and not past the page's ends.
+ */
+export function scrollAlong(by: number): number {
+  if (by === 0) return 0;
+  const from = window.scrollY;
+  window.scrollBy(0, by);
+  const moved = window.scrollY - from;
+  along += moved;
+  return moved;
+}
+
 /** Let `bars` (class `is-away`) go and come with the scrolling of `scroller`, on a phone held sideways. The keyboard brings them back. */
 export function hideWhileReading(scroller: Window | HTMLElement, bars: readonly HTMLElement[]): void {
   let state = BAR_AT_TOP;
@@ -69,8 +85,38 @@ export function hideWhileReading(scroller: Window | HTMLElement, bars: readonly 
     state = next;
     for (const bar of bars) bar.classList.toggle("is-away", state.isAway && isShort());
   };
-  scroller.addEventListener("scroll", () => set(moveBar(state, top(), page(), getConfig().ui.phone)), { passive: true });
+  const onScroll = (): void => {
+    if (scroller instanceof Window && along !== 0) {
+      state = { ...state, y: state.y + along, turnedAt: state.turnedAt + along };
+      along = 0;
+    }
+    set(moveBar(state, top(), page(), getConfig().ui.phone));
+  };
+  scroller.addEventListener("scroll", onScroll, { passive: true });
   for (const bar of bars) bar.addEventListener("focusin", () => set({ ...state, isAway: false, turnedAt: state.y }));
+}
+
+/** How far something is read: which of its pieces, in page order, stands at the upper edge, and how much of that is above it. */
+export interface ReadTo {
+  piece: number;
+  share: number;
+}
+
+/** Null: from the top. */
+export function readTo(scroller: HTMLElement, pieces: Iterable<Element>): ReadTo | null {
+  if (scroller.scrollTop <= 0) return null;
+  const { top: edge } = scroller.getBoundingClientRect();
+  for (const [piece, element] of [...pieces].entries()) {
+    const { top, bottom, height } = element.getBoundingClientRect();
+    if (height > 0 && bottom > edge) return { piece, share: (edge - top) / height };
+  }
+  return null;
+}
+
+/** Scroll there again, also if the lines have another length by now. */
+export function goTo(scroller: HTMLElement, pieces: Iterable<Element>, { piece, share }: ReadTo): void {
+  const box = [...pieces][piece]?.getBoundingClientRect();
+  if (box) scroller.scrollBy(0, box.top + share * box.height - scroller.getBoundingClientRect().top);
 }
 
 /**

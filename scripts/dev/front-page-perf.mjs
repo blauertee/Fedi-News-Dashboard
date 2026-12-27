@@ -15,12 +15,15 @@
  *               dictionary is read, pages are parsed, stories tagged and scored, the
  *               topics rebuilt — the longest task, and how long the page was blocked
  *               altogether (what each task takes beyond 50 ms)
+ *   a long rest a section with `--rest` (290) stories behind its line, all of them opened: the page loaded again
+ *               at its top and far down, and the first switch to it — painted, the longest task, all there, the place kept
  *
  * `pool.json` is a pool of real items (real-pool.mjs); without it a made-up one of
  * 300. The topics in storage and on the new stories are those of a week of real ones
  * (scripts/fixtures/topics). Everything is answered here, nothing leaves the
  * machine. Exits non-zero if the longest task of a warm open or of a refresh is over
- * `--limit` ms (default 200). `--only refresh` leaves out the rest, `--profile
+ * `--limit` ms (default 200), or a load or a switch with a long rest is. `--only refresh` or `--only rest` measures just that,
+ * `--ext <dir>` another build's extension, to compare; `--profile
  * out.cpuprofile` keeps the recording of the worst refresh, `--hashtags` has following
  * hashtags switched on, with a full diary and the daily look at it in every refresh.
  * `--untagged`: the new stories are real headlines nobody tagged (scripts/fixtures/topics),
@@ -41,7 +44,7 @@ const opt = (name, fallback) => Number(text(name, fallback));
 const only = text("only", "");
 const file = args[0] && !args[0].startsWith("--") ? args[0] : null;
 const [throttle, runs, limit] = [opt("throttle", 4), opt("runs", 5), opt("limit", 200)];
-const ext = join(resolve(dirname(fileURLToPath(import.meta.url)), "../.."), "dist-ext/chrome");
+const ext = resolve(text("ext", join(resolve(dirname(fileURLToPath(import.meta.url)), "../.."), "dist-ext/chrome")));
 if (!existsSync(join(ext, "manifest.json"))) {
   console.error("no dist-ext/chrome — run `make extension` first");
   process.exit(2);
@@ -188,7 +191,7 @@ const stats = (values) => {
 };
 const show = (name, values) => {
   const s = stats(values);
-  console.log(`  ${name.padEnd(46)} ${String(s.median).padStart(5)} ms   worst ${s.worst} ms`);
+  console.log(`  ${name.padEnd(56)} ${String(s.median).padStart(5)} ms   worst ${s.worst} ms`);
   return s;
 };
 
@@ -235,7 +238,7 @@ try {
   console.log(`${items.length} items, ${count} views, CPU throttled ${throttle}x, ${runs} runs`);
   await send("Emulation.setCPUThrottlingRate", { rate: throttle });
 
-  const most = only === "refresh" ? 0 : runs;
+  const most = only ? 0 : runs;
   const [painted, longest, before] = [[], [], []];
   for (let i = 0; i < most; i++) {
     await open();
@@ -254,7 +257,8 @@ try {
   const click = (selector, ready = "true") => ev(`new Promise((resolve) => {
     const t = performance.now();
     document.querySelector(${JSON.stringify(selector)}).click();
-    const check = () => (${ready}) ? requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - t))) : setTimeout(check, 4);
+    const done = () => resolve(performance.now() - t);
+    const check = () => (${ready}) ? (requestAnimationFrame(() => setTimeout(done)), setTimeout(done, 5000)) : setTimeout(check, 4); // or 5 s: a frame Chrome never gives
     check();
   })`);
   const [first, again] = [[], []];
@@ -310,7 +314,7 @@ try {
   const profile = text("profile", null);
   const [refresh, total, took] = [[], [], []];
   let nextId = 900_000;
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < (only === "rest" ? 0 : runs); i++) {
     await open(); // the dictionary is read once per page
     await settled();
     // The news of the run before are on offer: take them, so that the button means "Check for news" again.
@@ -338,10 +342,12 @@ try {
     total.push(tasks.reduce((sum, t) => sum + t.ms - 50, 0));
     took.push(Math.max(0, ...tasks.map((t) => t.at + t.ms)) - from);
   }
-  const fresh = await ev("new Promise((resolve) => { const r = indexedDB.open('fedi-news-cache', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('wallItems'); g.onsuccess = () => { r.result.close(); resolve(g.result.value.filter((i) => /story-9\\d{5}$/.test(i.canonicalUrl)).length); }; }; })");
-  show("refresh with 40 new stories: longest task", refresh);
-  show("refresh: blocked altogether", total);
-  show("refresh: busy until", took);
+  const fresh = refresh.length === 0 ? Infinity : await ev("new Promise((resolve) => { const r = indexedDB.open('fedi-news-cache', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('wallItems'); g.onsuccess = () => { r.result.close(); resolve(g.result.value.filter((i) => /story-9\\d{5}$/.test(i.canonicalUrl)).length); }; }; })");
+  if (refresh.length) {
+    show("refresh with 40 new stories: longest task", refresh);
+    show("refresh: blocked altogether", total);
+    show("refresh: busy until", took);
+  }
   if (hashtags && looks < runs) throw new Error(`only ${looks} looks at the hashtags in ${runs} refreshes`);
   if (fresh < 40 * runs * 0.8) throw new Error(`only ${fresh} new stories arrived`);
   if (untagged) {
@@ -349,9 +355,85 @@ try {
     console.log(`  of ${read[2]} stories without tags ${read[0]} got topics from their headline, ${read[1]} a language`);
     if (read[0] < 0.4 * read[2] || read[1] < 0.95 * read[2]) throw new Error("the headlines weren't read");
   }
-  failed ||= stats(refresh).median > limit;
+  failed ||= refresh.length > 0 && stats(refresh).median > limit;
+
+  if (!only || only === "rest") {
+    // An edition with a long section, opened to its end the way somebody would: by pressing the line until it is gone.
+    const long = Array.from({ length: opt("rest", 290) }, (_, k) => ({ lang: "de", ...item(5000 + k, { section: "national", outletDomain: `rest${k % 40}.example`, ageMin: 20 + k, popularity: 0.2, score: 0.2 }, NOW) }));
+    await send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    // From beside the app: open, it would write its own pool over this one.
+    await send("Page.navigate", { url: new URL("config.json", dash).href });
+    await until("location.pathname === '/config.json' && document.readyState === 'complete'");
+    await ev(`new Promise((resolve) => { const r = indexedDB.open("fedi-news-cache", 1); r.onsuccess = () => { const tx = r.result.transaction("kv", "readwrite"), store = tx.objectStore("kv"); store.put({ rev: ${REV.wallItems}, value: ${JSON.stringify([...items, ...long])} }, "wallItems"); store.delete("edition"); tx.oncomplete = () => { r.result.close(); resolve(1); }; }; })`);
+    await open();
+    await settled();
+    const count = "document.querySelectorAll('#view-national .story').length";
+    await click("#tab-national");
+    await settled();
+    /** How many there are once no more are added. */
+    const still = async () => {
+      for (let last = -1; ; await sleep(400)) {
+        const now = await ev(count);
+        if (now === last) return now;
+        last = now;
+      }
+    };
+    let there = await still();
+    const line = await ev("document.querySelector('#view-national .rest')?.textContent ?? ''");
+    if (Number(/\d+/.exec(line)?.[0] ?? 0) < long.length) throw new Error(`the section isn't as long as it should be: "${line}"`);
+    for (let press = 0; press < 60 && (await ev("!!document.querySelector('#view-national .rest')")); press++) {
+      const had = there;
+      await click("#view-national .rest", `${count} > ${had}`);
+      there = await still();
+    }
+    await send("Emulation.setCPUThrottlingRate", { rate: throttle });
+    console.log(`a section with ${there} stories, all of them open`);
+    /** The story at the upper edge, and how far it reaches above it. */
+    const top = "(() => { const e = [...document.querySelectorAll('#view-national .story')].find((x) => x.getBoundingClientRect().bottom > 60); return e ? { url: e.dataset.url, at: Math.round(e.getBoundingClientRect().top) } : null; })()";
+    const all = () => ev(`new Promise((resolve) => { const check = () => (${count} >= ${there} ? resolve(performance.now()) : setTimeout(check, 15)); check(); })`);
+    const scrollTo = async (y) => {
+      await ev(`scrollTo(0, ${y}); 0`);
+      await sleep(900); // the place is stored a moment later
+      return ev(top);
+    };
+    const measure = { "loaded again at its top": 0, "loaded again far down": 0.7 };
+    for (const [name, share] of Object.entries(measure)) {
+      const [first, worst, full, off] = [[], [], [], []];
+      for (let i = 0; i < runs; i++) {
+        const was = await scrollTo(Math.round(share * (await ev("document.documentElement.scrollHeight"))));
+        await open();
+        first.push(await ev("window.__painted"));
+        full.push(await all());
+        await settled();
+        worst.push(Math.max(0, ...(await ev("window.__tasks")).map((t) => t.ms)));
+        const is = await ev(top);
+        off.push(was?.url === is?.url ? Math.abs(was.at - is.at) : Infinity);
+      }
+      show(`long rest, ${name}: first story after`, first);
+      failed = show(`long rest, ${name}: longest task`, worst).median > limit || failed;
+      show(`long rest, ${name}: all there after`, full);
+      const kept = off.filter((px) => px <= 2).length;
+      console.log(`  … the place kept in ${kept} of ${runs}${kept < runs ? ` (off by ${off.join(", ")} px)` : ""}`);
+      failed ||= kept < runs;
+    }
+    const [turned, worst, full] = [[], [], []];
+    for (let i = 0; i < runs; i++) {
+      await ev("document.querySelector('#tab-overview').click(); 0");
+      await scrollTo(0);
+      await open();
+      await settled();
+      await ev("window.__tasks.length = 0; window.__from = performance.now(); 0");
+      turned.push(await click("#tab-national", "!!document.querySelector('#view-national .story')"));
+      full.push((await all()) - (await ev("window.__from")));
+      await settled();
+      worst.push(Math.max(0, ...(await ev("window.__tasks")).map((t) => t.ms)));
+    }
+    show("long rest, first switch to it: painted after", turned);
+    failed = show("long rest, first switch to it: longest task", worst).median > limit || failed;
+    show("long rest, first switch to it: all there after", full);
+  }
 } finally {
   browser.close();
 }
-if (failed) console.log(`\nFAIL: a warm open or a refresh blocks for more than ${limit} ms`);
+if (failed) console.log(`\nFAIL: a warm open, a refresh or a long rest blocks for more than ${limit} ms, or a place was lost`);
 process.exit(failed ? 1 : 0);

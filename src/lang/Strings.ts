@@ -1637,9 +1637,14 @@ export function formatDuration(seconds: number): string {
   return h > 0 ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
 }
 
+let times: { key: string; format: Intl.DateTimeFormat } | null = null;
+
 /** The time of day as people write it: "8:05", "8:05 AM" — the hour without a leading zero. `timeZone`: another place's. */
 export function formatTime(at: number, timeZone?: string): string {
-  return new Intl.DateTimeFormat(currentLocale, { hour: "numeric", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
+  // Making a formatter takes far longer than using it, and a page has hundreds of times on it. The computer's own zone may change.
+  const key = `${currentLocale} ${timeZone ?? new Date().getTimezoneOffset()}`;
+  if (times?.key !== key) times = { key, format: new Intl.DateTimeFormat(currentLocale, { hour: "numeric", minute: "2-digit", ...(timeZone ? { timeZone } : {}) }) };
+  return times.format
     .formatToParts(at)
     .map((p) => (p.type === "hour" ? p.value.replace(/^0(?=\d)/, "") : p.value))
     .join("");

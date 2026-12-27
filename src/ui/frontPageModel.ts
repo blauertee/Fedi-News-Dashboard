@@ -31,7 +31,7 @@ export interface FrontView {
   topics: StorySnapshot[];
   /** Top stories that belong to this section, already on the overview. */
   already: StorySnapshot[];
-  /** What else the section has, behind a line; null: nothing. With its `stories` once opened (`openRest`). */
+  /** What else the section has, behind a line; null: nothing. With as many of its `stories` as were opened (`openRest`). */
   rest: PageRest | null;
 }
 
@@ -68,15 +68,27 @@ function view(id: ViewId, stories: StorySnapshot[], lead: StorySnapshot | null, 
 }
 
 /**
- * Put the rest of these views on the page, for as long as this tab has it: from now on its stories are stories of the page
- * like the others (`storiesOf`, `storiesIn`). A view whose stories aren't kept any more has no rest.
+ * Put the first of the rest of these views on the page (`opened`: how many of which), for as long as this tab has it: from now on they are stories
+ * of the page like the others (`storiesOf`, `storiesIn`). A view whose stories aren't kept any more has no rest.
  */
-export function openRest(page: Pick<EditionPage, "blocks">, rest: EditionRest | null, views: readonly string[]): void {
+export function openRest(page: Pick<EditionPage, "blocks">, rest: EditionRest | null, opened: Readonly<Record<string, number>>): void {
   for (const block of page.blocks) {
-    if (!block.rest || block.rest.stories || !views.includes(viewOf(block))) continue;
+    const wanted = opened[viewOf(block)] ?? 0;
+    if (!block.rest || wanted <= (block.rest.stories?.length ?? 0)) continue;
     const stories = rest?.[viewOf(block)] ?? [];
-    Object.assign(block.rest, { count: stories.length, stories });
+    Object.assign(block.rest, { count: Math.min(block.rest.count, stories.length), stories: stories.slice(0, wanted) });
   }
+}
+
+/** How many still wait behind the line. */
+export const leftOf = (rest: PageRest | null | undefined): number => (rest ? rest.count - (rest.stories?.length ?? 0) : 0);
+
+/** How many of a view's rest are open after one more press of its line. One or two that would be left come along, as when the edition is made. */
+export function afterPress(page: Pick<EditionPage, "blocks">, view: string): number {
+  const rest = page.blocks.find((b) => viewOf(b) === view)?.rest;
+  const { frontPage, edition } = getConfig().ui;
+  const left = leftOf(rest) - frontPage.restStep;
+  return rest ? (left < edition.restMin ? rest.count : rest.count - left) : 0;
 }
 
 /** Satire, opinion, stories for subscribers and live formats never stand at the top of a view (elsewhere the composer sees to that). */
@@ -84,7 +96,7 @@ function mayLead({ flags }: StorySnapshot): boolean {
   return !flags?.satire && !flags?.opinion && !flags?.paywalled && !flags?.live;
 }
 
-/** Every story of a view that is drawn in it, in order; the rest if it was opened. */
+/** Every story of a view that has its place in it, in order; of the rest what was opened. */
 export function storiesIn(v: FrontView): StorySnapshot[] {
   return [...(v.lead ? [v.lead] : []), ...v.stories, ...v.followUps, ...v.topics, ...(v.rest?.stories ?? [])];
 }
@@ -118,7 +130,7 @@ export function nextView(views: readonly FrontView[], id: ViewId): FrontView | n
 
 /** Whether the user is through with a view: every story in it read or sent away. As long as some wait unopened, only "Next" says so. */
 export function isFinished(v: FrontView, settled: { has(url: string): boolean }): boolean {
-  return (v.rest === null || v.rest.stories !== undefined) && storiesIn(v).every((s) => settled.has(s.url));
+  return leftOf(v.rest) === 0 && storiesIn(v).every((s) => settled.has(s.url));
 }
 
 /** The first inner view the user isn't through with, or null. */

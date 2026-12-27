@@ -61,8 +61,9 @@ export interface PageBlock {
   rest?: PageRest;
 }
 
-/** How many more there are — and the stories themselves once somebody has opened them (`EditionStore.loadRest`): never stored here. */
+/** How many more there are — and the first of them themselves, as many as somebody has opened (`EditionStore.loadRest`): never stored here. */
 export interface PageRest {
+  /** All of them, open or not. */
   count: number;
   stories?: StorySnapshot[];
 }

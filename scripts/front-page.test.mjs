@@ -21,6 +21,7 @@ await loadConfig();
 const L = await import(`${B}/lang/Strings.js`);
 const M = await import(`${B}/ui/frontPageModel.js`);
 const { pageOf, asNewsItem, countOf, storiesOf } = await import(`${B}/ui/editionPage.js`);
+const { nextSlice } = await import(`${B}/ui/SlicedList.js`);
 const E = await import(`${B}/ui/editionLogic.js`);
 const N = await import(`${B}/ui/viewNames.js`);
 const { subjectNames, saveTopicNames } = await import(`${B}/topics/topicNames.js`);
@@ -121,13 +122,27 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
   const [before] = M.frontViews(long), shownRead = new Set([url("w1"), url("w2")]);
   check("the rest: only counted, until somebody opens it", before.rest.count === 3 && before.rest.stories === undefined && ids(M.storiesIn(before)) === "w1,w2" && storiesOf(long).length === 3 && countOf(long) === 10);
   check("…and as long as it is closed, having read what is shown doesn't finish the view", !M.isFinished(before, shownRead));
-  M.openRest(long, { world: [story("w3"), story("w4"), story("w5")], more: [story("m2")] }, ["world"]);
+  const kept = { world: [story("w3"), story("w4"), story("w5")], more: [story("m2")] };
+  M.openRest(long, kept, { world: 1 });
+  check("…opened step by step: those are on the page, the others still counted behind the line", ids(M.storiesIn(before)) === "w1,w2,w3" && M.leftOf(before.rest) === 2 && before.rest.count === 3 && countOf(long) === 10 && !M.isFinished(before, new Set(["w1", "w2", "w3"].map(url))));
+  M.openRest(long, kept, { world: 1 });
+  check("…told the same again, nothing changes", ids(M.storiesIn(before)) === "w1,w2,w3");
+  M.openRest(long, kept, { world: 3 });
   const [after, others] = M.frontViews(long);
   check("…opened: stories of the view and the page like the others, after them, in their order", ids(M.storiesIn(after)) === "w1,w2,w3,w4,w5" && ids(storiesOf(long)) === "w1,w2,w3,w4,w5,m1" && before.rest.stories?.length === 3 && others.rest.stories === undefined);
   check("…finished when all of them are read", !M.isFinished(after, shownRead) && M.isFinished(after, new Set(["w1", "w2", "w3", "w4", "w5"].map(url))));
   check("…each further down the page", M.zonesOf([after]).get(url("w5")) === "lowRow");
-  M.openRest(long, null, ["more"]);
+  M.openRest(long, null, { more: 2 });
   check("…none is kept any more: then there is none", M.frontViews(long)[1].rest.count === 0 && countOf(long) === 6 && M.isFinished(M.frontViews(long)[1], new Set([url("m1")])));
+
+  // How far a press goes, and in which order the stories are drawn.
+  const { restStep } = getConfig().ui.frontPage, { restMin } = getConfig().ui.edition;
+  const press = (count, open = 0) => M.afterPress(page([{ kind: "section", section: "world", stories: [story("p")], rest: { count, stories: Array.from({ length: open }, (_, i) => story(`p${i}`)) } }]), "world");
+  check("a press opens so many more", press(300) === restStep && press(300, restStep) === 2 * restStep && press(10) === 10 && press(300, 290) === 300);
+  check("…and one or two that would be left come along", press(restStep + restMin - 1) === restStep + restMin - 1 && press(restStep + restMin) === restStep);
+  check("…in a view without a line nothing", M.afterPress(page([{ kind: "more", stories: [story("q")] }]), "more") === 0 && M.afterPress(page([]), "world") === 0 && M.leftOf(null) === 0);
+  check("drawn first: from what is on the screen downwards", nextSlice([-300, -150, 0, 150, 300, 450, 600], 3).join() === "3,6" && nextSlice([10, 20], 12).join() === "0,2");
+  check("…then what is closest above it", nextSlice([-600, -450, -300, -150], 3).join() === "1,4" && nextSlice([-150], 12).join() === "0,1" && nextSlice([], 12).join() === "0,0");
 
   const noLead = M.frontViews(page([{ kind: "briefing", lead: url("y"), stories: [story("x", { imageUrl: null }), story("y")] }]));
   check("no story fit to lead the edition: the overview's big story is the composer's second best", noLead[0].lead.url.endsWith("/y") && noLead.length === 1);

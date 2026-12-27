@@ -53,6 +53,7 @@
 /* ---- stories: picture beside text, rows in two columns */
 :root[data-short] .view { padding-top: .375rem; }
 :root[data-short] .view > .grid { margin-top: var(--s5); }
+:root[data-short] .view > .grid--on { margin-top: 1.25rem; }
 :root[data-short] .notice { margin-top: .25rem; padding-block: .25rem; }
 :root[data-short] .notice--line { padding: 0; }
 :root[data-short] .lead:not(.no-pic) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: 1.25rem; }
@@ -70,6 +71,7 @@
 :root[data-short] .item .done { margin-left: .25rem; font-size: 0; }  /* the tick alone: the column has no room for the word */
 :root[data-short] .item > .readout--on-pic { grid-column: 1 / 2; }
 :root[data-short] .lines { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+:root[data-short] .room { min-height: 8.25rem; }
 :root[data-short] .rest { min-height: 3rem; margin-top: var(--s5); }
 /* The end of a section in one look: what comes next, and the ways on and back side by side. */
 :root[data-short] .end { flex-flow: row wrap; justify-content: center; column-gap: .75rem; padding-block: 1.75rem 1.25rem; }

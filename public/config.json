@@ -1220,7 +1220,9 @@
     },
     "frontPage": {
       "placeSaveMs": 300,
+      "restStep": 30,
       "restSlice": 12,
+      "restPauseMs": 150,
       "previewDelayMs": 400,
       "settleMs": 500,
       "restoreMs": 1800000,

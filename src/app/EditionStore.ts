@@ -26,14 +26,15 @@ const PAST_REVISION = 8;
 const REST_PREFIX = "editionRest:";
 /** Bump when the shape of `EditionRest` changes — then the two above as well, or a page would count stories nobody finds. */
 const REST_REVISION = 1;
-/** In which views of which editions that was opened on this device: it stays open there. */
+/** How much of it was opened on this device, by edition and view: that stays open. */
 const OPENED_KEY = "openedRests";
-const OPENED_REVISION = 1;
+/** Rev 2: how many stories, no longer only that. */
+const OPENED_REVISION = 2;
 const LAST_SEEN_KEY = "lastSeenAt";
 const LAST_SEEN_REVISION = 1;
 const PLACE_KEY = "frontPagePlace";
-/** Rev 2: `at`. */
-const PLACE_REVISION = 2;
+/** Rev 2: `at`. Rev 3: `near`. */
+const PLACE_REVISION = 3;
 const BROKEN_KEY = "brokenPictures";
 const BROKEN_REVISION = 1;
 /** true: the current edition no longer fits the settings (`outdate`). */
@@ -55,12 +56,20 @@ export interface CurrentEdition {
   provisional?: boolean;
 }
 
+/** A story, and how many pixels the page is scrolled past its beginning. */
+export interface Near {
+  url: string;
+  off: number;
+}
+
 /** Where in an edition the user is: the view and how far down it. */
 export interface Place {
   /** Edition id; a place in another edition means nothing. */
   edition: string;
   view: string;
   y: number;
+  /** In a view with an opened rest, which is drawn bit by bit (`ui/SlicedList`): `y` holds only once it is all there, this from the start. */
+  near?: Near;
   /** Views the user is through with, by their own word ("Next"). */
   done: string[];
   /** When (epoch ms). */
@@ -203,18 +212,20 @@ export class EditionStore {
     return this.storage.get<EditionRest>("CACHE", REST_PREFIX + id, REST_REVISION);
   }
 
-  private async opened(): Promise<Record<string, string[]>> {
-    return (await this.storage.get<Record<string, string[]>>("CACHE", OPENED_KEY, OPENED_REVISION)) ?? {};
+  private async opened(): Promise<Record<string, Record<string, number>>> {
+    return (await this.storage.get<Record<string, Record<string, number>>>("CACHE", OPENED_KEY, OPENED_REVISION)) ?? {};
   }
 
-  /** The views of edition `id` whose rest was opened on this device. */
-  async loadOpened(id: string): Promise<string[]> {
-    return (await this.opened())[id] ?? [];
+  /** How many stories of the rest were opened on this device in which view of edition `id`. */
+  async loadOpened(id: string): Promise<Record<string, number>> {
+    return (await this.opened())[id] ?? {};
   }
 
-  async saveOpened(id: string, view: string): Promise<void> {
+  /** The first `count` are open in `view`; never fewer than another tab has opened. */
+  async saveOpened(id: string, view: string, count: number): Promise<void> {
     const opened = await this.opened();
-    await this.storage.set("CACHE", OPENED_KEY, { ...opened, [id]: [...new Set([...(opened[id] ?? []), view])] }, OPENED_REVISION);
+    const before = opened[id] ?? {};
+    await this.storage.set("CACHE", OPENED_KEY, { ...opened, [id]: { ...before, [view]: Math.max(count, before[view] ?? 0) } }, OPENED_REVISION);
   }
 
   /** Keep it for as long as its edition can be looked at, and the last few of the others. */

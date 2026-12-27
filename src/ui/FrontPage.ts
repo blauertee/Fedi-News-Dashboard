@@ -1,5 +1,5 @@
 import { setViewsOf, viewEnd, viewGoTo, viewName, viewRest } from "./viewNames.js";
-import type { Place } from "../app/EditionStore.js";
+import type { Near, Place } from "../app/EditionStore.js";
 import type { Daypart } from "./editionLogic.js";
 import { storiesOf, titleOf, type EditionPage, type StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
@@ -12,6 +12,7 @@ import {
   firstTitle,
   frontViews,
   isFinished,
+  leftOf,
   nextView,
   slugOf,
   zonesOf,
@@ -22,13 +23,13 @@ import {
 import { getConfig } from "../config/Config.js";
 import { format, getStrings, plural } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
-import { breath } from "../util/breath.js";
 import { button, el, link } from "./dom.js";
 import { icon } from "./icons.js";
 import { legendLine } from "./StoryReadout.js";
 import type { Readout } from "../explain/readout.js";
 import { firstThatApplies } from "../platform/back/BackKey.js";
-import { hideWhileReading, holdPlace, watchShort } from "./phone.js";
+import { hideWhileReading, holdPlace, scrollAlong, watchShort } from "./phone.js";
+import { SlicedList } from "./SlicedList.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("front-page");
@@ -40,7 +41,7 @@ export interface FrontPageActions
   onNoPictures(urls: string[]): void;
   /** "Undo" on a story sent away before the page was drawn. */
   onBringBack(story: StorySnapshot, card: StoryCard): void;
-  /** The line at a section's end was pressed: the page (`EditionPage`) gets the stories behind it (`frontPageModel.openRest`). */
+  /** The line at a section's end was pressed: the page (`EditionPage`) gets the next stories behind it (`frontPageModel.openRest`). */
   onOpenRest(view: InnerViewId): Promise<void>;
   /** The user moved: remember where they are. */
   onPlace(place: Place): void;
@@ -79,6 +80,7 @@ interface Entry {
   edition: string;
   view: ViewId;
   y: number;
+  near?: Near;
   /** How many of our entries lie before this one. */
   depth?: number;
 }
@@ -91,7 +93,7 @@ const HISTORY_KEY = "fediFrontPage";
  * An edition is drawn once and then stands still. The only things that change are
  * those the user causes (read, saved, dismissed, "Also in …", the rest of a section at its end), none of which moves
  * another story, and the update control in the bar. A view is built when it is first
- * shown, its rest when that is opened.
+ * shown; what was opened of its rest, which can be hundreds of stories, bit by bit after that (`SlicedList`).
  *
  * Every view is an entry in the browser's history, so Back and Forward go from
  * view to view, each at the place it was left.
@@ -105,6 +107,8 @@ export class FrontPage {
   private views: FrontView[] = [];
   private cards = new Map<string, StoryCard[]>();
   private built = new Map<ViewId, HTMLElement>();
+  /** The stories of the built views with an opened rest. */
+  private lists = new Map<ViewId, SlicedList>();
   private read = new Set<string>();
   private saved = new Set<string>();
   private broken = new Set<string>();
@@ -143,7 +147,7 @@ export class FrontPage {
     watchShort();
     this.masthead.watchBar();
     hideWhileReading(window, [this.masthead.bar]);
-    holdPlace(window, this.masthead.bar, () => this.built.get(this.view)?.querySelectorAll(".story, .stub, .rest, .block__title, .lines li, .contents li, .end") ?? []);
+    holdPlace(window, this.masthead.bar, () => this.built.get(this.view)?.querySelectorAll(".story, .stub, .room, .rest, .block__title, .lines li, .contents li, .end") ?? []);
 
     history.scrollRestoration = "manual";
     window.addEventListener("scroll", () => this.placeSoon(), { passive: true });
@@ -258,7 +262,7 @@ export class FrontPage {
     const before = top();
     change();
     const moved = top() - before;
-    if (this.built.size > 0 && moved !== 0) window.scrollBy(0, moved);
+    if (this.built.size > 0) scrollAlong(moved);
   }
 
   // ---- drawing an edition -----------------------------------------------------------
@@ -279,6 +283,7 @@ export class FrontPage {
     this.passed = new Set((place?.done ?? []).filter((id): id is ViewId => this.views.some((v) => v.id === id)));
     this.cards.clear();
     this.built.clear();
+    this.lists.clear();
     this.leftAt.clear();
     this.main.removeAttribute("aria-busy");
     this.main.replaceChildren();
@@ -292,10 +297,10 @@ export class FrontPage {
     this.masthead.setEdition(titled(page), this.isPast ? titled(current!) : null);
     this.refreshFinished();
     const start = (place && this.viewCalled(place.view)) ?? this.views[0]?.id ?? "overview";
-    const y = start === place?.view ? place.y : 0;
+    const { y, near } = start === place?.view ? place : { y: 0, near: undefined };
     this.setUpdate(this.update); // before there are stories to keep in their place: the room it takes is part of the drawing
-    this.select(start, y);
-    if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y }, entry);
+    this.select(start, y, near);
+    if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y, ...(near ? { near } : {}) }, entry);
     log.info("edition shown", { id: page.id, views: this.views.map((v) => v.id), past: this.isPast });
   }
 
@@ -334,6 +339,7 @@ export class FrontPage {
     this.views = [];
     this.cards.clear();
     this.built.clear();
+    this.lists.clear();
     this.leftAt.clear();
     this.main.removeAttribute("aria-busy");
     this.masthead.setEdition(null, null);
@@ -424,7 +430,7 @@ export class FrontPage {
     this.go(to, true);
   }
 
-  private select(id: ViewId, y: number): void {
+  private select(id: ViewId, y: number, near?: Near): void {
     closeMenu();
     this.notices.settle();
     this.turnedAt = performance.now();
@@ -433,14 +439,23 @@ export class FrontPage {
     this.view = id;
     const v = this.views.find((x) => x.id === id);
     if (v && !this.built.has(id)) {
-      const section = this.draw(v);
+      const section = this.draw(v, near !== undefined);
       this.built.set(id, section);
       this.main.append(section);
     }
     for (const [view, section] of this.built) section.hidden = view !== id;
     this.hideAway();
     this.masthead.select(id);
-    window.scrollTo(0, y);
+    const list = this.lists.get(id);
+    const at = near && list?.show(near.url);
+    window.scrollTo(0, at ? window.scrollY + at.getBoundingClientRect().top + near.off : y);
+    if (list) this.fill(id, list);
+  }
+
+  /** Draw what is open of a view's rest: at once what is on the screen, the others little by little, while the view is shown. */
+  private fill(id: ViewId, list: SlicedList): void {
+    list.showInSight();
+    void list.run(() => this.view === id && this.lists.get(id) === list);
   }
 
   /** Stubs for what was sent away before the view was drawn. Now, as only a story in the page has a height to keep. */
@@ -452,7 +467,8 @@ export class FrontPage {
     }
   }
 
-  private draw(v: FrontView): HTMLElement {
+  /** `isFarDown`: it is opened somewhere in its rest; then its first stories can wait like the others. */
+  private draw(v: FrontView, isFarDown = false): HTMLElement {
     const s = getStrings();
     const section = el("section", "view");
     section.id = `view-${slugOf(v.id)}`;
@@ -462,9 +478,15 @@ export class FrontPage {
     section.append(el("h1", "vh", viewName(v.id)));
     const watching = v.id === "videos";
     if (v.lead) section.append(this.card(v.lead, "lead", watching));
-    // The rest, once opened, goes on where the others end: one list.
-    if (v.stories.length > 0) section.append(this.grid([...v.stories, ...(v.rest?.stories ?? [])], "item", watching));
-    if (v.rest && !v.rest.stories) section.append(this.restLine(v, v.rest.count));
+    if (v.stories.length > 0) {
+      const opened = v.rest?.stories;
+      const first = opened && isFarDown ? [] : v.stories;
+      const grid = this.grid(first, "item", watching);
+      section.append(grid);
+      // The rest, once opened, goes on where the others end: to the eye it is one list.
+      if (opened) this.listAfter(v.id, grid, first.length).reserve([...v.stories.slice(first.length), ...opened]);
+    }
+    if (leftOf(v.rest) > 0) section.append(this.restLine(v));
     if (v.followUps.length > 0) section.append(this.block("follow", s.overview.followUps, this.grid(v.followUps, "text", false)));
     if (v.topics.length > 0) section.append(this.block("topics", s.overview.yourTopics, this.grid(v.topics, "text", false)));
     if (v.already.length > 0) section.append(this.block(`already-${v.id}`, s.view.alreadyInOverview, this.lines(v.already)));
@@ -479,34 +501,37 @@ export class FrontPage {
     return grid;
   }
 
-  /** The quiet line at the end of a section that has more: a press puts it all below the others, for good. */
-  private restLine(v: FrontView, count: number): HTMLElement {
+  /** The opened rest of a view, which goes on from the `stories` in its `grid`. */
+  private listAfter(id: ViewId, grid: HTMLElement, stories: number): SlicedList {
+    const list = this.lists.get(id) ?? new SlicedList(grid, stories, (story) => this.card(story, "item", false), () => this.hideAway());
+    this.lists.set(id, list);
+    return list;
+  }
+
+  /** The quiet line at the end of a section that has more: a press puts the next of them below the others, for good, and it says how many are left. */
+  private restLine(v: FrontView): HTMLElement {
     const line = button("rest", "", () => void this.openRest(v, line));
-    line.append(el("span", "", viewRest(v.id as InnerViewId, count)), icon("down", true));
+    line.append(el("span", "", viewRest(v.id as InnerViewId, leftOf(v.rest))), icon("down", true));
     return line;
   }
 
   private async openRest(v: FrontView, line: HTMLButtonElement): Promise<void> {
     const { page } = this;
-    const grid = line.previousElementSibling!;
+    const had = v.rest?.stories?.length ?? 0;
     line.disabled = true;
     await this.actions.onOpenRest(v.id as InnerViewId);
     if (this.page !== page) return; // another edition took its place meanwhile
-    const stories = v.rest?.stories ?? [];
-    const { restSlice } = getConfig().ui.frontPage;
-    for (let i = 0; i < stories.length && this.page === page; i += restSlice) {
-      const cards = stories.slice(i, i + restSlice).map((s) => this.card(s, "item", false));
-      grid.append(...cards);
-      if (i === 0) {
-        line.remove();
-        // The button pressed is gone: on with the first of what it brought.
-        cards[0]!.querySelector<HTMLElement>("a:not([tabindex]), button")?.focus({ preventScroll: true });
-      }
-      this.hideAway();
-      await breath();
-    }
-    line.remove(); // also if there was nothing behind it any more
-    if (this.page === page) this.refreshFinished();
+    const list = this.listAfter(v.id, line.previousElementSibling as HTMLElement, v.stories.length);
+    const more = v.rest?.stories?.slice(had) ?? [];
+    line.disabled = false;
+    line.firstElementChild!.textContent = viewRest(v.id as InnerViewId, leftOf(v.rest));
+    if (leftOf(v.rest) === 0) line.remove(); // also if there was nothing behind it any more
+    this.refreshFinished();
+    if (more.length === 0) return;
+    list.reserve(more);
+    // The button pressed is further down now, or gone: on with the first of what it brought.
+    list.show(more[0]!.url)?.querySelector<HTMLElement>("a:not([tabindex]), button")?.focus({ preventScroll: true });
+    if (this.view === v.id) this.fill(v.id, list);
   }
 
   private card(story: StorySnapshot, form: StoryForm, watching: boolean): HTMLElement {
@@ -661,16 +686,16 @@ export class FrontPage {
     if (entry.view === this.view) return; // the player closed: nothing to do, the page stands where it stood
     const { activeElement } = document;
     const inView = !activeElement || activeElement === document.body || this.main.contains(activeElement);
-    this.select(entry.view, entry.y);
+    this.select(entry.view, entry.y, entry.near);
     // The keyboard was in the view that is gone now: on with what was pressed last in this one.
     if (inView) (this.leftAt.get(entry.view) ?? this.built.get(entry.view))?.focus({ preventScroll: true });
     this.savePlace();
   }
 
   /** Where this tab stood in edition `id` — it was reloaded, or came Back — or the view its address names. */
-  ownPlace(id: string): Pick<Place, "view" | "y"> | null {
+  ownPlace(id: string): Pick<Place, "view" | "y" | "near"> | null {
     const entry = (history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as Entry | undefined;
-    if (entry?.edition === id) return { view: entry.view, y: entry.y };
+    if (entry?.edition === id) return { view: entry.view, y: entry.y, ...(entry.near ? { near: entry.near } : {}) };
     const named = location.hash.slice(1);
     return named ? { view: named, y: 0 } : null;
   }
@@ -696,7 +721,12 @@ export class FrontPage {
   keepPlace(): void {
     this.cancelPlace();
     const own = (history.state as Record<string, unknown> | null)?.[HISTORY_KEY];
-    if (this.page && own) this.writeEntry({ edition: this.page.id, view: this.view, y: Math.round(window.scrollY) }, "replace");
+    if (this.page && own) this.writeEntry({ edition: this.page.id, ...this.standing() }, "replace");
+  }
+
+  private standing(): Pick<Entry, "view" | "y" | "near"> {
+    const near = this.lists.get(this.view)?.near();
+    return { view: this.view, y: Math.round(window.scrollY), ...(near ? { near } : {}) };
   }
 
   private placeSoon(): void {
@@ -716,7 +746,7 @@ export class FrontPage {
   private savePlace(): void {
     if (!this.page || this.isPast) return;
     const { id } = this.page;
-    this.actions.onPlace({ edition: id, view: this.view, y: Math.round(window.scrollY), done: [...this.passed], at: Date.now() });
+    this.actions.onPlace({ edition: id, ...this.standing(), done: [...this.passed], at: Date.now() });
   }
 
   private writeEntry(entry: Entry, how: "push" | "replace"): void {

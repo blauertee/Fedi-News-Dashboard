@@ -652,15 +652,16 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   check("store: the page only counts the rest", lines.length > 3 && page.blocks.every((b, i) => (b.rest?.count ?? 0) === wide.blocks[i].rest.length && b.rest?.stories === undefined), page.blocks.map((b) => b.rest));
   check("…which has a record of its own, by view, in the edition's order", lines.every((b) => rest[b.section ?? b.kind].map((s) => s.url).join() === b.rest.map((s) => s.leadUrl).join()) && Object.keys(rest).length === lines.length);
   check("…and nothing is missing from the two together", page.blocks.flatMap((b) => b.stories).length + Object.values(rest).flat().length === big.filter((i) => !i.read).length);
-  await store.saveOpened(wide.id, "national");
-  await store.saveOpened(wide.id, "world");
-  await store.saveOpened(wide.id, "national");
-  check("store: what was opened is remembered for its edition", (await store.loadOpened(wide.id)).join() === "national,world" && (await store.loadOpened("other")).length === 0);
+  await store.saveOpened(wide.id, "national", 30);
+  await store.saveOpened(wide.id, "world", 30);
+  await store.saveOpened(wide.id, "national", 60);
+  await store.saveOpened(wide.id, "world", 12); // a tab that is behind
+  check("store: how much was opened is remembered for its edition, and never becomes less", JSON.stringify(await store.loadOpened(wide.id)) === '{"national":60,"world":30}' && Object.keys(await store.loadOpened("other")).length === 0, await store.loadOpened(wide.id));
   const more = realPool(200, 9, 78);
   for (let i = 1; i <= K.history.max; i++) await store.save(compose(more, null, ctx({ now: NOW + 10 * HOUR + i * MIN })), more);
-  check("store: a past edition keeps its rest, what was open in it, and counts it", (await store.loadRest(wide.id)) !== null && (await store.loadOpened(wide.id)).length === 2 && (await store.listPastEditions()).at(-1).count === big.filter((i) => !i.read).length, (await store.listPastEditions()).map((p) => p.count));
+  check("store: a past edition keeps its rest, what was open in it, and counts it", (await store.loadRest(wide.id)) !== null && Object.keys(await store.loadOpened(wide.id)).length === 2 && (await store.listPastEditions()).at(-1).count === big.filter((i) => !i.read).length, (await store.listPastEditions()).map((p) => p.count));
   await store.save(compose(more, null, ctx({ now: NOW + 11 * HOUR })), more);
-  check("…until it is forgotten", (await store.loadRest(wide.id)) === null && (await store.loadOpened(wide.id)).length === 0 && [...m.keys()].filter((k) => k.startsWith("CACHE/editionRest:")).length <= K.history.max + 1);
+  check("…until it is forgotten", (await store.loadRest(wide.id)) === null && Object.keys(await store.loadOpened(wide.id)).length === 0 && [...m.keys()].filter((k) => k.startsWith("CACHE/editionRest:")).length <= K.history.max + 1);
   const full = new EditionStore(new StorageFacade({ ...backend, set: async (tier, key, value) => { if (key.startsWith("editionRest:")) throw new Error("full"); await backend.set(tier, key, value); } }));
   const cut = await full.save(wide, big);
   check("store: no room for the rest: the page doesn't promise it", cut.page.blocks.every((b) => b.rest === undefined) && cut.page.blocks.length === wide.blocks.length);

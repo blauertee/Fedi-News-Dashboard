@@ -344,10 +344,11 @@ async function sections() {
       await s.shot(join(outDir, `rest-closed-${p.width}.png`));
       const y = await s.ev("scrollY");
       await s.tap("#view-national .rest");
-      await s.until(stories, (n) => n > before + 100);
-      await sleep(400);
-      const opened = await s.ev(`(() => { const all = [...document.querySelectorAll('#view-national .story')].slice(${before}, ${before} + 4).map((e) => Math.round(e.getBoundingClientRect().left)); return { columns: new Set(all).size, line: !!document.querySelector('#view-national .rest') }; })()`);
-      check("opened in place: the page stays where it is", (await s.ev("scrollY")) === y && !opened.line, [y, await s.ev("scrollY")]);
+      await s.until(`${stories} >= ${before} + 30 && !document.querySelector('.room')`);
+      await sleep(200);
+      const opened = await s.ev(`(() => { const all = [...document.querySelectorAll('#view-national .story')].slice(${before}, ${before} + 4).map((e) => Math.round(e.getBoundingClientRect().left)); return { columns: new Set(all).size, line: document.querySelector('#view-national .rest')?.textContent }; })()`);
+      const counts = [line.text, opened.line ?? ""].map((t) => Number(/\d+/.exec(t)?.[0]));
+      check(`opened in place: thirty of them, "${opened.line}", and the page stays where it is`, (await s.ev("scrollY")) === y && counts[1] === counts[0] - 30, [y, await s.ev("scrollY"), counts]);
       check("…in as many columns as the list above", opened.columns === (isShort || p.width >= 1200 ? 2 : 1), opened);
       const wrong = await s.ev(faults(".app", p));
       check("…and nothing over the edge", wrong.length === 0, wrong);
@@ -427,8 +428,11 @@ async function turning() {
     check("upright everything is back in its place", await s.ev("!document.querySelector('.bar .top') && document.querySelector('.top').nextElementSibling.nextElementSibling === document.querySelector('.bar') && !document.querySelector('.bar').classList.contains('is-away')"));
     // Deep in the rest of a section, opened before.
     await click(s, "#tab-national");
-    await s.ev("document.querySelector('#view-national .rest').click()");
-    await s.until("document.querySelectorAll('#view-national .story').length > 120");
+    for (let press = 0; press < 5; press++) {
+      const had = await s.ev("document.querySelectorAll('#view-national .story').length");
+      await s.ev("document.querySelector('#view-national .rest').click()");
+      await s.until(`document.querySelectorAll('#view-national .story').length >= ${had} + 30 && !document.querySelector('.room')`);
+    }
     await sleep(300);
     for (const y of [6000, 19000]) {
       await scrollTo("page", y);
@@ -446,6 +450,16 @@ async function turning() {
     await s.until("document.querySelector('.reading')?.open");
     await s.back();
     check("one of them read, and back: at the same place, all still open", Math.abs((await s.ev("scrollY")) - from) <= 1 && (await s.ev("document.querySelectorAll('#view-national .story').length")) > 120, [from, await s.ev("scrollY")]);
+    // The app was ended there, and starts again.
+    await sleep(500);
+    const line = "(() => { const e = [...document.querySelectorAll('#view-national .story')].find((x) => x.getBoundingClientRect().bottom > 120); return e ? [e.dataset.url, Math.round(e.getBoundingClientRect().top)] : null; })()";
+    const was = await s.ev(line);
+    await s.send("Page.navigate", { url: "https://localhost/#neu" });
+    await s.send("Page.navigate", { url: "https://localhost/" });
+    await s.until("document.querySelectorAll('#view-national .story').length > 120 && !document.querySelector('.room')", Boolean, 30_000);
+    const is = await s.ev(line);
+    check("started again: the same story in the same place, the rest open", was[0] === is[0] && Math.abs(was[1] - is[1]) <= 2, [was, is]);
+    check("…and the bar with the tabs hasn't gone for it", !(await s.ev("document.querySelector('.bar').classList.contains('is-away')")));
     await scrollTo("page", 0);
     await sideways();
     check("at the top it stays at the top", (await s.ev("scrollY")) === 0);

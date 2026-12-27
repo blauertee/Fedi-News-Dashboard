@@ -925,8 +925,12 @@ export interface AppConfig {
     frontPage: {
       /** Where the user is on the page is stored this long after the last scroll (ms). */
       placeSaveMs: number;
-      /** The rest of a section is drawn in slices of this many stories, so that a slow computer goes on reacting. */
+      /** A press on the line at a section's end opens this many of the stories behind it. */
+      restStep: number;
+      /** What is open of them is drawn in slices of this many, so that a slow computer goes on reacting. */
       restSlice: number;
+      /** Those above what is on the screen wait until the user hasn't scrolled for this long (ms): the page moves along with them. */
+      restPauseMs: number;
       /** What a new edition would bring is worked out this long after the pool changed (ms). */
       previewDelayMs: number;
       /** This long after the page was drawn a message may still take its place above the stories (ms); later it must not move them. */
@@ -1854,7 +1858,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     },
     frontPage: {
       placeSaveMs: 300,
+      restStep: 30,
       restSlice: 12,
+      restPauseMs: 150,
       previewDelayMs: 400,
       settleMs: 500,
       restoreMs: 30 * 60 * 1000,

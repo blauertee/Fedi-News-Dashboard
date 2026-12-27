@@ -23,6 +23,7 @@ import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag,
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
 const DE = strings("de-DE");
+const CONFIG = JSON.parse(readFileSync(new URL("../../public/config.json", import.meta.url), "utf8"));
 /** "Next: …", to a section with this name. */
 const goTo = (name, { view } = DE) => view.goTo.section.replace("{section}", name);
 const [outDir = join(tmpdir(), "fedi-front-page"), ...only] = process.argv.slice(2);
@@ -352,15 +353,26 @@ const scenarios = {
 
   /**
    * Nothing falls off the page: what a section has beyond the stories it shows waits behind one quiet line at its end. A
-   * press puts it below the others, moves nothing that is above, and asks nobody; it stays open, here and in a new tab, and
-   * a past edition has it, too.
+   * press puts the next thirty below the others, moves nothing that is above, and asks nobody; the line says how many are left. They stay
+   * open, here and in a new tab, which draws them bit by bit with the place kept, and a past edition has them, too.
    */
   async rest() {
     // Many of home and world, few of business, and many nobody can place.
     const kinds = ["national", "world", "national", "world", undefined, "national", "business", "world", undefined];
-    const items = Array.from({ length: 180 }, (_, i) => item(i, { section: i % 9 === 6 && i > 80 ? "world" : kinds[i % 9], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 3 }, EVENING));
+    const items = Array.from({ length: 220 }, (_, i) => item(i, { section: i % 9 === 6 && i > 80 ? "world" : kinds[i % 9], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 3 }, EVENING));
     const line = (view) => `#view-${view} .rest`, stories = (view) => `[...document.querySelectorAll('#view-${view} .story')].map((e) => e.dataset.url)`;
     const kept = "window.__fedi.storage.peek('CACHE', 'editionRest:' + window.__fedi.page().id)";
+    const STEP = CONFIG.ui.frontPage.restStep;
+    /** Press until nothing is left behind the line. */
+    const openAll = async (s, view, total) => {
+      for (let press = 0; press < 20 && (await s.ev(`!!document.querySelector('${line(view)}')`)); press++) {
+        const had = (await s.ev(stories(view))).length;
+        await s.click(line(view));
+        await s.until(stories(view), (l) => l.length > had);
+        await s.until("document.querySelectorAll('.room').length", (n) => n === 0);
+      }
+      return s.until(stories(view), (l) => l.length === total);
+    };
     const openTab = async (s) => {
       await s.send("Page.navigate", { url: "about:blank" });
       await sleep(300);
@@ -389,14 +401,20 @@ const scenarios = {
         const y = await s.ev(Q.scroll);
         asked.length = 0;
         await s.key("Enter");
-        const all = await s.until(stories("world"), (l) => l.length === of("world").shown + of("world").rest);
-        check(`[${width}] pressed: all of them, in the edition's order, after the ones that were there`, all.join() === [...before.stories, ...rest.world.map((x) => x.url)].join() && new Set(all).size === all.length, all.length);
+        const some = await s.until(stories("world"), (l) => l.length === of("world").shown + STEP);
+        check(`[${width}] pressed: the next thirty, in the edition's order, after the ones that were there`, some.join() === [...before.stories, ...rest.world.slice(0, STEP).map((x) => x.url)].join() && of("world").rest > STEP + 2, [some.length, of("world").rest]);
         const after = await s.ev(Q.boxes);
         check(`[${width}] …nothing above has moved, nor the page`, Object.entries(before.boxes).every(([url, box]) => after[url] === box) && (await s.ev(Q.scroll)) === y && (await s.ev(Q.overflow)) <= 0);
-        check(`[${width}] …the line is gone, the keyboard at the first one it brought`, (await s.ev(`document.querySelector('${line("world")}')`)) === null && (await s.ev("document.activeElement.closest('.story')?.dataset.url")) === rest.world[0].url, await s.ev("document.activeElement.outerHTML.slice(0, 120)"));
+        const left = of("world").rest - STEP;
+        check(`[${width}] …the line says how many are left`, (await s.ev(`document.querySelector('${line("world")}').textContent`)) === DE.view.rest.section[left === 1 ? "one" : "other"].replace("{section}", "Welt").replace("{count}", left), left);
+        check(`[${width}] …the keyboard is at the first one it brought`, (await s.ev("document.activeElement.closest('.story')?.dataset.url")) === rest.world[0].url, await s.ev("document.activeElement.outerHTML.slice(0, 120)"));
         check(`[${width}] …the end says what it always says, below all of them`, (await s.ev("document.querySelector('#view-world .end__title').textContent")) === DE.view.endOf.section.replace("{section}", "Welt") && (await s.ev("document.querySelector('#view-world .end').getBoundingClientRect().top > [...document.querySelectorAll('#view-world .story')].at(-1).getBoundingClientRect().bottom")));
         check(`[${width}] …and nobody was asked for them`, asked.length === 0, asked);
         await s.shot("opened");
+        const all = await openAll(s, "world", of("world").shown + of("world").rest);
+        check(`[${width}] pressed on: all of them, each once, and the line is gone`, all.join() === [...before.stories, ...rest.world.map((x) => x.url)].join() && new Set(all).size === all.length && (await s.ev(`document.querySelector('${line("world")}')`)) === null, all.length);
+        const gaps = await s.ev(`(() => { const rows = new Map(); for (const e of document.querySelectorAll('#view-world .story:not(.lead)')) { const { top, bottom } = e.getBoundingClientRect(), at = Math.round(top); rows.set(at, Math.max(bottom, rows.get(at) ?? -Infinity)); } const list = [...rows]; return list.slice(1).map(([top], i) => Math.round(top - list[i][1])); })()`);
+        check(`[${width}] …to the eye one list: the same distance from row to row`, Math.max(...gaps) - Math.min(...gaps) <= 1, gaps);
 
         // One of them is a story like any other.
         const first = `#view-world .story[data-url="${rest.world[2].url}"]`;
@@ -412,19 +430,34 @@ const scenarios = {
         check(`[${width}] "More news" has a line of its own`, (await s.ev(`document.querySelector('${line("more")}').textContent`)) === DE.view.rest.more.other.replace("{count}", of("more").rest));
         await reads("more");
         check(`[${width}] all it shows read, others behind the line: not through with it yet`, (await finished("more")).join() === "false,false", await finished("more"));
-        await s.click(line("more"));
-        await s.until(stories("more"), (l) => l.length === of("more").shown + of("more").rest);
+        await openAll(s, "more", of("more").shown + of("more").rest);
         await sleep(200);
         await reads("more");
         check(`[${width}] …all of them read: through, in the tab and in the list of contents`, (await finished("more")).join() === "true,true", await finished("more"));
 
         // A new tab: open is what was opened, at the same place.
         await s.click("#tab-world");
-        await s.ev(`document.querySelector('#view-world .story[data-url="${rest.world[9].url}"]').scrollIntoView(); 0`);
-        const place = await s.ev(Q.scroll);
+        const deep = `#view-world .story[data-url="${rest.world[STEP + 1].url}"]`;
+        await s.ev(`document.querySelector('${deep}').scrollIntoView(); scrollBy(0, 40); 0`);
+        const place = await s.ev(Q.scroll), top = `Math.round(document.querySelector('${deep}')?.getBoundingClientRect().top ?? 1e6)`, at = await s.ev(top);
         await sleep(600);
         await openTab(s);
-        check(`[${width}] a new tab: still open, at the same place far down`, (await s.ev(Q.tab)) === "world" && (await s.ev(stories("world"))).join() === all.join() && (await s.until(Q.scroll, (v) => v === place)) === place && (await s.ev(`document.querySelector('${first}').classList.contains('is-read')`)), [place, await s.ev(Q.scroll)]);
+        check(`[${width}] a new tab: at the same story from the start, far down`, (await s.ev(Q.tab)) === "world" && Math.abs((await s.ev(top)) - at) <= 1, [at, await s.ev(top)]);
+        const filled = await s.until(stories("world"), (l) => l.length === all.length);
+        check(`[${width}] …still open, all of it, the page where it was`, filled.join() === all.join() && Math.abs((await s.ev(Q.scroll)) - place) <= 2 && Math.abs((await s.ev(top)) - at) <= 1 && (await s.ev("document.querySelectorAll('.room').length")) === 0 && (await s.ev(`document.querySelector('${first}').classList.contains('is-read')`)), [place, await s.ev(Q.scroll), at, await s.ev(top)]);
+        // Away while it is still being drawn, and back: it goes on, at the place it was left.
+        await s.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+        await s.send("Page.reload");
+        await started(s.send);
+        await s.until("document.querySelectorAll('.room').length > 0 && !!document.querySelector('.view .story')", Boolean);
+        await s.click("#tab-national");
+        await s.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+        await sleep(300);
+        const waiting = await s.ev("document.querySelectorAll('#view-world .room').length");
+        await s.ev("history.back()");
+        await s.until(Q.tab, (t) => t === "world");
+        await s.until("document.querySelectorAll('.room').length", (n) => n === 0);
+        check(`[${width}] …left while it was drawn, and gone back to: the same place, all there`, (await s.ev(stories("world"))).join() === all.join() && Math.abs((await s.ev(top)) - at) <= 2, [waiting, at, await s.ev(top)]);
         await s.click("#tab-national");
         check(`[${width}] …what wasn't opened isn't`, (await s.ev(stories("national"))).length === of("national").shown && (await s.ev(`!!document.querySelector('${line("national")}')`)));
         reportErrors(s);
@@ -443,8 +476,7 @@ const scenarios = {
       await s.ev(`document.querySelector('.editions button[data-edition="${before}"]').click()`);
       await s.until("window.__fedi.page().id", (id) => id === before);
       await s.click("#tab-world");
-      await s.click(line("world"));
-      const all = await s.until(stories("world"), (l) => l.length === world.stories.length + world.rest.count);
+      const all = await openAll(s, "world", world.stories.length + world.rest.count);
       check("a past edition: the rest is there, though the pool has dropped it", rest.world.length > 20 && all.slice(world.stories.length).join() === rest.world.map((x) => x.url).join() && world.stories.every((x) => all.slice(0, world.stories.length).includes(x.url)), all.length);
       await s.click(".notice__action");
       await s.until("window.__fedi.page().id", (id) => id !== before);
@@ -453,7 +485,7 @@ const scenarios = {
       await s.ev(`document.querySelector('.editions button[data-edition="${before}"]').click()`);
       await s.until("window.__fedi.page().id", (id) => id === before);
       await s.click("#tab-world");
-      check("…looked at again it is still open", (await s.ev(stories("world"))).length === all.length);
+      check("…looked at again it is still open", (await s.until(stories("world"), (l) => l.length === all.length)).length === all.length);
       reportErrors(s);
     } finally { s.close(); }
   },
@@ -1499,7 +1531,7 @@ const scenarios = {
         const id = await s.ev(pageId);
         await s.ev(`window.__fedi.storage.get('CACHE', 'edition', ${REV.edition}).then((e) => window.__fedi.storage.set('CACHE', 'edition', { ...e, provisional: true }, ${REV.edition}))`);
         await s.ev("scrollTo(0, 300)");
-        await s.until("window.__fedi.storage.get('CACHE', 'frontPagePlace', 2).then((p) => p?.y ?? 0)", (y) => y === 300);
+        await s.until("window.__fedi.storage.get('CACHE', 'frontPagePlace', 3).then((p) => p?.y ?? 0)", (y) => y === 300);
         await reload(s.send);
         await s.until(pageId, Boolean);
         check("a first edition somebody is reading isn't replaced by the complete one", (await s.ev(pageId)) === id && (await s.until(Q.scroll, (y) => y === 300)) === 300, [id, await s.ev(pageId)]);
