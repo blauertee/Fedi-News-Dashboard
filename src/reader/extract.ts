@@ -74,13 +74,11 @@ export function extractArticle(html: string, url: string, Readability: Readabili
 
 /**
  * A parsed document takes the address of the page that parsed it — the app's own, and
- * Readability would make every relative link and picture lead there. Tell it where it is from.
+ * Readability would make every relative link and picture lead there. Tell it where it is from:
+ * by the property it asks, as the app's policy lets no `<base>` count, in a parsed document neither.
  */
 function settle(doc: Document, base: string): void {
-  for (const old of doc.querySelectorAll("base")) old.remove();
-  const own = doc.createElement("base");
-  own.href = base;
-  doc.head.prepend(own);
+  Object.defineProperty(doc, "baseURI", { value: base });
 }
 
 /** By the same signs as in the news themselves (`StoryFlagger`): the page's own mark, else what it declares — except where that is known to be wrong. */

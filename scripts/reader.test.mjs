@@ -101,7 +101,7 @@ const page = (body, head = "") => `<html lang="de"><head>${head}</head><body>${b
 globalThis.DOMParser = class extends MiniDOMParser {
   parseFromString(html) {
     const doc = super.parseFromString(html);
-    return Object.assign(doc, { html, createElement: () => ({}), head: { prepend: (base) => (doc.base = base.href) }, getElementsByTagName: () => ({ length: (html.match(/<[a-z]/gi) ?? []).length }) });
+    return Object.assign(doc, { html, getElementsByTagName: () => ({ length: (html.match(/<[a-z]/gi) ?? []).length }) });
   }
 };
 /** Stands for Mozilla's: takes the whole body for the article. */
@@ -140,7 +140,7 @@ const LD = (o) => `<script type="application/ld+json">${JSON.stringify({ "@conte
 }
 {
   let seen;
-  class Base extends Library { parse() { seen = this.doc.base; return super.parse(); } }
+  class Base extends Library { parse() { seen = this.doc.baseURI; return super.parse(); } }
   await reader(page(article()), async () => Base).read(BASE);
   check("the library is told where the page is from: its links are relative to that, not to the app", seen === BASE, seen);
 }

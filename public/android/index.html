@@ -2,9 +2,9 @@
 <html>
   <head>
     <meta charset="utf-8" />
-    <!-- No script but the app's own: this page can reach the user's sign-in, and shows what
-         other people wrote. (Capacitor's bridge comes in before this, or past it.) -->
-    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'" />
+    <!-- No script but the app's own, no form that leads out, no other base for its addresses: this
+         page can reach the user's sign-in, and shows what other people wrote. (Capacitor's bridge comes in before this, or past it.) -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>News</title>

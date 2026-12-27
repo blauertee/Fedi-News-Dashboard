@@ -125,7 +125,11 @@ async function article() {
 
     console.log("\nother reports, and the way back");
     check("the other outlets' reports stand below", (await s.ev("[...document.querySelectorAll('.reading__more .rows a')].map((a) => a.textContent).join('|')")).includes("Weltspiegel"));
-    await s.ev("document.querySelector('.reading__scroll').scrollTop = 500");
+    /** What stands at the upper edge of the text, and how far it reaches above. */
+    const left = () => s.ev("(() => { const edge = document.querySelector('.reading__scroll').getBoundingClientRect().top; const e = [...document.querySelectorAll('.reading__lead, .reading__text > *')].find((x) => x.getBoundingClientRect().bottom > edge + 1), r = e.getBoundingClientRect(); return { text: e.textContent.trim().slice(0, 40), above: Math.round(edge - r.top), share: (edge - r.top) / r.height }; })()");
+    await s.ev("document.querySelector('.reading__scroll').scrollTop = 900");
+    await sleep(100);
+    const was = await left();
     await s.ev("document.querySelector('.reading__more .rows a').click()");
     await s.until("document.querySelector('.reading__title').textContent.startsWith('Sturm auf Helgoland') && document.querySelector('.reading__page').getAttribute('aria-busy') === null");
     check("one of them opens in the same place, from its top", (await s.ev(R.open)) && (await s.ev("document.querySelector('.reading__scroll').scrollTop")) === 0 && (await s.ev("document.querySelectorAll('dialog[open]').length")) === 1);
@@ -133,6 +137,16 @@ async function article() {
     await s.back();
     await s.until("document.querySelector('.reading__title').textContent.startsWith('Schwerer Sturm')");
     check("Back leads to the first article, which is asked for no more", (await s.ev(R.open)) && asked(s, "outlet1.example").length === 1);
+    await s.until("document.querySelector('.reading__scroll').scrollTop > 0");
+    const is = await left();
+    check(`…to where it was left ("${was.text}")`, is.text === was.text && Math.abs(is.above - was.above) <= 1, [was, is]);
+    await s.ev("document.querySelector('.reading__more .rows a').click()");
+    await s.until("document.querySelector('.reading__title').textContent.startsWith('Sturm auf Helgoland') && document.querySelector('.reading__page').getAttribute('aria-busy') === null");
+    await s.tap(".reading__size");
+    await s.back();
+    await s.until("document.querySelector('.reading__title').textContent.startsWith('Schwerer Sturm') && document.querySelector('.reading__scroll').scrollTop > 0");
+    const larger = await left();
+    check("…also if the letters have become larger meanwhile", larger.text === was.text && Math.abs(larger.share - was.share) < 0.05 && (await s.ev(R.size)) === sizes[2], [was, larger]);
     await s.back();
     check("Back again closes the view", (await s.until(`!(${R.open})`)) === true);
     check("the story is read, the focus back on it", (await s.ev("document.querySelector('.lead').classList.contains('is-read')")) && (await s.ev("document.activeElement?.closest('.lead') !== null")));
@@ -158,10 +172,13 @@ async function hostile() {
     check("no attribute but those the app sets", odd.length === 0, odd);
     check("no script, frame, form or style in the view", (await s.ev("document.querySelectorAll('.reading :is(script, iframe, object, embed, form, input, style, link, meta, base, video, audio, svg:not(.i))').length")) === 0);
     check("its classes and ids dress up as nothing", (await s.ev("document.querySelectorAll('.reading__text [id], .reading__text [style], .reading__text .dlg').length")) === 0);
+    const strict = await s.ev("document.querySelector('meta[http-equiv]').content");
+    check("the page's own policy: no script, object, base or form of others", ["script-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"].every((d) => strict.includes(d)), strict);
     check("nobody else was asked anything", !s.asked.some((r) => /evil/.test(r.url)), s.asked.filter((r) => /evil/.test(r.url)));
     await s.ev("(() => { const b = document.createElement('b'); b.innerHTML = '<img src=\"data:,\" onerror=\"window.__alerted = 9\">'; document.body.append(b); })()");
+    await s.ev("(() => { const f = document.createElement('form'); f.action = 'https://evil.example/'; document.body.append(f); f.submit(); const b = document.createElement('base'); b.href = 'https://evil.example/'; document.head.prepend(b); })()");
     await sleep(300);
-    check("even markup that got into the page would run nothing", (await s.ev("window.__alerted ?? 0")) === 0);
+    check("even markup that got into the page would run nothing, lead nowhere and bend no address", (await s.ev("window.__alerted ?? 0")) === 0 && (await s.ev("location.origin")) === "https://localhost" && (await s.ev("document.baseURI")).startsWith("https://localhost/"), await s.ev("document.baseURI"));
     check("the app is still itself", (await s.ev("document.querySelectorAll('main .story').length")) > 3 && (await s.ev("location.href")).startsWith("https://localhost/"));
     await s.back();
   } finally { s.close(); }

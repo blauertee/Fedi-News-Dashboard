@@ -8,7 +8,7 @@ import { button, el, link } from "./dom.js";
 import { storyTime } from "./frontPageModel.js";
 import { icon } from "./icons.js";
 import { showOverlay } from "./overlays.js";
-import { hideWhileReading, holdPlace } from "./phone.js";
+import { goTo, hideWhileReading, holdPlace, readTo, type ReadTo } from "./phone.js";
 
 /** An article as the page knows it, before its own page is read. */
 export interface KnownArticle {
@@ -56,7 +56,7 @@ export interface ReadingViewOptions {
  * Headline, outlet and picture are there at once, as the page has them; the text follows. If it
  * can't be shown, one sentence says why, over a button to the browser — never an empty page.
  * It is a window like the page's others (`overlays`), so Back closes it; an article opened
- * from another one leads back to that first (`back`).
+ * from another one leads back to that first (`back`), to where it was left.
  */
 export class ReadingView {
   private readonly dialog = el("dialog", "reading");
@@ -67,8 +67,8 @@ export class ReadingView {
   private readonly sizeButton: HTMLButtonElement;
   private size = 0;
   private context: ArticleContext | null = null;
-  /** The articles this one was opened from, the first at the start. */
-  private before: string[] = [];
+  /** The articles this one was opened from, the first at the start, and how far each was read. */
+  private before: { url: string; at: ReadTo | null }[] = [];
   /** Bumped with every article: what a slow one still brings is of no interest any more. */
   private turn = 0;
 
@@ -96,7 +96,11 @@ export class ReadingView {
       this.page.replaceChildren(); // its pictures needn't go on loading
     });
     hideWhileReading(this.scroller, [this.bar]);
-    holdPlace(this.scroller, this.bar, () => this.page.querySelectorAll(".reading__title, .reading__lead, .reading__text > *, .reading__more"));
+    holdPlace(this.scroller, this.bar, () => this.pieces());
+  }
+
+  private pieces(): Iterable<Element> {
+    return this.page.querySelectorAll(".reading__title, .reading__lead, .reading__text > *, .reading__more");
   }
 
   get isOpen(): boolean {
@@ -105,18 +109,18 @@ export class ReadingView {
 
   /** Show the article at `url` — over the one that is open, if there is one, to be gone back to. */
   async show(url: string): Promise<void> {
-    if (this.dialog.open && this.context) this.before.push(this.context.url);
+    if (this.dialog.open && this.context) this.before.push({ url: this.context.url, at: readTo(this.scroller, this.pieces()) });
     await this.load(url);
   }
 
   /** To the article this one was opened from, or out of the view. */
   back(): void {
-    const url = this.before.pop();
-    if (url) void this.load(url);
+    const last = this.before.pop();
+    if (last) void this.load(last.url, last.at);
     else this.dialog.close();
   }
 
-  private async load(url: string): Promise<void> {
+  private async load(url: string, at: ReadTo | null = null): Promise<void> {
     const turn = ++this.turn;
     const [about, size] = await Promise.all([this.opts.about(url), this.opts.textSize().catch(() => this.size)]);
     if (turn !== this.turn) return;
@@ -136,6 +140,8 @@ export class ReadingView {
     this.page.removeAttribute("aria-busy");
     if (result.ok) this.draw(about, result.article);
     else this.page.replaceChildren(...this.head(about, null), this.problem(result.why), ...this.around(about));
+    // Unless it took long enough for somebody to have moved on by themselves.
+    if (at && this.scroller.scrollTop === 0) goTo(this.scroller, this.pieces(), at);
   }
 
   private draw(about: ArticleContext, article: ReadableArticle): void {

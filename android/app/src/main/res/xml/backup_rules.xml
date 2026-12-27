@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android's own backup, up to version 11: interests and settings may go along to the next
-     phone, the sign-in stays (CapacitorStorage: platform/storage/AndroidBackend.ts, tier SECRET). -->
+<!-- Up to Android 11, should a phone back up in spite of allowBackup="false": nothing (why: data_extraction_rules.xml). -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="CapacitorStorage.xml" />
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="device_root" path="." />
+    <exclude domain="device_file" path="." />
+    <exclude domain="device_database" path="." />
+    <exclude domain="device_sharedpref" path="." />
 </full-backup-content>
