@@ -1151,8 +1151,8 @@ drawn as quickly as before. How much was opened in which view is remembered per 
 a new tab, Back and an earlier edition have it open again — **drawn bit by bit** (`ui/SlicedList`), as it can be hundreds of stories: each has its room on the page at once, those on the
 screen are drawn with the first picture, the others `restSlice` (12) at a time, first what follows, then what is above, while the page scrolls along so that nothing seems to
 move. Hence the place is kept as a story and a distance from it (`Place.near`), not only as a height, which is right only once everything is drawn. The slices stand in small
-grids below each other: in a single one the browser would lay out all the others again with each. With 330 stories open, at a quarter of the speed: the first story after 0.6 s
-instead of 2, no task over 0.2 s instead of 1.4 (`front-page-perf.mjs --only rest`). A view with unopened stories isn't "finished" by reading
+grids below each other: in a single one the browser would lay out all the others again with each. With 330 stories open, at a quarter of the speed, measured in turn with drawing
+them in one go: the first story after 0.3 s instead of 1.2, the longest task 0.1 s instead of 0.9 (`front-page-perf.mjs --only rest`). A view with unopened stories isn't "finished" by reading
 what it shows, only by "Next". On the cached timelines 0 of 52,781 stories can't be reached; in 0.9.5 it was 15 % on a holiday, 62 % on
 a working day and 73 % with outlets only. Left out on purpose are still what the gate, the languages and the user's own settings hide, further reports of the same event
 ("Also in …"), and more than a few finds of a hashtag.
