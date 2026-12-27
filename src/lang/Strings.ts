@@ -1405,11 +1405,9 @@ export interface Strings {
     sectionFrom: Plural;
     /** app/FrontPageController.ts — on the front page, to whoever has set a region and doesn't see its section. */
     onPage: {
-      /** The names of its places are being asked for (in the settings, too). */
+      /** The names of its places aren't there yet: they are being asked for, or a refresh will. */
       waiting: string;
-      /** …couldn't be fetched yet. */
-      later: string;
-      /** …are here now, but this edition was made before. */
+      /** They are here now, but this edition was made before. */
       ready: string;
       show: string;
       /** `{region}` `{count}` */

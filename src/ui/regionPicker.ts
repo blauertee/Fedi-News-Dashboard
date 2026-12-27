@@ -55,7 +55,7 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     void Promise.all([actions.regionNeedsConsent(), actions.regionPlaces()]).then(([isMissing, places]) => {
       if (!now.contains(list)) return;
       // Opened again before they are here; right after the choice the note says it.
-      if (!isMissing && places !== "here" && note.textContent === "") now.append(el("p", "hint", places === "asking" ? s.onPage.waiting : s.onPage.later));
+      if (!isMissing && places !== "here" && note.textContent === "") now.append(el("p", "hint", places === "asking" ? s.fetching : s.onPage.waiting));
       if (!isMissing) return;
       const allow = button("btn btn--soft", s.allow, () => {
         // Straight into the request (user-gesture rule).

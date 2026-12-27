@@ -1161,9 +1161,8 @@
       "other": "Den Bereich „Aus der Region“ gibt es, sobald außer den Meldungen im Überblick mindestens {count} von dort da sind. Dafür hilft es, einer Zeitung oder einem Sender aus der Gegend zu folgen."
     },
     "onPage": {
-      "waiting": "Die Ortsnamen Ihrer Region werden noch geholt. Das kann ein paar Minuten dauern. Bis dahin werden viele Meldungen von dort nicht erkannt.",
-      "later": "Die Ortsnamen Ihrer Region fehlen noch. Die Seite holt sie von selbst nach. Bis dahin werden viele Meldungen von dort nicht erkannt.",
-      "ready": "Die Ortsnamen Ihrer Region sind da. Eine neue Ausgabe berücksichtigt sie.",
+      "waiting": "Ihre Region wird noch eingerichtet. Bis dahin fehlen hier Meldungen von dort. Sie müssen nichts tun.",
+      "ready": "Ihre Region ist eingerichtet. Eine neue Ausgabe zeigt die Meldungen von dort.",
       "show": "Neue Ausgabe zeigen",
       "few": {
         "one": "Aus Ihrer Region ({region}) gibt es gerade zu wenige Meldungen für einen eigenen Bereich. Er erscheint, sobald außer denen im Überblick mindestens {count} da ist.",

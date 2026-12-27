@@ -19,7 +19,7 @@ export interface Notice {
 }
 
 /** What a notice is about, most important first; only the first there is, is shown. */
-const KINDS = ["trouble", "pictures", "past", "stale", "region", "note", "tag", "readOn"] as const;
+const KINDS = ["trouble", "pictures", "past", "stale", "region", "note", "tag", "readOn", "few"] as const;
 export type NoticeKind = (typeof KINDS)[number];
 
 /** When a message may appear: at once, or when the page changes anyway. */
@@ -68,7 +68,7 @@ export class NoticeSlot {
   clearPassing(): void {
     this.notices.delete("note");
     this.notices.delete("readOn");
-    if (this.shownKind === "tag") this.notices.delete("tag");
+    if (this.shownKind === "tag" || this.shownKind === "few") this.notices.delete(this.shownKind);
     this.draw();
   }
 

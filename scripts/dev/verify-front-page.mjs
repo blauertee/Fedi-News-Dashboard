@@ -1990,11 +1990,14 @@ const scenarios = {
         const later = await s.until(Q.notice, Boolean);
         const { onPage } = DE.region;
         const dictionary = (await s.ev(Q.tabs)).includes("region");
-        check("the settings closed: the page says that the names are missing and will come", later === onPage.later && !dictionary, [later, await s.ev(Q.tabs)]);
+        check("the settings closed: the page says that the region is still being set up", later === onPage.waiting && !dictionary, [later, await s.ev(Q.tabs)]);
         check("…no token left", (await s.ev(Q.raw)).length === 0 && (await s.ev("document.querySelector('.contents__go').textContent")) === "Weiter: Deutschland", await s.ev(Q.raw));
         await s.shot("later");
         await s.click("#tab-world");
-        check("…and says it on the next view as well", (await s.ev(Q.notice)) === onPage.later);
+        check("…and says it on the next view as well", (await s.ev(Q.notice)) === onPage.waiting);
+        await reload(s.send);
+        await s.until(Q.order, (o) => o.length > 0);
+        check("…and after a reload: nothing else on the page would explain the missing section", (await s.until(Q.notice, Boolean)) === onPage.waiting && !(await s.ev(Q.tabs)).includes("region"), await s.ev(Q.notice));
         await s.click("#tab-overview");
         const before = JSON.stringify(await s.ev(Q.order));
         await s.ev(`Promise.all([window.__fedi.storage.set("CACHE", "regionPlaces", { subject: "2763586", value: { region: 42880, names: [["Tirol", 42880, 0], ["Alpbach", 660585, 0], ["Innerwald", 900000, 0]] }, fetchedAt: Date.now(), triedAt: Date.now(), failed: false }, 1), window.__fedi.storage.set("CACHE", "editionOutdated", true, 1)]).then(() => { new BroadcastChannel("fedi-news:wall").postMessage({ type: "region" }); return 1; })`);
@@ -2037,11 +2040,10 @@ const scenarios = {
         check(`${tag} …it fits, no token left`, (await s.ev(Q.overflow)) <= 0 && (await s.ev(Q.cut)).every((c) => c.startsWith("contents__first")) && (await s.ev(Q.raw)).length === 0, [await s.ev(Q.cut), await s.ev(Q.raw)]);
         await s.shot("few");
         await s.click("#tab-world");
-        check(`${tag} …said once`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        check(`${tag} …and gone with the next step`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
         await reload(s.send);
         await s.until(Q.order, (o) => o.length > 0);
-        await sleep(800);
-        check(`${tag} …not on every opening`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        check(`${tag} …a page opened later says it, too: the section is still missing`, (await s.until("document.querySelector('.notice__text p')?.textContent ?? null", (n) => n === few)) === few, await s.ev(Q.notice));
         reportErrors(s);
       } finally { s.close(); }
     }

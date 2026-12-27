@@ -613,10 +613,12 @@ roughly where somebody lives, Firefox's consent for the location is needed for i
 
 *Seeing it.* Closing the settings makes a new edition, usually before the names are there — and without them a large
 region has next to no stories (the table below). A page being looked at never changes by itself, so it says
-what it waits for (`FrontPageController.sayRegion`), and offers the edition with the names once they have come;
+that the region is still being set up (`FrontPageController.sayRegion`), and offers the edition with the names once they have come;
 a tab in the background, or the next one opened, simply has it. The same when they come with a later refresh, also one of the
 background: the edition made without them is outdated (`onRegionPlaces`). With all names there and still fewer stories
-than a section takes (`ui.edition.section.minStories`, those in the overview not counted), the page says that, once, and what helps.
+than a section takes (`ui.edition.section.minStories`, those in the overview not counted), the page says that, and what helps, until the next step. All of this follows from what is
+stored and what is on the page — a region set, its names there or not, a section for it or none —, so a reload and a new tab say the same. If the browser hasn't been asked yet
+whether the names may be fetched, the page asks for that instead.
 
 *Is a story from there?* (`region/regionMatcher`; pure.) A name counts if it is written like one and
 means the place: what the dictionary takes the word for goes first (Sachsen-Anhalt isn't Sachsen),

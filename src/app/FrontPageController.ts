@@ -154,8 +154,6 @@ export class FrontPageController {
    * last successful refresh then; `failures`: those that have failed since.
    */
   private overdue: { edition: string; since: number; refreshedAt: number | null; failures: number } | null = null;
-  /** The region was changed, or its places have come: the page has a word to say about it (`sayRegion`). */
-  private owesRegion = false;
   private stopped = false;
 
   constructor(
@@ -459,7 +457,6 @@ export class FrontPageController {
 
   /** The region was set or cleared (stored), or there is news of its places. */
   regionChanged(): void {
-    this.owesRegion = true;
     void attempt("say what becomes of the region", this.sayRegion());
     if (document.hidden) void attempt("look for a new edition", this.reconsider());
   }
@@ -468,29 +465,47 @@ export class FrontPageController {
    * Whoever has set a region looks for its section, and it may not be there: the names of the
    * region's places take minutes, or there are too few stories from there. The page says which it is
    * — and, as it never changes by itself, offers the edition made with the names once they have come.
+   *
+   * All of it follows from what is stored and what is on the page, so a new tab and a reload say the same.
    */
   private async sayRegion(): Promise<void> {
-    if (!this.owesRegion) return;
     const { region } = this.deps.services;
-    const [home, places, outdated] = await Promise.all([region.region(), region.places(), this.editions.isOutdated()]);
+    const [home, outdated] = await Promise.all([region.region(), this.editions.isOutdated()]);
     const page = this.current?.page;
-    if (!page || this.page.shown?.id !== page.id) return; // when it is back on screen
-    const s = getStrings().region.onPage;
+    const isThere = page?.blocks.some((b) => b.section === "region") === true;
+    // With the section on the page there is nothing to wait for: its places needn't even be read.
+    const isHere = home === null || (isThere && !outdated) || (await region.places()) === "here";
+    const needsConsent = !isHere && (await region.needsConsent());
+    if (!page || this.current?.page !== page || this.page.shown?.id !== page.id) return; // when it is back on screen
+    const { onPage: s, needsConsent: consent, allow } = getStrings().region;
     const say = (notice: Notice | null): void => this.page.setNotice("region", notice, { urgent: true });
     if (home && outdated) {
       // Without the names: another edition is made anyway, when the settings close.
-      if (places === "here") say({ text: s.ready, action: { label: s.show, onClick: () => void attempt("make a new edition", this.showRegion()) } });
+      if (isHere) say({ text: s.ready, action: { label: s.show, onClick: () => void attempt("make a new edition", this.showRegion()) } });
       return;
     }
-    const isThere = page.blocks.some((b) => b.section === "region");
-    if (home && !isThere && places !== "here") return say({ text: places === "asking" ? s.waiting : s.later });
-    this.owesRegion = false;
+    if (needsConsent && !isThere) return say({ text: consent, action: { label: allow, onClick: () => void attempt("ask for the region's places", this.allowRegion()) } });
+    if (!isHere && !isThere) return say({ text: s.waiting });
     say(null);
-    if (!home || isThere) return;
-    this.page.setNotice("note", {
-      text: plural(s.few, getConfig().ui.edition.section.minStories, { region: home.name }),
-      helper: { text: s.fewHelp, action: { label: getStrings().settings.findSources, onClick: () => this.deps.onOpenSources() } },
-    });
+    const isMissing = home !== null && !isThere;
+    this.page.setNotice(
+      "few",
+      isMissing
+        ? {
+            text: plural(s.few, getConfig().ui.edition.section.minStories, { region: home.name }),
+            helper: { text: s.fewHelp, action: { label: getStrings().settings.findSources, onClick: () => this.deps.onOpenSources() } },
+          }
+        : null,
+    );
+  }
+
+  /** The browser wants to be asked before the region's places are fetched, and wasn't yet: a loaded settings file doesn't bring its answer. */
+  private async allowRegion(): Promise<void> {
+    const { region } = this.deps.services;
+    const asked = region.allow(); // straight from the click; then it takes a while
+    this.page.setNotice("region", { text: getStrings().region.onPage.waiting }, { asked: true });
+    if ((await asked) && (await region.places()) === "here") await this.editions.outdate();
+    await this.sayRegion();
   }
 
   /** The edition with the region's places: made now, or by another tab meanwhile. */

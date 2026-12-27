@@ -1161,9 +1161,8 @@
       "other": "There is a “Your region” section as soon as there are at least {count} stories from there besides those in the overview. It helps to follow a newspaper or broadcaster from the area."
     },
     "onPage": {
-      "waiting": "The names of your region's places are still being fetched. This may take a few minutes. Until then many stories from there aren't recognized.",
-      "later": "The names of your region's places are still missing. The page will fetch them by itself. Until then many stories from there aren't recognized.",
-      "ready": "The names of your region's places are here. A new edition will go by them.",
+      "waiting": "Your region is still being set up. Until then, news from there is missing here. You don't need to do anything.",
+      "ready": "Your region is set up. A new edition shows the news from there.",
       "show": "Show new edition",
       "few": {
         "one": "Your region ({region}) has too few stories for a section of its own right now. It appears as soon as there is at least {count} besides those in the overview.",
