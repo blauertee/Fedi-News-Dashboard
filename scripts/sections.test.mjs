@@ -105,6 +105,7 @@ function check(name, cond, detail) {
     ["…one keyword is not enough", { breadcrumb: ["Wirtschaft"], tags: ["Streaming", "Netflix-Aktie"] }, "economy", "breadcrumb"],
     ["…nor are several beside one of economy", { breadcrumb: ["Wirtschaft"], tags: ["Film", "Fernsehen", "Aktien"] }, "economy", "breadcrumb"],
     ["…nor two that disagree", { breadcrumb: ["Wirtschaft"], tags: ["Film", "Bundeswehr"] }, "economy", "breadcrumb"],
+    ["…keywords that say home news say whose", { url: "https://derstandard.at/wirtschaft/x", tags: ["Innenpolitik", "Parteien"] }, "national AT", "keywords"],
     ["other labels are not doubted", { breadcrumb: ["Ausland"], tags: ["Film", "Fernsehen"] }, "world", "breadcrumb"],
     ["compound label", { ldSections: ["Science & Environment"] }, "science", "ld"],
     ["compound label by parts", { ldSections: ["Geld und Haushalt"] }, "economy", "ld"],
@@ -298,6 +299,30 @@ function pageOf({ meta = {}, ld = [] }) {
       check(`in ${home}: ${title}`, got === (home === about ? "national" : "world"), [got, item.filed]);
     }
   }
+}
+
+// What an outlet usually writes about, for a story that says nothing: "home news" is some country's.
+{
+  const lists = await loadOutletLists(new StorageFacade(memBackend()));
+  const { SourceBook } = await import(`${B}/sources/SourceBook.js`);
+  /** Where a silent story of `host` stands in Germany, Austria and France, after ten filed as `titles` say. */
+  const silent = (host, title) => {
+    const book = SourceBook.empty();
+    const read = (path, title) => {
+      const url = `https://${host}/${path}`;
+      const item = { canonicalUrl: url, title, tags: [], outletDomain: host, sharers: {}, lang: "de" };
+      classifyStory(item, { url, page: null, postText: "" }, lists, PLACES, book);
+      return item;
+    };
+    for (let i = 0; i < 10; i++) read(`politik/meldung-${i}`, title);
+    const now = read("x/y", "Was nun?"), before = { canonicalUrl: "https://x.example/", title: "Was nun?", tags: [], outletDomain: host, sharers: {} };
+    applyOutletLists(before, lists, book);
+    check(`${host}: the same for a story that was here before`, JSON.stringify(before.filed) === JSON.stringify(now.filed), [before.filed, now.filed]);
+    return ["DE", "AT", "FR"].map((home) => placedSection(now.filed ?? {}, home) ?? "-").join();
+  };
+  check("an Austrian outlet's usual home news are Austria's", silent("innenpolitik.at", "Nationalrat beschließt Budget") === "world,national,world", silent("innenpolitik.at", "Nationalrat beschließt Budget"));
+  check("…what a German one usually reports from France is abroad to it, not \"home\"", silent("paris-berichte.de", "Wahl in Frankreich") === "world,world,world", silent("paris-berichte.de", "Wahl in Frankreich"));
+  check("…of an address without a country nobody knows whose", silent("dailynews.example", "Wahl in Frankreich") === "-,-,-", silent("dailynews.example", "Wahl in Frankreich"));
 }
 
 // ---- flags -------------------------------------------------------------------

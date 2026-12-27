@@ -124,6 +124,9 @@ export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLAC
   const home = countryOfOutlet(s.url, T);
   const about = (country: string | null, source: SectionSource): SectionResult =>
     country === EVERYWHERE ? { section: "world", source } : { section: "national", ...(country ? { country } : {}), source };
+  // "Inland" is never said without whose, else it would be at home for everybody.
+  const filedUnder = (section: SectionId, source: SectionSource, country = home): SectionResult =>
+    section === "national" ? about(country, source) : section === "world" ? { ...worldly(s, home, places, T), source } : { section, source };
 
   let politics = false;
   let news = false;
@@ -147,13 +150,12 @@ export function classifySection(s: SectionSignals, places: EntityIndex = NO_PLAC
     const [named] = found.sections;
     if (!named) continue;
     const { section } = named;
-    const result: SectionResult =
-      section === "national" ? about(named.country ?? home, source) : section === "world" ? { ...worldly(s, home, places, T), source } : { section, source };
+    const result = filedUnder(section, source, named.country);
     const isPlace = section === "national" || section === "world";
     const tagBag = source === "ld" && found.sections.length > 1;
     if (!tagBag && (isPlace || !(politics || news))) {
       const said = contestedBy(section, s, sources.flatMap(([, l]) => l), T);
-      return said ? { section: said, source: "keywords" } : result;
+      return said ? filedUnder(said, "keywords") : result;
     }
     fallback ??= result;
   }

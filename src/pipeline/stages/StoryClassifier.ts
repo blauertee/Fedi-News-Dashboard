@@ -3,7 +3,7 @@ import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
 import type { SourceBook } from "../../sources/SourceBook.js";
 import type { EntityIndex } from "../../topics/EntityIndex.js";
-import { classifySection, placedSection, type SectionResult } from "./SectionClassifier.js";
+import { classifySection, countryOfOutlet, placedSection, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
 import { matchesOutlet, outletIdentity } from "../outletIdentity.js";
 import { siteOf } from "../../sources/sourceKind.js";
@@ -29,10 +29,12 @@ export interface StoryContext {
 export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLists, places: EntityIndex, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
   const result = sectionOf(item, ctx, places);
-  const usual = result ? undefined : book?.usualSection(item.outletDomain);
-  fileStory(item, result ?? (usual ? { section: usual } : {}));
-  // Only what the story itself said: what is usual must not confirm itself.
-  if (result?.section && !item.viaTag) book?.classified(ctx.url, result.section);
+  const usual = result ? null : usualFiling(item, book);
+  fileStory(item, result ?? usual ?? {});
+  // Only what the story itself said: what is usual must not confirm itself. As its outlet sees it: a
+  // German one's report from Vienna is news from abroad there, wherever it is read.
+  const seen = result && placedSection({ ...(result.section ? { section: result.section } : {}), ...(result.country ? { country: result.country } : {}) }, countryOfOutlet(ctx.url));
+  if (result?.section && seen && !item.viaTag) book?.classified(ctx.url, seen);
 
   const flags = flagStory({
     url: ctx.url,
@@ -69,6 +71,18 @@ export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
 }
 type SectionedItem = Pick<NewsItem, "tags" | "title" | "lang">;
 
+/**
+ * What nearly all stories of the outlet are filed under (`SourceBook.usualSection`), for one that says
+ * nothing. A country's own affairs only with the country: without it they would be home news to
+ * everybody, and an outlet whose address names none (`.com`) may be from anywhere.
+ */
+function usualFiling({ outletDomain }: Pick<NewsItem, "outletDomain">, book: SourceBook | undefined): { section: SectionId; country?: string } | null {
+  const section = book?.usualSection(outletDomain);
+  if (section !== "national") return section ? { section } : null;
+  const country = countryOfOutlet(`https://${outletDomain}/`);
+  return country ? { section, country } : null;
+}
+
 /** Note what a story says of its section; where it stands follows (`section`, for now as if everybody were at home here). */
 function fileStory(item: NewsItem, { section, country }: { section?: SectionId | null; country?: string }): void {
   const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}) };
@@ -86,8 +100,8 @@ function fileStory(item: NewsItem, { section, country }: { section?: SectionId |
  */
 export function applyOutletLists(item: NewsItem, lists: OutletLists, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
-  const usual = item.filed || item.viaTag ? undefined : book?.usualSection(item.outletDomain);
-  if (usual) fileStory(item, { section: usual });
+  const usual = item.filed || item.viaTag ? null : usualFiling(item, book);
+  if (usual) fileStory(item, usual);
   if (satire === true && !item.flags?.satire) item.flags = { ...item.flags, satire: true };
   if (satire === false && item.flags?.satire) {
     const { satire: _, ...flags } = item.flags;
