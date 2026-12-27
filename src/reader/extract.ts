@@ -1,6 +1,6 @@
 import { getConfig } from "../config/Config.js";
 import { hasPaywallMark, parsePage, type PageMetadata } from "../pipeline/stages/MetadataEnricher.js";
-import { hostMatches } from "../util/url.js";
+import { hostMatches, registrableDomain } from "../util/url.js";
 import { absolute, sanitize, textOf, type SafeElement, type SafeNode, type SourceNode } from "./sanitize.js";
 
 /** An article as the reading view shows it. Everything in it is plain data (`sanitize.ts`). */
@@ -47,6 +47,7 @@ export function extractArticle(html: string, url: string, Readability: Readabili
   if (isForSubscribers(page, html, url)) return "paywalled";
   // Read now: Readability takes the document apart.
   const isMedia = declaresMedia(doc, page);
+  const site = doc.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? "";
   const preview = absolute(doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.getAttribute("content"), url);
   // Its addresses are relative to where the page is, unless it says otherwise.
   const base = absolute(doc.querySelector("base[href]")?.getAttribute("href"), url) ?? url;
@@ -58,11 +59,12 @@ export function extractArticle(html: string, url: string, Readability: Readabili
   if (runningText(content, minParagraphChars) < minTextChars) return isMedia ? "media" : "noText";
 
   const { lead, rest } = takeLead(content, preview ? { tag: "img", children: [], src: preview } : null);
-  const { byline, text } = takeByline(rest, tidy(found!.byline));
+  const title = tidy(found!.title);
+  const { byline, text } = takeByline(withoutFrame(rest, title), tidy(found!.byline));
   return {
     url,
-    title: tidy(found!.title),
-    byline,
+    title,
+    byline: isOutlet(byline, site, url) ? "" : byline,
     lang: /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(found!.lang ?? "") ? found!.lang! : "",
     isRightToLeft: found!.dir === "rtl",
     lead,
@@ -124,6 +126,28 @@ function takeLead(content: readonly SafeNode[], picture: SafeElement | null): { 
     before += textOf([node]).length;
   }
   return { lead: picture && { image: picture, caption: [] }, rest: picture ? withoutPicture(content, picture.src!) : [...content] };
+}
+
+/** Without what a page's own frame leaves at the ends: the headline once more above, a heading below with nothing under it ("0 comments"). */
+function withoutFrame(content: readonly SafeNode[], title: string): SafeNode[] {
+  const isHeading = (node: SafeNode | undefined): boolean => typeof node === "object" && /^h\d$/.test(node.tag);
+  const { bylineWithinBlocks, bylineMaxChars } = getConfig().reader.extract;
+  const said = title.toLowerCase();
+  const out = content.filter((node, i) => {
+    const line = tidy(textOf([node])).toLowerCase();
+    return !(i < bylineWithinBlocks && isHeading(node) && said !== "" && line.includes(said) && line.length <= said.length + bylineMaxChars);
+  });
+  while (isHeading(out.at(-1))) out.pop();
+  return out;
+}
+
+/** "DER SPIEGEL" as the author of an article in it says nothing. */
+function isOutlet(byline: string, site: string, url: string): boolean {
+  const plain = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const name = plain(byline);
+  const host = registrableDomain(new URL(url).hostname).split(".")[0]!;
+  // "spiegel.de" is "Der Spiegel": an article and nothing else before it.
+  return name !== "" && (name === plain(site) || new RegExp(`^(?:der|die|das|the|le|la|il|el)?${plain(host)}$`).test(name));
 }
 
 /**

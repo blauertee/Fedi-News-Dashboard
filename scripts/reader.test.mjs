@@ -164,7 +164,8 @@ check("…but free where it says that", (await why(page(article(), LD({ "@type":
 }
 check("payment required", (await why({ status: 402 })) === "paywalled");
 for (const status of [403, 404, 410, 429, 500, 503]) check(`HTTP ${status}`, (await why({ status })) === "failed");
-check("a PDF isn't read", (await why({ type: "application/pdf", body: "%PDF" })) === "noText");
+check("a site that asks about cookies first", (await why({ body: page(article()), finalUrl: "https://www.derstandard.at/consent/tcf/story/1" })) === "consent");
+check("a PDF isn't read", (await why({ type: "application/pdf", body: page(article()) })) === "noText");
 check("no type at all may be a page", (await why({ type: null, body: page(article()) })) === "article");
 check("a page cut off at the limit isn't shown as if it were whole", (await why(page(article("x".repeat(getConfig().reader.article.maxBytes))))) === "tooLarge");
 check("a page with too many elements isn't worked through", (await why(page(article("<i>x</i>".repeat(getConfig().reader.extract.maxElements))))) === "tooLarge");
@@ -205,6 +206,19 @@ const read = async (body, head) => {
   check("without one the page's data names the author", a.byline === "Jule Martens");
   a = await read(`<p>Jule Martens stand am Strand. ${sentence.repeat(3)}</p>${article()}`);
   check("a name within the text stays in the text", a.byline === "" && written(a.content).includes("Martens"));
+}
+
+{
+  let a = await read(`<h1>Heiligabend <span>Der Titel</span></h1>${article()}<h2>0 Kommentare</h2><h3>Mehr</h3>`);
+  check("the headline isn't repeated, and no heading stands at the end with nothing under it", !/<h\d>/.test(written(a.content)), written(a.content).slice(0, 90));
+  a = await read(`<h2>Fähren fallen aus</h2>${article("<h2>Der Turm in Zahlen</h2>")}`);
+  check("…the article's own headings stay", (written(a.content).match(/<h2>/g) ?? []).length === 2);
+  class ByOutlet extends Library { parse() { return { ...super.parse(), byline: "DER BOTE" }; } }
+  const r = await reader(page(article(), '<meta property="og:site_name" content="Der Bote">'), async () => ByOutlet).read(BASE);
+  check("an outlet is no author", r.ok && r.article.byline === "", r.article?.byline);
+  class BySpiegel extends Library { parse() { return { ...super.parse(), byline: "DER SPIEGEL" }; } }
+  const s = await reader(page(article()), async () => BySpiegel).read("https://www.spiegel.de/a");
+  check("…also where only its address tells", s.ok && s.article.byline === "", s.article?.byline);
 }
 
 // ---- memory --------------------------------------------------------------------------

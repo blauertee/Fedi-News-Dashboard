@@ -978,6 +978,7 @@
       "media": "This is something to watch or listen to.",
       "noText": "There is no text on this page that could be shown here.",
       "tooLarge": "This page is too long to be shown here.",
+      "consent": "This page asks about cookies first, which you can only answer in the browser.",
       "offline": "The article can't be opened without an internet connection.",
       "timeout": "The page isn't answering at the moment.",
       "failed": "This page can't be opened here."

@@ -6,8 +6,11 @@ import { extractArticle, type NotReadable, type ReadabilityClass, type ReadableA
 
 const log = createLogger("article-reader");
 
-/** …and why it couldn't be fetched in the first place. `failed`: the site refused, or answered with something else than a page. */
-export type ReadingProblem = NotReadable | "offline" | "timeout" | "failed";
+/**
+ * …and why it couldn't be fetched in the first place. `consent`: the site shows nothing before
+ * somebody has agreed to its cookies. `failed`: it refused, or there was no answer.
+ */
+export type ReadingProblem = NotReadable | "consent" | "offline" | "timeout" | "failed";
 
 export type ReadingResult = { ok: true; article: ReadableArticle } | { ok: false; why: ReadingProblem };
 
@@ -58,6 +61,8 @@ export class ArticleReader {
     const res = await this.net.page({ url, timeoutMs: fetchTimeoutMs, maxBytes });
     if (res.status === 401 || res.status === 402) return "paywalled";
     if (!res.ok) return "failed";
+    const { consentUrlPatterns } = getConfig().pipeline.metadataEnricher;
+    if (consentUrlPatterns.some((p) => new RegExp(p, "i").test(res.finalUrl))) return "consent";
     const type = res.headers["content-type"]?.trim().toLowerCase();
     if (type && !pageTypes.some((t) => type.startsWith(t))) return "noText"; // a PDF, a picture, …
     const html = await res.text();

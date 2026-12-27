@@ -978,6 +978,7 @@
       "media": "Das ist ein Beitrag zum Ansehen oder Anhören.",
       "noText": "Auf dieser Seite ist kein Text, der sich hier zeigen lässt.",
       "tooLarge": "Diese Seite ist zu umfangreich, um sie hier zu zeigen.",
+      "consent": "Diese Seite fragt zuerst nach Cookies. Antworten können Sie nur im Browser.",
       "offline": "Ohne Internetverbindung lässt sich der Artikel nicht öffnen.",
       "timeout": "Die Seite antwortet gerade nicht.",
       "failed": "Diese Seite lässt sich hier nicht öffnen."

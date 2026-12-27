@@ -1184,6 +1184,7 @@ export interface Strings {
       media: string;
       noText: string;
       tooLarge: string;
+      consent: string;
       offline: string;
       timeout: string;
       failed: string;
