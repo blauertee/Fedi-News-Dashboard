@@ -32,7 +32,7 @@
       "leadPictureWithinChars": 300
     },
     "extract": { "minTextChars": 500, "minParagraphChars": 40, "bylineWithinBlocks": 3, "bylineMaxChars": 140, "maxElements": 30000 },
-    "sanitize": { "maxDepth": 60, "pictureWidthPx": 1200, "minPicturePx": 80, "minDataImageChars": 600, "maxDataImageChars": 400000 },
+    "sanitize": { "maxDepth": 60, "pictureWidthPx": 1200, "minPicturePx": 80, "minDataImageChars": 600, "maxDataImageChars": 400000, "maxTeaserChars": 800 },
     "view": { "textSizes": [1.125, 1.3125, 1.5625], "defaultSize": 0 }
   },
   "mastodon": {

@@ -78,6 +78,14 @@ export const CASES = [
   { name: "a link within the page leads nowhere here", html: '<p>Siehe <a href="#fuss">unten</a> und <a href="https://news.example/politik/artikel-1.html#2">Teil 2</a></p>', want: "<p>Siehe unten und Teil 2</p>" },
   { name: "mail and telephone keep their words", html: '<p><a href="mailto:a@b.example">schreiben</a> <a href="tel:110">anrufen</a></p>', want: "<p>schreiben anrufen</p>" },
 
+  // ---- boxes that lead elsewhere
+  { name: "an offer to subscribe, all of it one link", html: '<p>P</p><article><a href="https://shop.example/abo" aria-label="Probeabo"><div><img src="/abo.jpg"></div><div><p><span>3 Monate für nur 15 Euro</span> Die Wochenzeitung</p><div><p>Jetzt kennenlernen.</p><span><ul><li>Frei Haus</li><li>Mit App</li></ul></span></div><p>Ausprobieren</p></div></a></article>', want: "<p>P</p>" },
+  { name: "another article, announced in the middle of this one", html: '<p>Q</p><a href="/politik/anderer-artikel"><h3>Fähren fallen aus</h3><p>Bis Dienstag fährt nichts.</p></a><p>R</p>', want: "<p>Q</p><p>R</p>" },
+  { name: "…but a paragraph that is a link keeps its words", html: '<a href="/politik/2"><p>Die Gemeinde will ihn wieder aufbauen.</p></a>', want: "<p>Die Gemeinde will ihn wieder aufbauen.</p>" },
+  { name: "…a picture to be opened larger its caption", html: '<a href="/bilder/turm-gross.JPG?w=2000"><img src="/turm.jpg"><p>Der Turm am Morgen</p><p>Foto: Bote</p></a><a href="#bild2"><img src="/zwei.jpg"><p>Der Strand</p><p>Foto: Bote</p></a><a href="/galerie/3"><figure><img src="/drei.jpg"><figcaption>Der Hafen</figcaption></figure></a>', want: "<figure><img src=https://news.example/turm.jpg></figure><p>Der Turm am Morgen</p><p>Foto: Bote</p><figure><img src=https://news.example/zwei.jpg></figure><p>Der Strand</p><p>Foto: Bote</p><figure><img src=https://news.example/drei.jpg><figcaption>Der Hafen</figcaption></figure>" },
+  { name: "…a mark to jump to, around a chapter, the chapter", html: '<a name="kapitel2"><h2>Der Sturm</h2><p>Er kam um drei.</p></a>', want: "<h2>Der Sturm</h2><p>Er kam um drei.</p>" },
+  { name: "…and a link nobody closed, with half the article in it, the article", html: `<a href="/thema/helgoland"><p>${"Satz um Satz. ".repeat(40).trim()}</p><p>${"Noch ein Satz. ".repeat(40).trim()}</p></a>`, want: `<p>${"Satz um Satz. ".repeat(40).trim()}</p><p>${"Noch ein Satz. ".repeat(40).trim()}</p>` },
+
   // ---- order
   { name: "headings start one below the headline", html: "<h1>Eins</h1><h2>Zwei</h2><h6>Sechs</h6>", want: "<h2>Eins</h2><h2>Zwei</h2><h4>Sechs</h4>" },
   { name: "loose text in boxes becomes paragraphs", html: "<div>Eins <b>fett</b></div><div>Zwei<br><br>Drei<br>Vier</div>", want: "<p>Eins <strong>fett</strong></p><p>Zwei</p><p>Drei<br>Vier</p>" },

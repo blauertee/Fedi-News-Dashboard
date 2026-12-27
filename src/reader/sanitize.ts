@@ -99,11 +99,26 @@ function elementOf(node: SourceNode, base: string, depth: number): SafeNode[] {
   // Around blocks, or a picture alone, a paragraph isn't one, and an inline element says nothing about the text.
   if (tag === "p") return hasBlocks || isPictureOnly(children) ? paragraphs(children) : [{ tag, children }];
   if (tag === "a") {
+    if (hasBlocks && isTeaser(children, linkTarget(node, base))) return [];
     const href = hasBlocks || isPictureOnly(children) ? null : linkTarget(node, base);
     return href ? [{ tag, children, href }] : children;
   }
   if (!BLOCK_TAGS.has(tag)) return hasBlocks ? children : [{ tag, children }];
   return [{ tag, children: inBlock(tag, children, hasBlocks), ...cellSpans(node, tag) }];
+}
+
+/** A picture's own address: what one opens to see it larger. */
+const PICTURE_FILE = /\.(?:jpe?g|png|gif|webp|avif)$/i;
+
+/**
+ * A link around a whole box — a headline and a text, a price and a button — leads to something else and advertises it:
+ * another article, a subscription. A link in a text is around words, and one around a picture may hold its caption.
+ * Held against markup gone wrong: a link nobody closed has much more in it than a box.
+ */
+function isTeaser(children: SafeNode[], href: string | null): boolean {
+  if (!href || PICTURE_FILE.test(new URL(href).pathname)) return false;
+  const texts = paragraphs(children).map((block) => (isTag(block, "figure") ? "" : textOf([block]).trim())).filter(Boolean);
+  return texts.length > 1 && texts.join(" ").length <= getConfig().reader.sanitize.maxTeaserChars;
 }
 
 /** The content of a block, as this kind of block may have it. */

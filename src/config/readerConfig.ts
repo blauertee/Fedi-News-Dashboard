@@ -41,6 +41,8 @@ export interface ReaderConfig {
     /** Pictures written into the page itself (`data:`): shorter ones are placeholders, longer ones too much (characters). */
     minDataImageChars: number;
     maxDataImageChars: number;
+    /** A link around several blocks of text is a box advertising something, and left out, if it holds no more than this (characters). */
+    maxTeaserChars: number;
   };
   /** ui/ReadingView.ts */
   view: {
@@ -62,7 +64,7 @@ export const DEFAULT_READER: ReaderConfig = {
     leadPictureWithinChars: 300,
   },
   extract: { minTextChars: 500, minParagraphChars: 40, bylineWithinBlocks: 3, bylineMaxChars: 140, maxElements: 30_000 },
-  sanitize: { maxDepth: 60, pictureWidthPx: 1200, minPicturePx: 80, minDataImageChars: 600, maxDataImageChars: 400_000 },
+  sanitize: { maxDepth: 60, pictureWidthPx: 1200, minPicturePx: 80, minDataImageChars: 600, maxDataImageChars: 400_000, maxTeaserChars: 800 },
   view: { textSizes: [1.125, 1.3125, 1.5625], defaultSize: 0 },
 };
 
