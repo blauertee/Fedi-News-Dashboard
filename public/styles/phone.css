@@ -19,8 +19,9 @@
 }
 :root[data-short] :is(.bar, .reading__bar).is-away { translate: 0 calc(-100% - var(--sa-top)); }
 :root[data-short] .bar__in { flex-wrap: nowrap; gap: .25rem; min-height: var(--slim); }
-:root[data-short] .tabs { flex: 1 1 0; margin: 0 0 0 -.5rem; padding: 0 .25rem; }
-:root[data-short] .tabs.is-cut { padding-right: 2.5rem; }
+:root[data-short] .bar__in > :first-child { flex: 1 1 0; margin: 0 0 0 -.5rem; }  /* the tabs, or a box around them */
+:root[data-short] .tabs { padding: 0 .25rem; }
+:root[data-short] .bar__in > .tabs.is-cut { padding-right: 2.5rem; }
 :root[data-short] .tab { padding-inline: .5rem; font-size: var(--t-s); }
 :root[data-short] .update { flex: none; margin: 0; }
 :root[data-short] .update .btn:not(.btn--text) { min-height: 2.25rem; margin: 0; padding-inline: .75rem; font-size: var(--t-s); }

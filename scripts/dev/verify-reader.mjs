@@ -159,6 +159,9 @@ async function hostile() {
     check("no script, frame, form or style in the view", (await s.ev("document.querySelectorAll('.reading :is(script, iframe, object, embed, form, input, style, link, meta, base, video, audio, svg:not(.i))').length")) === 0);
     check("its classes and ids dress up as nothing", (await s.ev("document.querySelectorAll('.reading__text [id], .reading__text [style], .reading__text .dlg').length")) === 0);
     check("nobody else was asked anything", !s.asked.some((r) => /evil/.test(r.url)), s.asked.filter((r) => /evil/.test(r.url)));
+    await s.ev("(() => { const b = document.createElement('b'); b.innerHTML = '<img src=\"data:,\" onerror=\"window.__alerted = 9\">'; document.body.append(b); })()");
+    await sleep(300);
+    check("even markup that got into the page would run nothing", (await s.ev("window.__alerted ?? 0")) === 0);
     check("the app is still itself", (await s.ev("document.querySelectorAll('main .story').length")) > 3 && (await s.ev("location.href")).startsWith("https://localhost/"));
     await s.back();
   } finally { s.close(); }
