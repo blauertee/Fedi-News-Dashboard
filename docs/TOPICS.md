@@ -88,8 +88,8 @@ answers without a request. `scripts/dev/topics/` builds it:
   aliases. A spelling that another article claims is not used, and one that is
   ambiguous in its own language is not explained by another ("Rat" is never a rat).
 - **By hand** (`curated.mjs`): which of the IPTC's subjects are roots (§3.4), 26 pairs of items that mean one
-  thing in the news, names for 70 concepts, some 50 words that stay open, the
-  broader topic of 272 of the most used concepts, and what of all this can be read out
+  thing in the news, names for 72 concepts, some 50 words that stay open, the
+  broader topic of 298 of the most used concepts, and what of all this can be read out
   of a headline (§10.3).
 
 ### 3.3 Counts (`tagStatistics.ts`, `CooccurrenceStore.ts`)
@@ -125,31 +125,37 @@ December 2026, most of whose topics lie there:
 
 | Root | Called | The IPTC's subject | Concepts | Stories |
 | --- | --- | --- | --- | --- |
-| `politics` | Politik / Politics | politics and government | 443 | 767 |
-| `business` | Wirtschaft / Business | economy, business and finance | 368 | 240 |
+| `politics` | Politik / Politics | politics and government; rights, discrimination, poverty, welfare | 472 | 767 |
+| `business` | Wirtschaft / Business | economy, business and finance | 379 | 240 |
 | `Arbeit (Sozialwissenschaften)` | Arbeitswelt / Work | labour | 34 | 18 |
-| `technology` | Technik / Technology | technology and engineering; computing | 153 | 254 |
-| `science` | Wissenschaft / Science | science and technology, without the former | 84 | 90 |
-| `health` | Gesundheit / Health | health | 80 | 63 |
-| `environment` | Umwelt / Environment | environment | 43 | 42 |
-| `Wetter` | Wetter / Weather | weather | 9 | 46 |
-| `culture` | Kultur / Culture | arts, culture, entertainment and media | 225 | 201 |
-| `Religion` | Religion / Religion | religion, without its feasts | 51 | 43 |
+| `technology` | Technik / Technology | technology and engineering; computing | 154 | 254 |
+| `science` | Wissenschaft / Science | science and technology, without the former | 78 | 90 |
+| `health` | Gesundheit / Health | health; mental wellbeing | 81 | 63 |
+| `environment` | Umwelt / Environment | environment | 44 | 42 |
+| `Wetter` | Wetter / Weather | weather | 10 | 46 |
+| `culture` | Kultur / Culture | arts, culture, entertainment and media | 227 | 201 |
+| `Religion` | Religion / Religion | religion, without its feasts | 52 | 43 |
 | `Ausbildung` | Bildung / Education | education | 31 | 27 |
 | `sports` | Sport / Sports | sport | 268 | 148 |
-| `justice` | Justiz / Justice | crime, law and justice | 103 | 128 |
-| `conflict` | Krieg und Konflikte / War and conflict | conflict, war and peace | 67 | 106 |
-| `disaster` | Unglücke / Disasters | disaster, accident and emergency incident | 32 | 40 |
+| `justice` | Justiz / Justice | crime, law and justice | 109 | 128 |
+| `conflict` | Krieg und Konflikte / War and conflict | conflict, war and peace | 69 | 106 |
+| `disaster` | Unglücke / Disasters | disaster, accident and emergency incident | 33 | 40 |
 
-55 % of the stories reach a root; the others have no topic, or none that belongs to one. 1380 of the 3371 concepts are under
-none: places, outlets, words of everyday life.
+55 % of the stories reach a root; the others have no topic, or none that belongs to one. 1330 of the 3371 concepts are under
+none: places, outlets, words of everyday life. (The stories were counted with the dictionary of 0.9.5, the concepts are today's.)
+
+**Two marks for what a topic is worth when it alone has to name the section** (`domain/taxonomy.ts`; ARCHITECTURE.md, "The story's topics").
+`byIndustry`: under business and technology the dictionary has companies and products by their industry, and one of them alone says who is in the
+story, not what it is about: an accident in a Mercedes is no business news. `isEvent`: a war or a disaster is news of where it happens, whoever talks
+about it at home.
 
 **What is no root, and why.** Until 0.9.4 there were four more:
 
 - **Society** was a drawer of our own: education, labour, religion, lifestyle, human interest and the IPTC's
   "society" in one. Of 14 stories under it, judged without knowing that, it was the right word for 8. The first
-  three are roots now. Under the other three is what has nothing in common for a reader (families, poverty, birthdays,
-  zoos); it has no broader topic.
+  three are roots now. Under the other three is what has nothing in common for a reader (families, birthdays,
+  zoos); it has no broader topic. Four branches of the IPTC's "society" do have something in common, and are politics now: fundamental rights,
+  discrimination, poverty and homelessness, welfare.
 - **Entertainment** is a part of culture for the IPTC. It is filed below culture, not made one with it: whoever hid it
   has not hidden all culture.
 - **World** is a place and **Opinion** a form. Nothing was ever filed under either.
@@ -168,15 +174,31 @@ front page, in the order of the table; `rubric` there says which of the four rub
 
 | What | Which | Why |
 | --- | --- | --- |
-| `BRANCH`: which subjects are roots | the 17 at the top of the IPTC, and four below | society, lifestyle and human interest are none; technology is no science; the media are culture, not business; feasts are no religion |
+| `BRANCH`: which subjects are roots | the 17 at the top of the IPTC, and nine below | society, lifestyle and human interest are none; technology is no science; the media are culture, not business; feasts are no religion; rights, discrimination, poverty and welfare are matters of politics; mental wellbeing is one of health |
 | below culture | entertainment | see above |
 | under weather | El Niño, heavy rain, snow, winter | Wikidata leads them nowhere |
 | under religion | the Protestant Church in Germany, faith, church service | the same |
 | under Christmas, hence under no root | Christmas markets, trees, Father Christmas | the rules lead to culture |
 | under politics | National Socialism, Islamism | the rules lead to racism; hiding that must not hide these |
-| under nothing | everyday life, supporters' association, Newsbeat | the rules lead to culture, politics, technology |
+| under nothing | everyday life, supporters' association, Newsbeat, the public | the rules lead to culture, politics, technology, science |
+| under technology | hackers, the darknet | Wikidata leads them nowhere |
+| under politics | the state parliaments, basic income support, MeToo | nowhere; MeToo to technology, as a hashtag |
+| under business | bicycles, tourism, mining, gas storage | nowhere |
+| under conflict | military operations, fighter aircraft | nowhere |
+| under culture | streaming, radio | nowhere |
+| under science | the moon, the supermoon | nowhere |
+| under health | the health system | nowhere |
+| under justice | crime (Straftat), attacks, domestic violence, the Berlin police; drugs | nowhere, crime to science; drugs were under health by hand, and most stories on them are the police's |
+| under drugs | cocaine | nowhere |
+| under environment, weather, religion, disaster | the wolf; storms; bishops; power cuts | nowhere |
 
-Those are 16 names. The hand-made lists for "society" (24) and of outlets under culture (3) are gone.
+The lower ten rows (26 names, "the public" included) are of December 2026: concepts that at least five different stories of the cached timelines
+carry, and that Wikidata's paths lead nowhere or to the wrong root. Longer paths instead of names (three or four steps up) were tried: of what they
+newly file only 25 to 60 % is right, by root. 50 concepts more have a root than before, 28 of them through the IPTC's branches. Read one by one: 45 rightly, 6
+acceptably (day nurseries and care of the elderly are politics as welfare; one would look for them under education and health, too), none wrongly, and one lost its root. What is
+filed elsewhere by hand takes along what is below it in the IPTC: debts and monopolies go with economics to business.
+
+The rows above those are 16 names. The hand-made lists for "society" (24) and of outlets under culture (3) are gone.
 
 **People** belong to what most of their occupations are. Occupations that say it only by their field count if that is
 the field of more than half of them: Jesus, a healer and a preacher, is no matter of health any more. The price is a few
@@ -462,13 +484,23 @@ in front. The headline is cut into words, and the longest run of up to six that 
 spelling in the dictionary counts, with the endings a name takes on in a sentence
 ("Israels", "in der Europäischen Union", "Trump's"). Every doubt means no:
 
+- **Compounds** (`topics.inText.compounds`), in German only, for a capitalised word the dictionary doesn't know. Its last word says what it is:
+  a "Reisebusunfall" is an accident. The *longest* known end counts, also if it is too general or a place, and then the word is about
+  nothing: "Energierevolution" is no evolution, "Gelsenkirchen" no churches, "Entscheidung" no divorce (what is before the end needs four
+  letters). If no end is known, a long beginning says what it has to do with ("Pflegeheimbewohner"): such a topic only describes something else (`isAttribute`), which counts less
+  for the section. On all 1025 stories of the fixture this finds 34 topics more, 30 of them rightly. §10.2 has the trial that failed: it
+  took any part of a word.
 - **What is too general** (437 of the 3371 concepts: `GENERAL` in `curated.mjs`, and "Politics", "Culture", "Society" and the
   others with a short id; "Weather", "Religion" and "Education" do say something): "Mensch",
   "Regierung", "Streit", "Kosten" stood in 13 to 70 headlines and teasers of well-tagged
-  stories each and were a tag there once or never. As a tag they still count.
+  stories each and were a tag there once or never. As a tag they still count. 14 of them (marked `+` in the
+  dictionary: government, war, election, military …) are no topic of a story, but leave no doubt that it is **news of a country**. Which, no
+  hand chose: `build.mjs` takes those that lie under a root with `byCountry` and stand in at least three headlines that publishers filed as such news, three times as many as
+  they filed under a subject.
 - **What means something else in a sentence**: a subject's one-word alias that is neither its
   name nor ever used as a tag ("warmer" → heating), found when the dictionary is built, and
-  some 70 by hand (`NOT_IN_TEXT`): Bund, Essen, "strikes", "plant".
+  some 70 by hand (`NOT_IN_TEXT`): Bund, Essen, "strikes", "plant"; also "Bank" (a bench), "Neuer" and "Wolf" (people), "Rep." (no
+  German party; `places.mjs` heeds the list for the parties' letters, too).
 - **What is mostly a figure of speech** (`topics.inText.needSupport`: dogs and cats) has to be
   named twice, or beside something akin. "Schlafende Hunde wecken" is about no dog.
 - **The end of a longer English term**: a subject right behind another one is part of its name.
@@ -518,7 +550,7 @@ old rules would pass for one that is about nothing. The counts stay as they are.
 
 ### 10.5 Cost
 
-0.1–0.2 ms a story on the development machine, within the refresh, with the dictionary that is
+0.1–0.3 ms a story on the development machine, within the refresh, with the dictionary that is
 open there anyway; nothing at a new tab, no request. The dictionary grows by 7 KB (4 KB
 compressed), the page's and the background's script by 11 KB each, uncompressed.
 
@@ -540,6 +572,11 @@ their section, outlet and age. **Not worth it**, as in §5. A wider dictionary c
 the gap, for everybody, without telling anyone: `collect.mjs` now keeps headlines, so the next
 build could also take concepts that many *headlines* name and no tag does.
 
+**Would a wider dictionary fill the section "More news" less?** Hardly. Of 1061 stories without a section in December 2026 one with 33,000
+Wikidata items would reach 45 to 60, and agree with the publishers on 81 % of others. The words that return in the week's headlines are better chosen:
+227 concepts, 91 % agreement, but 27 stories. For the next build: take such words if a Wikipedia article has them as its title and lies at most two steps
+below an IPTC subject, and leave out those that newsrooms file elsewhere.
+
 **Known mistakes** (all kept in the fixture): a name inside a name — "Wohnen wie Paris Hilton",
 "Miami Heat", "Armin Wolf", the frigate "Baden-Württemberg"; the river and the shop ("tribe
 from the Amazon"); pictures of speech ("Koexistenz ist in unserer DNA"); a date ("born just
@@ -557,7 +594,8 @@ Now the dictionary says it. `scripts/dev/topics/places.mjs` adds three kinds of 
 
 - **`=`** — which country the dictionary's own concepts belong to: places, organisations and events by
   P17, people by their citizenship; 1274 of the 3371. The Crimea belongs to two (`RU+UA`). `*` stands for what many
-  countries lie in or belong to, found by counting them: Africa, the Middle East, the EU, the UN.
+  countries lie in or belong to, found by counting them: Africa, the Middle East, the EU, the UN. So does an organisation that many countries
+  run together, wherever it has its seat: the European Central Bank is not Germany's (P1001, P2541: what it has authority over).
 - **`@`** — further places: countries, their first-level units (everything with an ISO 3166-2 code) and
   towns from 100 000 people on, 5600 spellings. A name counts in a language only if that Wikipedia has the
   place under this plain title: then its editors have decided that the word mainly means the
@@ -568,7 +606,7 @@ Now the dictionary says it. `scripts/dev/topics/places.mjs` adds three kinds of 
 `topics/placeNames` looks names up in a headline (longest first, written like a name, "Israels" with its
 ending) and in a label ("us-news", `/koeln/`, "Krieg in der Ukraine"). `SectionClassifier` asks it; words for
 institutions every country has ("Bundesrat", "Koalition") mean those of the outlet's own country, which its
-address says (`.at`, `.ch`; not `.tv`).
+address says (`.at`, `.ch`; not `.tv`, nor `redd.it`: ARCHITECTURE.md, "Whose news").
 
 **Is it as good as the lists?** On the 370 hand-labelled stories of `fixtures/supply`, 121 of which
 are home news or foreign news:
