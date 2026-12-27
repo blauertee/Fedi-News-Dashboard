@@ -100,7 +100,7 @@
       "world": "Welt",
       "region": "Aus der Region",
       "videos": "Videos",
-      "more": "Weitere Meldungen"
+      "more": "Vermischtes"
     },
     "tabs": {
       "overview": "Überblick",
@@ -108,7 +108,7 @@
       "world": "Welt",
       "region": "Region",
       "videos": "Videos",
-      "more": "Weitere"
+      "more": "Vermischtes"
     },
     "finished": "durchgesehen",
     "finishedName": "{name}, durchgesehen",
@@ -118,12 +118,12 @@
     "goTo": {
       "section": "Weiter: {section}",
       "videos": "Weiter zu den Videos",
-      "more": "Weiter zu den übrigen Meldungen"
+      "more": "Weiter: Vermischtes"
     },
     "endOf": {
       "section": "Das war: {section}.",
       "videos": "Das waren die Videos.",
-      "more": "Das waren die weiteren Meldungen."
+      "more": "Das war: Vermischtes."
     },
     "rest": {
       "section": {
@@ -131,8 +131,8 @@
         "other": "{section}: {count} weitere Meldungen"
       },
       "more": {
-        "one": "Noch eine Meldung",
-        "other": "Noch {count} Meldungen"
+        "one": "Vermischtes: eine weitere Meldung",
+        "other": "Vermischtes: {count} weitere Meldungen"
       }
     },
     "upNext": "Als Nächstes: „{title}“",
@@ -258,7 +258,7 @@
     },
     "uses": {
       "top": "Nach ihr richten sich der Überblick und die großen Bilder der Bereiche.",
-      "below": "Nach ihr richten sich die Reihen der Bereiche, der Videos und der weiteren Meldungen – nicht der Überblick und nicht die großen Bilder.",
+      "below": "Nach ihr richten sich die Reihen der Bereiche, der Videos und von „Vermischtes“ – nicht der Überblick und nicht die großen Bilder.",
       "both": "Nach ihr richtet sich die ganze Seite.",
       "neither": "Nach ihr richtet sich zurzeit nichts auf der Seite."
     },
@@ -532,7 +532,7 @@
         "url": "erkennbar an der Adresse des Artikels",
         "politics": "Politik; im Inland oder Ausland nach Schlagwörtern und Überschrift",
         "news": "Kriminalität, Unfälle, Wetter; im Inland oder Ausland nach den genannten Orten",
-        "mixed": "Vermischtes, nach Schlagwörtern und Überschrift zugeordnet",
+        "mixed": "Rubrik wie „Panorama“; zugeordnet nach Schlagwörtern und Überschrift",
         "keywords": "nach den Schlagwörtern, entgegen der Rubrik",
         "outlet": "wie fast alle Meldungen dieser Quelle",
         "tags": "nach Schlagwörtern und Überschrift",
@@ -845,7 +845,7 @@
     "primaryAndSatire": "Leitquellen und Satire",
     "primaryAndSatireHint": "Wer im Überblick einen Vorsprung hat, und wessen Meldungen erfunden sind.",
     "satire": "Satire",
-    "satireHint": "Medien mit erfundenen Meldungen. Sie bekommen den Hinweis „Satire“ und stehen nur unter „Weitere Meldungen“. Bekannte sind schon angekreuzt. Fehlt eines, kreuzen Sie es an; ist eines keine Satire, nehmen Sie das Kreuz weg.",
+    "satireHint": "Medien mit erfundenen Meldungen. Sie bekommen den Hinweis „Satire“ und stehen nur unter „Vermischtes“. Bekannte sind schon angekreuzt. Fehlt eines, kreuzen Sie es an; ist eines keine Satire, nehmen Sie das Kreuz weg.",
     "satireNames": "Satire: {names}",
     "choose": "Auswählen",
     "chooseLabel": "{name} auswählen",

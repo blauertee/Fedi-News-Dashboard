@@ -532,7 +532,7 @@
         "url": "seen from the article's address",
         "politics": "politics; at home or abroad by tags and headline",
         "news": "crime, accidents, weather; at home or abroad by the places named",
-        "mixed": "miscellaneous, placed by keywords and headline",
+        "mixed": "a rubric such as “Miscellaneous”; placed by keywords and headline",
         "keywords": "by its tags, against its rubric",
         "outlet": "as nearly all stories of this outlet",
         "tags": "by tags and headline",

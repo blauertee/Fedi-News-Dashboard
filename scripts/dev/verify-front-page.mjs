@@ -262,7 +262,7 @@ const scenarios = {
    * the sections it had.
    */
   async sections() {
-    const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Videos", more: "Weitere" };
+    const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Videos", more: "Vermischtes" };
     const items = manyTabs(EVENING);
     const strip = `(() => {
       const row = document.querySelector(".tabs"), box = row.getBoundingClientRect(), tabs = [...row.querySelectorAll(".tab")], now = row.querySelector("[aria-selected=true]").getBoundingClientRect();
