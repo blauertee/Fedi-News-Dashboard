@@ -159,6 +159,8 @@ getConfig().region.gazetteer.retryAfterMs = 0;
 // ---- set, kept, cleared -------------------------------------------------------------------------------------
 
 const tirol = { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 };
+/** What a click on a match does. */
+const choose = async (region, match) => { await region.save(match); return region.fetchPlaces(match); };
 function world({ fail, consent = true } = {}) {
   const backend = memBackend();
   const storage = new StorageFacade(backend);
@@ -173,10 +175,10 @@ function world({ fail, consent = true } = {}) {
   const found = await w.region.search(" Alpbach ", "de");
   check("the search answers with the regions", found.length === 2);
   check("one letter is no search", (await w.region.search("A", "de")).length === 0);
-  check("chosen: kept, its places fetched", (await w.region.choose(found[0])) && same(await w.region.region(), tirol) && w.asked.length === 3);
+  check("chosen: kept, its places fetched", (await choose(w.region, found[0])) && same(await w.region.region(), tirol) && w.asked.length === 3);
   const asked = w.asked.length;
   await w.region.refreshIfDue();
-  await w.region.choose({ ...tirol, place: "Kufstein" });
+  await choose(w.region, { ...tirol, place: "Kufstein" });
   check("…once: not in the next refresh, nor for the next village", w.asked.length === asked);
   w.clock.now += getConfig().region.gazetteer.ttlMs + HOUR;
   check("…and again after half a year", (await w.region.refreshIfDue()) && w.asked.length === asked + 3);
@@ -198,7 +200,7 @@ function world({ fail, consent = true } = {}) {
   check("the browser's consent refused: nothing is sent", (await refused.region.search("Alpbach", "de")) === null);
   let broken = true;
   const w = world({ fail: () => (broken ? 503 : null) });
-  check("the service is down: the region holds, its places come later", !(await w.region.choose(tirol)) && same(await w.region.region(), tirol));
+  check("the service is down: the region holds, its places come later", !(await choose(w.region, tirol)) && same(await w.region.region(), tirol));
   const asked = w.asked.length;
   await w.region.refreshIfDue();
   check("…not asked for at once", w.asked.length === asked);
@@ -215,7 +217,7 @@ function world({ fail, consent = true } = {}) {
   Object.assign(g, { timeoutMs: 5, maxRunMs: 40, maxBytes: 20_000 });
   for (const trouble of ["silent", 502, 429, "endless", "half"]) {
     const w = world({ fail: () => trouble });
-    await w.region.choose(tirol);
+    await choose(w.region, tirol);
     const asked = w.asked.length;
     for (let i = 1; i <= 3; i++) { w.clock.now += hour / 4; await w.region.refreshIfDue(); }
     const quiet = w.asked.length === asked;
@@ -226,9 +228,9 @@ function world({ fail, consent = true } = {}) {
   Object.assign(g, usual);
   let broken = true;
   const click = world({ fail: () => (broken ? 502 : null) });
-  await click.region.choose(tirol);
+  await choose(click.region, tirol);
   broken = false;
-  check("chosen once more: asked at once, as it is a click", await click.region.choose(tirol));
+  check("chosen once more: asked at once, as it is a click", await choose(click.region, tirol));
 
   // Firefox's consent: a settings file doesn't bring it along, and it can be taken back.
   let consent = false;
@@ -343,7 +345,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   await settleSections(w.storage, (items = day()));
   check("…not even for an outlet marked as regional", !sections(items).includes("region"));
 
-  await w.region.choose(tirol);
+  await choose(w.region, tirol);
   home = await settleSections(w.storage, items);
   check("with a region: what is from there, of any section", home.country === "AT" && same(sections(items), ["region", "world", "world", "region", "region"]), sections(items));
   check("…and why", items[0].regional.place === "Tirol" && items[4].regional.by === "outlet" && items[1].regional === undefined);
@@ -355,7 +357,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   check("cleared: everything as before", same(sections(items), ["national", "world", "world", "culture", null]) && items.every((i) => i.regional === undefined));
 
   const cold = world({ fail: () => 503 });
-  await cold.region.choose(tirol);
+  await choose(cold.region, tirol);
   await settleSections(cold.storage, (items = day()));
   check("without the names of its places the region still has its own", items[0].section === "region", sections(items));
 }

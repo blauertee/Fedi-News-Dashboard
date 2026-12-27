@@ -278,6 +278,7 @@ scripts/
                             labelled public headlines (npm test)
   region.test.mjs           The user's region and country: a village, Wikidata and its bad days, which stories are from
                             there, the sections with and without one (npm test)
+  settings.test.mjs         A setting changed right before its window closes: nothing lost, nothing waits (npm test)
   explain.test.mjs          The explanation: same editions with and without, exact sums, every reason (npm test)
   cluster.test.mjs          Same story: no wrong merge on labelled real headlines, every rule, compose() (npm test)
   profile.test.mjs          Profile export/import: round trip, no secrets, every refusal (npm test)

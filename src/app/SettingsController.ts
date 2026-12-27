@@ -95,10 +95,10 @@ export class SettingsController {
     const mark = async (step: SetupStep, done = true): Promise<void> => {
       await attempt("note a setup step", setup.mark(step, done ? "done" : "open"));
     };
-    /** Where stories stand has changed: the edition is made anew when the settings close. */
-    const regionChanged = async (is: boolean): Promise<void> => {
+    /** Where stories stand changes: the edition is made anew when the settings close, however soon that is. */
+    const regionChanged = async (change: Promise<void>, is: boolean): Promise<void> => {
       this.renew = true;
-      await deps.onOutdated();
+      await this.write(change.then(() => deps.onOutdated()));
       await mark("region", is);
     };
     this.actions = {
@@ -173,20 +173,20 @@ export class SettingsController {
       region: () => region.region(),
       searchRegion: (query) => region.search(query, getLocale().split("-")[0]!),
       chooseRegion: async (match) => {
-        const complete = await this.write(region.choose(match));
-        await regionChanged(true);
-        return complete === true;
+        await regionChanged(region.save(match), true);
+        // Not among the writes: closing the settings, leaving the setup or signing out would wait for Wikidata.
+        const complete = (await attempt("fetch the region's places", region.fetchPlaces(match))) === true;
+        // Closed meanwhile, there is an edition without them: the next time the page is opened it gets another.
+        if (complete) await regionChanged(Promise.resolve(), true);
+        return complete;
       },
       regionNeedsConsent: () => region.needsConsent(),
       allowRegion: async () => {
         const allowed = await region.allow();
-        if (allowed) await regionChanged(true);
+        if (allowed) await regionChanged(Promise.resolve(), true);
         return allowed;
       },
-      clearRegion: async () => {
-        await this.write(region.clear());
-        await regionChanged(false);
-      },
+      clearRegion: () => regionChanged(region.clear(), false),
       onOpenSources: () => deps.onOpenSources(),
     };
     this.dialog = new SettingsDialog(root, {

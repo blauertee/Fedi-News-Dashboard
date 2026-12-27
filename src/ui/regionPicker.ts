@@ -94,7 +94,9 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     town.focus(); // the button pressed is gone
     note.textContent = s.fetching;
     const { place, name, country, id } = match;
-    const shown = actions.chooseRegion({ place, name, country, id });
+    const region = { place, name, country, id };
+    const shown = actions.chooseRegion(region);
+    onChange(region); // it holds now, however long its places take: the setup may go on, or be left
     note.textContent = (await shown) ? getStrings().startPage.saved : s.savedLater;
     await reload();
   };

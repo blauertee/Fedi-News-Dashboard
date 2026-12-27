@@ -29,7 +29,7 @@ export interface RegionMarker {
 
 /**
  * The user's region: none until the helper has typed a town and confirmed what was found
- * (`search`, `choose`). Then the names of its places are fetched once and kept in CACHE; they are
+ * (`search`, `save`). Then the names of its places are fetched once and kept in CACHE; they are
  * fetched again only inside a refresh cycle, when they are missing — a settings file was
  * loaded, the service was busy — or old — and, like the weather, only with the browser's consent.
  * Without them the topic dictionary's towns still count.
@@ -77,12 +77,16 @@ export class RegionService {
     return true;
   }
 
-  /** The helper confirmed a match. False: it holds, but its places couldn't be fetched yet; the refresh cycle keeps trying. */
-  async choose({ place, name, country, id }: HomeRegion): Promise<boolean> {
+  /** The helper confirmed a match: it holds from now on, in a moment. Its places are another matter (`fetchPlaces`). */
+  async save({ place, name, country, id }: HomeRegion): Promise<void> {
     const before = await this.region();
     await this.deps.storage.set("PROFILE", HOME_REGION.key, { place, name, country, id } satisfies HomeRegion, HOME_REGION.rev);
     // Another village of the same region: its places are here already — or it is time to ask again, as this is a click.
     if (before?.id !== id || !(await this.cache.read(String(id)))) await this.cache.clear();
+  }
+
+  /** The places of the region just saved, which may take minutes: nothing else should wait for it. False: they couldn't be fetched yet; the refresh cycle keeps trying. */
+  async fetchPlaces({ id }: HomeRegion): Promise<boolean> {
     await this.refreshIfDue();
     return (await this.cache.read(String(id))) !== null;
   }
