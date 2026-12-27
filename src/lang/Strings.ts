@@ -1371,7 +1371,23 @@ export interface Strings {
     allow: string;
     notAllowed: string;
     fetching: string;
+    saved: string;
     savedLater: string;
+    /** What it takes for a section; `{count}` */
+    sectionFrom: Plural;
+    /** app/FrontPageController.ts — on the front page, to whoever has set a region and doesn't see its section. */
+    onPage: {
+      /** The names of its places are being asked for (in the settings, too). */
+      waiting: string;
+      /** …couldn't be fetched yet. */
+      later: string;
+      /** …are here now, but this edition was made before. */
+      ready: string;
+      show: string;
+      /** `{region}` `{count}` */
+      few: Plural;
+      fewHelp: string;
+    };
     /** `{place}` `{region}` */
     match: string;
     /** `{place}` `{detail}` `{region}` */

@@ -5,6 +5,7 @@ import { DismissedStore } from "./DismissedStore.js";
 import { FeedRefresher } from "./FeedRefresher.js";
 import { StatsUpdater } from "./StatsUpdater.js";
 import { WallCacheStore } from "./WallCacheStore.js";
+import { EditionStore } from "./EditionStore.js";
 import { NewsPool } from "./NewsPool.js";
 import { runRefreshCycle } from "./RefreshCycle.js";
 import { REFRESH_LOCK, WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
@@ -189,7 +190,14 @@ export class BackgroundRefresher {
                 wallCache: new WallCacheStore(platform.storage),
                 channel,
                 stillSignedIn,
-                startPage: createStartPageServices({ ...platform, now: this.now }),
+                startPage: createStartPageServices({
+                  ...platform,
+                  now: this.now,
+                  onRegionPlaces: async () => {
+                    await new EditionStore(platform.storage).outdate();
+                    channel.post({ type: "region" });
+                  },
+                }),
                 hashtags: new HashtagController({
                   api: new MastodonApi(platform.net, instance),
                   storage: platform.storage,

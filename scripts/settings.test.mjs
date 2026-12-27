@@ -71,13 +71,16 @@ function world() {
   root.append = (d) => dialogs.push(d);
   /** What the page does when the settings close; `outdated`: whether the edition is to be made anew then. */
   const renewed = [];
+  /** What the page finds each time it is told that there is news of the region: the state of its places, and whether the edition is to be made anew. */
+  const said = [];
   const controller = new SettingsController(root, {
     platform: { storage }, settings: { feedSource: { kind: "home" }, feedKnobs: { MIN_TIME_WINDOW_MS: 1 }, progressiveKnobs: { REFRESH_INTERVAL_MS: 1 } }, services,
     hashtags: { actions: {}, controller: { state: async () => ({}) } }, blockedOutlets: { getBlocked: async () => new Set() }, steering: { excludes: () => false, blocked: new Set() },
     languages: { load: async () => null }, sources: { load: async () => ({ mode: "news", problem: () => null }), hides: () => false }, instance: "social.example", items: () => [], language: {},
     onOutdated: () => editions.outdate(), onRenew: () => renewed.push(editions.isOutdated()), onRebuild() {}, onStartPage() {},
+    onRegion: () => said.push(Promise.all([services.region.places(), editions.isOutdated()]).then((a) => a.join())),
   });
-  return { storage, services, controller, actions: controller.actions, renewed, answer, close: () => dialogs.find((d) => d.id === "settings-dialog").close() };
+  return { storage, services, controller, actions: controller.actions, renewed, said, answer, close: () => dialogs.find((d) => d.id === "settings-dialog").close() };
 }
 const tirol = { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 };
 const soon = (p) => Promise.race([Promise.resolve(p).then(() => "done"), wait(300).then(() => "still waiting")]);
@@ -96,7 +99,8 @@ const soon = (p) => Promise.race([Promise.resolve(p).then(() => "done"), wait(30
   await w.storage.delete("CACHE", "editionOutdated");
   w.answer();
   check("the places have come: said, and the next edition is made with them", (await chosen) === true && (await new EditionStore(w.storage).isOutdated()));
-
+  const said = await Promise.all(w.said);
+  check("…and the page hears of it: while they are being asked for, and when they are here", said.length === 2 && said[0].startsWith("asking") && said[1] === "here,true", said);
 }
 {
   const w = world();

@@ -1678,7 +1678,7 @@ const scenarios = {
       check("a village: what was found, with its region", found.join() === "Alpbach, Bezirk Kufstein, Österreich (Region: Tirol)", found);
       await s.shot("found");
       await s.click(".region-picker .places .btn");
-      check("confirmed: said, with the region it means", (await s.until("document.querySelector('.region-now')?.textContent ?? ''", Boolean)).startsWith("Tirol (Alpbach)") && (await s.until("document.querySelector('#settings-region-note').textContent", (t) => t === DE.startPage.saved)) === DE.startPage.saved);
+      check("confirmed: said, with the region it means", (await s.until("document.querySelector('.region-now')?.textContent ?? ''", Boolean)).startsWith("Tirol (Alpbach)") && (await s.until("document.querySelector('#settings-region-note').textContent", (t) => t === DE.region.saved)) === DE.region.saved, [await s.ev("document.querySelector('.region-now')?.textContent"), await s.ev("document.querySelector('#settings-region-note').textContent")]);
       check("…and now there are outlets of the region to choose", await s.ev("document.querySelector('.region-outlets').offsetParent !== null"));
       check("one search, three questions for its places", fake.regionAsked.join() === "search,places,places,places", fake.regionAsked);
       check("nothing is cut off or too small", (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.small)).length === 0, [await s.ev(Q.cut), await s.ev(Q.small)]);
@@ -1708,6 +1708,104 @@ const scenarios = {
       check("asked nobody again", fake.regionAsked.length === 4, fake.regionAsked);
       reportErrors(s);
     } finally { s.close(); }
+  },
+
+  /** A region is set, and its section isn't there: the page says why, and no text has a token left — the lookup failed, the places come with a later refresh, too few stories. */
+  async regionLate() {
+    const there = ["Alpbach", "Innerwald"];
+    const news = (count) => {
+      let left = count;
+      return pool(60, EVENING).map((i) => {
+        const { near, ...rest } = i;
+        const local = i.section === "region" && i.kind === "article" && left-- > 0;
+        return { ...rest, filed: { section: i.section === "region" ? "economy" : (i.section ?? "world") }, ...(local ? { title: `${there[left % 2]}: ${i.title}`, popularity: 0, score: 0 } : {}) };
+      });
+    };
+    const set = async (s) => {
+      await s.click("#settings-btn");
+      await s.until(Q.dialog, Boolean);
+      await s.click("#settings-tab-sources");
+      await s.click("#settings-region");
+      await s.ev("(() => { document.querySelector('#settings-region-town').value = 'Alpbach'; return 0; })()");
+      await s.click("#settings-region-search");
+      await s.until("document.querySelectorAll('.region-picker .places .btn').length", Boolean);
+      await s.click(".region-picker .places .btn");
+    };
+    const close = async (s) => {
+      await s.key("Escape");
+      await s.key("Escape");
+      await s.until(Q.dialog, (d) => d === null);
+    };
+    const filled = (form, more = {}) => Object.entries({ count: "3", ...more }).reduce((t, [k, v]) => t.replace(`{${k}}`, v), form);
+
+    {
+      // Wikidata is down. The names come with a refresh of the news in another tab, or the background.
+      const fake = server({ regionNames: ["Innerwald"], wikidataStatus: 503, settings: (c) => { c.region.gazetteer.retryAfterMs = 0; } });
+      const s = await session("region-later", { route: fake.route, seed: seedScript({ items: news(20), lastFetchAt: EVENING, region: false }) });
+      try {
+        await s.until(Q.order, (o) => o.length > 0);
+        await set(s);
+        check("the lookup failed: said in the window", (await s.until("document.querySelector('#settings-region-note').textContent", (t) => t === DE.region.savedLater)) === DE.region.savedLater);
+        check("…with what it takes for a section", (await s.ev("document.querySelector('.region-now .hint')?.textContent")) === filled(DE.region.sectionFrom.other), await s.ev("document.querySelector('.region-now')?.textContent"));
+        check("…nothing cut off or too small, no token left", (await s.ev(Q.cut)).length === 0 && (await s.ev(Q.small)).length === 0 && (await s.ev(Q.raw)).length === 0, [await s.ev(Q.cut), await s.ev(Q.small), await s.ev(Q.raw)]);
+        await s.shot("window");
+        await close(s);
+        const later = await s.until(Q.notice, Boolean);
+        const { onPage } = DE.region;
+        const dictionary = (await s.ev(Q.tabs)).includes("region");
+        check("the settings closed: the page says that the names are missing and will come", later === onPage.later && !dictionary, [later, await s.ev(Q.tabs)]);
+        check("…no token left", (await s.ev(Q.raw)).length === 0 && (await s.ev("document.querySelector('.contents__go').textContent")) === "Weiter: Deutschland", await s.ev(Q.raw));
+        await s.shot("later");
+        await s.click("#tab-world");
+        check("…and says it on the next view as well", (await s.ev(Q.notice)) === onPage.later);
+        await s.click("#tab-overview");
+        const before = JSON.stringify(await s.ev(Q.order));
+        await s.ev(`Promise.all([window.__fedi.storage.set("CACHE", "regionPlaces", { subject: "2763586", value: { region: 42880, names: [["Tirol", 42880, 0], ["Alpbach", 660585, 0], ["Innerwald", 900000, 0]] }, fetchedAt: Date.now(), triedAt: Date.now(), failed: false }, 1), window.__fedi.storage.set("CACHE", "editionOutdated", true, 1)]).then(() => { new BroadcastChannel("fedi-news:wall").postMessage({ type: "region" }); return 1; })`);
+        check("they come with somebody else's refresh: offered, the page stands still", (await s.until(Q.notice, (n) => n === onPage.ready)) === onPage.ready && JSON.stringify(await s.ev(Q.order)) === before, await s.ev(Q.notice));
+        await s.click(".notice__action");
+        const tabs = await s.until(Q.tabs, (t) => t.includes("region"));
+        check("…pressed: the section, and nothing more to say", tabs.includes("region") && (await s.ev(Q.notice)) === null, [tabs, await s.ev(Q.notice)]);
+        check("…with the keyboard at the new edition", (await s.ev("document.activeElement?.id")) === "view-overview", await s.ev("document.activeElement?.id"));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    for (const [width, height, simple] of [[1366, 768, false], [390, 844, true]]) {
+      const tag = `[${width}${simple ? ", simple mode" : ""}]`;
+      const s = await session("region-few", { width, height, route: server({ regionNames: ["Innerwald"] }).route, seed: seedScript({ items: news(2), lastFetchAt: EVENING, region: false, profile: { simpleMode: [simple, 1] } }) });
+      try {
+        await s.until(Q.order, (o) => o.length > 0);
+        if (simple) {
+          await s.click("#settings-btn");
+          await s.until(Q.dialog, Boolean);
+          await s.click("#settings-for-helper");
+          await s.key("Escape");
+          await s.until(Q.dialog, (d) => d === null);
+          // The setup has the same picker; here through the message a refresh sends.
+          await s.ev(`Promise.all([window.__fedi.storage.set("PROFILE", "homeRegion", { place: "Alpbach", name: "Tirol", country: "DE", id: 2763586 }, 1), window.__fedi.storage.set("CACHE", "regionPlaces", { subject: "2763586", value: { region: 42880, names: [["Alpbach", 660585, 0], ["Innerwald", 900000, 0]] }, fetchedAt: Date.now(), triedAt: Date.now(), failed: false }, 1), window.__fedi.storage.set("CACHE", "editionOutdated", true, 1)]).then(() => { new BroadcastChannel("fedi-news:wall").postMessage({ type: "region" }); return 1; })`);
+          await s.until(Q.notice, (n) => n === DE.region.onPage.ready);
+          await s.click(".notice__action");
+        } else {
+          await set(s);
+          await s.until("document.querySelector('#settings-region-note').textContent", (t) => t === DE.region.saved);
+          await close(s);
+        }
+        const few = filled(DE.region.onPage.few.other, { region: "Tirol" });
+        const said = await s.until("document.querySelector('.notice__text p')?.textContent ?? null", (n) => n === few);
+        check(`${tag} two stories from there: no section, and the page says what is missing`, said === few && !(await s.ev(Q.tabs)).includes("region"), [said, await s.ev(Q.tabs)]);
+        const help = await s.ev("(() => { const h = document.querySelector('.notice__helper'); return { hidden: h.hidden, text: h.querySelector('p').textContent, button: h.querySelector('button').textContent }; })()");
+        check(`${tag} …and what helps`, help.hidden === simple && help.text === DE.region.onPage.fewHelp && help.button === DE.settings.findSources, help);
+        check(`${tag} …it fits, no token left`, (await s.ev(Q.overflow)) <= 0 && (await s.ev(Q.cut)).every((c) => c.startsWith("contents__first")) && (await s.ev(Q.raw)).length === 0, [await s.ev(Q.cut), await s.ev(Q.raw)]);
+        await s.shot("few");
+        await s.click("#tab-world");
+        check(`${tag} …said once`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        await reload(s.send);
+        await s.until(Q.order, (o) => o.length > 0);
+        await sleep(800);
+        check(`${tag} …not on every opening`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        reportErrors(s);
+      } finally { s.close(); }
+    }
   },
 
   /** No text ever shows a "{token}" nobody filled in, whatever is known of the user's country: every view, the settings, the setup, the explanation, past editions. */

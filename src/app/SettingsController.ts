@@ -55,6 +55,8 @@ export interface SettingsDeps {
   onOutdated(): Promise<void>;
   /** …and nobody is choosing any more: time for another one. */
   onRenew(): void;
+  /** The region was set or cleared, or there is news of its places (stored). */
+  onRegion(): void;
   /** Weather, simple mode or "Explain the ranking" changed (stored). `simple`: the page's menus change too. */
   onStartPage(what: "weather" | "simple" | "explain"): void;
   onOpenRanking(): void;
@@ -175,18 +177,22 @@ export class SettingsController {
       chooseRegion: async (match) => {
         await regionChanged(region.save(match), true);
         // Not among the writes: closing the settings, leaving the setup or signing out would wait for Wikidata.
-        const complete = (await attempt("fetch the region's places", region.fetchPlaces(match))) === true;
-        // Closed meanwhile, there is an edition without them: the next time the page is opened it gets another.
+        const fetching = attempt("fetch the region's places", region.fetchPlaces(match));
+        deps.onRegion();
+        const complete = (await fetching) === true;
+        // Closed meanwhile, there is an edition without them: the page offers another, and the next one opened has it.
         if (complete) await regionChanged(Promise.resolve(), true);
+        deps.onRegion();
         return complete;
       },
       regionNeedsConsent: () => region.needsConsent(),
       allowRegion: async () => {
         const allowed = await region.allow();
-        if (allowed) await regionChanged(Promise.resolve(), true);
+        if (allowed) await regionChanged(Promise.resolve(), true).then(() => deps.onRegion());
         return allowed;
       },
-      clearRegion: () => regionChanged(region.clear(), false),
+      regionPlaces: () => region.places(),
+      clearRegion: () => regionChanged(region.clear(), false).then(() => deps.onRegion()),
       onOpenSources: () => deps.onOpenSources(),
     };
     this.dialog = new SettingsDialog(root, {

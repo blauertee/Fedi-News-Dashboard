@@ -45,6 +45,8 @@ export type WallMessage =
    * receivers add them to their reserve.
    */
   | { type: "older"; items: NewsItem[] }
+  /** The names of the region's places have come after the current edition was made (it is marked so); a tab offers another. */
+  | { type: "region" }
   /** The weather or simple mode changed (already stored); receivers show it anew. */
   | { type: "startPage" }
   /** The user dismissed a story, or took that back (already stored in `DismissedStore`); the next edition goes by it. */

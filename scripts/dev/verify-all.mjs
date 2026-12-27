@@ -43,6 +43,7 @@ const checks = {
   firefox: inFirefox("firefox"),
   "firefox-video": inFirefox("firefox", "--video", "--offline"),
   "start-page": inFirefox("start-page", "--offline"),
+  "region-firefox": inFirefox("region-firefox"),
   "bg-firefox": inFirefox("bg-firefox"),
 };
 const wanted = args.length ? args : Object.keys(checks);

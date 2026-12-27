@@ -282,7 +282,14 @@ export class App {
     // protocol decides on. A rejected token surfaces on the first refresh; the
     // user's lists, which only the feed-source picker needs, are fetched there.
     const api = new MastodonApi(this.platform.net, instance);
-    const services = createStartPageServices(this.platform);
+    const services = createStartPageServices({
+      ...this.platform,
+      onRegionPlaces: async () => {
+        await front.editions.outdate();
+        front.regionChanged();
+        this.wallChannel.post({ type: "region" });
+      },
+    });
     const hashtags = new HashtagFeature({
       platform: this.platform,
       api,
@@ -345,6 +352,7 @@ export class App {
       onRebuild: () => void this.rebuildPool(),
       onOutdated: () => front.editions.outdate(),
       onRenew: () => void attempt("make a new edition", front.renew()),
+      onRegion: () => front.regionChanged(),
       onStartPage: (what) => {
         void (what === "simple" ? front.redraw() : what === "explain" ? front.explainChanged() : front.renderWeather());
         this.wallChannel.post({ type: "startPage" });

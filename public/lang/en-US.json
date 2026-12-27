@@ -1138,8 +1138,24 @@
     "needsConsent": "To fetch the names of the region's places from Wikidata, the browser needs your permission. Without them many stories from there aren't recognized.",
     "allow": "Allow",
     "notAllowed": "Without this permission the names of the places aren't fetched.",
-    "fetching": "Fetching the names of the region's places. This may take a minute.",
+    "fetching": "Fetching the names of the region's places. This may take a few minutes. You don't have to wait for it.",
+    "saved": "Saved. As soon as you are done here, there will be a new edition with the stories from there.",
     "savedLater": "Saved. The names of the region's places will follow as soon as the service answers.",
+    "sectionFrom": {
+      "one": "There is a “Your region” section as soon as there is at least {count} story from there besides those in the overview. It helps to follow a newspaper or broadcaster from the area.",
+      "other": "There is a “Your region” section as soon as there are at least {count} stories from there besides those in the overview. It helps to follow a newspaper or broadcaster from the area."
+    },
+    "onPage": {
+      "waiting": "The names of your region's places are still being fetched. This may take a few minutes. Until then many stories from there aren't recognized.",
+      "later": "The names of your region's places are still missing. The page will fetch them by itself. Until then many stories from there aren't recognized.",
+      "ready": "The names of your region's places are here. A new edition will go by them.",
+      "show": "Show new edition",
+      "few": {
+        "one": "Your region ({region}) has too few stories for a section of its own right now. It appears as soon as there is at least {count} besides those in the overview.",
+        "other": "Your region ({region}) has too few stories for a section of its own right now. It appears as soon as there are at least {count} besides those in the overview."
+      },
+      "fewHelp": "It helps to follow a newspaper or broadcaster from the area."
+    },
     "match": "{place} (region: {region})",
     "matchDetail": "{place}, {detail} (region: {region})",
     "current": "{region} ({place})",

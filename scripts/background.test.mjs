@@ -276,7 +276,7 @@ async function world({ signedIn = true } = {}) {
   });
   const b = bus();
   const locks = new LocalLockRunner();
-  const platform = { net, storage, locks, channel: b.channel };
+  const platform = { net, storage, locks, channel: b.channel, locationConsent: { granted: async () => true, request: async () => true } };
   let idle = "active";
   let clock = Date.now();
   const bg = new BackgroundRefresher({
@@ -368,6 +368,27 @@ async function world({ signedIn = true } = {}) {
   await w.settings.setRefreshIntervalMs(0);
   t = await w.bg.tick("test");
   check("refresh interval 0: skipped with zero requests", t.decision.reason === "intervalOff" && w.fake.requests === 0);
+}
+
+{
+  // The names of the region's places come with a background run, after an edition was made without them.
+  const w = await world();
+  await w.storage.set("PROFILE", "homeRegion", { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 }, 1);
+  const own = w.fake.request.bind(w.fake);
+  const row = (q, name) => `<http://www.wikidata.org/entity/Q${q}>\t"${name}"@de\n`;
+  w.fake.request = (req) => {
+    if (!req.url.startsWith(cfg.region.gazetteer.endpoint)) return own(req);
+    const query = new URLSearchParams(req.body).get("query");
+    const text = /VALUES/.test(query) ? "?name\t?d\n" : /P1566/.test(query) ? `?r\t?name\n${row(42880, "Tirol")}` : `?p\t?name\n${row(660585, "Alpbach")}`;
+    return Promise.resolve({ ok: true, status: 200, headers: {}, finalUrl: req.url, text: async () => text, json: async () => null });
+  };
+  await w.bg.tick("test");
+  const isOutdated = () => w.storage.get("CACHE", "editionOutdated", 1);
+  check("the region's places have come: the edition is to be made anew, and open tabs hear of it", (await isOutdated()) === true && w.bus.posted.filter((m) => m.type === "region").length === 1, w.bus.posted.map((m) => m.type));
+  await w.storage.delete("CACHE", "editionOutdated");
+  w.advance(P.backgroundIntervalMs(cfg.progressive.REFRESH_INTERVAL_MS));
+  await w.bg.tick("test");
+  check("…once", (await isOutdated()) === null && w.bus.posted.filter((m) => m.type === "region").length === 1);
 }
 
 {

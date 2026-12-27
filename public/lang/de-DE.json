@@ -1138,8 +1138,24 @@
     "needsConsent": "Um die Ortsnamen der Region bei Wikidata zu holen, braucht der Browser Ihre Erlaubnis. Ohne sie werden viele Meldungen von dort nicht erkannt.",
     "allow": "Erlauben",
     "notAllowed": "Ohne diese Erlaubnis werden die Ortsnamen nicht geholt.",
-    "fetching": "Die Ortsnamen der Region werden geholt. Das kann eine Minute dauern.",
+    "fetching": "Die Ortsnamen der Region werden geholt. Das kann ein paar Minuten dauern. Sie müssen nicht darauf warten.",
+    "saved": "Gespeichert. Sobald Sie hier fertig sind, kommt eine neue Ausgabe mit den Meldungen von dort.",
     "savedLater": "Gespeichert. Die Ortsnamen der Region kommen nach, sobald der Dienst antwortet.",
+    "sectionFrom": {
+      "one": "Den Bereich „Aus der Region“ gibt es, sobald außer den Meldungen im Überblick mindestens {count} von dort da ist. Dafür hilft es, einer Zeitung oder einem Sender aus der Gegend zu folgen.",
+      "other": "Den Bereich „Aus der Region“ gibt es, sobald außer den Meldungen im Überblick mindestens {count} von dort da sind. Dafür hilft es, einer Zeitung oder einem Sender aus der Gegend zu folgen."
+    },
+    "onPage": {
+      "waiting": "Die Ortsnamen Ihrer Region werden noch geholt. Das kann ein paar Minuten dauern. Bis dahin werden viele Meldungen von dort nicht erkannt.",
+      "later": "Die Ortsnamen Ihrer Region fehlen noch. Die Seite holt sie von selbst nach. Bis dahin werden viele Meldungen von dort nicht erkannt.",
+      "ready": "Die Ortsnamen Ihrer Region sind da. Eine neue Ausgabe berücksichtigt sie.",
+      "show": "Neue Ausgabe zeigen",
+      "few": {
+        "one": "Aus Ihrer Region ({region}) gibt es gerade zu wenige Meldungen für einen eigenen Bereich. Er erscheint, sobald außer denen im Überblick mindestens {count} da ist.",
+        "other": "Aus Ihrer Region ({region}) gibt es gerade zu wenige Meldungen für einen eigenen Bereich. Er erscheint, sobald außer denen im Überblick mindestens {count} da sind."
+      },
+      "fewHelp": "Es hilft, einer Zeitung oder einem Sender aus der Gegend zu folgen."
+    },
     "match": "{place} (Region: {region})",
     "matchDetail": "{place}, {detail} (Region: {region})",
     "current": "{region} ({place})",

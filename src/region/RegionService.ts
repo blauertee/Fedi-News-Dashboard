@@ -20,6 +20,9 @@ const CACHE_KEY = "regionPlaces";
 /** Bump when `Gazetteer` or the cache entry changes shape. */
 const CACHE_REV = 1;
 
+/** The names of the region's places: here, being asked for in this tab, or still to come. */
+export type PlacesState = "here" | "asking" | "missing";
+
 /** Marks stories for one region and one state of its place names. */
 export interface RegionMarker {
   stamp: string;
@@ -36,6 +39,8 @@ export interface RegionMarker {
  */
 export class RegionService {
   private readonly cache: DueCache<Gazetteer>;
+  /** Times it is asking for the places right now. */
+  private asking = 0;
 
   constructor(
     private readonly deps: {
@@ -85,6 +90,13 @@ export class RegionService {
     if (before?.id !== id || !(await this.cache.read(String(id)))) await this.cache.clear();
   }
 
+  /** Null without a region. */
+  async places(): Promise<PlacesState | null> {
+    const region = await this.region();
+    if (!region) return null;
+    return (await this.cache.read(String(region.id))) ? "here" : this.asking > 0 ? "asking" : "missing";
+  }
+
   /** The places of the region just saved, which may take minutes: nothing else should wait for it. False: they couldn't be fetched yet; the refresh cycle keeps trying. */
   async fetchPlaces({ id }: HomeRegion): Promise<boolean> {
     await this.refreshIfDue();
@@ -99,6 +111,15 @@ export class RegionService {
 
   /** Fetch the region's places if one is set and they are due. Never throws; true if new ones were stored. */
   async refreshIfDue(signal?: AbortSignal): Promise<boolean> {
+    this.asking++;
+    try {
+      return await this.fetchIfDue(signal);
+    } finally {
+      this.asking--;
+    }
+  }
+
+  private async fetchIfDue(signal?: AbortSignal): Promise<boolean> {
     const { ttlMs, negativeTtlMs } = getConfig().region.gazetteer;
     const region = await this.region();
     if (!region || signal?.aborted || !(await this.deps.consent.granted())) return false;

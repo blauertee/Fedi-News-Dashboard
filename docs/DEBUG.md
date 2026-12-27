@@ -388,6 +388,14 @@ make extension
 node --experimental-websocket scripts/dev/verify-start-page.mjs --firefox ~/firefox/firefox --out /tmp/sp-shots [--offline]
 ```
 
+- `verify-region-firefox.mjs` — the user's region in the same kind of Firefox, without the network: the two
+  services answer what they really said (`scripts/fixtures/region`), at that pace. Firefox's question refused and
+  allowed, the settings closed before the places are there, the edition with the section, a further tab without a request.
+
+```bash
+node --experimental-websocket scripts/dev/verify-region-firefox.mjs --firefox ~/firefox/firefox --out /tmp/region-shots
+```
+
 - `verify-bg-firefox.mjs` — the Firefox build's background refresh in the same kind
   of Firefox, against a local HTTPS stub instance and a copy of the add-on with
   short timings: an alarm refreshes with no tab open, the next tab has an edition of that

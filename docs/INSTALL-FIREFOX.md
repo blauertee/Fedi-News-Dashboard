@@ -289,9 +289,10 @@ brings the list back.
    weather at the top shows the coming hours and days.
 5. **Your region** ("Ihre Region"), if a section with news from the area is wanted. Type the town —
    a village will do, and the weather's stands there already —, **Search**, and pick it: the page shows
-   which state or canton it is in and fetches the names of the places there, which may take a
-   minute ([PRIVACY.md](PRIVACY.md#6-your-region--only-if-you-enter-a-town)). It helps to follow a paper or broadcaster from there. Without a
-   town there is no such section. Later: Settings → *Sources*.
+   which state or canton it is in and fetches the names of the places there, which may take a few
+   minutes ([PRIVACY.md](PRIVACY.md#6-your-region--only-if-you-enter-a-town)). Nobody has to wait: the page says when they are there, with a button
+   for the edition that has the section. It takes at least three stories besides those in the overview, so it helps to
+   follow a paper or broadcaster from there. Without a town there is no such section. Later: Settings → *Sources*.
 6. **Text size** ("Schriftgröße"). *Large* and *Very large* scale the whole page. Look at
    it together on that screen. Light or dark is under Settings → *Display*.
 7. **Who helps with this page?** ("Hilfe"). Enter your first name. It is stored for

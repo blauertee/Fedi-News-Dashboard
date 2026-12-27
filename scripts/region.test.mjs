@@ -206,7 +206,7 @@ function world({ fail, consent = true } = {}) {
 }
 {
   const w = world();
-  check("none at first, and nothing asked in the refresh cycle", (await w.region.region()) === null && !(await w.region.refreshIfDue()) && w.asked.length === 0);
+  check("none at first, and nothing asked in the refresh cycle", (await w.region.places()) === null && (await w.region.region()) === null && !(await w.region.refreshIfDue()) && w.asked.length === 0);
   const found = await w.region.search(" Alpbach ", "de");
   check("the search answers with the regions", found.length === 2);
   check("one letter is no search", (await w.region.search("A", "de")).length === 0);
@@ -235,13 +235,34 @@ function world({ fail, consent = true } = {}) {
   check("the browser's consent refused: nothing is sent", (await refused.region.search("Alpbach", "de")) === null);
   let broken = true;
   const w = world({ fail: () => (broken ? 503 : null) });
-  check("the service is down: the region holds, its places come later", !(await choose(w.region, tirol)) && same(await w.region.region(), tirol));
+  const trying = choose(w.region, tirol);
+  check("while they are being asked for it says so", (await new Promise((r) => { const look = async () => { const state = await w.region.places(); return state === "asking" ? r(state) : setTimeout(look, 0); }; void look(); setTimeout(() => r("never"), 500); })) === "asking");
+  check("the service is down: the region holds, its places come later", !(await trying) && (await w.region.places()) === "missing" && same(await w.region.region(), tirol));
   const asked = w.asked.length;
   await w.region.refreshIfDue();
   check("…not asked for at once", w.asked.length === asked);
   broken = false;
   w.clock.now += getConfig().region.gazetteer.negativeTtlMs + 1;
-  check("…but after a while", await w.region.refreshIfDue());
+  check("…but after a while", (await w.region.refreshIfDue()) && (await w.region.places()) === "here");
+}
+{
+  // Places that come with a refresh cycle, after the edition was made: whoever makes editions has to hear of it — once.
+  const backend = memBackend(), storage = new StorageFacade(backend), told = [];
+  let broken = true;
+  const clock = { now: Date.parse("2026-12-22T18:00:00Z") }, { net } = wikidata({ fail: () => (broken ? 503 : null) });
+  const services = createStartPageServices({ net, storage, locationConsent: { granted: async () => true, request: async () => true }, now: () => clock.now, onRegionPlaces: async () => void told.push(await services.region.places()) });
+  await services.refreshRegion();
+  await services.region.save(tirol);
+  await services.refreshRegion();
+  check("no region, or no answer: nothing to tell", told.length === 0);
+  broken = false;
+  clock.now += getConfig().region.gazetteer.negativeTtlMs + 1;
+  await services.refreshRegion();
+  check("the places came with a later refresh: told, when they are stored", told.join() === "here", told);
+  await services.refreshRegion();
+  clock.now += getConfig().region.gazetteer.ttlMs + HOUR;
+  await services.refreshRegion();
+  check("…not again, nor when they are renewed after half a year", told.length === 1, told);
 }
 {
   // Whatever goes wrong, once an hour is enough, and the region holds.

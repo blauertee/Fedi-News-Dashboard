@@ -1330,6 +1330,7 @@ German at 1280px and 390px, every provider playing) and the Chrome extension bui
 `scripts/dev/verify-start-page.mjs --firefox <path>` checks the start page in a real
 Firefox: no request with the weather in place, reader view and its fallbacks, setup
 through Settings with Firefox's consent prompt, and the queue.
+`scripts/dev/verify-region-firefox.mjs` sets a region there, with Firefox's question and a Wikidata that takes its time.
 `scripts/dev/verify-weather.mjs` checks the weather view on the dev page: opening and closing,
 no request, every window, text size and theme, and that the weather in the top line is always there to be clicked.
 `scripts/dev/verify-explain.mjs` checks "Explain the ranking": switched on, looked at from

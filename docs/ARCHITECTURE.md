@@ -323,6 +323,7 @@ scripts/
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
+                            verify-region-firefox.mjs: setting a region in a real Firefox, with its question and a slow Wikidata;
                             verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-explain.mjs: "Explain the ranking" on, looked at, off;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
@@ -492,8 +493,8 @@ Moving house, or opening the same news in Vienna and in Berlin, needs no story t
 search names it, `Intl` knows its code); else the one most followed outlets are from, by their
 addresses (`home.minShare`); else the one the browser's language says (`de-AT`), or is mostly spoken
 in. The outlets go before the browser, since many people here use an English one. The section and its tab
-bear the country's own name, from `Intl.DisplayNames` (`ui/viewNames`); an edition keeps the
-country it was made for.
+bear the country's own name, from `Intl.DisplayNames` (`ui/viewNames`, the only place that reads those
+texts); an edition keeps the country it was made for, and one that doesn't know it says "Home news".
 
 **The user's region** is the first-level unit below the country — a Land, a canton, a région — that
 their town is in. **Without one there is no regional section**, no tab, and nobody is asked
@@ -526,6 +527,13 @@ and a half minutes (`region.gazetteer.maxRunMs`). If all fails the region holds 
 has, and a refresh cycle asks again after an hour. That cycle waits for the answer only at its very end,
 when the news are stored and the other tabs told, so a slow service never makes them late. As the number of the region says
 roughly where somebody lives, Firefox's consent for the location is needed for it, too (`RegionService.needsConsent`).
+
+*Seeing it.* Closing the settings makes a new edition, usually before the names are there — and without them a large
+region has next to no stories (the table below). A page being looked at never changes by itself, so it says
+what it waits for (`FrontPageController.sayRegion`), and offers the edition with the names once they have come;
+a tab in the background, or the next one opened, simply has it. The same when they come with a later refresh, also one of the
+background: the edition made without them is outdated (`onRegionPlaces`). With all names there and still fewer stories
+than a section takes (`ui.edition.section.minStories`, those in the overview not counted), the page says that, once, and what helps.
 
 *Is a story from there?* (`region/regionMatcher`; pure.) A name counts if it is written like one and
 means the place: what the dictionary takes the word for goes first (Sachsen-Anhalt isn't Sachsen),

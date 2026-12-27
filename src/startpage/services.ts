@@ -14,6 +14,8 @@ export interface StartPageDeps {
   net: NetFacade;
   storage: StorageFacade;
   locationConsent: DataConsent;
+  /** A refresh cycle has brought the names of the region's places, and there were none before: the current edition was made without them. */
+  onRegionPlaces?: () => Promise<void>;
   now?: () => number;
 }
 
@@ -49,7 +51,12 @@ export function createStartPageServices(deps: StartPageDeps): StartPageServices 
       await weather.refreshIfDue(signal).catch(() => undefined);
     },
     async refreshRegion(signal) {
-      await region.refreshIfDue(signal).catch(() => undefined);
+      try {
+        const before = await region.places();
+        if ((await region.refreshIfDue(signal)) && before !== "here") await deps.onRegionPlaces?.();
+      } catch {
+        // The next cycle looks again.
+      }
     },
   };
 }

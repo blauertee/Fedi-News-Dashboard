@@ -149,6 +149,8 @@ export class FrontPageController {
    * last successful refresh then; `failures`: those that have failed since.
    */
   private overdue: { edition: string; since: number; refreshedAt: number | null; failures: number } | null = null;
+  /** The region was changed, or its places have come: the page has a word to say about it (`sayRegion`). */
+  private owesRegion = false;
   private stopped = false;
 
   constructor(
@@ -380,6 +382,52 @@ export class FrontPageController {
     }
   }
 
+  /** The region was set or cleared (stored), or there is news of its places. */
+  regionChanged(): void {
+    this.owesRegion = true;
+    void attempt("say what becomes of the region", this.sayRegion());
+    if (document.hidden) void attempt("look for a new edition", this.reconsider());
+  }
+
+  /**
+   * Whoever has set a region looks for its section, and it may not be there: the names of the
+   * region's places take minutes, or there are too few stories from there. The page says which it is
+   * — and, as it never changes by itself, offers the edition made with the names once they have come.
+   */
+  private async sayRegion(): Promise<void> {
+    if (!this.owesRegion) return;
+    const { region } = this.deps.services;
+    const [home, places, outdated] = await Promise.all([region.region(), region.places(), this.editions.isOutdated()]);
+    const page = this.current?.page;
+    if (!page || this.page.shown?.id !== page.id) return; // when it is back on screen
+    const s = getStrings().region.onPage;
+    const say = (notice: Notice | null): void => this.page.setNotice("region", notice, { urgent: true });
+    if (home && outdated) {
+      // Without the names: another edition is made anyway, when the settings close.
+      if (places === "here") say({ text: s.ready, action: { label: s.show, onClick: () => void attempt("make a new edition", this.showRegion()) } });
+      return;
+    }
+    const isThere = page.blocks.some((b) => b.section === "region");
+    if (home && !isThere && places !== "here") return say({ text: places === "asking" ? s.waiting : s.later });
+    this.owesRegion = false;
+    say(null);
+    if (!home || isThere) return;
+    this.page.setNotice("note", {
+      text: plural(s.few, getConfig().ui.edition.section.minStories, { region: home.name }),
+      helper: { text: s.fewHelp, action: { label: getStrings().settings.findSources, onClick: () => this.deps.onOpenSources() } },
+    });
+  }
+
+  /** The edition with the region's places: made now, or by another tab meanwhile. */
+  private async showRegion(): Promise<void> {
+    if (await this.editions.isOutdated()) await this.renew();
+    else {
+      this.current = (await this.editions.load()) ?? this.current;
+      await this.showCurrent("push");
+    }
+    this.page.focusView(); // the button pressed is gone
+  }
+
   /** Ask `decideEdition`, and do what it says. `opening`: nothing is on screen yet. `since`: see `reconsider`. */
   private async decide(opening: boolean, since?: number): Promise<void> {
     this.busy = true;
@@ -534,6 +582,7 @@ export class FrontPageController {
     if (this.page.isBlank) return this.showEmpty();
     this.page.setNotice("note", note !== undefined && note > 0 ? newsNote(page, note) : null);
     this.page.setNotice("readOn", null);
+    void attempt("say what becomes of the region", this.sayRegion());
     if (note !== undefined) this.page.focusView();
     this.say({ kind: "current" });
     this.poolChanged();
@@ -970,6 +1019,8 @@ export class FrontPageController {
         if (msg.dismissed) this.steering.dismissed.add(msg.url);
         else this.steering.dismissed.delete(msg.url);
         return;
+      case "region":
+        return this.regionChanged();
       case "startPage":
         void this.applySimpleMode();
         void this.renderWeather();

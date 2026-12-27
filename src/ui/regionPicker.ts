@@ -1,6 +1,7 @@
 import type { HomeRegion, RegionMatch } from "../region/region.js";
+import type { PlacesState } from "../region/RegionService.js";
 import { getConfig } from "../config/Config.js";
-import { format, getStrings } from "../lang/Strings.js";
+import { format, getStrings, plural } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
 import { textField } from "./formParts.js";
 import { createLogger } from "../util/log.js";
@@ -16,6 +17,8 @@ export interface RegionActions {
   clearRegion(): Promise<void>;
   /** The browser's consent is missing: after a settings file was loaded, or withdrawn. */
   regionNeedsConsent(): Promise<boolean>;
+  /** Whether the names of its places are here. */
+  regionPlaces(): Promise<PlacesState | null>;
   /** Straight from the click. */
   allowRegion(): Promise<boolean>;
 }
@@ -48,9 +51,12 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     li.append(el("span", "", regionText(region)), clear);
     const list = el("ul", "names");
     list.append(li);
-    now.append(list);
-    void actions.regionNeedsConsent().then((isMissing) => {
-      if (!isMissing || !now.contains(list)) return;
+    now.append(list, el("p", "hint", plural(s.sectionFrom, getConfig().ui.edition.section.minStories)));
+    void Promise.all([actions.regionNeedsConsent(), actions.regionPlaces()]).then(([isMissing, places]) => {
+      if (!now.contains(list)) return;
+      // Opened again before they are here; right after the choice the note says it.
+      if (!isMissing && places !== "here" && note.textContent === "") now.append(el("p", "hint", places === "asking" ? s.onPage.waiting : s.onPage.later));
+      if (!isMissing) return;
       const allow = button("btn btn--soft", s.allow, () => {
         // Straight into the request (user-gesture rule).
         const answer = actions.allowRegion();
@@ -97,7 +103,7 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     const region = { place, name, country, id };
     const shown = actions.chooseRegion(region);
     onChange(region); // it holds now, however long its places take: the setup may go on, or be left
-    note.textContent = (await shown) ? getStrings().startPage.saved : s.savedLater;
+    note.textContent = (await shown) ? s.saved : s.savedLater;
     await reload();
   };
   town.addEventListener("keydown", (e) => {

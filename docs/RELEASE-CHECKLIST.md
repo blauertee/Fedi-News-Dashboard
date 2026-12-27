@@ -66,6 +66,10 @@ Use an account of your own first. Its server sees every one of these steps.
       of the places will follow. Close the settings → a new edition; with a paper or broadcaster from
       there among the sources, *Region* has stories from there and no others. For each that isn't: *Explain the
       ranking* says which place was taken for one; worth noting. *Remove* → the tab is gone.
+- [ ] The same once more with a town in a **large** state, and the settings closed at once → the page says that the names of the
+      places are still being fetched; a minute or two later, without touching anything, that they are there → *Show new edition* → the tab.
+      With no source from the area it says instead that there are too few stories.
+- [ ] Read the button below *In this edition* on the overview: it names the next section, home news by the country.
 - [ ] **Culture & life** → films, books, people, everyday life. No crime, accident, court case or weather
       warning; those are under the country's name or *World*. And that section isn't full of police reports.
 - [ ] **The story at the top**, twice: with many newsrooms followed, it is one that several of them report

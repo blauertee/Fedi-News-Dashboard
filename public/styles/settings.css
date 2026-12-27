@@ -44,6 +44,7 @@
 :is(.weather-picker, .region-picker) > .hint { margin-top: var(--s2); }
 :is(.weather-picker, .region-picker) > .hint:empty { display: none; }
 :is(.weather-now, .region-now) .names { margin-block: 0 var(--s2); }
+.region-now > .hint { margin-bottom: var(--s3); }
 .btns { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 /* Choosing outlets: large check rows */
