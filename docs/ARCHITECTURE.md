@@ -222,6 +222,7 @@ src/                        TypeScript only — compiled to native ES modules
     editionPage.ts          An edition with copies of its stories: what is stored and drawn
     Masthead.ts             Date, list of editions, weather, tabs, update control
     StoryCard.ts            One story: lead, row, text only; menu, stub with Undo
+    SlicedList.ts           The opened rest of a section, drawn bit by bit
     StoryReadout.ts         Its key numbers on the picture, and the line that explains them; termText.ts: words for terms
     Notice.ts               The one place for messages; never moves a story
     Toast.ts                The answer to an action, with Undo
@@ -1143,11 +1144,15 @@ enter. Each story is claimed once, in this order:
    subjects with too few that no publisher named; satire, too. Not what a full section has no room for.
 
 **Nothing falls off the page.** A section shows `section.shownSize` stories (9), "More news" `more.shownSize` (21). Everything else that belongs there is the
-block's `rest`, in the same order, behind one quiet line at its end: "World: 201 more stories". A press puts them below the others, in slices, moves nothing that is above, and asks
-nobody; there is no second line after it, as the edition has no more. Fewer than `restMin` (3) are shown straight away. The rest is several times as much as the page, and seldom looked at, so it
+block's `rest`, in the same order, behind one quiet line at its end: "World: 201 more stories". A press puts the next `restStep` (30) below the others, moves nothing that is above, and asks
+nobody; the line goes along and says how many are left, until none are. Fewer than `restMin` (3) are never left behind it. The rest is several times as much as the page, and seldom looked at, so it
 has a **record of its own** for every edition kept (`editionRest:<id>`; `PageBlock.rest` only counts), read when somebody opens it: a page is
-drawn as quickly as before. Which views were opened is remembered per edition on this device (`openedRests`), so
-a new tab, Back and an earlier edition have them open again. A view with unopened stories isn't "finished" by reading
+drawn as quickly as before. How much was opened in which view is remembered per edition on this device (`openedRests`), so
+a new tab, Back and an earlier edition have it open again — **drawn bit by bit** (`ui/SlicedList`), as it can be hundreds of stories: each has its room on the page at once, those on the
+screen are drawn with the first picture, the others `restSlice` (12) at a time, first what follows, then what is above, while the page scrolls along so that nothing seems to
+move. Hence the place is kept as a story and a distance from it (`Place.near`), not only as a height, which is right only once everything is drawn. The slices stand in small
+grids below each other: in a single one the browser would lay out all the others again with each. With 330 stories open, at a quarter of the speed: the first story after 0.6 s
+instead of 2, no task over 0.2 s instead of 1.4 (`front-page-perf.mjs --only rest`). A view with unopened stories isn't "finished" by reading
 what it shows, only by "Next". On the cached timelines 0 of 52,781 stories can't be reached; in 0.9.5 it was 15 % on a holiday, 62 % on
 a working day and 73 % with outlets only. Left out on purpose are still what the gate, the languages and the user's own settings hide, further reports of the same event
 ("Also in …"), and more than a few finds of a hashtag.
@@ -1377,7 +1382,8 @@ targets a new tab.
      frames, input fields, SVG, …). Depth and number of nodes are bounded.
   4. `articleDom` builds new elements from the data with `createElement` and `textContent`. There is no `innerHTML` on the way.
 
-  Links go through the `Opener`; pictures load without a Referer. Should something get past all that, the page's own Content-Security-Policy (`public/android/index.html`) runs no script but the app's. Hostile cases: `scripts/reader.fixtures.mjs`, in node and in Chrome.
+  Links go through the `Opener`; pictures load without a Referer. Should something get past all that, the page's own Content-Security-Policy (`public/android/index.html`) runs no script but the app's, lets no form lead out and no `<base>` bend an address — in a
+  parsed document neither, which is why `extract` tells Readability by `baseURI` where a page is from. Hostile cases: `scripts/reader.fixtures.mjs`, in node and in Chrome.
 - **What isn't an article** is said, not shown: `paywalled` (as the page declares it), `media` (a video's page), `noText`, `consent` (the site
   led to a question about cookies), `tooLarge`, `offline`, `timeout`, `failed`. Only the last three offer another try. A story known to be for subscribers goes to the browser
   at once: the user may be signed in there.
@@ -1386,7 +1392,7 @@ targets a new tab.
 - **Boxes that advertise something** — another article, a subscription — are one link around several blocks of text (`isTeaser`), on whichever site: they are left
   out. A link around a picture and its caption, around one paragraph, or around more than `reader.sanitize.maxTeaserChars` (nobody closed it) is not one. On the ten real
   articles this was tried with it took four boxes, all of them of that kind, and no text. Adverts written as ordinary paragraphs stay: telling them from text would need rules per outlet.
-- **It is an entry in the browser's history**, like every window, so Back closes it. The front page behind stays as it was; the story is marked read, and learned from, as anywhere.
+- **It is an entry in the browser's history**, like every window, so Back closes it. An article opened from the lists below another leads back to that first, to the paragraph where it was left. The front page behind stays as it was; the story is marked read, and learned from, as anywhere.
 
 ## On a phone
 

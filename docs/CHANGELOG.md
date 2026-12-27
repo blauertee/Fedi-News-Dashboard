@@ -14,11 +14,13 @@ In plain words, for whoever uses the page or looks after it. How things work and
 - **"More news" is a section like the others.** It has a big picture, too, and holds only what belongs nowhere else. It used to
   be filled up with whatever a full section had no room for.
 - **Nothing falls off the page any more.** A section shows its best stories, and says at its end how many more there are: "World: 34
-  more stories". Press the line, and they stand below the others. They stay open for as long as you can look at that edition.
+  more stories". Press the line, and the next thirty stand below the others; it says how many are left. They stay open for as long as you can look at that edition.
   On a normal day more than half of all stories used to be nowhere on the page.
 
-**New: the Android app is back**
+**New: the Android app is back, as a preview**
 
+- **It has not been used on a real phone yet**, only tried on a computer that pretended to be one. Try it if you are curious, and
+  don't rely on it: signing in, videos or the camera cut-out may still be wrong on your phone. The browser extension is the one to use every day.
 - It has everything the page has learned since it was last built: editions, sections, videos, the region, the weather, the
   setup.
 - **Articles open in the app**, as plain text with their pictures. Adverts and offers to subscribe are left out where the page sets them apart. Three text sizes (the letters at the top),
@@ -56,10 +58,13 @@ In plain words, for whoever uses the page or looks after it. How things work and
 
 **Repaired, in the Android app**
 
-- *Back* closes what is on top, then goes back a view, and leaves the app from the overview.
+- *Back* closes what is on top, then goes back a view, and leaves the app from the overview. From an article opened out of another it leads back to where you
+  were in that one.
 - Closing the server's sign-in page ends the attempt with a sentence, instead of "Connecting …" for ever.
 - No button lies under the clock, the camera or the bar at the bottom any more.
 - No cookies. Websites could set them, and got them back the next time; the app was never meant to do that.
+- Nothing of the app goes into Android's backup any more. That had the sign-in in it, what you read and your timeline. To take your
+  settings to a new phone, save them to a file.
 - Without a connection the app says so, and tries again. Headlines of some older websites have their umlauts.
 
 **When you update from 0.9.5**

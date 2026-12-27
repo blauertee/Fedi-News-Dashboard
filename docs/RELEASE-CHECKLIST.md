@@ -76,8 +76,8 @@ Use an account of your own first. Its server sees every one of these steps.
       *World*, and those aren't full of police reports. For each that is wrong: *Explain the ranking* says what named the section; worth noting.
 - [ ] **More news** has a large picture, too, and holds what belongs nowhere else: stories one can't say a section for. No strike, no
       trial, no border dispute among them that its paper files under business or politics.
-- [ ] **The line at the end of a long section** ("World: 34 more stories") → press it: they stand below the others, nothing above moves, no
-      further line follows. Open a new tab → still open. Scroll far down first and do it again → the same place.
+- [ ] **The line at the end of a long section** ("World: 34 more stories") → press it: the next thirty stand below the others, the line says how many are left, nothing above moves.
+      Pressed to the end → the line is gone. Open a new tab → still open. Scroll far down first and do it again → the same place.
 - [ ] **The tabs** with all sections, in a wide window, a narrow one and on a phone → one line; what doesn't fit fades at the edge;
       the arrow there, a finger, or the arrow keys lead to the rest; the current one is always in view.
 - [ ] Open yesterday's edition from the line under the date → its own sections, also one there isn't today.
@@ -188,6 +188,9 @@ tab over the app have been seen by nobody until somebody does this.** `make apk`
 - [ ] Dark in the app, light on the phone (and the reverse) → clock and symbols at the top can be read either way.
 - [ ] **A day in the pocket**: open it in the morning → a new edition within some seconds.
 - [ ] **TalkBack** on → the menu button, the tabs and the reading view's buttons are named.
+- [ ] An article, from the reports below it another, from there **Back** → the first one, where it was left.
+- [ ] **No backup**: move to another phone with Android's own transfer, or `adb shell bmgr backupnow de.jakobheinrich.fedinews` → "Backup is not allowed"; on the new phone the
+      app starts with the sign-in and knows nothing.
 - [ ] No cookies: `chrome://inspect` on a computer → the app → Application → Cookies → none after a day (videos aside).
 
 ## 5. Then

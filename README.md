@@ -28,7 +28,8 @@ so the same app runs as:
 
 An **Android build via Capacitor** wraps that same bundle in a WebView and ships an
 APK (see *Mobile (Android)*, below); it is a packaging step plus a few
-implementations behind the seams, not a fork.
+implementations behind the seams, not a fork. **In 0.9.6 it is a preview**: checked on a computer
+only, never yet on a real phone.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
 > design maps onto the directory structure.
@@ -896,7 +897,7 @@ The news pool keeps itself fresh — and the page still.
   The overview has the lead with its picture and teaser, up to six more stories, what
   happened next to stories the user has read, and a table of contents: one line per
   view with its first headline. A section shows its best stories and keeps the others behind one line at
-  its end ("World: 34 more stories"), which opens in place: nothing falls off the page, and nothing is loaded without end. Every view
+  its end ("World: 34 more stories"), which opens thirty at a time in place: nothing falls off the page, and nothing is loaded without end. Every view
   ends with a sentence and one button to the next; the last one ends the edition.
 - **Finding the way.** Each view is a step in the browser's history: Back and Forward
   lead from view to view, each where it was left, and a new tab opens where the user
@@ -1171,6 +1172,10 @@ Store, AMO listed, Edge Add-ons) remain possible from the same zips.
 
 ## Mobile (Android)
 
+> **A preview in 0.9.6.** The app builds, and its web part is checked thoroughly on a computer, with a stand-in for the native side. Nobody has
+> used it on a real phone yet: the WebView, signing in through the browser's tab, videos and system bars have to prove themselves there
+> ([what to go through](docs/RELEASE-CHECKLIST.md#4-on-a-real-phone)).
+
 **Built.** `make apk` produces an installable APK: Capacitor wraps the same web
 bundle in a WebView, and a handful of implementations behind the existing seams make it a real
 client rather than a hosted web page. The guardrails below were the point — because
@@ -1198,8 +1203,8 @@ and still succeeds* when there is no SDK, which is why plain `make` keeps workin
 on a machine without one.
 
 The `android/` project is **committed**, because some files in it are written by hand: the
-deep-link `<intent-filter>` in `app/src/main/AndroidManifest.xml`, what Android's backup leaves out
-(`res/xml`: the sign-in), the two Java files (`MainActivity`, `FileSaverPlugin`), and the version +
+deep-link `<intent-filter>` in `app/src/main/AndroidManifest.xml`, the rules that keep everything out of Android's backup
+(`res/xml`), the two Java files (`MainActivity`, `FileSaverPlugin`), and the version +
 optional signing wiring in `app/build.gradle`. Everything generated (`build/`,
 `.gradle/`, `local.properties`, the copied web assets) is gitignored. Release signing
 is opt-in via `android/keystore.properties` or the `ANDROID_KEYSTORE*` environment

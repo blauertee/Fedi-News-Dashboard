@@ -302,8 +302,10 @@ runs is in the package Mozilla reviewed.
   server and to Wikidata. A YouTube player (section 3) is told `https://localhost` as the page it is on, the address every app of this kind has.
 - **A file with your settings** is written where you say in Android's own "Save as …" window. The app has no access to your
   other files, and asks for no permission but the internet.
-- **Android's backup**, if you have it switched on, may keep the app's settings and interests with your Google account, as it does for
-  other apps. The sign-in is left out of it.
+- **Android's backup gets nothing of the app**, neither the one in your Google account nor what is copied when you move to a new phone: not
+  the sign-in, not your timeline or what you have read, and **not your settings, interests, sources and saved stories either**. Android can
+  only take or leave the files of an app, and all of these are in the same ones. On a new phone you sign in again; for the rest there is the
+  file with your settings, which holds these and neither the sign-in nor what you have read.
 - There is no background refresh: the app asks for news only while it is open.
 
 ## Permissions, and why

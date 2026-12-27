@@ -246,7 +246,8 @@ Scenarios: `stable` (five openings with refreshes in between show the identical 
 `still` (no change in the DOM while the page is looked at), `update` (the button, past
 editions, Back, "Check for news"), `sections` (as many tabs as there can be at 1440, 1024, 768 and 390 px: one line that scrolls,
 fades and has the current one in view, keys and arrows, the contents list; a past edition with sections the current one hasn't),
-`rest` (the line at a section's end: opened with the keyboard, moving nothing, asking nobody, open again in a new tab and in a past edition),
+`rest` (the line at a section's end: opened with the keyboard thirty at a time, moving nothing, asking nobody; all of it open again in a new tab, at the same story far down, left and gone back to
+while it is drawn, and in a past edition),
 `places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes
 compared, 1366 and 390 px), `keyboard`, `morning` (waiting for the new edition; server
@@ -271,8 +272,9 @@ in German unless a scenario says otherwise: the longest labels.
 - `front-page-perf.mjs` — the Chrome extension build with the CPU throttled (4x): time to
   the first story of a stored edition and the longest main-thread task, switching views, opening the rest of a section,
   composing a new edition, and a refresh that brings 40 stories while the page is looked
-  at (with a week of real topics in storage). Fails if a warm open or a refresh blocks for
-  more than 200 ms at a time. `--only refresh` measures just that, `--profile
+  at (with a week of real topics in storage); last, a section with 290 stories behind its line, all opened: loaded again at its top and far down, and the first
+  switch to it, with the place kept. Fails if a warm open, a refresh or a long rest blocks for
+  more than 200 ms at a time. `--only refresh` and `--only rest` measure just that, `--ext <dir>` another build's extension, for comparison, `--profile
   out.cpuprofile` records it for the DevTools, `--hashtags` measures with following hashtags
   switched on, `--untagged` with real headlines nobody tagged, each read for its topics and language.
 
