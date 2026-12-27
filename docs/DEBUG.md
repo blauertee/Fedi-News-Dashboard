@@ -95,7 +95,7 @@ pages, newItems, exhausted, partial}` per "Look further back" and one
 The `section` channel shows how each story got its front-page section and flags:
 `{url, section, country, source, ld, breadcrumb, meta, flags}`, where `source` names what
 decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `news`, `mixed`, `keywords`, `tags`; `usual`: what the outlet usually
-writes about; `topics`: nothing but what the story is about) and `country` whose affairs they are, if that matters (`DE+FR`: both). Whether
+writes about; `topics`: nothing but what the story is about) and `country` whose affairs they are, if that matters (`DE+FR`: both; `en`: nobody can tell, the language of the outlet). Whether
 that is home, and what is from the user's region, is worked out for the edition: `section`, `near` and `regional` of the
 items. A subject is named by its root in the topic tree. A `null` section, or `topics`, with labels in `ld`/`breadcrumb` usually
 means a word missing from `pipeline.sectionClassifier`, a wrong country a name in the topic

@@ -3,7 +3,7 @@ import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
 import type { SourceBook } from "../../sources/SourceBook.js";
 import type { EntityIndex } from "../../topics/EntityIndex.js";
-import { classifySection, countryOfOutlet, placedSection, sectionByTopics, sectionOfRubric, type SectionResult } from "./SectionClassifier.js";
+import { classifySection, countryOfOutlet, openPolitics, placedSection, sectionBetween, sectionByTopics, sectionOfRubric, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
 import type { SectionSignals } from "./SectionClassifier.js";
 import { matchesOutlet, outletIdentity } from "../outletIdentity.js";
@@ -25,13 +25,13 @@ export interface StoryContext {
  * `flags`, in place: `SectionClassifier` and `StoryFlagger` with this item's
  * outlet looked up in the outlet lists. Runs after tagging, before the item is
  * ranked and emitted. A story that says nothing of its section gets the one nearly all
- * others of its outlet are in, if `book` knows one; else the one its topics lead to.
+ * others of its outlet are in, if `book` knows one; else the one its topics lead to; else what the countries it names
+ * make of it.
  */
 export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLists, places: EntityIndex, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
   const result = sectionOf(item, ctx, places);
-  const usual = result ? null : usualFiling(item, places, book);
-  const filed = result?.section ? result : (usual ?? sectionByTopics(signalsOf(item, ctx), places) ?? result);
+  const filed = result?.section ? result : openFiling(signalsOf(item, ctx), result ? null : usualFiling(item, places, book), result, places);
   fileStory(item, filed);
   // Only what the publisher said: what is usual must not confirm itself. As its outlet sees it: a
   // German one's report from Vienna is news from abroad there, wherever it is read.
@@ -54,6 +54,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
   debug.sample("section", {
     url: item.canonicalUrl,
     section: filed?.section ?? null,
+    country: filed?.country ?? filed?.language ?? null,
     source: filed?.source ?? null,
     ld: ctx.page?.ldSections,
     breadcrumb: ctx.page?.breadcrumb,
@@ -62,11 +63,16 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
   });
 }
 
+/** Where a story stands that its publisher files under no section (`said`: nothing, or "Politik" and no more). */
+function openFiling(s: SectionSignals, usual: Filing | null, said: SectionResult | null, places: EntityIndex): Filing | null {
+  return usual ?? sectionByTopics(s, places) ?? (said?.source === "politics" ? openPolitics(s, places) : sectionBetween(s, places)) ?? said;
+}
+
 /** Which section the item belongs to by what its publisher says, and what said so. */
 export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">, places: EntityIndex): SectionResult | null {
   return classifySection(signalsOf(item, ctx), places);
 }
-type SectionedItem = Pick<NewsItem, "tags" | "title" | "lang" | "topics">;
+type SectionedItem = Pick<NewsItem, "tags" | "title" | "description" | "lang" | "topics">;
 
 /** Everything there is to go by. */
 export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">): SectionSignals {
@@ -77,6 +83,7 @@ export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
     metaSections: ctx.page?.metaSections ?? [],
     tags: item.tags,
     title: item.title,
+    teaser: item.description,
     language: item.lang ?? null,
     topics: item.topics,
   };
@@ -85,7 +92,8 @@ export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
 /**
  * What nearly all stories of the outlet are filed under (`SourceBook.usualSection`), for one that says
  * nothing. A country's own affairs only with the country: without it they would be home news to
- * everybody, and an outlet whose address names none (`.com`) may be from anywhere.
+ * everybody, and an outlet whose address names none (`.com`) may be from anywhere. (Its language would do as elsewhere,
+ * but such an outlet's habit says less than the topics that are asked next: npr.org is mostly politics, and football, too.)
  */
 function usualFiling({ outletDomain, topics }: Pick<NewsItem, "outletDomain" | "topics">, places: EntityIndex | undefined, book: SourceBook | undefined): Filing | null {
   const rubric = book?.usualSection(outletDomain);
@@ -98,8 +106,8 @@ type Filing = Omit<SectionResult, "source"> & { source: SectionResult["source"] 
 
 /** Note what a story says of its section; where it stands follows (`section`, for now as if everybody were at home here). */
 function fileStory(item: NewsItem, filing: Filing | null): void {
-  const { section = null, country, source } = filing ?? {};
-  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(source === "topics" || source === "tags" ? { by: source } : {}) };
+  const { section = null, country, language, source } = filing ?? {};
+  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(language ? { language } : {}), ...(source === "topics" || source === "tags" ? { by: source } : {}) };
   if (Object.keys(filed).length > 0) item.filed = filed;
   else delete item.filed;
   const placed = placedSection(filed, null);

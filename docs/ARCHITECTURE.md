@@ -415,7 +415,7 @@ same items (`NewsPool` just carries them).
   other things too; in five languages 36 of 3896. Most outlets with one subject say so on every page.
   Three kinds of rubric say little by themselves. "Politik" is settled by whom and what tags and
   headline name. Crime, courts, accidents, disasters and the weather (`newsLabels`) are **news, not
-  culture**: of the country the places named are in, else the outlet's own. And mixed bags such as
+  culture**: of the country the places named are in, else as below. And mixed bags such as
   "Panorama" (`mixedLabels`) say nothing: what the story is about decides, unless that is a crime, a disaster or a war, too;
   else a place.
   The word lists in `pipeline.sectionClassifier` hold **rubrics and other vocabulary, no names of places
@@ -433,11 +433,27 @@ same items (`NewsPool` just carries them).
   newsrooms report an event, one's rubric goes before what the topics of all the others come to; and a place of the
   user's region goes before that, too.
 
+  *Whose news, if headline and tags don't say?* (`whoseNews`.) Of the country the **teaser** names — a German outlet's "Attacks before
+  the truce" is about Ukraine; only places and politics count there, not the nationality of a witness. Else of
+  the outlet's own, by its address. Many have none (`npr.org`, `netzpolitik.org`): then the outlet's **language** is noted instead
+  (`filed.language`), and the story is home news where most people speak it. So npr.org is news from abroad in Germany, and netzpolitik.org isn't.
+  The same goes for a story its page calls "Politik" and no more (`openPolitics`). And the last thing asked of a story
+  nothing else places: a headline that names places of **two countries or more** is about what is between them
+  (`sectionBetween`: "Poland welcomes Germany's new rules at the border"), unless it names a subject beside them, or
+  nothing but countries — that is a match.
+
+  These rules place, or place better, 112 of 7272 different stories of the cached timelines. Read one by one, for a reader in
+  Germany: 84 rightly, 19 acceptably, 9 wrongly. Of 201 places such stories (politics, crime, war, disasters) had under "More news" in 134 editions 1 is
+  left. Three rules were tried and left out, as they cost more than they won: a single country in a headline that says something
+  else as well ("From Ulm to California": a local paper's series on emigrants); an outlet's habit of writing about its own
+  country, with the language in place of the address (npr.org writes about football, too); a rubric's word at the head of a headline
+  ("Unwetter: …"), which is 1 story in 1154. What stays under "More news" has no topic at all, or one the dictionary files nowhere.
+
   No answer beats a wrong one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a
   section, 96 % of those a right one; `sections.test.mjs` holds the line. Without the topics it was 75 % and 97 %:
   they place 31 stories more, 27 of them rightly. On 160 stories drawn from three sets of real timelines and judged blind (would a
-  reader look for it there?), 81 % of those placed were right, 16 % acceptable, 3 % wrong; 24 % had no
-  section, of which 15 of 42 rightly.
+  reader look for it there?), 82 % of those placed were right, 16 % acceptable, 3 % wrong; 24 % had no
+  section, of which 15 of 41 rightly.
 - **`flags`** — `{ opinion?, satire?, paywalled?, live?, form? }` (`StoryFlagger`,
   `pipeline.storyFlagger`), each only there if something says so. They don't touch the ranking;
   they are there to keep such stories out of the top block and from being a big picture

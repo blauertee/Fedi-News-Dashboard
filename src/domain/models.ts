@@ -309,11 +309,12 @@ export interface NewsItem {
   section?: SectionId;
   /**
    * What the story itself says of that, whoever reads it: its section, and the country it is
-   * about if that is what the section rests on (ISO 3166, several joined by `+`). `by`: it has no rubric; only
+   * about if that is what the section rests on (ISO 3166, several joined by `+`) — or, if nobody can tell the
+   * country, the `language` its outlet writes in: at home where people speak it. `by`: it has no rubric; only
    * the words of its tags and headline name the section, or what it is about does.
    * `section` follows from it and from where the user is at home (`app/HomeDesk`).
    */
-  filed?: { section?: SectionId; country?: string; by?: "tags" | "topics" };
+  filed?: { section?: SectionId; country?: string; language?: string; by?: "tags" | "topics" };
   /** What it says of the user's region, once one is set (`region/regionMatcher`). */
   near?: NearMark;
   /** Why it is under `region`: the place it names and where, or that its outlet is from there. */

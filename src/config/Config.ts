@@ -780,6 +780,8 @@ export interface AppConfig {
       tagHints: Partial<Record<RubricId, string[]>>;
       /** With more tags than this a single one of these words decides nothing. */
       loneHintMaxTags: number;
+      /** One of at least this many letters also counts as the beginning of a longer word, where a headline mustn't name a subject. */
+      subjectStemChars: number;
       /** Two-letter domains that say nothing about a country, as everybody uses them. Any other is its ISO 3166 code … */
       genericTlds: string[];
       /** … but for these. */
@@ -1420,6 +1422,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       contestedSections: ["economy"],
       contestingKeywords: 2,
       loneHintMaxTags: 12,
+      subjectStemChars: 6,
     },
     storyFlagger: {
       opinionLdTypes: ["OpinionNewsArticle"],
