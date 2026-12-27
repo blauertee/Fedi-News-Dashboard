@@ -217,7 +217,8 @@ answer fails after 45 seconds, by name (`replies.mjs`).
 - `verify-all.mjs` — **all of them, before a release**: one after the other, each with a time
   limit and a log, and a summary with the commit each ran on. They run in a network of their
   own that leads nowhere (Linux): a VPN that reconnects makes Chrome drop every request under
-  way, those to localhost too, and then a page doesn't start.
+  way, those to localhost too, and then a page doesn't start. The browsers' profiles land in `TMPDIR`: Chrome
+  doesn't start where that is a long path, Firefox neither downloads nor installs where it isn't a whole one.
 
 ```bash
 npm run build && make extension app
