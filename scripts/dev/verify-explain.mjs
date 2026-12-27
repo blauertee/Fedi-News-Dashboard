@@ -270,7 +270,9 @@ const scenarios = {
       const base = await measure(process.env.BASE_URL, how);
       check(`${name}: every view and the top line are the identical DOM in the identical boxes as before`, JSON.stringify(here.views) === JSON.stringify(base.views), firstDifference(here.views.join("\n"), base.views.join("\n")));
       check(`${name}: the dialog, too`, here.why === base.why);
-      check(`${name}: the same keys in storage`, JSON.stringify([here.stored.sort(), here.profile.sort()]) === JSON.stringify([base.stored.sort(), base.profile.sort()]), [here.stored, base.stored]);
+      // A record for each edition bears its id, and that the time it was made.
+      const keys = ({ stored, profile }) => JSON.stringify([stored.map((k) => k.replace(/^(editionRest:).*/, "$1")).sort(), profile.sort()]);
+      check(`${name}: the same keys in storage`, keys(here) === keys(base), [here.stored, base.stored]);
     }
   },
 
@@ -493,7 +495,11 @@ const scenarios = {
       await s.ev("(() => { for (let i = 0; i < 20 && !document.querySelector('.ranking__more').hidden; i++) document.querySelector('.ranking__more').click(); })()");
       check("\"more\" until all are there", (await s.ev("document.querySelectorAll('#ranking-dialog tbody tr').length")) === total);
       const reasons = await s.ev("[...new Set([...document.querySelectorAll('#ranking-dialog tr:not(.is-placed) .ranking__place')].map((t) => t.textContent))]");
-      check("what isn't on the page says why", reasons.length >= 2 && reasons.every((r) => Object.values(DE.ranking.omitted).includes(r)), reasons);
+      check("what isn't on the page says why", reasons.length >= 1 && reasons.every((r) => Object.values(DE.ranking.omitted).includes(r)), reasons);
+      // Most stories are neither shown nor left out: they wait behind the line at their section's end.
+      const waiting = DE.ranking.place.rest.split("{of}")[1];
+      const behind = await s.ev(`[...document.querySelectorAll('#ranking-dialog tr.is-placed .ranking__place')].filter((t) => t.textContent.endsWith(${JSON.stringify(waiting)})).length`), rest = await s.ev("window.__fedi.page().blocks.reduce((n, b) => n + (b.rest?.count ?? 0), 0)");
+      check("…what waits behind a section's line has its place there", rest > 10 && behind === rest, [behind, rest]);
       const missing = await s.ev("(() => { const tr = [...document.querySelectorAll('#ranking-dialog tbody tr:not(.is-placed)')].at(-1); tr.querySelector('td').click(); return tr.dataset.url; })()");
       await s.until(Q.rankText, (t) => t.length > 100);
       check("a click on its line opens its own numbers, over the table", (await s.ev(Q.dialog)) === "why-dialog" && (await s.ev(Q.value("place", "Platz"))) === "Nicht auf der Seite" && (await s.ev(Q.value("place", "Grund"))) !== null && (await s.ev("document.querySelector('.rank__address').textContent")) === missing, [await s.ev(Q.dialog), await s.ev(Q.value("place", "Platz")), await s.ev(Q.value("place", "Grund")), await s.ev("document.querySelector('.rank__address')?.textContent"), missing]);
