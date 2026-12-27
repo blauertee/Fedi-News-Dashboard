@@ -237,6 +237,8 @@ export interface NearMark {
   sure?: true;
   /** A town `known` everywhere by this name, or the only place that has it; absent: one of several. */
   name?: "known" | "unique";
+  /** Headline or teaser name a place there, whatever else does. */
+  told?: true;
 }
 
 /**
@@ -317,8 +319,9 @@ export interface NewsItem {
   filed?: { section?: SectionId; country?: string; language?: string; by?: "tags" | "topics" };
   /** What it says of the user's region, once one is set (`region/regionMatcher`). */
   near?: NearMark;
-  /** Why it is under `region`: the place it names and where, or that its outlet is from there. */
-  regional?: { by: "title" | "address" | "tags" | "outlet"; place?: string };
+  /** Why it is under `region`: the place it names and where, or that its outlet is from there. `filedOnly`: its outlet
+   *  files it there, but neither headline nor teaser names a place of the region — that says little of the event. */
+  regional?: { by: "title" | "address" | "tags" | "outlet"; place?: string; filedOnly?: true };
   /** What kind of story it is; absent when no flag applies. */
   flags?: StoryFlags;
   /**

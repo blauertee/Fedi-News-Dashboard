@@ -366,9 +366,13 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
     ["a longer name with the region's in it", story("Osttirol-Haus in Tirolersdorf")],
   ];
   for (const [name, item] of no) check(`not from there: ${name}`, why(item) === null, [item.near, why(item)]);
-  check("the reason names the place and where it stands", same(why(yes[2][1]), { by: "title", place: "Alpbach" }) && same(why(yes[8][1]), { by: "address", place: "alpbach" }));
+  check("the reason names the place and where it stands", same(why(yes[2][1]), { by: "title", place: "Alpbach" }) && same(why(yes[8][1]), { by: "address", place: "alpbach", filedOnly: true }));
+  const under = (title, description = "") => why(story(title, { url: `https://blatt.example/alpbach/${++serial}-x`, description }));
+  check("only filed there, or does it say so itself: headline or teaser name the place, or another of the region", under("Schule wird größer").filedOnly === true && under("Schule wird größer", "Der Rat von Alpbach stimmte zu.").filedOnly === undefined && under("Schule wird größer", "In Innsbruck fiel die Entscheidung.").filedOnly === undefined && under("Schule wird größer", "In Berlin fiel die Entscheidung.").filedOnly === true);
   const land = new RegionPlaces({ region: 1202, names: [["Sachsen", 1202, 0]] }, dictionary);
-  check("Sachsen-Anhalt isn't Sachsen", nearMark(story("Sachsen-Anhalt spart"), land, "t").place === undefined && nearMark(story("Sachsen spart"), land, "t").place === "Sachsen");
+  const inLand = (title) => nearMark(story(title), land, "t").place;
+  check("Sachsen-Anhalt isn't Sachsen", inLand("Sachsen-Anhalt spart") === undefined && inLand("Sachsen spart") === "Sachsen");
+  check("…nor is it in the genitive", inLand("Sachsen-Anhalts Justizminister tritt an") === undefined && inLand("Sachsens Justizminister tritt an") === "Sachsens", inLand("Sachsen-Anhalts Justizminister tritt an"));
   check("…a town of the dictionary is in its Land, without a list of places", nearMark(story("Leipzig baut"), new RegionPlaces({ region: 1202, names: [["Leipzig", 2079, 0]] }, dictionary), "t").sure === true);
   const wort = new RegionPlaces({ region: 1, names: [["Wört", 7, 0]] }, dictionary);
   check("Wört is no Wort", nearMark(story("Das letzte Wort"), wort, "t").place === undefined && nearMark(story("Fest in Wört"), wort, "t").place === "Wört");
@@ -381,7 +385,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   const paper = local("bote.example", [...names.map((n) => `Fest in ${n}`), "Neue Bänke für den Park", "Der Wald braucht Regen"]);
   const found = (items, isMarked) => regionalStories(items, (s) => s === "t", isMarked ?? (() => false));
   const own = found(paper);
-  check("a paper whose local pages name many places of the region is from there: its local pages count", own.size === 6 && same(own.get(paper[4].canonicalUrl), { by: "outlet" }), [...own.values()]);
+  check("a paper whose local pages name many places of the region is from there: its local pages count", own.size === 6 && same(own.get(paper[4].canonicalUrl), { by: "outlet", filedOnly: true }), [...own.values()]);
   const far = local("fern.example", ["Fest in Oberhof", "Markt in Oberhof", "Unfall in Oberhof", "Schule in Oberhof", "Neue Bänke für den Park"]);
   check("one village with a namesake makes no paper of the region, however often it is named", found(far).size === 0);
   const wide = [...local("sender.example", ["a1", "a2", "a3"], "regional/tirol"), ...local("sender.example", ["b1", "b2", "b3"], "regional/salzburg"), ...local("sender.example", ["b4", "b5"], "regional/bayern"), ...local("sender.example", ["Neue Bänke"], "regional")];
