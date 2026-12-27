@@ -1443,6 +1443,7 @@
   "home": { "minOutlets": 3, "minShare": 0.6 },
   "region": {
     "geocodingUrl": "https://geocoding-api.open-meteo.com/v1/search",
+    "askMatches": 50,
     "maxMatches": 8,
     "searchTimeoutMs": 15000,
     "maxNameChars": 80,
@@ -1493,6 +1494,7 @@
         "turnDegrees": 5,
         "turnDays": 4
       },
+      "askPlaces": 50,
       "maxPlaces": 5,
       "minQueryChars": 2,
       "maxNameChars": 80

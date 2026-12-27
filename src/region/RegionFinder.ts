@@ -14,11 +14,11 @@ export class RegionFinder {
   constructor(private readonly net: NetFacade) {}
 
   async search(query: string, language: string): Promise<RegionMatch[]> {
-    const { geocodingUrl, maxMatches, searchTimeoutMs } = getConfig().region;
-    const params = new URLSearchParams({ name: query, count: String(maxMatches), language, format: "json" });
+    const { geocodingUrl, askMatches, maxMatches, searchTimeoutMs } = getConfig().region;
+    const params = new URLSearchParams({ name: query, count: String(askMatches), language, format: "json" });
     const res = await this.net.scrape({ url: `${geocodingUrl}?${params}`, responseType: "json", timeoutMs: searchTimeoutMs });
     if (!res.ok) throw new HttpError(`place search: HTTP ${res.status}`, res.status);
-    return ownFirst(parseRegions(await res.json().catch(() => null)), { query, language }, (m) => ({ name: m.place, country: m.country }));
+    return ownFirst(parseRegions(await res.json().catch(() => null)), { query, language }, (m) => ({ name: m.place, country: m.country })).slice(0, maxMatches);
   }
 }
 

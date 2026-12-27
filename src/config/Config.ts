@@ -551,7 +551,9 @@ export interface StartPageConfig {
       /** …within this many days. */
       turnDays: number;
     };
-    /** Matches offered for a town name. */
+    /** Matches asked for (100 at most): the service has an order of its own, and the town in the user's country may be far down. */
+    askPlaces: number;
+    /** …and offered, that town first. */
     maxPlaces: number;
     minQueryChars: number;
     maxNameChars: number;
@@ -2094,6 +2096,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         turnDegrees: 5,
         turnDays: 4,
       },
+      askPlaces: 50,
       maxPlaces: 5,
       minQueryChars: 2,
       maxNameChars: 80,

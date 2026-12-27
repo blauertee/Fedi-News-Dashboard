@@ -37,8 +37,8 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   async searchPlaces(query: string, language: string): Promise<WeatherPlace[]> {
-    const { geocodingUrl, maxPlaces } = getConfig().startPage.weather;
-    const params = new URLSearchParams({ name: query, count: String(maxPlaces), language, format: "json" });
+    const { geocodingUrl, askPlaces } = getConfig().startPage.weather;
+    const params = new URLSearchParams({ name: query, count: String(askPlaces), language, format: "json" });
     return parsePlaces(await this.getJson(`${geocodingUrl}?${params}`), { query, language });
   }
 

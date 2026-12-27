@@ -84,6 +84,13 @@ const answer = {
   check("a real answer is read: towns with their regions, no airfield, no hill", found.length === 6 && found.every((f) => isHomeRegion({ place: f.place, name: f.name, country: f.country, id: f.id })) && !found.some((f) => /Flugplatz|Hill/.test(f.place)), found);
   const net = { scrape: async () => ({ ok: true, status: 200, json: async () => live }) };
   const firsts = async (query, language) => (await new RegionFinder(net).search(query, language)).map((f) => `${f.place} ${f.country}`);
+  {
+    const { askMatches, maxMatches } = getConfig().region, town = (country_code, i) => ({ name: "Neustadt", feature_code: "PPL", country_code, admin1_id: i + 1, admin1: `Region ${i}`, admin2: `Kreis ${i}` });
+    const many = [...Array.from({ length: 30 }, (_, i) => town("US", i)), town("DE", 40)];
+    const far = new RegionFinder({ scrape: async ({ url }) => ({ ok: true, status: 200, json: async () => ({ results: many.slice(0, Number(new URL(url).searchParams.get("count"))) }) }) });
+    const offered = await far.search("Neustadt", "de");
+    check("the town at home is found far down the service's list, and only a few are offered", askMatches > many.length && askMatches <= 100 && offered.length === maxMatches && offered[0].country === "DE", offered);
+  }
   const german = await firsts(" bamberg", "de");
   check("the town in the country of the language stands before its namesakes; a longer name doesn't", german.slice(0, 4).join() === "Bamberg DE,Bamberg US,Bamberg AT,Bambergen DE", german);
   const had = Object.getOwnPropertyDescriptor(globalThis, "navigator");

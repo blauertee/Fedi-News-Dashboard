@@ -528,7 +528,8 @@ unit *and its GeoNames number*, the same in every language. Wikidata has that nu
 (`homeRegion`: town, unit, country, number) is PROFILE and moves with the settings file.
 Weather and region are two settings on purpose: the weather keeps no more than a rounded
 position, may be off, or be for somewhere else. The service lists namesakes in an order of its own (for "Bamberg" the
-one in South Carolina first), so a town called exactly so in the country of the user's language goes to the top.
+one in South Carolina first), so a town called exactly so in the country of the user's language goes to the top — if it is among the
+matches at all: 50 are asked for (`askMatches`, and `askPlaces` for the weather), 8 and 5 offered.
 
 *Its places.* The topic dictionary knows some 550 places, a handful in each Land; local news is about
 the others. So `GazetteerClient` fetches the region's places once from Wikidata (CC0): whatever lies in
