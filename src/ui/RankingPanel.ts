@@ -401,7 +401,7 @@ function sectionHow({ section, sectionBy, regional }: ExplainedArticle, origins:
   const s = getStrings().ranking.facts;
   if (!section) return undefined;
   if (section === "region" && regional) return format(s.regionBy[regional.by], { place: regional.place ?? "" });
-  if (sectionBy === "topics" || sectionBy === "words" || sectionBy === "others") return s.sectionBy[sectionBy];
+  if (sectionBy === "topics" || sectionBy === "words" || sectionBy === "local" || sectionBy === "others") return s.sectionBy[sectionBy];
   if (!origins) return undefined;
   const how = sectionBy ? s.sectionBy[sectionBy] : origins.section && origins.section in s.sectionBy ? s.sectionBy[origins.section as keyof typeof s.sectionBy] : s.sectionPage;
   return isNarrow(section) ? format(s.sectionNarrowed, { how }) : how;

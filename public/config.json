@@ -234,6 +234,20 @@
         "^/(?:c|u)/[^/]+/?$"
       ],
       "ignoredPathPattern": "/(?:spenden?|spendenaktion|donate|donations?|unterstuetzen|abo|abos|abonnement|abonnieren|subscribe|subscriptions?|newsletter|shop|gewinnspiele?|verlosung(?:en)?|adventskalender|boutique|suscribirse|impressum)(?:\\.\\w+)?(?:/|$)|(?:geschenk|jahres|probe|[/-])abo(?:[-./]|$)|gift-subscription",
+      "pleaPatterns": [
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bbitte\\s+)(?:spende|spendet|spenden sie)\\s+(?:jetzt|heute|noch heute|auch du|hier)(?![\\p{L}\\p{N}])",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*)(?:werdet?|werden sie)\\s+(?:jetzt\\s+|noch heute\\s+)?(?:teil von|(?:förder)?mitglied(?![\\p{L}\\p{N}])|abonnent|unterstützer|förder)",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bbitte\\s+)unterstütz(?:e|t|en sie)\\s+(?:uns(?![\\p{L}\\p{N}])|(?:auch )?unsere(?:n|r)? (?:arbeit|journalismus|recherche|redaktion))",
+        "\\bunterstützt (?:du|ihr) (?:uns|unsere(?:n|r)? (?:arbeit|journalismus|recherche|redaktion))(?![\\p{L}\\p{N}])",
+        "\\bdank (?:eurer|deiner) (?:unterstützung|spenden?) (?:bleibt|bleiben|ist|sind|können wir)(?![\\p{L}\\p{N}])",
+        "\\b(?:verschenke?n?|verschenkst du|bestellen?|bestell|schließ|hol dir)(?![\\p{L}\\p{N}])[^.!?]{0,40}(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])",
+        "(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])[^.!?]{0,30}(?<![\\p{L}\\p{N}])(?:verschenk|abschließ|bestell)",
+        "\\bnoch keine?(?![\\p{L}\\p{N}])[^.!?]{0,20}(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bplease\\s+)(?:donate|subscribe)\\s+(?:today|now|here)\\b",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bplease\\s+)support (?:us\\b|our (?:work|journalism|reporting|newsroom)\\b)",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*)become a (?:\\w+ )?(?:member|subscriber|supporter)\\b",
+        "\\bmember drive\\b"
+      ],
       "articlePathPattern": "\\d{4,}|[^/-]+-[^/-]+-[^/-]+",
       "titleMinChars": 20,
       "titleMaxChars": 140,
@@ -398,6 +412,12 @@
           "labels": ["marktberichte", "marktbericht", "presseschau", "pressestimmen", "newsletter", "podcast", "podcasts"],
           "titlePatterns": ["^(?:marktbericht|presseschau|pressestimmen|wochenrückblick|jahresrückblick|monatsrückblick|dossier)\\b", "\\bbriefing:", "^der (?:große )?überblick\\b", "^(?:week|year) in review\\b"],
           "teaserPatterns": ["^dossier\\b"],
+          "urlPatterns": []
+        },
+        "statement": {
+          "labels": [],
+          "titlePatterns": ["^(?:[^„“”\"»«]{2,70}(?::|\\||\\s[-–])\\s+)?[„“”\"»][^„“”\"»«]{15,}[“”\"«]$"],
+          "teaserPatterns": [],
           "urlPatterns": []
         }
       },
@@ -1276,6 +1296,7 @@
       "carryOverRankFactor": 2,
       "outletShareMax": 0.25,
       "outletMinStories": 4,
+      "oldAfterMs": 604800000,
       "restMin": 3,
       "lastSeenWriteMs": 60000,
       "briefing": {
@@ -1298,7 +1319,8 @@
         "maxAgeMs": 28800000,
         "sectionMaxAgeMs": 86400000,
         "sectionMinImportance": 0.75,
-        "barredForms": ["interview", "feature", "appeal", "digest"],
+        "barredForms": ["interview", "feature", "appeal", "digest", "plea"],
+        "loneBarredForms": ["statement"],
         "primarySourceBonus": 0.3,
         "clusterMinOutlets": 2,
         "anySectionMinOutlets": 2,
@@ -1325,6 +1347,7 @@
         "max": 8,
         "subjectMinStories": 4,
         "subjectKeepStories": 3,
+        "localFactor": 0.7,
         "rowSize": 3,
         "shownSize": 9,
         "minStories": 3,
@@ -1340,7 +1363,8 @@
       },
       "more": {
         "size": 9,
-        "shownSize": 21
+        "shownSize": 21,
+        "perOutletMax": 2
       },
       "history": {
         "max": 6,

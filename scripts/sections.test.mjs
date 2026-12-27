@@ -342,6 +342,12 @@ function check(name, cond, detail) {
   const none = file("blatt.de", { path: "politik/x", title: "Was nun?" }), both = file("blatt.de", { path: "politik/x", title: "Merz trifft Trump" });
   check("…without a topic: of the countries it names, else of the outlet's own", none.filed.country === "DE" && none.filed.section === "national" && none.filed.by === undefined && placedSection(both.filed, "DE") === "national" && placedSection(both.filed, "US") === "national" && placedSection(both.filed, "CH") === "world", [none.filed, both.filed]);
   check("…what it is about goes before that", file("blatt.de", { path: "politik/x", title: "Was nun?", topics: ["Krankenhaus"] }).filed.section === "health");
+  // Local papers file under a town what is news of the country to nobody else, and to nobody abroad.
+  const local = file("blatt.de", { path: "lokales/musterstadt/x", title: "Neue Bänke für den Park" }), region = file("anzeiger.example", { path: "region/x", title: "Neue Bänke für den Park" });
+  check("local news of nobody knows what: of the outlet's own country, and noted as such", same(local.filed, { section: "national", country: "DE", by: "local" }) && local.section === "national" && same(region.filed, { section: "national", language: "de", by: "local" }), [local.filed, region.filed]);
+  check("…at home for who lives there; no news of the world to anybody else", placedSection(local.filed, "DE") === "national" && placedSection(local.filed, "AT") === undefined && placedSection(region.filed, "DE") === "national" && placedSection(region.filed, "FR") === undefined);
+  check("…what it is about goes before that, and so does a rubric", file("blatt.de", { path: "lokales/x", title: "Was nun?", topics: ["Krankenhaus"] }).filed.section === "health" && file("blatt.de", { path: "lokales/sport/x", title: "Was nun?" }).filed.section === "sports");
+  check("…and nothing is made of a story without such a folder", file("blatt.de", { title: "Neue Bänke für den Park" }).filed === undefined);
   check("neither filed nor about anything: between countries, by its words", same(file("blatt.de", { title: "Polen begrüßt Deutschlands neue Regeln" }).filed, { section: "national", country: "PL+DE", by: "tags" }));
   const abroad = file("paper.example", { lang: "en", topics: ["Polizei"], title: "Two arrested" });
   check("an address without a country: noted with the language", same(abroad.filed, { section: "national", language: "en", by: "topics" }) && placedSection(abroad.filed, "DE") === "world", abroad.filed);

@@ -95,7 +95,7 @@ pages, newItems, exhausted, partial}` per "Look further back" and one
 The `section` channel shows how each story got its front-page section and flags:
 `{url, section, country, source, ld, breadcrumb, meta, flags}`, where `source` names what
 decided (`ld`, `breadcrumb`, `meta`, `url`, `politics`, `news`, `mixed`, `keywords`, `tags`; `usual`: what the outlet usually
-writes about; `topics`: nothing but what the story is about) and `country` whose affairs they are, if that matters (`DE+FR`: both; `en`: nobody can tell, the language of the outlet). Whether
+writes about; `topics`: nothing but what the story is about; `words`: only that it is news of a country; `local`: only that its outlet calls it local) and `country` whose affairs they are, if that matters (`DE+FR`: both; `en`: nobody can tell, the language of the outlet). Whether
 that is home, and what is from the user's region, is worked out for the edition: `section`, `near` and `regional` of the
 items. A subject is named by its root in the topic tree. A `null` section, or `topics`, with labels in `ld`/`breadcrumb` usually
 means a word missing from `pipeline.sectionClassifier`, a wrong country a name in the topic
@@ -246,7 +246,7 @@ Scenarios: `stable` (five openings with refreshes in between show the identical 
 `still` (no change in the DOM while the page is looked at), `update` (the button, past
 editions, Back, "Check for news"), `sections` (as many tabs as there can be at 1440, 1024, 768 and 390 px: one line that scrolls,
 fades and has the current one in view, keys and arrows, the contents list; a past edition with sections the current one hasn't),
-`rest` (the line at a section's end: opened with the keyboard thirty at a time, moving nothing, asking nobody; all of it open again in a new tab, at the same story far down, left and gone back to
+`rest` (the line at a section's end: opened with the keyboard thirty at a time, moving nothing, asking nobody; an old article behind it, with its date; all of it open again in a new tab, at the same story far down, left and gone back to
 while it is drawn, and in a past edition),
 `places` (tabs, history, scroll positions, a new tab),
 `steady` (reading, saving, "Also in …", dismissing and undoing move no other story: boxes

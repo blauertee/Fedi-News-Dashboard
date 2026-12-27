@@ -1,6 +1,6 @@
 import type { StorySnapshot } from "./editionPage.js";
 import type { Readout } from "../explain/readout.js";
-import { alsoAt, storyTime } from "./frontPageModel.js";
+import { alsoAt, isOldStory, storyTime } from "./frontPageModel.js";
 import { getConfig } from "../config/Config.js";
 import { format, formatDuration, getStrings } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
@@ -198,7 +198,8 @@ export class StoryCard {
     const p = el("p", "meta");
     p.append(el("span", "meta__src", outlet));
     const time = storyTime(publishedAt, editionAt);
-    if (time) p.append(" ", el("span", "", time));
+    // Nobody is to take an article from last year for today's news.
+    if (time) p.append(" ", el("span", isOldStory(publishedAt, editionAt) ? "meta__flag" : "", time));
     // The length stands on the picture; without one it stands here.
     const { video } = this.story;
     if (this.plays && video?.durationSec && !this.hasPicture) {

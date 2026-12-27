@@ -406,7 +406,7 @@ const grouped = (...groups) => ({ cluster: () => groups.map(([lead, ...rest]) =>
   check("…but an outlet that still has places comes first", new URL(choice.sport.lead).hostname === "w0.example" && !choice.e.relaxed.some((r) => r.cap === "section.bigStory"), [choice.sport.lead, choice.e.relaxed]);
   const late = newsroom({ outletDomain: "x.example", section: "sports", ageH: K.lead.sectionMaxAgeMs / HOUR + 3 });
   check("one of the day before is none any more: a plain list", sportOf([...others, ...sport(), late]).sport.lead === null && sportOf([...others, ...sport(), late, only]).sport.lead === only.canonicalUrl);
-  check("…a month-old article isn't", sportOf([...others, ...sport(), reshared({ section: "sports" })]).sport.lead === null);
+  check("…a month-old article isn't", sportOf([...others, ...sport(), ...sport({ ageH: 5 }), reshared({ section: "sports" })]).sport.lead === null);
 }
 
 // ---- one event, several reports; topics -------------------------------------------------------------

@@ -67,7 +67,7 @@ export interface EditionBlock {
   stories: readonly Story[];
   /** What the view shows below it from the start. */
   overflow: readonly Story[];
-  /** Everything else that belongs here, behind a line of its own ("Business: 12 more stories"). `EditionStore` keeps it apart. */
+  /** Everything else that belongs here, behind a line of its own ("Business: 12 more stories"): what there is no room for, and what is no news of the day (`Late`). `EditionStore` keeps it apart. */
   rest: readonly Story[];
 }
 
@@ -408,11 +408,18 @@ function ageTerm(age: number, tau: number, fresh = 0): Term {
   return { key: "age", op: "times", value: decay(Math.max(0, age - fresh), tau), with: { age: { span: age }, half: { span: tau * Math.LN2 } } };
 }
 
-/** What a story counts for below the top block: the best personal score among its articles, decayed with age. */
-function personalTerms(members: readonly NewsItem[], age: number): Breakdown {
+/**
+ * What a story counts for below the top block: the best personal score among its articles, decayed with age. An old article waits behind a
+ * line anyway (`oldAfterMs`): among those what many share goes first, not what is a year younger, so no more than that age is taken off. And
+ * what a local paper files under one of its towns counts less among the news of the country.
+ */
+function personalTerms(members: readonly NewsItem[], age: number, isLocal = false): Breakdown {
+  const { section, oldAfterMs } = getConfig().ui.edition;
   return breakdown([
     { key: members.length > 1 ? "bestScore" : "score", op: "start", value: Math.max(...members.map((m) => m.score)) },
-    ageTerm(age, getConfig().ui.edition.section.recencyTauMs),
+    ...(isLocal ? [{ key: "local", op: "times", value: section.localFactor } satisfies Term] : []),
+    ...(age > oldAfterMs ? [{ key: "ageCounted", op: "info", value: oldAfterMs, shown: { span: oldAfterMs } } satisfies Term] : []),
+    { ...ageTerm(Math.min(age, oldAfterMs), section.recencyTauMs), with: { age: { span: age }, half: { span: section.recencyTauMs * Math.LN2 } } },
   ]);
 }
 
@@ -434,6 +441,12 @@ function decay(age: number, tau: number): number {
   return Math.exp(-age / tau);
 }
 
+/**
+ * Why a story is no news of the day, and waits behind the line at the end of its section from the start: its article is `old`, however
+ * fresh the post, or it is no story at all but an outlet's `plea` for support.
+ */
+type Late = "old" | "plea";
+
 /** A story with everything the selection looks at, worked out once. */
 interface Candidate {
   story: Story;
@@ -453,6 +466,10 @@ interface Candidate {
   format: boolean;
   /** An interview, a feature …: no report of an event, hence never a big story. */
   form: StoryForm | null;
+  /** Never on the overview, a big story, among the videos, nor what a section shows at first. */
+  late: Late | null;
+  /** News of the user's country only because one outlet has it among its local news (`filed.by`). */
+  local: boolean;
   /** A newsroom stands behind it. */
   newsroom: boolean;
   /** How many report it. */
@@ -515,10 +532,11 @@ export type Omission =
   | "tagLimit"
   | "tagRepeat"
   | "tagFlagged"
+  | "tagOld"
   | "tagAlone";
 
 /** Why a story isn't in the top block; `newsroom`: enough others have one behind them; `rank`: others were more important. */
-export type TopBar = "newsroom" | "plain" | "single" | "outlet" | "section" | "carried" | "sameStory" | "rank";
+export type TopBar = "newsroom" | "plain" | "single" | Late | "outlet" | "section" | "carried" | "sameStory" | "rank";
 
 /** By what a block's stories are ordered; what it is called: `ranking.measures`. */
 export type Measure = "importance" | "personal";
@@ -718,6 +736,8 @@ function prepare(
     const flags = ctx.flagsOf ? ctx.flagsOf(lead) : lead.flags;
     const homes = homesOf(members, ctx);
     const section = homes[0] ?? null;
+    const newsrooms = newsroomsOf(members, ctx);
+    const local = section === "national" && lead.filed?.by === "local" && newsrooms < getConfig().ui.edition.lead.clusterMinOutlets;
     return {
       story: section === null ? story : { ...story, section },
       lead,
@@ -730,12 +750,14 @@ function prepare(
       live: flags?.live === true,
       format: isFormat(lead),
       form: flags?.form ?? null,
+      late: flags?.form === "plea" ? "plea" : ageOf([lead], ctx.now) > getConfig().ui.edition.oldAfterMs ? "old" : null,
+      local,
       newsroom: isNewsroom(lead, ctx),
-      newsrooms: newsroomsOf(members, ctx),
+      newsrooms,
       sensitive: lead.sensitive === true,
       age,
       importance: importance(members, ctx),
-      interest: personalTerms(members, age).value,
+      interest: personalTerms(members, age, local).value,
     };
   };
   const candidates = unread.map(candidate);
@@ -780,7 +802,7 @@ function traceStories(trace: CompositionTrace, unread: readonly Candidate[], rea
     lead: c.lead,
     members: c.members,
     section: c.section,
-    by: { importance: importanceTerms(c.members, ctx), personal: personalTerms(c.members, c.age) },
+    by: { importance: importanceTerms(c.members, ctx), personal: personalTerms(c.members, c.age, c.local) },
     checks: [
       { key: "unread", ok: !isRead.has(c) },
       { key: "single", ok: !c.format },
@@ -890,12 +912,21 @@ interface Rule {
 const isAmong = (section: SectionId | null, list: readonly string[]): boolean => section !== null && list.includes(rubricOf(section) ?? section);
 const sectionsOf = (list: readonly string[]): SectionId[] => SECTION_IDS.filter((id) => isAmong(id, list));
 
+/**
+ * Whether it is the report of an event, as far as anybody can tell. A headline that is a quote and nothing else ("Criticism of X: “He never talks about home”") stands over an interview
+ * or a portrait nine times in ten. Else it is a speech or a finding, and then others report it, too.
+ */
+function isEventReport(c: Candidate): boolean {
+  const { barredForms, loneBarredForms } = getConfig().ui.edition.lead;
+  return c.form === null || !(barredForms.includes(c.form) || (loneBarredForms.includes(c.form) && coverageOf(c) === 0));
+}
+
 /** What a story must be to stand at the top of a view, large and with its picture. */
 const BIG_STORY_RULES: readonly Rule[] = [
   { key: "newsroom", holds: (c) => c.newsroom },
   { key: "plain", holds: (c) => !c.flagged },
   { key: "steady", holds: (c) => !c.live },
-  { key: "event", holds: (c) => c.form === null || !getConfig().ui.edition.lead.barredForms.includes(c.form) },
+  { key: "event", holds: isEventReport },
   { key: "unwarned", holds: (c) => !c.sensitive },
   { key: "picture", holds: (c) => Boolean(c.lead.imageUrl || c.lead.video?.poster) },
 ];
@@ -909,6 +940,9 @@ const OVERVIEW_RULES: readonly Rule[] = [
     saying: () => ({ sections: { sections: sectionsOf(getConfig().ui.edition.lead.barredSections) } }),
   },
 ];
+
+/** One paper's news of one town is no big story of the whole country. */
+const NOT_LOCAL: Rule = { key: "notLocal", holds: (c) => !c.local };
 
 const FRESH: Rule = {
   key: "fresh",
@@ -928,12 +962,14 @@ const LEAD_RULES: readonly Rule[] = [
     holds: (c) => isAmong(c.section, getConfig().ui.edition.lead.eligibleSections) || c.newsrooms >= getConfig().ui.edition.lead.anySectionMinOutlets,
     saying: () => ({ sections: { sections: sectionsOf(getConfig().ui.edition.lead.eligibleSections) }, count: { count: getConfig().ui.edition.lead.anySectionMinOutlets } }),
   },
+  NOT_LOCAL,
   FRESH,
 ];
 
 /** What it takes to be the big story of a section, or of the last block. One with nothing strong is a plain list. */
 const SECTION_RULES: readonly Rule[] = [
   ...BIG_STORY_RULES,
+  NOT_LOCAL,
   {
     key: "recent",
     holds: (c, now) => ageOf([c.lead], now) <= getConfig().ui.edition.lead.sectionMaxAgeMs,
@@ -951,7 +987,7 @@ export const NOT_ASKED: readonly string[] = ["undatedArticle"];
 
 /** The big story among `candidates`, or null when none meets `rules`. */
 function bigStoryOf(candidates: readonly Candidate[], rules: readonly Rule[], ctx: EditionContext): Candidate | null {
-  return candidates.filter((c) => !c.format && rules.every(({ holds }) => holds(c, ctx.now))).sort(byCoverage)[0] ?? null;
+  return candidates.filter((c) => !c.format && c.late === null && rules.every(({ holds }) => holds(c, ctx.now))).sort(byCoverage)[0] ?? null;
 }
 
 /**
@@ -983,7 +1019,7 @@ function pickBriefing(
   trace?: CompositionTrace,
 ): { lead: Candidate | null; leadEligible: number; picks: Candidate[]; relaxed: Relaxation[] } {
   const { briefing: knobs, carryOverMax, carryOverRankFactor } = getConfig().ui.edition;
-  const plain = all.filter((c) => !c.flagged && !c.format).sort(TOP.order);
+  const plain = all.filter((c) => !c.flagged && !c.format && c.late === null).sort(TOP.order);
   // What no newsroom stands behind is on the overview only if there is too little else.
   const known = plain.filter((c) => c.newsroom);
   const candidates = known.length >= knobs.minSize ? known : plain;
@@ -1062,7 +1098,7 @@ function pickBriefing(
   if (trace) {
     for (const c of all) {
       if (picks.includes(c)) continue;
-      trace.barred.set(c.story.leadUrl, c.flagged ? "plain" : c.format ? "single" : candidates.includes(c) ? (barrier(c) ?? "rank") : "newsroom");
+      trace.barred.set(c.story.leadUrl, c.flagged ? "plain" : (c.late ?? (c.format ? "single" : candidates.includes(c) ? (barrier(c) ?? "rank") : "newsroom")));
     }
   }
 
@@ -1099,7 +1135,7 @@ function pickFollowUps(all: readonly Candidate[], top: readonly Candidate[], ctx
   const taken = new Set(top.map((c) => c.story.leadUrl));
   const found: Candidate[] = [];
   const seen = new Set<string>();
-  for (const c of [...all].filter((c) => !c.flagged && !taken.has(c.story.leadUrl)).sort(TOP.order)) {
+  for (const c of [...all].filter((c) => !c.flagged && c.late === null && !taken.has(c.story.leadUrl)).sort(TOP.order)) {
     if (found.length >= getConfig().ui.edition.continuity.max) break;
     const follows = ctx.followUpOf(c.lead);
     // One line per story read: its newest turn is enough.
@@ -1116,7 +1152,7 @@ function pickTopics(all: readonly Candidate[], above: readonly Candidate[], ctx:
   const row: Candidate[] = [];
   const repeats = (c: Candidate): boolean =>
     ctx.sameStory !== undefined && [...above, ...row].some((p) => p.members.some((a) => ctx.sameStory!(a, c.lead)));
-  for (const c of all.filter((c) => c.lead.viaTag !== undefined && !c.flagged).sort(BELOW.order)) {
+  for (const c of all.filter((c) => c.lead.viaTag !== undefined && !c.flagged && c.late === null).sort(BELOW.order)) {
     if (row.length >= max) break;
     if (row.filter((r) => r.lead.viaTag === c.lead.viaTag).length >= perTagMax) continue;
     if (!repeats(c)) row.push(c);
@@ -1125,7 +1161,7 @@ function pickTopics(all: readonly Candidate[], above: readonly Candidate[], ctx:
   for (const c of trace ? all : []) {
     const url = c.story.leadUrl;
     if (c.lead.viaTag === undefined || row.includes(c) || trace!.omitted.has(url)) continue;
-    trace!.omitted.set(url, { why: c.flagged ? "tagFlagged" : "tagLimit" });
+    trace!.omitted.set(url, { why: c.flagged ? "tagFlagged" : c.late !== null ? "tagOld" : "tagLimit" });
   }
   return row;
 }
@@ -1204,7 +1240,7 @@ function layoutBelow(
  * claimed once, in this order: top block, videos, sections, more. So a video
  * may be in the top block, and is then not repeated among the videos; and one
  * that doesn't fit the videos block is an ordinary story of its section. What a full section has no
- * room for is its `rest`: nothing falls off the page, and "More news" holds what belongs to no section of this edition, nothing else.
+ * room for is its `rest`, and so is what is no news of the day (`Late`): nothing falls off the page, and "More news" holds what belongs to no section of this edition, nothing else.
  * Satire is in none of them but the last, with its label: under a heading that names
  * a country or a subject somebody could take it for news in passing.
  */
@@ -1230,12 +1266,12 @@ function layout(
     return row;
   };
 
-  /** The first `size` stories within the budget (`least` whatever it says), at most `perOutlet` of one unless the row stays short; `big` in any case. */
-  const pickRow = (ranked: readonly Candidate[], size: number, perOutlet: number, big: Candidate | null, least: number): Candidate[] => {
+  /** The first `size` stories within the budget (`least` whatever it says), at most `perOutlet` of one unless there are fewer than `fill` then; `big` in any case. */
+  const pickRow = (ranked: readonly Candidate[], size: number, perOutlet: number, big: Candidate | null, least: number, fill: number): Candidate[] => {
     const row = new Set<Candidate>(big ? [big] : []);
-    for (const limit of [perOutlet, Infinity]) {
+    for (const [limit, upTo] of [[perOutlet, size], [Infinity, fill]] as const) {
       for (const c of ranked) {
-        if (row.size >= size) break;
+        if (row.size >= upTo) break;
         const inRow = [...row].filter((r) => r.outlet === c.outlet).length;
         const onPage = (shownPer.get(c.outlet) ?? 0) + inRow;
         if (!row.has(c) && inRow < limit && onPage < budget) row.add(c);
@@ -1245,29 +1281,35 @@ function layout(
     return ranked.filter((c) => row.has(c));
   };
   const rowOf = (
-    ranked: readonly Candidate[],
-    { size, shownSize, least = 0 }: { size: number; shownSize: number; least?: number },
+    all: readonly Candidate[],
+    { size, shownSize, least = 0, fill = size }: { size: number; shownSize: number; least?: number; fill?: number },
     perOutlet: number,
     big: Candidate | null = null,
   ): Row => {
-    const row = pickRow(ranked, size, perOutlet, big, least);
+    // What is no news of the day waits behind the line, unless there is nothing else: a line can't stand alone.
+    const today = all.filter((c) => c.late === null);
+    const ranked = today.length > 0 ? today : all;
+    const row = pickRow(ranked, size, perOutlet, big, least, fill);
     const others = ranked.filter((c) => !row.includes(c));
     // The views show these too. So no outlet takes them all: `perOutlet` more of
     // each, and only a short list is filled up with whatever is left.
     const behind = new Set<Candidate>();
-    for (const [limit, upTo] of [[perOutlet, shownSize - size], [Infinity, size]] as const) {
+    for (const [limit, upTo] of [[perOutlet, shownSize - size], [Infinity, fill]] as const) {
       for (const c of others) {
         if (behind.size >= upTo) break;
         if ([...behind].filter((b) => b.outlet === c.outlet).length < limit) behind.add(c);
       }
     }
-    return { visible: row, overflow: others.filter((c) => behind.has(c)), rest: others.filter((c) => !behind.has(c)) };
+    return { visible: row, overflow: others.filter((c) => behind.has(c)), rest: all.filter((c) => !row.includes(c) && !behind.has(c)) };
   };
-  /** A line that hides one story or two is more trouble than they are. */
-  const withoutShortRest = (row: Row): Row => (row.rest.length < restMin ? { ...row, overflow: [...row.overflow, ...row.rest], rest: [] } : row);
+  /** A line that hides one story or two is more trouble than they are — but for those that have to wait there. */
+  const withoutShortRest = (row: Row): Row => {
+    const today = row.rest.filter((c) => c.late === null);
+    return today.length < restMin ? { ...row, overflow: [...row.overflow, ...today], rest: row.rest.filter((c) => c.late !== null) } : row;
+  };
 
   // Videos to watch come before articles that happen to embed a clip.
-  const playable = rest.filter((c) => c.lead.video && !c.lead.video.loop && !c.sensitive && !c.satire);
+  const playable = rest.filter((c) => c.lead.video && !c.lead.video.loop && !c.sensitive && !c.satire && c.late === null);
   const ranked = [
     ...playable.filter((c) => c.lead.kind === "video"),
     ...playable.filter((c) => c.lead.kind !== "video"),
@@ -1301,8 +1343,9 @@ function layout(
   const homeless = rest.filter((c) => !taken.has(c));
   const big = pickBig(homeless);
   const tail = big ? [big, ...homeless.filter((c) => c !== big)] : homeless;
-  // Every outlet left may be at its budget: one row all the same, or the block would have no beginning.
-  const more: Row = { ...withoutShortRest(rowOf(tail, { ...M, least: S.rowSize }, Infinity, big)), lead: big };
+  // Every outlet left may be at its budget: one row all the same, or the block would have no beginning. And no more than one is filled up with
+  // whatever there is: this list is longer than the others, and on some days most of what is left over comes from one outlet.
+  const more: Row = { ...withoutShortRest(rowOf(tail, { ...M, least: S.rowSize, fill: S.rowSize }, M.perOutletMax, big)), lead: big };
   if (big && (shownPer.get(big.outlet) ?? 0) >= budget) bigStoriesOver = true;
   claim(more);
   return { sections, videos, more, homeOf, visible, outletMost: Math.max(0, ...shownPer.values()), bigStoriesOver };
@@ -1311,17 +1354,24 @@ function layout(
 /**
  * Which sections an edition has, and which of them each story stands in: the first of its `homes` there is. A
  * subject with too few stories gives them back to what their publishers call them, and those may be
- * what that section lacked. So the narrower subjects go first, and the others are counted again.
+ * what that section lacked. So the narrower subjects go first, and the others are counted again. What waits behind the line from the start
+ * (`Late`) counts as well, but only where there are enough others for a row.
  */
 function settle(stories: readonly Candidate[], before: ReadonlySet<SectionId>): { tabs: SectionId[]; homeOf: Below["homeOf"] } {
+  const { minStories } = getConfig().ui.edition.section;
   const gone = new Set<SectionId>();
   const homeOf = (c: Candidate): SectionId | null => c.homes.find((id) => !gone.has(id)) ?? null;
   for (;;) {
-    const sizes = new Map<SectionId, number>();
-    for (const c of stories) {
-      const id = homeOf(c);
-      if (id !== null) sizes.set(id, (sizes.get(id) ?? 0) + 1);
-    }
+    const count = (of: readonly Candidate[]): Map<SectionId, number> => {
+      const sizes = new Map<SectionId, number>();
+      for (const c of of) {
+        const id = homeOf(c);
+        if (id !== null) sizes.set(id, (sizes.get(id) ?? 0) + 1);
+      }
+      return sizes;
+    };
+    const today = count(stories.filter((c) => c.late === null));
+    const sizes = new Map([...count(stories)].map(([id, n]) => [id, (today.get(id) ?? 0) >= minStories ? n : (today.get(id) ?? 0)]));
     const tabs = sectionsFor(sizes, before);
     const out = [...sizes.keys()].filter((id) => !tabs.includes(id));
     if (out.length === 0) return { tabs, homeOf: (c) => c.homes.find((id) => tabs.includes(id)) ?? null };

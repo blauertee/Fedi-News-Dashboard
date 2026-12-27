@@ -382,6 +382,11 @@ export interface EditionConfig {
   outletShareMax: number;
   /** …but an outlet may always have this many stories, however short the page. */
   outletMinStories: number;
+  /**
+   * An article older than this (ms), by its own date where its page gives one, else by the post's, is no news of the day, however fresh the post: it waits behind the line
+   * at the end of its section, says its date, and is never on the overview, a big picture or among the videos.
+   */
+  oldAfterMs: number;
   /** What a section has beyond the stories it shows waits behind a line — unless it is fewer than this: then they are shown, too. */
   restMin: number;
   /** app/EditionStore.ts: "last seen" is written at most this often (ms). */
@@ -429,6 +434,8 @@ export interface EditionConfig {
     sectionMinImportance: number;
     /** Forms of article that report no event (`storyFlagger.forms`) and are never a big story. */
     barredForms: StoryForm[];
+    /** Those that are one only if fewer than `clusterMinOutlets` newsrooms have the story: a headline that is a quote may stand over an interview or over a speech. */
+    loneBarredForms: StoryForm[];
     /** Importance added for the user's primary sources ("Leitquellen"), on the base of 1. */
     primarySourceBonus: number;
     /** The story most newsrooms report leads, from this many on; below, importance decides. */
@@ -456,6 +463,8 @@ export interface EditionConfig {
     subjectMinStories: number;
     /** … or keeps the one it had in the edition before. */
     subjectKeepStories: number;
+    /** The personal score of a story that is news of the country only because one outlet has it among its local news is multiplied by this: it is not to crowd out the others. */
+    localFactor: number;
     /** The first row of a section: only these make a story "new" and count for an outlet's share of the page. */
     rowSize: number;
     /** Stories a section shows at first, that row among them; the others wait behind a line at its end. */
@@ -485,6 +494,8 @@ export interface EditionConfig {
     size: number;
     /** … and `section.shownSize`. */
     shownSize: number;
+    /** … and `section.perOutletMax`: at most this many of one outlet in the first row, and as many below. A list that gets short by that stays short: the others are a press away. */
+    perOutletMax: number;
   };
   /** app/EditionStore.ts — past editions, readable after the pool dropped their stories. */
   history: {
@@ -754,6 +765,8 @@ export interface AppConfig {
       fediversePathPatterns: string[];
       /** RegExp source for an outlet's own appeals: donations, subscriptions, shop, newsletter. */
       ignoredPathPattern: string;
+      /** The same in the words of a post without a link (`statusLinks.isPlea`): it asks for money, members or subscribers for whoever wrote it. General words only, no names. RegExp sources, case-insensitive. */
+      pleaPatterns: string[];
       /** RegExp source an article's path matches — asked when the page couldn't be read. */
       articlePathPattern: string;
       /** A post line of at least/at most this many characters can be a provisional headline… */
@@ -836,7 +849,7 @@ export interface AppConfig {
        * patterns for headline, teaser and address. Not here: JSON-LD's ReportageNewsArticle — large
        * outlets put it on everything they publish.
        */
-      forms: Record<StoryForm, { labels: string[]; titlePatterns: string[]; teaserPatterns: string[]; urlPatterns: string[] }>;
+      forms: Record<Exclude<StoryForm, "plea">, { labels: string[]; titlePatterns: string[]; teaserPatterns: string[]; urlPatterns: string[] }>;
       /** Outlets whose pages declare every story closed (`isAccessibleForFree: false`), free ones included. */
       paywallClaimIgnoredHosts: string[];
       /** A publisher's own mark for subscriber stories in its page source, by host. */
@@ -1437,6 +1450,20 @@ export const DEFAULT_CONFIG: AppConfig = {
         "^/(?:c|u)/[^/]+/?$",
       ],
       ignoredPathPattern: "/(?:spenden?|spendenaktion|donate|donations?|unterstuetzen|abo|abos|abonnement|abonnieren|subscribe|subscriptions?|newsletter|shop|gewinnspiele?|verlosung(?:en)?|adventskalender|boutique|suscribirse|impressum)(?:\\.\\w+)?(?:/|$)|(?:geschenk|jahres|probe|[/-])abo(?:[-./]|$)|gift-subscription",
+      pleaPatterns: [
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bbitte\\s+)(?:spende|spendet|spenden sie)\\s+(?:jetzt|heute|noch heute|auch du|hier)(?![\\p{L}\\p{N}])",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*)(?:werdet?|werden sie)\\s+(?:jetzt\\s+|noch heute\\s+)?(?:teil von|(?:förder)?mitglied(?![\\p{L}\\p{N}])|abonnent|unterstützer|förder)",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bbitte\\s+)unterstütz(?:e|t|en sie)\\s+(?:uns(?![\\p{L}\\p{N}])|(?:auch )?unsere(?:n|r)? (?:arbeit|journalismus|recherche|redaktion))",
+        "\\bunterstützt (?:du|ihr) (?:uns|unsere(?:n|r)? (?:arbeit|journalismus|recherche|redaktion))(?![\\p{L}\\p{N}])",
+        "\\bdank (?:eurer|deiner) (?:unterstützung|spenden?) (?:bleibt|bleiben|ist|sind|können wir)(?![\\p{L}\\p{N}])",
+        "\\b(?:verschenke?n?|verschenkst du|bestellen?|bestell|schließ|hol dir)(?![\\p{L}\\p{N}])[^.!?]{0,40}(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])",
+        "(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])[^.!?]{0,30}(?<![\\p{L}\\p{N}])(?:verschenk|abschließ|bestell)",
+        "\\bnoch keine?(?![\\p{L}\\p{N}])[^.!?]{0,20}(?<![\\p{L}\\p{N}])abo(?![\\p{L}\\p{N}])",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bplease\\s+)(?:donate|subscribe)\\s+(?:today|now|here)\\b",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*|\\bplease\\s+)support (?:us\\b|our (?:work|journalism|reporting|newsroom)\\b)",
+        "(?:^|[^\\p{L}\\p{N}\\s„“”\"»«‚‘']\\s*)become a (?:\\w+ )?(?:member|subscriber|supporter)\\b",
+        "\\bmember drive\\b",
+      ],
       articlePathPattern: "\\d{4,}|[^/-]+-[^/-]+-[^/-]+",
       titleMinChars: 20,
       titleMaxChars: 140,
@@ -1524,6 +1551,12 @@ export const DEFAULT_CONFIG: AppConfig = {
           labels: ["marktberichte", "marktbericht", "presseschau", "pressestimmen", "newsletter", "podcast", "podcasts"],
           titlePatterns: ["^(?:marktbericht|presseschau|pressestimmen|wochenrückblick|jahresrückblick|monatsrückblick|dossier)\\b", "\\bbriefing:", "^der (?:große )?überblick\\b", "^(?:week|year) in review\\b"],
           teaserPatterns: ["^dossier\\b"],
+          urlPatterns: [],
+        },
+        statement: {
+          labels: [],
+          titlePatterns: ["^(?:[^„“”\"»«]{2,70}(?::|\\||\\s[-–])\\s+)?[„“”\"»][^„“”\"»«]{15,}[“”\"«]$"],
+          teaserPatterns: [],
           urlPatterns: [],
         },
       },
@@ -1924,6 +1957,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       carryOverRankFactor: 2,
       outletShareMax: 0.25,
       outletMinStories: 4,
+      oldAfterMs: 7 * 24 * 60 * 60 * 1000,
       restMin: 3,
       lastSeenWriteMs: 60 * 1000,
       briefing: {
@@ -1946,7 +1980,8 @@ export const DEFAULT_CONFIG: AppConfig = {
         maxAgeMs: 8 * 60 * 60 * 1000,
         sectionMaxAgeMs: 24 * 60 * 60 * 1000,
         sectionMinImportance: 0.75,
-        barredForms: ["interview", "feature", "appeal", "digest"],
+        barredForms: ["interview", "feature", "appeal", "digest", "plea"],
+        loneBarredForms: ["statement"],
         primarySourceBonus: 0.3,
         clusterMinOutlets: 2,
         anySectionMinOutlets: 2,
@@ -1973,6 +2008,7 @@ export const DEFAULT_CONFIG: AppConfig = {
         max: 8,
         subjectMinStories: 4,
         subjectKeepStories: 3,
+        localFactor: 0.7,
         rowSize: 3,
         shownSize: 9,
         minStories: 3,
@@ -1989,6 +2025,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       more: {
         size: 9,
         shownSize: 21,
+        perOutletMax: 2,
       },
       history: {
         max: 6,

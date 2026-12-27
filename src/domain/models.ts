@@ -37,9 +37,10 @@ export function rubricOf(section: SectionId): RubricId | undefined {
 
 /**
  * An article that isn't the report of an event: a conversation; a reportage, a portrait, a
- * "When the …" piece; an open letter or a call for donations; a recurring round-up or a dossier.
+ * "When the …" piece; an open letter or a call for donations; a recurring round-up or a dossier; a post in which
+ * an outlet asks for money for itself, with no article behind it (`plea`); what somebody said and nothing else, by its headline (`statement`).
  */
-export type StoryForm = "interview" | "feature" | "appeal" | "digest";
+export type StoryForm = "interview" | "feature" | "appeal" | "digest" | "plea" | "statement";
 
 /**
  * What kind of story an item is, beyond article/video. Only ever set to `true`
@@ -314,10 +315,11 @@ export interface NewsItem {
    * about if that is what the section rests on (ISO 3166, several joined by `+`) — or, if nobody can tell the
    * country, the `language` its outlet writes in: at home where people speak it. `by`: it has no rubric; only
    * the words of its tags and headline name the section, or what it is about does (`topics`), or, where no topic is known of it, words that leave
-   * no doubt that it is news of a country (`words`).
+   * no doubt that it is news of a country (`words`), or no more than that its outlet has it among its local news (`local`): news of
+   * the outlet's own country then, and only for who is at home there.
    * `section` follows from it and from where the user is at home (`app/HomeDesk`).
    */
-  filed?: { section?: SectionId; country?: string; language?: string; by?: "tags" | "topics" | "words" };
+  filed?: { section?: SectionId; country?: string; language?: string; by?: "tags" | "topics" | "words" | "local" };
   /** What it says of the user's region, once one is set (`region/regionMatcher`). */
   near?: NearMark;
   /** Why it is under `region`: the place it names and where, or that its outlet is from there. `filedOnly`: its outlet

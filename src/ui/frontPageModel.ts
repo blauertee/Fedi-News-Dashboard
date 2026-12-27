@@ -3,7 +3,7 @@ import { editionDay, type Daypart } from "./editionLogic.js";
 import { viewOf, type EditionPage, type EditionRest, type PageBlock, type PageRest, type StorySnapshot } from "./editionPage.js";
 import type { Zone } from "../hashtags/evidence.js";
 import { getConfig } from "../config/Config.js";
-import { format, formatDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
+import { format, formatDate, formatFullDate, formatList, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
 
 /**
  * What the front page shows, worked out from an edition's page: its views, what
@@ -154,19 +154,23 @@ function daysBetween(then: number, now: number): number {
 }
 
 /**
- * When a story was posted, as its edition says it: "14:05 Uhr", "gestern",
- * "Mittwoch", "18. Dezember". Seen from the edition's own time, so the words
+ * When a story came out, as its edition says it: "14:05 Uhr", "gestern",
+ * "Mittwoch", "18. Dezember"; one that is no news any more, with its year: "vom 7. Juni 2021". Seen from the edition's own time, so the words
  * never change while it is shown. "" for an unreadable date.
  */
 export function storyTime(publishedAt: string, editionAt: number): string {
   const at = Date.parse(publishedAt);
   if (Number.isNaN(at)) return "";
   const s = getStrings().story.time;
+  if (isOldStory(publishedAt, editionAt)) return format(s.old, { date: formatFullDate(at) });
   const days = daysBetween(at, editionAt);
   if (days === 0) return format(s.today, { time: formatTime(at) });
   if (days === 1) return s.yesterday;
   return days < 7 ? formatWeekday(at) : formatDate(at);
 }
+
+/** Whether an article was no news of the day any more when its edition was made (`ui.edition.oldAfterMs`). */
+export const isOldStory = (publishedAt: string, editionAt: number): boolean => editionAt - Date.parse(publishedAt) > getConfig().ui.edition.oldAfterMs;
 
 /** The day something was read: "Heute", "Gestern", "Mittwoch", "18. Dezember". */
 export function dayLabel(at: number, now: number): string {

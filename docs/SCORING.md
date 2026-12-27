@@ -422,7 +422,8 @@ recomputing it in the UI would hand the view layer the topic tree, breaking the
 one-directional layering.
 
 **Where the score counts.** The sections, videos and "More news" of an edition are ordered
-by it, decayed with age. The top block is not: it goes by importance, so everybody's overview has the
+by it, decayed with age — of which a week counts at most, so that among old articles the one that many share goes first. A local story of one paper counts 0.7 of
+it in the section of the country (`section.localFactor`). The top block is not: it goes by importance, so everybody's overview has the
 big story. Which story stands large, there and in a section, has a rule of its own (below).
 
 ### Importance
@@ -474,9 +475,12 @@ A story may lead the overview by this rule if it
 
 - comes from a newsroom, has a picture and no warning on it, is no opinion, satire, live blog or
   recurring format, and nothing for subscribers only;
+- isn't a **local story** of one paper (`NOT_LOCAL`): news of the country only because an outlet has it among its local news, by one newsroom;
 - is **the report of an event** (`StoryFlags.form`): no interview, no reportage or portrait, no open
   letter or appeal, no market report or press review. They are recognised by the page's
-  labels, the address, the headline, the teaser (`pipeline.storyFlagger.forms`);
+  labels, the address, the headline, the teaser (`pipeline.storyFlagger.forms`). A headline that is a quote and nothing else counts as an interview as long as only
+  one newsroom has it (`loneBarredForms`); 129 of 6700 stories have one. Until 0.9.6 it passed for a report: "Kritik an Boris Rhein: „Er redet über alles, nur nicht über
+  Hessen“" led for three hours. On 134 editions this took the lead from three pieces, in six of them, and 19 of 947 big pictures of sections;
 - is **no sport** (`barredSections`), however many report it: that leads its own section;
 - is from home, the world, the user's region, or business and work (`eligibleSections`), or reported by **two newsrooms**, whatever section they
   put it in, or none;
@@ -491,6 +495,9 @@ A story may lead the overview by this rule if it
 3. Only if nothing of the last eight hours may lead does an older story have the big picture: of those on the
    overview that meet all but section and age, the one most newsrooms report, else the most important. The edition counts as having no
    lead then (`Edition.lead` is null).
+
+What is older than a week, or an outlet's own plea for support, takes part in none of these steps, nor in the overview
+([ARCHITECTURE.md](ARCHITECTURE.md#editions), "No news of the day").
 
 **Two newsrooms from anywhere, one only from the news.** Until 0.9.5 it took three, outside those four sections. But a quarter to a third of all stories had no section at
 all, among them much of the day's politics, and with a handful of sources hardly anything has three newsrooms: on 25 December
@@ -617,7 +624,7 @@ or boost. Why?
 | Popularity | points 0 · no reactions yet **0.36** | Half an hour old, it has none yet. That is no verdict: every story without any gets the same, whatever its outlet. |
 | Importance | base 1 · popularity 0.3 × 0.36 = 0.11 · three newsrooms 0.5 × ln 3 = 0.55 · three posts 0.1 × ln 4 = 0.14 · main source 0 | Three newsrooms report it. |
 | | × 1.00 for its 30 minutes = **1.79** | No story loses anything in its first six hours. |
-| Conditions | all eleven "Yes" | 13 of the 57 stories could have led. No event has more than three newsrooms, so this one does. |
+| Conditions | all twelve "Yes" | 13 of the 57 stories could have led. No event has more than three newsrooms, so this one does. |
 | For comparison | three hours older: **1.79** | It would stand there at eight in the evening as well. |
 | Just after it | popularity 0.90, two newsrooms, over five hours old: **1.73** | From nothing to the greatest popularity is worth 0.3 at most, a second newsroom 0.35. |
 

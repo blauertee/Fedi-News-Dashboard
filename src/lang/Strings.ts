@@ -205,6 +205,8 @@ export interface Strings {
       /** `{time}` */
       today: string;
       yesterday: string;
+      /** An article that is no news any more: `{date}` */
+      old: string;
     };
     read: string;
     save: string;
@@ -360,6 +362,7 @@ export interface Strings {
       tagLimit: string;
       tagRepeat: string;
       tagFlagged: string;
+      tagOld: string;
       tagAlone: string;
       boosted: string;
       unknownSource: string;
@@ -395,6 +398,8 @@ export interface Strings {
         minute: string;
         /** `{value}` */
         hour: string;
+        /** `{value}` */
+        day: string;
       };
       legendLabel: string;
       short: {
@@ -497,6 +502,8 @@ export interface Strings {
       noPrimary: string;
       freshFor: string;
       age: string;
+      ageCounted: string;
+      local: string;
       bestPopularity: string;
       score: string;
       bestScore: string;
@@ -544,6 +551,8 @@ export interface Strings {
       noPrimary: string;
       /** `{age}` `{half}` */
       age: string;
+      ageCounted: string;
+      local: string;
       bestScore: string;
     };
     remarks: {
@@ -595,6 +604,7 @@ export interface Strings {
     };
     checks: {
       event: string;
+      notLocal: string;
       /** `{sections}` */
       barred: string;
       /** Above what the big picture of a section takes besides. */
@@ -631,6 +641,8 @@ export interface Strings {
         newsroom: string;
         plain: string;
         single: string;
+        old: string;
+        plea: string;
         outlet: string;
         section: string;
         carried: string;
@@ -689,6 +701,7 @@ export interface Strings {
         tags: string;
         topics: string;
         words: string;
+        local: string;
         others: string;
       };
       /** Why it counts as from the user's region; `{place}` */
@@ -709,6 +722,8 @@ export interface Strings {
         feature: string;
         appeal: string;
         digest: string;
+        plea: string;
+        statement: string;
       };
       outlet: string;
       article: string;
@@ -1609,9 +1624,9 @@ export function formatDecimal(n: number, digits = 2, signed = false): string {
 }
 
 /** A length of time in short ("25 Min.", "3,5 Std."), or in `units` of one's own ("{value} h"). */
-export function formatSpan(ms: number, units?: { minute: string; hour: string }): string {
+export function formatSpan(ms: number, units?: { minute: string; hour: string; day: string }): string {
   const minutes = Math.max(0, ms) / 60_000;
-  const [value, unit, digits]: [number, "minute" | "hour", number] = minutes < 59.5 ? [minutes, "minute", 0] : [minutes / 60, "hour", 1];
+  const [value, unit, digits]: [number, "minute" | "hour" | "day", number] = minutes < 59.5 ? [minutes, "minute", 0] : minutes < 72 * 60 ? [minutes / 60, "hour", 1] : [minutes / (24 * 60), "day", 0];
   const own = units && { value: new Intl.NumberFormat(currentLocale, { maximumFractionDigits: digits }).format(value) };
   if (own) return format(units[unit], own);
   return new Intl.NumberFormat(currentLocale, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
@@ -1697,6 +1712,11 @@ export function formatWeekday(at: number): string {
 /** A day without its year ("3. Dezember", "December 3"). */
 export function formatDate(at: number): string {
   return new Intl.DateTimeFormat(currentLocale, { day: "numeric", month: "long" }).format(at);
+}
+
+/** A day with its year ("3. Dezember 2024", "December 3, 2024"), where it may be long ago. */
+export function formatFullDate(at: number): string {
+  return new Intl.DateTimeFormat(currentLocale, { dateStyle: "long" }).format(at);
 }
 
 /** A calendar date with clock time in the active locale ("25 Dec 2026, 10:00"). */

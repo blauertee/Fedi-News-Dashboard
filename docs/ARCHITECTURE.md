@@ -465,7 +465,16 @@ same items (`NewsPool` just carries them).
   ([TOPICS.md](TOPICS.md) §10.3), a crime, an accident, politics in the teaser's first sentence. That is enough for a country, and for nothing else: as a
   subject such words are right in two of three cases.
 
-  `filed.by` (`tags`, `topics`, `words`) notes that no publisher filed the story: where several
+  And where nothing says what a story is about, but its outlet has it among its **local news** (`localLabels`: a folder `/lokales/` or `/region/`, a
+  rubric "Region"), it is news of that outlet's country: home news to who lives there (`localNews`). To anybody abroad it is somebody else's village, and no news
+  of the world; it stays without a section. If it is the user's own region, the regional section goes before that. On the cached
+  timelines that are 135 different stories, nearly all of two local papers. Of 80 judged blind, mixed with 40 that stayed, by one person: 20 an event or a matter of the country, 50 acceptable (life in
+  a town: a Christmas market, an anniversary), 10 wrong (emigrants telling of San Diego). So most of them are of little interest elsewhere, and they mustn't crowd out the
+  others: one that a single newsroom has counts `section.localFactor` (0.7) of its personal score, never leads the page and is never the
+  big picture (`NOT_LOCAL`). In those timelines none is in the first row, 1 of 268 among the nine a section shows; half stand in its last fifth. For somebody who follows
+  two local papers and three national outlets it is 3 of 135 places shown at first.
+
+  `filed.by` (`tags`, `topics`, `words`, `local`) notes that no publisher filed the story: where several
   newsrooms report an event, one's rubric goes before what the topics of all the others come to; and a place of the
   user's region goes before that, too.
 
@@ -487,7 +496,7 @@ same items (`NewsPool` just carries them).
   left. (Counted for 0.9.6 before the topics had to agree.) Three rules were tried and left out, as they cost more than they won: a single country in a headline that says something
   else as well ("From Ulm to California": a local paper's series on emigrants); an outlet's habit of writing about its own
   country, with the language in place of the address (npr.org writes about football, too); a rubric's word at the head of a headline
-  ("Unwetter: …"), which is 1 story in 1154. What stays under "More news" has no topic at all, or one the dictionary files nowhere.
+  ("Unwetter: …"), which is 1 story in 1154. What stays under "More news" ("Vermischtes" in German) has no topic at all, or one the dictionary files nowhere.
 
   **How good is that?** On 160 stories no rule had seen, filed by topics or words alone and labelled before looking, 81 % were
   right, 6 % acceptable, **13 % wrong**; the rules before put 16 % of those they placed wrongly and left 29 of the 160 out. On all 644 such stories labelled so
@@ -505,14 +514,19 @@ same items (`NewsPool` just carries them).
   `pipeline.storyFlagger`), each only there if something says so. They don't touch the ranking;
   they are there to keep such stories out of the top block and from being a big picture
   (`BIG_STORY_RULES` in `ui/editionLogic`). A live format, and what has a `form` — an interview, a
-  feature, an appeal, a digest: anything but the report of an event —, may be in the top block.
+  feature, an appeal, a digest: anything but the report of an event —, may be in the top block. Two forms are apart. A headline that is a quote and nothing
+  else but a kicker (`statement`: "Criticism of X: “He never talks about home”") is an interview or a portrait nine times in ten, but it doesn't say so; it counts as
+  one unless two newsrooms have the event. And a **plea** (`plea`) is no story at all: a post, mostly a clip, in which an outlet asks for subscribers, members or
+  donations for itself, with no article behind it (`statusLinks.isPlea`, by the words of `pleaPatterns`; a clip that links to such a page never gets in, `isAppeal`). It is not in the
+  top block, no big picture, not among the videos, and waits behind the line at the end of its section. The words address the reader at the beginning of a sentence, so "Germany supports
+  us" isn't one. Of 4004 cached posts without an article 22 are caught, all of them read, none of them news.
   `paywalled` goes by what the page declares. spiegel.de declares every one of its articles
   not free, so that claim is ignored (`paywallClaimIgnoredHosts`) and only the mark its pages
   carry for subscriber stories counts; without its page a Spiegel story passes for free.
 - **`claim`** — what the page declared itself to be: `news | article | page`, or absent if
   nobody could read it and its card says nothing either (`sources/pageClaim`).
 - **`publishedAt`** — when the article came out, by its page's or its card's word. A story's age
-  counts from it (`util/age.cameOutAt`), so that an old article shared again isn't news.
+  counts from it (`util/age.cameOutAt`), so that an old article shared again isn't news. Where it is missing the post's date counts (one story in five).
 - **`sensitive`** — a post that shares it hides its picture or carries a content warning, and
   no followed account posted it without. The page shows such a story without its picture, never
   large and never among the videos.
@@ -691,6 +705,7 @@ said otherwise. "Named" means that single outlets or brands stand in it.
 | `sectionClassifier.aliases` and labels | 222 + 56 | rubrics: "Inland", "Panorama", "Lokales", and for which of six they stand | The vocabulary of newspapers, not a choice among them. A few were seen at one outlet only ("ejz-sport") |
 | `sectionClassifier.tagHints`, `.institutions` | 80 + 20 | words that name a subject. A few brands and clubs among them ("netflix", "fc-bayern"). **Named** in part | The topic dictionary could replace it: its concepts have a subject |
 | `storyFlagger.forms`, `.opinion…` | some 80 labels and patterns | how interviews, features, comments call themselves | Vocabulary, like the rubrics |
+| `statusLinks.pleaPatterns` | 12 patterns | how an outlet asks its readers for money, in German and English | General words ("Spende jetzt", "subscribe today"), no outlet and no slogan of one |
 | `storyClusterer.languages`, `language.detector.words`, `topics.text.notTopics` | some 1200, 17 KB, 230 | common words of 2 and 18 languages, words that are no topic | Language, not content |
 | `hashtagFollow.specificity.stoplist` | 35 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
 | `discovery.wikidata.classes`, `.languages` | 54 classes, 6 languages with 27 countries | which kinds of Wikidata item are news outlets, and which countries a language is looked for in | Classes, not outlets |
@@ -1147,6 +1162,11 @@ enter. Each story is claimed once, in this order:
    unread stories of the previous top block may stay (`Story.carriedFrom`).
 2. `videos`: what plays in the app. A video may also be in the top block; it is
    then not repeated here.
+   **No news of the day** (`Late` in `editionLogic`) — an article older than `oldAfterMs` (a week), however fresh the post about it, or an outlet's plea — is neither here nor
+   anywhere else a page shows at first: not a big picture, not among the videos, not "What happened next". It waits behind the line of its section, and an old
+   one says its date, with the year. Its place there goes by how much it is shared, as no more than a week is taken off for its age; on the cached timelines half are found with one press, 85 % with two. A subject may
+   count one as its fourth story, never for its first row. Of 6700 stories 2 % are older than a week, and hardly any of those was news; between three days and a week there are magazine pieces that still are. On the quietest evening 8 of 76 visible
+   stories were older than that, now none. (Where the last section has nothing else it shows them all the same: a line can't stand alone.)
 3. `section`s, each with as many stories as it has: which ones there are **follows the news** (`sectionsFor`). Home, the world and the user's region stand as soon as there are
    `section.minStories` stories for a row. A subject becomes a section with `subjectMinStories` (4) besides
    those on the overview; one the edition before had stays with `subjectKeepStories` (3), so that tabs don't come
@@ -1164,11 +1184,12 @@ enter. Each story is claimed once, in this order:
 4. `continuity`, "What happened next": up to `continuity.max` stories that go on with one
    the user has read (`Story.follows`), if they aren't in the top block anyway.
 5. `more`: a section like the others, large story included, for whatever belongs to none of them: stories nobody can place, and
-   subjects with too few that no publisher named; satire, too. Not what a full section has no room for.
+   subjects with too few that no publisher named; satire, too. Not what a full section has no room for. At first it shows no more of one outlet than
+   any section does (`more.perOutletMax`: two in the first row, two below), and is shorter then: with outlets only, 16 stories instead of 21, of which the largest had 14 and has 4 now.
 
 **Nothing falls off the page.** A section shows `section.shownSize` stories (9), "More news" `more.shownSize` (21). Everything else that belongs there is the
 block's `rest`, in the same order, behind one quiet line at its end: "World: 201 more stories". A press puts the next `restStep` (30) below the others, moves nothing that is above, and asks
-nobody; the line goes along and says how many are left, until none are. Fewer than `restMin` (3) are never left behind it. The rest is several times as much as the page, and seldom looked at, so it
+nobody; the line goes along and says how many are left, until none are. Fewer than `restMin` (3) are never left behind it, unless they are no news of the day. The rest is several times as much as the page, and seldom looked at, so it
 has a **record of its own** for every edition kept (`editionRest:<id>`; `PageBlock.rest` only counts), read when somebody opens it: a page is
 drawn as quickly as before. How much was opened in which view is remembered per edition on this device (`openedRests`), so
 a new tab, Back and an earlier edition have it open again — **drawn bit by bit** (`ui/SlicedList`), as it can be hundreds of stories: each has its room on the page at once, those on the
@@ -1186,7 +1207,7 @@ competes with the others, adds no weight to a story of the user's own sources, n
 counts as news, and goes when its hashtag does ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §3).
 
 **What it comes to**, on the replayed timelines of a holiday, a working day and an account that follows outlets only, against 0.9.5: 5, 7 and 8
-sections (5, 5 and 6), 17, 15 and 15 % of the stories under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
+sections (5, 5 and 6), 17, 14 and 10 % of the stories under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
 0.2, 0 and 0.5 of the editions. The names are the dictionary's; they are stored with every edition (`EditionPage.names`), so
 that a page is drawn without reading it, and an earlier edition still has a section there is no
 longer. As no sentence can know which names there will be, those around them need no article ("Weiter: Kultur", `ui/viewNames`).
@@ -1247,6 +1268,10 @@ A wrong merge is much worse than a missed one: it hides a story — and with a r
 article in it, unread news. So it compares words only, and needs many reasons to say
 yes. All of it is tuned in `pipeline.storyClusterer`:
 
+0. **The same article under a second address** (`copiesOf`) needs none of what follows: the same outlet, headline and teaser, word for word. Outlets
+   rename the address of a page they keep up to date, and posts link the old one and the new. This holds for recurring formats, too, which are never compared otherwise ("Die Lage
+   am Abend: Hollywoods letzter Titan" stood in a section twice), for unknown languages and after a day. The headline needs `copyMinTitleWords` (4) words of its
+   own, without the format's name, and there must be a teaser: "Good morning, …" stands over another text every day. Of 288 pairs with the same outlet and headline in the cached timelines it finds 55 more, all of them right.
 1. **Words.** Title, teaser and tags, folded (ä → ae), without stopwords and common
    endings, cut to 8 letters so compounds meet. The language is guessed from the
    stopwords; items in different or unknown languages are never compared.

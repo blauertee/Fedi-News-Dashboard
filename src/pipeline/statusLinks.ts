@@ -98,6 +98,16 @@ export function isAppeal(status: MastodonStatus): boolean {
   });
 }
 
+/**
+ * Whether a post is nothing but a plea of whoever wrote it for themselves — subscribe, donate, join, support us —: no article behind
+ * it, and one of `pleaPatterns` in its words. (One that links to such a page `isAppeal` knows by the address.)
+ */
+export function isPlea(status: MastodonStatus): boolean {
+  if (status.card || articleLink(status) !== null) return false;
+  const text = textLines(status.content).join(" ");
+  return getConfig().pipeline.statusLinks.pleaPatterns.some((p) => new RegExp(p, "iu").test(text));
+}
+
 /** The provisional headline and teaser a post's text gives. */
 export interface StatusText {
   /** `""` when no line of the post reads like a headline. */

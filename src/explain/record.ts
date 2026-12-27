@@ -62,7 +62,7 @@ export interface ExplainedArticle {
   /** Where it belongs: for one that stands for its story, where the story does. */
   section?: SectionId;
   /** What put it there, if not its publisher's rubric: its words, what it is about, or the other articles on the event. */
-  sectionBy?: "tags" | "topics" | "words" | "others";
+  sectionBy?: NonNullable<NewsItem["filed"]>["by"] | "others";
   /** What it belongs to rather, had the edition such a section (`TracedStory.subject`). */
   subject?: SectionId;
   /** Why it counts as from the user's region, if it does. */

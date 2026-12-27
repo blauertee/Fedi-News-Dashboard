@@ -315,6 +315,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     steady: { flags: { live: true } },
     event: { flags: { form: "interview" } },
     section: { section: "culture" },
+    notLocal: { filed: { section: "national", country: "DE", by: "local" } },
     picture: { imageUrl: null },
     fresh: { ageH: K.lead.maxAgeMs / HOUR + 0.1 },
   };
@@ -344,6 +345,19 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
     const [old, usual] = [url, plain.canonicalUrl].map((u) => explainEdition({ edition, trace, items: pool, interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 }).articles.find((a) => a.url === u));
     const age = old.story.by.importance.terms.find((t) => t.key === "age").with.age.span;
     check("an old article shared again doesn't lead, for its age and since when", edition.lead === plain.canonicalUrl && same(old.story.checks.filter((c) => !c.ok).map((c) => c.key), ["fresh"]) && age === 20 * 24 * HOUR && old.publishedAt === NOW - age && usual.publishedAt === undefined, old);
+  }
+  // What waits behind the line from the start, and what counts less: both say why.
+  {
+    const old = item("old", { ...star, publishedAt: new Date(NOW - 300 * 24 * HOUR).toISOString() });
+    const plea = item("plea", { ...star, flags: { form: "plea" } }), local = item("local", { ...star, filed: { section: "national", country: "DE", by: "local" } });
+    const pool = [plain, old, plea, local, ...Array.from({ length: 12 }, (_, i) => item(`n${i}`, { section: "national", ageH: 3 + i / 10 }))], trace = E.newTrace();
+    const edition = E.compose(pool, null, { now: NOW, standingOf: () => "probable" }, trace);
+    const record = explainEdition({ edition, trace, items: pool, interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 });
+    const told = (i) => record.articles.find((a) => a.url === i.canonicalUrl), term = (i, key) => told(i).story.by.personal.terms.find((t) => t.key === key);
+    check("an old article: behind the line, why not above, and how much of its age counts", told(old).story.rest > 0 && told(old).story.barred === "old" && term(old, "ageCounted").value === K.oldAfterMs && term(old, "age").value === Math.exp(-K.oldAfterMs / K.section.recencyTauMs) && term(old, "age").with.age.span === 300 * 24 * HOUR, told(old).story);
+    check("a plea: the same, by its own reason", told(plea).story.rest > 0 && told(plea).story.barred === "plea", told(plea).story);
+    check("a local story: what it counts less for", term(local, "local").value === K.section.localFactor && term(plain, "local") === undefined && told(local).sectionBy === "local", told(local));
+    for (const tag of ["de-DE", "en-US"]) { const w = read(`public/lang/${tag}.json`).ranking; check(`${tag}: …and all of it has words`, w.selection.barred.old && w.selection.barred.plea && w.how.ageCounted && w.how.local && w.terms.ageCounted && w.terms.local && w.checks.notLocal && w.facts.sectionBy.local && w.facts.form.plea && w.facts.form.statement); }
   }
   const without = explainEdition({ edition: E.compose([plain], null, { now: NOW }), trace: E.newTrace(), items: [plain], interest: null, baselines: new BaselineSnapshot({}), leadRank: () => 0 });
   check("interests that couldn't be read are missing, not made up", without.articles[0].topics === undefined && without.articles[0].scoreBy === undefined);
@@ -381,6 +395,7 @@ for (const { name, pool, ctx, edition, report, trace, record, live, leadRank } o
   expect("tagLimit", why([...base, ...tags(6)])("t5"));
   expect("tagLimit", why([...base, ...tags(4, () => ({ viaTag: "Same" }))])("t3"));
   expect("tagFlagged", why([...base, item("tf", { viaTag: "T", flags: { satire: true } })])("tf"));
+  expect("tagOld", why([...base, item("to", { viaTag: "T", publishedAt: new Date(NOW - K.oldAfterMs - HOUR).toISOString() })])("to"));
   expect("tagRepeat", why([...base, ...tags(2)], { sameStory: (a, b) => [a, b].every((i) => /\/t\d$/.test(i.canonicalUrl)) })("t1"));
   expect("tagAlone", why(tags(2))("t0"));
   const all = Object.keys(read("public/lang/de-DE.json").ranking.omitted);
@@ -722,7 +737,7 @@ async function desk(on, seed = 21) {
     check(`${tag}: every term, check and remark that came up has its words`, missing.length === 0, missing);
     check(`${tag}: …as has what isn't asked`, E.NOT_ASKED.every((k) => words.notAsked[k]));
   }
-  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 11, [...keys.terms]);
+  check("(and plenty of them came up)", keys.terms.size > 20 && keys.checks.size === 12, [...keys.terms]);
 }
 
 // ---- where topics, section and language come from -----------------------------------------------------------------------------------------

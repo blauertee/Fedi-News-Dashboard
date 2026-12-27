@@ -420,10 +420,68 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   // One outlet writes about sport, and has filled its share of the page with other things.
   const loud = compose([...day({}), ...["national", "world", "business", "sports"].flatMap((s) => Array.from({ length: 6 }, (_, i) => item(`${s}${i}`, { section: s, outletDomain: "loud.example", popularity: 0.1, score: 0.1, ageH: 7 })))]);
   check("a section doesn't go because its only outlet has its places elsewhere", shown(loud).join() === "national,world,business,sports" && loud.blocks.filter((b) => b.kind === "section").every((b) => b.stories.length === K.section.rowSize) && has(loud, "outletShareMax"), loud.blocks.map((b) => [b.key, b.stories.length]));
+  // One outlet writes most of what belongs nowhere: its stories stand beside the others', not instead of them.
+  const wordy = [...day({ ...frame, none: 8 }), ...Array.from({ length: 40 }, (_, i) => item(`wordy${i}`, { outletDomain: "wordy.example", popularity: 0.1, score: 0.9, ageH: 7 }))];
+  const mixed = block(compose(wordy), "more"), atFirst = [...mixed.stories, ...mixed.overflow], ofIt = (l) => l.filter((s) => s.leadUrl.includes("wordy.example")).length;
+  check("the rest: no more of one outlet at first than in any other section", ofIt(mixed.stories) <= K.more.perOutletMax && ofIt(atFirst) <= 2 * K.more.perOutletMax && K.more.perOutletMax === K.section.perOutletMax, [ofIt(mixed.stories), ofIt(atFirst)]);
+  check("…all others are there, and the rest of it is behind the line", atFirst.length - ofIt(atFirst) === 8 && ofIt(mixed.rest) === 40 - ofIt(atFirst), atFirst.length);
+  const alone = block(compose([...day(frame), ...wordy.slice(-40)]), "more");
+  check("…with nobody else there it has a row and as many below, like a section", alone.stories.length + alone.overflow.length === 2 * K.section.rowSize && alone.rest.length === 40 - 2 * K.section.rowSize, [alone.stories.length, alone.overflow.length, alone.rest.length]);
   const strong = day({ ...frame, none: 6 }, { ageH: 1, popularity: 0.5 });
   check("the rest has a big picture, by the rule of the sections", block(compose(strong), "more").lead === block(compose(strong), "more").stories[0].leadUrl);
   check("…none if nothing is strong enough", block(compose(day({ ...frame, none: 6 }, { ageH: 20 })), "more").lead === null);
   check("…a joke is none, nor a column", block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { satire: true } } : i))), "more").lead === null && block(compose(strong.map((i) => (i.canonicalUrl.includes("/none-") ? { ...i, flags: { opinion: true } } : i))), "more").lead === null);
+}
+
+// ---- no news of the day ------------------------------------------------------------------------------
+
+{
+  const DAY = 24 * HOUR, out = (days) => new Date(NOW - days * DAY).toISOString();
+  const crowd = Array.from({ length: 30 }, (_, i) => item(`n${i}`, { section: ["national", "world", "culture"][i % 3], ageH: 2 + i / 10, popularity: 0.4, score: 0.4 }));
+  const rest = Array.from({ length: 4 }, (_, i) => item(`r${i}`, { popularity: 0.1, score: 0.1, ageH: 9 }));
+  // Shared by everybody, minutes ago — and five years old.
+  const loud = { popularity: 1, score: 2, ageH: 0.1, sharers: Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`x${i}`, {}])) };
+  const atFirst = (e) => e.blocks.flatMap((b) => [...b.stories, ...b.overflow]).map((s) => s.leadUrl), behind = (e) => e.blocks.flatMap((b) => b.rest).map((s) => s.leadUrl);
+  const old = item("old", { ...loud, section: "culture", publishedAt: out(5 * 365) }), lost = item("lost", { ...loud, publishedAt: out(272) });
+  const e = compose([...crowd, ...rest, old, lost]);
+  check("old: a week is the limit", K.oldAfterMs === 7 * DAY);
+  check("old: such an article is nowhere at first, however fresh and popular its post", ![old, lost].some((i) => atFirst(e).includes(i.canonicalUrl)));
+  check("…it waits behind the line of its section, one alone, too", behind(e).includes(old.canonicalUrl) && block(e, "section:culture").rest.some((s) => s.leadUrl === old.canonicalUrl) && block(e, "more").rest.length === 1 && block(e, "more").rest[0].leadUrl === lost.canonicalUrl, e.blocks.map((b) => [b.key, b.rest.length]));
+  const almost = compose([...crowd, item("almost", { ...loud, section: "culture", publishedAt: out(6.9) })]);
+  check("…six days are no such age", atFirst(almost).some((u) => u.endsWith("/almost")));
+  check("…without a date of its own it is as old as the post", atFirst(compose([...crowd, item("undated", { ...loud, section: "culture" })])).some((u) => u.endsWith("/undated")));
+  const many = Array.from({ length: 5 }, (_, i) => item(`old${i}`, { section: "culture", publishedAt: out(100 + i), popularity: 0.1, score: 0.1 }));
+  const found = block(compose([...crowd, ...many, old]), "section:culture").rest.map((s) => s.leadUrl);
+  check("…of several the one that many share is the first, not the youngest", found.filter((u) => u.includes("old"))[0] === old.canonicalUrl, found);
+  check("…they go on with no story read, and are not in the hashtags' row", (() => {
+    const c = compose([...crowd, old, item("tagged", { ...loud, viaTag: "T", publishedAt: out(40) })], null, ctx({ followUpOf: () => "read before" }));
+    return !block(c, "continuity")?.stories.some((s) => s.leadUrl === old.canonicalUrl) && !block(c, "topics");
+  })());
+  check("…nor kept on the overview", !top(compose([...crowd, old], { ...compose([...crowd, item("old", { ...loud, section: "culture" })]) })).includes(old.canonicalUrl));
+  const only = compose([...Array.from({ length: 7 }, (_, i) => item(`w${i}`, { section: ["national", "world", "culture"][i % 3], popularity: 1 })), lost]);
+  check("with nothing else in the last section it stands there: a line can't stand alone", block(only, "more")?.stories[0].leadUrl === lost.canonicalUrl && block(only, "more").lead === null, only.blocks.map((b) => b.key));
+  const four = (n) => compose([...crowd, ...Array.from({ length: n }, (_, i) => item(`h${i}`, { section: "health", popularity: 0.1, score: 0.1, ageH: 7 })), ...Array.from({ length: 4 - n }, (_, i) => item(`o${i}`, { section: "health", publishedAt: out(30) }))]);
+  check("a subject may count one for its fourth story, never for its first row", block(four(3), "section:health")?.stories.length === 3 && block(four(3), "section:health").rest.length === 1 && !block(four(2), "section:health"), four(3).blocks.map((b) => b.key));
+  const clips = (over) => compose([...crowd, ...rest, ...[0, 1].map((i) => item(`v${i}`, { kind: "video", video: VIDEO, popularity: 0.1, score: 0.1, ageH: 9 })), item("clip", { ...loud, kind: "video", video: VIDEO, ...over })]);
+  for (const [name, over] of [["an old video", { publishedAt: out(60) }], ["an outlet's plea for support", { flags: { form: "plea" } }]]) {
+    const c = clips(over);
+    check(`${name} isn't among the videos, nor anywhere at first, but there`, block(c, "videos").stories.length === 2 && !atFirst(c).some((u) => u.endsWith("/clip")) && behind(c).some((u) => u.endsWith("/clip")), c.blocks.map((b) => [b.key, b.stories.length, b.rest.length]));
+  }
+  check("(a video like the others is the first of them)", block(clips({}), "videos")?.stories[0].leadUrl.endsWith("/clip") || top(clips({})).some((u) => u.endsWith("/clip")));
+}
+
+// ---- local papers in the section of the country -----------------------------------------------------------
+
+{
+  const filed = { section: "national", country: "DE", by: "local" };
+  const home = Array.from({ length: 24 }, (_, i) => item(`h${i}`, { section: "national", popularity: 0.5, score: 0.5, ageH: 2 + i / 2 }));
+  const world = Array.from({ length: 9 }, (_, i) => item(`w${i}`, { section: "world", popularity: 0.9, score: 0.9 }));
+  const village = Array.from({ length: 20 }, (_, i) => item(`v${i}`, { section: "national", filed, outletDomain: `paper${i % 5}.example`, popularity: 0.5, score: 0.5, ageH: 2 + i / 2 }));
+  const e = compose([...home, ...world, ...village]), section = block(e, "section:national"), isLocal = (s) => s.leadUrl.includes("paper");
+  check("local stories don't crowd out the news of the country: as good and as fresh, none is in its first row", !section.stories.some(isLocal) && section.lead !== null && !isLocal({ leadUrl: section.lead }), section.stories.map((s) => s.leadUrl));
+  check("…they are there, behind the others", allOf(section).filter(isLocal).length + top(e).filter((u) => u.includes("paper")).length === 20);
+  const hit = compose([...home, ...world, ...village.slice(1), item("hit", { section: "national", filed, popularity: 0.1, score: 1.9, ageH: 2 })]);
+  check("…one that many share or the user likes comes forward all the same", [...block(hit, "section:national").stories, ...block(hit, "section:national").overflow].some((s) => s.leadUrl.endsWith("/hit")));
 }
 
 // Section order: fixed, whatever the user likes.

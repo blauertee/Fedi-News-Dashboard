@@ -15,7 +15,7 @@ import type { BlockedOutletStore } from "../app/BlockedOutletStore.js";
 import type { OutletLists } from "../app/OutletListStore.js";
 import { canonicalUrl, domainOf, hostMatches, textFromHtml, truncate } from "../util/url.js";
 import { resolveVideo } from "./VideoResolver.js";
-import { isAppeal, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
+import { isAppeal, isPlea, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
 import { outletNameFrom, outletNameOf } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
 import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
@@ -436,7 +436,8 @@ export class Pipeline {
       const words = { title: item.title, description: item.description, ...spoken(languageOf(c, item)) };
       const topics = await this.topicsOf(c, words, hashtags, { outlet: item.outletDomain }, item.canonicalUrl, run, this.isLeftOut(item, run));
       const own: NewsItem = { ...item, ...words, topics };
-      classifyStory(own, { url: item.canonicalUrl, page: null, postText }, run.lists, this.stages.tagger.dictionary, run.book);
+      const isOwnPlea = !card && c.statuses.some(isPlea);
+      classifyStory(own, { url: item.canonicalUrl, page: null, postText, ...(isOwnPlea ? { isPlea: true } : {}) }, run.lists, this.stages.tagger.dictionary, run.book);
       run.region?.mark(own);
       run.owners.set(own.canonicalUrl, own);
       debug.sample("item", own);

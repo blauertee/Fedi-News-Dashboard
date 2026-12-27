@@ -2,7 +2,7 @@ import { rubricOf, type NearMark, type NewsItem } from "../domain/models.js";
 import type { EntityIndex, TopicEntity } from "../topics/EntityIndex.js";
 import { countryOfLabel, scanNames, withoutS } from "../topics/placeNames.js";
 import { foldKey, umlautKey } from "../topics/tagText.js";
-import { foldLabel, pathLabels } from "../pipeline/stages/SectionClassifier.js";
+import { foldLabel, isDeduced, pathLabels } from "../pipeline/stages/SectionClassifier.js";
 import { siteOf } from "../sources/sourceKind.js";
 import { getConfig } from "../config/Config.js";
 import type { Gazetteer } from "./region.js";
@@ -206,7 +206,7 @@ export function regionalStories(items: readonly NewsItem[], isCurrent: (stamp: s
     const { place, by, sure, local, elsewhere, told } = i.near!;
     const filedOnly = told ? {} : { filedOnly: true as const };
     // What its publisher calls it. What only its topics lead to doesn't stand against a place it names.
-    const section = i.filed?.by === "topics" || i.filed?.by === "words" ? undefined : i.filed?.section;
+    const section = i.filed && !isDeduced(i.filed) ? i.filed.section : undefined;
     const rubric = section && rubricOf(section);
     // A match is a match, whichever town it is in.
     if (rubric && ownSections.includes(rubric)) continue;

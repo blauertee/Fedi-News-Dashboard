@@ -35,7 +35,7 @@ export interface SectionSignals {
 }
 
 /** What decided — for the debug tap and the tests. */
-export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "tags" | "topics" | "words";
+export type SectionSource = "ld" | "breadcrumb" | "meta" | "url" | "politics" | "news" | "mixed" | "keywords" | "tags" | "topics" | "words" | "local";
 
 export interface SectionResult {
   /** Null: only the country is known. */
@@ -226,6 +226,16 @@ export function sectionBetween(s: SectionSignals, places: EntityIndex = NO_PLACE
   const others = mentions.reduce((text, m) => text.replaceAll(m.spelling, ""), title.replace(/^[^:]*:\s/, ""));
   return /\p{L}/u.test(others) ? about(joined(codes), "tags") : null;
 }
+
+/**
+ * What is left of a story when nothing says what it is about, but its publisher has it under "Lokales" or "Region": news of the
+ * outlet's own country, from some town in it. (Is that the user's own region, it stands there: `region/regionMatcher`.)
+ */
+export function localNews(s: SectionSignals): SectionResult | null {
+  const T = tables();
+  return labelsOf(s).some(([, labels]) => labels.some((l) => T.local.has(foldLabel(l)))) ? ownNews(s, T, "local") : null;
+}
+
 /** Several countries as one: whoever is at home in any of them has a story from home. */
 const joined = (codes: readonly string[]): string => [...new Set(codes.flatMap((c) => c.split("+")))].join("+");
 
@@ -306,16 +316,19 @@ const isMixedBag = (s: SectionSignals, T: Tables): boolean => labelsOf(s).some((
 
 /**
  * Where a story stands for somebody at home in `home` (an ISO 3166 code): a country's own affairs
- * under `national` if it is theirs, else under `world`.
+ * under `national` if it is theirs, else under `world`. What is known of somebody else's village is only that it is one: that is no news of the world.
  */
-export function placedSection({ section, country, language }: Pick<NonNullable<NewsItem["filed"]>, "section" | "country" | "language">, home: string | null): SectionId | undefined {
+export function placedSection({ section, country, language, by }: NonNullable<NewsItem["filed"]>, home: string | null): SectionId | undefined {
   const isKnown = home !== null && (country !== undefined || language !== undefined);
   const isHome = isKnown && (country !== undefined ? country.split("+").includes(home) : languageOfCountry(home) === language);
-  if (section === "national") return isKnown && !isHome ? "world" : "national";
+  if (section === "national") return !isKnown || isHome ? "national" : by === "local" ? undefined : "world";
   if (section === "world") return isHome ? "national" : "world";
   // Politics nobody could place, of an outlet from abroad.
   return section ?? (isKnown && !isHome ? "world" : undefined);
 }
+
+/** Whether no word of the publisher names the section: what the story is about led to it, or that it is local news from somewhere. */
+export const isDeduced = ({ by }: NonNullable<NewsItem["filed"]>): boolean => by === "topics" || by === "words" || by === "local";
 
 /** What a source's labels name: the sections in order of appearance, and the labels that only narrow it down. */
 function readLabels(

@@ -28,7 +28,7 @@ const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "
 globalThis.__APP_CONFIG__ = json("../public/config.json");
 const { loadConfig } = await import(`${B}/config/Config.js`);
 const cfg = await loadConfig();
-const { articleLink, statusText, hasPlainLink, looksLikeArticleUrl } = await import(`${B}/pipeline/statusLinks.js`);
+const { articleLink, isPlea, statusText, hasPlainLink, looksLikeArticleUrl } = await import(`${B}/pipeline/statusLinks.js`);
 const { canonicalUrl } = await import(`${B}/util/url.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
 const { NetFacade } = await import(`${B}/platform/net/NetFacade.js`);
@@ -123,6 +123,21 @@ const STORY = "https://news.de/politik/ein-langer-titel-123456";
   check("…of heise, der Standard, ZDF", canonicalUrl("https://h.de/a?wt_mc=sm.red&ref=mastodon&dmcid=Mastodon") === "https://h.de/a");
   check("other parameters stay", canonicalUrl("https://l.de/x?ModID=7&FID=2644.5.1&utm_source=x") === "https://l.de/x?ModID=7&FID=2644.5.1");
   check("article URLs", looksLikeArticleUrl("https://taz.de/!6238508/") && looksLikeArticleUrl("https://hz.de/a/b-c-d") && !looksLikeArticleUrl("https://hz.de/region") && !looksLikeArticleUrl("::"));
+}
+
+// ---- an outlet asks for money for itself ----------------------------------------
+{
+  const says = (text, over) => isPlea(post(`<p>${text}</p>`, over));
+  for (const text of [
+    "Solidarität ist das beste Mittel gegen Verzweiflung! Werde Teil von blatt zahl ich und hilf mit, dass alle Artikel frei bleiben.",
+    "Immerhin keine roten Zahlen. 😉 Dank eurer Unterstützung bleibt blatt.de kostenlos.", "Wir haben keinen Millionär im Rücken. Spende jetzt:", "Unterstützen Sie unsere Arbeit!",
+    "Noch kein Abo? Zeit, das zu ändern!", "Dir gefallen unsere Artikel? Schließ jetzt ein Abo ab.", "Werden Sie Mitglied und lesen Sie alles.", "They have one simple belief. Donate today", "Good reporting costs money. Please support our journalism.",
+  ]) check(`a plea: ${text.slice(0, 50)}`, says(text));
+  for (const text of [
+    "Präsidentin: „Deutschland unterstützt uns seit dem ersten Tag“", "Der Minister sagte, das Land werde Teil von einem neuen Bündnis.", "Serbia wants to become a member of the European Union", "“Europe must support us”, the president said in Brussels",
+    "Uns fehlen drei Milliarden Euro, sagt die Finanzministerin.", "Die Deutschen spenden so viel wie nie: 13 Milliarden Euro", "Wie ein Abo-Betrüger Tausende Kunden täuschte", "Hilfsorganisationen rufen zu Spenden für die Erdbebenopfer auf", "Union: Zahl der Mitglieder sinkt weiter", "The army says it will support our allies",
+  ]) check(`news, and no plea: ${text.slice(0, 50)}`, !says(text));
+  check("with an article behind it, it is that article's post", !says(`Spende jetzt: ${a(STORY)}`) && !says("Spende jetzt:", { card: { url: STORY } }) && says(`Spende jetzt: ${a("https://news.de/spenden")}`));
 }
 
 // ---- the headline of a post --------------------------------------------------
@@ -257,7 +272,7 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   await w.cold();
   const by = (needle) => w.items().find((i) => i.canonicalUrl.includes(needle));
   check("fixtures: 11 of 15 posts are stories", w.items().length === 11, w.items().map((i) => i.canonicalUrl));
-  for (const [outlet, needle, section] of [["RNZ", "www.rnz.de/region/", undefined], ["HZ (short link)", "www.hz.de/lokales/giengen", undefined], ["HZ sport", "www.hz.de/sport/", "sports"], ["taz", "taz.de/!6238508", undefined], ["Ars Technica", "arstechnica.com/gadgets", "science"], ["EJZ", "www.ejz.de/blaulicht", "national"], ["SWR3", "www.swr3.de/aktuell/verkehr", "business"], ["nd", "nd-aktuell.de/artikel/1204799", undefined], ["t-online without its card", "t-online.de/nachrichten/ausland", "world"]]) {
+  for (const [outlet, needle, section] of [["RNZ", "www.rnz.de/region/", "national"], ["HZ (short link)", "www.hz.de/lokales/giengen", "national"], ["HZ sport", "www.hz.de/sport/", "sports"], ["taz", "taz.de/!6238508", undefined], ["Ars Technica", "arstechnica.com/gadgets", "science"], ["EJZ", "www.ejz.de/blaulicht", "national"], ["SWR3", "www.swr3.de/aktuell/verkehr", "business"], ["nd", "nd-aktuell.de/artikel/1204799", undefined], ["t-online without its card", "t-online.de/nachrichten/ausland", "world"]]) {
     check(`fixtures: ${outlet} is there`, by(needle) !== undefined);
     check(`fixtures: ${outlet} in its section`, by(needle)?.section === section, by(needle)?.section);
   }
@@ -344,6 +359,7 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
     bare(3, `<p>@anna Daran musste ich bei deinem Beitrag denken</p>`, { in_reply_to_id: "77" }),
     clip(4, "<p></p>"),
     clip(5, "<p>Ein Zug fährt durch den Schnee</p>"),
+    clip(6, "<p>Zusammen geht es besser, auch in diesem Winter! Werde Teil von Blatt zahl ich und hilf mit.</p>"),
   ]);
   for (const n of [1, 2, 3]) w.sites.set(`https://k${n}.de/x/mit-einer-karte`, () => answer(503, "down"));
   await w.cold();
@@ -351,7 +367,8 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   check("a post as teaser: without its link and hashtags", teaser(1) === "Lesenswert zum Thema Bahn.", teaser(1));
   check("…and without the people it is addressed to", teaser(2) === "Das hier passt gut dazu", teaser(2));
   check("a reply is no teaser", teaser(3) === "", teaser(3));
-  const clips = w.items().filter((i) => i.kind === "video").map((i) => i.title);
+  check("…one in which an outlet asks for support is told from the others", w.items().find((i) => i.canonicalUrl.endsWith("/6"))?.flags?.form === "plea" && w.items().find((i) => i.canonicalUrl.endsWith("/5"))?.flags?.form === undefined, w.items().map((i) => [i.canonicalUrl, i.flags]));
+  const clips = w.items().filter((i) => i.kind === "video" && i.flags?.form !== "plea").map((i) => i.title);
   check("a clip without a word is no story: nothing to head it with", clips.join() === "Ein Zug fährt durch den Schnee", clips);
 }
 

@@ -179,7 +179,7 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
     check(`${lang}: a subject is called what the dictionary calls it, on its tab and in the lists`, same(SUBJECT_ROOTS.map(N.viewName), w.labels) && same(SUBJECT_ROOTS.map(N.viewTab), w.labels), SUBJECT_ROOTS.map(N.viewName));
     check(`${lang}: the line for the rest reads right with every name`, same([N.viewRest("world", 12), N.viewRest("sports", 3), N.viewRest("region", 1), N.viewRest("more", 1240)], w.rest) && SUBJECT_ROOTS.every((id) => N.viewRest(id, 5).startsWith(`${N.viewName(id)}: `)), [N.viewRest("world", 12), N.viewRest("region", 1), N.viewRest("more", 1240)]);
     check(`${lang}: …and stands in the general sentences`, N.viewGoTo("Ausbildung") === w.go && N.viewEnd("Ausbildung") === w.end, [N.viewGoTo("Ausbildung"), N.viewEnd("Ausbildung")]);
-    check(`${lang}: home by its country, the world and the rest by their own words`, same([N.viewTab("national"), N.viewGoTo("national"), N.viewEnd("national")], w.home) && N.viewGoTo("world") === w.world && N.viewGoTo("more") === w.more);
+    check(`${lang}: home by its country, the world and the rest by their own words`, same([N.viewTab("national"), N.viewGoTo("national"), N.viewEnd("national")], w.home) && N.viewGoTo("world") === w.world && N.viewGoTo("more") === w.more && same([N.viewName("more"), N.viewTab("more"), N.viewEnd("more"), N.viewRest("more", 1)], w.moreAt), [N.viewName("more"), N.viewTab("more"), N.viewEnd("more"), N.viewRest("more", 1)]);
     // A later version may do without a subject: what is stored with the edition still names it.
     N.setViewsOf({ names: { "Gewesen (Thema)": { de: "Früher", en: "Once" } } });
     check(`${lang}: a past edition brings the names of its sections`, N.viewTab("Gewesen (Thema)") === { "de-DE": "Früher", "en-US": "Once" }[lang]);
@@ -196,15 +196,16 @@ check("config.json and DEFAULT_CONFIG agree on the page's own slices",
 
 // ---- words: times, days, editions ---------------------------------------------------------
 for (const [lang, w] of [
-  ["de-DE", { today: "8:05 Uhr", noon: "14:05 Uhr", yesterday: "gestern", weekday: "Mittwoch", date: "18. Dezember", midday: "Heute Mittag", yEvening: "Gestern Abend", older: "Mittwochabend", old: "10. Dezember", from: "von gestern Abend", fromOld: "vom 23. Dezember", line: "Abendausgabe · Stand 17:05", line2: "Gestern Abend · Stand 17:05", also: "Auch bei taz und FAZ", more: "Auch bei taz, FAZ, WDR und weiteren" }],
-  ["en-US", { today: "8:05 AM", noon: "2:05 PM", yesterday: "yesterday", weekday: "Wednesday", date: "December 18", midday: "Midday today", yEvening: "Yesterday evening", older: "Wednesday evening", old: "December 10", from: "from yesterday evening", fromOld: "from December 23", line: "Evening edition · as of 5:05 PM", line2: "Yesterday evening · as of 5:05 PM", also: "Also in taz and FAZ", more: "Also in taz, FAZ, WDR and others" }],
+  ["de-DE", { today: "8:05 Uhr", noon: "14:05 Uhr", yesterday: "gestern", weekday: "Mittwoch", date: "18. Dezember", oldStory: "vom 18. Dezember 2026", ancient: "vom 18. April 2021", midday: "Heute Mittag", yEvening: "Gestern Abend", older: "Mittwochabend", old: "10. Dezember", from: "von gestern Abend", fromOld: "vom 23. Dezember", line: "Abendausgabe · Stand 17:05", line2: "Gestern Abend · Stand 17:05", also: "Auch bei taz und FAZ", more: "Auch bei taz, FAZ, WDR und weiteren" }],
+  ["en-US", { today: "8:05 AM", noon: "2:05 PM", yesterday: "yesterday", weekday: "Wednesday", date: "December 18", oldStory: "from December 18, 2026", ancient: "from April 18, 2021", midday: "Midday today", yEvening: "Yesterday evening", older: "Wednesday evening", old: "December 10", from: "from yesterday evening", fromOld: "from December 23", line: "Evening edition · as of 5:05 PM", line2: "Yesterday evening · as of 5:05 PM", also: "Also in taz and FAZ", more: "Also in taz, FAZ, WDR and others" }],
 ]) {
   await L.loadStrings(lang);
   const t = (ms) => M.storyTime(new Date(ms).toISOString(), NOW).replace(/\u202f/g, " ");
   const plain = (s) => s.replace(/\u202f/g, " ");
   check(`${lang}: today by the clock, without a leading zero`, t(at(25, 8, 5)) === w.today && t(at(25, 14, 5)) === w.noon, [t(at(25, 8, 5)), t(at(25, 14, 5))]);
   check(`${lang}: midnight is the border, not 24 hours`, t(at(25, 0, 0)) !== w.yesterday && t(at(24, 23, 59)) === w.yesterday && t(at(24, 0, 0)) === w.yesterday);
-  check(`${lang}: then the weekday, after a week the date`, t(at(23, 23, 59)) === w.weekday && t(at(19, 12)) !== t(at(18, 12)) && t(at(18, 12)) === w.date, [t(at(23, 23, 59)), t(at(18, 12))]);
+  check(`${lang}: then the weekday, after a week the date`, t(at(23, 23, 59)) === w.weekday && t(at(19, 12)) !== t(at(18, 12)) && t(at(18, 18)) === w.date, [t(at(23, 23, 59)), t(at(18, 12))]);
+  check(`${lang}: an old article says so, with its year`, t(at(18, 12)) === w.oldStory && t(new Date(2021, 3, 18, 12).getTime()) === w.ancient && M.isOldStory(new Date(at(18, 12)).toISOString(), NOW) && !M.isOldStory(new Date(at(18, 18)).toISOString(), NOW), [t(at(18, 12)), t(new Date(2021, 3, 18, 12).getTime())]);
   check(`${lang}: a post from the future is of today`, t(NOW + HOUR).length > 0 && t(NOW + HOUR) !== w.yesterday);
   check(`${lang}: an unreadable date says nothing`, M.storyTime("soon", NOW) === "");
   const e = (composedAt, daypart) => ({ composedAt, daypart });

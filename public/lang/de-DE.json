@@ -148,7 +148,8 @@
   "story": {
     "time": {
       "today": "{time} Uhr",
-      "yesterday": "gestern"
+      "yesterday": "gestern",
+      "old": "vom {date}"
     },
     "read": "Gelesen",
     "save": "Merken",
@@ -279,6 +280,7 @@
       "tagLimit": "Schon genug Meldungen über Hashtags",
       "tagRepeat": "Ähnliches steht schon da",
       "tagFlagged": "Über Hashtag, aber Meinung, Satire oder Abo",
+      "tagOld": "Über Hashtag, aber ein alter Artikel",
       "tagAlone": "Keine Meldungen Ihrer eigenen Quellen"
     },
     "attention": {
@@ -305,7 +307,8 @@
       "recomputed": "neu berechnet",
       "units": {
         "minute": "{value} min",
-        "hour": "{value} h"
+        "hour": "{value} h",
+        "day": "{value} T"
       },
       "legendLabel": "Was die Zahlen an den Bildern bedeuten",
       "short": {
@@ -386,6 +389,8 @@
       "primary": "Leitquelle",
       "noPrimary": "Leitquelle",
       "age": "Alter",
+      "ageCounted": "Höchstens angerechnetes Alter",
+      "local": "Lokale Meldung",
       "bestPopularity": "Beliebtheit",
       "score": "Wertung",
       "bestScore": "Wertung",
@@ -416,6 +421,8 @@
       "primary": "Eintrag „{entry}“",
       "noPrimary": "nein",
       "age": "{age} alt. Der Wert halbiert sich alle {half}",
+      "ageCounted": "mehr wird nicht abgezogen. Ältere Artikel warten ohnehin hinter der Zeile am Ende des Bereichs",
+      "local": "Eine Zeitung führt sie unter ihren Lokalnachrichten. Für das ganze Land zählt sie weniger",
       "bestScore": "die beste unter den Artikeln zum Ereignis"
     },
     "remarks": {
@@ -456,7 +463,8 @@
       "importance": "Wichtigkeit"
     },
     "checks": {
-      "event": "Bericht über ein Ereignis: kein Interview, keine Reportage, kein Aufruf, keine Übersicht",
+      "event": "Bericht über ein Ereignis: kein Interview, keine Reportage, kein Aufruf, keine Übersicht, nicht nur ein Zitat",
+      "notLocal": "Keine Lokalmeldung, die nur eine Redaktion hat",
       "barred": "Nicht aus dem Bereich {sections}",
       "sectionTitle": "Außerdem für das große Bild des Bereichs",
       "recent": "Höchstens {age} alt",
@@ -484,6 +492,8 @@
         "newsroom": "In den Überblick kam sie nicht: Hinter ihrer Quelle ist keine Redaktion bekannt, und andere Meldungen gab es genug.",
         "plain": "Meinung, Satire und Abo-Inhalte kommen nie in den Überblick.",
         "single": "Wiederkehrende Sendungen, Podcasts und Newsletter kommen nie in den Überblick.",
+        "old": "Ältere Artikel kommen nie in den Überblick, auch wenn der Beitrag dazu neu ist. In ihrem Bereich stehen sie erst hinter der Zeile am Ende.",
+        "plea": "Aufrufe einer Quelle, sie zu unterstützen, kommen nie in den Überblick. In ihrem Bereich stehen sie erst hinter der Zeile am Ende.",
         "outlet": "In den Überblick kam sie nicht: Dort stand schon genug von dieser Quelle.",
         "section": "In den Überblick kam sie nicht: Dort stand schon genug aus diesem Bereich.",
         "carried": "In den Überblick kam sie nicht: Aus der vorigen Ausgabe blieben schon genug Meldungen.",
@@ -538,6 +548,7 @@
         "tags": "nach Schlagwörtern und Überschrift",
         "topics": "nach ihren Themen; Politik, Verbrechen, Kriege und Unglücke nach dem Land",
         "words": "nach dem Land: Überschrift oder Anfang nennen Politik, Polizei, Krieg oder ein Unglück",
+        "local": "eine Lokalmeldung aus dem Land; mehr ist nicht bekannt",
         "others": "wie andere Artikel zum selben Ereignis"
       },
       "regionBy": {
@@ -556,7 +567,9 @@
         "interview": "Interview",
         "feature": "Reportage oder Porträt",
         "appeal": "Aufruf oder offener Brief",
-        "digest": "Übersicht oder regelmäßige Rubrik"
+        "digest": "Übersicht oder regelmäßige Rubrik",
+        "plea": "Aufruf der Quelle, sie zu unterstützen",
+        "statement": "Zitat als Überschrift, meist ein Interview"
       },
       "outlet": "Quelle",
       "article": "Adresse",

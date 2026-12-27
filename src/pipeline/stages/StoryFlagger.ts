@@ -15,6 +15,8 @@ export interface FlagSignals {
   postText?: string;
   /** Whether the outlet is known as satire (`app/OutletListStore`); false: somebody said it is none, whatever the page says. */
   satireOutlet?: boolean;
+  /** It is no more than a post in which an outlet asks for support for itself (`statusLinks.isPlea`). */
+  isPlea?: boolean;
 }
 
 interface Tables {
@@ -50,7 +52,7 @@ function tables(): Tables {
       liveTitle: any(src.liveTitlePatterns),
       paywallUrl: any(src.paywallUrlPatterns),
       paywallPost: any(src.paywallPostPatterns),
-      forms: (Object.keys(src.forms) as StoryForm[]).map((form) => {
+      forms: (Object.keys(src.forms) as (keyof typeof src.forms)[]).map((form) => {
         const f = src.forms[form];
         return { form, labels: new Set(f.labels.map(foldLabel)), title: any(f.titlePatterns), teaser: any(f.teaserPatterns), url: any(f.urlPatterns) };
       }),
@@ -74,8 +76,8 @@ function tables(): Tables {
  *  - **satire**: the outlet, or the page itself, by its JSON-LD type or a "Satire" section.
  *  - **live**: a live blog (JSON-LD type, path, headline) or a recurring format
  *    ("tagesschau in 100 Sekunden") — news, but never one story.
- *  - **form**: an interview, a feature, an appeal, a digest (`StoryForm`) — by a label, the
- *    headline, the teaser or the address, the first that fits. Such pieces may be good, but
+ *  - **form**: an interview, a feature, an appeal, a digest, a bare statement (`StoryForm`) — by a label, the
+ *    headline, the teaser or the address, the first that fits; or a plea, by the post it is. Such pieces may be good, but
  *    tell of no event, so they are never a big story (docs/SCORING.md §7).
  *
  * Returns undefined when nothing applies, so plain stories stay plain.
@@ -99,7 +101,8 @@ export function flagStory(s: FlagSignals): StoryFlags | undefined {
   if (typed(T.liveTypes) || labelled(T.liveLabels) || T.liveTitle.test(s.title)) flags.live = true;
   if (isPaywalled(s, T)) flags.paywalled = true;
   const form = T.forms.find((f) => labelled(f.labels) || f.title.test(s.title) || f.teaser.test(teaser) || f.url.test(s.url));
-  if (form) flags.form = form.form;
+  if (s.isPlea) flags.form = "plea";
+  else if (form) flags.form = form.form;
   return Object.keys(flags).length > 0 ? flags : undefined;
 }
 

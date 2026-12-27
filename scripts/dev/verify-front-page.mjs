@@ -360,6 +360,9 @@ const scenarios = {
     // Many of home and world, few of business, and many nobody can place.
     const kinds = ["national", "world", "national", "world", undefined, "national", "business", "world", undefined];
     const items = Array.from({ length: 220 }, (_, i) => item(i, { section: i % 9 === 6 && i > 80 ? "world" : kinds[i % 9], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 3 }, EVENING));
+    // Posted a minute ago, and the most popular of all — an article from years ago.
+    const ancient = item(900, { section: "world", outletDomain: "outlet3.example", ageMin: 1, popularity: 1, score: 1, publishedAt: new Date(new Date(EVENING).setFullYear(2021)).toISOString() }, EVENING);
+    items.push(ancient);
     const line = (view) => `#view-${view} .rest`, stories = (view) => `[...document.querySelectorAll('#view-${view} .story')].map((e) => e.dataset.url)`;
     const kept = "window.__fedi.storage.peek('CACHE', 'editionRest:' + window.__fedi.page().id)";
     const STEP = CONFIG.ui.frontPage.restStep;
@@ -382,7 +385,7 @@ const scenarios = {
     };
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       const asked = [], fake = server(), route = (req) => { if (!req.url.startsWith(URL_) && !/pictures\.example/.test(req.url)) asked.push(req.url); return fake.route(req); };
-      const s = await session("rest", { width, height, route, seed: seedScript({ items, lastFetchAt: EVENING }) });
+      const s = await session("rest", { width, height, route, seed: seedScript({ items, lastFetchAt: EVENING, region: false }) });
       try {
         const page = await s.ev("window.__fedi.page().blocks.map((b) => ({ view: b.section ?? b.kind, shown: b.stories.length, rest: b.rest?.count ?? 0 }))"), rest = await s.ev(kept);
         const of = (view) => page.find((b) => b.view === view);
@@ -413,6 +416,10 @@ const scenarios = {
         await s.shot("opened");
         const all = await openAll(s, "world", of("world").shown + of("world").rest);
         check(`[${width}] pressed on: all of them, each once, and the line is gone`, all.join() === [...before.stories, ...rest.world.map((x) => x.url)].join() && new Set(all).size === all.length && (await s.ev(`document.querySelector('${line("world")}')`)) === null, all.length);
+        const date = await s.ev(`(() => { const e = document.querySelector('#view-world .story[data-url="${ancient.canonicalUrl}"] .meta__flag'); return e && [e.textContent, Number(getComputedStyle(e).fontWeight)]; })()`);
+        check(`[${width}] an article from years ago is there, not above the line, and says its date`, !before.stories.includes(ancient.canonicalUrl) && !(await s.ev("window.__fedi.page().blocks.flatMap((b) => b.stories.map((x) => x.url))")).includes(ancient.canonicalUrl) && date?.[0] === `vom ${new Date(EVENING).getDate()}. Dezember 2021` && date[1] >= 600, date);
+        await s.ev(`(() => { document.querySelector('#view-world .story[data-url="${ancient.canonicalUrl}"]').scrollIntoView({ block: "center" }); return 0; })()`);
+        await s.shot("old");
         const gaps = await s.ev(`(() => { const rows = new Map(); for (const e of document.querySelectorAll('#view-world .story:not(.lead)')) { const { top, bottom } = e.getBoundingClientRect(), at = Math.round(top); rows.set(at, Math.max(bottom, rows.get(at) ?? -Infinity)); } const list = [...rows]; return list.slice(1).map(([top], i) => Math.round(top - list[i][1])); })()`);
         check(`[${width}] …to the eye one list: the same distance from row to row`, Math.max(...gaps) - Math.min(...gaps) <= 1, gaps);
 

@@ -3,7 +3,7 @@ import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
 import type { SourceBook } from "../../sources/SourceBook.js";
 import type { EntityIndex } from "../../topics/EntityIndex.js";
-import { classifySection, countryOfOutlet, openPolitics, placedSection, sectionBetween, sectionByTopics, sectionOfRubric, type SectionResult } from "./SectionClassifier.js";
+import { classifySection, countryOfOutlet, isDeduced, localNews, openPolitics, placedSection, sectionBetween, sectionByTopics, sectionOfRubric, type SectionResult } from "./SectionClassifier.js";
 import { flagStory } from "./StoryFlagger.js";
 import type { SectionSignals } from "./SectionClassifier.js";
 import { matchesOutlet, outletIdentity } from "../outletIdentity.js";
@@ -18,6 +18,8 @@ export interface StoryContext {
   page: PageMetadata | null;
   /** The sharing post's plain text. */
   postText: string;
+  /** There is no article: the post asks for money for whoever wrote it (`statusLinks.isPlea`). */
+  isPlea?: true;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface StoryContext {
  * outlet looked up in the outlet lists. Runs after tagging, before the item is
  * ranked and emitted. A story that says nothing of its section gets the one nearly all
  * others of its outlet are in, if `book` knows one; else the one its topics lead to; else what the countries it names
- * make of it.
+ * make of it; and if its outlet has it among its local news, it is at least news of that country.
  */
 export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLists, places: EntityIndex, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
@@ -48,6 +50,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
     postText: ctx.postText,
     ...(satire === undefined ? {} : { satireOutlet: satire }),
     ...(ctx.page ? { page: ctx.page } : {}),
+    ...(ctx.isPlea ? { isPlea: true } : {}),
   });
   if (flags) item.flags = flags;
   else delete item.flags;
@@ -65,7 +68,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
 
 /** Where a story stands that its publisher files under no section (`said`: nothing, or "Politik" and no more). */
 function openFiling(s: SectionSignals, usual: Filing | null, said: SectionResult | null, places: EntityIndex): Filing | null {
-  return usual ?? sectionByTopics(s, places) ?? (said?.source === "politics" ? openPolitics(s, places) : sectionBetween(s, places)) ?? said;
+  return usual ?? sectionByTopics(s, places) ?? (said?.source === "politics" ? openPolitics(s, places) : sectionBetween(s, places)) ?? localNews(s) ?? said;
 }
 
 /** Which section the item belongs to by what its publisher says, and what said so. */
@@ -109,7 +112,7 @@ type Filing = Omit<SectionResult, "source"> & { source: SectionResult["source"] 
 /** Note what a story says of its section; where it stands follows (`section`, for now as if everybody were at home here). */
 function fileStory(item: NewsItem, filing: Filing | null): void {
   const { section = null, country, language, source } = filing ?? {};
-  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(language ? { language } : {}), ...(source === "topics" || source === "tags" || source === "words" ? { by: source } : {}) };
+  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(language ? { language } : {}), ...(source === "topics" || source === "tags" || source === "words" || source === "local" ? { by: source } : {}) };
   if (Object.keys(filed).length > 0) item.filed = filed;
   else delete item.filed;
   const placed = placedSection(filed, null);
@@ -124,7 +127,7 @@ function fileStory(item: NewsItem, filing: Filing | null): void {
  */
 export function applyOutletLists(item: NewsItem, lists: OutletLists, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
-  const usual = (item.filed && item.filed.by !== "topics" && item.filed.by !== "words") || item.viaTag ? null : usualFiling(item, undefined, book);
+  const usual = (item.filed && !isDeduced(item.filed)) || item.viaTag ? null : usualFiling(item, undefined, book);
   if (usual && rubricOf(usual.section!) !== rubricOf(item.filed?.section ?? "")) fileStory(item, usual);
   if (satire === true && !item.flags?.satire) item.flags = { ...item.flags, satire: true };
   if (satire === false && item.flags?.satire) {

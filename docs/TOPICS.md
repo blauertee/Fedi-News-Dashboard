@@ -572,7 +572,7 @@ their section, outlet and age. **Not worth it**, as in §5. A wider dictionary c
 the gap, for everybody, without telling anyone: `collect.mjs` now keeps headlines, so the next
 build could also take concepts that many *headlines* name and no tag does.
 
-**Would a wider dictionary fill the section "More news" less?** Hardly. Of 1061 stories without a section in December 2026 one with 33,000
+**Would a wider dictionary fill the section "More news" less?** Hardly. (What did: that a local paper's own local news is news of the country, 0.9.7.) Of 1061 stories without a section in December 2026 one with 33,000
 Wikidata items would reach 45 to 60, and agree with the publishers on 81 % of others. The words that return in the week's headlines are better chosen:
 227 concepts, 91 % agreement, but 27 stories. For the next build: take such words if a Wikipedia article has them as its title and lies at most two steps
 below an IPTC subject, and leave out those that newsrooms file elsewhere.

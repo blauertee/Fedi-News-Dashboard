@@ -140,10 +140,34 @@ const byImportance = (pool, ctx = {}) => [...pool].sort((a, b) => E.importance([
   const said = trace.stories.find((s) => id(s.story.leadUrl) === "y").checks.find((c) => c.key === "section");
   check("the reason names the sections, a rubric by all it covers", !said.ok && same([...said.with.sections.sections].sort(), [...usual].sort()) && said.with.count.count === 2, said);
 }
-for (const form of K.lead.barredForms) {
+for (const form of K.lead.barredForms.filter((f) => f !== "plea")) {
   const talk = event("talk", 3, { flags: { form } });
   const e = compose([...talk, item("x")], together(talk));
   check(`no ${form} leads, however many print it; it is on the overview all the same`, leadOf(e) === "x" && e.blocks[0].stories.some((s) => s.leadUrl === talk[0].canonicalUrl));
+}
+
+// What somebody said, and nothing else, is mostly an interview: "Criticism of X: “He never talks about home”" led the page for three hours, on one paper's word.
+{
+  const quote = { flags: { form: "statement" }, popularity: 0.99 };
+  for (const section of ["national", "world", "region", "business"]) {
+    const alone = compose([item("said", { ...quote, section }), item("x", { section, popularity: 0.1 })]);
+    check(`${section}: one newsroom's quote doesn't lead; it is on the overview all the same`, leadOf(alone) === "x" && alone.blocks[0].stories.some((s) => id(s.leadUrl) === "said"));
+    const three = [item("t0", { section, popularity: 0.1 }), item("t1", { section, popularity: 0.1 }), item("t2", { section, popularity: 0.1 })];
+    const crowd = Array.from({ length: 12 }, (_, i) => item(`c${i}`, { section: ["national", "world", "business"][i % 3], popularity: 1, sharers: Object.fromEntries(Array.from({ length: 40 }, (_, n) => [`p${i}-${n}`, {}])) }));
+    check(`${section}: …nor is it the big picture of its section`, id(sectionOf(compose([...crowd, item("said", { ...quote, section }), ...three]), section)?.lead ?? null) !== "said");
+  }
+  const speech = event("speech", 2, { ...quote, popularity: 0.1 });
+  check("a speech two newsrooms report under a quote leads", leadOf(compose([...speech, item("x")], together(speech))) === "speech-0");
+  check("interviews don't, however many print them", K.lead.barredForms.includes("interview") && !K.lead.loneBarredForms.includes("interview"));
+  // An outlet's plea for itself is no news at all.
+  const plea = item("plea", { flags: { form: "plea" }, popularity: 0.99, sharers: Object.fromEntries(Array.from({ length: 60 }, (_, n) => [`p${n}`, {}])) });
+  const e = compose([plea, item("x", { popularity: 0 }), item("y", { popularity: 0 })]);
+  check("an outlet's plea doesn't lead, nor is it on the overview, even in the thinnest edition", leadOf(e) !== "plea" && !e.blocks[0].stories.some((s) => id(s.leadUrl) === "plea") && e.blocks.flatMap((b) => [...b.stories, ...b.overflow, ...b.rest]).length === 3, e.blocks);
+  // One paper's town is no news of the whole country.
+  const local = item("local", { section: "national", filed: { section: "national", country: "DE", by: "local" }, popularity: 0.99 });
+  check("a story that is home news only as local news doesn't lead by one report", leadOf(compose([local, item("x", { popularity: 0.1 })])) === "x");
+  const both = [local, item("other", { section: undefined })];
+  check("…by two it does, like any other", leadOf(compose([...both, item("x")], together(both))) === "local");
 }
 
 // ---- a section with nothing strong is a plain list ------------------------------------------------------------------
@@ -192,7 +216,7 @@ for (const form of K.lead.barredForms) {
 // ---- what an article is ------------------------------------------------------------------------------------------
 
 check("config.json and DEFAULT_CONFIG agree on the flags and forms", same(configFile.pipeline.storyFlagger, DEFAULT_CONFIG.pipeline.storyFlagger));
-check("every form barred from the big picture can be recognised", K.lead.barredForms.every((f) => DEFAULT_CONFIG.pipeline.storyFlagger.forms[f]));
+check("every form barred from the big picture can be recognised", [...K.lead.barredForms, ...K.lead.loneBarredForms].every((f) => DEFAULT_CONFIG.pipeline.storyFlagger.forms[f] || f === "plea") && flagStory({ url: "https://a.example/@o/1", title: "x", isPlea: true }).form === "plea");
 {
   const form = (title, over = {}) => flagStory({ url: "https://a.example/politik/x", title, ...over })?.form;
   const page = (over) => ({ page: { ldTypes: ["NewsArticle"], ldSections: [], breadcrumb: [], metaSections: [], ...over } });
@@ -202,6 +226,8 @@ check("every form barred from the big picture can be recognised", K.lead.barredF
     ["Wenn die Post nur noch dienstags kommt", "feature"], ["Handwerk: Wenn der Nachwuchs fehlt", "feature"], ["Am Deich", "feature", page({ breadcrumb: ["Reportage"] })],
     ["Offener Brief an den Minister", "appeal"], ["Marktbericht: DAX schließt fester", "digest"], ["Betriebsräte", "digest", { teaser: "Dossier zu den Wahlen" }],
     ["Minister tritt nach Interview zurück", undefined], ["Streit über Rente: „Das ist Betrug“", undefined], ["Ein Gespräch zwischen den Präsidenten ist gescheitert", undefined], ["Regierung beschließt Haushalt", undefined],
+    ["Kritik an der Landeschefin: „Sie redet über alles, nur nicht über das Land“", "statement"], ["»Der Hof ist ein Teil unserer Nachbarschaft«", "statement"], ["Einsam sterben | \"Die Würde hört nicht nach dem Tod auf\"", "statement"], ["Verkehr - Ministerin Beispiel: \"E-Autos werden auch 2027 weiter boomen\"", "statement"],
+    ["\"Gegenmittel zu Hass und Wut\" - Präsidentin ermutigt zur Dankbarkeit", undefined], ["Verfassungsschutz legt nach: Einstufung „gesichert extrem“", undefined], ["Finnland: \"Höchstwahrscheinlich\" Rakete abgeschossen", undefined], ["Gericht verbietet den Slogan „Alles für alle und noch viel mehr“", undefined],
     ["Parliament passes budget", undefined, page({ ldTypes: ["ReportageNewsArticle"] })],
   ]) check(`"${title}" is ${is ?? "a report"}`, form(title, over) === is, form(title, over));
 }

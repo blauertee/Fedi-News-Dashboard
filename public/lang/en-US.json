@@ -148,7 +148,8 @@
   "story": {
     "time": {
       "today": "{time}",
-      "yesterday": "yesterday"
+      "yesterday": "yesterday",
+      "old": "from {date}"
     },
     "read": "Read",
     "save": "Save",
@@ -279,6 +280,7 @@
       "tagLimit": "Enough stories via hashtags already",
       "tagRepeat": "Something like it is there already",
       "tagFlagged": "Via hashtag, but opinion, satire or paywalled",
+      "tagOld": "Via hashtag, but an old article",
       "tagAlone": "No stories from your own sources"
     },
     "attention": {
@@ -305,7 +307,8 @@
       "recomputed": "worked out anew",
       "units": {
         "minute": "{value} min",
-        "hour": "{value} h"
+        "hour": "{value} h",
+        "day": "{value} d"
       },
       "legendLabel": "What the numbers on the pictures mean",
       "short": {
@@ -386,6 +389,8 @@
       "primary": "Main source",
       "noPrimary": "Main source",
       "age": "Age",
+      "ageCounted": "Age that counts at most",
+      "local": "Local story",
       "bestPopularity": "Popularity",
       "score": "Score",
       "bestScore": "Score",
@@ -416,6 +421,8 @@
       "primary": "entry “{entry}”",
       "noPrimary": "no",
       "age": "{age} old. The value halves every {half}",
+      "ageCounted": "no more is taken off. Older articles wait behind the line at the end of their section anyway",
+      "local": "A paper has it among its local news. For the whole country it counts less",
       "bestScore": "the best among the articles on the event"
     },
     "remarks": {
@@ -456,7 +463,8 @@
       "importance": "Importance"
     },
     "checks": {
-      "event": "The report of an event: no interview, no feature, no appeal, no round-up",
+      "event": "The report of an event: no interview, no feature, no appeal, no round-up, not just a quote",
+      "notLocal": "No local story that only one newsroom has",
       "barred": "Not from the section {sections}",
       "sectionTitle": "Conditions for the big picture of its section, besides",
       "recent": "At most {age} old",
@@ -484,6 +492,8 @@
         "newsroom": "It didn't enter the overview: no newsroom is known behind its source, and there were enough other stories.",
         "plain": "Opinion, satire and paywalled stories never enter the overview.",
         "single": "Recurring programs, podcasts and newsletters never enter the overview.",
+        "old": "Older articles never enter the overview, even if the post about them is new. In their section they stand behind the line at its end.",
+        "plea": "An outlet's requests for support never enter the overview. In their section they stand behind the line at its end.",
         "outlet": "It didn't enter the overview: there was enough from this outlet already.",
         "section": "It didn't enter the overview: there was enough from this section already.",
         "carried": "It didn't enter the overview: enough stories stayed from the previous edition.",
@@ -538,6 +548,7 @@
         "tags": "by tags and headline",
         "topics": "by its topics; politics, crime, wars and disasters by country",
         "words": "by country: its headline or first sentence names politics, the police, a war or a disaster",
+        "local": "a local story from the country; nothing more is known",
         "others": "as other articles on the same event"
       },
       "regionBy": {
@@ -556,7 +567,9 @@
         "interview": "Interview",
         "feature": "Feature or portrait",
         "appeal": "Appeal or open letter",
-        "digest": "Round-up or recurring piece"
+        "digest": "Round-up or recurring piece",
+        "plea": "The outlet's own request for support",
+        "statement": "A quote as its headline, mostly an interview"
       },
       "outlet": "Outlet",
       "article": "Address",
