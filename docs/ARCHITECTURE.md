@@ -239,7 +239,7 @@ src/                        TypeScript only — compiled to native ES modules
   domain/                   Plain data types (no behaviour)
     models.ts               NewsItem, MastodonStatus, Outlet, Engagement, ...
     terms.ts                What a number is made of: named terms and checks; `total` works them out
-    taxonomy.ts             Topic types + seeded-but-open SEED_TOPIC_ROOTS
+    taxonomy.ts             Topic types + seeded-but-open TOPIC_ROOTS (TOPICS.md §3.4)
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
@@ -589,10 +589,10 @@ said otherwise. "Named" means that single outlets or brands stand in it.
 | `sectionClassifier.tagHints`, `.institutions` | 80 + 20 | words that name a subject. A few brands and clubs among them ("netflix", "fc-bayern"). **Named** in part | The topic dictionary could replace it: its concepts have a subject |
 | `storyFlagger.forms`, `.opinion…` | some 80 labels and patterns | how interviews, features, comments call themselves | Vocabulary, like the rubrics |
 | `storyClusterer.languages`, `language.detector.words`, `topics.text.notTopics` | some 1200, 17 KB, 230 | common words of 2 and 18 languages, words that are no topic | Language, not content |
-| `hashtagFollow.specificity.stoplist` | 28 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
+| `hashtagFollow.specificity.stoplist` | 35 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
 | `discovery.wikidata.classes`, `.languages` | 54 classes, 6 languages with 27 countries | which kinds of Wikidata item are news outlets, and which countries a language is looked for in | Classes, not outlets |
 | `discovery.publisherInstances` | 3 servers | ard.social, zdf.social, social.heise.de: servers whose accounts are the publisher's own. **Named** | Only a place to look, shown as suggestions. It could be found by comparing a server's address with its outlets' websites |
-| `scripts/dev/topics/curated.mjs` | some 1000 entries | corrections to the topic dictionary at build time: what is the same, what is filed where, 422 words too general for a topic. **Named** in part | Read against 200 random links ([TOPICS.md](TOPICS.md)); it decides what topics are called, never what is shown |
+| `scripts/dev/topics/curated.mjs` | some 1000 entries | corrections to the topic dictionary at build time: what is the same, which subjects are roots, what is filed where, 422 words too general for a topic. **Named** in part | Read against 200 random links ([TOPICS.md](TOPICS.md)); it decides what topics are called, never what is shown |
 
 ### Whose stories
 

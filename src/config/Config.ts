@@ -774,7 +774,7 @@ export interface AppConfig {
       localLabels: string[];
       /** Words in tags and headline for a country's own institutions: those of the outlet's country. */
       institutions: string[];
-      /** Root topics (`domain/taxonomy`) of culture and everyday life: they bring a story of a mixed bag to `culture` … */
+      /** Topics of culture and everyday life, with all that is filed under them: they bring a story of a mixed bag to `culture` … */
       everydayRoots: string[];
       /** … unless one of these is among its topics, too. */
       graveRoots: string[];
@@ -1411,7 +1411,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       mixedLabels: ["panorama", "gesellschaft"],
       localLabels: ["region", "regional", "lokales", "local"],
       institutions: ["bundestag", "bundesregierung", "bundeskanzler"],
-      everydayRoots: ["culture", "entertainment", "society"],
+      everydayRoots: ["culture", "Religion", "Ausbildung", "society", "Weihnachten", "Familie", "Lebensstil"],
       graveRoots: ["justice", "disaster", "conflict"],
       tagHints: {
         economy: ["wirtschaft"],

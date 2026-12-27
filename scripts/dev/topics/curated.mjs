@@ -5,9 +5,46 @@
  * in two. Read the audit `build.mjs --audit` prints after changing anything.
  */
 
-/** Wikidata item → the app's own root topic (`domain/taxonomy.ts`), with the name it is shown under. */
-export const ROOTS = {
-  Q16502: ["world", "Welt", "World"],
+/**
+ * The IPTC's top subjects → the root of our tree they are, and so everything under them
+ * (docs/TOPICS.md §3.4). A root is what a general reader would accept as the name of a section.
+ * Below the top only what isn't the same for a reader: technology is no science, the media are culture.
+ *
+ * `""`: no root, and what is under it has no broader topic. "Society", "lifestyle and leisure" and "human
+ * interest" (in the IPTC's German: "Vermischtes") hold what has nothing in common for a reader; and
+ * a feast says when something happens, not what it is about.
+ *
+ * What isn't here any more must go from `domain/taxonomy.ts` as well, and the other way round.
+ */
+export const BRANCH = {
+  "01000000": "culture", // arts, culture, entertainment and media
+  "02000000": "justice", // crime, law and justice
+  "03000000": "disaster", // disaster, accident and emergency incident
+  "04000000": "business", // economy, business and finance
+  "05000000": "Ausbildung", // education
+  "06000000": "environment",
+  "07000000": "health",
+  "08000000": "", // human interest
+  "09000000": "Arbeit (Sozialwissenschaften)", // labour
+  10000000: "", // lifestyle and leisure
+  11000000: "politics", // politics and government
+  12000000: "Religion",
+  13000000: "science", // science and technology
+  14000000: "", // society
+  15000000: "sports",
+  16000000: "conflict", // conflict, war and peace
+  17000000: "Wetter", // weather
+  20000225: "technology", // economy > products and services > computing and information technology
+  20000304: "culture", // economy > products and services > media and entertainment industry
+  20000690: "", // religion > religious festival and holiday
+  20000756: "technology", // technology and engineering
+};
+
+/**
+ * Wikidata item → the short id the topic has always had (else its id is an article's title), with the name
+ * it is shown under. Ids are in the users' stored interests: they stay, also where the topic is no root any more.
+ */
+export const SHORT_IDS = {
   Q7163: ["politics", "Politik", "Politics"],
   Q159810: ["business", "Wirtschaft", "Business"],
   Q11016: ["technology", "Technik", "Technology"],
@@ -16,12 +53,14 @@ export const ROOTS = {
   Q2572474: ["environment", "Umwelt", "Environment"],
   Q11042: ["culture", "Kultur", "Culture"],
   Q349: ["sports", "Sport", "Sports"],
-  Q173799: ["entertainment", "Unterhaltung", "Entertainment"],
-  Q3962655: ["opinion", "Meinung", "Opinion"],
-  Q8425: ["society", "Gesellschaft", "Society"],
   Q105985: ["justice", "Justiz", "Justice"],
   Q180684: ["conflict", "Krieg und Konflikte", "War and conflict"],
   Q3839081: ["disaster", "Unglücke", "Disasters"],
+  // Topics, but no roots: a place, a form, and two that are no subject of their own.
+  Q16502: ["world", "Welt", "World"],
+  Q173799: ["entertainment", "Unterhaltung", "Entertainment"],
+  Q3962655: ["opinion", "Meinung", "Opinion"],
+  Q8425: ["society", "Gesellschaft", "Society"],
 };
 
 /** Two items that are one topic in the news: the left one becomes the right one. */
@@ -155,7 +194,7 @@ export const PARENTS = {
     "Rechtsextremismus", "Verfassungsschutz", "Migration", "Einwanderung", "Asyl", "Asylbewerber", "Flüchtling", "Innenpolitik", "Bundesregierung",
     "Landespolitik", "Energiepolitik", "Energiewende", "Kommunalpolitik", "Verkehrspolitik", "Steuer", "Sanktion", "Kongress der Vereinigten Staaten",
     "Presidency of Donald Trump", "Sicherheitsrat der Vereinten Nationen", "Medienstaatsvertrag", "Parteiverbot", "Protest", "Jugendschutz",
-    "Neonazismus", "Bundesnetzagentur", "Zivilgesellschaft", "Äußere Sicherheit", "Sicherheit", "Steuerreform", "Rundfunkabgabe", "Exportkontrolle",
+    "Neonazismus", "Nationalsozialismus", "Islamismus", "Bundesnetzagentur", "Zivilgesellschaft", "Äußere Sicherheit", "Sicherheit", "Steuerreform", "Rundfunkabgabe", "Exportkontrolle",
     "Gesetz über digitale Dienste", "Klimaschutz", "Antifa", "Grundrechte", "Donald Trump", "Wladimir Wladimirowitsch Putin", "Ursula von der Leyen",
     "Abschiebung (Recht)", "Pete Hegseth", "Björn Höcke", "Charles III.", "Jared Kushner", "Politisches System der Europäischen Union", "Regulation", "Wahl",
   ],
@@ -173,26 +212,25 @@ export const PARENTS = {
   ],
   culture: [
     "Film", "Journalismus", "Öffentlich-rechtlicher Rundfunk", "Kino", "Buch", "Dokumentation", "Clint Eastwood", "Talkshow", "Rundfunk", "Fernsehen",
-    "Fotografie", "Deutsche Presse-Agentur", "Rezension", "Interview", "Religion", "Netzkultur", "Sprache", "Kölner Philharmonie", "Satire", "The Wall Street Journal", "Newsbeat",
+    "Fotografie", "Rezension", "Interview", "Netzkultur", "Sprache", "Kölner Philharmonie", "Satire", "entertainment",
   ],
   science: ["Raumfahrt", "Internationale Raumstation", "Starship", "SpaceX", "NASA", "Mars (Planet)", "Raumfahrer", "Astronomie", "Geschichte", "Psychologie", "Genetik"],
   health: ["COVID-19", "MERS-CoV", "Droge", "Ernährung", "Pflege", "Pflegeheim", "Arbeitsunfähigkeitsbescheinigung", "Robert Koch-Institut", "Medizin"],
-  society: [
-    "Stefan Oster", "Universität", "Internationale Rotkreuz- und Rothalbmond-Bewegung", "Weihnachten", "Weihnachtsmarkt", "Weihnachtsansprache", "Leo XIV.", "Papst", "Einsamkeit", "Glauben", "Evangelische Kirche in Deutschland", "Frauenhaus",
-    "Feiertag", "Ausbildung", "Familie", "Kind", "Rassismus", "Nationalsozialismus", "Islamismus", "Tradition", "Alltag", "Jugend", "Ehrenamt", "Bier",
-  ],
   justice: [
     "Verbrechen", "Kriminalität", "Staatsanwaltschaft", "Gericht", "Polizei", "Bundespolizei (Deutschland)", "Epstein-Akten", "Computerkriminalität",
     "Gefährder", "Jeffrey Epstein", "Festnahme", "Strafgerichtsbarkeit", "Attentat", "Recht", "Bundesverfassungsgericht", "Bundesgerichtshof", "Gefängnis",
     "Drogenschmuggel", "Urheberrecht", "Sabotage",
   ],
-  environment: ["El Niño", "Tierschutz", "Starkregen", "Schnee", "Regen", "Wetter", "Winter", "Klimawandel", "Klima", "Natur", "Tier", "Ökologie"],
+  environment: ["Tierschutz", "Klimawandel", "Klima", "Natur", "Tier", "Ökologie"],
+  Wetter: ["El Niño", "Starkregen", "Schnee", "Winter"],
+  Religion: ["Evangelische Kirche in Deutschland", "Glauben", "Gottesdienst"],
+  Weihnachten: ["Weihnachtsmarkt", "Weihnachtsbaum", "Weihnachtsmann"],
   entertainment: ["Computerspiel", "Spiel", "Nintendo", "Xbox (Marke)", "Podcast", "Harry Potter", "Disney+", "Netflix", "Home Box Office", "Roblox", "Twitch", "Oscar"],
   sports: ["Ski", "Schiedsrichter", "Wintersport", "Leichtathletik"],
   disaster: ["Unfall", "Brand", "Explosion", "Feuerwehr"],
   Krim: ["Krim-Brücke"],
   Ukraine: ["Krim", "Donezbecken"],
-  "": ["Rhein", "Elbe", "Haus", "Verbot", "Archiv", "Bericht (Journalismus)", "Region", "Personalien", "Säule", "Brücke", "Mensch"],
+  "": ["Alltag", "Förderverein", "Newsbeat", "Rhein", "Elbe", "Haus", "Verbot", "Archiv", "Bericht (Journalismus)", "Region", "Personalien", "Säule", "Brücke", "Mensch"],
 };
 
 // ---- reading topics out of headlines (docs/TOPICS.md §10) ----
