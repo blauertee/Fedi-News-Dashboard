@@ -14,13 +14,17 @@ export function countryName(code: string, locale: string): string {
   }
 }
 
-/** The country with this name in one of the app's languages ("Österreich", "Austria"), or null. */
+/**
+ * The country with this name in one of the app's languages ("Österreich", "Austria"), or null.
+ * `Intl` calls retired codes by today's names, too — DD is "Deutschland", SU "Russland" —, so what is
+ * found is turned into the code in use (DE, RU): the one addresses, places and the dictionary have.
+ */
 export function countryByName(name: string): string | null {
   const wanted = name.trim().toLowerCase();
   if (!wanted) return null;
   const names = getConfig().i18n.supportedLocales.map((l) => new Intl.DisplayNames([l], { type: "region", fallback: "none" }));
   const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
-  for (const a of letters) for (const b of letters) if (names.some((n) => n.of(a + b)?.toLowerCase() === wanted)) return a + b;
+  for (const a of letters) for (const b of letters) if (names.some((n) => n.of(a + b)?.toLowerCase() === wanted)) return new Intl.Locale(`und-${a}${b}`).region ?? a + b;
   return null;
 }
 

@@ -369,6 +369,13 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   check("British addresses end on something else", of("a.co.uk", "b.co.uk", "c.org.uk") === "GB");
   check("a language says a country, by itself or by where it is mostly spoken", countryOfLocale(["de-AT", "en"]) === "AT" && countryOfLocale(["de"]) === "DE" && countryOfLocale(["x!"]) === null);
   check("a country by its name in either language", countryByName("Österreich") === "AT" && countryByName("Switzerland") === "CH" && countryByName("Tirol") === null);
+  // The browser's data name countries that are no more by today's names: DD, FX, SU, CS, UK, VD.
+  for (const [name, code] of [["Deutschland", "DE"], ["Germany", "DE"], ["Frankreich", "FR"], ["Russland", "RU"], ["Serbien", "RS"], ["United Kingdom", "GB"], ["Vietnam", "VN"]]) check(`${name} is ${code}, by the code in use`, countryByName(name) === code, countryByName(name));
+  const w = world();
+  await w.storage.set("PROFILE", WEATHER_PLACE.key, { name: "Kassel", region: "Hessen, Deutschland", lat: 51.3, lon: 9.5 }, WEATHER_PLACE.rev);
+  const items = [story("Bundestag stimmt zu", { section: "national", country: "DE" }), story("Nationalrat stimmt zu", { section: "national", country: "AT" })];
+  const home = await settleSections(w.storage, items);
+  check("the weather for a town in Germany, no region: German politics is home news, Austrian isn't", home.country === "DE" && same(items.map((i) => i.section), ["national", "world"]), [home, items.map((i) => i.section)]);
   check("…and called by it", countryName("CH", "de-DE") === "Schweiz" && countryName("AT", "en-US") === "Austria");
 }
 
