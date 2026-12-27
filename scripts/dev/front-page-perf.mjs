@@ -23,7 +23,9 @@
  * out.cpuprofile` keeps the recording of the worst refresh, `--hashtags` has following
  * hashtags switched on, with a full diary and the daily look at it in every refresh.
  * `--untagged`: the new stories are real headlines nobody tagged (scripts/fixtures/topics),
- * so that each is read for topics, and stories may only be in German and English. Run it
+ * so that each is read for topics, and stories may only be in German and English.
+ * `--region file.json`: a region is set, and every new story is held against its places
+ * ({ home: HomeRegion, places: Gazetteer }, src/region/region.ts). Run it
  * alone, or it measures the other programs.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -117,6 +119,7 @@ let timeline = [];
  * full (5000 stories on the topics of that week), and every refresh includes the daily look at it.
  */
 const hashtags = args.includes("--hashtags");
+const region = text("region", null) ? JSON.parse(readFileSync(text("region"), "utf8")) : null;
 const tagServer = server({ followed: ["raumfahrt", "schach"] });
 let looks = 0;
 function diary(topics) {
@@ -165,7 +168,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `${clockScript(NOW
   window.__changed = 0;
   new MutationObserver(() => { window.__changed = performance.now(); }).observe(document, { subtree: true, attributeFilter: ["data-state"] });
   // Painted: the frame after the one in which the first story appears.
-  new MutationObserver((_, o) => { if (!document.querySelector(".story")) return; o.disconnect(); requestAnimationFrame(() => setTimeout(() => { window.__painted = performance.now(); })); }).observe(document, { subtree: true, childList: true });
+  new MutationObserver((_, o) => { if (!document.querySelector(".story")) return; o.disconnect(); const painted = () => { window.__painted ||= performance.now(); }; requestAnimationFrame(() => setTimeout(painted)); setTimeout(painted, 5000); /* a frame Chrome never gives isn't waited for */ }).observe(document, { subtree: true, childList: true });
 })()` });
 const until = async (expr, ms = 30_000) => {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (await ev(expr)) return true;
@@ -209,6 +212,11 @@ try {
     await put("fedi-news-cache", [["wallItems", { rev: ${REV.wallItems}, value: ${JSON.stringify(items)} }], ["lastFetchAt", { rev: 1, value: Date.now() }],
       ...topics.filter(([db]) => db === "fedi-news-cache").map(([, k, v]) => [k, v])]);
     await put("fedi-news-profile", topics.filter(([db]) => db === "fedi-news-profile").map(([, k, v]) => [k, v]));
+    const region = ${JSON.stringify(region)};
+    if (region) {
+      await put("fedi-news-cache", [["regionPlaces", { rev: 1, value: { subject: String(region.home.id), value: region.places, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } }]]);
+      await put("fedi-news-profile", [["homeRegion", { rev: 1, value: region.home }]]);
+    }
     if (${untagged}) await put("fedi-news-profile", [["storyLanguages", { rev: 1, value: ["de", "en"] }]]);
     if (${hashtags}) {
       await chrome.storage.local.set({ tokenScopes: { rev: 1, value: ["read", "write:follows"] } });
@@ -218,6 +226,10 @@ try {
   })()`);
   await open(); // composes the edition
   await settled();
+  if (region) {
+    const marked = await ev("new Promise((resolve) => { const r = indexedDB.open('fedi-news-cache', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('regionPlaces'); g.onsuccess = () => { r.result.close(); resolve(JSON.stringify(g.result).length); }; }; })");
+    console.log(`region ${region.home.name}: ${region.places.names.length} names, ${Math.round(marked / 1024)} KB stored`);
+  }
   const count = await ev("[...document.querySelectorAll('.tab[id^=tab-]')].length");
   console.log(`${items.length} items, ${count} views, CPU throttled ${throttle}x, ${runs} runs`);
   await send("Emulation.setCPUThrottlingRate", { rate: throttle });

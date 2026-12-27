@@ -3,9 +3,13 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Next version
+## 0.9.4
 
 **New**
+
+- **Satire never passes for news.** The page knows some 140 satire outlets in many countries, from the free knowledge base Wikidata.
+  Their stories say "Satire", stand under *More news* only and are never large, also if you never told the
+  page anything. *Settings → Sources → Main sources and satire*: tick one it doesn't know, or untick one that is no satire.
 
 - **"Your region" means your region.** The section used to hold whatever any website called regional,
   wherever that was. Now it is there only once you have said where you live: *Settings → Sources → Your
@@ -24,13 +28,20 @@ In plain words, for whoever uses the page or looks after it. How things work and
 - **No big picture for its own sake.** A section with nothing strong is a plain list.
 - **Crime, accidents and the weather are no culture any more.** They stand under home news or *World*, or among the
   remaining stories.
+- **Outlets are called what they call themselves**, "Ars Technica" instead of "Arstechnica". The page takes that from their
+  own pages and accounts.
+- **No adverts under *Watch*:** an outlet's prize draws and its Advent calendar are left out, as its appeals for
+  subscriptions were before.
 - The ranking explained says why a story counts as from your region, and what a section's big picture takes.
 
 **When you update from 0.9.3**
 
 - The news and the current edition are fetched anew once. Everything else stays, also outlets you had marked
   as regional; they count again as soon as a region is set. **Set one if you want to keep the section.**
-- The page no longer comes with a list of regional papers. It recognises them by what they write.
+- The page no longer comes with lists of outlets made by hand: regional papers, names, what they write about. It
+  recognises that by what they write and what they say about themselves.
+- If you use Firefox and load a settings file on another computer, Firefox asks once more before the names of
+  your region's places are fetched: *Settings → Sources → Your region → Allow*.
 
 ## 0.9.3
 

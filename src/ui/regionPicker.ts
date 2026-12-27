@@ -114,7 +114,7 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
   return box;
 }
 
-/** "Niedersachsen (Hitzacker)" — once if town and region are one. */
+/** "Tirol (Alpbach)" — once if town and region are one. */
 export function regionText({ place, name }: HomeRegion): string {
   return place === name ? name : format(getStrings().region.current, { region: name, place });
 }

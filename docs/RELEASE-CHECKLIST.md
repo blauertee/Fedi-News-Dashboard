@@ -71,6 +71,10 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **The story at the top**, twice: with many newsrooms followed, it is one that several of them report
       ("Also in …"); with **three or four sources only**, it is a story one would put there, not simply the newest.
       No sport, no interview, nothing older than eight hours.
+- [ ] **Names.** Go through the outlets' names on all tabs → each is what the outlet calls itself; no "Blogger", no company,
+      no programme ("Die Nachrichten"). Whatever reads oddly is worth noting, with its address.
+- [ ] **A settings file on another computer** (Firefox, a region set) → Settings → *Sources* → *Your region* says that a permission is
+      missing; *Allow* → the names of the places are fetched.
 - [ ] Most sections have a large picture at their top; one of light stories from yesterday is a plain
       list. If one with news of the day hasn't: *Explain the ranking* says below the conditions which one failed.
 - [ ] Right after the first sign-in, on such an account: while the day is still loading the bar says

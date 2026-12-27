@@ -451,7 +451,7 @@ each part is for:
 - **Newsrooms, not articles.** Coverage is the best sign of importance there is, so it has
   the largest weight. It counts different sites that are newsrooms
   ([ARCHITECTURE.md](ARCHITECTURE.md#whose-stories)): an archived copy, a blog that comments, a
-  second host of the same house add nothing.
+  second host of the same house add nothing. Satire is no newsroom, whatever its pages declare.
 - **Popularity and sharers stay small.** They are what the user's server has heard of (§1), and
   minutes after publication they are noise.
 - **A primary source has a head start** ("Leitquellen"): 0.3, as much as the greatest popularity. Until

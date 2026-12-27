@@ -92,10 +92,10 @@ What it does, step by step (it prints each step):
    `package.json`'s version isn't higher. To bump it:
 
    ```bash
-   npm version patch --no-git-tag-version   # 0.9.3 → 0.9.4
+   npm version patch --no-git-tag-version   # 0.9.4 → 0.9.5
    # and the same number in src/app/version.ts (npm test compares them),
    # and a word on what is new in docs/CHANGELOG.md
-   git commit -am "chore(release): 0.9.3"
+   git commit -am "chore(release): 0.9.4"
    ```
 
 5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
@@ -115,7 +115,7 @@ What it does, step by step (it prints each step):
    source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
    for Mozilla's signature and downloads it.
 10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
-    `fedi_news_dashboard-0.9.3.xpi`), the version is added to
+    `fedi_news_dashboard-0.9.4.xpi`), the version is added to
     `release/firefox-versions.json`, and the next steps are printed.
 
 Then **commit the version record** (the script prints the command). The next
@@ -280,6 +280,8 @@ brings the list back.
 3. **Main sources** ("Leitquellen"), up to three: when several outlets report the same
    event, theirs is the article shown, and what they report counts for more on the
    overview. They are chosen among the outlets in the news of the last day.
+   In the settings the same window (*Sources* → *Main sources and satire*) has the outlets that are **satire**. Look
+   there once if the person follows a satire show: outlets are mostly known, shows mostly not.
 4. **Weather** ("Wetter"). Type the town, **Search**; Firefox asks whether the add-on
    may send the **location** — click **Allow**. Then pick the right town from the
    matches. Only a rounded position is stored and sent

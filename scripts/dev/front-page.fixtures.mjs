@@ -22,7 +22,7 @@ const SECTIONS = ["national", "world", "region", "economy", "science", "culture"
 /** The region the made-up user lives in, and what is known of its places. */
 export const REGION = { place: "Alpbach", name: "Tirol", country: "DE", id: 2763586 };
 const REGION_AT = 1_000_000;
-const regionPlaces = (now) => ({ subject: String(REGION.id), value: { region: 42880, names: [["Tirol", 42880, 0], ["Alpbach", 660585, 0]] }, fetchedAt: REGION_AT, triedAt: now, failed: false });
+export const regionPlaces = (now) => ({ subject: String(REGION.id), value: { region: 42880, names: [["Tirol", 42880, 0], ["Alpbach", 660585, 0]] }, fetchedAt: REGION_AT, triedAt: now, failed: false });
 /** What a story says of its section (`NewsItem.filed`, `near`), so that it ends up under `section`. */
 export const filedUnder = (section) => (section === "region" ? { near: { stamp: `${REGION.id}@${REGION_AT}`, by: "title", place: "Alpbach", sure: true } } : { near: { stamp: `${REGION.id}@${REGION_AT}` }, ...(section ? { filed: { section } } : {}) });
 const OUTLETS = ["Morgenblatt", "Radio Nord", "Weltspiegel", "Stadtanzeiger", "Tagblatt", "Funkhaus", "Rundschau", "Abendpost", "Wochenschau", "Landbote"];

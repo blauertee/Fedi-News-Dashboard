@@ -500,7 +500,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.3",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.4",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -883,7 +883,7 @@ The news pool keeps itself fresh — and the page still.
 
 ## UI
 
-- **One page, a few short views.** *Overview · Germany · World · Region · Economy ·
+- **One page, a few short views.** *Overview · Germany (or whichever country the user is at home in) · World · Region · Economy ·
   Science · Culture · Sport · Watch · More* — tabs in a slim bar that stays at the top.
   The overview has the lead with its picture and teaser, up to six more stories, what
   happened next to stories the user has read, and a table of contents: one line per
@@ -912,7 +912,7 @@ The news pool keeps itself fresh — and the page still.
 - **Settings in short pages.** *Display* (text size, light or dark, language, explaining the ranking) · *News*
   (where they come from, in which languages, how far back, how often) · *Sources* (find some; **main
   sources**, which stand for a story several outlets report and matter more on the
-  overview; the **region** the user lives in, by the name of a village; hidden websites) · *Topics* · *Reading and weather* · *Simple
+  overview; which are **satire**; the **region** the user lives in, by the name of a village; hidden websites) · *Topics* · *Reading and weather* · *Simple
   mode* · *Back up and sign out*. Every change takes effect at once. In **simple mode**
   the settings are a short window with text size, appearance and whom to ask for help;
   the rest waits behind *For the helper*, and Sources and Interests leave the top line.
