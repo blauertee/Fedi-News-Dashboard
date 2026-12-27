@@ -6,7 +6,7 @@ export type ContentKind = "article" | "video";
 /**
  * The front page's fixed sections. Structural, like the topic roots: the page
  * layout and the locale files name exactly these ids. `national` is domestic
- * news and politics of the user's country, whichever that is (`app/HomeCountry`), `world`
+ * news and politics of the user's country, whichever that is (`app/HomeDesk`), `world`
  * everything abroad, `region` the user's own state (only once one is set), `economy` also
  * money and consumer topics, `science` also health, climate and technology,
  * `culture` also society, media and travel. Their order and rules on

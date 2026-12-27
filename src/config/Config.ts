@@ -11,10 +11,10 @@ import { DEFAULT_LANGUAGE, type LanguageConfig } from "./languageConfig.js";
 import { DEFAULT_REGION, type RegionConfig } from "./regionConfig.js";
 import { DEFAULT_SOURCES, type SourcesConfig } from "./sourcesConfig.js";
 import type { SectionId, StoryForm } from "../domain/models.js";
-
-/** Sections a page's labels can name. Which story is from the user's region is another question (`pipeline/regionMarks`). */
-export type LabelledSection = Exclude<SectionId, "region">;
 import { deepMerge } from "../util/merge.js";
+
+/** Sections a page's labels can name. Which story is from the user's region is another question (`region/regionMatcher`). */
+export type LabelledSection = Exclude<SectionId, "region">;
 
 /**
  * The single home for every tunable parameter in the app. Values are sourced
@@ -770,7 +770,7 @@ export interface AppConfig {
       newsLabels: string[];
       /** Labels for whatever fits nowhere else ("Panorama"): the story's own words decide. */
       mixedLabels: string[];
-      /** Labels of an outlet's own area ("Lokales"): no section, but at home for the outlet; with a region set, `pipeline/regionMarks` asks for them, too. */
+      /** Labels of an outlet's own area ("Lokales"): no section, but at home for the outlet; with a region set, `region/regionMatcher` asks for them, too. */
       localLabels: string[];
       /** Words in tags and headline for a country's own institutions: those of the outlet's country. */
       institutions: string[];
