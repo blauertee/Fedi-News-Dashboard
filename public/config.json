@@ -336,13 +336,17 @@
         ]
       },
       "genericTlds": [
-        "ai", "am", "cc", "co", "eu", "fm", "gg", "io", "la", "ly", "me", "nu", "sh", "so", "st", "to",
-        "tv", "vc", "ws"
+        "ai", "am", "cc", "co", "eu", "fm", "gg", "gy", "io", "la", "ly", "me", "ms", "nu", "sh", "so",
+        "st", "to", "tv", "vc", "ws"
       ],
       "tldCountries": { "uk": "GB" },
       "contestedSections": ["economy"],
       "contestingKeywords": 2,
       "loneHintMaxTags": 12,
+      "topicVotes": {
+        "inHeadline": 3, "minShare": 0.34, "agreeing": 2, "agreeingShare": 0.125, "agreeingLead": 1.2,
+        "loneKinds": ["org", "product"]
+      },
       "subjectStemChars": 6
     },
     "storyFlagger": {
@@ -902,6 +906,10 @@
         "en": [{ "ending": "s" }, { "ending": "es", "kinds": ["subject"] }]
       },
       "minStem": 4,
+      "compounds": {
+        "minFront": 4, "minEnd": 5, "minStart": 6, "minRest": 4,
+        "endings": ["s", "es", "n", "en", "e"], "links": ["s", "es", "n", "en"], "notAsEnd": ["bildung", "renten"]
+      },
       "neverAfterHyphen": ["person", "product", "work"],
       "teamRoots": ["sports"],
       "teaserKinds": ["person"],

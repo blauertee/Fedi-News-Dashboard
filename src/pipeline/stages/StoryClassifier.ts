@@ -36,7 +36,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
   // Only what the publisher said: what is usual must not confirm itself. As its outlet sees it: a
   // German one's report from Vienna is news from abroad there, wherever it is read.
   if (result?.section && result.source !== "topics" && !item.viaTag) {
-    const seen = placedSection({ section: result.section, ...(result.country ? { country: result.country } : {}) }, countryOfOutlet(ctx.url));
+    const seen = placedSection({ section: result.section, ...(result.country ? { country: result.country } : {}) }, countryOfOutlet(ctx.url, signalsOf(item, ctx)));
     const rubric = seen && rubricOf(seen);
     if (rubric) book?.classified(ctx.url, rubric);
   }
@@ -72,7 +72,7 @@ function openFiling(s: SectionSignals, usual: Filing | null, said: SectionResult
 export function sectionOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">, places: EntityIndex): SectionResult | null {
   return classifySection(signalsOf(item, ctx), places);
 }
-type SectionedItem = Pick<NewsItem, "tags" | "title" | "description" | "lang" | "topics">;
+type SectionedItem = Pick<NewsItem, "tags" | "title" | "description" | "lang" | "topics" | "claim">;
 
 /** Everything there is to go by. */
 export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "page">): SectionSignals {
@@ -86,6 +86,7 @@ export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
     teaser: item.description,
     language: item.lang ?? null,
     topics: item.topics,
+    ...(item.claim ? { claim: item.claim } : {}),
   };
 }
 
@@ -95,10 +96,11 @@ export function signalsOf(item: SectionedItem, ctx: Pick<StoryContext, "url" | "
  * everybody, and an outlet whose address names none (`.com`) may be from anywhere. (Its language would do as elsewhere,
  * but such an outlet's habit says less than the topics that are asked next: npr.org is mostly politics, and football, too.)
  */
-function usualFiling({ outletDomain, topics }: Pick<NewsItem, "outletDomain" | "topics">, places: EntityIndex | undefined, book: SourceBook | undefined): Filing | null {
-  const rubric = book?.usualSection(outletDomain);
-  if (rubric !== "national") return rubric ? { section: sectionOfRubric(rubric, topics, places), source: "usual" } : null;
-  const country = countryOfOutlet(`https://${outletDomain}/`);
+function usualFiling(item: SectionedItem & Pick<NewsItem, "outletDomain">, places: EntityIndex | undefined, book: SourceBook | undefined): Filing | null {
+  const rubric = book?.usualSection(item.outletDomain), url = `https://${item.outletDomain}/`;
+  const signals = signalsOf(item, { url, page: null });
+  if (rubric !== "national") return rubric ? { section: sectionOfRubric(rubric, signals, places), source: "usual" } : null;
+  const country = countryOfOutlet(url, signals);
   return country ? { section: rubric, country, source: "usual" } : null;
 }
 /** Where a story stands and what says so; `usual`: that nearly all others of its outlet stand there. */
@@ -107,7 +109,7 @@ type Filing = Omit<SectionResult, "source"> & { source: SectionResult["source"] 
 /** Note what a story says of its section; where it stands follows (`section`, for now as if everybody were at home here). */
 function fileStory(item: NewsItem, filing: Filing | null): void {
   const { section = null, country, language, source } = filing ?? {};
-  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(language ? { language } : {}), ...(source === "topics" || source === "tags" ? { by: source } : {}) };
+  const filed = { ...(section ? { section } : {}), ...(country ? { country } : {}), ...(language ? { language } : {}), ...(source === "topics" || source === "tags" || source === "words" ? { by: source } : {}) };
   if (Object.keys(filed).length > 0) item.filed = filed;
   else delete item.filed;
   const placed = placedSection(filed, null);
@@ -122,7 +124,7 @@ function fileStory(item: NewsItem, filing: Filing | null): void {
  */
 export function applyOutletLists(item: NewsItem, lists: OutletLists, book?: SourceBook): void {
   const satire = isSatire(item, lists, book);
-  const usual = (item.filed && item.filed.by !== "topics") || item.viaTag ? null : usualFiling(item, undefined, book);
+  const usual = (item.filed && item.filed.by !== "topics" && item.filed.by !== "words") || item.viaTag ? null : usualFiling(item, undefined, book);
   if (usual && rubricOf(usual.section!) !== rubricOf(item.filed?.section ?? "")) fileStory(item, usual);
   if (satire === true && !item.flags?.satire) item.flags = { ...item.flags, satire: true };
   if (satire === false && item.flags?.satire) {

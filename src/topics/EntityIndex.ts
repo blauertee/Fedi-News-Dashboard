@@ -28,6 +28,8 @@ export interface TopicEntity {
   names: Partial<Record<string, string>>;
   /** Too general a word to be read out of a headline ("Mensch"); as a tag it counts. */
   general?: true;
+  /** …but one that leaves no doubt what sort of story it is in a headline ("Gericht", "Regierung"): newsrooms file nearly all of them as news of a country. */
+  isNews?: true;
 }
 
 /** A name that belongs to a country: a place in it, or one of its politics. */
@@ -53,7 +55,7 @@ const OPEN = null;
  * lines are comments.
  *
  * For reading headlines (`TopicSpotter`): a `-` after the kind marks a concept too
- * general for that, a `~` before a key one that only counts as a tag, and the `+`
+ * general for that (`+`: that, too, but it tells news of a country from everything else), a `~` before a key one that only counts as a tag, and the `+`
  * lines hold the adjectives of countries (`russisch=Russland`).
  *
  * To tell home from abroad (`placeNames`, docs/TOPICS.md §11): `=` lines give the numbers of the
@@ -137,7 +139,8 @@ export class EntityIndex {
         kind: KIND_LETTERS[kind?.[0] ?? ""] ?? "subject",
         parent: parent || null,
         names,
-        ...(kind?.[1] === "-" ? { general: true as const } : {}),
+        ...(kind?.[1] ? { general: true as const } : {}),
+        ...(kind?.[1] === "+" ? { isNews: true as const } : {}),
       };
       index.byId.set(id, entity);
       index.byNumber.set(entity.qid, entity);

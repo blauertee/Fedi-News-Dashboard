@@ -1,10 +1,10 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import type { TopicId } from "../domain/taxonomy.js";
+import { SEED_TOPIC_ROOTS, type TopicId } from "../domain/taxonomy.js";
 import { TtlMap } from "../discovery/TtlCache.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { EntityIndex, loadEntityIndex, type TopicEntity } from "./EntityIndex.js";
-import { isTelling, spotTopics, type SpottedTopic, type StoryText } from "./TopicSpotter.js";
+import { isTelling, isUnder, spotTopics, type SpottedTopic, type StoryText } from "./TopicSpotter.js";
 import { TopicSplitStore, type TopicSplits } from "./TopicSplitStore.js";
 import { foldKey, isJunk, namesOutlet, tagText, unwrap } from "./tagText.js";
 
@@ -93,6 +93,11 @@ export class TopicLinker {
   /** Whether the topic says what a story is about: a known one, neither a root nor a word like "Mensch". */
   isTelling(id: TopicId): boolean {
     return isTelling(this.dictionary, id);
+  }
+
+  /** Whether it is one of those, and lies under one of the tree's roots. */
+  isSubject(id: TopicId): boolean {
+    return this.isTelling(id) && isUnder(this.dictionary, id, SEED_TOPIC_ROOTS);
   }
 
   /** The known topic with this Wikidata number. */

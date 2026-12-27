@@ -34,6 +34,11 @@ export const BRANCH = {
   15000000: "sports",
   16000000: "conflict", // conflict, war and peace
   17000000: "Wetter", // weather
+  20000587: "politics", // society > fundamental rights
+  20000775: "politics", // society > discrimination
+  20000799: "politics", // society > social condition: poverty, homelessness
+  20000817: "politics", // society > welfare
+  20001340: "health", // lifestyle and leisure > wellness > mental wellbeing
   20000225: "technology", // economy > products and services > computing and information technology
   20000304: "culture", // economy > products and services > media and entertainment industry
   20000690: "", // religion > religious festival and holiday
@@ -101,7 +106,7 @@ export const NAMES = {
   Q16502: ["de:Ausland", "de:International", "en:World", "en:World news", "en:International", "de:Internationales", "de:Weltgeschehen"],
   Q7163: ["fr:Politique", "es:Política", "it:Politica", "en:Policy"],
   Q159810: ["de:Wirtschaft", "de:Ökonomie", "en:economy", "en:Business", "fr:Économie", "es:Economía", "it:Economia", "de:Wirtschaft & Finanzen", "de:Finanzen", "en:Finance"],
-  Q11016: ["de:Technik", "de:Technologie", "en:Tech", "fr:Technologie", "es:Tecnología", "it:Tecnologia", "de:Tech", "fr:Numérique", "de:Digitales", "de:Digital", "de:Netzwelt"],
+  Q11016: ["de:Technik", "de:Technologie", "en:Tech", "fr:Technologie", "fr:Techno", "es:Tecnología", "it:Tecnologia", "de:Tech", "fr:Numérique", "de:Digitales", "de:Digital", "de:Netzwelt"],
   Q336: ["fr:Science", "fr:Sciences", "es:Ciencia", "it:Scienza", "de:Wissen", "de:Forschung", "en:Research"],
   Q12147: ["fr:Santé", "es:Salud", "it:Salute"],
   Q2572474: ["fr:Environnement", "es:Medio ambiente", "it:Ambiente", "en:environment", "de:Natur und Umwelt", "de:Umwelt", "de:Öko"],
@@ -166,6 +171,8 @@ export const NAMES = {
   "Sanktion": ["en:Sanctions"],
   "Kampfflugzeug": ["de:Kampfjet", "de:Kampfjets", "en:fighter jets"],
   "Stefan Oster": ["de:Bischof Stefan Oster"],
+  Q487292: ["en:Allianz", "de:Allianz SE"], // "de:Allianz" is open
+  Q170611: ["de:Techno", "en:Techno"], // the music; to French newsrooms "Techno" is technology
   Q43: ["de:Türkei"],
   Q15: ["de:Africa"],
 };
@@ -177,6 +184,7 @@ export const OPEN = [
   "de:Traum", "de:Träume", "de:Rat", "de:Rechte", "de:Berliner", "en:brand", "en:Phones", "de:Hauptbahnhof", "de:Main", "de:Speicher",
   "de:Verdrängung", "de:Prozess", "de:Unwetter", "en:interceptors", "de:Kongress", "en:Long", "en:Short", "en:Time", "en:Day", "de:Zukunft", "de:Kandidatur", "de:Ostdeutschland", "de:Wahlkreis",
   "de:Widerstand", // against somebody, hardly ever in ohms
+  "de:Allianz", // of states more often than the insurance company
 ];
 
 /** Broader topic → the topics (by id, i.e. their article's title in the German Wikipedia) that belong there. "": none. */
@@ -187,7 +195,7 @@ export const PARENTS = {
     "Starlink", "Raspberry Pi", "Linux-Distribution", "Grafikprozessor", "Wearable Computing", "Soziale Medien", "Exploit", "Rechenzentrum",
     "Personal Computer", "Notebook", "Robotaxi", "Autonomes Fahren", "IPhone", "Heimkino", "Blu-ray Disc", "E-Book", "IP-Adresse", "Firewall",
     "Chaos Communication Congress", "Chaos Computer Club", "Datenpanne", "Gadget", "Smartwatch", "Telefon", "Livestreaming", "Informationstechnik",
-    "Consumer Electronics Show", "Bundesamt für Sicherheit in der Informationstechnik", "Sicherheitslücke",
+    "Consumer Electronics Show", "Bundesamt für Sicherheit in der Informationstechnik", "Sicherheitslücke", "Hacker", "Darknet",
   ],
   politics: [
     "Netzpolitik", "Datenschutz", "Datenschutz-Grundverordnung", "Vorratsdatenspeicherung", "Europäische Union", "Vereinte Nationen", "NATO",
@@ -197,40 +205,42 @@ export const PARENTS = {
     "Neonazismus", "Nationalsozialismus", "Islamismus", "Bundesnetzagentur", "Zivilgesellschaft", "Äußere Sicherheit", "Sicherheit", "Steuerreform", "Rundfunkabgabe", "Exportkontrolle",
     "Gesetz über digitale Dienste", "Klimaschutz", "Antifa", "Grundrechte", "Donald Trump", "Wladimir Wladimirowitsch Putin", "Ursula von der Leyen",
     "Abschiebung (Recht)", "Pete Hegseth", "Björn Höcke", "Charles III.", "Jared Kushner", "Politisches System der Europäischen Union", "Regulation", "Wahl",
+    "Landesparlament", "Grundsicherung", "MeToo",
   ],
   business: [
     "Elon Musk", "Jensen Huang", "DAX", "Aktie", "Bank", "Insolvenz", "Halbleiterindustrie", "Automobil", "Verkehr", "Landwirtschaft", "Ölpreis", "Strompreis",
     "Wohnungsmarkt", "Investition", "Inflation", "Bargeld", "Immobilie", "Geld", "Verbraucher", "Verbraucherschutz", "Lebensmittel", "Einzelhandel",
     "Unternehmen", "Genossenschaft", "Erdgas", "Energie", "Handel", "Konsum", "Kryptowährung", "Automobilindustrie", "Gastronomie", "Wirtschaft Deutschlands",
-    "Generalversammlung", "Wirtschaftswissenschaft",
+    "Generalversammlung", "Wirtschaftswissenschaft", "Fahrrad", "Tourismus", "Bergbau", "Erdgasspeicher",
   ],
   conflict: [
     "Russisch-Ukrainischer Krieg", "Krieg", "Waffenruhe", "Weihnachtsfrieden (Erster Weltkrieg)", "Marschflugkörper", "Unbemanntes Luftfahrzeug",
     "Luftwaffe (Bundeswehr)", "Armee", "Gleitbombe", "MIM-104 Patriot", "General Dynamics F-16", "Ukrainische Luftstreitkräfte", "Hisbollah", "Hamas",
     "Nahostkonflikt", "Frieden", "Aufrüstung", "Rüstungsindustrie", "Bundeswehr", "Militär", "Institute for the Study of War", "Hybrider Krieg", "Abfangjäger",
-    "Glawnoje Raswedywatelnoje Uprawlenije", "Cyberkrieg", "Anti-aircraft warfare",
+    "Glawnoje Raswedywatelnoje Uprawlenije", "Cyberkrieg", "Anti-aircraft warfare", "Militäreinsatz", "Kampfflugzeug",
   ],
   culture: [
     "Film", "Journalismus", "Öffentlich-rechtlicher Rundfunk", "Kino", "Buch", "Dokumentation", "Clint Eastwood", "Talkshow", "Rundfunk", "Fernsehen",
-    "Fotografie", "Rezension", "Interview", "Netzkultur", "Sprache", "Kölner Philharmonie", "Satire", "entertainment",
+    "Fotografie", "Rezension", "Interview", "Netzkultur", "Sprache", "Kölner Philharmonie", "Satire", "entertainment", "Streaming Media", "Radio",
   ],
-  science: ["Raumfahrt", "Internationale Raumstation", "Starship", "SpaceX", "NASA", "Mars (Planet)", "Raumfahrer", "Astronomie", "Geschichte", "Psychologie", "Genetik"],
-  health: ["COVID-19", "MERS-CoV", "Droge", "Ernährung", "Pflege", "Pflegeheim", "Arbeitsunfähigkeitsbescheinigung", "Robert Koch-Institut", "Medizin"],
+  science: ["Raumfahrt", "Internationale Raumstation", "Starship", "SpaceX", "NASA", "Mars (Planet)", "Raumfahrer", "Astronomie", "Geschichte", "Psychologie", "Genetik", "Mond", "Supermond"],
+  health: ["COVID-19", "MERS-CoV", "Gesundheitssystem", "Ernährung", "Pflege", "Pflegeheim", "Arbeitsunfähigkeitsbescheinigung", "Robert Koch-Institut", "Medizin"],
   justice: [
     "Verbrechen", "Kriminalität", "Staatsanwaltschaft", "Gericht", "Polizei", "Bundespolizei (Deutschland)", "Epstein-Akten", "Computerkriminalität",
     "Gefährder", "Jeffrey Epstein", "Festnahme", "Strafgerichtsbarkeit", "Attentat", "Recht", "Bundesverfassungsgericht", "Bundesgerichtshof", "Gefängnis",
-    "Drogenschmuggel", "Urheberrecht", "Sabotage",
+    "Drogenschmuggel", "Urheberrecht", "Sabotage", "Straftat", "Droge", "Anschlag", "Häusliche Gewalt", "Polizei Berlin",
   ],
-  environment: ["Tierschutz", "Klimawandel", "Klima", "Natur", "Tier", "Ökologie"],
-  Wetter: ["El Niño", "Starkregen", "Schnee", "Winter"],
-  Religion: ["Evangelische Kirche in Deutschland", "Glauben", "Gottesdienst"],
+  environment: ["Tierschutz", "Klimawandel", "Klima", "Natur", "Tier", "Ökologie", "Wolf"],
+  Wetter: ["El Niño", "Starkregen", "Schnee", "Winter", "Unwetter"],
+  Religion: ["Evangelische Kirche in Deutschland", "Glauben", "Gottesdienst", "Bischof"],
+  Droge: ["Kokain"],
   Weihnachten: ["Weihnachtsmarkt", "Weihnachtsbaum", "Weihnachtsmann"],
   entertainment: ["Computerspiel", "Spiel", "Nintendo", "Xbox (Marke)", "Podcast", "Harry Potter", "Disney+", "Netflix", "Home Box Office", "Roblox", "Twitch", "Oscar"],
   sports: ["Ski", "Schiedsrichter", "Wintersport", "Leichtathletik"],
-  disaster: ["Unfall", "Brand", "Explosion", "Feuerwehr"],
+  disaster: ["Unfall", "Brand", "Explosion", "Feuerwehr", "Stromausfall"],
   Krim: ["Krim-Brücke"],
   Ukraine: ["Krim", "Donezbecken"],
-  "": ["Alltag", "Förderverein", "Newsbeat", "Rhein", "Elbe", "Haus", "Verbot", "Archiv", "Bericht (Journalismus)", "Region", "Personalien", "Säule", "Brücke", "Mensch"],
+  "": ["Öffentlichkeit", "Alltag", "Förderverein", "Newsbeat", "Rhein", "Elbe", "Haus", "Verbot", "Archiv", "Bericht (Journalismus)", "Region", "Personalien", "Säule", "Brücke", "Mensch"],
 };
 
 // ---- reading topics out of headlines (docs/TOPICS.md §10) ----
@@ -277,8 +287,8 @@ Zugangsdaten | Zunder | Öffentlichkeit | Überkapazität | Übersetzung (Lingui
 
 /** Spellings that are fine as a tag and mostly mean something else in a sentence: "the Bund pays", "Paul Bild", "strikes on Kyiv". */
 export const NOT_IN_TEXT = [
-  ..."Alexa | Arrow | Bild | Bodo | Bund | Cinnamon | Co | Daube | Der Astronaut | Dr | Essen | Hesse | Jahreswechsel | La | Link | Max Hopp | Netze | Noris | Office | Predator | Rhein | Serie | Serien | Staaten | Telegram | Web | Weihnachtswaffenruhe".split(" | ").map((w) => `de:${w}`),
-  ..."abuse | abuses | aid | application | board | brand | breaking | cash | Christmas ceasefire | Christmas truce | country | cross-country | drive | drowning | getaway | hesse | impact | investigation | kreis | La | link | main | march | may | monitoring | plant | plants | polish | rallies | rally | share | shares | steel | stock | stocks | strike | strikes | union | unions | western | westerns".split(" | ").map((w) => `en:${w}`),
+  ..."Alexa | Arrow | Bank | Bild | Bodo | Bund | Cinnamon | Co | Daube | Der Astronaut | Dr | Essen | Hesse | Jahreswechsel | La | Link | Max Hopp | Netze | Neuer | Noris | Office | Predator | Rhein | Serie | Serien | Staaten | Telegram | Web | Weihnachtswaffenruhe | Wolf".split(" | ").map((w) => `de:${w}`),
+  ..."abuse | abuses | aid | application | board | brand | breaking | cash | Christmas ceasefire | Christmas truce | country | cross-country | drive | drowning | getaway | hesse | impact | investigation | kreis | La | link | main | march | may | monitoring | plant | plants | polish | rallies | rally | rallying | Rep | share | shares | steel | stock | stocks | strike | strikes | union | unions | western | westerns".split(" | ").map((w) => `en:${w}`),
 ];
 
 /** "Israeli proposals" are about Israel. As tags these words are open (a language? a cuisine?), so they only count in a headline. Topic → its adjectives. */

@@ -56,14 +56,15 @@ async function homeCountry(storage: StorageFacade, items: readonly NewsItem[]): 
 }
 
 /** The country at least `home.minShare` of the outlets with a country's address are from, or null. */
-export function countryOfOutlets(items: readonly Pick<NewsItem, "outletDomain">[]): string | null {
+export function countryOfOutlets(items: readonly Pick<NewsItem, "outletDomain" | "lang" | "claim">[]): string | null {
   const { minOutlets, minShare } = getConfig().home;
   const counts = new Map<string, number>();
-  const outlets = new Set(items.map((i) => i.outletDomain));
-  for (const domain of outlets) {
-    const country = countryOfOutlet(`https://${domain}/`);
-    if (country) counts.set(country, (counts.get(country) ?? 0) + 1);
+  const outlets = new Map<string, string>();
+  for (const { outletDomain, lang, claim } of items) {
+    const country = outlets.has(outletDomain) ? null : countryOfOutlet(`https://${outletDomain}/`, { language: lang ?? null, ...(claim ? { claim } : {}) });
+    if (country) outlets.set(outletDomain, country);
   }
+  for (const country of outlets.values()) counts.set(country, (counts.get(country) ?? 0) + 1);
   const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
   const [top] = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   return top && total >= minOutlets && top[1] / total >= minShare ? top[0] : null;

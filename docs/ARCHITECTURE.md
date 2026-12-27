@@ -451,17 +451,31 @@ same items (`NewsPool` just carries them).
 
   *The story's topics* do two things, and nothing else. They **make a rubric more precise** that is broader than a
   section: "Wissen" is health or technology if most of the story's topics lie there, else science
-  (`sectionOfRubric`). And they **place a story nobody has filed** (`sectionByTopics`): under the root most of
-  its topics lie under, of equals the one named first. Four roots are looked for under a country — politics,
+  (`sectionOfRubric`). And they **place a story nobody has filed** (`sectionByTopics`): under the root they agree on. *One
+  incidental topic must not decide* ("Deutsche Bahn", one of eight on an essay about parents), so they vote (`pipeline.sectionClassifier.topicVotes`). A
+  topic the headline names counts three times one that is only a tag; the four roots below stand together, as they lead to the same
+  place; the strongest side needs a third of the votes, or two topics with an eighth of them and no other side close to it. Of two equal
+  subjects neither wins. A company or a product alone names no section (`TopicRoot.byIndustry`). Four roots are looked for under a country — politics,
   justice, conflict, disaster (`TopicRoot.byCountry`) —, so such a story is home news or the world's: by the
   countries its headline names, else those its tags name; it is at home for whoever lives in one
-  of them. `filed.by` notes that no publisher filed the story: where several
+  of them. If the headline names only one abroad and the teaser a *place* in the outlet's own, it is home news, too: a nurse is deported to
+  Iraq, from Schleswig-Holstein. (Not for wars and disasters, `isEvent`.)
+
+  Where no topic decides, **words** may still tell that something happened (`isNewsByWords`): the government or an election in the headline
+  ([TOPICS.md](TOPICS.md) §10.3), a crime, an accident, politics in the teaser's first sentence. That is enough for a country, and for nothing else: as a
+  subject such words are right in two of three cases.
+
+  `filed.by` (`tags`, `topics`, `words`) notes that no publisher filed the story: where several
   newsrooms report an event, one's rubric goes before what the topics of all the others come to; and a place of the
   user's region goes before that, too.
 
   *Whose news, if headline and tags don't say?* (`whoseNews`.) Of the country the **teaser** names — a German outlet's "Attacks before
   the truce" is about Ukraine; only places and politics count there, not the nationality of a witness. Else of
-  the outlet's own, by its address. Many have none (`npr.org`, `netzpolitik.org`): then the outlet's **language** is noted instead
+  the outlet's own, by its address (`countryOfOutlet`). Services that pass on what others publish like endings that complete a word: `youtu.be`
+  is not Belgian, `redd.it` not Italian. So an ending counts only if the story is in the language mostly spoken there, or its page has declared itself
+  an article (La Presse writes French under `.ca`); never at a bridge, an archive, a shortener or a network the app knows as such for other
+  reasons. There is no list of hosts for this. Only two *endings* joined those that everybody uses (`genericTlds`: `.ms`, `.gy`). An English link
+  under `.ms` would pass otherwise: English is spoken on Montserrat. Many have none (`npr.org`, `netzpolitik.org`): then the outlet's **language** is noted instead
   (`filed.language`), and the story is home news where most people speak it. So npr.org is news from abroad in Germany, and netzpolitik.org isn't.
   The same goes for a story its page calls "Politik" and no more (`openPolitics`). And the last thing asked of a story
   nothing else places: a headline that names places of **two countries or more** is about what is between them
@@ -470,12 +484,19 @@ same items (`NewsPool` just carries them).
 
   These rules place, or place better, 112 of 7272 different stories of the cached timelines. Read one by one, for a reader in
   Germany: 84 rightly, 19 acceptably, 9 wrongly. Of 201 places such stories (politics, crime, war, disasters) had under "More news" in 134 editions 1 is
-  left. Three rules were tried and left out, as they cost more than they won: a single country in a headline that says something
+  left. (Counted for 0.9.6 before the topics had to agree.) Three rules were tried and left out, as they cost more than they won: a single country in a headline that says something
   else as well ("From Ulm to California": a local paper's series on emigrants); an outlet's habit of writing about its own
   country, with the language in place of the address (npr.org writes about football, too); a rubric's word at the head of a headline
   ("Unwetter: …"), which is 1 story in 1154. What stays under "More news" has no topic at all, or one the dictionary files nowhere.
 
-  No answer beats a wrong one: 84 % of the 370 hand-labelled stories in `fixtures/supply` get a
+  **How good is that?** On 160 stories no rule had seen, filed by topics or words alone and labelled before looking, 81 % were
+  right, 6 % acceptable, **13 % wrong**; the rules before put 16 % of those they placed wrongly and left 29 of the 160 out. On all 644 such stories labelled so
+  far, most of which the rules were made with, it is 7 % (12 % before): that flatters them. The mistakes left are no longer one kind: a tag beside the point
+  that is the only one, a picture in the headline ("an escape like in a film" is culture), a timeless piece that passes for news of a country. No
+  threshold parts them from the others; a stricter one lost two or three right stories for each wrong one.
+  Of 1070 stories without a section 122 have one now, and 97 lost one that rested on a doubtful topic. "More news" is about as long as before.
+
+  No answer beats a wrong one: 85 % of the 370 hand-labelled stories in `fixtures/supply` get a
   section, 96 % of those a right one; `sections.test.mjs` holds the line. Without the topics it was 75 % and 97 %:
   they place 31 stories more, 27 of them rightly. On 160 stories drawn from three sets of real timelines and judged blind (would a
   reader look for it there?), 82 % of those placed were right, 16 % acceptable, 3 % wrong; 24 % had no
@@ -1163,7 +1184,7 @@ competes with the others, adds no weight to a story of the user's own sources, n
 counts as news, and goes when its hashtag does ([HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md) §3).
 
 **What it comes to**, on the replayed timelines of a holiday, a working day and an account that follows outlets only, against 0.9.5: 5, 7 and 8
-sections (5, 5 and 6), 16 % of the stories in each under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
+sections (5, 5 and 6), 17, 15 and 15 % of the stories under "More news" (31, 30 and 23 % had no section); a tab comes or goes in
 0.2, 0 and 0.5 of the editions. The names are the dictionary's; they are stored with every edition (`EditionPage.names`), so
 that a page is drawn without reading it, and an earlier edition still has a section there is no
 longer. As no sentence can know which names there will be, those around them need no article ("Weiter: Kultur", `ui/viewNames`).

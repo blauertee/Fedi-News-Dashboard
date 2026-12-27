@@ -206,7 +206,7 @@ export function regionalStories(items: readonly NewsItem[], isCurrent: (stamp: s
     const { place, by, sure, local, elsewhere, told } = i.near!;
     const filedOnly = told ? {} : { filedOnly: true as const };
     // What its publisher calls it. What only its topics lead to doesn't stand against a place it names.
-    const section = i.filed?.by === "topics" ? undefined : i.filed?.section;
+    const section = i.filed?.by === "topics" || i.filed?.by === "words" ? undefined : i.filed?.section;
     const rubric = section && rubricOf(section);
     // A match is a match, whichever town it is in.
     if (rubric && ownSections.includes(rubric)) continue;

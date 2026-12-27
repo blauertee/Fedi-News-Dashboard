@@ -133,6 +133,23 @@ function memStorage() {
     const got = read(title, teaser, language);
     check(name, !unwanted.some((t) => got.includes(t)), got);
   };
+  // A compound is what its last word says, or about what its long first word says.
+  const compound = (name, wanted, title) => check(name, read(title).includes(wanted), read(title));
+  compound("a compound: its end", "Unfall", "Verletzte nach Reisebusunfall");
+  compound("…in the genitive, too", "Feuerwehr", "Die Zukunft der Jugendfeuerwehren");
+  compound("…its beginning", "Lawine", "Hohe Lawinengefahr am Wochenende");
+  compound("…with what joins the two", "Pflegeheim", "Was Pflegeheimbewohner zahlen");
+  const how = (title) => linker.inText({ title, teaser: "", language: "de" }).map((t) => [t.id, t.isAttribute ?? false]);
+  check("…which only describes something, unless it is named in full as well", isDeepStrictEqual(how("Was Pflegeheimbewohner zahlen"), [["Pflegeheim", true]]) && isDeepStrictEqual(how("Pflegeheimbewohner und ihr Pflegeheim"), [["Pflegeheim", false]]) && isDeepStrictEqual(how("Verletzte nach Reisebusunfall"), [["Unfall", false]]), how("Pflegeheimbewohner und ihr Pflegeheim"));
+  none("a compound is no syllables: Entscheidung", ["Scheidung"], "Eine Entscheidung steht aus");
+  none("…Unterscheidung", ["Scheidung"], "Die Unterscheidung fällt schwer");
+  none("…the longest end counts, however general", ["Evolution"], "Lesch sieht eine Energierevolution");
+  none("…a town is no churches", ["Kirche (Organisation)"], "Einbruch in Gelsenkirchen");
+  none("…a continent is no subject", ["Europa"], "Die Europameisterschaft beginnt");
+  none("…forming a government is no education", ["Ausbildung"], "Regierungsbildung stockt");
+  none("…nor do speakers draw a pension", ["Rente"], "Die Referenten stehen fest");
+  none("…written small it is no noun", ["Unfall"], "ein verkehrsunfallfreies Jahr");
+  none("a person called Wolf, a goalkeeper called Neuer", ["Wolf", "Manuel Neuer"], "Neuer Streit um Armin Wolf");
   none("Essen is a meal", ["Essen"], "Spazieren nach dem Essen: Was bringt es wirklich?");
   none("the Bund is no nature club", ["Bund für Umwelt und Naturschutz Deutschland"], "Länder fordern mehr Geld vom Bund");
   none("a council or advice, never a rat", ["Ratten", "rat"], "Guter Rat ist teuer");

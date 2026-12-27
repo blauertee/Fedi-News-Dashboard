@@ -65,6 +65,21 @@ export interface TopicsConfig {
     endings: Record<"de" | "en", { ending: string; kinds?: string[] }[]>;
     /** What must be left of a word after cutting an ending. */
     minStem: number;
+    /** The subject in a German compound ("Verkehrsunfall", "Lawinengefahr"); lengths in letters. */
+    compounds: {
+      /** What must stand before the last word, and how long that is at least. */
+      minFront: number;
+      minEnd: number;
+      /** How long the first word must be, and what must follow it. */
+      minStart: number;
+      minRest: number;
+      /** What the last word takes on in a sentence … */
+      endings: string[];
+      /** … and the first one before the next. */
+      links: string[];
+      /** Words that mean something else at the end: "Regierungsbildung" is no education, "Referenten" get no pension. */
+      notAsEnd: string[];
+    };
     /** Kinds that never are the second half of a hyphenated word ("Jean-Claude"). */
     neverAfterHyphen: string[];
     /** A story about something under these topics means the team when it names a town. */
@@ -194,6 +209,7 @@ export const DEFAULT_TOPICS: TopicsConfig = {
       en: [{ ending: "s" }, { ending: "es", kinds: ["subject"] }],
     },
     minStem: 4,
+    compounds: { minFront: 4, minEnd: 5, minStart: 6, minRest: 4, endings: ["s", "es", "n", "en", "e"], links: ["s", "es", "n", "en"], notAsEnd: ["bildung", "renten"] },
     neverAfterHyphen: ["person", "product", "work"],
     teamRoots: ["sports"],
     teaserKinds: ["person"],

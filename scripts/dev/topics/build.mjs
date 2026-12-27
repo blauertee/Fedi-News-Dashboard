@@ -35,6 +35,8 @@ const MONTH = "2026-11"; // of the clickstream dump
 const MAX_KEYS = 8; // spellings kept per concept and language beyond its names and the ones seen in the news
 const MAX_REDIRECTS = 4; // … of which known from a German redirect alone
 const HOT = 4; // stories a concept needs to serve as another's broader topic
+const TELLING_MIN = 3; // headlines of news of a country a general word must stand in to tell it …
+const TELLING_LEAD = 3; // … and how many times those filed under a subject
 
 // ---- sources ----------------------------------------------------------------
 
@@ -173,7 +175,8 @@ for (const c of iptc.values()) if (c.qid) want(c.qid, 0);
 for (const [q] of await sparql("countries", "SELECT ?i WHERE { ?i wdt:P31 wd:Q3624078 . ?i wikibase:sitelinks ?s . FILTER(?s>100) }")) want(q, 0);
 for (const [q] of await sparql("states", "SELECT ?i WHERE { VALUES ?c { wd:Q1221156 wd:Q261543 wd:Q23058 wd:Q5107 } ?i wdt:P31 ?c . ?i wikibase:sitelinks ?s . FILTER(?s>50) }")) want(q, 0);
 for (const q of [...Object.keys(SHORT_IDS), ...Object.values(SAME), ...Object.keys(NAMES).filter((k) => /^Q\d+$/.test(k))]) want(q, 0);
-const byTitleInNames = new Map((await sparql(`names-${sha(Object.keys(NAMES).join())}`, `SELECT ?i ?t WHERE { VALUES ?t { ${Object.keys(NAMES).filter((k) => !/^Q\d+$/.test(k)).map((t) => `${JSON.stringify(t)}@de`).join(" ")} } ?a schema:name ?t . ?a schema:isPartOf <https://de.wikipedia.org/> . ?a schema:about ?i }`)).map(([q, t]) => [t, q]));
+const titlesInNames = Object.keys(NAMES).filter((k) => !/^Q\d+$/.test(k));
+const byTitleInNames = new Map((await sparql(`names-${sha(titlesInNames.join())}`, `SELECT ?i ?t WHERE { VALUES ?t { ${titlesInNames.map((t) => `${JSON.stringify(t)}@de`).join(" ")} } ?a schema:name ?t . ?a schema:isPartOf <https://de.wikipedia.org/> . ?a schema:about ?i }`)).map(([q, t]) => [t, q]));
 const names = new Map(Object.entries(NAMES).flatMap(([k, words]) => {
   const q = /^Q\d+$/.test(k) ? k : byTitleInNames.get(k);
   if (!q) console.log("curated names for an unknown article:", k);
@@ -355,7 +358,7 @@ const rootIds = new Set(Object.values(BRANCH).filter(Boolean));
 const SKIP = new Set(["Q546113", "Q4830453", "Q105985", "Q3958441", "Q18810687", "Q8425", "Q361306"]);
 const codeOf = new Map([...iptc.values()].filter((c) => c.qid).map((c) => [c.qid, c.code]));
 for (const [q, c] of await sparql("p-P5429", "SELECT ?i ?o WHERE { ?i wikibase:sitelinks ?s . FILTER(?s >= 20) ?i wdt:P5429 ?o }")) {
-  const k = c.replace(/^medtop:|^subj:/, "");
+  const k = c.replace(/^.*[:/]/, ""); // "medtop:20000805", "mediatopic/20000805"
   if (!codeOf.has(q) && iptc.has(k)) codeOf.set(q, k);
 }
 const chain = (code) => {
@@ -365,10 +368,15 @@ const chain = (code) => {
 };
 /** The root a subject is under; "" if its branch is none, undefined for no subject at all. */
 const branch = (code) => chain(code).map((c) => BRANCH[c.code]).find((b) => b !== undefined);
-/** The nearest broader IPTC subject people really tag with, else its branch. As a qid or a root id. */
+/**
+ * The nearest broader IPTC subject people really tag with, else its branch. As a qid or a root id. A subject that belongs elsewhere by
+ * hand takes along what is below it: debts and monopolies go with economics to business, not to the sciences.
+ */
 function upFrom(code, self) {
   for (const c of chain(code)) {
     if (BRANCH[c.code] !== undefined) return BRANCH[c.code] || null;
+    const known = c.qid && c.qid !== self ? E.get(target(c.qid)) : undefined;
+    if (known && known.uses < HOT && rootIds.has(hand.get(idOf(known)))) return hand.get(idOf(known));
     if (c.qid && c.qid !== self && !SKIP.has(c.qid) && (E.get(target(c.qid))?.uses ?? 0) >= HOT) return SHORT_IDS[target(c.qid)]?.[0] ?? target(c.qid);
   }
   return null;
@@ -534,9 +542,36 @@ for (const l of LANGS) {
   const list = [...open[l]].filter((k) => k.length <= 26 && !answers[l].has(k) && (answers[o].has(k) || shorterForms(k, l).some((s) => answers[l].has(s)) || answers[l].has(umlautKey(k) ?? "")));
   lines.push(`!\t${l}\t${list.sort().join(",")}`);
 }
+// Too general for a topic, but leaving no doubt that it is news of a country: "Gericht", "Regierung". Newsrooms say which: of the week's
+// stories whose headline names it, hardly any are filed under a subject of their own ("Winter" is, in all sorts of rubrics).
+{
+  const { classifySection, foldLabel, pathLabels } = await app("pipeline/stages/SectionClassifier");
+  const { namesIn } = await app("topics/TopicSpotter");
+  const { TOPIC_ROOTS } = await app("domain/taxonomy");
+  const { getConfig } = await app("config/Config");
+  const index = EntityIndex.parse(lines.join("\n"));
+  const { newsLabels, politicsLabels } = getConfig().pipeline.sectionClassifier;
+  const plain = new Set([...newsLabels, ...politicsLabels]);
+  const top = (id) => (parent.get(id)?.id && parent.get(id).id !== id ? top(parent.get(id).id) : id);
+  const isNewsRoot = (id) => TOPIC_ROOTS.some((r) => r.byCountry && r.id === top(id));
+  const said = new Map(); // id → [as news of a country, as a subject]
+  for (const i of corpus) {
+    const labels = [i.section, ...pathLabels(i.url ?? "")].filter(Boolean);
+    const filed = labels.some((l) => plain.has(foldLabel(l))) ? "news" : classifySection({ url: i.url ?? "", metaSections: i.section ? [i.section] : [], language: i.pageLang })?.section;
+    if (!filed || !i.title) continue;
+    for (const id of namesIn(index, i.title, i.pageLang).filter((x) => general.has(x) && isNewsRoot(x))) (said.get(id) ?? said.set(id, [0, 0]).get(id))[["news", "national", "world"].includes(filed) ? 0 : 1]++;
+  }
+  if (process.argv.includes("--audit")) console.log("GENERAL WORDS, STORIES AS NEWS OF A COUNTRY : UNDER A SUBJECT\n" + [...said].sort((a, b) => b[1][0] - a[1][0]).map(([id, n]) => `${id} ${n.join(":")}`).join(" | "));
+  const telling = [...said].filter(([, [news, subject]]) => news >= TELLING_MIN && news >= TELLING_LEAD * subject).map(([id]) => id).sort();
+  console.log(`${telling.length} general words that tell news of a country: ${telling.map((id) => `${id} ${said.get(id).join(":")}`).join(", ")}`);
+  for (let i = 0; i < lines.length; i++) {
+    const f = lines[i].split("\t");
+    if (telling.includes(f[0])) lines[i] = [f[0], f[1], f[2].replace("-", "+"), ...f.slice(3)].join("\t");
+  }
+}
 const head = `# Topic dictionary, built ${new Date().toISOString().slice(0, 10)} by scripts/dev/topics/build.mjs - do not edit (curated.mjs is the place).
 # Sources: Wikidata (CC0); Wikipedia titles and redirects (CC BY-SA 4.0, en/de.wikipedia.org); IPTC Media Topics (CC BY 4.0, iptc.org). This file: CC BY-SA 4.0.
-# id, Wikidata number, kind (-: too general to be read out of a text), broader, German name, English name, keys (~: not in a text): both languages, German, English, others`;
+# id, Wikidata number, kind (-: too general to be read out of a text; +: that, but it tells news of a country), broader, German name, English name, keys (~: not in a text): both languages, German, English, others`;
 const text = `${head}\n${lines.join("\n")}\n`;
 mkdirSync(new URL("public/topics/", ROOT), { recursive: true });
 writeFileSync(option("out") ?? new URL("public/topics/topics.txt", ROOT), text);

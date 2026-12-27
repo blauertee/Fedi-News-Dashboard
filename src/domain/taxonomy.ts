@@ -33,6 +33,13 @@ export interface TopicRoot {
    * out, because the numbers alone don't draw the line: newsrooms file the weather by country as well.
    */
   byCountry?: true;
+  /** Something that happens at a place: it is news of there, whoever talks about it at home. A matter of politics or of the courts may be two countries'. */
+  isEvent?: true;
+  /**
+   * The dictionary files companies and their products here by their industry. One alone says who is in the story, not what it is
+   * about: an accident in a Mercedes is no business news. (A football club is about football.)
+   */
+  byIndustry?: true;
 }
 
 /**
@@ -45,9 +52,9 @@ export interface TopicRoot {
  */
 export const TOPIC_ROOTS: readonly TopicRoot[] = [
   { id: "politics", byCountry: true },
-  { id: "business", rubric: "economy", isWhole: true },
+  { id: "business", rubric: "economy", isWhole: true, byIndustry: true },
   { id: "Arbeit (Sozialwissenschaften)", rubric: "economy" },
-  { id: "technology", rubric: "science" },
+  { id: "technology", rubric: "science", byIndustry: true },
   { id: "science", rubric: "science", isWhole: true },
   { id: "health", rubric: "science" },
   { id: "environment", rubric: "science" },
@@ -57,8 +64,8 @@ export const TOPIC_ROOTS: readonly TopicRoot[] = [
   { id: "Ausbildung", rubric: "culture" },
   { id: "sports", rubric: "sport", isWhole: true },
   { id: "justice", byCountry: true },
-  { id: "conflict", byCountry: true },
-  { id: "disaster", byCountry: true },
+  { id: "conflict", byCountry: true, isEvent: true },
+  { id: "disaster", byCountry: true, isEvent: true },
 ];
 
 /** Their ids. */

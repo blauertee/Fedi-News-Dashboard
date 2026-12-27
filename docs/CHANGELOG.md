@@ -3,6 +3,23 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Unreleased
+
+**Better**
+
+- **What a story is about has to be clear before it decides the section.** If a website doesn't say where a story belongs, one topic among
+  many was enough: an essay about parents stood under *Business*, because it mentions the railway. Now the topics have to agree, one in the headline
+  counts more than the others, and a company's name alone doesn't make business news. If it isn't clear, the story stands under *More news*.
+- **More stories find their section by their headline.** Long German words are understood by their parts ("Reisebusunfall" is an accident), and
+  a headline about the government or an election is news of the country, even if nothing else is known of the story. *More news* gets hardly
+  shorter by that, as others left their wrong places for it.
+- **Links through other services count for no country.** Stories by way of youtu.be, redd.it or a bridge to Bluesky passed for news from Belgium, Italy or
+  Guyana.
+- Discrimination, human rights, poverty and welfare belong to *Politics* now, and drugs to *Justice*. If you hide or like one of these, that applies to
+  them, too.
+
+When you update, the news is fetched anew once. What you have read and saved, and your settings, stay.
+
 ## 0.9.6
 
 **New**

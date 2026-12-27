@@ -19,6 +19,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { NOT_IN_TEXT } from "./curated.mjs";
 import { app, bare, ROOT, sha, sparql } from "./lib.mjs";
 
 /** Towns with fewer people are in hardly any headline from abroad. */
@@ -68,6 +69,9 @@ for (const p of ["wdt:P30", "wdt:P361", "wdt:P463", "wdt:P706", "^wdt:P527"]) {
   for (const [q, n] of await sparql(`x${stamp}-wide-${p.replace(/\W/g, "")}`, `SELECT ?i (COUNT(DISTINCT ?c) AS ?n) WHERE { ${ids} ?c wdt:P297 ?code . ?c ${p} ?i } GROUP BY ?i`)) if (+n >= MANY) wide.add(q);
 }
 
+// Nor does the seat of what several countries run together say whose it is: the European Central Bank isn't Germany's.
+for (const [q, n] of await sparql(`x${stamp}-governs`, `SELECT ?i (COUNT(DISTINCT ?c) AS ?n) WHERE { ${ids} ?i wdt:P1001|wdt:P2541 ?area . ?c wdt:P297 ?code . ?c wdt:P463|wdt:P361|wdt:P30 ?area } GROUP BY ?i`)) if (+n >= MANY && kindOf.get(q) === "org") wide.add(q);
+
 const own = new Map();
 for (const e of entities) {
   const codes = belongs.get(e.qid);
@@ -78,8 +82,13 @@ for (const e of entities) {
 // ---- places it doesn't know -----------------------------------------------------------
 
 const titled = (l) => `?a schema:about ?i . ?a schema:isPartOf <https://${l}.wikipedia.org/> . ?a schema:name ?t`;
-/** "SPÖ", "EVP": a party's letters. One called "Heimat" would claim every home. */
-const isShort = (t) => /^\p{L}{2,7}$/u.test(t) && (t.match(/\p{Lu}/gu) ?? []).length >= 2;
+/**
+ * "SPÖ", "EVP": a party's letters. One called "Heimat" would claim every home, also if it writes itself HEIMAT; and nobody means a party by
+ * what is another word in a headline ("Rep. Raskin").
+ */
+const isWord = (t) => t === t.toUpperCase() && t.length > 4;
+const untold = new Set(NOT_IN_TEXT.map((w) => foldKey(w.slice(3))));
+const isShort = (t) => /^\p{L}{2,7}$/u.test(t) && (t.match(/\p{Lu}/gu) ?? []).length >= 2 && !isWord(t) && !untold.has(foldKey(t));
 const places = { de: new Map(), en: new Map() }; // key → { code, known }
 const politics = { de: new Map(), en: new Map() };
 function put(l, title, code, known, places) {

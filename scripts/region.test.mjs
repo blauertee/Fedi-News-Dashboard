@@ -434,10 +434,12 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
 // ---- the country ---------------------------------------------------------------------------------------------------
 
 {
-  const of = (...domains) => countryOfOutlets(domains.map((outletDomain) => ({ outletDomain })));
+  const inLanguage = (lang) => (...domains) => countryOfOutlets(domains.map((outletDomain) => ({ outletDomain, lang })));
+  const of = inLanguage("de");
   check("most outlets are from there", of("a.at", "b.at", "c.de", "d.com", "e.at", "a.at") === "AT");
   check("…too few, or divided: no telling", of("a.at", "b.com") === null && of("a.at", "b.at", "c.de", "d.de") === null && of("a.tv", "b.io", "c.com") === null);
-  check("British addresses end on something else", of("a.co.uk", "b.co.uk", "c.org.uk") === "GB");
+  check("British addresses end on something else", inLanguage("en")("a.co.uk", "b.co.uk", "c.org.uk") === "GB");
+  check("…services whose names only end like a country's count for none", of("youtu.be", "a.be", "b.be", "redd.it") === null && of("a.at", "b.at", "c.at", "youtu.be", "redd.it", "bsky.brid.gy") === "AT");
   check("a language says a country, by itself or by where it is mostly spoken", countryOfLocale(["de-AT", "en"]) === "AT" && countryOfLocale(["de"]) === "DE" && countryOfLocale(["x!"]) === null);
   check("a country by its name in either language", countryByName("Österreich") === "AT" && countryByName("Switzerland") === "CH" && countryByName("Tirol") === null);
   // The browser's data name countries that are no more by today's names: DD, FX, SU, CS, UK, VD.

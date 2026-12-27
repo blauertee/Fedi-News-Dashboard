@@ -41,6 +41,11 @@ export class TagNormalizer {
     return this.linker.isTelling(id);
   }
 
+  /** Whether it does, and belongs to a subject of the tree: "Leipzig" alone doesn't say what happened there. */
+  isSubject(id: TopicId): boolean {
+    return this.linker.isSubject(id);
+  }
+
   /** One raw tag's topic (`""` if it is none). */
   normalize(rawTag: string, context?: TagContext): TopicId {
     return this.linker.link(rawTag, context)?.id ?? "";
