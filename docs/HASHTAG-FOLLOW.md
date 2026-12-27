@@ -170,12 +170,12 @@ hashtags at a time, and "never" to `#KI` is also never to `#KünstlicheIntellige
 | **rubric** | `politik`, `sport`, `video`, `panorama`, `deutschland`, `wirtschaft` | 2 or more outlets use the word as a folder in their addresses (`/politik/…`): a drawer newsrooms file under, not a subject |
 | **umbrella** | `klima`, `berlin`, `politik` | 5 or more names of other topics are built on it (Klimawandel, Klimaschutz, …): there is always a narrower one. Names seen in the pool, and those of the concepts in the shipped dictionary |
 | **broad** | `künstlicheintelligenz`, whatever is everywhere | on more than 4 % of the stories |
-| **seedRoot** | `wirtschaft`, `sport` | one of the 16 fixed top-level topics |
+| **seedRoot** | `wirtschaft`, `sport` | one of the 15 fixed top-level topics |
 | **outletBrand** | `tagesschau`, `taz` | the name of an outlet the user's sources bring |
 | **singleOutlet** | `leipzig` where one local paper is followed; programmes, formats | over 80 % of the stories with it from one outlet |
 | **noHashtag** | `breaking`, `fcbayern` | none of the user's sources writes it as a hashtag |
 | **dated** | `btw25`, `vol62` | ends in a number or contains a year |
-| **stoplist** | `germans`, `breaking`, … | 28 words; a last guard for a small pool, not the mechanism |
+| **stoplist** | `germans`, `breaking`, … | 35 words; a last guard for a small pool, not the mechanism. Among them what was a top-level topic until 0.9.4 (`gesellschaft`, `welt`, `unterhaltung`) |
 
 Rubric, umbrella, brand, root and stoplist are asked of the hashtag *and* the topic's proper
 name. The pool's counts halve every 21 days ([TOPICS.md](TOPICS.md) §3.3), so they say what is in

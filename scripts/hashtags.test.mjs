@@ -236,6 +236,7 @@ function poolViewOf({ n, df }, rubrics, outlets, more = {}, roots = []) {
   check("brand, date, number, format of one outlet", why("taz").includes("outletBrand") && why("btw25").includes("dated") && why("wahl2025").includes("dated") && why("100312362").includes("malformed") && why("sonntagstalk").includes("singleOutlet"));
   const named = poolViewOf({ n: 1000, df: { economy: 9 } }, { wirtschaft: ["a.de", "b.de"] }, [], { economy: { names: ["economy", "business", "wirtschaft"] } }, ["business"]);
   check("a topic is judged by its proper name, too", why("economy", named).includes("seedRoot") && why("economy", named).includes("rubric"), why("economy", named));
+  check("what was a root once is still too broad", ["gesellschaft", "society", "welt", "world", "unterhaltung", "entertainment", "meinung", "opinion"].every((t) => why(t).includes("stoplisted")));
   check("a tag named like an object property is no rubric", !why("constructor").includes("rubric"));
 }
 
