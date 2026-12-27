@@ -18,7 +18,6 @@ import { ExplainSwitch } from "./ExplainSwitch.js";
 import { loadOutletLists, primarySources, regionalOutlets, SatireSources } from "./OutletListStore.js";
 import { matchesOutlet } from "../pipeline/outletIdentity.js";
 import { outletNames } from "../pipeline/outletName.js";
-import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
 import { SettingsDialog, type OutletChoice, type SettingsActions, type SettingsFocus, type SettingsValues, type SignedInAccount } from "../ui/SettingsDialog.js";
 import type { LanguageStory } from "../ui/LanguageSettings.js";
 import { getLocale } from "../lang/Strings.js";
@@ -168,10 +167,7 @@ export class SettingsController {
         this.renew = true;
         await this.write((async () => {
           await new SatireSources(storage).say(ids.filter((id) => !was.includes(id)), was.filter((id) => !ids.includes(id)));
-          // The stories that are here already, too: marked at once, or no longer.
-          const [lists, book] = await Promise.all([loadOutletLists(storage), SourceBook.open(storage)]);
-          for (const item of deps.items()) applyOutletLists(item, lists, book);
-          await deps.onOutdated();
+          await deps.onOutdated(); // the next edition marks the stories that are here already, too (`EditionDesk`)
         })());
       },
       region: () => region.region(),

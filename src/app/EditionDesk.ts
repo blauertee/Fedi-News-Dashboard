@@ -6,7 +6,9 @@ import type { PageGate } from "./loadStoryGate.js";
 import type { ReadHistoryStore } from "./ReadHistoryStore.js";
 import type { CurrentEdition, EditionStore } from "./EditionStore.js";
 import type { NewsItem } from "../domain/models.js";
-import { primarySources } from "./OutletListStore.js";
+import { loadOutletLists, primarySources } from "./OutletListStore.js";
+import { applyOutletLists } from "../pipeline/stages/StoryClassifier.js";
+import { SourceBook } from "../sources/SourceBook.js";
 import { settleSections } from "./HomeDesk.js";
 import { compose, composeWithReport, newTrace, previewUpdate, type EditionContext, type UpdatePreview } from "../ui/editionLogic.js";
 import { pageOf, type EditionPage } from "../ui/editionPage.js";
@@ -127,16 +129,20 @@ export class EditionDesk {
   private async prepare(followUps: boolean): Promise<{ items: readonly NewsItem[]; context: EditionContext; leadRank: ReturnType<typeof outletRank> }> {
     const { storage, pool, history, steering, languages, sources } = this.deps;
     const now = (this.deps.now ?? Date.now)();
-    const [main, read, hashtags, gate] = await Promise.all([
+    const [main, read, hashtags, gate, lists, book] = await Promise.all([
       primarySources(storage).list(),
       history.list(now),
       readHashtagState(storage),
       sources.load(),
+      loadOutletLists(storage),
+      SourceBook.open(storage),
       steering.load(),
       languages.load(),
     ]);
     pool.markRead(read.map((r) => r.url));
     const items = [...pool.currentItems]; // more may arrive meanwhile
+    // An outlet marked as satire, or no longer, since these stories came: in another tab, or before this pool was read.
+    for (const item of items) applyOutletLists(item, lists, book);
     const home = await settleSections(storage, items);
     // Matched among themselves: an article the page leaves out would otherwise keep two others apart.
     const isShown = (item: NewsItem): boolean => !languages.hides(item) && gate.problem(item) === null;

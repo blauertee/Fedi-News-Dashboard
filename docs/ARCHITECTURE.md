@@ -441,8 +441,8 @@ same items (`NewsPool` just carries them).
   `primarySources(storage)` (order = preference), `regionalOutlets(storage)` — the helper's own
   word for outlets of the user's region; the app names none — and
   `SatireSources` (next point).
-  The lists are read at the start of every pipeline run, and `StatsUpdater` applies
-  later changes to stories already in the pool (`applyOutletLists`).
+  The lists are read at the start of every pipeline run; `StatsUpdater` and, before every
+  edition, `EditionDesk` apply later changes to stories already in the pool (`applyOutletLists`).
 - **Satire** is invented, and to a reader who doesn't doubt it nothing on the page could do more harm. Satire
   outlets play newspapers, profile and pages included ("Ehrliche Nachrichten – unabhängig, schnell"; JSON-LD
   `NewsArticle`), so nothing they say gives them away. The app is therefore shipped with **data from an open database**:

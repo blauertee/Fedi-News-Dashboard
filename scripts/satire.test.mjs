@@ -202,6 +202,32 @@ const story = (domain, accts = [], over = {}) => ({ outletDomain: domain, sharer
   check("an update of nothing but jokes is none", E.qualifyingCount(pool, { ...composed, known: composed.known.filter((k) => !new Set(E.compose(pool.filter(funny), null, ctx).known).has(k)) }, ctx) === 0);
 }
 
+// ---- marked after the stories had come -----------------------------------------------------------
+
+{
+  // Another tab, or the pool as it was saved before: nobody has told these stories of the mark.
+  const { EditionDesk } = await import(`${B}/app/EditionDesk.js`);
+  const { EditionStore } = await import(`${B}/app/EditionStore.js`);
+  const { NewsPool } = await import(`${B}/app/NewsPool.js`);
+  const { PageGate } = await import(`${B}/app/loadStoryGate.js`);
+  const { StoryLanguageStore } = await import(`${B}/app/StoryLanguageStore.js`);
+  const saved = (over) => Array.from({ length: 12 }, (_, i) => {
+    const outletDomain = i < 3 ? "scherzblatt.example" : `blatt${i % 5}.example`;
+    return { canonicalUrl: `https://${outletDomain}/a-${i}`, postUrl: null, sharers: { [`p${i}`]: { favourites: 1, reblogs: 0, at: 0, acct: `red@${outletDomain}`, followed: true } }, sourcePostCreatedAt: new Date(Date.now() - i * HOUR / 4).toISOString(), kind: "article", title: `Wort${i}a Wort${i}b Wort${i}c`, description: "", imageUrl: "https://p.example/p.jpg", outletDomain, tags: [], topics: [], engagement: { favourites: 1, reblogs: 0 }, popularity: 0.9 - i / 20, score: 0.9 - i / 20, interestSignal: 0, gatingTopic: null, read: false, section: "world", filed: { section: "world" }, lang: "de", claim: "news", ...(i < 3 ? over : {}) };
+  });
+  const storage = memStorage(), sources = new SatireSources(storage);
+  const compose = (items) => new EditionDesk({ storage, pool: new NewsPool(items), editions: new EditionStore(memStorage()), history: { list: async () => [] }, steering: { load: async () => {}, excludes: () => false }, languages: new StoryLanguageStore(storage), sources: new PageGate(storage) }).compose(null);
+  const jokes = ({ page }) => page.blocks.flatMap((b) => b.stories.filter((s) => s.outletDomain === "scherzblatt.example").map((s) => `${b.kind}${s.flags?.satire ? " satire" : ""}`));
+  const before = jokes(await compose(saved({})));
+  check("(control) unmarked they are on the overview", before.includes("briefing"), before);
+  await sources.say(["scherzblatt.example"], []);
+  const marked = jokes(await compose(saved({})));
+  check("marked: the next edition knows, whichever tab makes it and before any refresh", marked.length > 0 && marked.every((x) => x === "more satire"), marked);
+  await sources.say([], ["scherzblatt.example"]);
+  const none = jokes(await compose(saved({ flags: { satire: true } })));
+  check("the mark taken off: the same", none.includes("briefing") && none.every((x) => !x.includes("satire")), none);
+}
+
 console.log(failures.length === 0 ? `satire tests: ${passed} checks passed` : `satire tests: ${failures.length} FAILED, ${passed} passed`);
 for (const f of failures) console.log(`  ✗ ${f}`);
 process.exit(failures.length === 0 ? 0 : 1);
