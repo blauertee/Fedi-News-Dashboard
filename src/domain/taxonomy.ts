@@ -12,6 +12,16 @@
 /** A top-level category of the topic tree. */
 export interface TopicRoot {
   id: TopicId;
+  /**
+   * A subject of its own, but not one readers look for under its own name: they look under the
+   * country it happened in. Newsrooms do the same: of the stories of December 2026 that had a
+   * section, 88 to 100 % of those on these four stood under home news or news from abroad, and at most
+   * 52 % of those on business, culture, science, technology or sport. And of the stories nobody had
+   * filed, 74 % came to stand where a reader looks for them when these four went to their country, and
+   * 38 % when the four had sections of their own (docs/TOPICS.md §3.4). Said here and not worked
+   * out, because the numbers alone don't draw the line: newsrooms file the weather by country as well.
+   */
+  byCountry?: true;
 }
 
 /**
@@ -21,7 +31,7 @@ export interface TopicRoot {
  * How they are called, the dictionary says (`topicLabel`).
  */
 export const TOPIC_ROOTS: readonly TopicRoot[] = [
-  { id: "politics" },
+  { id: "politics", byCountry: true },
   { id: "business" },
   { id: "Arbeit (Sozialwissenschaften)" },
   { id: "technology" },
@@ -33,9 +43,9 @@ export const TOPIC_ROOTS: readonly TopicRoot[] = [
   { id: "Religion" },
   { id: "Ausbildung" },
   { id: "sports" },
-  { id: "justice" },
-  { id: "conflict" },
-  { id: "disaster" },
+  { id: "justice", byCountry: true },
+  { id: "conflict", byCountry: true },
+  { id: "disaster", byCountry: true },
 ];
 
 /** Their ids. */

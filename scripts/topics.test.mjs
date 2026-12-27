@@ -48,7 +48,7 @@ const stats = await import(`${B}/topics/tagStatistics.js`);
 const { InterestLearner } = await import(`${B}/topics/InterestLearner.js`);
 const { TopicTagger } = await import(`${B}/pipeline/stages/TopicTagger.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
-const { SEED_TOPIC_ROOTS } = await import(`${B}/domain/taxonomy.js`);
+const { SEED_TOPIC_ROOTS, TOPIC_ROOTS } = await import(`${B}/domain/taxonomy.js`);
 const { BRANCH, PARENTS } = await import("./dev/topics/curated.mjs");
 
 let passed = 0;
@@ -214,6 +214,7 @@ const inUse = (tree) => Object.values(tree).filter((n) => n.df > 0);
   const heaps = [...sizes].filter(([id, n]) => n > 20 && !documented.includes(id) && index.get(id).kind !== "place");
   check("nothing else gathers topics like a root", heaps.length === 0, heaps);
   check("no root is empty", documented.every((id) => sizes.get(id) >= 5), [...sizes].filter(([id]) => documented.includes(id)));
+  check("readers look for four of them under a country", isDeepStrictEqual(TOPIC_ROOTS.filter((r) => r.byCountry).map((r) => r.id), ["politics", "justice", "conflict", "disaster"]));
 
   const under = (id, root) => topOf(id) === root;
   check("school, work, church and weather have roots of their own", under("Schule", "Ausbildung") && under("Gewerkschaft", "Arbeit (Sozialwissenschaften)") && under("Papst", "Religion") && under("Regen", "Wetter") && under("Schnee", "Wetter"));

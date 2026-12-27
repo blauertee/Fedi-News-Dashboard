@@ -157,6 +157,9 @@ traffic, the weather and the markets of December would have made up most of it.
 
 They all are topics as before, under the ids they had.
 
+**Four roots with a mark** (`byCountry`): politics, justice, conflict and disaster are subjects, but readers look for
+them under the country something happened in. `domain/taxonomy.ts` says what was measured.
+
 **Chosen by hand** for this, in `curated.mjs`; everything else follows from the IPTC and the rules above:
 
 | What | Which | Why |
