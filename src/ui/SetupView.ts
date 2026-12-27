@@ -251,11 +251,11 @@ export class SetupView {
     return [el("p", "hint", getStrings().startPage.weather.hint), picker, this.next("town", () => v.weather.state !== "off")];
   }
 
-  /** Asked for once: the town the weather is for stands there already. */
+  /** Said as in the settings, with who is asked. The town the weather is for stands there already. */
   private region(): HTMLElement[] {
     const v = this.values!;
     const picker = regionPicker("setup", v.region, v.weather.place?.name ?? "", this.opts.actions, (now) => (v.region = now));
-    return [el("p", "hint", getStrings().setup.regionText), picker, this.next("region", () => v.region !== null)];
+    return [el("p", "hint", getStrings().region.hint), picker, this.next("region", () => v.region !== null)];
   }
 
   private textSize(): HTMLElement[] {

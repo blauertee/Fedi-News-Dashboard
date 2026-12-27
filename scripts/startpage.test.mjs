@@ -279,6 +279,9 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("setup: opened again when asked for, with the steps as they were", (await new SetupStore(storage).isRunning()) && (await setup.progress()).settled === 3);
   for (const step of SETUP_STEPS) await setup.mark(step);
   check("setup: finished", (await setup.progress()).next === null);
+  const older = memStorage();
+  await older.set("PROFILE", "setupState", { steps: { signedIn: "done", regionalOutlets: "done", town: "done" }, running: false, offered: true }, 3);
+  check("setup: gone through with the steps of before, it starts anew and is offered once more", (await new SetupStore(older).progress()).settled === 0 && (await new SetupStore(older).offer(), await new SetupStore(older).isRunning()));
 
   const transfer = new ProfileTransfer(storage);
   const { text } = await transfer.exportFile();

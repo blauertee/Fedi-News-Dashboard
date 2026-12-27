@@ -753,7 +753,7 @@ const scenarios = {
   async setup() {
     const step = "document.querySelector('.is-open')?.dataset.step ?? null";
     const rows = "[...document.querySelectorAll('.step-row')].map((r) => r.dataset.step + ':' + (r.classList.contains('is-done') ? 'done ' : r.classList.contains('is-skipped') ? 'skipped ' : '') + (r.querySelector('small')?.textContent ?? ''))";
-    const state = "window.__fedi.storage.get('PROFILE', 'setupState', 3)";
+    const state = "window.__fedi.storage.get('PROFILE', 'setupState', 4)";
     {
       const fake = server({ timeline: Array.from({ length: 120 }, (_, i) => rawStatus(9000 - i, 1 + i * 7, EVENING)) });
       const s = await session("setup", { height: 650, route: fake.route });
@@ -787,6 +787,7 @@ const scenarios = {
         await next();
         check("no town chosen: \"Next\" is as good as \"Skip\"", (await s.ev(rows))[4].startsWith("town:skipped"));
         check("the region: a village will do, or nothing at all", (await s.ev(step)) === "region" && (await s.ev("document.querySelector('#setup-region-town').value")) === "");
+        check("…who is asked for it is said, as in the settings", (await s.ev("document.querySelector('.is-open').textContent")).includes(DE.region.hint) && ["Open-Meteo", "Wikidata"].every((who) => DE.region.hint.includes(who)));
         await s.shot("region");
         await s.click(".is-open .step-row__do .btn--text");
         check("skipped", (await s.ev(step)) === "textSize" && (await s.ev(rows))[5] === `region:skipped ${DE.setup.skipped}`, await s.ev(rows));
@@ -832,7 +833,7 @@ const scenarios = {
     for (const lang of ["de-DE", "en-US"]) {
       for (const [width, height, textSize] of [[1366, 650, "normal"], [1093, 520, "large"], [390, 844, "large"]]) {
         const tag = `${lang} ${width}`;
-        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], setupState: [{ steps: {}, running: true, offered: true }, 3] } });
+        const seed = seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, profile: { appearance: [{ textSize, theme: "auto" }, 1], setupState: [{ steps: {}, running: true, offered: true }, 4] } });
         const s = await session(`setup-${lang}`, { width, height, lang, theme: width === 1093 ? "dark" : "light", seed });
         try {
           for (let at = await s.until(step, Boolean); at; ) {
@@ -1438,7 +1439,7 @@ const scenarios = {
       await s.click(".view:not([hidden]) .item [aria-haspopup=menu]");
       await s.click(".menu [data-action=less]");
       await s.until("document.querySelectorAll('.stub').length", (n) => n === 1);
-      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', town: 'skipped', region: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 3)");
+      await s.ev("window.__fedi.storage.set('PROFILE', 'setupState', { steps: { sources: 'done', languages: 'done', sharedPosts: 'done', primarySources: 'skipped', town: 'skipped', region: 'skipped', textSize: 'done', helperName: 'skipped', extras: 'done' }, running: false, offered: true }, 4)");
       for (const button of ["#settings-btn", "#settings-tab-simple", "#settings-setup"]) {
         await s.click(button);
         await sleep(300);
@@ -1813,7 +1814,7 @@ const scenarios = {
       check("main sources: the outlets of the news, by name", (await s.ev("[...document.querySelectorAll('#pick-dialog .check')].map((c) => c.textContent)")).includes("Weltspiegel"));
       for (const n of [1, 2, 3]) await s.click(`#pick-dialog .check:nth-child(${n}) input`);
       check("…three at most", (await s.ev("document.querySelectorAll('#pick-dialog input:disabled').length")) > 0);
-      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 3)", (v) => v?.steps.primarySources === "done"))?.steps.primarySources === "done");
+      check("…stored in the order chosen, and the setup step with them", (await s.until("window.__fedi.storage.get('PROFILE', 'primarySources', 1)", (p) => p?.length === 3))?.length === 3 && (await s.until("window.__fedi.storage.get('PROFILE', 'setupState', 4)", (v) => v?.steps.primarySources === "done"))?.steps.primarySources === "done");
       await s.click("#pick-done");
       check("…and named in the settings, which are still open", (await s.until("document.querySelector('#settings-page-sources .set__value').textContent", (t) => t.split(",").length === 3)).split(",").length === 3 && /settings/.test(await s.ev(Q.dialog)));
       await s.click("#settings-tab-simple");
