@@ -65,6 +65,10 @@ export class Masthead {
   private readonly state = el("p", "beside__state");
   private readonly editions = el("div", "pop editions");
   private readonly tabs = el("div", "tabs");
+  /** At the ends of a row that goes on: for a mouse, which can't push it. The keyboard has its arrow keys, a finger the row itself. */
+  private readonly ends: { back: HTMLButtonElement; forth: HTMLButtonElement };
+  /** As wide as the quiet check beside the tabs, whatever that says at the moment (`giveRoom`). */
+  private readonly quiet = el("span", "bar__quiet", getStrings().update.check);
   private readonly update = el("div", "update");
   private readonly topCheck: HTMLButtonElement;
   /** The solid button where there is no bar. */
@@ -76,6 +80,8 @@ export class Masthead {
   private current: ShownEdition | null = null;
   /** The day the date was written on. */
   private day = "";
+  /** The room the tabs had when the current one was last brought into view. */
+  private width = 0;
 
   constructor(private readonly actions: MastheadActions) {
     const s = getStrings();
@@ -129,8 +135,20 @@ export class Masthead {
       to.click();
       to.focus();
     });
+    this.tabs.addEventListener("scroll", () => this.fadeEnds(), { passive: true });
+    const end = (to: "back" | "forth"): HTMLButtonElement => {
+      const b = button(`strip__end strip__end--${to}`, "", () => this.pushTabs(to));
+      b.append(icon(to));
+      b.tabIndex = -1;
+      b.setAttribute("aria-hidden", "true");
+      b.addEventListener("mousedown", (e) => e.preventDefault()); // the focus stays where it is: this one may be gone in a moment
+      return b;
+    };
+    this.ends = { back: end("back"), forth: end("forth") };
+    const strip = el("div", "strip");
+    strip.append(this.tabs, this.ends.back, this.ends.forth);
     const inner = el("div", "wrap bar__in");
-    inner.append(this.tabs, this.update);
+    inner.append(strip, this.update, this.quiet);
     this.bar.append(inner);
     this.bar.hidden = true;
     this.setUpdate({ kind: "silent" });
@@ -265,17 +283,63 @@ export class Masthead {
       tab.setAttribute("aria-selected", String(on));
       tab.tabIndex = on ? 0 : -1;
     }
-    this.fitTabs();
     const tab = this.tabOf.get(id);
-    if (!tab) return;
+    if (!tab) return this.fitTabs();
     if (hadFocus) tab.focus({ preventScroll: true }); // Back turned the page: the row's one stop goes along
+    this.giveRoom();
+    this.centre(tab);
+    this.fadeEnds();
+  }
+
+  /**
+   * The bar is one line, however many tabs there are. Where they don't fit, the row scrolls sideways and fades
+   * where it goes on, with the current one in view: after a change of room again, but never against
+   * somebody who has pushed it along.
+   */
+  private fitTabs(): void {
+    this.giveRoom();
+    const current = [...this.tabOf.values()].find((t) => t.tabIndex === 0);
+    if (current && this.tabs.clientWidth !== this.width) this.centre(current);
+    this.fadeEnds();
+  }
+
+  /**
+   * With many tabs the quiet check goes up into the top line, as it always does in a narrow window, and leaves
+   * them the bar. That depends on the names and the window only, not on what the check says: nothing moves for that.
+   */
+  private giveRoom(): void {
+    const last = this.tabs.lastElementChild;
+    const needed = last instanceof HTMLElement ? last.offsetLeft + last.offsetWidth : 0;
+    const isFull = needed + this.quiet.offsetWidth > this.tabs.parentElement!.parentElement!.clientWidth;
+    this.bar.classList.toggle("bar--full", isFull);
+    this.top.classList.toggle("top--full", isFull);
+  }
+
+  private centre(tab: HTMLElement): void {
+    const row = this.tabs;
+    this.width = row.clientWidth;
     if (row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.clientWidth / 2 + tab.offsetWidth / 2;
   }
 
-  /** More tabs than room: their row runs out at the edge, and the current one is in view. */
-  private fitTabs(): void {
+  /** Fade the ends at which the row goes on. */
+  private fadeEnds(): void {
+    const { scrollLeft, clientWidth, scrollWidth, classList } = this.tabs;
+    const isCut = scrollWidth > clientWidth + 1;
+    classList.toggle("is-cut", isCut);
+    classList.toggle("is-cut-back", isCut && scrollLeft > 1);
+    classList.toggle("is-cut-forth", isCut && scrollLeft < scrollWidth - clientWidth - 1);
+  }
+
+  /** On to the tabs behind an end: the first one that is cut there comes to stand at the other. */
+  private pushTabs(to: "back" | "forth"): void {
     const row = this.tabs;
-    row.classList.toggle("is-cut", row.scrollWidth > row.clientWidth + 1);
+    const edge = this.ends[to].offsetWidth;
+    const [from, until] = [row.scrollLeft + edge, row.scrollLeft + row.clientWidth - edge];
+    const all = [...this.tabOf.values()];
+    const cut = to === "forth" ? all.find((t) => t.offsetLeft + t.offsetWidth > until) : all.filter((t) => t.offsetLeft < from).at(-1);
+    if (!cut) return;
+    const left = to === "forth" ? cut.offsetLeft - edge : cut.offsetLeft + cut.offsetWidth + edge - row.clientWidth;
+    row.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   setFinished(finished: ReadonlySet<ViewId>): void {

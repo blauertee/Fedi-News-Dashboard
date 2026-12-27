@@ -23,6 +23,8 @@ import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag,
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
 const DE = strings("de-DE");
+/** "Next: …", to a section with this name. */
+const goTo = (name, { view } = DE) => view.goTo.section.replace("{section}", name);
 const [outDir = join(tmpdir(), "fedi-front-page"), ...only] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const EVENING = new Date(2026, 11, 25, 17, 5).getTime();
@@ -131,7 +133,7 @@ const STATES = "globalThis.__states = []; new MutationObserver(() => { const now
 
 /** Shared by many: the first of the new stories is the one a new edition leads with. */
 const MANY = Object.fromEntries(Array.from({ length: 4000 }, (_, k) => [String(7000 + k), { favourites: 9, reblogs: 9, at: EVENING, acct: `s${k}@social.invalid` }]));
-const fresh = (n, from = 900, now = EVENING) => Array.from({ length: n }, (_, k) => item(from + k, { ageMin: 0, title: item(from + k).title.replace("Meldung", "Neue Meldung"), section: ["national", "world", "economy", "culture"][k % 4], popularity: 0.95, score: 0.95, ...(k === 0 ? { sharers: MANY } : {}) }, now));
+const fresh = (n, from = 900, now = EVENING) => Array.from({ length: n }, (_, k) => item(from + k, { ageMin: 0, title: item(from + k).title.replace("Meldung", "Neue Meldung"), section: ["national", "world", "business", "culture"][k % 4], popularity: 0.95, score: 0.95, ...(k === 0 ? { sharers: MANY } : {}) }, now));
 const ready = (now = EVENING, count = 60) => seedScript({ items: pool(count, now), lastFetchAt: now });
 
 // ---- scenarios -------------------------------------------------------------------------------
@@ -145,7 +147,7 @@ const scenarios = {
     try {
       const first = await s.ev(Q.order);
       check("an edition is composed from the pool: a larger story and more", first.length === 7, first.length);
-      check("tabs: overview, sections in their order, videos, the rest", (await s.ev(Q.tabs)).join() === "overview,national,world,region,economy,science,culture,sport,videos,more", await s.ev(Q.tabs));
+      check("tabs: overview, sections in their order, videos, the rest", (await s.ev(Q.tabs)).join() === "overview,national,world,region,business,science,culture,sports,videos,more", await s.ev(Q.tabs));
       check("nothing new yet, and it says so", (await s.until(Q.state, (v) => v === DE.update.upToDate)) === DE.update.upToDate);
       await s.shot("first");
       const orders = [];
@@ -253,6 +255,104 @@ const scenarios = {
     } finally { c.close(); }
   },
 
+  /**
+   * Sections follow the news. As many tabs as there can be, in every window: one line that scrolls sideways and fades
+   * where it goes on, the current one in view; the contents list and the buttons go along; a past edition keeps
+   * the sections it had.
+   */
+  async sections() {
+    const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Anschauen", more: "Weitere" };
+    const subjects = ["business", "technology", "science", "health", "culture", "sports"];
+    // Six subjects, home, the world and the region; two more subjects with fewer stories; and some without any.
+    const kinds = ["national", "world", "region", ...subjects, "national", "world", ...subjects, "Religion", undefined];
+    const items = Array.from({ length: 150 }, (_, i) => item(i, { section: kinds[i % kinds.length], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 2, ...(i % 40 === 7 ? pool(4, EVENING)[3] && { kind: "video", video: pool(4, EVENING)[3].video } : {}) }, EVENING));
+    const strip = `(() => {
+      const row = document.querySelector(".tabs"), box = row.getBoundingClientRect(), tabs = [...row.querySelectorAll(".tab")], now = row.querySelector("[aria-selected=true]").getBoundingClientRect();
+      return { bar: Math.round(document.querySelector(".bar").getBoundingClientRect().height), lines: new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size, inView: now.left >= box.left - 1 && now.right <= box.right + 1,
+        cut: row.scrollWidth > row.clientWidth + 1, back: row.classList.contains("is-cut-back"), forth: row.classList.contains("is-cut-forth"), faded: getComputedStyle(row).maskImage !== "none", at: Math.round(row.scrollLeft), end: row.scrollWidth - row.clientWidth };
+    })()`;
+    for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]]) {
+      const s = await session("sections", { width, height, seed: seedScript({ items, lastFetchAt: EVENING }) });
+      try {
+        const asked = new Set();
+        const tabs = await s.ev(Q.tabs);
+        check(`[${width}] as many tabs as there can be, in their order`, tabs.join() === Object.keys(NAMES).join(), tabs);
+        const names = await s.ev("[...document.querySelectorAll('.tab[id^=tab-]')].map((t) => t.textContent)");
+        check(`[${width}] …a subject by the name it has in the dictionary, though nothing has been fetched yet`, names.join() === Object.values(NAMES).join() && (await s.ev("window.__fedi.storage.peek('CACHE', 'topicNames')")) === null, names);
+        const first = await s.ev(strip);
+        check(`[${width}] one line, and nothing pushes the page sideways`, first.bar === 53 && first.lines === 1 && (await s.ev(Q.overflow)) <= 0, first);
+        check(`[${width}] …at its beginning it fades where it goes on, and only there`, first.forth === first.cut && !first.back && first.faded === first.cut && first.cut === width < 1200, first);
+        check(`[${width}] no tab is smaller than elsewhere`, (await s.ev("document.querySelector('.tab').getBoundingClientRect().height")) === 44 && (await s.ev("parseFloat(getComputedStyle(document.querySelector('.tab')).fontSize)")) >= 16);
+        const lost = [], wrong = [];
+        for (const [i, tab] of tabs.entries()) {
+          await s.click(`#tab-${tab}`);
+          const now = await s.ev(strip);
+          if (!now.inView || now.bar !== 53) lost.push([tab, now]);
+          if ((await s.ev("(() => { const t = document.querySelector('.tab[aria-selected=true]'), v = document.getElementById(t.getAttribute('aria-controls')); return !!v && !v.hidden && v.getAttribute('aria-labelledby') === t.id && !/\\s/.test(t.id); })()")) !== true) wrong.push(tab);
+          const button = await s.ev("document.querySelector('.view:not([hidden]) .end .btn')?.textContent ?? ''"), next = tabs[i + 1];
+          if (tab !== "overview" && next && !["videos", "more"].includes(next) && button !== goTo(next === "region" ? DE.view.names.region : NAMES[next])) wrong.push([tab, button]);
+          asked.add(tab);
+        }
+        check(`[${width}] every tab, once chosen, stands in view`, lost.length === 0, lost);
+        check(`[${width}] …belongs to its view, and the button at the end names the next`, wrong.length === 0 && asked.size === 12, wrong);
+        const last = await s.ev(strip);
+        check(`[${width}] the last one: faded at the other end only`, last.back === last.cut && !last.forth && last.at === last.end, last);
+        check(`[${width}] the rest has a big picture, too`, (await s.ev("!!document.querySelector('#view-more .story.lead img')")) === true);
+        await s.shot("rest");
+        // With the keyboard: the row is one stop, its arrow keys go round, Home and End to its ends.
+        await s.ev("document.querySelector('#tab-more').focus()");
+        await s.key("Home");
+        const home = [await s.ev("document.activeElement.id"), await s.ev(strip)];
+        await s.key("End");
+        const end = [await s.ev("document.activeElement.id"), await s.ev(strip)];
+        check(`[${width}] Home and End lead to the ends of the row, into view`, home[0] === "tab-overview" && home[1].inView && home[1].at === 0 && end[0] === "tab-more" && end[1].inView, [home, end]);
+        // Pushed along to look what else there is: that chooses nothing, and stays so whatever arrives.
+        if (last.cut) {
+          await s.click("#tab-overview");
+          await s.ev("document.querySelector('.strip__end--forth').click()");
+          await s.until(strip, (v) => v.at > 0 && v.back);
+          await sleep(500);
+          const pushed = await s.ev(strip);
+          check(`[${width}] pushed along by its end: the view stays`, pushed.at > 0 && (await s.ev(Q.tab)) === "overview", pushed);
+          await s.ev("document.querySelector('.strip__end--back').click()");
+          check(`[${width}] …and back`, (await s.until(strip, (v) => v.at === 0)).at === 0);
+        }
+        await s.click("#tab-overview");
+        const lines = await s.ev("[...document.querySelectorAll('.contents li')].map((l) => [l.dataset.view, l.querySelector('b').textContent])");
+        check(`[${width}] the contents list has the same sections`, lines.map(([v]) => v).join() === Object.keys(NAMES).slice(1).join() && lines.find(([v]) => v === "health")[1] === "Gesundheit", lines);
+        // The offer of new stories stands in the bar, too, and takes its room from the tabs.
+        await s.click("#tab-culture");
+        await s.refreshed(fresh(12));
+        await s.until(Q.update, (u) => u.state === "new", 20_000);
+        const offered = await s.ev(strip);
+        check(`[${width}] news arrive: still one line of tabs, the current one in view`, offered.lines === 1 && offered.inView && (width < 700 || offered.bar === 53) && (await s.ev(Q.overflow)) <= 0, offered);
+        await s.shot("offer");
+        reportErrors(s);
+      } finally { s.close(); }
+    }
+
+    // The next edition has fewer sections; the one before still opens as it was.
+    const s = await session("sections-past", { seed: seedScript({ items, lastFetchAt: EVENING }) });
+    try {
+      const pageId = "window.__fedi.page().id", before = await s.ev(pageId);
+      const health = await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'health').stories.map((x) => x.url)");
+      await s.ev(`window.__fedi.storage.get("CACHE", "wallItems", ${REV.wallItems}).then((w) => window.__fedi.storage.set("CACHE", "wallItems", w.filter((i) => !["health", "sports"].includes(i.filed?.section)).concat(${JSON.stringify(fresh(12))}), ${REV.wallItems})).then(() => window.__fedi.storage.set("CACHE", "editionOutdated", true, 1)).then(() => 1)`);
+      await reload(s.send);
+      const now = await s.until(Q.tabs, (t) => t.length > 0 && !t.includes("health"));
+      check("a subject nobody writes about any more has no tab", now.length > 0 && !now.includes("health") && !now.includes("sports") && now.includes("culture") && (await s.ev(pageId)) !== before, now);
+      await s.click(".when");
+      await s.until("document.querySelectorAll('.editions button').length", (n) => n > 1);
+      await s.ev(`document.querySelector('.editions button[data-edition="${before}"]').click()`);
+      const then = await s.until(Q.tabs, (t) => t.includes("health"));
+      check("…the edition before still has it", then.includes("health") && then.includes("sports"), then);
+      await s.click("#tab-health");
+      check("…and shows what stood there", (await s.ev(Q.tab)) === "health" && (await s.ev("document.querySelectorAll('#view-health .story').length")) === health.length && (await s.ev("document.querySelector('#tab-health').textContent")) === "Gesundheit", health.length);
+      await s.click(".notice__action");
+      check("…back at the current one it is gone again", !(await s.until(Q.tabs, (t) => !t.includes("health"))).includes("health"));
+      reportErrors(s);
+    } finally { s.close(); }
+  },
+
   /** (4) Tabs, Back and Forward, places. */
   async places() {
     const s = await session("places", { seed: ready() });
@@ -263,7 +363,7 @@ const scenarios = {
       check("a section shows all of its stories at once", national.length >= 6 && (await s.ev("window.__fedi.page().blocks.find((b) => b.section === 'national').stories.length")) === national.length, national.length);
       await s.ev("scrollTo(0, 400)");
       await sleep(500);
-      await s.ev(`[...document.querySelectorAll(".end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).click()`);
+      await s.ev(`[...document.querySelectorAll(".end .btn")].find((b) => b.textContent === ${JSON.stringify(goTo(DE.view.names.world))}).click()`);
       check("\"Next\" leads on, from the top", (await s.ev(Q.tab)) === "world" && (await s.ev(Q.scroll)) === 0);
       check("…and marks the section as gone through", (await s.ev("document.querySelector('#tab-national').classList.contains('is-finished')")) === true);
       check("…with the view as the place of the keyboard", (await s.ev("document.activeElement.id")) === "view-world");
@@ -292,15 +392,15 @@ const scenarios = {
       await started(s.send);
       await s.until("!!document.querySelector('.view .story')", Boolean);
       check("later than that: at the overview, from the top", (await s.ev(Q.tab)) === "overview" && (await s.ev(Q.scroll)) === 0, [await s.ev(Q.tab), await s.ev(Q.scroll)]);
-      await s.send("Page.navigate", { url: `${URL_}#sport` });
-      check("an address that names a view opens it", (await s.until(Q.tab, (t) => t === "sport")) === "sport");
+      await s.send("Page.navigate", { url: `${URL_}#sports` });
+      check("an address that names a view opens it", (await s.until(Q.tab, (t) => t === "sports")) === "sports");
 
       await s.click("#tab-overview");
       const lines = await s.ev("[...document.querySelectorAll('.contents li')].map((l) => [l.dataset.view, l.querySelector('.contents__first').textContent, l.classList.contains('is-finished')])");
       check("the contents list every view with its first headline", lines.length === 9 && lines.every(([, t]) => t.length > 0) && lines[0][0] === "national" && lines[0][2] === true && lines[1][2] === false, lines);
-      check("its button leads to the first one still open", (await s.ev("document.querySelector('.contents__go').textContent")) === DE.view.goTo.world);
+      check("its button leads to the first one still open", (await s.ev("document.querySelector('.contents__go').textContent")) === goTo(DE.view.names.world));
       await s.ev("document.querySelector('.contents li:nth-child(4) button').click()");
-      check("the whole line is the way in", (await s.ev(Q.tab)) === "economy");
+      check("the whole line is the way in", (await s.ev(Q.tab)) === "business");
       await s.click("#tab-more");
       const end = await s.ev("document.querySelector('.view:not([hidden]) .end').textContent");
       check("the last view ends the edition, without promising a time", end.includes("Das war die Abendausgabe.") && end.includes(DE.edition.next) && !/\d\d?:\d\d|\d Uhr/.test(end), end);
@@ -436,12 +536,12 @@ const scenarios = {
         await s.key("Escape");
         check("…and closes with Esc", (await s.until(Q.dialog, (d) => d === null)) === null);
         await sleep(300);
-        await s.click("#tab-sport");
+        await s.click("#tab-sports");
         await s.click(open);
         await s.until(Q.dialog, Boolean);
         await sleep(200);
         await s.ev("history.back()");
-        check("…the browser's Back closes it, and only it", (await s.until(Q.dialog, (d) => d === null)) === null && (await s.ev(Q.tab)) === "sport");
+        check("…the browser's Back closes it, and only it", (await s.until(Q.dialog, (d) => d === null)) === null && (await s.ev(Q.tab)) === "sports");
         await sleep(300);
         await s.ev("history.back()");
         check("…the next Back leaves the view", (await s.until(Q.tab, (t) => t === "overview")) === "overview");
@@ -1418,12 +1518,12 @@ const scenarios = {
       await s.key("ArrowDown");
       check("Down scrolls the page, it doesn't turn it", (await s.ev(Q.tab)) === "national");
       await s.ev("(() => { const a = document.querySelector('.view:not([hidden]) .item .title a'); a.focus(); window.__left = a; return 0; })()");
-      await s.ev(`[...document.querySelectorAll(".view:not([hidden]) .end .btn")].find((b) => b.textContent === ${JSON.stringify(DE.view.goTo.world)}).focus(); 0`);
+      await s.ev(`[...document.querySelectorAll(".view:not([hidden]) .end .btn")].find((b) => b.textContent === ${JSON.stringify(goTo(DE.view.names.world))}).focus(); 0`);
       await s.key("Enter");
       await s.until(Q.tab, (t) => t === "world");
       await s.ev("history.back()");
       await s.until(Q.tab, (t) => t === "national");
-      check("after Back the keyboard is where it was", (await s.until("document.activeElement.textContent", (t) => t === DE.view.goTo.world)) === DE.view.goTo.world, await s.ev("document.activeElement.tagName + document.activeElement.id"));
+      check("after Back the keyboard is where it was", (await s.until("document.activeElement.textContent", (t) => t === goTo(DE.view.names.world))) === goTo(DE.view.names.world), await s.ev("document.activeElement.tagName + document.activeElement.id"));
       const at = await s.ev("(() => { scrollTo(0, 0); const a = document.querySelector('.view:not([hidden]) .item .title a'); const r = a.getBoundingClientRect(); return [r.left + 20, r.top + 10]; })()");
       for (const type of ["mousePressed", "mouseReleased"]) await s.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "middle", clickCount: 1 });
       check("a story opened with the middle button is read, too", (await s.until("document.querySelector('.view:not([hidden]) .item').classList.contains('is-read')", Boolean)) === true);
@@ -1545,7 +1645,7 @@ const scenarios = {
         check(`${tag} …seen, so no other tab says it again`, (await s.until(`${state}.then((h) => h.notice)`, (n) => n === null)) === null && (await s.ev(Q.notice)) === said);
         const world = JSON.stringify(await s.ev(Q.boxes));
         if (simple) {
-          await s.click("#tab-sport");
+          await s.click("#tab-sports");
           check(`${tag} …and gone with the next step`, (await s.ev(Q.notice)) === null);
         } else {
           await s.click(".notice__action");
@@ -1658,7 +1758,7 @@ const scenarios = {
     const there = ["Alpbach", "Innerwald"];
     const items = pool(60, EVENING).map((i, k) => {
       const { near, ...rest } = i;
-      return { ...rest, filed: { section: i.section === "region" ? "economy" : (i.section ?? "world") }, ...(i.section === "region" ? { title: `${there[k % 2]}: ${i.title}`, kind: "article", video: undefined } : {}) };
+      return { ...rest, filed: { section: i.section === "region" ? "business" : (i.section ?? "world") }, ...(i.section === "region" ? { title: `${there[k % 2]}: ${i.title}`, kind: "article", video: undefined } : {}) };
     });
     const fake = server({ regionNames: ["Innerwald"] });
     const s = await session("region", { route: fake.route, seed: seedScript({ items, lastFetchAt: EVENING, region: false }) });
@@ -1718,7 +1818,7 @@ const scenarios = {
       return pool(60, EVENING).map((i) => {
         const { near, ...rest } = i;
         const local = i.section === "region" && i.kind === "article" && left-- > 0;
-        return { ...rest, filed: { section: i.section === "region" ? "economy" : (i.section ?? "world") }, ...(local ? { title: `${there[left % 2]}: ${i.title}`, popularity: 0, score: 0 } : {}) };
+        return { ...rest, filed: { section: i.section === "region" ? "business" : (i.section ?? "world") }, ...(local ? { title: `${there[left % 2]}: ${i.title}`, popularity: 0, score: 0 } : {}) };
       });
     };
     const set = async (s) => {
@@ -1841,8 +1941,8 @@ const scenarios = {
         };
         await look("overview");
         const said = await s.ev("[document.querySelector('#tab-national').textContent, document.querySelector('.contents li[data-view=national] b').textContent, document.querySelector('.contents__go').textContent]");
-        const goTo = strings(profile.uiLocale ? "en-US" : "de-DE").view.goTo.national.replace("{country}", called);
-        check(`${what}: tab, contents and the button below them say "${called}"`, said.join("|") === [called, called, goTo].join("|"), said);
+        const button = goTo(called, strings(profile.uiLocale ? "en-US" : "de-DE"));
+        check(`${what}: tab, contents and the button below them say "${called}"`, said.join("|") === [called, called, button].join("|"), said);
         for (const tab of await s.ev(Q.tabs)) {
           await s.click(`#tab-${tab}`);
           await look(`view ${tab}`);
