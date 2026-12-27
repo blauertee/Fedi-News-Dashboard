@@ -143,7 +143,7 @@ export class FrontPage {
     watchShort();
     this.masthead.watchBar();
     hideWhileReading(window, [this.masthead.bar]);
-    holdPlace(window, this.masthead.bar, () => this.built.get(this.view)?.querySelectorAll(".story, .stub, .block__title, .lines li, .contents li, .end") ?? []);
+    holdPlace(window, this.masthead.bar, () => this.built.get(this.view)?.querySelectorAll(".story, .stub, .rest, .block__title, .lines li, .contents li, .end") ?? []);
 
     history.scrollRestoration = "manual";
     window.addEventListener("scroll", () => this.placeSoon(), { passive: true });

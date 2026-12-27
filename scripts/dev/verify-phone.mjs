@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { phone } from "./android-page.mjs";
 import { sleep } from "./cdp.mjs";
-import { HOUR, REV, TOPICS, pool, rawStatus, server } from "./front-page.fixtures.mjs";
+import { HOUR, REV, TOPICS, item, manyTabs, pool, rawStatus, server } from "./front-page.fixtures.mjs";
 import { parseForecast } from "../../public/dist/startpage/weather/OpenMeteoProvider.js";
 
 const outDir = process.argv[2] ?? join(tmpdir(), "fedi-phone");
@@ -43,6 +43,7 @@ const PHONES = [
   { name: "sideways, small, camera left", width: 740, height: 360, insets: { left: 44, bottom: 21 } },
   { name: "upright", width: 360, height: 800, insets: { top: 40, bottom: 24 } },
   { name: "upright, large", width: 412, height: 915, insets: { top: 48, bottom: 24 } },
+  { name: "small tablet upright", width: 600, height: 960, insets: { top: 24, bottom: 24 } },
   { name: "tablet upright", width: 800, height: 1280, insets: { top: 24, bottom: 24 } },
   { name: "tablet sideways", width: 1280, height: 800, insets: { top: 24, bottom: 24 } },
 ];
@@ -140,7 +141,7 @@ async function layouts() {
       const top = await s.ev(chrome);
       const share = (top - (p.insets.top ?? 0)) / p.height;
       check(`the lines at the top take ${Math.round(share * 100)} % of the height`, share <= (isShort ? CHROME_SHORT : CHROME_TALL), top);
-      if (p.width < 700 || isShort) check("…which is one line and the tabs, or one for both", (await s.ev("(() => { const r = [...document.querySelectorAll('.when, #weather-btn, #menu-btn')].map((e) => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; }); return Math.max(...r) - Math.min(...r); })()")) < 8);
+      if (p.width < 500 || isShort) check("…which is one line and the tabs, or one for both", (await s.ev("(() => { const r = [...document.querySelectorAll('.when, #weather-btn, #menu-btn')].map((e) => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; }); return Math.max(...r) - Math.min(...r); })()")) < 8);
       const bad = await s.ev(faults(".app", p));
       check("the overview keeps clear of edges, camera and bars; every button is a finger wide", bad.length === 0, bad);
       check("the tabs are one line that can be pushed along", await s.ev("(() => { const t = document.querySelector('.tabs'); const ys = new Set([...t.children].map((c) => Math.round(c.getBoundingClientRect().y))); return ys.size === 1 && (t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).overflowX === 'auto'); })()"));
@@ -295,11 +296,105 @@ async function sizes() {
   }
 }
 
+/** As many sections as there can be, a long rest behind the line at the end of one, and stories that arrive meanwhile. */
+async function sections() {
+  const items = manyTabs(NOW, 160);
+  const fresh = Array.from({ length: 12 }, (_, k) => item(900 + k, { ageMin: 0, section: ["national", "world", "business", "culture"][k % 4], popularity: 0.95, score: 0.95 }, NOW));
+  const strip = `(() => {
+    const row = document.querySelector(".tabs"), box = row.getBoundingClientRect(), now = row.querySelector("[aria-selected=true]").getBoundingClientRect(), all = [...row.children].map((t) => Math.round(t.getBoundingClientRect().top));
+    return { tabs: row.children.length, lines: new Set(all).size, room: Math.round(box.width), inView: now.left >= box.left - 1 && now.right <= box.right + 1, cut: row.scrollWidth > row.clientWidth + 1, faded: getComputedStyle(row).maskImage !== "none",
+      arrows: [...document.querySelectorAll(".strip__end")].filter((b) => b.checkVisibility()).length, bar: Math.round(document.querySelector(".bar").getBoundingClientRect().height) };
+  })()`;
+  /** Where "Check for news" is: on the page, and in the menu. */
+  const checks = "(() => { const seen = (q) => [...document.querySelectorAll(q)].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.className.match(/top__check|top__again|btn--text/)?.[0]); return seen('.top__check, .top__again, .update .btn--text'); })()";
+  for (const p of [PHONES[0], PHONES[2], PHONES[3], PHONES[5], PHONES[7]]) {
+    const isShort = p.height < 500;
+    const hasMenu = isShort || p.width < 700;
+    console.log(`\ntwelve sections, ${p.name}, ${p.width}×${p.height}`);
+    const s = await start({ ...p, items });
+    try {
+      const first = await s.ev(strip);
+      check(`twelve tabs in one line of ${first.room} px, which fades where it goes on`, first.tabs === 12 && first.lines === 1 && first.cut === first.faded && first.cut === p.width < 1200 && first.room >= 200 && (!isShort || first.bar <= 48), first);
+      check("…without the arrows a mouse gets", first.arrows === 0, first);
+      const where = await s.ev(checks);
+      check(`one way to check for news: ${where.join() || "in the menu"}`, where.join() === (isShort || (hasMenu && p.width >= 544) ? "top__again" : hasMenu ? "" : "top__check"), where);
+      if (hasMenu) {
+        await s.tap("#menu-btn");
+        const inMenu = await s.ev("[...document.querySelectorAll('#top-actions button')].filter((b) => b.checkVisibility())[0].className.includes('top__check')");
+        check("…it is the first thing in the menu, where the line has no room for it", inMenu === (where.length === 0), inMenu);
+        await s.back();
+      }
+      const lost = [];
+      for (const tab of await s.ev("[...document.querySelectorAll('.tab')].map((t) => t.id)")) {
+        await click(s, `#${tab}`);
+        const now = await s.ev(strip);
+        if (!now.inView || now.lines !== 1 || now.bar !== first.bar) lost.push([tab, now]);
+        const wrong = await s.ev(faults(".app", p));
+        if (wrong.length) lost.push([tab, wrong]);
+      }
+      check("each of them, once chosen: its tab in view, nothing over the edge", lost.length === 0, lost);
+
+      await click(s, "#tab-national");
+      const stories = "document.querySelectorAll('#view-national .story').length";
+      const before = await s.ev(stories);
+      await s.ev(`scrollTo(0, document.querySelector("#view-national .rest").getBoundingClientRect().top + scrollY - ${p.height * 0.6})`);
+      await sleep(400);
+      const line = await s.ev("(() => { const l = document.querySelector('#view-national .rest'), r = l.getBoundingClientRect(); return { height: r.height, wide: r.width / document.querySelector('#view-national').clientWidth, text: l.textContent }; })()");
+      check(`"${line.text}": a line as wide as the page, easy to hit`, line.height >= 48 && line.wide > 0.98 && /^Deutschland: \d+ weitere Meldungen$/.test(line.text), line);
+      await s.shot(join(outDir, `rest-closed-${p.width}.png`));
+      const y = await s.ev("scrollY");
+      await s.tap("#view-national .rest");
+      await s.until(stories, (n) => n > before + 100);
+      await sleep(400);
+      const opened = await s.ev(`(() => { const all = [...document.querySelectorAll('#view-national .story')].slice(${before}, ${before} + 4).map((e) => Math.round(e.getBoundingClientRect().left)); return { columns: new Set(all).size, line: !!document.querySelector('#view-national .rest') }; })()`);
+      check("opened in place: the page stays where it is", (await s.ev("scrollY")) === y && !opened.line, [y, await s.ev("scrollY")]);
+      check("…in as many columns as the list above", opened.columns === (isShort || p.width >= 1200 ? 2 : 1), opened);
+      const wrong = await s.ev(faults(".app", p));
+      check("…and nothing over the edge", wrong.length === 0, wrong);
+      await s.shot(join(outDir, `rest-open-${p.width}.png`));
+
+      await s.ev("scrollTo(0, 1e6)");
+      await sleep(400);
+      const end = await s.ev("(() => { const e = document.querySelector('#view-national .end'), b = [...e.querySelectorAll('.btn')].map((x) => x.getBoundingClientRect()); return { height: e.getBoundingClientRect().height, tall: Math.min(...b.map((r) => r.height)), row: Math.abs(b[0].top + b[0].height / 2 - b[1].top - b[1].height / 2) < 2, text: b.length }; })()");
+      check("the section's end: both ways on, a finger high", end.text === 2 && end.tall >= FINGER, end);
+      if (isShort) check("…side by side, all of it on one screen", end.row && end.height < p.height - 44 - (p.insets.top ?? 0) - (p.insets.bottom ?? 0), end);
+      const low = await s.ev(faults(".app", p));
+      check("…and nothing over the edge there", low.length === 0, low);
+      await s.shot(join(outDir, `rest-end-${p.width}.png`));
+
+      await s.ev("scrollTo(0, 0)");
+      await click(s, "#tab-culture");
+      await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(fresh)}, updated: [] }); 0`);
+      await s.until("document.querySelector('.update')?.dataset.state === 'new'", Boolean, 20_000);
+      await sleep(300);
+      const offered = await s.ev(strip);
+      const button = await s.ev("(() => { const b = document.querySelector('.update .btn'), r = b.getBoundingClientRect(); return { seen: b.checkVisibility() && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.btn') === b, text: b.innerText.trim() }; })()");
+      check(`stories arrive: "${button.text}" where one sees it, the current tab still in view`, button.seen && offered.inView && offered.lines === 1 && offered.room >= 120 && (!isShort || offered.bar <= 48), [offered, button]);
+      const over = await s.ev(faults(".app", p));
+      check("…and nothing over the edge", over.length === 0, over);
+      await s.shot(join(outDir, `offer-${p.width}.png`));
+      check("no exceptions", s.real().length === 0, s.real());
+    } finally { s.close(); }
+    await sleep(500);
+  }
+
+  // A handful of stories: one view, hence no tabs. The control stands in the top line then.
+  console.log("\nhardly any news, upright");
+  const s = await start({ ...PHONES[3], items: pool(2, NOW).map((i) => ({ ...i, filed: undefined, section: undefined })) });
+  try {
+    check("one view needs no tabs", !(await s.ev("document.querySelector('.bar').checkVisibility()")));
+    await s.ev(`new BroadcastChannel("fedi-news:wall").postMessage({ type: "refreshed", at: Date.now() + Math.random(), newItems: ${JSON.stringify(fresh)}, updated: [] }); 0`);
+    await s.until("document.querySelector('.top__new')?.checkVisibility() ?? false", Boolean, 20_000);
+    const at = await s.ev("(() => { const [w, m, n] = ['.when', '#menu-btn', '.top__new'].map((q) => document.querySelector(q).getBoundingClientRect()); return { line: Math.abs(w.top + w.height / 2 - m.top - m.height / 2), menu: m.right, below: n.top >= w.bottom - 1 && n.top >= m.bottom - 1 }; })()");
+    check("new stories: the button below the line, the menu still at its end", at.line < 8 && at.menu > PHONES[3].width - 24 && at.below, at);
+  } finally { s.close(); }
+}
+
 /** Turned round, the phone stays at what is being read. */
 async function turning() {
   console.log("\nturned round");
   const upright = { width: 412, height: 915, insets: { top: 48, bottom: 24 } };
-  const s = await start(upright);
+  const s = await start({ ...upright, items: manyTabs(NOW, 160) });
   try {
     const edge = (bar) => `(document.querySelector("${bar}").classList.contains("is-away") ? 0 : document.querySelector("${bar}").getBoundingClientRect().bottom)`;
     /** Remember the first piece that can be read below the bar… */
@@ -330,6 +425,27 @@ async function turning() {
     check("sideways it is the short layout, the top line in the bar", await s.ev("document.documentElement.hasAttribute('data-short') && !!document.querySelector('.bar .top')"));
     await back();
     check("upright everything is back in its place", await s.ev("!document.querySelector('.bar .top') && document.querySelector('.top').nextElementSibling.nextElementSibling === document.querySelector('.bar') && !document.querySelector('.bar').classList.contains('is-away')"));
+    // Deep in the rest of a section, opened before.
+    await click(s, "#tab-national");
+    await s.ev("document.querySelector('#view-national .rest').click()");
+    await s.until("document.querySelectorAll('#view-national .story').length > 120");
+    await sleep(300);
+    for (const y of [6000, 19000]) {
+      await scrollTo("page", y);
+      const story = await mark(".bar", "#view-national .story");
+      await sideways();
+      at = await still(".bar");
+      check(`${y} px down, the rest open: sideways, the same story ("${story}")`, at.ok && (await s.ev("document.querySelectorAll('#view-national .story').length")) > 120, at);
+      await s.shot(join(outDir, `rest-turned-${y}.png`));
+      await back();
+      at = await still(".bar");
+      check("…and upright again", at.ok, at);
+    }
+    const from = await s.ev("scrollY");
+    await s.ev("[...document.querySelectorAll('#view-national .story')].find((e) => e.getBoundingClientRect().top > 100).querySelector('.title a').click()");
+    await s.until("document.querySelector('.reading')?.open");
+    await s.back();
+    check("one of them read, and back: at the same place, all still open", Math.abs((await s.ev("scrollY")) - from) <= 1 && (await s.ev("document.querySelectorAll('#view-national .story').length")) > 120, [from, await s.ev("scrollY")]);
     await scrollTo("page", 0);
     await sideways();
     check("at the top it stays at the top", (await s.ev("scrollY")) === 0);
@@ -447,7 +563,7 @@ async function bridge() {
   } finally { s.close(); }
 }
 
-const parts = { layouts, sizes, turning, backKey, bridge };
+const parts = { layouts, sizes, sections, turning, backKey, bridge };
 const wanted = (process.env.PARTS ?? Object.keys(parts).join()).split(",");
 process.setMaxListeners(50); // one browser after another, each with its own way out
 for (const name of wanted) {

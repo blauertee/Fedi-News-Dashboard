@@ -128,7 +128,7 @@
   .beside > * { justify-content: flex-end; }
   .beside .beside__weather { margin-block: 0; }
   .beside__state { display: none; }
-  .top__menu { display: inline-flex; justify-content: center; margin-right: -.75rem; padding: 0; color: var(--ink); }
+  .top__menu { grid-area: 1 / -2 / auto / -1; display: inline-flex; justify-content: center; margin-right: -.75rem; padding: 0; color: var(--ink); }
   .top--nobar .top__new { grid-column: 1 / -1; margin-block: .25rem .5rem; }
   .beside__tomorrow { display: none; }
   .bar__in { flex-wrap: wrap; gap: 0; }
@@ -151,6 +151,15 @@
   .top__do .top__check { display: grid; grid-template-columns: 1.25rem auto; align-content: center; justify-content: start; row-gap: 0; }
   .top__do .top__check.is-over { display: none; }
   .top__check::after { content: attr(data-said); grid-column: 2; color: var(--muted); font-size: var(--t-s); }
+}
+/* With room for it "Check for news" is a symbol in the line, as on a phone held sideways, and what it found out stands below the weather. */
+@container page (min-width: 34rem) and (max-width: 43.74rem) {
+  .top { grid-template-columns: minmax(0, auto) minmax(2.75rem, 1fr) 2.75rem 2.75rem; }
+  .top__again { grid-area: 1 / 3; display: inline-flex; justify-content: center; padding: 0; color: var(--ink); }
+  .top__do .top__check { display: none; }
+  .beside { padding-right: .5rem; }
+  .beside .beside__weather { margin-block: -.5rem; }
+  .beside__state { display: flex; }
 }
 /* Large text: the date in short. */
 @container page (max-width: 21.99rem) {

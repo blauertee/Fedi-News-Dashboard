@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch, evaluate, sleep, stubNetwork, started, leaving, reload } from "./cdp.mjs";
-import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, name, pool, pressStatus, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
+import { HOUR, MINUTE, REV, TOPICS, clockScript, hashtagState, item, managedTag, manyTabs, name, pool, pressStatus, rawStatus, seedScript, server, weeksOfReading } from "./front-page.fixtures.mjs";
 
 const URL_ = process.env.URL || "http://localhost:8080/";
 const strings = (tag) => JSON.parse(readFileSync(new URL(`../../public/lang/${tag}.json`, import.meta.url), "utf8"));
@@ -262,10 +262,7 @@ const scenarios = {
    */
   async sections() {
     const NAMES = { overview: "Überblick", national: "Deutschland", world: "Welt", region: "Region", business: "Wirtschaft", technology: "Technik", science: "Wissenschaft", health: "Gesundheit", culture: "Kultur", sports: "Sport", videos: "Videos", more: "Weitere" };
-    const subjects = ["business", "technology", "science", "health", "culture", "sports"];
-    // Six subjects, home, the world and the region; two more subjects with fewer stories; and some without any.
-    const kinds = ["national", "world", "region", ...subjects, "national", "world", ...subjects, "Religion", undefined];
-    const items = Array.from({ length: 150 }, (_, i) => item(i, { section: kinds[i % kinds.length], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 2, ...(i % 40 === 7 ? pool(4, EVENING)[3] && { kind: "video", video: pool(4, EVENING)[3].video } : {}) }, EVENING));
+    const items = manyTabs(EVENING);
     const strip = `(() => {
       const row = document.querySelector(".tabs"), box = row.getBoundingClientRect(), tabs = [...row.querySelectorAll(".tab")], now = row.querySelector("[aria-selected=true]").getBoundingClientRect();
       return { bar: Math.round(document.querySelector(".bar").getBoundingClientRect().height), lines: new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size, inView: now.left >= box.left - 1 && now.right <= box.right + 1,

@@ -79,6 +79,20 @@ export function pool(count = 60, now = Date.now()) {
   return items;
 }
 
+/**
+ * A pool with as many tabs as there can be: six subjects, home, the world and the region; two more subjects with fewer stories;
+ * some without any; videos. `more`: that many further stories of home news, for a long rest behind its line.
+ */
+export function manyTabs(now = Date.now(), more = 0) {
+  const subjects = ["business", "technology", "science", "health", "culture", "sports"];
+  const kinds = ["national", "world", "region", ...subjects, "national", "world", ...subjects, "Religion", undefined];
+  const { video } = pool(4, now)[3];
+  return [
+    ...Array.from({ length: 150 }, (_, i) => item(i, { section: kinds[i % kinds.length], outletDomain: `outlet${i % 25}.example`, ageMin: 5 + i * 2, ...(i % 40 === 7 ? { kind: "video", video } : {}) }, now)),
+    ...Array.from({ length: more }, (_, k) => item(150 + k, { section: "national", outletDomain: `outlet${k % 25}.example`, ageMin: 310 + k * 3 }, now)),
+  ];
+}
+
 /** What makes a page's data a newsroom's (src/sources/pageClaim.ts); it came out with the first of `posts` that links it. */
 function published(url, posts) {
   const post = posts.findLast((s) => (s.reblog ?? s).card?.url === url);
