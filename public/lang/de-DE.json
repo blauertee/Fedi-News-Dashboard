@@ -92,6 +92,7 @@
   },
   "view": {
     "tabsLabel": "Bereiche dieser Ausgabe",
+    "homeNews": "Inland",
     "names": {
       "overview": "Überblick",
       "national": "{country}",

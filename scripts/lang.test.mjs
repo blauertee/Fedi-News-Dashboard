@@ -146,6 +146,15 @@ for (const locale of fileLocales) {
   }
 }
 
+// ---- the names of the views -------------------------------------------------------
+
+{
+  // One of them has the country in it. Read past ui/viewNames.ts, "{country}" would be on the page.
+  const files = readdirSync(new URL("src/", root), { recursive: true }).map(String).filter((f) => f.endsWith(".ts") && !/(^|[\\/])(viewNames|Strings)\.ts$/.test(f));
+  const past = files.filter((f) => /\.(goTo|endOf)\b|\bview\.(names|tabs)\b/.test(read(`src/${f}`)));
+  check("the names of the views are read in ui/viewNames.ts only", files.length > 100 && past.length === 0, past.join(", "));
+}
+
 // ---- extension manifest localisation ---------------------------------------------
 
 {

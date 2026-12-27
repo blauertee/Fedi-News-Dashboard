@@ -92,6 +92,7 @@
   },
   "view": {
     "tabsLabel": "Sections of this edition",
+    "homeNews": "Home news",
     "names": {
       "overview": "Overview",
       "national": "{country}",

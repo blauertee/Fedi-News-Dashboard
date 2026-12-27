@@ -131,11 +131,14 @@ export interface Strings {
     overdue: string;
     toCurrent: string;
   };
-  /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. */
+  /** The views of an edition, by `ViewId`: full names, tab names, the way from one to the next. Read them through ui/viewNames.ts. */
   view: {
     tabsLabel: string;
+    /** Fills `{country}` as long as nobody knows which country the user is at home in. */
+    homeNews: string;
     names: {
       overview: string;
+      /** `{country}` — here and in the three groups below */
       national: string;
       world: string;
       region: string;

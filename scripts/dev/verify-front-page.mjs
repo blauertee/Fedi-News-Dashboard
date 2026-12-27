@@ -61,6 +61,16 @@ const Q = {
       .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > edge.right + 1 || r.left < edge.left - 1 || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.matches("input, select"))); })
       .map((e) => (e.id || e.className || e.tagName) + ": " + e.textContent.slice(0, 40));
   })()`,
+  /** Every text of the document, shown or not, and every attribute that has a "{token}" nobody filled in. */
+  raw: `(() => {
+    const found = [];
+    const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.nodeType === 3) { if (!n.parentElement.closest("script, style") && /\\{\\w+\\}/.test(n.data)) found.push(n.parentElement.className + ": " + n.data.trim().slice(0, 80)); }
+      else for (const a of n.attributes) if (/\\{\\w+\\}/.test(a.value)) found.push(n.className + "[" + a.name + "]: " + a.value.slice(0, 80));
+    }
+    return found;
+  })()`,
   // Every control one can see, too small to hit comfortably (44 px, half a pixel of rounding).
   small: `[...document.querySelectorAll("button, select, input:not([type=radio]):not([type=checkbox]), [role=tab], .choice label, .check, summary, .foot a")]
     .filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden" && (!document.querySelector("dialog[open]") || e.closest("dialog[open]")))
@@ -1698,6 +1708,100 @@ const scenarios = {
       check("asked nobody again", fake.regionAsked.length === 4, fake.regionAsked);
       reportErrors(s);
     } finally { s.close(); }
+  },
+
+  /** No text ever shows a "{token}" nobody filled in, whatever is known of the user's country: every view, the settings, the setup, the explanation, past editions. */
+  async tokens() {
+    const weather = { name: "Bern", region: "Kanton Bern, Schweiz", lat: 46.9, lon: 7.4 };
+    const region = { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 };
+    const without = (key) => `window.__fedi.storage.get("CACHE", "edition", ${REV.edition}).then((e) => { ${key}; return window.__fedi.storage.set("CACHE", "edition", e, ${REV.edition}); }).then(() => 1)`;
+    const cases = [
+      ["neither weather nor region", {}, null, "Deutschland"],
+      ["only the weather", { weatherPlace: [weather, 1] }, null, "Schweiz"],
+      ["only a region", { homeRegion: [region, 1] }, null, "Österreich"],
+      ["both", { weatherPlace: [weather, 1], homeRegion: [region, 1] }, null, "Österreich"],
+      ["the English page", { uiLocale: ["en-US", 1], homeRegion: [region, 1] }, null, "Austria"],
+      ["an edition from before the country was known", {}, without("delete e.page.country; delete e.edition.country"), DE.view.homeNews],
+      ["an edition with a country nobody has a name for", {}, without('e.page.country = "QQ"'), DE.view.homeNews],
+    ];
+    for (const [what, profile, change, called] of cases) {
+      const past = change !== null;
+      const s = await session("tokens", { route: server({ regionNames: ["Innerwald"] }).route, seed: seedScript({ items: pool(60, EVENING), lastFetchAt: EVENING, region: false, profile: { explainRanking: [past, 1], ...profile } }) });
+      try {
+        await s.until(Q.order, (o) => o.length > 0);
+        if (change) {
+          await s.ev(change);
+          // The same page once more, as an edition of the day before.
+          await s.ev(`window.__fedi.storage.get("CACHE", "edition", ${REV.edition}).then((e) => window.__fedi.storage.set("CACHE", "pastEditions", [{ ...e.page, id: "before", composedAt: e.page.composedAt - ${24 * HOUR} }], ${REV.pastEditions})).then(() => 1)`);
+          await reload(s.send);
+          await s.until(Q.order, (o) => o.length > 0);
+        }
+        const raw = {};
+        const look = async (where) => {
+          const found = await s.ev(Q.raw);
+          if (found.length > 0) raw[where] = found;
+        };
+        await look("overview");
+        const said = await s.ev("[document.querySelector('#tab-national').textContent, document.querySelector('.contents li[data-view=national] b').textContent, document.querySelector('.contents__go').textContent]");
+        const goTo = strings(profile.uiLocale ? "en-US" : "de-DE").view.goTo.national.replace("{country}", called);
+        check(`${what}: tab, contents and the button below them say "${called}"`, said.join("|") === [called, called, goTo].join("|"), said);
+        for (const tab of await s.ev(Q.tabs)) {
+          await s.click(`#tab-${tab}`);
+          await look(`view ${tab}`);
+          if (tab === "national") check(`${what}: …and so does its end`, (await s.ev("document.querySelector('.view:not([hidden]) .end__title').textContent")).includes(called));
+        }
+        // Read through, "Next" by "Next": the button in the contents goes on to other sections.
+        await s.click("#tab-overview");
+        for (const tab of (await s.ev(Q.tabs)).slice(1)) {
+          await s.click("#tab-overview");
+          await s.click(".view:not([hidden]) .contents__go");
+          await look(`contents before ${tab}`);
+          await s.click(".view:not([hidden]) .end .btn");
+          await look(`after ${tab}`);
+        }
+        if (past) {
+          await s.click("#tab-national");
+          await s.click(".view:not([hidden]) .story [aria-haspopup=menu]");
+          await s.click(".menu [data-action=why]");
+          await s.until("(document.querySelector('#why-dialog .rank')?.innerText ?? '').length > 200", Boolean);
+          await look("the explanation");
+          await s.key("Escape");
+          await s.until(Q.dialog, (d) => d === null);
+          await s.click(".when");
+          await s.until("document.querySelectorAll('.editions button').length", (n) => n > 1);
+          await look("the list of editions");
+          await s.ev("[...document.querySelectorAll('.editions button')].at(-1).click()");
+          await s.until(Q.notice, (n) => (n ?? "").includes("gestern"));
+          await look("a past edition");
+          check(`${what}: a past edition, too`, (await s.ev("document.querySelector('#tab-national').textContent")) === called, await s.ev("document.querySelector('#tab-national').textContent"));
+          await s.click(".notice__action");
+          await s.until(Q.notice, (n) => !(n ?? "").includes("gestern"));
+        }
+        await s.click("#settings-btn");
+        await s.until(Q.dialog, Boolean);
+        await look("the settings");
+        await s.click("#settings-region");
+        await s.ev("(() => { document.querySelector('#settings-region-town').value = 'Alpbach'; return 0; })()");
+        await s.click("#settings-region-search");
+        await s.until("document.querySelectorAll('.region-picker .places .btn').length", Boolean);
+        await look("the region's window");
+        await s.key("Escape");
+        await s.click("#settings-primary");
+        await look("the window with the main sources");
+        await s.key("Escape");
+        await s.until("document.querySelectorAll('dialog[open]').length", (n) => n === 1);
+        await s.click("#settings-tab-simple");
+        await s.click("#settings-setup");
+        await s.until("!!document.querySelector('#setup')", Boolean);
+        for (let i = 0; i < 12 && (await s.ev("!!document.querySelector('#setup [data-next]')")); i++) {
+          await look(`the setup, step ${i + 1}`);
+          await s.click("#setup [data-next]");
+        }
+        await look("the setup, at its end");
+        check(`${what}: no text with a token nobody filled in`, Object.keys(raw).length === 0, raw);
+        reportErrors(s);
+      } finally { s.close(); }
+    }
   },
 
   /** Satire: an outlet nobody marked, by the shipped data; then one marked in the settings, and the mark taken off again. */

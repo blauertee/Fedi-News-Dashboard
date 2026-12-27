@@ -1,10 +1,12 @@
 import type { InnerViewId, ViewId } from "./frontPageModel.js";
 import { format, getLocale, getStrings } from "../lang/Strings.js";
-import { countryName, countryOfLocale } from "../lang/countries.js";
+import { countryName } from "../lang/countries.js";
 
 /**
- * What the views are called. All but one are words of the locale files; the section of the
- * user's own country is called by its name, which the browser knows in every language.
+ * What the views are called — the only place that reads `view.names`, `tabs`, `goTo` and `endOf`
+ * (scripts/lang.test.mjs sees to that). All but one are words of the locale files; the section of
+ * the user's own country is called by its name, which the browser knows in every language, and
+ * "home news" as long as nobody knows which country that is.
  */
 
 let country: string | null = null;
@@ -15,9 +17,9 @@ export function setViewCountry(code: string | null | undefined): void {
 }
 
 const named = (text: string): string => {
-  if (!text.includes("{country}")) return text;
-  const code = country ?? countryOfLocale([getLocale()]);
-  return format(text, { country: code ? countryName(code, getLocale()) : "" });
+  const name = country === null ? null : countryName(country, getLocale());
+  // A code the browser has no name for comes back as it is.
+  return format(text, { country: name === null || name === country ? getStrings().view.homeNews : name });
 };
 
 export const viewName = (id: ViewId): string => named(getStrings().view.names[id]);

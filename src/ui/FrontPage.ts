@@ -510,7 +510,6 @@ export class FrontPage {
 
   private syncContents(nav: HTMLElement | null = this.main.querySelector<HTMLElement>(".contents")): void {
     if (!nav) return;
-    const s = getStrings().view;
     for (const li of nav.querySelectorAll<HTMLElement>("li")) {
       const done = this.finished.has(li.dataset["view"] as ViewId);
       li.classList.toggle("is-finished", done);
@@ -522,7 +521,7 @@ export class FrontPage {
     go.hidden = open === null;
     if (open) {
       go.dataset["to"] = open.id;
-      go.replaceChildren(s.goTo[open.id as InnerViewId], icon("right"));
+      go.replaceChildren(viewGoTo(open.id as InnerViewId), icon("right"));
     }
     nav.querySelector<HTMLElement>(".contents__all")!.hidden = open !== null;
   }
