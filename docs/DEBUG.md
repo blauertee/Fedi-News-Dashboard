@@ -218,7 +218,7 @@ answer fails after 45 seconds, by name (`replies.mjs`).
   way, those to localhost too, and then a page doesn't start.
 
 ```bash
-npm run build && make extension app
+npm run build && make extension app android
 node scripts/dev/verify-all.mjs --firefox ~/firefox/firefox --out /tmp/checks   # [name …] for some
 ```
 
@@ -431,6 +431,30 @@ node --experimental-websocket scripts/dev/verify-video.mjs [--offline] /tmp/vide
 `shifted-clock.mjs` runs every node suite with the wall clock moved, from two days back to
 400 days ahead: a suite that fixes "now" while something in its path reads the real clock
 passes today and fails some day. Not part of `npm test` (it takes five times as long).
+
+### The Android app without a phone
+
+`android-page.mjs` opens the app's own bundle (`dist-android/www`) in headless Chrome as a phone would have it: at its
+address `https://localhost/`, with touch, a phone's screen, its cut-out and system bars (as `--safe-area-inset-*`, the way
+Capacitor hands them over), and a stand-in for the bridge — native requests, storage, the browser tab over the app, Back, coming from and to
+the background, the bars. It notes what the app asks of the phone. No request leaves the computer.
+
+It is a desktop Chrome with a stand-in, not a WebView with the native parts: those are in [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md#4-on-a-real-phone).
+
+- `verify-phone.mjs` — the layout and what a phone does to it: seven screens (sideways with the cut-out on either side,
+  upright, tablets) in three text sizes, every view, the menu, the list of editions, every window, the player and the reading view: nothing over the edge,
+  nothing under the cut-out or a bar, 44 px for a finger, the lines at the top within their share of a short screen, every window's last control to
+  be reached. Then: the line at the top goes and comes, turning the phone keeps the place (page and article), Back from everything there is, the
+  sign-in and every way it can end, videos, the settings' file. `PARTS=turning,backKey` runs some, `WWW=<dir>` looks at another build's bundle.
+- `verify-reader.mjs` — the reading view: Mozilla's real Readability and the browser's real parser on made-up pages, hostile ones among
+  them (`scripts/reader.fixtures.mjs`, `scripts/fixtures/reader`); what is asked of whom, and that it is without cookies, Referer
+  and the app's name; each reason for showing none; the way back, out, on, and to other reports.
+
+```bash
+npm run build && make android
+node --experimental-websocket scripts/dev/verify-phone.mjs /tmp/phone-shots
+node --experimental-websocket scripts/dev/verify-reader.mjs /tmp/reader-shots
+```
 
 The seeds write the stores directly, so they mirror the storage keys/revisions
 (`REV` in `front-page.fixtures.mjs`, `seed.js`) — bump them there when a revision

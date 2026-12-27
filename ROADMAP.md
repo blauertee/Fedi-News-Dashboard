@@ -112,7 +112,7 @@ _Storage seam_
 - [x] Versioned `profile.json` export/import (topic tree + per-topic affinity and locks, hidden websites, the user-edited knobs, language); secrets, cache and the account-bound feed source never exported. Ranking & topic knobs are config defaults, not per-user, so they aren't in the profile.
 - [x] Strict import: size cap, app id, envelope version, key whitelist, value checks, per-key revision (other revisions skipped and named, no migration); confirmation, then replace under the refresh lock, other tabs reload
 - [x] "Back up or move your settings" in Settings (dev page, standalone, extension)
-- [ ] Android: needs a file-saving plugin (Filesystem/Share) — the buttons are hidden there for now
+- [x] Android: a small plugin of the app's own opens the system's "Save as …" window
 - [x] **Done when:** export → wipe → import restores interests and knobs unchanged (`scripts/profile.test.mjs`, `scripts/dev/verify-profile.mjs`; in Firefox: `scripts/dev/verify-profile-firefox.mjs`).
 
 **1F · Source discovery & following** — _needs 1B; intentionally last in Phase 1_
@@ -167,8 +167,8 @@ _Storage seam_
       storage proxy over messaging + the `offscreen` permission; the tab refreshes itself when due
 - [ ] Optional cross-device profile sync of a **compact subset** (knobs + blocked-outlet domains only,
       never the tree) via `storage.sync`; optional WebCrypto token-at-rest
-- [ ] _(experimental)_ In-app reader: DNR-unblocked iframe and/or `@mozilla/readability` + DOMPurify
-      Reader View — best-effort; new-tab stays the fallback
+- [x] ~~In-app reader~~ — Firefox has a reader view of its own; the Android app has one built in (Phase 3), which
+      the Chrome build could take over
 - [x] Firefox, installable for real: Mozilla **unlisted** signing via `make ext-sign`
       (`scripts/sign-firefox.mjs`: credentials from `.env.amo`, clean tree, version newer than
       `release/firefox-versions.json`, build, `web-ext lint`, `git archive` source + reviewer README,
@@ -208,11 +208,11 @@ _Storage seam_
 - [x] Extension: YouTube's Referer from a tab-scoped DNR session rule, installed on the first
       YouTube play and removed on close (`declarativeNetRequestWithHostAccess`, no install warning);
       ARD Mediathek not offered in the Chrome-family extension (its CSP admits only web parents);
-      Android plays files only; `file://` doesn't offer YouTube
+      `file://` doesn't offer YouTube
 - [x] Verified in real browsers: `verify-firefox.mjs --video` (Firefox 162 extension) and
       `verify-video.mjs` (dev page + Chrome extension): every provider reaches playback
-- [ ] Later: Dailymotion / ZDF if they become embeddable here; Android provider players behind a
-      vetted pop-up policy; HLS via a vendored hls.js if a real source ever needs it
+- [x] Android: provider players in the app, in a `sandbox` without pop-ups and top navigation _(not yet seen on a phone)_
+- [ ] Later: Dailymotion / ZDF if they become embeddable here; HLS via a vendored hls.js if a real source ever needs it
 
 ## The front page in editions
 
@@ -248,8 +248,9 @@ What a release would still want, in rough order; how to check the first is in
 - [ ] **Tried on a real Windows computer**, signed and installed: a tab left open overnight, a start
       without a connection, two tabs, 125 % and 150 % scaling with large text, signing out
 - [ ] Background refresh in Chrome and Edge (why not: above); public store listings
-- [ ] Android: saving and loading the settings file, provider video players, a release build
-- [ ] In-app reader; syncing settings between devices by itself
+- [ ] **The Android app tried on a real phone** ([docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md#4-on-a-real-phone)): the
+      WebView, the native parts and the tab for signing in were only ever seen through a stand-in; then a release build
+- [ ] Syncing settings between devices by itself
 - [ ] The interface in more languages than German and English; topics are known in those two
 
 ## Phase 3 — Later (keep the routes open; build nothing that blocks them)
@@ -268,6 +269,11 @@ What a release would still want, in rough order; how to check the first is in
         `AuthFlow.codeFromReturn()` to a promise for it
   - [x] `Opener` seam — `window.open`/`target="_blank"` would navigate the WebView
         away and destroy the wall; on Android a tile opens a Custom Tab instead
+  - [x] Working again after the page became an edition with sections: Back, the sign-in given up, no cookies, old charsets,
+        the settings file, provider videos, system bars and cut-outs
+  - [x] Reading view in the app (`src/reader`, `ui/ReadingView`): Readability, a strict allowlist, a sentence and the
+        browser where a page gives no article
+  - [x] A phone held sideways (`styles/phone.css`); one line at the top of every narrow window
   - [x] `make apk` / `make apk-release` from the committed `android/` project, folded
         into the default `make` and skipped with a notice when no Android SDK is present
   - [ ] Release AAB + Play Store submission (icons, privacy policy, signing key)

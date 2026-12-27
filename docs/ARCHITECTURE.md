@@ -21,6 +21,8 @@ public/                     Static assets served as-is (the dev surface)
     interests.css           Interests: a topic, less, more
     setup.css               Sign-in and the setup checklist: one calm column
     video.css               The video player
+    reading.css             The reading view
+    phone.css               A phone held sideways: everything that is different there, in one place
     discover.css            Find news sources
   dist/                     tsc output (git-ignored)
 
@@ -73,15 +75,21 @@ src/                        TypeScript only — compiled to native ES modules
       DataConsent.ts        Firefox's optional consent to send a town: its name to the place search, the weather's rough position
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
-    open/                   Leaving the app (the v1 reader)
+      DeviceBars.ts         Clock, battery, buttons: legible on the app's colours, gone while a video plays
+      pageUserAgent.ts      What the app says it is when it asks for an article: a browser on some phone
+    back/
+      BackKey.ts            Android's Back: one handler, and `firstThatApplies`
+    open/                   Opening a story, leaving the app
       Opener.ts             open / openArticle: new tab (web) vs Chrome Custom Tab (Android)
+      InAppReaderOpener.ts  Articles go to the app's own reading view, everything else out (Android)
       ReaderOpener.ts       Firefox desktop: articles in the browser's reader view, with a way out of its dead ends
       readable.ts           Has a page anything to show in the reader? (from its HTML; pure, linear time)
     video/                  What the video player's provider iframes can do per target
       EmbedSupport.ts       Dev page / file:// (origin as Referer or none), extension
-                            (tab-scoped DNR session rule for YouTube's Referer), Android (files only)
+                            (tab-scoped DNR session rule for YouTube's Referer), Android (a tighter
+                            sandbox; none where a frame could reach the native bridge)
     files/                  Handing the user a file / picking one (profile backup)
-      FileTransfer.ts       Blob + <a download> and <input type=file> (web); unsupported on Android
+      FileTransfer.ts       Blob + <a download> and <input type=file> (web); Android's "Save as …" (FileSaverPlugin.java)
     net/                    Network / transport facade
       NetBackend.ts         Interface + NetRequest/NetResponse
       FetchNetBackend.ts    Dev page + extension (plain fetch)
@@ -114,6 +122,10 @@ src/                        TypeScript only — compiled to native ES modules
     MastodonApi.ts          Thin client over the Mastodon endpoints used (timeline, lists, follow, search…)
     accounts.ts             Full account / relationship shapes + mappers (shared with home-server lookups)
     acct.ts                 Fediverse addresses: parse (@u@d, URLs), qualify, compare
+  reader/                   An article out of a publisher's page, as plain data — see "The reading view"
+    ArticleReader.ts        Asks for the page when a story is opened, keeps the last few in memory; why there is none
+    extract.ts              Readability on an inert copy, then headline, author, date, text; what isn't an article
+    sanitize.ts             The allowlist: which elements and attributes become data, all else is left out (pure)
   pipeline/                 The data pipeline (one class per stage)
     Pipeline.ts             Orchestrates the stages, emits NewsItems progressively
     statusLinks.ts          Posts without a card: article link, headline and teaser from the post's HTML (pure)
@@ -231,6 +243,8 @@ src/                        TypeScript only — compiled to native ES modules
     ProfileTransferSection.ts  Settings block: save / load the profile file, confirmation dialog
     LogoutDialog.ts         Logout confirm: keep the profile on this device, or wipe it
     VideoPlayerDialog.ts    Video player (modal, outside the edition): build, play, tear down
+    ReadingView.ts          The reading view: bar, text, or why there is none; articleDom.ts: elements from the data
+    phone.ts                Says on <html> whether the screen is a phone's held sideways (`data-short`)
     watchQueue.ts           "Watch all": the finite, user-started queue as a pure state machine
     plainStatus.ts          Errors / offline / signed out in words for the reader; technical text behind it
     dom.ts                  el(): build small DOM pieces without innerHTML
@@ -243,7 +257,8 @@ src/                        TypeScript only — compiled to native ES modules
   config/
     Config.ts               AppConfig + DEFAULT_CONFIG; loads public/config.json
     settings.ts             Knob type interfaces (values live in config.json)
-    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts, sourcesConfig.ts, regionConfig.ts  The large slices, with their defaults
+    topicsConfig.ts, hashtagConfig.ts, languageConfig.ts, sourcesConfig.ts, regionConfig.ts, readerConfig.ts  The large
+                            slices, with their defaults
   lang/
     Strings.ts              Strings type + loader for public/lang/<locale>.json;
                             format / plural / Intl number, clock, day, list
@@ -262,6 +277,7 @@ src/                        TypeScript only — compiled to native ES modules
 scripts/
   build-standalone.mjs      Bundle to one portable file:// HTML
   build-extension.mjs       Bundle to an MV3 extension per browser (make extension)
+  build-android.mjs         Bundle for the Android app: dist-android/www (make android)
   sign-firefox.mjs          Mozilla unlisted signing: build, lint, source zip, repro check, submit (make ext-sign)
   gen-icons.mjs             Render public/icons/icon-*.png from icon.svg (run after editing the SVG)
   debug.mjs                 Dependency-free CLI to inspect a running page over CDP
@@ -289,6 +305,9 @@ scripts/
   weather.test.mjs          The weather view: real answers, clock changes, another time zone, every rule of the
                             sentence in both languages, every weather code, the cache (npm test)
   queue-opener.test.mjs     The watch queue's rules; openers, reader fallback, readability (npm test)
+  reader.test.mjs           The allowlist against hostile markup, extraction, every way a page can fail, that it is asked for
+                            once and without a trace (npm test); reader.fixtures.mjs: its cases — shared with the browser check
+  android.test.mjs          What stands in for the browser on Android: requests, Back, sign-in, files, players, bars (npm test)
   fixtures/startpage/       Real Open-Meteo answers
   discover.test.mjs         Discover: providers, caching, profiles, follow-then-list, seeding, scopes (npm test)
   supply.test.mjs           Posts without a card, short links, filling the time span, tiny counts (npm test)
@@ -327,6 +346,8 @@ scripts/
                             verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-explain.mjs: "Explain the ranking" on, looked at, off;
                             verify-bg-firefox.mjs: the background refresh against a stub instance;
+                            android-page.mjs: the Android bundle in a phone's shape, with a stand-in for the bridge;
+                            verify-phone.mjs: its layout, turning, Back, sign-in; verify-reader.mjs: the reading view;
                             video-wall.mjs: the real videos both use;
                             discover-live.mjs: read-only live run of Wikidata + home-server lookups;
                             wikidata-classes.mjs: regenerate `discovery.wikidata.classes`;
@@ -346,9 +367,13 @@ public/ext/                 Extension shell + manifests (copied/merged by the bu
                             permissions), gecko id + min version, data
                             collection declaration, toolbar placement, home page
 
-public/vendor/              Checked-in browser ESM for the no-bundler dev page
-  tslog/                    Vendored `tslog` ESM; mapped from "tslog" via the
+android/                    The native project (Capacitor), committed; web assets are copied in by the build
+  app/src/main/java/…       MainActivity (no cookie jar, no app name for websites), FileSaverPlugin ("Save as …")
+
+public/vendor/              Checked-in browser code
+  tslog/                    Vendored `tslog` ESM for the no-bundler dev page; mapped from "tslog" via the
                             index.html import map (bundled targets use node_modules)
+  readability/              Mozilla's Readability as published, with licence and checksum; shipped with the Android app only
 ```
 
 ## The two rules that keep it portable
@@ -1257,6 +1282,48 @@ weather, `ui/SettingsDialog` and
   once. The page behind it goes on as always; if main sources or a region were chosen
   before anybody saw the first edition, that is made again. `StartPagePrefs.simpleMode`
   leaves Sources, Interests and the helper's settings out of sight.
+
+## The reading view
+
+In the Android app a story opens as text in the app (`ui/ReadingView`). Firefox on a computer keeps its own reader view, the other
+targets a new tab.
+
+- **Which target has it** is chosen in `app/Bootstrap.ts`: `InAppReaderOpener` as the `Opener`. It knows nothing of Android. For the
+  Chrome extension it would take that, and `vendor/readability` in `scripts/build-extension.mjs`; its CSP allows a script of its own, its
+  host permission the request.
+- **Asked for when opened, never before.** `NetFacade.page()`: one request to the publisher, without cookies or Referer, past the queue of the pages read in the
+  background. The enricher's copy of the page doesn't help: it stops at the metadata. The last `reader.article.keep` articles
+  stay in memory, nothing is stored. A page as large as `maxBytes` was cut off somewhere and is not shown: an article without its end, and no word
+  about it, would be worse than none.
+- **From a stranger's HTML to the page.** The app's page can reach the user's token, so nothing of a publisher's markup may come alive in it:
+  1. `DOMParser` makes a document without a window: no script runs, nothing loads.
+  2. Readability — a file as published, brought in by a script element with the first article — works on that. Its `serializer` hands over the element; its
+     HTML string is never made.
+  3. `sanitize` walks it and writes down **plain data**: a tag from the list, text, an `http(s):` address for a link or a picture, whole numbers for sizes. No
+     attribute is copied, no class, no style. What isn't on the list loses its element and keeps its text, or goes altogether (scripts,
+     frames, input fields, SVG, …). Depth and number of nodes are bounded.
+  4. `articleDom` builds new elements from the data with `createElement` and `textContent`. There is no `innerHTML` on the way.
+
+  Links go through the `Opener`; pictures load without a Referer. Should something get past all that, the page's own Content-Security-Policy (`public/android/index.html`) runs no script but the app's. Hostile cases: `scripts/reader.fixtures.mjs`, in node and in Chrome.
+- **What isn't an article** is said, not shown: `paywalled` (as the page declares it), `media` (a video's page), `noText`, `consent` (the site
+  led to a question about cookies), `tooLarge`, `offline`, `timeout`, `failed`. Only the last three offer another try. A story known to be for subscribers goes to the browser
+  at once: the user may be signed in there.
+- **What Readability leaves in** and shouldn't: the headline once more, headings of lists of links with nothing below them (`withoutFrame`),
+  the outlet as its own author (`isOutlet`). Adverts written as paragraphs stay: telling them from text would need rules per outlet.
+- **It is an entry in the browser's history**, like every window, so Back closes it. The front page behind stays as it was; the story is marked read, and learned from, as anywhere.
+
+## On a phone
+
+- **`data-short`** on `<html>` is set by `ui/phone.ts` while a touch screen is wider than high, and at most `ui.phone.shortMaxHeightPx` high; every rule for it is in
+  `styles/phone.css`, with its sizes at the top. A narrow window — a phone held upright, or half a computer's screen — goes by container queries, like the rest of the page
+  (`masthead.css`).
+- **One line.** `Masthead.arrange()` moves the top line into the bar in short mode; the menu is the same row of buttons, shown as a popover (`is-shown`). The bar goes
+  after `barHideAfterPx` down and comes back after `barShowAfterPx` up, or when the keyboard gets into it.
+- **Turning the phone** changes every height on the page. `FrontPage.holdPlace` remembers the story at the top edge and puts it there again; the
+  reading view does it with the paragraph.
+- **Safe areas**: `--sa-top` … in `tokens.css`, from Capacitor's values or `env()`. Whatever touches an edge uses them: bars, windows, menus, the toast, the player.
+- **Back** (`FrontPageController.closeTopmost`, then `App.goBack`): menu → window → player → article → the view before → the app in the background. Only the page's own
+  history entries are taken back (`Entry.depth`), never one a player's frame has added.
 
 ## Debugging with real data
 

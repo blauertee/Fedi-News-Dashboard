@@ -27,8 +27,8 @@ so the same app runs as:
    Edge, and other Chromium browsers.
 
 An **Android build via Capacitor** wraps that same bundle in a WebView and ships an
-APK (see *Mobile (Android)*, below); it is a packaging step plus four backend
-implementations, not a fork.
+APK (see *Mobile (Android)*, below); it is a packaging step plus a few
+implementations behind the seams, not a fork.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
 > design maps onto the directory structure.
@@ -356,7 +356,11 @@ interface NetBackend { request(req: NetRequest): Promise<NetResponse>; }
   `NetResponse`; `Range` rides as a request header (native honors it, but returns the
   full body if the server ignores it). It also synthesizes `ok` from `status`,
   lower-cases the native header keys, and re-serializes an already-parsed JSON body
-  so `text()`/`json()` behave exactly as on the fetch backend.
+  so `text()`/`json()` behave exactly as on the fetch backend. Web pages it asks for
+  as bytes and decodes in the charset they declare (the native side takes everything for
+  UTF-8), and a request without an answer becomes the same `network` / `timeout` error
+  as elsewhere. The cookie jar Capacitor puts under every native request is switched off
+  in `MainActivity.java`.
 
 Selected once at boot by feature-detection (`isNative()` in
 [`platform/native/capacitor.ts`](src/platform/native/capacitor.ts), which asks
@@ -383,6 +387,9 @@ shadow `fetch` underneath the facade instead of plugging into it.
   background refresh never drains the user's 300-req/5-min window. While closed,
   `api()` throws `RateLimitedError` **without sending**, so a refresh tick stops
   spending requests instead of queueing them.
+- **A page to be read** — `page()` asks for an article somebody has opened: ahead of the
+  scrape pool, which may be busy with dozens of pages, and on Android with a browser's
+  `User-Agent` instead of the app's.
 - **Auth injection** — a thin `api()` helper reads the `Bearer` token from the
   [storage facade](#client-side-storage) and attaches it, so the token is touched in
   exactly one place.
@@ -491,9 +498,9 @@ grouping of topics into a tree rebuilds itself from new posts after the move;
 your likes, dislikes and locks come along unchanged. Keep the file somewhere
 private: it reveals what you read about.
 
-Available on the dev page, the standalone page and the browser extension. **Not
-on Android yet:** the WebView can't hand out a downloaded file and the app ships
-no file-saving plugin, so the Android build hides both buttons.
+Available everywhere. On Android, whose WebView can't hand out a download, a small plugin
+of the app (`FileSaverPlugin.java`) opens the system's own "Save as …" window; the app
+needs no access to files for it.
 
 How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 `platform/files/FileTransfer.ts`):
@@ -648,7 +655,7 @@ continues through the body up to the cap, which holds the whole document of
 nearly every news article page while keeping a multi-MB live blog or a
 mislabelled binary from stalling the parse. The page is decoded in the charset it
 declares (byte-order mark, `Content-Type`, `<meta charset>`) — some German sites still
-serve ISO-8859-1. (The native Android bridge can't: it assumes UTF-8.)
+serve ISO-8859-1.
 
 ### Topics
 
@@ -937,6 +944,11 @@ The news pool keeps itself fresh — and the page still.
   whole page, container queries instead of device widths, controls of at least 44 px,
   full keyboard use, light and dark from one set of tokens
   ([`tokens.css`](public/styles/tokens.css)), no animation but a short fade, no blur.
+- **One line at the top of a narrow window**: date and edition, the weather, a menu with
+  the rest. **A phone held sideways** has little height, so everything is in one slim line,
+  which goes while one reads on and comes back with the first move up; pictures stand beside
+  the text, stories in two columns, a video takes the whole screen
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#on-a-phone)).
 - **Interests dialog.** Topics as a plain list: those the user chose, the strongest the
   page has learned, the rest on request, and a search. Each goes a step down or up over
   five levels — **Hidden · Less · Normal · More · Much more**. Choosing a level **locks**
@@ -948,15 +960,15 @@ The news pool keeps itself fresh — and the page still.
   static dev site — it always works and needs nothing special. In Firefox on a
   computer that tab shows an article in the browser's own **reader view** (see
   [Start page](#start-page)).
-- **In-app reader (maybe, extension only):** a later, *experimental* enhancement
-  for the plugin build could render reading inside the dashboard — either a
-  DNR-unblocked `<iframe>` with a right-hand nav rail, or a self-built
-  [Reader View](#porting-the-dev-page-to-a-universal-extension) using `@mozilla/readability`
-  on the already-fetched HTML. **Skeptical by default:** news sites pour real effort
-  into defeating adblockers and content extraction (anti-adblock walls, JS
-  framebusting, lazy/obfuscated DOMs, paywalled bodies that never reach the HTML),
-  so neither approach will "just work" across outlets. New-tab stays the guaranteed
-  fallback regardless.
+- **Reading view (Android).** A phone's browser has no reader view an app could ask for, so
+  the app has its own ([`ui/ReadingView`](src/ui/ReadingView.ts)): opening a story asks its
+  publisher for the page, Mozilla's Readability finds the article in it, and what is on a
+  strict list of elements and attributes is shown in the page's own type — headline,
+  author, date, text, pictures with their captions. Three text sizes, saving, the browser one tap
+  away, and below it what other outlets wrote. Where a page gives no article (subscribers
+  only, a video, a question about cookies, a site that refuses programs) it says which, over
+  a button to the browser. How the page's HTML is kept from doing anything:
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#the-reading-view).
 
 ### Start page
 
@@ -1042,7 +1054,7 @@ watch, close. They have a view of their own (*Watch*).
   ([docs/PRIVACY.md](docs/PRIVACY.md#3-video-hosts--only-when-you-press-play)).
 - **Targets** (`platform/video/EmbedSupport.ts`, chosen in `Bootstrap`).
   YouTube's player refuses to play without a Referer ("Error 153"); an
-  extension page sends none. The extension therefore installs, **on the first
+  extension page sends none (the Android app's does: it is served from `https://localhost`). The extension therefore installs, **on the first
   YouTube play** (never at startup), a declarativeNetRequest *session* rule
   that sets `extension.embedReferer` on `sub_frame` requests to
   `youtube-nocookie.com/embed/`, scoped to the dashboard tab (`tabIds`) and to
@@ -1052,9 +1064,11 @@ watch, close. They have a view of their own (*Watch*).
   host access exists). The dev page sends its origin (`referrerpolicy
   strict-origin`). A `file://` page can't, so YouTube isn't offered there.
   ARD Mediathek's player admits only web parents (`frame-ancestors *`), so the
-  Chrome-family extension opens it on the site (Firefox plays it). Android
-  plays files but no provider iframes (their own links could navigate the
-  WebView away) — those open in a Custom Tab.
+  Chrome-family extension opens it on the site (Firefox plays it). On Android the
+  players get a `sandbox` without pop-ups and top navigation
+  (`ui.videoPlayer.appIframeSandbox`): in a WebView a link of theirs would replace the
+  app. The way to the site is the line below the player, which opens the browser. An old WebView (before
+  2021) offers every frame the app's native bridge; there they open in the browser at once.
 
 ---
 
@@ -1129,12 +1143,9 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   `identity`, `storage`, `declarativeNetRequest` (+ `offscreen` on Chrome); bundle all
   code (MV3 bans remote code) under a strict CSP — which is also what keeps the token
   isolated.
-- **In-app reader (optional, experimental).** To read *inside* the dashboard instead
-  of opening a new tab: strip framebusting headers via `declarativeNetRequest`
-  `modifyHeaders` (Chrome; Firefox can use DNR or its retained blocking `webRequest`)
-  to embed the live page, and/or render a `@mozilla/readability` + **DOMPurify** Reader
-  View over the already-fetched HTML. Both are best-effort against anti-adblock and
-  paywalls (which every news aggregator runs into) — **new-tab stays the baseline.**
+- **No in-app reader.** Firefox has its own reader view, which the extension asks for;
+  elsewhere a story opens in a new tab. The Android app's reading view would work in the
+  Chrome build too ([how](docs/ARCHITECTURE.md#the-reading-view)); nobody has asked for it.
 
 **Start page.** The extension page is the browser's **new-tab page**
 (`chrome_url_overrides.newtab`, Chrome and Firefox) and, in Firefox, the **home page**
@@ -1158,10 +1169,14 @@ Store, AMO listed, Edge Add-ons) remain possible from the same zips.
 ## Mobile (Android)
 
 **Built.** `make apk` produces an installable APK: Capacitor wraps the same web
-bundle in a WebView, and four backends behind the existing seams make it a real
+bundle in a WebView, and a handful of implementations behind the existing seams make it a real
 client rather than a hosted web page. The guardrails below were the point — because
-they were respected, the port was those four backends plus a packaging step, not a
+they were respected, the port was those plus a packaging step, not a
 rewrite. They still bind all future work.
+
+How much of it a computer can check, and what is left for a real phone:
+[docs/DEBUG.md](docs/DEBUG.md#the-android-app-without-a-phone),
+[docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md#4-on-a-real-phone).
 
 ### Building it
 
@@ -1172,13 +1187,16 @@ make apk-release  # release APK, signed if a keystore is configured
 adb install -r build/fedi-news-debug.apk
 ```
 
-`make android` needs nothing but Node. **The Gradle step needs a JDK and an Android
-SDK** (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) — so `apk` *skips itself with a notice
-and still succeeds* when neither is present, which is why plain `make` keeps working
-on a Node-only machine.
+`make android` needs nothing but Node; Capacitor's own command, which copies the result into the
+native project, wants **Node 22** or later. **The Gradle step needs a JDK 21 (with its compiler:
+a mere runtime fails with "does not provide the required capabilities"; the wrapper's Gradle doesn't know
+Java 25 yet) and an Android SDK** (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) — so `apk` *skips itself with a notice
+and still succeeds* when there is no SDK, which is why plain `make` keeps working
+on a machine without one.
 
-The `android/` project is **committed**, because two files in it are hand-edited: the
-deep-link `<intent-filter>` in `app/src/main/AndroidManifest.xml`, and the version +
+The `android/` project is **committed**, because some files in it are written by hand: the
+deep-link `<intent-filter>` in `app/src/main/AndroidManifest.xml`, what Android's backup leaves out
+(`res/xml`: the sign-in), the two Java files (`MainActivity`, `FileSaverPlugin`), and the version +
 optional signing wiring in `app/build.gradle`. Everything generated (`build/`,
 `.gradle/`, `local.properties`, the copied web assets) is gitignored. Release signing
 is opt-in via `android/keystore.properties` or the `ANDROID_KEYSTORE*` environment
@@ -1196,13 +1214,20 @@ Signing material never enters the repo.
   rightly distrust), the instance redirects to the app's custom scheme
   (`auth.androidRedirectUri` in `config.json`, which must match the manifest's
   intent-filter byte for byte), and the `?code` returns through `appUrlOpen` — or
-  through the launch URL when the deep link cold-started the app. PKCE stays on, and
+  through the launch URL when the deep link cold-started the app. Closing the tab ends the
+  attempt: the system says when it is gone, and a link that comes with it wins. PKCE stays on, and
   `server.androidScheme` **must** be `https`: `crypto.subtle` is only available on a
   secure origin, and without it the S256 challenge cannot be derived.
 - **Opening articles** → an `Opener` seam. `window.open` / `target="_blank"` inside a
   WebView either does nothing or navigates the app away, destroying the page, so
   every link routes through `Opener` — a new tab on the
-  web, a Custom Tab on Android.
+  web, a Custom Tab on Android. Articles open in the app's reading view (`InAppReaderOpener`).
+- **Back** → `BackKey`: the topmost of menu, window, player or article closes, then the
+  view before comes, and from the overview the app goes to the background, where it stays as it was.
+- **Videos** → `NativeEmbedSupport`; **files** → `NativeFileTransfer` over the app's one plugin;
+  **clock, battery and buttons** → `DeviceBars`: legible in the app's own light or dark, and gone while a video plays.
+- **Edge to edge.** Android 15 draws every app under its bars and the camera. Capacitor says how
+  much room they take (`--safe-area-inset-*`); `tokens.css` makes `--sa-*` of it, which every edge of the page uses.
 
 The web bundle imports **no** `@capacitor/*` package: like `webext.ts` does for
 `chrome.*`, [`platform/native/capacitor.ts`](src/platform/native/capacitor.ts) reads
@@ -1230,10 +1255,8 @@ them up".
   that can't hold a secret, and its redirect is a custom scheme / app link, not an
   extension identity URL. Don't assume `launchWebAuthFlow`; keep PKCE on.
 - **Don't make the reader depend on DNR.** A WebView has no `declarativeNetRequest`,
-  so header-stripping isn't available there. Since v1 is new-tab (→ a Custom Tab on
-  Android) and the optional reader is `@mozilla/readability` over fetched HTML (which
-  the native bridge can supply), this is already fine — just never let DNR become
-  load-bearing.
+  so header-stripping isn't available there. The reading view is Readability over fetched
+  HTML; never let DNR become load-bearing.
 - **Keep the build a portable static bundle.** No hard reliance on the extension
   runtime or extension-page-only assumptions, so Capacitor can copy the same web
   assets unchanged.
@@ -1279,7 +1302,7 @@ Three ways, same app:
   `make ext-lint` runs Mozilla's linter on the Firefox build.
 - **Android app:** `make apk` → `build/fedi-news-debug.apk`, then
   `adb install -r build/fedi-news-debug.apk`. Unlike the two above, this one has no
-  CORS caveat at all — the native HTTP bridge isn't subject to it. Needs a JDK and an
+  CORS caveat at all — the native HTTP bridge isn't subject to it. Needs Node 22, a JDK and an
   Android SDK; see [Mobile (Android)](#mobile-android).
 
 ### Debugging with real data
@@ -1338,6 +1361,9 @@ every side, switched off; the numbers on the pictures say what the panel says, f
 window and text size, and move nothing.
 `scripts/dev/verify-bg-firefox.mjs` checks the Firefox background refresh against a
 local stub instance.
+`scripts/dev/verify-phone.mjs` holds the Android app's bundle like a phone, upright, sideways and turned round, with a stand-in for
+everything native: every window within reach, nothing under the camera, Back, the sign-in, videos.
+`scripts/dev/verify-reader.mjs` opens articles in it, good, bad and hostile ones.
 `scripts/dev/front-page-perf.mjs` measures the extension page with a throttled CPU, and
 `real-pool.mjs` + `front-page-shots.mjs` show it with cached real posts.
 

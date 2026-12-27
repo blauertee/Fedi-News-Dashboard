@@ -47,6 +47,13 @@ read-only against the repo. Only touch the user's actual branch if they ask
 for the Android project to be merged in, or if a real code fix is needed to
 make the build pass (confirm with the user before pushing that).
 
+Also check the tools the build needs besides the SDK:
+
+- **Node 22 or later** for `npx cap sync` (`make apk` runs it); older ones are refused by Capacitor's command.
+- **A JDK with its compiler.** `javac -version` must answer. With a mere runtime Gradle stops with "Toolchain … does not
+  provide the required capabilities: [JAVA_COMPILER]"; point `JAVA_HOME` at a full JDK 21. With Java 25 (a recent
+  Android Studio's `jbr`) Gradle 8.14 stops at the build scripts: "Unsupported class file major version 69".
+
 ## 1. Read the required SDK versions from the project itself
 
 Don't hardcode version numbers — they drift. Read them from the checkout:
@@ -102,7 +109,7 @@ echo "sdk.dir=$SDK" > android/local.properties
 
 ```bash
 export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
-npm test          # tsc + the scoring/timeline/use-case test scripts
+npm test          # tsc + every node suite
 make all          # standalone HTML + extension zips + build/fedi-news-debug.apk
 ```
 
@@ -119,6 +126,14 @@ see it, means step 2 or 3 didn't take effect.
 ```bash
 file build/fedi-news-debug.apk                       # expect: "Android package (APK)..."
 unzip -l build/fedi-news-debug.apk | grep -E 'AndroidManifest|classes\.dex'  # both must be present
+```
+
+What can be tried without a phone — the layout, Back, the reading view, the sign-in — is checked in headless Chrome with a
+stand-in for the native side (docs/DEBUG.md, "The Android app without a phone"):
+
+```bash
+node --experimental-websocket scripts/dev/verify-phone.mjs "$SCRATCH/phone-shots"
+node --experimental-websocket scripts/dev/verify-reader.mjs "$SCRATCH/reader-shots"
 ```
 
 ## 6. Deliver

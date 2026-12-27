@@ -8,7 +8,7 @@ browser. The developer receives nothing: no account data, no usage
 statistics, no crash reports, no analytics, no ads.
 
 This describes the browser extension (Firefox, Chrome/Edge). The Android app
-and the standalone page work the same way.
+and the standalone page work the same way; where the app differs, [it says so](#the-android-app).
 
 ## What stays on your device
 
@@ -285,6 +285,26 @@ not the extension's, and carry no data from the extension.
 There is no developer server, no analytics or telemetry, no error reporting,
 no advertising, and no code loaded from anywhere: everything the extension
 runs is in the package Mozilla reviewed.
+
+## The Android app
+
+- **Opening an article.** A phone's browser has no reader view the app could ask for, so the app shows articles
+  itself. When you open a story — never before —, it asks the publisher's website for that one page, as a browser would when
+  you open it: directly, over your connection, with the page's address and what any browser on a phone says about
+  itself (a fixed text, the same on every phone: neither its model nor the app's name). **No cookies are sent or kept**, nothing
+  about you, your account or what you read. What the page would load beside its text — trackers, adverts, fonts, videos — is not
+  loaded; none of its scripts run. The **pictures** of the article are loaded from where the publisher keeps them,
+  without saying who asks. The last eight articles stay in memory until you close the app; nothing of them is stored.
+- Stories the app knows to be for subscribers only, videos it can't play, and every link in an article open in your
+  phone's **browser**, over the app: an ordinary visit, with that browser's own cookies and settings. *Settings → Reading
+  and weather → Open articles in reader view*, switched off, does the same for all articles.
+- **Other pages the app reads** (section 2) get the same: no cookies, no name of the app. The name goes only to your own Mastodon
+  server and to Wikidata. A YouTube player (section 3) is told `https://localhost` as the page it is on, the address every app of this kind has.
+- **A file with your settings** is written where you say in Android's own "Save as …" window. The app has no access to your
+  other files, and asks for no permission but the internet.
+- **Android's backup**, if you have it switched on, may keep the app's settings and interests with your Google account, as it does for
+  other apps. The sign-in is left out of it.
+- There is no background refresh: the app asks for news only while it is open.
 
 ## Permissions, and why
 

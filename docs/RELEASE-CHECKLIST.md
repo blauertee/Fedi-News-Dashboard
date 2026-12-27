@@ -143,7 +143,43 @@ Use an account of your own first. Its server sees every one of these steps.
 - [ ] **Sign out**, deleting the settings → the sign-in page; hashtags the page followed are gone
       from the server's list; the next sign-in starts with the setup.
 
-## 4. Then
+## 4. On a real phone
+
+What a computer can show of the Android app is checked by `verify-phone` and `verify-reader` ([DEBUG.md](DEBUG.md#the-android-app-without-a-phone)):
+the app's own code in a desktop Chrome, with a stand-in for everything native. **The WebView, the native parts and the browser's
+tab over the app have been seen by nobody until somebody does this.** `make apk` (needs Node 22, a JDK 21 and an Android SDK), then
+`adb install -r build/fedi-news-debug.apk`. A phone with Android 15 or later and a camera in the screen is the hardest case; one with Android 10 to 14 as well, if there is one.
+
+- [ ] **It starts** → the sign-in, with the phone's clock legible above it, in light and in dark mode.
+- [ ] **Sign in** → the server's page opens in a browser tab over the app; after *Authorise* the app is back by itself, with the setup.
+- [ ] Sign in once more, and close that tab instead → "Die Anmeldung wurde nicht abgeschlossen" after a second or two. Once
+      more: go to another app and back meanwhile (as for a code from an authenticator) → the page is still there and works.
+- [ ] End the app while the server's page is open (swipe it away), then press *Authorise* → the app starts and is signed in.
+- [ ] **The first edition** comes, with pictures. Umlauts in all headlines.
+- [ ] **Open an article** of ten outlets → text with pictures, or a sentence and *Im Browser öffnen*. Never an empty page, never a
+      page of the website itself in the app. Note those that fail, with the sentence. Zeit, Guardian and derstandard.at are known to.
+- [ ] In one: a link in the text → the browser opens over the app; back → the article, where it was. The letters at the top → three sizes; the
+      last is still there with the next article, and after the app was ended.
+- [ ] **Flight mode**, open an article → says that there is no connection; flight mode off, *Noch einmal versuchen* → there.
+- [ ] **Back**, by gesture and by button if the phone has any: out of an article, a window over a window, a story's menu, the menu at the top, the
+      player, the setup → each closes one thing. From *Sport* → the view before, at last the overview; from there → the home screen. Open the app again
+      → it stands as it was.
+- [ ] **Hold it sideways**, both ways round → nothing under the camera or the buttons at the side; one line at the top, gone after a
+      bit of reading, back with a move up. Turn it in the middle of a section and of a long article → the same story, the same paragraph.
+- [ ] Every window sideways: settings (all pages), interests, saved, the weather, *Warum sehe ich das?*, news sources → the last line can be
+      reached, *Schließen* always. With the **keyboard** open in *Interessen* and in the town's search: the field stays in sight.
+- [ ] **Videos**: a file (tagesschau), YouTube, ARD Mediathek, Vimeo, ARTE → play with sound in the app, sideways on the whole screen, without clock and buttons;
+      these are back afterwards. In YouTube's player tap its logo and *Share* → nothing happens; the app stays. If YouTube shows an error (153): note it, *Auf
+      YouTube ansehen* below must work.
+- [ ] **The settings' file**: *Einstellungen → Sichern und abmelden → In einer Datei speichern* → Android asks where; the file is there and
+      isn't empty. Cancel once → nothing is said. *Aus einer Datei laden* → that file, and one from a computer.
+- [ ] **Weather and region** → a town is found; the forecast and the section come.
+- [ ] Dark in the app, light on the phone (and the reverse) → clock and symbols at the top can be read either way.
+- [ ] **A day in the pocket**: open it in the morning → a new edition within some seconds.
+- [ ] **TalkBack** on → the menu button, the tabs and the reading view's buttons are named.
+- [ ] No cookies: `chrome://inspect` on a computer → the app → Application → Cookies → none after a day (videos aside).
+
+## 5. Then
 
 - [ ] Remove the test account's traces (hashtags, followed outlets) if they aren't wanted.
 - [ ] Write down what was found, with the version. A fix needs a **new, higher version**: Mozilla

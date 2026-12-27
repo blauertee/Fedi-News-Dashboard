@@ -3,6 +3,34 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Unreleased
+
+**New: the Android app is back**
+
+- It has everything the page has learned since it was last built: editions, sections, videos, the region, the weather, the
+  setup.
+- **Articles open in the app**, as plain text with their pictures and nothing else around it. Three text sizes (the letters at the top), saving, the browser one tap away, and
+  below the text what other outlets wrote about it. If a page can't be shown that way — for subscribers, a video, a page that
+  asks about cookies first — it says so in a sentence, over a button to the browser. In the settings it can be switched off.
+- **Held sideways** the phone's width is used: the picture stands beside the text, stories in two columns. One slim line
+  at the top has everything; it goes while you read on and comes back with the first move up. A video has the
+  whole screen. Turned round, page and article stay where you are.
+- YouTube, Vimeo, ARD Mediathek and ARTE play in the app, no longer only plain video files.
+- The settings can be saved to a file and loaded from one.
+
+**Better, on every narrow window**
+
+- One line at the top instead of three: date and edition, the weather, and a menu with *Sources*, *Interests*, *Saved* and *Settings*.
+  *Check for news* is its first entry and says there whether all is up to date.
+
+**Repaired, in the Android app**
+
+- *Back* closes what is on top, then goes back a view, and leaves the app from the overview.
+- Closing the server's sign-in page ends the attempt with a sentence, instead of "Connecting …" for ever.
+- No button lies under the clock, the camera or the bar at the bottom any more.
+- No cookies. Websites could set them, and got them back the next time; the app was never meant to do that.
+- Without a connection the app says so, and tries again. Headlines of some older websites have their umlauts.
+
 ## 0.9.5
 
 **Repaired**
