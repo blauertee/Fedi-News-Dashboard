@@ -11,7 +11,7 @@
 
 /* The rest of a section, behind one quiet line */
 .rest { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 3.25rem; margin-top: var(--s6); padding: .25rem 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-s); line-height: 1.35; text-align: left; }
-.rest:hover { color: var(--ink); }
+@media (hover: hover) { .rest:hover { color: var(--ink); } }  /* a finger leaves no trace */
 .rest:disabled { opacity: .6; cursor: default; }
 .room { min-height: 7.5rem; }  /* a story still to be drawn, about as high as most (ui/SlicedList.ts) */
 @container page (max-width: 43.74rem) { .room { min-height: 8.75rem; } }
