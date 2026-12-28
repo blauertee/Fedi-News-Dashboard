@@ -213,7 +213,7 @@ const HERE = { shown: [A], own: [A] };
   const w = world({ lists: [HERE] });
   const tab = await w.open();
   check("block: first on the page, the rest stays", tab.root.children[0] === tab.block && tab.root.children[1].tag === "main");
-  check("block: the field names the user's engine", tab.field().placeholder === "Search with Findig or enter address", tab.field().placeholder);
+  check("block: the field names the user's engine, to a screen reader, too", tab.field().placeholder === "Search with Findig or enter address" && tab.field().attributes["aria-label"] === tab.field().placeholder, tab.field().placeholder);
   check("block: nothing decided: the offer, and nothing asked or read", same(tab.texts(), [S.showSitesHint]) && w.asked === 0 && w.read === 0, tab.texts());
   check("block: it doesn't take the focus", globalThis.document.activeElement === null);
   await tab.enter("weather in Berlin");

@@ -50,7 +50,6 @@ export class StartBlock {
     field.autocapitalize = "none";
     field.spellcheck = false;
     field.maxLength = getConfig().startPage.newTab.maxQueryChars;
-    field.setAttribute("aria-label", s.search);
     field.setAttribute("aria-describedby", "newtab-say");
     this.setEngine(null);
     const go = button("find__go", "", () => {});
@@ -90,7 +89,9 @@ export class StartBlock {
   /** The user's search engine by its name; null: nobody knows. */
   setEngine(name: string | null): void {
     const s = getStrings().newTab;
-    this.field.placeholder = name ? format(s.placeholderWith, { engine: name }) : s.placeholder;
+    const text = name ? format(s.placeholderWith, { engine: name }) : s.placeholder;
+    this.field.placeholder = text;
+    this.field.setAttribute("aria-label", text); // still there once something is typed
   }
 
   setSites(now: SitesRow): void {

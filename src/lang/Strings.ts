@@ -1104,9 +1104,9 @@ export interface Strings {
   };
   /** ui/StartBlock.ts — above the news in a new tab: a field for a search, the sites visited most (Firefox on a computer). */
   newTab: {
-    /** What the field and its button are called. */
+    /** What the button in the field is called. */
     search: string;
-    /** In the empty field while Firefox hasn't said which search engine it uses. */
+    /** In the empty field, and its name, where Firefox doesn't say which search engine it uses. */
     placeholder: string;
     /** `{engine}` — the user's search engine, as Firefox calls it */
     placeholderWith: string;
