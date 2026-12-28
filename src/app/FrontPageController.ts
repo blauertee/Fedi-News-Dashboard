@@ -408,6 +408,7 @@ export class FrontPageController {
   /** The tab is shown again. */
   private async comeBack(): Promise<void> {
     this.page.keepDate();
+    this.noteRegionTold();
     await attempt("look for a new edition", this.reconsider(performance.now()));
     await attempt("note the time", this.editions.touchLastSeen(Date.now(), true));
     this.poolChanged(); // what came meanwhile, or how old it all is by now
@@ -466,12 +467,13 @@ export class FrontPageController {
    * region's places take minutes, or there are too few stories from there. The page says which it is
    * — and, as it never changes by itself, offers the edition made with the names once they have come.
    *
-   * All of it follows from what is stored and what is on the page, so a new tab and a reload say the same.
+   * All of it follows from what is stored and what is on the page, so a new tab and a reload say the same —
+   * but that there are too few stories only once per edition: for days nothing may change about it.
    */
   private async sayRegion(): Promise<void> {
     const { region } = this.deps.services;
-    const [home, outdated] = await Promise.all([region.region(), this.editions.isOutdated()]);
     const page = this.current?.page;
+    const [home, outdated, isTold] = await Promise.all([region.region(), this.editions.isOutdated(), page ? this.editions.isRegionTold(page.id) : false]);
     const isThere = page?.blocks.some((b) => b.section === "region") === true;
     // With the section on the page there is nothing to wait for: its places needn't even be read.
     const isHere = home === null || (isThere && !outdated) || (await region.places()) === "here";
@@ -487,16 +489,21 @@ export class FrontPageController {
     if (needsConsent && !isThere) return say({ text: consent, action: { label: allow, onClick: () => void attempt("ask for the region's places", this.allowRegion()) } });
     if (!isHere && !isThere) return say({ text: s.waiting });
     say(null);
-    const isMissing = home !== null && !isThere;
-    this.page.setNotice(
-      "few",
-      isMissing
-        ? {
-            text: plural(s.few, getConfig().ui.edition.section.minStories, { region: home.name }),
-            helper: { text: s.fewHelp, action: { label: getStrings().settings.findSources, onClick: () => this.deps.onOpenSources() } },
-          }
-        : null,
-    );
+    if (home === null || isThere) return this.page.setNotice("few", null);
+    if (isTold) return; // if it was here, it stands until the next step
+    this.page.setNotice("few", {
+      text: plural(s.few, getConfig().ui.edition.section.minStories, { region: home.name }),
+      helper: { text: s.fewHelp, action: { label: getStrings().settings.findSources, onClick: () => this.deps.onOpenSources() } },
+      onShown: () => this.noteRegionTold(),
+    });
+    this.noteRegionTold(); // the same words stood there already
+  }
+
+  /** The page says that the region has too few stories, and somebody can see it. */
+  private noteRegionTold(): void {
+    const page = this.current?.page;
+    if (!page || document.hidden || this.page.shownNotice !== "few") return;
+    void attempt("note what was said of the region", this.editions.saveRegionTold(page.id));
   }
 
   /** The browser wants to be asked before the region's places are fetched, and wasn't yet: a loaded settings file doesn't bring its answer. */

@@ -2069,9 +2069,30 @@ const scenarios = {
         await s.shot("few");
         await s.click("#tab-world");
         check(`${tag} …and gone with the next step`, (await s.ev(Q.notice)) === null, await s.ev(Q.notice));
+        // Once per edition. It used to come a moment after the stories: wait for longer than that.
+        const again = async (what) => {
+          await reload(s.send);
+          await s.until(Q.order, (o) => o.length > 0);
+          await sleep(1500);
+          check(`${tag} …${what}`, (await s.ev(Q.notice)) === null && !(await s.ev(Q.tabs)).includes("region"), await s.ev(Q.notice));
+        };
+        await again("a reload or a new tab doesn't say it again");
+        await again("nor the next one");
+        // The edition after it is another one: once more, and that was that.
+        const id = await s.ev("window.__fedi.page().id");
+        await s.ev(`window.__fedi.storage.set("CACHE", "editionOutdated", true, 1).then(() => 1)`);
         await reload(s.send);
-        await s.until(Q.order, (o) => o.length > 0);
-        check(`${tag} …a page opened later says it, too: the section is still missing`, (await s.until("document.querySelector('.notice__text p')?.textContent ?? null", (n) => n === few)) === few, await s.ev(Q.notice));
+        const next = await s.until("window.__fedi.page()?.id ?? null", (v) => v !== null && v !== id);
+        check(`${tag} …the next edition does`, next !== id && (await s.until("document.querySelector('.notice__text p')?.textContent ?? null", (n) => n === few)) === few, await s.ev(Q.notice));
+        await again("once, too");
+        if (!simple) {
+          await s.click("#settings-btn");
+          await s.until(Q.dialog, Boolean);
+          await s.click("#settings-tab-sources");
+          await s.click("#settings-region");
+          check(`${tag} …the region's window in the settings always says what it takes`, (await s.until("document.querySelector('.region-now .hint')?.textContent ?? null", Boolean)) === filled(DE.region.sectionFrom.other), await s.ev("document.querySelector('.region-now')?.textContent"));
+          await close(s);
+        }
         reportErrors(s);
       } finally { s.close(); }
     }

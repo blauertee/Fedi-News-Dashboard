@@ -37,6 +37,9 @@ const PLACE_KEY = "frontPagePlace";
 const PLACE_REVISION = 3;
 const BROKEN_KEY = "brokenPictures";
 const BROKEN_REVISION = 1;
+/** The edition (its id) that has said on this device that the region has too few stories: once is enough. */
+const REGION_TOLD_KEY = "regionTold";
+const REGION_TOLD_REVISION = 1;
 /** true: the current edition no longer fits the settings (`outdate`). */
 const OUTDATED_KEY = "editionOutdated";
 const OUTDATED_REVISION = 1;
@@ -302,6 +305,15 @@ export class EditionStore {
     await this.storage.set("CACHE", BROKEN_KEY, { edition: id, urls }, BROKEN_REVISION);
   }
 
+  /** Whether edition `id` has said on this device that there is no section for the region. */
+  async isRegionTold(id: string): Promise<boolean> {
+    return (await this.storage.get<string>("CACHE", REGION_TOLD_KEY, REGION_TOLD_REVISION)) === id;
+  }
+
+  async saveRegionTold(id: string): Promise<void> {
+    await this.storage.set("CACHE", REGION_TOLD_KEY, id, REGION_TOLD_REVISION);
+  }
+
   /** Forget the current and past editions (the pool is being rebuilt from another feed). */
   async clear(): Promise<void> {
     await this.exclusively(async () => {
@@ -309,6 +321,7 @@ export class EditionStore {
       await this.storage.delete("CACHE", PAST_KEY);
       await this.storage.delete("CACHE", PLACE_KEY);
       await this.storage.delete("CACHE", BROKEN_KEY);
+      await this.storage.delete("CACHE", REGION_TOLD_KEY);
       await this.storage.delete("CACHE", OUTDATED_KEY);
       await this.storage.delete("CACHE", EXPLANATIONS_KEY);
       await this.tidy(null);

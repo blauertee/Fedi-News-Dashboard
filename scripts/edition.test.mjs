@@ -748,6 +748,9 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   await store.savePlace(place);
   check("store: a place belongs to its edition", JSON.stringify(await store.loadPlace(e.id)) === JSON.stringify(place) && (await store.loadPlace("other")) === null);
 
+  await store.saveRegionTold(e.id);
+  check("store: an edition says once that the region has too few stories; the next one may again", (await store.isRegionTold(e.id)) && !(await store.isRegionTold("other")) && (await new EditionStore(new StorageFacade(backend)).isRegionTold(e.id)));
+
   writes.length = 0;
   await store.touchLastSeen(NOW);
   await store.touchLastSeen(NOW + K.lastSeenWriteMs - 1);
@@ -764,7 +767,7 @@ check("every lead format pattern compiles", K.lead.formatPatterns.every((p) => n
   await store.save(current, []);
   await store.clear();
   check("store: clear forgets the editions, not when the user was here",
-    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadPlace(e.id)) === null && (await store.loadLastSeen()) !== null && ![...m.keys()].some((k) => k.startsWith("CACHE/editionRest:")));
+    (await store.load()) === null && (await store.listPastEditions()).length === 0 && (await store.loadPlace(e.id)) === null && !(await store.isRegionTold(e.id)) && (await store.loadLastSeen()) !== null && ![...m.keys()].some((k) => k.startsWith("CACHE/editionRest:")));
 }
 
 // ---- cost ------------------------------------------------------------------------------------------------------

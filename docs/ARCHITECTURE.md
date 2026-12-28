@@ -636,8 +636,9 @@ that the region is still being set up (`FrontPageController.sayRegion`), and off
 a tab in the background, or the next one opened, simply has it. The same when they come with a later refresh, also one of the
 background: the edition made without them is outdated (`onRegionPlaces`). With all names there and still fewer stories
 than a section takes (`ui.edition.section.minStories`, those in the overview not counted), the page says that, and what helps, until the next step. All of this follows from what is
-stored and what is on the page — a region set, its names there or not, a section for it or none —, so a reload and a new tab say the same. If the browser hasn't been asked yet
-whether the names may be fetched, the page asks for that instead.
+stored and what is on the page — a region set, its names there or not, a section for it or none —, so a reload and a new tab say the same. Only that there are too few stories is
+said once per edition on a device (`EditionStore.saveRegionTold`, noted when somebody could see it): nothing can be done about it at once, and it would stand there on each new tab for days. What a section takes
+always stands in the region's window in the settings. If the browser hasn't been asked yet whether the names may be fetched, the page asks for that instead.
 
 *Is a story from there?* (`region/regionMatcher`; pure.) A name counts if it is written like one and
 means the place: what the dictionary takes the word for goes first (Sachsen-Anhalt isn't Sachsen),

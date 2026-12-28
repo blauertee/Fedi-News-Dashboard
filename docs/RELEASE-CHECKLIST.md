@@ -68,7 +68,8 @@ Use an account of your own first. Its server sees every one of these steps.
       ranking* says which place was taken for one; worth noting. *Remove* → the tab is gone.
 - [ ] The same once more with a town in a **large** state, and the settings closed at once → the page says that the names of the
       places are still being fetched; a minute or two later, without touching anything, that they are there → *Show new edition* → the tab.
-      With no source from the area it says instead that there are too few stories.
+      With no source from the area it says instead that there are too few stories: once per edition, not again after a reload or in a new tab.
+      Settings → *Sources* → *Your region* always says how many it takes.
 - [ ] Read the button below *In this edition* on the overview: it names the next section, home news by the country.
 - [ ] **Which sections there are.** With outlets only: home, *World* and four to six subjects, each with four stories or more
       besides those on the overview; the next day mostly the same ones, always in the same order. Go through each: does a reader look for
