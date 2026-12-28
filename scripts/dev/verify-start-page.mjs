@@ -63,7 +63,7 @@ const paragraph = `<p>${"Dies ist ein längerer Absatz über ein wichtiges Ereig
 const pages = {
   "/artikel": `<title>Ein Artikel</title><article><h1>Ein Artikel</h1>${paragraph.repeat(6)}</article>`,
   "/bilder": "<title>Bilderstrecke</title><h1>Bilderstrecke</h1><p>Nur Bilder.</p>",
-  "/abo": `<title>Nur für Abonnenten</title><script type="application/ld+json">{"isAccessibleForFree":false}</script><article>${paragraph.repeat(6)}</article>`,
+  "/nur-fuer-abonnenten": `<title>Nur für Abonnenten</title><script type="application/ld+json">{"isAccessibleForFree":false}</script><article>${paragraph.repeat(6)}</article>`,
   "/video": "<title>Ein Video</title><p>Clip.</p>",
 };
 const site = createServer((req, res) => {
@@ -159,7 +159,7 @@ const item = (url, title, score, over = {}) => ({
 const ARTICLES = [
   item(`${SITE}/artikel`, "Ein Artikel", 0.9),
   item(`${SITE}/bilder`, "Bilderstrecke", 0.8),
-  item(`${SITE}/abo`, "Nur für Abonnenten", 0.7),
+  item(`${SITE}/nur-fuer-abonnenten`, "Nur für Abonnenten", 0.7),
   item(`${SITE}/fehlt`, "Verschwunden", 0.6),
   item("https://example.org/", "Kaum Text", 0.55),
   item(`${SITE}/video`, "Ein Video ohne Datei", 0.5, { kind: "video" }),
@@ -264,7 +264,7 @@ try {
   const shown = await chrome("return { label: gBrowser.selectedTab.label, before: gBrowser.selectedTab.previousElementSibling?.linkedBrowser?.currentURI.spec }");
   check("…with its title, right next to the page", shown.label === "Ein Artikel" && shown.before === DASH, JSON.stringify(shown));
   check("closing it returns to the page", (await closeTab()) === DASH);
-  for (const [path, what] of [["/bilder", "a page without article text"], ["/abo", "a subscribers-only story"], ["/fehlt", "a missing page"]]) {
+  for (const [path, what] of [["/bilder", "a page without article text"], ["/nur-fuer-abonnenten", "a subscribers-only story"], ["/fehlt", "a missing page"]]) {
     where = await openStory(SITE + path, SITE + path);
     check(`${what} ends up on the normal page`, where === SITE + path, where);
     check("…and Back doesn't lead to a broken reader", !(await chrome("return gBrowser.canGoBack")));
