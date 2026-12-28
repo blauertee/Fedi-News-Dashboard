@@ -26,8 +26,9 @@ const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 6;
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 globalThis.__APP_CONFIG__ = json("../public/config.json");
-const { loadConfig } = await import(`${B}/config/Config.js`);
+const { DEFAULT_CONFIG, loadConfig } = await import(`${B}/config/Config.js`);
 const cfg = await loadConfig();
+const { isOwnAdvert } = await import(`${B}/pipeline/stages/ownAdvert.js`);
 const { articleLink, isPlea, statusText, hasPlainLink, looksLikeArticleUrl } = await import(`${B}/pipeline/statusLinks.js`);
 const { canonicalUrl } = await import(`${B}/util/url.js`);
 const { StorageFacade } = await import(`${B}/platform/storage/StorageFacade.js`);
@@ -138,6 +139,32 @@ const STORY = "https://news.de/politik/ein-langer-titel-123456";
     "Uns fehlen drei Milliarden Euro, sagt die Finanzministerin.", "Die Deutschen spenden so viel wie nie: 13 Milliarden Euro", "Wie ein Abo-Betrüger Tausende Kunden täuschte", "Hilfsorganisationen rufen zu Spenden für die Erdbebenopfer auf", "Union: Zahl der Mitglieder sinkt weiter", "The army says it will support our allies",
   ]) check(`news, and no plea: ${text.slice(0, 50)}`, !says(text));
   check("with an article behind it, it is that article's post", !says(`Spende jetzt: ${a(STORY)}`) && !says("Spende jetzt:", { card: { url: STORY } }) && says(`Spende jetzt: ${a("https://news.de/spenden")}`));
+}
+
+// ---- …on a page of its own ---------------------------------------------------------
+{
+  const says = (title, teaser = "", domain = "blatt.example", name = "Das Blatt") => isOwnAdvert(domain, name, { title, teaser });
+  for (const [title, teaser, ...where] of [
+    ["Blatt braucht deinen Support!", "Mach das nächste Jahr mit uns zu dem, in dem die Fakten lauter werden!"], ["Das Blatt braucht jetzt Ihre Unterstützung"], ["Blatt-Club: 900 Mitglieder im eigenen Netzwerk"], ["900 Mitglieder: ein Jahr Blatt-Community"],
+    ["Recherchen verschenken: das neue Blatt-Geschenkabo"], ["Uns fehlen noch 205.000 Euro – jetzt wird es ernst"], ["Die Woche, in der uns rund 220.000 Euro fehlen"], ["Warum wir weitermachen", "Aber nun fehlt uns Geld. Das geht nur mit deiner Unterstützung."],
+    ["Beratung braucht Zeit", "Aktuell brauchen wir dringend eure Unterstützung und verschicken darum diesen Brief."], ["Was unser Journalismus bewegt hat", "blatt.example spenden – bringt das was? Ein Dutzend Geschichten."], ["Give the gift of journalism", "We’re running a discount on gift subscriptions to 404 Media.", "404media.example", "404 Media"],
+    ["Why we do this", "None of it is free. We need your support."], ["»Blatt« braucht eure Spenden"],
+  ]) check(`an outlet's advert for itself: ${title}`, says(title, teaser, ...where));
+  for (const [title, teaser, ...where] of [
+    // Somebody else's appeal, members, money.
+    ["Caritas braucht Ihre Unterstützung: so können Sie helfen"], ["Nach dem Erdbeben: Rotes Kreuz ruft zu Spenden auf", "Ihre Spende hilft den Menschen im Katastrophengebiet."], ["Alpenverein: 1,5 Millionen Mitglieder, so viele wie nie"], ["Fahrrad-Club zählt 900 Mitglieder"], ["Parteien: Die Union bekam 2.500.000 Euro an Spenden"],
+    ["Streikkasse: Der Gewerkschaft fehlen 200.000 Euro"], ["Frauenhaus sucht Spenden", "Studierende starten eine Aktion, weil dem Haus 50.000 Euro fehlen."], ["Mohya braucht Unterstützung"], ["Bottrop sucht einen Stammzellenspender"],
+    // Somebody else's words, also cut off.
+    ["Tierheim am Ende: „Wir brauchen eure Spenden“"], ["Tafel vor dem Aus", "Die Leiterin sagt: „Wir brauchen dringend eure Unterstützung, sonst"], ["Clinic to close", "“We need your support”, its director told the crowd."], ["Bürgermeister: „Uns fehlen 200.000 Euro“"],
+    // Yours and theirs; a word that is an outlet's name, too; a name inside another word.
+    ["Rentenpläne: Merz und die SPD", "Das geht nur mit ihrer Unterstützung, sagt er über die Grünen."], ["Zeit spenden: wie Freiwillige helfen", "", "zeit.example", "Die Zeit"], ["Blutspenden: DRK befürchtet Engpass nach Weihnachten", "", "ndr.example", "NDR"], ["Kleeblatt-Club: 900 Mitglieder feiern"],
+    ["Uns fehlen 30 Milliarden Euro, sagt die Ministerin"], ["Was uns 5.000 Euro Förderung gebracht haben"], ["Das Super-Like gibt es im Abo"],
+    // Who carries others' words speaks for nobody.
+    ["DRK: Wir brauchen Ihre Spenden", "", "presseportal.de", "Presseportal"],
+  ]) check(`news, and no advert: ${title}`, !says(title, teaser, ...where));
+  const { titlePatterns, patterns } = DEFAULT_CONFIG.pipeline.storyFlagger.ownAdvert;
+  check("a name with signs in it is a name, no pattern", isOwnAdvert("a-b.example", "A+B (Bund)", { title: "A-B braucht deine Hilfe", teaser: "" }) && !isOwnAdvert("a-b.example", "A.*", { title: "Axx braucht deine Hilfe", teaser: "" }));
+  check("no pattern names an outlet", [...titlePatterns, ...patterns].every((p) => !/taz|zeit|volksverpetzer|mimikama|netzpolitik|\.(?:de|org|com)/i.test(p)));
 }
 
 // ---- the headline of a post --------------------------------------------------
@@ -370,6 +397,23 @@ const link = (href, text = "") => `<p>${text} <a href="${href}">${href}</a></p>`
   check("…one in which an outlet asks for support is told from the others", w.items().find((i) => i.canonicalUrl.endsWith("/6"))?.flags?.form === "plea" && w.items().find((i) => i.canonicalUrl.endsWith("/5"))?.flags?.form === undefined, w.items().map((i) => [i.canonicalUrl, i.flags]));
   const clips = w.items().filter((i) => i.kind === "video" && i.flags?.form !== "plea").map((i) => i.title);
   check("a clip without a word is no story: nothing to head it with", clips.join() === "Ein Zug fährt durch den Schnee", clips);
+}
+
+{
+  // The page's own words count, or its account's; not those of somebody who shares it.
+  const says = (id, url, title, description, over = {}) => ({ ...raw(id, { card: url, image: false, ...over }), card: { ...raw(id, { card: url }).card, title, description } });
+  const w = await world([
+    says(1, "https://blatt.example/politik/blatt-braucht-dich", "Blatt braucht deinen Support!", "Mach mit!"),
+    says(2, "https://zeitung.example/lokales/tafel-braucht-spenden", "Die Tafel braucht Spenden", "Es fehlen 200.000 Euro.", { content: "<p>Wir brauchen eure Unterstützung! Das geht nur mit deiner Spende.</p>" }),
+    raw(3, { content: `<p>Uns fehlen noch 5.000 Euro für den Garten</p>${link("https://zeitung.example/lokales/ein-garten-fuer-alle-1")}` }),
+    says(4, "https://verlag.example/abo", "Abonnieren! | Verlag", "Die Übersicht"),
+  ]);
+  for (const u of ["https://blatt.example/politik/blatt-braucht-dich", "https://zeitung.example/lokales/tafel-braucht-spenden", "https://zeitung.example/lokales/ein-garten-fuer-alle-1"]) w.sites.set(u, () => answer(503, "down"));
+  await w.cold();
+  const formOf = (part) => w.items().find((i) => i.canonicalUrl.includes(part))?.flags?.form;
+  check("a linked page on which an outlet asks for support is a plea", formOf("blatt-braucht-dich") === "plea", w.items().map((i) => [i.canonicalUrl, i.flags]));
+  check("…what somebody writes who shares an article makes it none", w.items().length === 3 && formOf("tafel") !== "plea" && formOf("garten") !== "plea", w.items().map((i) => [i.title, i.flags]));
+  check("…and a page that only sells subscriptions is no story", !w.items().some((i) => i.outletDomain === "verlag.example"));
 }
 
 // ---- the same story twice -----------------------------------------------------

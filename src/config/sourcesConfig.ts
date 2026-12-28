@@ -126,7 +126,7 @@ export const DEFAULT_SOURCES: SourcesConfig = {
     shop: "^(?:shop|store)\\.|^[^/]+/(?:products?|cart|warenkorb)/.",
     campaign: "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?(?:petition(?:s|en)?|urgent-actions?)/",
     event: "^[^/]+/(?:termine?|veranstaltung(?:en)?|kalender|events?|calendar|tickets?)/.",
-    appeal: "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|/(?:newsletter|anmeldung|sign-?up|register)/?$",
+    appeal: "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|^[^/]+/(?:[a-z]{2}/)?(?:abos?|abonnieren|abonnement|subscribe|subscriptions?|gift-subscriptions?)/?$|/(?:newsletter|anmeldung|sign-?up|register)/?$",
   },
   noNewsPages: {
     encyclopediaGenerators: "^(?:mediawiki|dokuwiki)\\b",

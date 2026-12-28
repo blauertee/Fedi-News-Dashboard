@@ -496,7 +496,7 @@ A story may lead the overview by this rule if it
    overview that meet all but section and age, the one most newsrooms report, else the most important. The edition counts as having no
    lead then (`Edition.lead` is null).
 
-What is older than a week, or an outlet's own plea for support, takes part in none of these steps, nor in the overview
+What is older than a week, or an outlet's own plea for support (a post or a page), takes part in none of these steps, nor in the overview
 ([ARCHITECTURE.md](ARCHITECTURE.md#editions), "No news of the day").
 
 **Two newsrooms from anywhere, one only from the news.** Until 0.9.5 it took three, outside those four sections. But a quarter to a third of all stories had no section at

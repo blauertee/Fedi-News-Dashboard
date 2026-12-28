@@ -75,7 +75,8 @@ Use an account of your own first. Its server sees every one of these steps.
       these stories under that name? No crime, accident, court case or politics under a subject; those are under the country's name or
       *World*, and those aren't full of police reports. For each that is wrong: *Explain the ranking* says what named the section; worth noting.
 - [ ] No article from last week or before is among the stories a section shows at first; behind the line at its end one says "from …", with the year.
-- [ ] No outlet's plea for subscriptions or donations on the overview, large, or among the videos.
+- [ ] No outlet's plea for subscriptions or donations, nor news of its own members, on the overview, large, or among the videos — with an article behind it or without. Behind the line there is
+      nothing under this rule that is real news about somebody else's donations or members.
 - [ ] **More news** ("Vermischtes") has a large picture, too, no more than four or five stories of one outlet above its line, and holds what belongs nowhere else: stories one can't say a section for. No strike, no
       trial, no border dispute among them that its paper files under business or politics.
 - [ ] **The line at the end of a long section** ("World: 34 more stories") → press it: the next thirty stand below the others, the line says how many are left, nothing above moves.

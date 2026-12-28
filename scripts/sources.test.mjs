@@ -90,6 +90,11 @@ const cfg = getConfig().pipeline.sources;
     "https://verein.example/termine/34274": "event",
     "https://zeitung.example/spenden": "appeal",
     "https://zeitung.example/newsletter/": "appeal",
+    "https://zeitung.example/abo/": "appeal",
+    "https://paper.example/en/subscribe": "appeal",
+    "https://paper.example/gift-subscription": "appeal",
+    "https://zeitung.example/abo/politik/wahl-100.html": null, // an article for subscribers
+    "https://zeitung.example/wirtschaft/abo-falle-im-netz-100.html": null,
     "https://zeitung.example/newsletter/der-morgen/ausgabe-12-2026": null, // an issue of one
     "https://zeitung.example/politik/termine-der-woche-im-bundestag-100.html": null,
     "https://archiveofourown.org/works/1": "fiction",

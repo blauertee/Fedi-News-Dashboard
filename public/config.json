@@ -421,6 +421,25 @@
           "urlPatterns": []
         }
       },
+      "ownAdvert": {
+        "titlePatterns": [
+          "{outlet} (?:braucht|benötigt|needs)(?: (?:jetzt|dringend|gerade|now))* (?:[Dd]eine|[Ee]ure|Ihre|your)n? (?:\\p{L}+ )?(?:Support|Unterstützung|Spenden?|Hilfe|support|help|donations?)(?!\\p{L})",
+          "{outlet}[-‑](?:Club|Community|Förderkreis|Förderverein|Freundeskreis|Genossenschaft)(?!\\p{L}).*(?:[Mm]itglied|Unterstützer|Abonnent)",
+          "(?:[Mm]itglied|Unterstützer|Abonnent).*{outlet}[-‑](?:Club|Community|Förderkreis|Förderverein|Freundeskreis|Genossenschaft)(?!\\p{L})",
+          "{outlet}[-‑](?:Geschenk|Jahres|Probe)?-?[Aa]bo(?!\\p{L})",
+          "(?<!\\p{L})[Uu]ns fehlen (?:(?:noch|rund|knapp|etwa|aktuell) )*\\d{1,3}\\.\\d{3} (?:Euro|€)(?!\\p{L})",
+          "(?<!\\p{L})uns (?:(?:noch|rund|knapp|etwa|aktuell) )*\\d{1,3}\\.\\d{3} (?:Euro|€) fehlen(?!\\p{L})"
+        ],
+        "patterns": [
+          "(?<!\\p{L})(?:[Ww]ir (?:brauchen|benötigen)|(?:brauchen|benötigen) wir)(?: (?:jetzt|dringend|dafür|dazu|weiter|weiterhin|auch))* (?:[Dd]eine|[Ee]ure|Ihre)n? (?:\\p{L}+ )?(?:Support|Unterstützung|Spenden?)(?!\\p{L})",
+          "(?<!\\p{L})geht nur (?:mit|dank) (?:[Dd]einer|[Ee]urer|Ihrer|[Dd]einen|[Ee]uren|Ihren) (?:\\p{L}+ )?(?:Unterstützung|Spenden?)(?!\\p{L})",
+          "(?:^|[.!?] ){address} (?:spenden|unterstützen)(?= ?[–—?!:-]|$)",
+          "(?<!\\p{L})[Ww]e need your (?:support|donations?)(?!\\p{L})",
+          "(?<!\\p{L})only possible (?:with|thanks to) your (?:support|donations?)(?!\\p{L})",
+          "(?<!\\p{L})(?:gift|discount)(?!\\p{L})[^.!?]{0,30}(?<!\\p{L})subscriptions? to {outlet}(?!\\p{L})"
+        ],
+        "quotedNameMaxWords": 2
+      },
       "paywallClaimIgnoredHosts": ["spiegel.de"],
       "paywallPageMarkers": [{"host": "spiegel.de", "pattern": "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true"}],
       "paywallUrlPatterns": [
@@ -467,7 +486,7 @@
         "shop": "^(?:shop|store)\\.|^[^/]+/(?:products?|cart|warenkorb)/.",
         "campaign": "^(?:actions?|petitions?|petitionen)\\.|^[^/]+/(?:.*/)?(?:petition(?:s|en)?|urgent-actions?)/",
         "event": "^[^/]+/(?:termine?|veranstaltung(?:en)?|kalender|events?|calendar|tickets?)/.",
-        "appeal": "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|/(?:newsletter|anmeldung|sign-?up|register)/?$"
+        "appeal": "^(?:spenden?|donate)\\.|^[^/]+/(?:[a-z]{2}/)?(?:spenden?|donate|donations?|unterstuetzen|mitglied-werden)(?:/|$)|^[^/]+/(?:[a-z]{2}/)?(?:abos?|abonnieren|abonnement|subscribe|subscriptions?|gift-subscriptions?)/?$|/(?:newsletter|anmeldung|sign-?up|register)/?$"
       },
       "noNewsPages": {
         "encyclopediaGenerators": "^(?:mediawiki|dokuwiki)\\b",

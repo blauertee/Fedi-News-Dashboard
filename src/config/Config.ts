@@ -849,6 +849,18 @@ export interface AppConfig {
        * outlets put it on everything they publish.
        */
       forms: Record<Exclude<StoryForm, "plea">, { labels: string[]; titlePatterns: string[]; teaserPatterns: string[]; urlPatterns: string[] }>;
+      /**
+       * stages/ownAdvert.ts — a page on which an outlet asks its readers for support, or tells of its own members or
+       * missing money: a `plea` like `statusLinks.pleaPatterns`. In the headline only, or in headline and teaser. General
+       * words only, no names: `{outlet}` stands for the name of the outlet whose page it is, `{address}` for its host.
+       * These are case-sensitive: "Ihre Spende" is yours, "ihre Spende" theirs.
+       */
+      ownAdvert: {
+        titlePatterns: string[];
+        patterns: string[];
+        /** So many words in quotation marks are a name; more are what somebody else said, and don't count. */
+        quotedNameMaxWords: number;
+      };
       /** Outlets whose pages declare every story closed (`isAccessibleForFree: false`), free ones included. */
       paywallClaimIgnoredHosts: string[];
       /** A publisher's own mark for subscriber stories in its page source, by host. */
@@ -1558,6 +1570,25 @@ export const DEFAULT_CONFIG: AppConfig = {
           teaserPatterns: [],
           urlPatterns: [],
         },
+      },
+      ownAdvert: {
+        titlePatterns: [
+          "{outlet} (?:braucht|benötigt|needs)(?: (?:jetzt|dringend|gerade|now))* (?:[Dd]eine|[Ee]ure|Ihre|your)n? (?:\\p{L}+ )?(?:Support|Unterstützung|Spenden?|Hilfe|support|help|donations?)(?!\\p{L})",
+          "{outlet}[-‑](?:Club|Community|Förderkreis|Förderverein|Freundeskreis|Genossenschaft)(?!\\p{L}).*(?:[Mm]itglied|Unterstützer|Abonnent)",
+          "(?:[Mm]itglied|Unterstützer|Abonnent).*{outlet}[-‑](?:Club|Community|Förderkreis|Förderverein|Freundeskreis|Genossenschaft)(?!\\p{L})",
+          "{outlet}[-‑](?:Geschenk|Jahres|Probe)?-?[Aa]bo(?!\\p{L})",
+          "(?<!\\p{L})[Uu]ns fehlen (?:(?:noch|rund|knapp|etwa|aktuell) )*\\d{1,3}\\.\\d{3} (?:Euro|€)(?!\\p{L})",
+          "(?<!\\p{L})uns (?:(?:noch|rund|knapp|etwa|aktuell) )*\\d{1,3}\\.\\d{3} (?:Euro|€) fehlen(?!\\p{L})",
+        ],
+        patterns: [
+          "(?<!\\p{L})(?:[Ww]ir (?:brauchen|benötigen)|(?:brauchen|benötigen) wir)(?: (?:jetzt|dringend|dafür|dazu|weiter|weiterhin|auch))* (?:[Dd]eine|[Ee]ure|Ihre)n? (?:\\p{L}+ )?(?:Support|Unterstützung|Spenden?)(?!\\p{L})",
+          "(?<!\\p{L})geht nur (?:mit|dank) (?:[Dd]einer|[Ee]urer|Ihrer|[Dd]einen|[Ee]uren|Ihren) (?:\\p{L}+ )?(?:Unterstützung|Spenden?)(?!\\p{L})",
+          "(?:^|[.!?] ){address} (?:spenden|unterstützen)(?= ?[–—?!:-]|$)",
+          "(?<!\\p{L})[Ww]e need your (?:support|donations?)(?!\\p{L})",
+          "(?<!\\p{L})only possible (?:with|thanks to) your (?:support|donations?)(?!\\p{L})",
+          "(?<!\\p{L})(?:gift|discount)(?!\\p{L})[^.!?]{0,30}(?<!\\p{L})subscriptions? to {outlet}(?!\\p{L})",
+        ],
+        quotedNameMaxWords: 2,
       },
       paywallClaimIgnoredHosts: ["spiegel.de"],
       paywallPageMarkers: [{ host: "spiegel.de", pattern: "\"paywall\":\\{\"attributes\":\\{[^}]*\"is_active\":true",}],

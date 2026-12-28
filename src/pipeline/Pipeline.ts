@@ -18,12 +18,13 @@ import { resolveVideo } from "./VideoResolver.js";
 import { isAppeal, isPlea, isPublicUrl, looksLikeArticleUrl, statusTeaser, statusText } from "./statusLinks.js";
 import { outletNameFrom, outletNameOf } from "./outletName.js";
 import { classifyStory } from "./stages/StoryClassifier.js";
+import type { OwnWords } from "./stages/ownAdvert.js";
 import { reactionsOf, isBoostedOnly, isFollowed, isMarkedSensitive, sharerStats } from "./sharers.js";
 import type { EntityIndex } from "../topics/EntityIndex.js";
 import type { RegionMarker } from "../region/RegionService.js";
 import { SourceBook } from "../sources/SourceBook.js";
 import { cardClaim, claimOf, noNewsPage } from "../sources/pageClaim.js";
-import { noNewsKind } from "../sources/sourceKind.js";
+import { noNewsKind, siteOf } from "../sources/sourceKind.js";
 import type { StoryGate } from "../sources/gate.js";
 import { isOtherLanguage, languageCode, languageOfStory, languageOfUrl, type StoryLanguage } from "./storyLanguage.js";
 import { prepareDetector } from "./languageDetector.js";
@@ -448,7 +449,7 @@ export class Pipeline {
       if (item.viaTag) return this.prune(item, "other-language");
       const known: NewsItem = { ...item, ...spoken(expected), ...declared(null, card) };
       known.topics = this.stages.tagger.normalize(hashtags, { outlet: item.outletDomain }, taggedText(known, item.canonicalUrl));
-      classifyStory(known, { url: item.canonicalUrl, page: null, postText }, run.lists, this.stages.tagger.dictionary);
+      classifyStory(known, { url: item.canonicalUrl, page: null, postText, own: ownWords(c, null, run.book) }, run.lists, this.stages.tagger.dictionary);
       run.region?.mark(known);
       run.owners.set(known.canonicalUrl, known);
       debug.sample("language", { url: item.canonicalUrl, title: item.title, lang: expected.lang, page: "not read" });
@@ -545,7 +546,7 @@ export class Pipeline {
       if (name) enriched.outletName = name;
       else delete enriched.outletName;
     }
-    classifyStory(enriched, { url: finalUrl, page: meta, postText }, run.lists, this.stages.tagger.dictionary, run.book);
+    classifyStory(enriched, { url: finalUrl, page: meta, postText, own: ownWords(c, meta, run.book) }, run.lists, this.stages.tagger.dictionary, run.book);
     run.region?.mark(enriched);
     run.owners.set(enriched.canonicalUrl, enriched);
     debug.sample("item", enriched);
@@ -670,6 +671,15 @@ function declared(meta: PageMetadata | null, card: PreviewCard | null): Pick<New
 
 /** Who posted a story, by the names they go by. */
 const accountsOf = (statuses: readonly MastodonStatus[]): string[] => statuses.map((s) => s.account.displayName);
+
+/** What the site itself says of its page: the page, else its card. The headline a post gave it only if the site's own account wrote that; what it adds is about more than the page. */
+function ownWords({ item, card, statuses }: Candidate, page: PageMetadata | null, book: SourceBook): OwnWords {
+  const isVoice = statuses.some((s) => book.voiceOf(s.account.acct) === siteOf(item.outletDomain));
+  return {
+    title: page?.title?.trim() || card?.title.trim() || (isVoice ? item.title : ""),
+    teaser: page?.description?.trim() || card?.description.trim() || "",
+  };
+}
 
 /** An address without its query. */
 function pageOf(url: string): string {

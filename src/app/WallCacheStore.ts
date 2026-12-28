@@ -20,8 +20,8 @@ const KEY = "wallItems";
  *  section `national`. Rev 14: `filed` names a subject of the topic tree, and says whether only the
  *  topics lead there (`by`). Rev 15: `filed.language`, `near.told`. Rev 16: `filed.by` may be `words`, and topics are asked
  *  more strictly: a story filed by the old rules would stay where one incidental tag had put it. Rev 17: `filed.by: "local"`,
- *  `flags.form` may be `plea` or `statement`. */
-const REVISION = 17;
+ *  `flags.form` may be `plea` or `statement`. Rev 18: a page may be a `plea`, too: one filed before would stay among the news. */
+const REVISION = 18;
 /** Epoch ms of the last *successful* refresh — shared by every tab. */
 const FETCH_TS_KEY = "lastFetchAt";
 const FETCH_TS_REVISION = 1;

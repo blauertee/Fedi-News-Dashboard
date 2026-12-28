@@ -15,7 +15,7 @@ export interface FlagSignals {
   postText?: string;
   /** Whether the outlet is known as satire (`app/OutletListStore`); false: somebody said it is none, whatever the page says. */
   satireOutlet?: boolean;
-  /** It is no more than a post in which an outlet asks for support for itself (`statusLinks.isPlea`). */
+  /** An outlet asks for support for itself, in a post (`statusLinks.isPlea`) or on a page (`isOwnAdvert`). */
   isPlea?: boolean;
 }
 
@@ -77,7 +77,7 @@ function tables(): Tables {
  *  - **live**: a live blog (JSON-LD type, path, headline) or a recurring format
  *    ("tagesschau in 100 Sekunden") — news, but never one story.
  *  - **form**: an interview, a feature, an appeal, a digest, a bare statement (`StoryForm`) — by a label, the
- *    headline, the teaser or the address, the first that fits; or a plea, by the post it is. Such pieces may be good, but
+ *    headline, the teaser or the address, the first that fits; or a plea, before all of them. Such pieces may be good, but
  *    tell of no event, so they are never a big story (docs/SCORING.md §7).
  *
  * Returns undefined when nothing applies, so plain stories stay plain.

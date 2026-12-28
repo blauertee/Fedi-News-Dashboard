@@ -516,10 +516,15 @@ same items (`NewsPool` just carries them).
   (`BIG_STORY_RULES` in `ui/editionLogic`). A live format, and what has a `form` — an interview, a
   feature, an appeal, a digest: anything but the report of an event —, may be in the top block. Two forms are apart. A headline that is a quote and nothing
   else but a kicker (`statement`: "Criticism of X: “He never talks about home”") is an interview or a portrait nine times in ten, but it doesn't say so; it counts as
-  one unless two newsrooms have the event. And a **plea** (`plea`) is no story at all: a post, mostly a clip, in which an outlet asks for subscribers, members or
-  donations for itself, with no article behind it (`statusLinks.isPlea`, by the words of `pleaPatterns`; a clip that links to such a page never gets in, `isAppeal`). It is not in the
-  top block, no big picture, not among the videos, and waits behind the line at the end of its section. The words address the reader at the beginning of a sentence, so "Germany supports
-  us" isn't one. Of 4004 cached posts without an article 22 are caught, all of them read, none of them news.
+  one unless two newsrooms have the event. And a **plea** (`plea`) is no story at all: an outlet asks for subscribers, members or donations for itself, or tells of its own
+  members or missing money. It is not in the top block, no big picture, not among the videos, and waits behind the line at the end of its section. There are two kinds:
+  - *A post*, mostly a clip, with no article behind it (`statusLinks.isPlea`, by the words of `pleaPatterns`; a clip that links to such a page never gets in, `isAppeal`). The
+    words address the reader at the beginning of a sentence, so "Germany supports us" isn't one. Of 4004 cached posts without an article 22 are caught, all of them read, none of them news.
+  - *A page of the outlet* (`stages/ownAdvert`, by `storyFlagger.ownAdvert`). Only headline and teaser as the site itself wrote them count (its page, its card, or a post by its own
+    account), never what somebody who shares it adds. A page speaks for the site it is on, so "we need your donation" there is the outlet's own; so is a headline that has the outlet's name
+    in it, next to its club, its subscription or "needs your support". What is in quotation marks somebody else said, and a site that carries what others publish (`carrierHosts`) speaks for nobody.
+    An appeal for a charity, a party's donations, a club's members name that one, and stay news. Of 11,209 cached pages 9 are caught, all of them read, none of them news. What
+    gets through asks without such words: a present for subscribers, a year in numbers. Pages that are nothing but the form (`/abo`, `/subscribe`, `/donate`) are no stories at all (`noNewsAddresses.appeal`).
   `paywalled` goes by what the page declares. spiegel.de declares every one of its articles
   not free, so that claim is ignored (`paywallClaimIgnoredHosts`) and only the mark its pages
   carry for subscriber stories counts; without its page a Spiegel story passes for free.
@@ -706,6 +711,7 @@ said otherwise. "Named" means that single outlets or brands stand in it.
 | `sectionClassifier.tagHints`, `.institutions` | 80 + 20 | words that name a subject. A few brands and clubs among them ("netflix", "fc-bayern"). **Named** in part | The topic dictionary could replace it: its concepts have a subject |
 | `storyFlagger.forms`, `.opinion…` | some 80 labels and patterns | how interviews, features, comments call themselves | Vocabulary, like the rubrics |
 | `statusLinks.pleaPatterns` | 12 patterns | how an outlet asks its readers for money, in German and English | General words ("Spende jetzt", "subscribe today"), no outlet and no slogan of one |
+| `storyFlagger.ownAdvert` | 12 patterns | the same in the headline or teaser of an outlet's own page, in German and English | General words; the outlet's name comes from the page (`{outlet}`), none is in the list |
 | `storyClusterer.languages`, `language.detector.words`, `topics.text.notTopics` | some 1200, 17 KB, 230 | common words of 2 and 18 languages, words that are no topic | Language, not content |
 | `hashtagFollow.specificity.stoplist` | 35 | hashtags too general to follow ("news", "politik") | A shortcut; the app's own counts exclude most of them anyway |
 | `discovery.wikidata.classes`, `.languages` | 54 classes, 6 languages with 27 countries | which kinds of Wikidata item are news outlets, and which countries a language is looked for in | Classes, not outlets |

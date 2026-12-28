@@ -38,7 +38,7 @@ export function rubricOf(section: SectionId): RubricId | undefined {
 /**
  * An article that isn't the report of an event: a conversation; a reportage, a portrait, a
  * "When the …" piece; an open letter or a call for donations; a recurring round-up or a dossier; a post in which
- * an outlet asks for money for itself, with no article behind it (`plea`); what somebody said and nothing else, by its headline (`statement`).
+ * an outlet asks for support for itself or tells of its own members, in a post or on a page (`plea`); what somebody said and nothing else, by its headline (`statement`).
  */
 export type StoryForm = "interview" | "feature" | "appeal" | "digest" | "plea" | "statement";
 

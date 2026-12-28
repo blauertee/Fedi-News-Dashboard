@@ -1,6 +1,7 @@
 import { rubricOf, type NewsItem } from "../../domain/models.js";
 import type { OutletLists } from "../../app/OutletListStore.js";
 import type { PageMetadata } from "./MetadataEnricher.js";
+import { isOwnAdvert, type OwnWords } from "./ownAdvert.js";
 import type { SourceBook } from "../../sources/SourceBook.js";
 import type { EntityIndex } from "../../topics/EntityIndex.js";
 import { classifySection, countryOfOutlet, isDeduced, localNews, openPolitics, placedSection, sectionBetween, sectionByTopics, sectionOfRubric, type SectionResult } from "./SectionClassifier.js";
@@ -20,6 +21,8 @@ export interface StoryContext {
   postText: string;
   /** There is no article: the post asks for money for whoever wrote it (`statusLinks.isPlea`). */
   isPlea?: true;
+  /** There is one: what its site says it is about. */
+  own?: OwnWords;
 }
 
 /**
@@ -50,7 +53,7 @@ export function classifyStory(item: NewsItem, ctx: StoryContext, lists: OutletLi
     postText: ctx.postText,
     ...(satire === undefined ? {} : { satireOutlet: satire }),
     ...(ctx.page ? { page: ctx.page } : {}),
-    ...(ctx.isPlea ? { isPlea: true } : {}),
+    ...(ctx.isPlea || (ctx.own && isOwnAdvert(item.outletDomain, item.outletName, ctx.own)) ? { isPlea: true } : {}),
   });
   if (flags) item.flags = flags;
   else delete item.flags;
