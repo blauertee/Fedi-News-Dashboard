@@ -3,10 +3,11 @@ import type { PastEditionInfo } from "../app/EditionStore.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import type { Daypart } from "./editionLogic.js";
 import { editionDayLabel, editionLine, editionName, slugOf, type FrontView, type ViewId } from "./frontPageModel.js";
-import { format, formatDay, formatDayShort, formatDegrees, formatTime, getStrings, plural } from "../lang/Strings.js";
+import { format, formatDay, formatDayShort, formatTime, getStrings, plural } from "../lang/Strings.js";
 import { arrowTarget, button, el } from "./dom.js";
 import { icon, type IconName } from "./icons.js";
 import { isShort, onShortChange } from "./phone.js";
+import { glanceText } from "./weatherText.js";
 import { weatherSymbol } from "./weatherSymbols.js";
 
 /** Whether there is anything new — the one thing on the page that may change by itself. */
@@ -50,7 +51,8 @@ interface ShownEdition {
 /**
  * The top of the page: date, edition (a button with the list of earlier ones),
  * weather and the way to lists and settings scroll away; the bar with the tabs
- * and the update control stays.
+ * and the update control stays. In a new tab (`isNewTab`) date and weather are its head's
+ * (ui/NewTabHead.ts), and the top line has neither.
  */
 export class Masthead {
   readonly top = el("header", "top wrap");
@@ -95,14 +97,14 @@ export class Masthead {
   /** The room the tabs had when the current one was last brought into view. */
   private width = 0;
 
-  constructor(private readonly actions: MastheadActions) {
+  constructor(private readonly actions: MastheadActions, isNewTab = false) {
     const s = getStrings();
     this.when = button("when", "", () => void this.toggleEditions());
     this.when.setAttribute("aria-haspopup", "true");
     this.when.setAttribute("aria-expanded", "false");
     const edition = el("span", "when__edition");
     edition.append(this.line, this.lineShort, icon("down"));
-    this.when.append(this.date, this.dateShort, edition);
+    this.when.append(...(isNewTab ? [] : [this.date, this.dateShort]), edition);
 
     const beside = el("div", "beside");
     this.weather.hidden = true;
@@ -111,7 +113,7 @@ export class Masthead {
     this.toWeather.setAttribute("aria-haspopup", "dialog");
     this.weather.append(this.toWeather);
     this.state.setAttribute("role", "status");
-    beside.append(this.weather, this.state);
+    beside.append(...(isNewTab ? [] : [this.weather]), this.state);
 
     const { nav } = this;
     nav.id = "top-actions";
@@ -206,7 +208,8 @@ export class Masthead {
     if (typeof IntersectionObserver !== "function") return;
     window.addEventListener("resize", () => this.fitTabs());
     // The room beside the date goes with the window, the text size, the buttons and the date.
-    if (typeof ResizeObserver === "function") new ResizeObserver(() => this.fitWeather()).observe(this.weather.parentElement!);
+    const beside = this.weather.parentElement;
+    if (beside && typeof ResizeObserver === "function") new ResizeObserver(() => this.fitWeather()).observe(beside);
     new IntersectionObserver(([entry]) => {
       this.bar.classList.toggle("is-stuck", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0);
     }).observe(mark);
@@ -277,17 +280,13 @@ export class Masthead {
    * stands at the foot of the page, and in there.
    */
   setWeather(glance: WeatherGlance | null): void {
-    const { top: s, weather, startPage } = getStrings();
+    const { weather, startPage } = getStrings();
     this.weather.hidden = glance === null;
     if (!glance) return this.fitWeather();
     const text = this.toWeather;
-    const place = glance.placeName;
-    const { temperature, condition, isDay } = glance.now ?? { ...glance.today, temperature: glance.today.max, isDay: true };
-    const degrees = formatDegrees(temperature);
-    const now = format(s.weatherNow, { place, temperature: degrees });
-    const next = glance.tomorrow ? format(s.weatherTomorrow, { temperature: formatDegrees(glance.tomorrow.max) }) : null;
+    const { condition, isDay, degrees, now, next, summary } = glanceText(glance);
     text.title = startPage.weather.attribution;
-    text.setAttribute("aria-label", format(weather.open, { place, summary: next ? `${now} · ${next}` : now }));
+    text.setAttribute("aria-label", format(weather.open, { place: glance.placeName, summary }));
     const words = (t: string): Node => document.createTextNode(t);
     this.weatherForms = [
       ...(next ? [[words(now), el("span", "beside__tomorrow", `\u00a0· ${next}`)]] : []),
@@ -300,6 +299,7 @@ export class Masthead {
 
   /** The longest form of the weather that has room. */
   private fitWeather(): void {
+    if (!this.weather.parentElement) return; // a new tab's head has it
     // On a phone with large text not even the symbol fits beside the date: then it has a line, shared with "Up to date".
     this.top.classList.toggle("top--row", !this.weather.hidden && this.weather.parentElement!.offsetTop >= this.when.offsetTop + this.when.offsetHeight - 1);
     const room = this.weather.clientWidth;

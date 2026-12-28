@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   ]);
   await look.catch(() => undefined); // the defaults do
   if (start) await attempt("show the search and the sites", start.show()); // the news come without, too
-  if (root) await new App(root, platform, choice).start();
+  if (root) await new App(root, platform, choice, start?.head).start();
 }
 
 void main();

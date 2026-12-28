@@ -451,7 +451,7 @@ try {
   check("a new tab paints the stored edition", painted > 0, `${painted} stories in ≤${paintMs} ms`);
   await sleep(2500); // give any stray request time to show up
   check("…the same stories in the same order", composed !== "" && (await titles()) === composed);
-  const glance = (await page("return document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).replace(/\u00a0/g, " ");
+  const glance = (await page("return document.querySelector('.head__now')?.textContent ?? ''")).replace(/\u00a0/g, " ");
   check("…with the weather, and only in the language that was chosen", glance.startsWith("Münster 7°") && !(await page("return [...document.querySelectorAll('.story')].map((s) => s.dataset.url).join(' ')")).split(" ").some((u) => pool(60).findIndex((i) => i.canonicalUrl === u) % 3 === 2), glance);
   check("…with a view for the region that is set", await page("return !!document.querySelector('#tab-region')"));
   check("…nothing that was only boosted from an unknown website", (await page("return document.querySelectorAll('.story').length")) > 5 && !(await page("return JSON.stringify([...document.querySelectorAll('[data-url]')].map((s) => s.dataset.url))")).includes(PASSED_ON));

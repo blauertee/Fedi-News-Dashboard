@@ -1,7 +1,24 @@
-/* The new tab (public/ext/newtab.html, Firefox): a field for a search and the most visited sites (ui/StartBlock.ts)
-   above the news. Every rule hangs on `.start` or `data-page="newtab"`: the full page has neither. */
-.start { padding: calc(var(--line-top) + 1.25rem) 0 var(--s4); }
+/* The new tab (public/ext/newtab.html, Firefox): the day and the weather (ui/NewTabHead.ts), a field for a search, the most
+   visited sites (ui/StartBlock.ts), and below them the news. Every rule hangs on `.start` or `data-page="newtab"`: the full
+   page has neither. */
 .app[data-page="newtab"] { --line-top: 3.25rem; position: relative; }  /* the room of the top line, there or not yet: nothing moves when it comes */
+.start {
+  --air-top: var(--s6);    /* above the head, below the top line */
+  --air-field: var(--s6);  /* between head and field */
+  --air-sites: 1.375rem;   /* between field and sites: they belong together */
+  --air-end: var(--s7);    /* before the news: another thing begins */
+  display: flex; flex-direction: column; padding: calc(var(--line-top) + var(--air-top)) 0 var(--air-end);
+}
+@media (min-height: 800px) { .start { --air-top: var(--s7); --air-field: var(--s6); --air-end: var(--s8); } }
+
+/* The head: symbol and two lines, as a logo stands beside its name. As high without weather, when it is just the date. */
+.head { order: -1; display: flex; align-items: center; justify-content: center; min-height: 4rem; margin-bottom: var(--air-field); }
+.head__weather { display: flex; align-items: center; gap: .875rem; max-width: 100%; margin-block: -.25rem; padding: .25rem 1.125rem .25rem .625rem; border-radius: var(--r-panel); text-align: left; }
+.head__weather:hover { background: var(--fill); }
+.head .sky { width: 3.75rem; height: 3.75rem; stroke-width: 1.15; }
+.head__words { display: grid; min-width: 0; }
+.head__date { overflow: hidden; font-size: var(--t-end); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
+.head__now { overflow: hidden; margin-top: .125rem; color: var(--muted); line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The field: as wide as eight tiles look, a finger high */
 .find__box { display: flex; align-items: center; width: min(44rem, 100%); min-height: 3.25rem; margin-inline: auto; padding: 0 .375rem 0 1.125rem; border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--raised); cursor: text; }
@@ -15,7 +32,7 @@
 .find__say { margin-top: var(--s2); text-align: center; }
 
 /* The sites: one row, in the middle. As many as have room — those that don't aren't there for the keyboard either. */
-.start__sites { margin-top: 1.375rem; }
+.start__sites { margin-top: var(--air-sites); }
 .start__sites--tiles { min-height: 6.375rem; }  /* its place while the browser is asked */
 .sites { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 6.25rem); justify-content: center; }
 .site { display: grid; justify-items: center; gap: .4375rem; padding: .5rem .25rem; border-radius: var(--r-panel); }
@@ -32,55 +49,49 @@
 .start__offer .act { justify-content: center; }
 .start__sites > .hint { min-height: 2.75rem; align-content: center; text-align: center; }
 
-/* Date, edition, weather and lists at the very top, over the room kept there; for the keyboard they come after search and
-   sites. Where there is width for it, in one quiet line: the page begins with the search. */
-.app[data-page="newtab"] > .top { position: absolute; inset: var(--sa-top) 0 auto; }
-@container page (min-width: 62.5rem) {
-  .app[data-page="newtab"] > .top { flex-wrap: nowrap; min-height: var(--line-top); padding-top: .25rem; color: var(--muted); }
-  .app[data-page="newtab"] > .top .when { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: .3em; min-height: 2.75rem; padding-block: 0; white-space: nowrap; }
-  .app[data-page="newtab"] > .top :is(.when__date, .act) { font-size: var(--t-s); font-weight: 400; letter-spacing: 0; color: inherit; }
-  .app[data-page="newtab"] > .top .when__edition { min-width: 0; }
-  .app[data-page="newtab"] > .top .when__line { overflow: hidden; text-overflow: ellipsis; }
-  .app[data-page="newtab"] > .top .when__edition:not(:has(.when__line:empty))::before { content: "·"; }
-  .app[data-page="newtab"] > .top .beside { display: flex; }
-  .app[data-page="newtab"] > .top .beside__weather { flex: 1; min-width: 0; margin-block: 0; justify-content: flex-end; }
-  .app[data-page="newtab"] > .top .beside__state { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }  /* said, not shown: the bar has the control */
-  .app[data-page="newtab"] > .top .top__do { margin-left: 0; }
+/* Edition and lists at the very top, over the room kept there, in one line quieter than the head. For the keyboard they come after
+   what stands below them. */
+.app[data-page="newtab"] > .top { position: absolute; inset: var(--sa-top) 0 auto; display: flex; flex-wrap: nowrap; min-height: var(--line-top); padding-top: .25rem; color: var(--muted); }
+.app[data-page="newtab"] > .top .when { flex: 0 1 auto; min-width: 0; min-height: 2.75rem; padding-block: 0; white-space: nowrap; }
+.app[data-page="newtab"] > .top .when:has(.when__line:empty) { visibility: hidden; }  /* no edition yet */
+.app[data-page="newtab"] > .top .when__edition { font-size: var(--t-s); }
+.app[data-page="newtab"] > .top .when__line { overflow: hidden; text-overflow: ellipsis; }
+.app[data-page="newtab"] > .top .beside { flex: 1; min-width: 0; }
+.app[data-page="newtab"] > .top .beside__state { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }  /* said, not shown: the bar has the control */
+.app[data-page="newtab"] > .top .top__do { margin-left: 0; }
+.app[data-page="newtab"] > .top .act { font-size: var(--t-s); color: inherit; }
+.app[data-page="newtab"] > .top .act:hover { color: var(--ink); }
+@container page (min-width: 50rem) {
   .app[data-page="newtab"] > .top .top__do .act .i { display: none; }
-  .app[data-page="newtab"] > .top .top__do .act:hover { color: var(--ink); }
 }
-
-/* The sign-in and the setup below it */
-.start ~ .column { padding-top: var(--s6); }
-
-/* Many tabs send the check up into the line (Masthead.giveRoom): as a symbol, until there is room for its words. */
-@container page (min-width: 62.5rem) and (max-width: 79.99rem) {
-  .app[data-page="newtab"] > .top--full .top__check > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .app[data-page="newtab"] > .top--full .top__check .i { display: block; }
+/* The check stands up here where the tabs take all of the bar (masthead.css): as a symbol, where its words have no room. */
+@container page (min-width: 50rem) and (max-width: 62.49rem) {
+  .app[data-page="newtab"] > .top .top__check > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app[data-page="newtab"] > .top .top__do .top__check .i { display: block; }
 }
-@container page (max-width: 62.49rem) { .app > .start { --line-top: 4rem; padding-top: calc(var(--line-top) + .75rem); } }
-/* Where the full page's line would take a second row there is no room for one here: the lists go into the menu, and the check is
-   a symbol, as in a narrow window (masthead.css). */
-@container page (min-width: 43.75rem) and (max-width: 62.49rem) {
-  .app[data-page="newtab"] > .top { flex-wrap: nowrap; gap: 0; }
-  .app[data-page="newtab"] > .top .beside { margin-inline: var(--s4); }
-  .app[data-page="newtab"] > .top :is(.top__again, .top__menu) { display: inline-flex; justify-content: center; padding: 0; color: var(--ink); }
+/* Too narrow for the lists: they go into the menu, as in the full page's narrow window, and the check is a symbol. */
+@container page (max-width: 49.99rem) {
+  .app[data-page="newtab"] > .top { gap: 0; }
+  .app[data-page="newtab"] > .top :is(.top__again, .top__menu) { display: inline-flex; justify-content: center; padding: 0; }
   .app[data-page="newtab"] > .top .top__menu { margin-right: -.75rem; }
   .app[data-page="newtab"] > .top .top__do { display: none; }
   .app[data-page="newtab"] > .top .top__do.is-shown { position: absolute; z-index: 20; top: calc(100% - .25rem); right: -.25rem; display: grid; min-width: 16rem; margin: 0; padding: .375rem; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--whisper); }
-  .app[data-page="newtab"] > .top .top__do .act { gap: .75rem; min-height: 3rem; padding: .25rem .875rem; font-size: var(--t-tab); }
+  .app[data-page="newtab"] > .top .top__do .act { gap: .75rem; min-height: 3rem; padding: .25rem .875rem; color: var(--ink); font-size: var(--t-tab); }
   .app[data-page="newtab"] > .top .top__do .act .i { display: block; color: var(--muted); }
   .app[data-page="newtab"] > .top .top__do .top__check { display: none; }
 }
+
+/* The sign-in and the setup below it: the room before them is the block's */
+.start ~ .column { padding-top: 0; }
+
 @container page (max-width: 53.99rem) { .sites li:nth-child(n + 7) { display: none; } }
-@container page (max-width: 43.74rem) {
-  .app > .start { --line-top: 3.5rem; }
-  .start__sites { margin-top: var(--s4); }
-  .sites li:nth-child(n + 6) { display: none; }
+@container page (max-width: 43.74rem) { .sites li:nth-child(n + 6) { display: none; } }
+@container page (max-width: 33.99rem) {
+  .sites li:nth-child(n + 5) { display: none; }
+  .head .sky { width: 3rem; height: 3rem; }
+  .head__date { font-size: var(--t-h); }
 }
-@container page (max-width: 33.99rem) { .sites li:nth-child(n + 5) { display: none; } }
-/* A low window: the news still begin on the first screen. */
+/* A low window: the tabs still are on the first screen, and the first headline begins there. */
 @media (max-height: 600px) {
-  .start { padding: calc(var(--line-top) + .25rem) 0 var(--s2); }
-  .start__sites { margin-top: var(--s3); }
+  .start { --air-top: var(--s2); --air-field: var(--s3); --air-sites: var(--s3); --air-end: var(--s5); }
 }

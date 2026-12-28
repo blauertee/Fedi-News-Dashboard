@@ -20,6 +20,7 @@ import { errorText } from "../ui/statusText.js";
 import { steppedBack } from "../ui/overlays.js";
 import { firstThatApplies } from "../platform/back/BackKey.js";
 import type { EmptyState } from "../ui/FrontPage.js";
+import type { NewTabHead } from "../ui/NewTabHead.js";
 import { FrontPageController } from "./FrontPageController.js";
 import { SettingsController } from "./SettingsController.js";
 import { SettingsStore } from "./SettingsStore.js";
@@ -122,6 +123,8 @@ export class App {
     private readonly platform: Platform,
     /** The stored language choice this page was booted with. */
     private readonly localeChoice: LocaleChoice = AUTO_LOCALE,
+    /** Date and weather above the search, where the page is a new tab. */
+    private readonly head: NewTabHead | null = null,
   ) {
     this.localeStore = new LocaleStore(this.platform.storage);
     this.auth = new OAuthClient(this.platform.net, this.platform.storage);
@@ -257,6 +260,7 @@ export class App {
 
   private showLogin(): FediLogin {
     log.info("no session; showing login");
+    this.head?.setWeather(null); // its view comes with the news
     const login = new FediLogin(
       this.root,
       (instance) => void this.beginLogin(instance, login),
@@ -318,6 +322,7 @@ export class App {
     const pool: NewsPool = new NewsPool([], (domain) => blocked.has(domain) || front.steering.blocked.has(domain), dismissed, () => front.page.storyUrls());
     const front: FrontPageController = new FrontPageController(this.root, {
       platform: this.platform,
+      head: this.head,
       pool,
       loadPool: () => this.syncFromCache(this.loadPool()),
       channel: this.wallChannel,

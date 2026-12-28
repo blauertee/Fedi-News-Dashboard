@@ -1,6 +1,6 @@
 /**
- * What a new tab and the home page show, in a real Firefox: the field for a search, the most
- * visited sites, the news below them — headless, muted, throwaway profile, with a made-up
+ * What a new tab and the home page show, in a real Firefox: the day and the weather, the field
+ * for a search, the most visited sites, the news below them — headless, muted, throwaway profile, with a made-up
  * history. The default search engine is one of this script's own, on this computer: nothing is
  * sent to a real one, and no request leaves the machine.
  *
@@ -11,18 +11,19 @@
  *   update     from a build as it was until 0.9.10 (the full page in new tabs, none of the new
  *              permissions): Firefox asks nothing, and what the user has set for new tabs and the
  *              home page holds
- *   signedOut  before the sign-in the field is there, and works; the address bar keeps the focus
+ *   signedOut  before the sign-in the date and the field are there, and it works; the address bar keeps the focus
  *   search     nothing leaves while typing; Enter searches with the default engine in the same
  *              tab; what is clearly an address opens
  *   sites      offered in one line; Firefox's prompt; refused, then allowed: the same sites as in
  *              Firefox's own new tab, but for the paid and the suggested ones; icons as data; links
  *              like any other; nothing of them stored; withdrawn; turned down for good; the switches in
  *              the settings
- *   news       the edition below, its lead on the first screen of a laptop and of a large monitor;
- *              the order for the keyboard; sections open where the tabs stick; a further tab opens at
+ *   news       the edition below, its lead's headline on the first screen of a laptop and of a large
+ *              monitor; the head with the weather and without, in the same room; its view; the order for the keyboard; sections open where the tabs stick; a further tab opens at
  *              the top, with the same edition and without a single request
  *   widths     from 500 px to 1500 px, text up to the largest, as many tabs as there can be: the line at the
- *              top is one line and touches neither the field nor the window's edge, all in it can be reached
+ *              top is one line; line, head, field and sites touch neither each other nor the window's edge, and
+ *              all in them can be reached
  *   button     makes a new tab the full page, which has none of this
  *   restart    the home page at the start of the browser, with the sites
  *
@@ -166,9 +167,11 @@ const open = async () => {
 };
 const FIELD = "#newtab-search";
 const look = () => page(`const vis = (e) => !!e && e.offsetParent !== null; const text = (q) => { const e = document.querySelector(q); return vis(e) ? e.textContent : null; };
-  return { field: vis(document.querySelector("${FIELD}")), placeholder: document.querySelector("${FIELD}")?.placeholder, offer: text(".start__offer"), said: text(".start__sites > p"),
+  return { head: text(".head"), weather: vis(document.querySelector(".head #weather-btn")), field: vis(document.querySelector("${FIELD}")), placeholder: document.querySelector("${FIELD}")?.placeholder, offer: text(".start__offer"), said: text(".start__sites > p"),
     tiles: [...document.querySelectorAll("a.site")].filter(vis).map((a) => ({ url: a.getAttribute("href"), name: a.querySelector(".site__name").textContent, icon: a.querySelector("img")?.src.slice(0, 11) ?? a.querySelector(".site__icon").textContent, target: a.target })) };`);
 const y = (q) => page("const r = document.querySelector(arguments[0])?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null;", [q]);
+/** As the page writes it: "Montag, 28. Dezember". */
+const today = () => new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 const sameSites = (tiles, urls) => JSON.stringify(tiles.map((t) => t.url)) === JSON.stringify(urls);
 
 try {
@@ -210,7 +213,9 @@ try {
   await open();
   let is = await look();
   check("the field, before anybody has signed in, with the engine's name", is.field && is.placeholder === S.placeholderWith.replace("{engine}", ENGINE), is);
+  check("…above it the date, and only that", is.head === today() && !is.weather && (await y(".head")).bottom < (await y(".find__box")).top, is.head);
   check("…the sign-in below it", (await y("#login-title"))?.top > (await y(".start"))?.bottom - 1, [await y(".start"), await y("#login-title")]);
+  const fieldAt = (await y(".find__box")).top;
   check("…the sites only offered", is.tiles.length === 0 && is.offer?.includes(S.showSites) && is.offer.includes(S.showSitesHint), is.offer);
   await waitFor(async () => (await bar()).focus, 3000);
   check("the address bar is empty and has the focus, nothing on the page does", (await bar()).focus && (await bar()).text === "" && (await page("return document.activeElement.localName")) === "body", await bar());
@@ -298,6 +303,10 @@ try {
   console.log("\nnews");
   await open();
   /** Signed in, with news; `picture`: the browser loads those itself, so not while requests are counted. */
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const report = { timeZone: null, hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: -12, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0.1, gusts: 20 })), days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86_400_000, min: 3, max: -11, condition: "cloudy", precipitation: 0.1, night: null })) };
+  const weather = { rev: REV.weather, value: { subject: "52,7.6", value: report, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } };
+  const town = (name) => ({ weatherPlace: { rev: 1, value: { name, region: "", lat: 52, lon: 7.6 } } });
   const signedIn = (picture) => ({
     local: { instance: { rev: 1, value: INSTANCE }, accessToken: { rev: 1, value: "x" }, tokenScopes: { rev: 1, value: ["read"] } },
     cache: { wallItems: { rev: REV.wallItems, value: pool(60).map((i) => ({ ...i, imageUrl: picture, lang: "de" })) }, lastFetchAt: { rev: 1, value: Date.now() }, edition: null },
@@ -314,36 +323,66 @@ try {
   await sleep(2500);
   is = await look();
   check("a new tab: field, sites and the edition", is.field && is.tiles.length === 6 && (await titles()) === edition && edition !== "", is.tiles.length);
+  check("…no weather is set: the date alone", is.head === today() && !is.weather, is.head);
   check("…without a single request", w.requests.slice(from).filter((u) => /^https?:/.test(u)).length === 0, w.requests.slice(from).filter((u) => /^https?:/.test(u)).join(", "));
-  await w.store(signedIn(`http://127.0.0.1:${port}/bild.svg`));
+  const bare = await y(".find__box");
+  const withWeather = signedIn(null);
+  withWeather.cache.weather = weather;
+  await w.store({ ...withWeather, profile: town("Münster") });
+  from = w.requests.length;
+  await open();
+  await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
+  await sleep(2500);
+  is = await look();
+  const said = is.head.replace(/\u00a0/g, " ");
+  check("with weather: the date, and place and temperature below it", is.weather && said.startsWith(`${today()}Münster `) && /12°/.test(said), said);
+  check("…its symbol as large as a logo", await page("const s = document.querySelector('.head svg').getBoundingClientRect(), t = parseFloat(getComputedStyle(document.documentElement).fontSize); return s.width >= 2.5 * t && s.height >= 2.5 * t"));
+  check("…in the middle, above the field", await page("const h = document.querySelector('#weather-btn').getBoundingClientRect(), f = document.querySelector('.find__box').getBoundingClientRect(); return h.bottom < f.top && Math.abs(h.left + h.right - f.left - f.right) <= 2"));
+  check("…nothing below it stands elsewhere than without, or before the sign-in", (await y(".find__box")).top === bare.top && bare.top === fieldAt, [await y(".find__box"), bare, fieldAt]);
+  check("…date and weather only once on the page", await page("const t = document.querySelector('.top').textContent; return document.querySelectorAll('#weather-btn').length === 1 && !t.includes('Münster') && !t.includes(arguments[0])", [today()]));
+  check("…without a single request", w.requests.slice(from).filter((u) => /^https?:/.test(u)).length === 0, w.requests.slice(from).filter((u) => /^https?:/.test(u)).join(", "));
+  const isOpen = (open) => waitFor(async () => (await page("return !!document.querySelector('#weather-dialog')?.open")) === open, 4000);
+  await click("#weather-btn");
+  check("a click on it opens the weather", await isOpen(true));
+  await page("document.querySelector('#weather-dialog .dlg__close').click(); return 1");
+  await isOpen(false);
+  check("…closed, the focus is back on it", await waitFor(() => page("return document.activeElement.id === 'weather-btn'"), 3000));
+  await w.press("\uE007"); // Enter
+  check("…as does Enter", await isOpen(true));
+  await page("document.querySelector('#weather-dialog .dlg__close').click(); return 1");
+  await isOpen(false);
+  const pictured = signedIn(`http://127.0.0.1:${port}/bild.svg`);
+  pictured.cache.weather = weather;
+  await w.store(pictured);
   await open();
   await waitFor(() => page("return !!document.querySelector('.lead .pic img')?.naturalWidth"));
   await sleep(500);
   await w.shot("news-1366");
   const order = async () => {
     const boxes = {};
-    for (const [k, q] of Object.entries({ top: ".top", field: ".find__box", sites: ".sites", bar: ".bar", picture: ".lead .pic", lead: ".lead .title" })) boxes[k] = await y(q);
+    for (const [k, q] of Object.entries({ top: ".top", head: ".head__weather", field: ".find__box", sites: ".sites", bar: ".bar", picture: ".lead .pic", lead: ".lead .title" })) boxes[k] = await y(q);
     return { ...boxes, height: await page("return innerHeight") };
   };
   let at = await order();
-  check("one above the other: the quiet line, the field, the sites, the tabs, the news", at.top.bottom <= at.field.top && at.field.bottom < at.sites.top && at.sites.bottom < at.bar.top && at.bar.bottom <= at.picture.top, at);
-  check("…the lead's headline whole on the first screen of a laptop, and most of its picture", at.lead.bottom < at.height && (at.height - at.picture.top) / (at.picture.bottom - at.picture.top) > 0.6, at);
+  check("one above the other: the quiet line, the head, the field, the sites, the tabs, the news", at.top.bottom <= at.head.top && at.head.bottom < at.field.top && at.field.bottom < at.sites.top && at.sites.bottom < at.bar.top && at.bar.bottom <= at.picture.top, at);
+  check("…the tabs stand clearly apart from the sites, further than the sites from the field", at.bar.top - at.sites.bottom >= 40 && at.bar.top - at.sites.bottom > 1.5 * (at.sites.top - at.field.bottom), at);
+  check("…the lead's headline whole on the first screen of a laptop", at.lead.bottom < at.height, at);
   await chrome("window.resizeTo(1920, 1080); return new Promise((r) => setTimeout(r, 800));");
   at = await order();
-  check("…and all of both on that of a large monitor", at.lead.bottom < at.height && at.picture.bottom < at.height && at.height > 900, at);
+  check("…and with most of the picture on that of a large monitor", at.lead.bottom < at.height && (at.height - at.picture.top) / (at.picture.bottom - at.picture.top) > 0.8 && at.height > 900, at);
   await w.shot("news-1920");
   await chrome("window.resizeTo(1366, 768); return new Promise((r) => setTimeout(r, 800));");
 
-  // The keyboard: field, sites, past them, then date and lists, tabs, stories.
+  // The keyboard: field, sites, the weather, past them, then edition and lists, tabs, stories.
   await click(FIELD);
   const stops = [];
   for (let i = 0; i < 16 && !stops.includes("tab"); i++) {
     await w.press("");
-    stops.push(await page("const e = document.activeElement; return e.matches('.site') ? 'site' : e.matches('.skip') ? 'skip' : e.closest('.top') ? 'top' : e.matches('.tab') ? 'tab' : e.closest('.story') ? 'story' : e.className || e.localName"));
+    stops.push(await page("const e = document.activeElement; return e.matches('.site') ? 'site' : e.closest('.head') ? 'weather' : e.matches('.skip') ? 'skip' : e.closest('.top') ? 'top' : e.matches('.tab') ? 'tab' : e.closest('.story') ? 'story' : e.className || e.localName"));
   }
-  check("the Tab key: from the field to the sites, past them, the line at the top, the tabs", /^(site,){6}skip,(top,)+tab$/.test(stops.join()), stops.join());
+  check("the Tab key: from the field to the sites, the weather, past them, the line at the top, the tabs", /^(site,){6}weather,skip,(top,)+tab$/.test(stops.join()), stops.join());
   const outlined = async (q) => page(`const e = document.querySelector(arguments[0]); e.focus(); const s = getComputedStyle(e.closest('.find__box') ?? e); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2`, [q]);
-  check("…each to be seen", (await outlined(FIELD)) && (await outlined("a.site")));
+  check("…each to be seen", (await outlined(FIELD)) && (await outlined("a.site")) && (await outlined("#weather-btn")));
 
   await page("scrollTo(0, 700); return 1");
   await sleep(300);
@@ -366,16 +405,18 @@ try {
   console.log("\nwidths");
   const many = signedIn(null);
   many.cache.wallItems.value = manyTabs().map((i) => ({ ...i, imageUrl: null, lang: "de" }));
-  const midnight = new Date().setHours(0, 0, 0, 0);
-  const report = { timeZone: null, hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: -12, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0.1, gusts: 20 })), days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86_400_000, min: 3, max: -11, condition: "cloudy", precipitation: 0.1, night: null })) };
-  many.cache.weather = { rev: REV.weather, value: { subject: "52,7.6", value: report, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } };
-  /** What is wrong with the line at the top as it is now. */
+  /** What is wrong with all that stands above the news as it is now. */
   const wrong = () => page(`
     const vis = (e) => !!e && e.offsetParent !== null && e.getBoundingClientRect().width > 1;
-    const top = document.querySelector(".top"), field = document.querySelector(".find__box").getBoundingClientRect(), out = [];
-    const inLine = [...top.querySelectorAll(".when, #weather-btn, .top__again, .top__do, .top__menu")].filter(vis).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
+    const box = (q) => document.querySelector(q).getBoundingClientRect(), out = [];
+    const top = document.querySelector(".top"), head = box(".head__weather"), words = box(".head__words");
+    const inLine = [...top.querySelectorAll(".when, .top__again, .top__do, .top__menu")].filter(vis).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
+    if (head.bottom > box(".find__box").top) out.push("the head lies over the field");
+    if (box(".find__box").bottom > box(".sites").top || box(".sites").bottom > box(".bar").top) out.push("the sites lie over something");
+    if (head.left < -1 || head.right > innerWidth + 1 || words.right > head.right + 1) out.push("the head sticks out");
+    if (document.querySelector(".head__date").scrollWidth > document.querySelector(".head__date").clientWidth + 1) out.push("the date is cut off");
     for (const [name, r] of inLine) {
-      if (r.bottom > field.top) out.push(name + " lies over the field");
+      if (r.bottom > head.top) out.push(name + " lies over the head");
       if (r.left < -1 || r.right > innerWidth + 1) out.push(name + " sticks out");
       for (const [other, o] of inLine) if (name < other && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) out.push(name + " over " + other);
     }
@@ -386,8 +427,8 @@ try {
   for (const textSize of ["normal", "large", "xlarge"]) {
     const bad = [];
     for (const [views, data] of [["usual", signedIn(null)], ["many", many]]) {
-      data.cache.weather = many.cache.weather;
-      await w.store({ ...data, profile: { appearance: { rev: 1, value: { textSize, theme: "light" } }, weatherPlace: { rev: 1, value: { name: "Garmisch-Partenkirchen", region: "", lat: 52, lon: 7.6 } } } });
+      data.cache.weather = weather;
+      await w.store({ ...data, profile: { appearance: { rev: 1, value: { textSize, theme: "light" } }, ...town("Garmisch-Partenkirchen") } });
       await open();
       await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
       for (const width of [1500, 1366, 1250, 1100, 1010, 990, 960, 820, 710, 690, 600, 500]) {
@@ -395,17 +436,17 @@ try {
         for (const what of await wrong()) bad.push(`${views} tabs, ${width} px: ${what}`);
       }
     }
-    check(`text ${textSize}: one line, clear of the field, in twelve widths`, bad.length === 0, bad.slice(0, 6));
+    check(`text ${textSize}: one line, head, field and sites, each clear of the others, in twelve widths`, bad.length === 0, bad.slice(0, 6));
   }
-  await chrome("window.resizeTo(900, 768); return new Promise((r) => setTimeout(r, 500));");
+  await chrome("window.resizeTo(760, 768); return new Promise((r) => setTimeout(r, 500));");
   await w.store({ profile: { appearance: null } });
   await open();
   await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
   await click("#menu-btn");
   await sleep(200);
   const menu = await page("return [...document.querySelectorAll('.top__do .act')].filter((b) => b.offsetParent).map((b) => b.id)");
-  check("in a window of medium width the lists are in the menu", menu.join() === "discover-btn,interests-btn,saved-btn,settings-btn", menu);
-  await w.shot("menu-900");
+  check("in a narrower window the lists are in the menu", menu.join() === "discover-btn,interests-btn,saved-btn,settings-btn", menu);
+  await w.shot("menu-760");
   await click("#menu-btn");
   await chrome("window.resizeTo(1366, 768); return new Promise((r) => setTimeout(r, 800));");
 

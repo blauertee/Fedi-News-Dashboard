@@ -1,8 +1,8 @@
 import type { DayView, Moment } from "../startpage/weather/forecastView.js";
 import type { Outlook } from "../startpage/weather/outlook.js";
-import type { WeatherCondition } from "../startpage/weather/weather.js";
+import type { WeatherCondition, WeatherGlance } from "../startpage/weather/weather.js";
 import { noonOf, localTime } from "../startpage/weather/localTime.js";
-import { format, formatSpeed, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
+import { format, formatDegrees, formatSpeed, formatTime, formatWeekday, getStrings } from "../lang/Strings.js";
 
 /** The weather view in words. */
 
@@ -18,6 +18,16 @@ export function partName({ part, tomorrow }: Moment): string {
 
 export function dayName({ name, at }: DayView): string {
   return name ? getStrings().weather[name] : formatWeekday(at);
+}
+
+/** The glance: what it is like now — without an hour that covers now, today's highest — and tomorrow. */
+export function glanceText({ placeName: place, now, today, tomorrow }: WeatherGlance): { condition: WeatherCondition; isDay: boolean; degrees: string; now: string; next: string | null; summary: string } {
+  const s = getStrings().top;
+  const { temperature, condition, isDay } = now ?? { ...today, temperature: today.max, isDay: true };
+  const degrees = formatDegrees(temperature);
+  const text = format(s.weatherNow, { place, temperature: degrees });
+  const next = tomorrow ? format(s.weatherTomorrow, { temperature: formatDegrees(tomorrow.max) }) : null;
+  return { condition, isDay, degrees, now: text, next, summary: next ? `${text} · ${next}` : text };
 }
 
 /** When the forecast was fetched — by this device's clock, like the times elsewhere on the page. */

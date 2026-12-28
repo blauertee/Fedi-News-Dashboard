@@ -1,6 +1,6 @@
 /**
  * The new tab's start block: what counts as an address, which of the browser's sites are shown
- * and which are not, what is asked of the browser and when, what is stored. Firefox's two APIs
+ * and which are not, what is asked of the browser and when, what is stored, what its head says. Firefox's two APIs
  * are stand-ins that answer as Firefox 162 does; the real ones are in
  * scripts/dev/verify-new-tab.mjs. Runs in Node against public/dist, no network (`npm test` builds first).
  */
@@ -41,13 +41,14 @@ class Node {
   /** What isn't hidden. */
   *shown() { if (this.hidden) return; yield this; for (const c of this.children) if (typeof c !== "string") yield* c.shown(); }
 }
-globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), activeElement: null };
+const shownAgain = [];
+globalThis.document = { createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), activeElement: null, addEventListener: (type, f) => type === "visibilitychange" && shownAgain.push(f) };
 
 const { log } = await import(`${B}/util/log.js`);
 log.settings.minLevel = 7;
 const { loadConfig, getConfig } = await import(`${B}/config/Config.js`);
 await loadConfig();
-const { loadStrings } = await import(`${B}/lang/Strings.js`);
+const { loadStrings, formatDay } = await import(`${B}/lang/Strings.js`);
 await loadStrings("en-US");
 const { typedAddress } = await import(`${B}/startpage/typedAddress.js`);
 const { frequentSites, initialOf } = await import(`${B}/startpage/frequentSites.js`);
@@ -162,8 +163,10 @@ const event = () => {
 
 // ---- the block ----------------------------------------------------------------------------------------------------------
 /** A browser and a store; `open()` is a new tab in it. */
-function world({ granted = false, stored = {}, engine = "Findig", lists = [] } = {}) {
+function world({ granted = false, stored = {}, weather = null, engine = "Findig", lists = [] } = {}) {
   const m = new Map(Object.entries(stored).map(([k, value]) => [`PROFILE|${k}`, { rev: 1, value }]));
+  if (weather) m.set("CACHE|weather", { rev: 3, value: weather });
+  const noNetwork = new Proxy({}, { get() { throw new Error("a request"); } });
   const storage = new StorageFacade({ get: async (t, k) => structuredClone(m.get(`${t}|${k}`) ?? null), set: async (t, k, v) => void m.set(`${t}|${k}`, structuredClone(v)), delete: async (t, k) => void m.delete(`${t}|${k}`), list: async () => [...m.keys()] });
   const heard = [];
   const w = {
@@ -178,6 +181,8 @@ function world({ granted = false, stored = {}, engine = "Findig", lists = [] } =
       w.tabs.push(tab);
       const start = new NewTabStart(root, {
         storage,
+        net: noNetwork,
+        locationConsent: noNetwork,
         webSearch: { engineName: async () => engine, search: async (t) => { if (t === "fails") throw new Error("no engine"); w.searched.push(t); }, hasKnownEnding: (h) => h.endsWith(".de") },
         topSites: {
           granted: async () => w.granted,
@@ -194,10 +199,12 @@ function world({ granted = false, stored = {}, engine = "Findig", lists = [] } =
       const visible = () => [...block.shown()];
       return Object.assign(tab, {
         block,
+        start,
+        head: () => visible().find((n) => n.className === "head wrap"),
         field: () => visible().find((n) => n.tag === "input"),
         tiles: () => visible().filter((n) => n.tag === "a").map((a) => a.children[1].textContent),
         links: () => visible().filter((n) => n.tag === "a"),
-        texts: () => visible().filter((n) => n.tag === "p").map((n) => n.textContent),
+        texts: () => visible().filter((n) => n.tag === "p" && n.className !== "head__date").map((n) => n.textContent),
         press: async (id) => { visible().find((n) => n.id === id).fire("click"); await wait(20); },
         enter: async (text) => { tab.field().value = text; visible().find((n) => n.tag === "form").fire("submit"); await wait(5); },
       });
@@ -275,6 +282,44 @@ const HERE = { shown: [A], own: [A] };
   const first = await fresh.open();
   await first.press("newtab-show-sites");
   check("…but whoever has just asked for them is told", same(first.texts(), [S.noSites]), first.texts());
+}
+
+// ---- the head: the day, and the weather from the store ------------------------------------------------------------------
+{
+  const NOW = Date.now();
+  const midnight = new Date(NOW).setHours(0, 0, 0, 0);
+  const plain = (text) => text.replace(/\u00a0/g, " ");
+  const forecast = {
+    timeZone: null,
+    hours: Array.from({ length: 48 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: 7, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0, gusts: 20 })),
+    days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86_400_000, min: 3, max: 9, condition: "cloudy", precipitation: 0, night: null })),
+  };
+  const place = { name: "Münster", region: "", lat: 52, lon: 7.6 };
+  const weather = { subject: "52,7.6", value: forecast, fetchedAt: NOW, triedAt: NOW, failed: false };
+  const inButton = (tab) => tab.head().children[0].tag === "button";
+
+  const without = await world().open();
+  check("head: without weather the date alone, and no button", without.head().textContent === formatDay(NOW) && !inButton(without) && ![...without.head().all()].some((n) => n.tag === "svg"), without.head().textContent);
+  check("head: the Tab key comes to the field first", without.block.children.at(-1) === without.head());
+
+  const tab = await world({ stored: { weatherPlace: place }, weather }).open();
+  check("head: the weather of the store is there with the block, nobody asked", inButton(tab) && plain(tab.head().textContent).startsWith(`${formatDay(NOW)}Münster 7°`), tab.head().textContent);
+  const open = tab.head().children[0];
+  const name = plain(open.attributes["aria-label"]);
+  check("head: its symbol beside it; the button says date, weather and what it opens", open.children[0].tag === "svg" && name.includes(formatDay(NOW)) && name.includes("Münster 7°") && name.length > plain(open.textContent).length && open.attributes["aria-haspopup"] === "dialog" && open.id === "weather-btn", name);
+  let opened = 0;
+  tab.start.head.onOpenWeather = () => opened++;
+  open.fire("click");
+  check("head: pressed, it opens the weather", opened === 1);
+  tab.start.head.keepDate(NOW + 86_400_000);
+  check("head: the next day it says so, on the same button", tab.head().children[0] === open && tab.head().textContent.startsWith(formatDay(NOW + 86_400_000)) && plain(open.attributes["aria-label"]).includes(formatDay(NOW + 86_400_000)));
+  shownAgain.forEach((f) => f());
+  check("head: …and looked at again today's, before the sign-in, too", tab.head().textContent.startsWith(formatDay(NOW)));
+  tab.start.head.setWeather(null);
+  check("head: weather switched off: the date stays", tab.head().textContent === formatDay(NOW) && !inButton(tab));
+
+  const far = await world({ stored: { weatherPlace: place }, weather: { ...weather, subject: "1,1" } }).open();
+  check("head: never another town's weather", far.head().textContent === formatDay(NOW));
 }
 
 if (failures.length) {

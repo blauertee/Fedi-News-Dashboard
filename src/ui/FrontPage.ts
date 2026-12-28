@@ -5,6 +5,7 @@ import { storiesOf, titleOf, type EditionPage, type StorySnapshot } from "./edit
 import type { Zone } from "../hashtags/evidence.js";
 import type { WeatherGlance } from "../startpage/weather/weather.js";
 import { Masthead, type MastheadActions, type UpdateState } from "./Masthead.js";
+import type { NewTabHead } from "./NewTabHead.js";
 import { NoticeSlot, type Notice, type NoticeKind } from "./Notice.js";
 import { StoryCard, closeMenu, type StoryActions, type StoryForm } from "./StoryCard.js";
 import {
@@ -23,7 +24,7 @@ import {
 import { getConfig } from "../config/Config.js";
 import { format, getStrings, plural } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
-import { button, el, fillPage, link, startBlockIn } from "./dom.js";
+import { button, el, fillPage, link } from "./dom.js";
 import { icon } from "./icons.js";
 import { legendLine } from "./StoryReadout.js";
 import type { Readout } from "../explain/readout.js";
@@ -128,15 +129,15 @@ export class FrontPage {
   private readouts: ReadonlyMap<string, Readout> | null = null;
   private update: UpdateState = { kind: "silent" };
   private placeTimer: ReturnType<typeof setTimeout> | null = null;
-  /** This page is a new tab, with search and sites above the tabs (ui/StartBlock.ts). */
-  readonly isNewTab: boolean;
 
+  /** `head`: this page is a new tab, with date and weather, search and sites above the tabs (ui/StartBlock.ts). */
   constructor(
     root: HTMLElement,
     private readonly actions: FrontPageActions,
+    private readonly head: NewTabHead | null = null,
   ) {
-    this.isNewTab = startBlockIn(root) !== null;
-    this.masthead = new Masthead({ ...actions, onView: (id) => this.go(id) });
+    this.masthead = new Masthead({ ...actions, onView: (id) => this.go(id) }, this.isNewTab);
+    if (head) head.onOpenWeather = () => actions.onOpenWeather();
     const skip = el("a", "skip", getStrings().app.skip);
     skip.href = "#front-page";
     skip.addEventListener("click", (e) => {
@@ -155,6 +156,10 @@ export class FrontPage {
     history.scrollRestoration = "manual";
     window.addEventListener("scroll", () => this.placeSoon(), { passive: true });
     window.addEventListener("popstate", (e) => this.onPopState(e.state as unknown));
+  }
+
+  get isNewTab(): boolean {
+    return this.head !== null;
   }
 
   /** The edition on screen, or null while there is none. */
@@ -218,7 +223,8 @@ export class FrontPage {
 
   setWeather(glance: WeatherGlance | null, sourceUrl: string): void {
     const href = glance ? httpUrl(sourceUrl) : null;
-    this.steadily(() => this.masthead.setWeather(glance)); // where there is no room beside the date it takes a line
+    if (this.head) this.head.setWeather(glance);
+    else this.steadily(() => this.masthead.setWeather(glance)); // where there is no room beside the date it takes a line
     if (!href) return this.foot.replaceChildren();
     const source = link("", href, () => this.actions.onOpenExternal(href));
     source.textContent = getStrings().startPage.weather.attribution;
@@ -240,7 +246,7 @@ export class FrontPage {
     this.update = this.isPast || !this.page ? { kind: "silent" } : state;
     this.steadily(() => {
       this.masthead.setUpdate(this.update);
-      this.masthead.keepDate();
+      this.keepDate();
     });
     this.syncEndButton();
   }
@@ -248,6 +254,7 @@ export class FrontPage {
   /** A new day may have begun with the page open: the date at the top has to be right. */
   keepDate(): void {
     this.masthead.keepDate();
+    this.head?.keepDate();
   }
 
   /** The page was hidden while it was drawn (behind the setup): make up for what needs its measures. */

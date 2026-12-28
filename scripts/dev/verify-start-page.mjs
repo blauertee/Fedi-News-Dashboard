@@ -194,7 +194,7 @@ const profileValue = (key) =>
        const g = r.result.transaction("kv").objectStore("kv").get(arguments[0]); g.onsuccess = () => { r.result.close(); resolve(g.result?.value ?? null); }; }; });`,
     [key],
   );
-const weatherText = async () => (await page("return document.querySelector('.beside__weather:not([hidden])')?.textContent ?? ''")).replace(/\u00a0/g, " ");
+const weatherText = async () => (await page("return document.querySelector('.head__now')?.textContent ?? ''")).replace(/\u00a0/g, " ");
 
 /** Click a story, in whichever view it is; the address its tab ends up on (`want`, or whatever is there after 10 s). */
 async function openStory(url, want) {

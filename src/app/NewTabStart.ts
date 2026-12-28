@@ -3,8 +3,11 @@ import { WALL_CHANNEL, type WallMessage } from "./RefreshProtocol.js";
 import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { getConfig } from "../config/Config.js";
 import { frequentSites, type FrequentSite } from "../startpage/frequentSites.js";
+import { createStartPageServices } from "../startpage/services.js";
 import { StartPagePrefs } from "../startpage/StartPagePrefs.js";
 import { typedAddress } from "../startpage/typedAddress.js";
+import type { WeatherGlance } from "../startpage/weather/weather.js";
+import { NewTabHead } from "../ui/NewTabHead.js";
 import { StartBlock } from "../ui/StartBlock.js";
 import { attempt } from "../util/attempt.js";
 
@@ -21,14 +24,18 @@ interface Wanted {
  *
  * It belongs to the page's shell (`public/ext/newtab.html`), not to the news: it works before
  * anybody has signed in, and `main.ts` puts it on the page before it starts the app. All it
- * asks is the browser itself — nothing here makes a request, and the sites are read each time
- * a tab opens and stored nowhere. Reading begins with the constructor, beside the texts and
- * settings the page has to wait for anyway.
+ * asks is the browser itself, and the store for the weather fetched last — nothing here makes a
+ * request, and the sites are read each time a tab opens and stored nowhere. Reading begins with
+ * the constructor, beside the texts and settings the page has to wait for anyway.
  */
 export class NewTabStart {
   private readonly prefs: StartPagePrefs;
   private readonly channel: TabChannel<WallMessage>;
   private readonly engine: Promise<string | null>;
+  /** From the store, so that it is there with the first paint; from then on it is the front page's to keep up. */
+  private readonly weather: Promise<WeatherGlance | null>;
+  /** Null until the block is shown. */
+  head: NewTabHead | null = null;
   private wanted: Promise<Wanted>;
   /** The list being read, or read, since it is known to be wanted. */
   private sites: Promise<FrequentSite[]> | null = null;
@@ -38,11 +45,12 @@ export class NewTabStart {
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly platform: Pick<Platform, "storage" | "webSearch" | "topSites" | "channel">,
+    private readonly platform: Pick<Platform, "net" | "locationConsent" | "storage" | "webSearch" | "topSites" | "channel">,
   ) {
     this.prefs = new StartPagePrefs(platform.storage);
     this.channel = platform.channel<WallMessage>(WALL_CHANNEL);
     this.engine = platform.webSearch?.engineName().catch(() => null) ?? Promise.resolve(null);
+    this.weather = createStartPageServices(platform).weather.glance().catch(() => null);
     this.wanted = this.read();
     void this.wanted.then((now) => {
       if (showsSites(now)) this.sites = this.readSites();
@@ -51,8 +59,10 @@ export class NewTabStart {
 
   /** Put it on the page, once the texts are there. */
   async show(): Promise<void> {
-    const wanted = await this.wanted;
-    this.block = new StartBlock({
+    const [wanted, weather] = await Promise.all([this.wanted, this.weather]);
+    const head = (this.head = new NewTabHead());
+    head.setWeather(weather);
+    this.block = new StartBlock(head, {
       onSubmit: (text) => this.submit(text),
       onShowSites: () => void this.askForSites(),
       onTurnDownSites: () => void this.turnDownSites(),
@@ -65,6 +75,8 @@ export class NewTabStart {
       if (msg.type === "startPage") void this.update();
     });
     this.platform.topSites?.onChange(() => void this.update());
+    // Left open overnight, before the sign-in, too.
+    document.addEventListener("visibilitychange", () => document.hidden || head.keepDate());
   }
 
   private async submit(text: string): Promise<void> {

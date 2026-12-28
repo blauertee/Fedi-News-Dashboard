@@ -3,6 +3,7 @@ import { getConfig } from "../config/Config.js";
 import { format, getStrings } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
 import { icon } from "./icons.js";
+import type { NewTabHead } from "./NewTabHead.js";
 
 /** What the row below the field shows. */
 export type SitesRow =
@@ -26,10 +27,10 @@ export interface StartBlockActions {
 }
 
 /**
- * The top of a new tab: a field for a search or an address, and the sites the user visits
- * most. It stands above whatever the page shows — the news, the sign-in, the setup — and is
- * there before any of them. It never takes the focus: in a new tab that belongs to the address
- * bar. What is typed stays in the field until Enter.
+ * The top of a new tab: the day and the weather (`NewTabHead`), a field for a search or an
+ * address, and the sites the user visits most. It stands above whatever the page shows — the
+ * news, the sign-in, the setup — and is there before any of them. It never takes the focus: in a
+ * new tab that belongs to the address bar. What is typed stays in the field until Enter.
  */
 export class StartBlock {
   readonly element = el("header", "start");
@@ -38,7 +39,10 @@ export class StartBlock {
   private readonly say = el("p", "hint find__say");
   private readonly row = el("div", "start__sites wrap");
 
-  constructor(private readonly actions: StartBlockActions) {
+  constructor(
+    head: NewTabHead,
+    private readonly actions: StartBlockActions,
+  ) {
     const s = getStrings().newTab;
     const { form, field, say } = this;
     form.setAttribute("role", "search");
@@ -79,7 +83,8 @@ export class StartBlock {
       });
     });
     this.row.hidden = true;
-    this.element.append(form, this.row);
+    // The head stands above (styles/new-tab.css); the Tab key comes to the field first.
+    this.element.append(form, this.row, head.element);
   }
 
   setSearch(on: boolean): void {

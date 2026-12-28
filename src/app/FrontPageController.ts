@@ -21,6 +21,7 @@ import { asNewsItem, storiesOf, type EditionPage, type StorySnapshot } from "../
 import { afterPress, editionFrom, openRest, queueOf, storiesIn } from "../ui/frontPageModel.js";
 import { FrontPage, type EmptyState, type PageState } from "../ui/FrontPage.js";
 import type { UpdateState } from "../ui/Masthead.js";
+import type { NewTabHead } from "../ui/NewTabHead.js";
 import type { Notice } from "../ui/Notice.js";
 import type { SteerAction, StoryCard } from "../ui/StoryCard.js";
 import { SavedDialog } from "../ui/SavedDialog.js";
@@ -52,6 +53,8 @@ const log = createLogger("front-page");
 
 export interface FrontPageDeps {
   platform: Platform;
+  /** Date and weather above the search, where the page is a new tab. */
+  head: NewTabHead | null;
   pool: NewsPool;
   /** Bring `pool` up to what is saved: read it the first time, take in what others have added since. */
   loadPool(): Promise<void>;
@@ -244,7 +247,7 @@ export class FrontPageController {
       onOpenSettings: () => deps.onOpenSettings(),
       onOpenRanking: () => this.openRanking(),
       onOpenWeather: () => void attempt("show the weather", this.openWeather()),
-    });
+    }, deps.head);
     deps.hashtags.attach(this.page, (text) => this.toast.show(text));
     // After the page has built its frame, which empties `root`.
     root.append(this.player.element);
