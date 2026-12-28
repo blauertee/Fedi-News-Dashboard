@@ -1,7 +1,7 @@
 import type { NewsItem } from "../domain/models.js";
 import { getConfig } from "../config/Config.js";
 import { foldKey } from "../topics/tagText.js";
-import { canonicalUrl, hostMatches, SECOND_LEVEL_REGISTRY, stripBidiControls } from "../util/url.js";
+import { canonicalUrl, hostMatches, SECOND_LEVEL_REGISTRY, stripBidiControls, stripEmptyBrackets } from "../util/url.js";
 
 /** A company, not a name: "TAZ Verlags- und Vertriebs GmbH". */
 const COMPANY = /\b(?:gmbh|ag|kg|e\.\s?v\.|ltd|inc|llc|verlag\w*|verlags-)(?![\p{L}\p{N}])/iu;
@@ -91,8 +91,8 @@ const isAddress = (name: string): boolean => HOST.test(name.trim());
 export function outletNameFrom(provider: string): string | null {
   const { outletNameMaxChars } = getConfig().ui.story;
   const { genericNames } = getConfig().pipeline.outlets;
-  // Display names carry custom emoji (":verified:"), pictographs and flags.
-  const plain = stripBidiControls(provider).replace(/:\w+:/g, "").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}]/gu, "");
+  // Display names carry custom emoji (":verified:"), pictographs and flags, some in brackets ("franceinfo [🤖]").
+  const plain = stripEmptyBrackets(stripBidiControls(provider).replace(/:\w+:/g, "").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{fe0f}\u{200d}]/gu, ""));
   // "Startseite | NDR", "NDR - Nachrichten".
   const parts = plain.split(/\s[|–—·-]\s/).map((p) => p.replace(/\s+/g, " ").trim());
   const name = parts.find((p) => !genericNames.includes(foldKey(p))) ?? "";

@@ -85,6 +85,14 @@ export function stripBidiControls(s: string): string {
   return s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
 }
 
+/**
+ * Remove brackets with nothing in them, also inside each other: what is left of "franceinfo [🤖]"
+ * once the emoji is gone.
+ */
+export function stripEmptyBrackets(s: string): string {
+  return s.replace(/\s*[([{<](?:[\s([{<]*[)\]}>])+/gu, "");
+}
+
 /** Plain, whitespace-collapsed text from an HTML fragment (e.g. a post body). */
 export function textFromHtml(html: string): string {
   if (!html) return "";

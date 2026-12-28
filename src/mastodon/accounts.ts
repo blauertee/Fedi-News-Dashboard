@@ -11,7 +11,7 @@
  */
 
 import { getConfig } from "../config/Config.js";
-import { stripBidiControls } from "../util/url.js";
+import { stripBidiControls, stripEmptyBrackets } from "../util/url.js";
 
 /** A fediverse account as Discover shows and follows it. */
 export interface FediProfile {
@@ -82,7 +82,7 @@ export interface RawRelationship {
 
 export function mapProfile(a: RawFullAccount): FediProfile {
   const { nameMaxChars, noteMaxChars } = getConfig().discovery.profiles;
-  const name = stripBidiControls(stripShortcodes(a.display_name ?? ""));
+  const name = stripEmptyBrackets(stripBidiControls(stripShortcodes(a.display_name ?? "")));
   return {
     id: String(a.id),
     acct: a.acct,

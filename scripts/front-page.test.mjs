@@ -223,7 +223,8 @@ for (const [lang, w] of [
 
 // ---- outlet names --------------------------------------------------------------------------
 {
-  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null], ["Startseite | NDR", "NDR"], ["ndr.de", "NDR"], ["Nachrichten", null], ["הארץ", null]];
+  const cases = [["tagesschau.de", "tagesschau"], ["FAZ.NET", "FAZ"], ["n-tv.de", "n-tv"], ["DER SPIEGEL", "DER SPIEGEL"], ["ZEIT ONLINE | Nachrichten, News", "ZEIT ONLINE"], ["watson.ch - News", "watson"], [" The  Guardian ", "The Guardian"], ["NDR :verified: 📻", "NDR"], ["Radio Nord 🇩🇰", "Radio Nord"],["TAZ Verlags- und Vertriebs GmbH", null], ["", null], ["…", null], ["x".repeat(100), null], ["Startseite | NDR", "NDR"], ["ndr.de", "NDR"], ["Nachrichten", null], ["הארץ", null],
+    ["franceinfo [🤖]", "franceinfo"], ["Radio Nord (🇩🇰)", "Radio Nord"], ["Radio [:verified:] Nord", "Radio Nord"], ["Blatt ([ 📯 ]) <>", "Blatt"], ["Blatt 👩‍💻 { }", "Blatt"], ["[🤖]", null], ["France Culture 🤖 [Bot]", "France Culture [Bot]"], ["Blatt (inoffiziell)", "Blatt (inoffiziell)"]];
   for (const [provider, want] of cases) check(`outlet name: ${provider.slice(0, 40)}`, outletNameFrom(provider) === want, outletNameFrom(provider));
   check("name of a domain", nameOfDomain("spiegel.de") === "Spiegel" && nameOfDomain("faz.net") === "FAZ" && nameOfDomain("news.bbc.co.uk") === "BBC");
   const item = (outletDomain, outletName) => ({ outletDomain, ...(outletName ? { outletName } : {}) });
@@ -240,6 +241,7 @@ for (const [lang, w] of [
 
   // As real outlets have it on their pages, on the card, and as the name of their account.
   const said = [
+    ["franceinfo.fr", { accounts: ["franceinfo [🤖]"] }, "franceinfo"],
     ["taz.de", { page: ["taz.de", "taz"], card: "TAZ Verlags- und Vertriebs GmbH" }, "taz"],
     ["taz.de", { card: "TAZ Verlags- und Vertriebs GmbH", accounts: ["taz"] }, "taz"],
     ["ndr.de", { page: ["ndr.de", "ndr.de"], card: "ndr.de" }, "NDR"],

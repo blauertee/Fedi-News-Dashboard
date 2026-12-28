@@ -178,6 +178,8 @@ const WD_HOST = new URL(cfg.discovery.wikidata.endpoint).host;
   for (const host of ["127.0.0.1", "192.168.0.1", "10.1", "[::1]", "::1", "localhost", "router", "nas.local", "x.internal", "fritz.box", "www.fritz.box", "1.0.168.192.in-addr.arpa", ""]) {
     check(`not a public host: "${host}"`, !isPublicHost(host, suffixes));
   }
+  const called = (display_name) => mapProfile({ ...ACCOUNTS.zdfLookup, display_name }).displayName;
+  check("brackets left empty by a custom emoji go, others stay", called("Radio Nord [:bot:]") === "Radio Nord" && called("Radio (:a: :b:) Nord") === "Radio Nord" && called("Radio Nord [Bot]") === "Radio Nord [Bot]", [called("Radio Nord [:bot:]"), called("Radio (:a: :b:) Nord")]);
   check("bidi controls removed", stripBidiControls("a\u202eb\u2066c") === "abc");
   const p = mapProfile({ id: "1", acct: "a", display_name: `\u202e${"x".repeat(5000)}`, note: "y".repeat(50000), last_status_at: null });
   check("profile: name and bio are cut to size", p.displayName === "x".repeat(cfg.discovery.profiles.nameMaxChars) && p.note.length === cfg.discovery.profiles.noteMaxChars);
