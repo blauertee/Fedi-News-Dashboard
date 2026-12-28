@@ -17,7 +17,7 @@
 .head__weather:hover { background: var(--fill); }
 .head .sky { width: 3.75rem; height: 3.75rem; stroke-width: 1.15; }
 .head__words { display: grid; min-width: 0; }
-.head__date { overflow: hidden; font-size: var(--t-end); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
+.head__date { overflow: hidden; margin-block: -.15em; padding-block: .15em; font-size: var(--t-end); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }  /* the padding: a "g" reaches below its line, and would be cut off */
 .head__now { overflow: hidden; margin-top: .125rem; color: var(--muted); line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The field: as wide as eight tiles look, a finger high */
