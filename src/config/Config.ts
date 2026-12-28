@@ -608,6 +608,12 @@ export interface AppConfig {
      */
     embedReferer: string;
     /**
+     * platform/ext/BrowserPages.ts (Firefox on a computer only) — where Firefox keeps its
+     * settings for the home page and new tabs. An extension may not open that page, so
+     * the user is given the address.
+     */
+    homeSettingsAddress: string;
+    /**
      * platform/open/ReaderOpener.ts (Firefox desktop only) — after an article
      * opened in the browser's reader view, its page is read once more to see
      * whether the reader has anything to show; if not, the tab goes to the
@@ -1346,6 +1352,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   extension: {
     hostOrigins: ["<all_urls>"],
     embedReferer: "https://fedi-news-dashboard/",
+    homeSettingsAddress: "about:preferences#home",
     readerView: {
       checkTimeoutMs: 10_000,
       checkMaxBytes: 1024 * 1024,

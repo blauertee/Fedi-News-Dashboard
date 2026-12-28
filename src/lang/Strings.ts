@@ -1081,6 +1081,27 @@ export interface Strings {
     empty: string;
     done: string;
   };
+  /** ui/BrowserPagesSettings.ts — new tabs and the home page (Firefox on a computer), in the setup and the settings. */
+  browserPages: {
+    title: string;
+    hint: string;
+    /** Under Firefox's own names for the two. */
+    newTabs: string;
+    home: string;
+    thisPage: string;
+    notThisPage: string;
+    show: string;
+    /** Quotes the permission as Firefox words it. */
+    showHint: string;
+    denied: string;
+    /** Firefox's menus and choices, as it calls them. */
+    change: string;
+    address: string;
+    copy: string;
+    copyLabel: string;
+    copied: string;
+    button: string;
+  };
   /** ui/SetupView.ts — for whoever sets the page up. */
   setup: {
     title: string;
@@ -1094,6 +1115,7 @@ export interface Strings {
     done: string;
     skipped: string;
     steps: {
+      browserPages: string;
       sources: string;
       languages: string;
       sharedPosts: string;

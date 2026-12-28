@@ -117,9 +117,12 @@ class Bidi {
 /**
  * Start Firefox and open a session. `prefs` are written to the throwaway
  * profile's user.js. Returns `{ marionette, bidi, profile, close }`.
+ *
+ * To start the browser again as a user does, with everything still in place:
+ * `close({ keep: true })` quits it properly and leaves the profile, and
+ * `launchFirefox({ profile })` takes that one up.
  */
-export async function launchFirefox({ binary, prefs = {}, width = 1280, height = 800 }) {
-  const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-ff-"));
+export async function launchFirefox({ binary, prefs = {}, width = 1280, height = 800, profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), "fedi-ff-")) }) {
   const mnPort = await freePort();
   const bidiPort = await freePort();
   // Silent: a headless Firefox plays sound on the machine's speakers otherwise.
@@ -191,17 +194,17 @@ export async function launchFirefox({ binary, prefs = {}, width = 1280, height =
   }));
   const bidi = new Bidi(ws);
 
-  const close = async () => {
+  const close = async ({ keep = false } = {}) => {
     try {
       ws.close();
-      await marionette.send("Marionette:Quit", { flags: ["eForceQuit"] }).catch(() => {});
+      await marionette.send("Marionette:Quit", { flags: [keep ? "eAttemptQuit" : "eForceQuit"] }).catch(() => {});
     } catch {
       // already gone
     }
     socket.destroy();
-    await Promise.race([exited, sleep(5000)]);
+    await Promise.race([exited, sleep(keep ? 15000 : 5000)]);
     if (ff.exitCode === null) ff.kill("SIGKILL");
-    rmSync(profile, { recursive: true, force: true });
+    if (!keep) rmSync(profile, { recursive: true, force: true });
   };
   return { marionette, bidi, profile, version: session.capabilities.browserVersion, stderr: () => stderr, close };
 }

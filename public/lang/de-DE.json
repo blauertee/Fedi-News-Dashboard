@@ -891,6 +891,23 @@
     "empty": "Sobald Meldungen da sind, können Sie hier Quellen auswählen.",
     "done": "Fertig"
   },
+  "browserPages": {
+    "title": "Neue Tabs und Startseite",
+    "hint": "Bei der Installation hat Firefox diese Seite für neue Tabs und als Startseite eingetragen. Sie können beides einzeln rückgängig machen; die Erweiterung bleibt trotzdem installiert. Firefox fragt auch selbst, ob die Änderung bleiben soll.",
+    "newTabs": "Neue Tabs",
+    "home": "Startseite und neue Fenster",
+    "thisPage": "Diese Seite",
+    "notThisPage": "Nicht diese Seite",
+    "show": "Zeigen, was gerade gilt",
+    "showHint": "Firefox bittet Sie dafür um die Erlaubnis „Browser-Einstellungen lesen und verändern“. Gelesen werden nur diese zwei Einstellungen, verändert wird nichts.",
+    "denied": "Ohne die Erlaubnis lässt sich das hier nicht anzeigen. In den Einstellungen von Firefox sehen Sie es immer.",
+    "change": "So ändern Sie es: Öffnen Sie in Firefox das Menü ☰, dann „Einstellungen“ und „Startseite“. Wählen Sie dort für neue Fenster oder neue Tabs „Firefox-Startseite“ oder wieder diese Erweiterung.",
+    "address": "Oder fügen Sie diese Adresse in die Adresszeile ein:",
+    "copy": "Kopieren",
+    "copyLabel": "Adresse der Firefox-Einstellungen kopieren",
+    "copied": "Kopiert.",
+    "button": "Das Symbol in der Symbolleiste öffnet diese Seite in jedem Fall."
+  },
   "setup": {
     "title": "Einrichten",
     "intro": "Richten Sie die Seite ein, Schritt für Schritt. Alles lässt sich später ändern.",
@@ -902,6 +919,7 @@
     "done": "Erledigt",
     "skipped": "Übersprungen",
     "steps": {
+      "browserPages": "Neue Tabs und Startseite",
       "sources": "Nachrichtenquellen",
       "languages": "Sprachen der Meldungen",
       "sharedPosts": "Geteilte Beiträge",

@@ -5,10 +5,12 @@ const { key: KEY, rev: REVISION } = SETUP_STATE;
 
 /**
  * What whoever sets the page up goes through once, in the
- * order the checklist (`ui/SetupView.ts`) shows it; "simpleMode" ends it.
+ * order the checklist (`ui/SetupView.ts`) shows it; "simpleMode" ends it. "browserPages"
+ * is there only where the page can be the browser's own (`platform/ext/BrowserPages.ts`).
  */
 export const SETUP_STEPS = [
   "signedIn",
+  "browserPages",
   "sources",
   "languages",
   "sharedPosts",

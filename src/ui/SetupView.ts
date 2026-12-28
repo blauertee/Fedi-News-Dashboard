@@ -5,6 +5,7 @@ import { button, el } from "./dom.js";
 import { setChoice, switchInput } from "./formParts.js";
 import { icon } from "./icons.js";
 import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
+import { browserPagesForm } from "./BrowserPagesSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
 import { sharedPostsForm, sharedPostsText } from "./SharedPostsSettings.js";
 import { regionPicker, regionText } from "./regionPicker.js";
@@ -54,6 +55,7 @@ export class SetupView {
     const v = (): SettingsValues => this.values!;
     const nameOf = (id: string): string => v().outlets.find((o) => o.id === id)?.name ?? id;
     this.parts = {
+      browserPages: { body: () => this.browserPages(), value: () => "" },
       sources: { body: () => this.sources(), value: () => (this.following === null ? "" : plural(settings.followedCount, this.following)) },
       languages: { body: () => this.storyLanguages(), value: () => languagesText(v().languages.allowed) },
       sharedPosts: { body: () => this.sharedPosts(), value: () => sharedPostsText(v().sharedPosts) },
@@ -74,6 +76,7 @@ export class SetupView {
     later.id = "setup-later";
     this.element.append(el("h1", "", s.title), el("p", "column__intro", s.intro), list, later);
     for (const step of Object.keys(this.parts) as Step[]) {
+      if (step === "browserPages" && !opts.actions.browserPages) continue;
       const row = el("li", "step-row");
       row.dataset["step"] = step;
       this.rows.set(step, row);
@@ -198,6 +201,10 @@ export class SetupView {
     row.append(next);
     if (chosen) row.append(button("btn btn--text", s.skip, () => this.settle(step, "skipped")));
     return row;
+  }
+
+  private browserPages(): HTMLElement[] {
+    return [el("p", "hint", getStrings().browserPages.hint), browserPagesForm("setup", this.opts.actions.browserPages!), this.next("browserPages", null)];
   }
 
   private sources(): HTMLElement[] {

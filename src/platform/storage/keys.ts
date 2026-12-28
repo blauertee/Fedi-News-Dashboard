@@ -77,8 +77,8 @@ export const EXPLAIN_RANKING = { key: "explainRanking", rev: 1 } as const;
 /** Setup steps done or skipped on this device (`startpage/SetupStore`).
  *  Account-bound: "signed in" and "sources followed" say nothing about another
  *  device or account, so it is never exported. Rev 3: whether the checklist is
- *  to be shown is kept beside the steps. Rev 4: the step `region`, for `regionalOutlets`. Rev 5: no step `helperName`. */
-export const SETUP_STATE = { key: "setupState", rev: 5 } as const;
+ *  to be shown is kept beside the steps. Rev 4: the step `region`, for `regionalOutlets`. Rev 5: no step `helperName`. Rev 6: the step `browserPages`. */
+export const SETUP_STATE = { key: "setupState", rev: 6 } as const;
 /** Hashtags the app follows for the user, the switch for it and what was undone
  *  (`hashtags/HashtagStore`). Account-bound: both the consent and the record of
  *  what was changed belong to one Mastodon account, so it is never exported. */

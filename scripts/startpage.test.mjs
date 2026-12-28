@@ -272,14 +272,14 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   const setup = new SetupStore(storage);
   let p = await setup.progress();
   check("setup: everything open", p.settled === 0 && p.total === SETUP_STEPS.length && p.next === "signedIn");
-  await Promise.all([setup.mark("signedIn"), setup.mark("sources"), setup.mark("languages"), setup.mark("town", "skipped"), setup.mark("primarySources")]);
+  await Promise.all([setup.mark("signedIn"), setup.mark("browserPages"), setup.mark("sources"), setup.mark("languages"), setup.mark("town", "skipped"), setup.mark("primarySources")]);
   p = await setup.progress();
-  check("setup: done and skipped both settle a step", p.settled === 5 && p.next === "sharedPosts" && p.steps.find((x) => x.step === "town").state === "skipped", p);
+  check("setup: done and skipped both settle a step", p.settled === 6 && p.next === "sharedPosts" && p.steps.find((x) => x.step === "town").state === "skipped", p);
   await setup.mark("primarySources", "open");
   await setup.mark("sharedPosts");
   check("setup: a step can be taken back", (await setup.progress()).next === "primarySources");
   await setup.resetAccountSteps();
-  check("setup: signing out reopens the account's steps only", same((await setup.progress()).steps.filter((s) => s.state !== "open").map((s) => s.step), ["languages", "sharedPosts", "town"]));
+  check("setup: signing out reopens the account's steps only", same((await setup.progress()).steps.filter((s) => s.state !== "open").map((s) => s.step), ["browserPages", "languages", "sharedPosts", "town"]));
   check("setup: not shown unless offered", !(await setup.isRunning()));
   await setup.offer();
   check("setup: offered after the first sign-in", await setup.isRunning());
@@ -287,7 +287,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   await setup.offer();
   check("setup: …only once", !(await setup.isRunning()));
   await setup.setRunning(true);
-  check("setup: opened again when asked for, with the steps as they were", (await new SetupStore(storage).isRunning()) && (await setup.progress()).settled === 3);
+  check("setup: opened again when asked for, with the steps as they were", (await new SetupStore(storage).isRunning()) && (await setup.progress()).settled === 4);
   for (const step of SETUP_STEPS) await setup.mark(step);
   check("setup: finished", (await setup.progress()).next === null);
   const older = memStorage();
@@ -324,6 +324,75 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   await left.set("PROFILE", "simpleMode", true, 1);
   await forgetRetired(left);
   check("…and what is stored of it on this device is deleted, nothing else", same(await left.list("PROFILE"), ["simpleMode"]), await left.list("PROFILE"));
+}
+
+// ---- new tabs, the home page and the toolbar button (the extension) ------------------------------------------------
+{
+  const { FirefoxPages, selectBrowserPages } = await import(`${B}/platform/ext/BrowserPages.js`);
+  const { installBaseListeners } = await import(`${B}/ext/backgroundBase.js`);
+  const OWN = "moz-extension://abc/";
+  const event = () => {
+    const cbs = new Set();
+    return { addListener: (cb) => cbs.add(cb), removeListener: (cb) => cbs.delete(cb), fire: (...a) => [...cbs].forEach((cb) => cb(...a)), size: () => cbs.size };
+  };
+  const browserSettings = (newTabs, home) => ({ newTabPageOverride: { get: async () => ({ value: newTabs }), onChange: event() }, homepageOverride: { get: async () => ({ value: home }), onChange: event() } });
+  const manifest = { chrome_url_overrides: { newtab: `${OWN}dashboard.html` } };
+  const permissions = { allowed: false, asked: [], contains: async () => permissions.allowed, request: async (p) => (permissions.asked.push(p), permissions.allowed), onAdded: event(), onRemoved: event() };
+  const ext = { permissions, runtime: { getURL: (p) => OWN + p, getManifest: () => manifest } };
+  globalThis.browser = ext;
+  const pages = new FirefoxPages();
+  check("pages: not looked at without the permission", (await pages.now()) === null);
+  let told = 0;
+  const stop = pages.watch(() => told++);
+  permissions.allowed = true;
+  ext.browserSettings = browserSettings(`${OWN}dashboard.html`, "about:home");
+  permissions.onAdded.fire({});
+  check("pages: allowed later, that is noticed", told === 1);
+  check("pages: each on its own", same(await pages.now(), { newTabs: true, home: false }), await pages.now());
+  ext.browserSettings.homepageOverride.onChange.fire();
+  check("pages: …and so is a change in the browser", told === 2);
+  stop();
+  check("pages: nothing is left listening", [permissions.onAdded, permissions.onRemoved, ext.browserSettings.homepageOverride.onChange, ext.browserSettings.newTabPageOverride.onChange].every((e) => e.size() === 0));
+  ext.browserSettings = browserSettings("about:newtab", `https://a.example/ | ${OWN}dashboard.html`);
+  check("pages: entered by hand as one of several home pages", same(await pages.now(), { newTabs: false, home: true }));
+  await pages.request();
+  check("pages: asks for that one permission", same(permissions.asked, [{ permissions: ["browserSettings"] }]));
+  check("pages: only in Firefox on a computer, where the manifest has them", selectBrowserPages(true) !== null && selectBrowserPages(false) === null);
+  delete manifest.chrome_url_overrides;
+  check("pages: …not in a build without them", selectBrowserPages(true) === null);
+  delete globalThis.browser;
+
+  const world = (contexts) => {
+    const did = [];
+    const w = { did, click: event(), installed: event() };
+    installBaseListeners({
+      runtime: { getURL: (p) => OWN + p, onInstalled: w.installed, ...(contexts ? { getContexts: async () => contexts.map((c) => ({ incognito: false, documentUrl: `${OWN}dashboard.html`, ...c })) } : {}) },
+      action: { onClicked: w.click },
+      tabs: { create: async ({ url }) => void did.push(`create ${url}`), update: async (id, p) => (id === 99 ? Promise.reject(new Error("gone")) : void did.push(`tab ${id} ${JSON.stringify(p)}`)) },
+      windows: { update: async (id) => void did.push(`window ${id}`) },
+    });
+    return w;
+  };
+  const clicked = async (contexts, tab = { id: 1, windowId: 1, incognito: false }) => {
+    const w = world(contexts);
+    w.click.fire(tab);
+    await new Promise((r) => setTimeout(r, 5));
+    return w.did.join(", ");
+  };
+  const NEW = `create ${OWN}dashboard.html`;
+  const SHOW = '{"active":true}';
+  check("button: opens the page", (await clicked([])) === NEW && (await clicked(undefined)) === NEW);
+  check("button: goes to the one that is open, here first", (await clicked([{ tabId: 7, windowId: 2 }, { tabId: 8, windowId: 1 }])) === `tab 8 ${SHOW}`);
+  check("button: …else in another window", (await clicked([{ tabId: 7, windowId: 2 }])) === `tab 7 ${SHOW}, window 2`);
+  check("button: on the page itself it stays", (await clicked([{ tabId: 7, windowId: 1 }, { tabId: 1, windowId: 1 }])) === `tab 1 ${SHOW}`);
+  check("button: a page in no tab, or in a private window, isn't one", (await clicked([{ tabId: -1, windowId: 1 }, { tabId: 7, windowId: 2, incognito: true }])) === NEW);
+  check("button: closed in this very moment, a new one", (await clicked([{ tabId: 99, windowId: 1 }])) === NEW);
+  for (const [reason, want] of [["install", NEW], ["update", ""], ["browser_update", ""]]) {
+    const w = world([]);
+    w.installed.fire({ reason });
+    await new Promise((r) => setTimeout(r, 5));
+    check(`page opened by itself after "${reason}": ${want ? "once" : "no"}`, w.did.join() === want, w.did);
+  }
 }
 
 // ---- plain messages -----------------------------------------------------------------------------------------------

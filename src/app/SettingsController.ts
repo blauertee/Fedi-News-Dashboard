@@ -107,6 +107,7 @@ export class SettingsController {
     };
     this.actions = {
       ...deps.hashtags.actions,
+      browserPages: platform.browserPages,
       load: () => this.load(),
       loadAccount: () => deps.loadAccount(),
       onAppearance: (look) => {

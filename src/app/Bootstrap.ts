@@ -23,6 +23,8 @@ import type { TabChannel } from "../platform/sync/TabChannel.js";
 import { selectTabChannel } from "../platform/sync/TabChannel.js";
 import type { HostAccess } from "../platform/ext/HostAccess.js";
 import { selectHostAccess } from "../platform/ext/HostAccess.js";
+import type { BrowserPages } from "../platform/ext/BrowserPages.js";
+import { selectBrowserPages } from "../platform/ext/BrowserPages.js";
 import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
 import {
   ExtensionEmbedSupport,
@@ -54,6 +56,8 @@ export interface Platform {
   channel<M>(name: string): TabChannel<M>;
   /** The extension's withdrawable "read all websites" grant; null on other targets. */
   hostAccess: HostAccess | null;
+  /** The browser's settings for new tabs and the home page (Firefox on a computer); null on other targets. */
+  browserPages: BrowserPages | null;
   /** What the video player's provider iframes can do here (Referer, Android). */
   embeds: EmbedSupport;
   /** Saving a file for the user / picking one to load (profile backup). */
@@ -106,6 +110,7 @@ export function bootstrapPlatform(): Platform {
     locks: selectLockRunner(),
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
+    browserPages: selectBrowserPages(readerTabs), // reader tabs, too, are only in Firefox on a computer
     embeds: selectEmbedSupport(),
     files: isNative() ? new NativeFileTransfer() : new BrowserFileTransfer(),
     backgroundRefresh: hasBackgroundRefresh(),

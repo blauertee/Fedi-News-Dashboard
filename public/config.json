@@ -5,6 +5,7 @@
   "extension": {
     "hostOrigins": ["<all_urls>"],
     "embedReferer": "https://fedi-news-dashboard/",
+    "homeSettingsAddress": "about:preferences#home",
     "readerView": {
       "checkTimeoutMs": 10000,
       "checkMaxBytes": 1048576,

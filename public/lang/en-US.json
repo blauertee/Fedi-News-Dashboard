@@ -891,6 +891,23 @@
     "empty": "Once there are stories, you can choose sources here.",
     "done": "Done"
   },
+  "browserPages": {
+    "title": "New tabs and home page",
+    "hint": "When it was installed, Firefox set this page for new tabs and as the home page. You can undo either one; the extension stays installed. Firefox itself asks, too, whether to keep the change.",
+    "newTabs": "New tabs",
+    "home": "Home page and new windows",
+    "thisPage": "This page",
+    "notThisPage": "Not this page",
+    "show": "Show the current setting",
+    "showHint": "Firefox will ask you to allow “Read and modify browser settings”. Only these two settings are read, and nothing is changed.",
+    "denied": "Without that permission it can't be shown here. You can always see it in Firefox's settings.",
+    "change": "To change it, open the ☰ menu in Firefox, then “Settings” and “Home”. There, choose “Firefox Home” or this extension again for new windows or new tabs.",
+    "address": "Or paste this address into the address bar:",
+    "copy": "Copy",
+    "copyLabel": "Copy the address of Firefox's settings",
+    "copied": "Copied.",
+    "button": "The button in the toolbar opens this page in any case."
+  },
   "setup": {
     "title": "Setting up",
     "intro": "Set the page up, step by step. Everything can be changed later.",
@@ -902,6 +919,7 @@
     "done": "Done",
     "skipped": "Skipped",
     "steps": {
+      "browserPages": "New tabs and home page",
       "sources": "News sources",
       "languages": "Languages of stories",
       "sharedPosts": "Shared posts",

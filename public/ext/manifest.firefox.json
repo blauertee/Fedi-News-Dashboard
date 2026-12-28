@@ -1,10 +1,15 @@
 {
+  "description": "__MSG_extDescriptionStartPage__",
   "background": {
     "scripts": ["background.js"]
   },
   "permissions": ["alarms", "idle"],
+  "optional_permissions": ["browserSettings"],
   "action": {
     "default_area": "navbar"
+  },
+  "chrome_url_overrides": {
+    "newtab": "dashboard.html"
   },
   "chrome_settings_overrides": {
     "homepage": "dashboard.html"

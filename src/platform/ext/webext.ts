@@ -39,9 +39,25 @@ export interface PermissionSet {
   data_collection?: string[];
 }
 
+/** One of Firefox's settings an extension may read (with the `browserSettings` permission). */
+interface ReadableSetting {
+  get(details: Record<string, never>): Promise<{ value: unknown }>;
+  onChange: WebExtEvent<[]>;
+}
+
+/** A page of the extension that is open somewhere (`runtime.getContexts`). */
+export interface ExtContext {
+  documentUrl?: string;
+  /** -1 where it is in no tab. */
+  tabId: number;
+  windowId: number;
+  incognito: boolean;
+}
+
 /** What the app reads of its own manifest. */
 export interface ExtManifest {
   permissions?: string[];
+  chrome_url_overrides?: { newtab?: string };
   browser_specific_settings?: {
     gecko?: { data_collection_permissions?: { required?: string[]; optional?: string[] } };
   };
@@ -51,6 +67,8 @@ export interface ExtManifest {
 export interface ExtTab {
   id?: number;
   url?: string;
+  windowId?: number;
+  incognito?: boolean;
 }
 
 export interface WebExt {
@@ -70,7 +88,7 @@ export interface WebExt {
     getCurrent?(): Promise<ExtTab | undefined>;
     get?(id: number): Promise<ExtTab>;
     /** `loadReplace` (Firefox): the new page takes the old one's place in the tab's history. */
-    update?(id: number, props: { url: string; loadReplace?: boolean }): Promise<unknown>;
+    update?(id: number, props: { url?: string; loadReplace?: boolean; active?: boolean }): Promise<unknown>;
     /** Fires for every tab; without access to its site only the load status is reported. */
     onUpdated?: WebExtEvent<[id: number, change: { status?: string }]>;
     /** Firefox only — its presence tells that reader mode exists. */
@@ -85,9 +103,16 @@ export interface WebExt {
   declarativeNetRequest?: {
     updateSessionRules(options: { removeRuleIds?: number[]; addRules?: DnrRule[] }): Promise<void>;
   };
-  action?: { onClicked: WebExtEvent<[]> };
+  /** `tab`: the one the button was clicked over. */
+  action?: { onClicked: WebExtEvent<[tab?: ExtTab]> };
+  /** Not on a phone. */
+  windows?: { update(id: number, props: { focused: boolean }): Promise<unknown> };
+  /** Firefox, and only while the optional permission `browserSettings` is granted. Both are read-only. */
+  browserSettings?: { newTabPageOverride: ReadableSetting; homepageOverride: ReadableSetting };
   runtime: {
     getURL(path: string): string;
+    /** The extension's own open pages; needs no permission. */
+    getContexts?(filter: { contextTypes: string[] }): Promise<ExtContext[]>;
     /** `reason` is "install", "update", "browser_update", … */
     onInstalled?: WebExtEvent<[details: { reason: string; temporary?: boolean }]>;
     /** A browser profile with the extension installed started. */

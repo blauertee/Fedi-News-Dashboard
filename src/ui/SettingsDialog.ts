@@ -20,6 +20,8 @@ import type { HomeRegion } from "../region/region.js";
 import { regionPicker, regionText, type RegionActions } from "./regionPicker.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
 import { PlaceGate } from "./placeGate.js";
+import { browserPagesForm } from "./BrowserPagesSettings.js";
+import type { BrowserPages } from "../platform/ext/BrowserPages.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
@@ -75,6 +77,8 @@ export interface SignedInAccount {
 
 /** What the settings and the setup checklist can both change. */
 export interface SettingsActions extends WeatherActions, RegionActions, HashtagActions, LanguageActions, SharedPostsActions {
+  /** Null where the page can't be the browser's new-tab or home page. */
+  readonly browserPages: BrowserPages | null;
   load(): Promise<SettingsValues>;
   /** Costs a request, so it is asked only when a view shows it. */
   loadAccount(): Promise<SignedInAccount>;
@@ -295,7 +299,8 @@ export class SettingsDialog {
   }
 
   private display(v: SettingsValues): HTMLElement[] {
-    const { language: s, ranking } = getStrings();
+    const { language: s, ranking, browserPages } = getStrings();
+    const pages = this.opts.browserPages;
     this.looks.length = 1; // the short window's stay
     const { size, theme } = this.look("settings");
     const pick = languageSelect("settings-language", "input", this.opts.language);
@@ -308,7 +313,14 @@ export class SettingsDialog {
       table.hidden = !on;
       this.opts.onExplainRanking(on);
     });
-    return [size, theme, settingRow(s.label, s.hint, pick), explain, table];
+    return [
+      size,
+      theme,
+      settingRow(s.label, s.hint, pick),
+      ...(pages ? [settingRow(browserPages.title, browserPages.hint, browserPagesForm("settings", pages), true)] : []),
+      explain,
+      table,
+    ];
   }
 
   private news(v: SettingsValues): HTMLElement[] {
