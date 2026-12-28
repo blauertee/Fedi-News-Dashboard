@@ -97,12 +97,15 @@ if (args.includes("--verbose")) {
 }
 // What the page reads with `fetch`, its own packaged files too: no browser tool reports those.
 writeFileSync(join(extDir, "probe.js"), 'const real = window.fetch; window.fetch = (what, ...rest) => { const all = JSON.parse(document.documentElement.dataset.fetched ?? "[]"); document.documentElement.dataset.fetched = JSON.stringify([...all, String(what?.url ?? what)]); return real(what, ...rest); };');
-const shell = join(extDir, "dashboard.html");
-writeFileSync(shell, readFileSync(shell, "utf8").replace("<script", '<script src="probe.js"></script><script'));
+for (const shell of ["dashboard.html", "newtab.html"].map((name) => join(extDir, name))) {
+  writeFileSync(shell, readFileSync(shell, "utf8").replace("<script", '<script src="probe.js"></script><script'));
+}
 const manifest = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8"));
 const ID = manifest.browser_specific_settings.gecko.id;
 const UUID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
-const DASH = `moz-extension://${UUID}/dashboard.html`;
+/** Any page of the add-on; and the one new tabs show. */
+const OWN = `moz-extension://${UUID}/`;
+const NEW = `${OWN}newtab.html`;
 const ALARM = "fedi-news:refresh";
 
 // ---- the stub instance + news sites ---------------------------------------------
@@ -226,23 +229,23 @@ const waitFor = async (fn, ms = 10_000, every = 250) => {
   }
 };
 const tabUrls = () => chrome("return gBrowser.tabs.map(t => t.linkedBrowser.currentURI.spec)");
-const dashboardTabs = async () => (await tabUrls()).filter((u) => u.startsWith(DASH)).length;
+const dashboardTabs = async () => (await tabUrls()).filter((u) => u.startsWith(OWN)).length;
 /** Close every dashboard tab (an about:blank tab keeps the window open). */
 const closeDashboards = async () => {
   await chrome(`
     gBrowser.addTab("about:blank", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-    for (const t of [...gBrowser.tabs]) if (t.linkedBrowser.currentURI.spec.startsWith(${JSON.stringify(DASH)})) gBrowser.removeTab(t);
+    for (const t of [...gBrowser.tabs]) if (t.linkedBrowser.currentURI.spec.startsWith(${JSON.stringify(OWN)})) gBrowser.removeTab(t);
     gBrowser.selectedTab = gBrowser.tabs[gBrowser.tabs.length - 1];`);
   await sleep(300);
 };
 const openNewTab = async () => {
   await chrome("BrowserCommands.openTab();");
-  await waitFor(async () => (await chrome("return gBrowser.selectedBrowser.currentURI.spec")) === DASH, 5000);
+  await waitFor(async () => (await chrome("return gBrowser.selectedBrowser.currentURI.spec")) === NEW, 5000);
   await m.context("content");
   const handles = (await m.send("WebDriver:GetWindowHandles")).reverse();
   for (const h of handles) {
     await m.send("WebDriver:SwitchToWindow", { handle: h });
-    if ((await m.exec("return location.href")).startsWith(DASH) && (await m.exec("return document.visibilityState")) === "visible") return h;
+    if ((await m.exec("return location.href")).startsWith(NEW) && (await m.exec("return document.visibilityState")) === "visible") return h;
   }
   throw new Error("no visible dashboard tab");
 };

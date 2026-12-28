@@ -14,8 +14,9 @@
  * Checks, in order:
  *   install     the add-on installs; no manifest warnings or errors
  *   firstRun    a fresh install opens the dashboard once (runtime.onInstalled)
- *   overrides   new-tab page and home page are the dashboard
- *   newTab      a new tab (as Ctrl+T opens it) shows the dashboard; Firefox's
+ *   overrides   new-tab page and home page are the add-on's new tab (what it has above the news
+ *               is verify-new-tab.mjs's)
+ *   newTab      a new tab (as Ctrl+T opens it) shows it; Firefox's
  *               "Your new tab has changed" notice appears and can be kept; after
  *               that the address bar keeps the focus on new tabs
  *   login       the sign-in screen renders in the chosen locale, nothing focused
@@ -81,7 +82,9 @@ const manifest = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8"))
 const ID = manifest.browser_specific_settings.gecko.id;
 const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b"; // pinned via extensions.webextensions.uuids
 const BASE = `moz-extension://${UUID}/`;
+/** The full page, behind the toolbar button; and what new tabs and the home page show. */
 const DASH = `${BASE}dashboard.html`;
+const NEW = `${BASE}newtab.html`;
 const L = JSON.parse(readFileSync(join(root, `public/lang/${locale}.json`), "utf8"));
 
 let failed = 0;
@@ -121,7 +124,7 @@ const useNewestDashboardTab = async () => {
   const handles = (await m.send("WebDriver:GetWindowHandles")).reverse();
   for (const h of handles) {
     await m.send("WebDriver:SwitchToWindow", { handle: h });
-    if ((await m.exec("return location.href")).startsWith(DASH)) return (tabHandle = h);
+    if ((await m.exec("return location.href")).startsWith(BASE)) return (tabHandle = h);
   }
   throw new Error("no dashboard tab");
 };
@@ -346,7 +349,7 @@ async function videoChecks() {
       await m.send("WebDriver:Back");
       await sleep(800);
       check("vimeo: the browser's Back closes the player (and stays on the dashboard)",
-        !(await page("return Boolean(document.querySelector('dialog.video-dialog[open]'))")) && (await page("return location.href")) === DASH);
+        !(await page("return Boolean(document.querySelector('dialog.video-dialog[open]'))")) && (await page("return location.href")) === NEW);
     } else if (clickedIntoPlayer) {
       await clickEl(".video-dialog__close");
     } else {
@@ -391,8 +394,8 @@ try {
     const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
     const { HomePage } = ChromeUtils.importESModule("resource:///modules/HomePage.sys.mjs");
     return { newtab: AboutNewTab.newTabURL, home: HomePage.get() };`);
-  check("new-tab page is the dashboard", over.newtab === DASH, over.newtab);
-  check("home page is the dashboard", over.home === DASH, over.home);
+  check("new-tab page is the add-on's", over.newtab === NEW, over.newtab);
+  check("home page is the same", over.home === NEW, over.home);
   const button = await chrome(`
     const id = ${JSON.stringify(ID)}.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "-browser-action";
     const node = document.getElementById(id);
@@ -402,7 +405,7 @@ try {
   // ---- new tab + login -------------------------------------------------------------
   console.log("\nnewTab / login");
   const url1 = await openNewTab();
-  check("a new tab shows the dashboard", url1 === DASH, url1);
+  check("a new tab shows it", url1 === NEW, url1);
   // The panel opens a moment after the tab does.
   const readNotice = () => chrome(`
     const n = document.getElementById("extension-new-tab-notification");
@@ -428,7 +431,7 @@ try {
   await shot("login");
   const url2 = await openNewTab();
   const focus = await chrome("return { url: gBrowser.selectedBrowser.currentURI.spec, urlbar: gURLBar.focused }");
-  check("after 'Keep Changes', a new tab focuses the address bar", url2 === DASH && focus.urlbar, JSON.stringify(focus));
+  check("after 'Keep Changes', a new tab focuses the address bar", url2 === NEW && focus.urlbar, JSON.stringify(focus));
 
   // ---- warm page: seeded, not due -----------------------------------------------------
   console.log("\nwarmPage / dueRefresh");

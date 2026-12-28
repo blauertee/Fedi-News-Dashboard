@@ -111,7 +111,7 @@ export class NewTabStart {
     this.block.setSites(sites.length > 0 ? { kind: "sites", sites } : { kind: asked ? "noneYet" : "none" });
   }
 
-  /** The browser's list. Right after its start it has none yet; then once more, for a little while. */
+  /** The browser's list. While it is starting it may have none yet (`AboutNewTab.getTopSites` in Firefox): then once more, for a little while. */
   private async readSites(): Promise<FrequentSite[]> {
     const { maxSites, sitesRetries, sitesRetryMs } = getConfig().startPage.newTab;
     for (let left = sitesRetries; ; left--) {

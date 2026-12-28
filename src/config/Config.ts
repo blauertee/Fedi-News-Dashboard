@@ -516,7 +516,7 @@ export interface StartPageConfig {
     maxSites: number;
     /** How many sites the browser is asked for: more than there are tiles, as some are left out, and to tell the paid ones by the user's own (at most 100). */
     askSites: number;
-    /** Right after the browser starts its list isn't there yet: asked for again this often … */
+    /** Until Firefox has set up its own new tab, after it starts, its list is empty: asked for again this often … */
     sitesRetries: number;
     /** … this long after the last answer (ms). */
     sitesRetryMs: number;

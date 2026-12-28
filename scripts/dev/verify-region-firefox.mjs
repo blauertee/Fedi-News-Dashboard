@@ -40,7 +40,7 @@ mkdirSync(outDir, { recursive: true });
 const read = (path) => readFileSync(join(root, path), "utf8");
 const ID = JSON.parse(read("dist-ext/firefox/manifest.json")).browser_specific_settings.gecko.id;
 const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b";
-const DASH = `moz-extension://${UUID}/dashboard.html`;
+const DASH = `moz-extension://${UUID}/newtab.html`; // as new tabs show it
 const L = JSON.parse(read("public/lang/de-DE.json"));
 const TOWNS = read("scripts/fixtures/region/open-meteo.bamberg.json");
 const WIKIDATA = JSON.parse(read("scripts/fixtures/region/wikidata.bayern.json"));

@@ -47,7 +47,7 @@ mkdirSync(outDir, { recursive: true });
 
 const ID = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8")).browser_specific_settings.gecko.id;
 const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b";
-const DASH = `moz-extension://${UUID}/dashboard.html`;
+const DASH = `moz-extension://${UUID}/newtab.html`; // as new tabs show it
 const L = JSON.parse(readFileSync(join(root, "public/lang/de-DE.json"), "utf8"));
 const config = JSON.parse(readFileSync(join(root, "public/config.json"), "utf8"));
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";

@@ -11,9 +11,9 @@
  * takes only signed add-ons; that one check is switched off in the running test browser.)
  *
  * Checks, in order:
- *   install   what the install prompt says; the page opens once; Firefox has it for new
- *             tabs and as the home page before anybody was asked
- *   newTab    the first new tab shows the page, and Firefox's own question with it; its
+ *   install   what the install prompt says; the page opens once; Firefox has the add-on's new
+ *             tab for new tabs and as the home page before anybody was asked
+ *   newTab    the first new tab shows it, and Firefox's own question with it; its
  *             second button leads to Firefox's settings, where each of the two can be
  *             chosen; the address bar of a new tab is empty, has the focus, and takes typing
  *   setup     the first step says so, asks for the permission to look only on a click,
@@ -22,17 +22,19 @@
  *             extension, which stays on; the step follows; the home page is untouched; the
  *             settings of the page say the same
  *   button    goes to the page that is open, opens one if none is
- *   restart   the page at the start of the browser while it is the home page, Firefox's
+ *   restart   the new tab at the start of the browser while it is the home page, Firefox's
  *             own once it isn't; the choice for new tabs outlives the restart
+ *
+ * What a new tab shows is verify-new-tab.mjs's.
  *
  * Exits non-zero on a failure.
  */
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { launchFirefox, sleep } from "./marionette.mjs";
+import { fileURLToPath } from "node:url";
+import { FULL, NEW, OWN, checks, installedAddon, waitFor } from "./installed-addon.mjs";
+import { sleep } from "./marionette.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -46,111 +48,15 @@ if (!binary || !existsSync(join(extDir, "manifest.json"))) {
 }
 mkdirSync(outDir, { recursive: true });
 
-const ID = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8")).browser_specific_settings.gecko.id;
-const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b";
-const OWN = `moz-extension://${UUID}/`;
-const DASH = `${OWN}dashboard.html`;
 const L = JSON.parse(readFileSync(join(root, "public/lang/de-DE.json"), "utf8")).browserPages;
 const config = JSON.parse(readFileSync(join(root, "public/config.json"), "utf8"));
 const SETUP_REV = Number(/key: "setupState", rev: (\d+)/.exec(readFileSync(join(root, "src/platform/storage/keys.ts"), "utf8"))[1]);
-const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
-const xpiDir = mkdtempSync(join(tmpdir(), "fedi-xpi-"));
-const xpi = join(xpiDir, "extension.xpi");
-execFileSync("zip", ["-q", "-r", xpi, "."], { cwd: extDir });
-
-let failed = 0;
-function check(name, cond, detail = "") {
-  console.log(`${cond ? "  ok  " : "  FAIL"} ${name}${detail ? ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}` : ""}`);
-  if (!cond) failed++;
-}
-
-const prefs = {
-  "extensions.webextensions.uuids": JSON.stringify({ [ID]: UUID }),
-  "intl.accept_languages": "de-DE, de",
-  "browser.startup.page": 1, // as Firefox comes: the home page at the start (Marionette would switch it off)
-};
-let ff, m, requests, tab;
-async function start(profile) {
-  ff = await launchFirefox({ binary, prefs, ...(profile ? { profile } : {}) });
-  m = ff.marionette;
-  requests = [];
-  tab = null;
-  ff.bidi.on("network.beforeRequestSent", (p) => requests.push(p.request.url));
-  await ff.bidi.send("session.subscribe", { events: ["network.beforeRequestSent"] });
-}
-const restart = async () => {
-  await ff.close({ keep: true });
-  await start(ff.profile);
-  await waitFor(async () => (await selected()) !== "about:blank");
-  await sleep(1500);
-};
-
-const chrome = async (script, a = []) => {
-  await m.context("chrome");
-  return m.exec(script, a);
-};
-const waitFor = async (fn, ms = 8000) => {
-  for (const end = Date.now() + ms; ; await sleep(150)) {
-    const v = await fn();
-    if (v || Date.now() > end) return v;
-  }
-};
-const selected = () => chrome("return gBrowser.selectedBrowser.currentURI.spec");
-const tabs = () => chrome("return gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec)");
+const result = checks();
+const { check } = result;
+const w = await installedAddon({ binary, extDir, outDir });
+const { ID, chrome, selected, tabs, now, newTab, bar, prompt, answer, question, page, click, shot, pressButton } = w;
 const ours = async () => (await tabs()).filter((u) => u.startsWith(OWN)).length;
-/** What Firefox has, and whether the add-on is on. */
-const now = () => chrome(`
-  const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
-  const { HomePage } = ChromeUtils.importESModule("resource:///modules/HomePage.sys.mjs");
-  return { newTabs: AboutNewTab.newTabURL, home: HomePage.get(), on: !!WebExtensionPolicy.getByID(arguments[0])?.active };`, [ID]);
-const newTab = async () => {
-  await chrome("BrowserCommands.openTab();");
-  await sleep(300);
-  await waitFor(async () => (await selected()) !== "about:blank");
-  return selected();
-};
-const newestPage = async () => {
-  await m.context("content");
-  for (const handle of (await m.send("WebDriver:GetWindowHandles")).reverse()) {
-    await m.send("WebDriver:SwitchToWindow", { handle, focus: false });
-    if ((await m.exec("return location.href")).startsWith(DASH)) return (tab = handle);
-  }
-  throw new Error("the page isn't open");
-};
-const page = async (script, a = []) => {
-  await m.context("content");
-  await m.send("WebDriver:SwitchToWindow", { handle: tab, focus: false });
-  return m.exec(script, a);
-};
-/** A trusted click: only that may ask for a permission. */
-const click = async (selector) => {
-  const e = await page("const e = document.querySelector(arguments[0]); e?.scrollIntoView({ block: 'center' }); return e;", [selector]);
-  if (!e) throw new Error(`nothing to click: ${selector}`);
-  await m.send("WebDriver:SwitchToWindow", { handle: tab, focus: true });
-  await m.send("WebDriver:ElementClick", { id: e[ELEMENT] });
-};
-const shot = async (name) => {
-  await page("return 1");
-  writeFileSync(join(outDir, `${name}.png`), Buffer.from((await m.send("WebDriver:TakeScreenshot", { full: false })).value, "base64"));
-};
-/** Firefox's prompt for permissions: at installation, or on a click in the page. */
-const prompt = () => waitFor(() => chrome(`
-  const n = PopupNotifications.getNotification("addon-webext-permissions", gBrowser.selectedBrowser);
-  const box = document.getElementById("addon-webext-permissions-notification");
-  if (!n || !box || PopupNotifications.panel.state !== "open") return null;
-  const texts = [];
-  const walk = (node) => { for (const c of [...(node.shadowRoot?.childNodes ?? []), ...node.childNodes]) { if (c.nodeType === 3 && c.data.trim()) texts.push(c.data.trim()); else if (c.nodeType === 1 && !c.hidden) walk(c); } };
-  walk(box);
-  return [...new Set(texts)].join(" | ");`), 8000);
-const answer = (yes) => chrome(`
-  const box = document.getElementById("addon-webext-permissions-notification");
-  (arguments[0] ? box.button : box.secondaryButton).click();`, [yes]);
-/** Firefox's own question about the change. */
-const question = (id) => chrome(`
-  const box = document.getElementById(arguments[0]);
-  if (!box || document.getElementById("extension-notification-panel")?.state !== "open") return null;
-  return { title: box.getAttribute("label"), keep: box.button.label, manage: box.secondaryButton.label, says: box.querySelector("[id$='notification-description']")?.textContent };`, [id]);
 /** The two choices in Firefox's settings: read, or made as the page there does. */
 const choices = () => chrome(`
   const w = gBrowser.tabs.map((t) => t.linkedBrowser).find((b) => b.currentURI.spec.startsWith("about:preferences"))?.contentWindow;
@@ -167,41 +73,25 @@ const openFirefoxSettings = async () => {
   await waitFor(() => chrome(`const w = gBrowser.selectedBrowser.contentWindow; return !!w.document.getElementById("homepageNewTabs");`));
   await sleep(500);
 };
-const pressButton = async () => {
-  await chrome(`
-    const id = arguments[0].toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "-browser-action";
-    document.getElementById(id).querySelector(".unified-extensions-item-action-button").click();`, [ID]);
-  await sleep(900);
-};
 
 /** Signed in, with the setup under way. */
-const seed = () => page(
-  `const put = (name, entries) => new Promise((resolve, reject) => {
-     const req = indexedDB.open(name, 1);
-     req.onupgradeneeded = () => req.result.createObjectStore("kv");
-     req.onerror = () => reject(String(req.error));
-     req.onsuccess = () => {
-       const tx = req.result.transaction("kv", "readwrite");
-       for (const [k, v] of Object.entries(entries)) tx.objectStore("kv").put(v, k);
-       tx.oncomplete = () => { req.result.close(); resolve(); };
-     };
-   });
-   return browser.storage.local.set({ instance: { rev: 1, value: "social.invalid" }, accessToken: { rev: 1, value: "x" } })
-     .then(() => put("fedi-news-profile", { setupState: { rev: arguments[0], value: { steps: { signedIn: "done" }, running: true, offered: true } } }))
-     .then(() => put("fedi-news-cache", { lastFetchAt: { rev: 1, value: Date.now() } }))
-     .then(() => "seeded");`, [SETUP_REV]);
+const seed = () => w.store({
+  local: { instance: { rev: 1, value: "social.invalid" }, accessToken: { rev: 1, value: "x" } },
+  profile: { setupState: { rev: SETUP_REV, value: { steps: { signedIn: "done" }, running: true, offered: true } } },
+  cache: { lastFetchAt: { rev: 1, value: Date.now() } },
+});
 const step = () => page(`const s = document.querySelector(".step-row.is-open"); return s && { step: s.dataset.step, text: s.innerText,
   now: Object.fromEntries([...s.querySelectorAll("dl dt")].map((t) => [t.textContent, t.nextElementSibling.textContent])), show: !!s.querySelector("#setup-pages-show") }`);
 
 try {
-  await start();
-  console.log(`Firefox ${ff.version}`);
+  await w.start();
+  console.log(`Firefox ${w.ff.version}`);
 
   // ---- install ----------------------------------------------------------------------------
   console.log("\ninstall");
-  await chrome(`ChromeUtils.importESModule("resource://gre/modules/addons/XPIExports.sys.mjs").XPIExports.XPIDatabase.mustSign = () => false;`);
+  await w.withoutSignatures();
   const before = await now();
-  await chrome(`gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`, [pathToFileURL(xpi).href]);
+  await w.openFile(w.pack(extDir));
   const says = await prompt();
   check("Firefox asks before installing", Boolean(says), says ?? "no prompt");
   check("…without the permission to look at its settings", Boolean(says) && !/browser settings/i.test(says));
@@ -211,12 +101,12 @@ try {
   await sleep(1000);
   check("the page opens by itself, once", (await ours()) === 1, await tabs());
   const after = await now();
-  check("Firefox has it for new tabs and as the home page already, before asking", after.newTabs === DASH && after.home === DASH, after);
+  check("Firefox has its new tab for new tabs and as the home page already, before asking", after.newTabs === NEW && after.home === NEW, after);
   check("…and has not asked about it yet", (await question("extension-new-tab-notification")) === null);
 
   // ---- newTab -----------------------------------------------------------------------------
   console.log("\nnewTab");
-  check("the first new tab shows the page", (await newTab()) === DASH);
+  check("the first new tab shows it", (await newTab()) === NEW);
   const q = await waitFor(() => question("extension-new-tab-notification"), 6000);
   check("…and Firefox's own question about it", q?.keep === "Keep Changes" && q.manage === "Manage New Tabs", q);
   await chrome(`document.getElementById("extension-new-tab-notification").secondaryButton.click();`);
@@ -228,17 +118,14 @@ try {
   check("…and the add-on is still on", (await now()).on);
   await newTab();
   await newTab(); // the question is asked once per session unless answered
-  const bar = () => chrome("return { text: gURLBar.value, focus: gURLBar.focused }");
   await waitFor(async () => (await bar()).focus, 3000);
   check("a new tab's address bar is empty and has the focus", (await bar()).text === "" && (await bar()).focus, await bar());
-  await m.context("chrome");
-  await m.send("WebDriver:PerformActions", { actions: [{ type: "key", id: "k", actions: [..."wetter"].flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }]) }] });
-  await m.send("WebDriver:ReleaseActions");
+  await w.typeInBrowser("wetter");
   check("…and takes what is typed, nothing else in it", (await bar()).text === "wetter", await bar());
 
   // ---- setup ------------------------------------------------------------------------------
   console.log("\nsetup");
-  await newestPage();
+  await w.newestPage(FULL);
   await seed();
   await page("location.reload(); return 1");
   await sleep(500);
@@ -264,22 +151,22 @@ try {
   check("the address can be copied", (await chrome(`
     const t = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable); t.init(null); t.addDataFlavor("text/plain");
     Services.clipboard.getData(t, Ci.nsIClipboard.kGlobalClipboard); const d = {}; t.getTransferData("text/plain", d); return d.value.QueryInterface(Ci.nsISupportsString).data;`)) === config.extension.homeSettingsAddress);
-  check("…and all of it asked nobody on the web but the instance", requests.filter((u) => /^https?:/.test(u) && !u.includes("social.invalid") && !/mozilla|firefox/.test(u)).length === 0, requests.filter((u) => /^https?:/.test(u)).join(", "));
+  check("…and all of it asked nobody on the web but the instance", w.web().filter((u) => !u.includes("social.invalid") && !/mozilla|firefox/.test(u)).length === 0, w.web().join(", "));
 
   // ---- undo -------------------------------------------------------------------------------
   console.log("\nundo");
   await openFirefoxSettings();
   await choose("homepageNewTabs", "home");
   const undone = await now();
-  check("new tabs given back: Firefox's own, the home page and the add-on stay", undone.newTabs === "about:newtab" && undone.home === DASH && undone.on, undone);
+  check("new tabs given back: Firefox's own, the home page and the add-on stay", undone.newTabs === "about:newtab" && undone.home === NEW && undone.on, undone);
   s = await waitFor(async () => ((await step()).now[L.newTabs] === L.notThisPage ? step() : null));
   check("…and the step shows it at once", s?.now[L.home] === L.thisPage, s?.now);
   await shot("setup-undone");
   const had = await ours();
-  const asked = requests.length;
+  const asked = w.requests.length;
   check("a new tab is Firefox's own", (await newTab()) === "about:newtab", await selected());
   await sleep(1000);
-  check("…with no trace of the add-on", (await ours()) === had && !requests.slice(asked).some((u) => u.startsWith(OWN)) && (await question("extension-new-tab-notification")) === null, requests.slice(asked).join(", "));
+  check("…with no trace of the add-on", (await ours()) === had && !w.requests.slice(asked).some((u) => u.startsWith(OWN)) && (await question("extension-new-tab-notification")) === null, w.requests.slice(asked).join(", "));
 
   await click("#setup-later");
   await waitFor(() => page("return !!document.querySelector('#settings-btn')?.offsetParent"));
@@ -296,35 +183,33 @@ try {
   console.log("\nbutton");
   const open = (await tabs()).length;
   await pressButton();
-  check("the button goes to the page that is open", (await selected()) === DASH && (await tabs()).length === open, await tabs());
-  await chrome(`gBrowser.removeTabs(gBrowser.tabs.filter((t) => t.linkedBrowser.currentURI.spec.startsWith(arguments[0])));`, [OWN]);
+  check("the button goes to the page that is open", (await selected()) === FULL && (await tabs()).length === open, await tabs());
+  await w.closeTabs(OWN);
   await sleep(500);
   await pressButton();
   await waitFor(async () => (await ours()) > 0);
-  check("…and opens one if none is", (await ours()) === 1 && (await selected()) === DASH, await tabs());
+  check("…and opens one if none is", (await ours()) === 1 && (await selected()) === FULL, await tabs());
 
   // ---- restart ----------------------------------------------------------------------------
   console.log("\nrestart");
-  await restart();
-  check("the page at the start, as the home page", (await selected()) === DASH && (await ours()) === 1, await tabs());
+  await w.restart();
+  check("the new tab at the start, as the home page", (await selected()) === NEW && (await ours()) === 1, await tabs());
   check("…and new tabs are still Firefox's own", (await newTab()) === "about:newtab" && (await now()).newTabs === "about:newtab", await now());
   await openFirefoxSettings();
   await choose("homepageNewWindows", "home");
-  await restart();
+  await w.restart();
   check("home page given back, too: Firefox's own at the start, no trace of the add-on", (await selected()) === "about:home" && (await ours()) === 0, await tabs());
   check("…which is still on", (await now()).on, await now());
   await pressButton();
   await waitFor(async () => (await ours()) > 0);
-  check("…and its button opens the page", (await selected()) === DASH, await tabs());
+  check("…and its button opens the page", (await selected()) === FULL, await tabs());
   await openFirefoxSettings();
   await choose("homepageNewTabs", ID);
-  check("chosen again in Firefox's settings, new tabs show the page", (await newTab()) === DASH, await now());
+  check("chosen again in Firefox's settings, new tabs show it", (await newTab()) === NEW, await now());
 } catch (err) {
-  console.log("  FAIL", err.stack ?? err);
-  failed++;
+  result.error(err);
 } finally {
-  await ff?.close();
-  rmSync(xpiDir, { recursive: true, force: true });
+  await w.close();
 }
-console.log(`\n${failed ? `${failed} check(s) FAILED` : "all checks passed"} — screenshots in ${outDir}`);
-process.exit(failed ? 1 : 0);
+console.log(`\n${result.failed ? `${result.failed} check(s) FAILED` : "all checks passed"} — screenshots in ${outDir}`);
+process.exit(result.failed ? 1 : 0);

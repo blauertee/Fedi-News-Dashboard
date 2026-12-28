@@ -27,7 +27,7 @@ if (!binary || !existsSync(join(extDir, "manifest.json"))) {
 }
 const ID = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8")).browser_specific_settings.gecko.id;
 const UUID = "0f1e2d3c-4b5a-4697-8a9b-0c1d2e3f4a5b";
-const DASH = `moz-extension://${UUID}/dashboard.html`;
+const DASH = `moz-extension://${UUID}/newtab.html`; // as new tabs show it
 const L = JSON.parse(readFileSync(join(root, "public/lang/de-DE.json"), "utf8")).profileTransfer;
 const downloads = join(process.env.TMPDIR || tmpdir(), "fedi-profile-ff-downloads");
 rmSync(downloads, { recursive: true, force: true });
