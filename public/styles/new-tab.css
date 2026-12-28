@@ -59,6 +59,19 @@
   .app[data-page="newtab"] > .top--full .top__check .i { display: block; }
 }
 @container page (max-width: 62.49rem) { .app > .start { --line-top: 4rem; padding-top: calc(var(--line-top) + .75rem); } }
+/* Where the full page's line would take a second row there is no room for one here: the lists go into the menu, and the check is
+   a symbol, as in a narrow window (masthead.css). */
+@container page (min-width: 43.75rem) and (max-width: 62.49rem) {
+  .app[data-page="newtab"] > .top { flex-wrap: nowrap; gap: 0; }
+  .app[data-page="newtab"] > .top .beside { margin-inline: var(--s4); }
+  .app[data-page="newtab"] > .top :is(.top__again, .top__menu) { display: inline-flex; justify-content: center; padding: 0; color: var(--ink); }
+  .app[data-page="newtab"] > .top .top__menu { margin-right: -.75rem; }
+  .app[data-page="newtab"] > .top .top__do { display: none; }
+  .app[data-page="newtab"] > .top .top__do.is-shown { position: absolute; z-index: 20; top: calc(100% - .25rem); right: -.25rem; display: grid; min-width: 16rem; margin: 0; padding: .375rem; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--raised); box-shadow: var(--whisper); }
+  .app[data-page="newtab"] > .top .top__do .act { gap: .75rem; min-height: 3rem; padding: .25rem .875rem; font-size: var(--t-tab); }
+  .app[data-page="newtab"] > .top .top__do .act .i { display: block; color: var(--muted); }
+  .app[data-page="newtab"] > .top .top__do .top__check { display: none; }
+}
 @container page (max-width: 53.99rem) { .sites li:nth-child(n + 7) { display: none; } }
 @container page (max-width: 43.74rem) {
   .app > .start { --line-top: 3.5rem; }

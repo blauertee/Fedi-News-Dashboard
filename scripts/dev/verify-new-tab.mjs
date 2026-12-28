@@ -21,6 +21,8 @@
  *   news       the edition below, its lead on the first screen of a laptop and of a large monitor;
  *              the order for the keyboard; sections open where the tabs stick; a further tab opens at
  *              the top, with the same edition and without a single request
+ *   widths     from 500 px to 1500 px, text up to the largest, as many tabs as there can be: the line at the
+ *              top is one line and touches neither the field nor the window's edge, all in it can be reached
  *   button     makes a new tab the full page, which has none of this
  *   restart    the home page at the start of the browser, with the sites
  *
@@ -32,7 +34,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FULL, NEW, OWN, checks, installedAddon, waitFor } from "./installed-addon.mjs";
-import { INSTANCE, REV, pool } from "./front-page.fixtures.mjs";
+import { INSTANCE, REV, manyTabs, pool } from "./front-page.fixtures.mjs";
 import { sleep } from "./marionette.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -359,6 +361,53 @@ try {
   await open();
   await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
   check("another new tab opens at its top, with the overview", (await page("return scrollY")) === 0 && (await page("return document.querySelector('.tab[aria-selected=true]').id")) === "tab-overview");
+
+  // ---- widths -----------------------------------------------------------------------------------
+  console.log("\nwidths");
+  const many = signedIn(null);
+  many.cache.wallItems.value = manyTabs().map((i) => ({ ...i, imageUrl: null, lang: "de" }));
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const report = { timeZone: null, hours: Array.from({ length: 72 }, (_, i) => ({ at: midnight + i * 3600_000, temperature: -12, condition: "cloudy", isDay: true, feelsLike: 5, precipitation: 0.1, gusts: 20 })), days: Array.from({ length: 8 }, (_, d) => ({ start: midnight + d * 86_400_000, min: 3, max: -11, condition: "cloudy", precipitation: 0.1, night: null })) };
+  many.cache.weather = { rev: REV.weather, value: { subject: "52,7.6", value: report, fetchedAt: Date.now(), triedAt: Date.now(), failed: false } };
+  /** What is wrong with the line at the top as it is now. */
+  const wrong = () => page(`
+    const vis = (e) => !!e && e.offsetParent !== null && e.getBoundingClientRect().width > 1;
+    const top = document.querySelector(".top"), field = document.querySelector(".find__box").getBoundingClientRect(), out = [];
+    const inLine = [...top.querySelectorAll(".when, #weather-btn, .top__again, .top__do, .top__menu")].filter(vis).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
+    for (const [name, r] of inLine) {
+      if (r.bottom > field.top) out.push(name + " lies over the field");
+      if (r.left < -1 || r.right > innerWidth + 1) out.push(name + " sticks out");
+      for (const [other, o] of inLine) if (name < other && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) out.push(name + " over " + other);
+    }
+    if (!vis(document.querySelector("#weather-btn"))) out.push("no weather");
+    if (!vis(document.querySelector("#settings-btn")) && !vis(document.querySelector("#menu-btn"))) out.push("no way to the settings");
+    if (document.documentElement.scrollWidth > innerWidth) out.push("the page scrolls sideways");
+    return out;`);
+  for (const textSize of ["normal", "large", "xlarge"]) {
+    const bad = [];
+    for (const [views, data] of [["usual", signedIn(null)], ["many", many]]) {
+      data.cache.weather = many.cache.weather;
+      await w.store({ ...data, profile: { appearance: { rev: 1, value: { textSize, theme: "light" } }, weatherPlace: { rev: 1, value: { name: "Garmisch-Partenkirchen", region: "", lat: 52, lon: 7.6 } } } });
+      await open();
+      await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
+      for (const width of [1500, 1366, 1250, 1100, 1010, 990, 960, 820, 710, 690, 600, 500]) {
+        await chrome("window.resizeTo(arguments[0], 768); return new Promise((r) => setTimeout(r, 250));", [width]);
+        for (const what of await wrong()) bad.push(`${views} tabs, ${width} px: ${what}`);
+      }
+    }
+    check(`text ${textSize}: one line, clear of the field, in twelve widths`, bad.length === 0, bad.slice(0, 6));
+  }
+  await chrome("window.resizeTo(900, 768); return new Promise((r) => setTimeout(r, 500));");
+  await w.store({ profile: { appearance: null } });
+  await open();
+  await waitFor(() => page("return document.querySelectorAll('.story').length > 3"));
+  await click("#menu-btn");
+  await sleep(200);
+  const menu = await page("return [...document.querySelectorAll('.top__do .act')].filter((b) => b.offsetParent).map((b) => b.id)");
+  check("in a window of medium width the lists are in the menu", menu.join() === "discover-btn,interests-btn,saved-btn,settings-btn", menu);
+  await w.shot("menu-900");
+  await click("#menu-btn");
+  await chrome("window.resizeTo(1366, 768); return new Promise((r) => setTimeout(r, 800));");
 
   // ---- settings, withdrawing, turning down -------------------------------------------------------
   console.log("\nsettings");
