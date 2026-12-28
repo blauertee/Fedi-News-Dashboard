@@ -8,7 +8,7 @@
     "description": "Extension description, shown in the extension list and store."
   },
   "extDescriptionStartPage": {
-    "message": "A news and video page made from the accounts you follow on Mastodon and the Fediverse. It opens in new tabs and as the home page; you can change either in Firefox's settings.",
+    "message": "A news and video page made from the accounts you follow on Mastodon. It opens in new tabs and as the home page, there with a search field and, if you like, your most visited sites. You can change either in Firefox's settings.",
     "description": "The same for Firefox, where the page is the new-tab page and the home page."
   },
   "actionTitle": {

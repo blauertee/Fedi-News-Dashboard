@@ -906,7 +906,24 @@
     "copy": "Kopieren",
     "copyLabel": "Adresse der Firefox-Einstellungen kopieren",
     "copied": "Kopiert.",
-    "button": "Das Symbol in der Symbolleiste öffnet diese Seite in jedem Fall."
+    "button": "Das Symbol in der Symbolleiste öffnet in jedem Fall die Seite mit allen Nachrichten."
+  },
+  "newTab": {
+    "search": "Suchen",
+    "placeholder": "Im Web suchen oder Adresse eingeben",
+    "placeholderWith": "Mit {engine} suchen oder Adresse eingeben",
+    "searchFailed": "Die Suche ließ sich nicht starten. In der Adresszeile oben geht es immer.",
+    "sites": "Meistbesuchte Seiten",
+    "showSites": "Meine meistbesuchten Seiten hier zeigen",
+    "showSitesHint": "Firefox fragt dafür nach dem Zugriff auf Ihre Chronik.",
+    "dontShowSites": "Nicht zeigen",
+    "notShown": "In den Einstellungen unter „Anzeige“ können Sie die meistbesuchten Seiten jederzeit einschalten.",
+    "denied": "Ohne diese Erlaubnis lassen sie sich nicht zeigen.",
+    "noSites": "Firefox kennt noch keine. Sobald Sie Seiten öfter besuchen, stehen sie hier.",
+    "searchSetting": "Suchfeld in neuen Tabs",
+    "searchSettingHint": "Es sucht mit der Suchmaschine, die in Firefox eingestellt ist. Was Sie eintippen, geht erst mit der Eingabetaste an sie. Eine Adresse öffnet sich direkt.",
+    "sitesSetting": "Meistbesuchte Seiten in neuen Tabs",
+    "sitesSettingHint": "Dieselben, die Firefox selbst in neuen Tabs zeigt, ohne Werbung und Vorschläge. Firefox fragt dafür nach dem Zugriff auf Ihre Chronik. Die Liste wird bei jedem Öffnen neu gelesen, nirgends gespeichert und an niemanden geschickt."
   },
   "setup": {
     "title": "Einrichten",

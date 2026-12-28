@@ -15,6 +15,23 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** What stands above everything else in a new tab (ui/StartBlock.ts); null on every other page. */
+export function startBlockIn(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>(":scope > .start");
+}
+
+/**
+ * Give the page these contents in place of all it has — but for the start block of a new tab:
+ * that stays where it is, first, as taking it out for a moment would cost the focus of
+ * somebody who is typing in it.
+ */
+export function fillPage(root: HTMLElement, ...contents: HTMLElement[]): void {
+  const start = startBlockIn(root);
+  if (!start) return root.replaceChildren(...contents);
+  for (const child of [...root.children]) if (child !== start) child.remove();
+  root.append(...contents);
+}
+
 /** A button with its label and what a click does. */
 export function button(className: string, label: string, onClick: (e: MouseEvent) => void): HTMLButtonElement {
   const b = el("button", className, label);

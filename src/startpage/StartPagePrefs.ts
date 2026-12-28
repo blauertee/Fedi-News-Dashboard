@@ -1,5 +1,5 @@
 import type { StorageFacade } from "../platform/storage/StorageFacade.js";
-import { READER_VIEW, READING_SIZE, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
+import { NEW_TAB_SEARCH, NEW_TAB_SITES, READER_VIEW, READING_SIZE, SIMPLE_MODE, WEATHER_PLACE } from "../platform/storage/keys.js";
 import { getConfig } from "../config/Config.js";
 import { createLogger } from "../util/log.js";
 import { isWeatherPlace, type WeatherPlace } from "./weather/weather.js";
@@ -53,6 +53,25 @@ export class StartPagePrefs {
 
   setSimpleMode(on: boolean): Promise<void> {
     return this.save(SIMPLE_MODE, on);
+  }
+
+  /** The field for a search in a new tab — there unless switched off. */
+  async newTabSearch(): Promise<boolean> {
+    return (await this.storage.get<unknown>("PROFILE", NEW_TAB_SEARCH.key, NEW_TAB_SEARCH.rev)) !== false;
+  }
+
+  setNewTabSearch(on: boolean): Promise<void> {
+    return this.save(NEW_TAB_SEARCH, on);
+  }
+
+  /** The most visited sites in a new tab; null: the user hasn't decided yet. */
+  async newTabSites(): Promise<boolean | null> {
+    const v = await this.storage.get<unknown>("PROFILE", NEW_TAB_SITES.key, NEW_TAB_SITES.rev);
+    return typeof v === "boolean" ? v : null;
+  }
+
+  setNewTabSites(on: boolean): Promise<void> {
+    return this.save(NEW_TAB_SITES, on);
   }
 
   private async save(slot: { key: string; rev: number }, value: unknown): Promise<void> {

@@ -212,6 +212,16 @@ export class Masthead {
     }).observe(mark);
   }
 
+  /** How far down the page the bar begins, wherever it sticks at the moment. */
+  get barTop(): number {
+    return Math.round(this.mark.getBoundingClientRect().top + window.scrollY);
+  }
+
+  /** What stands above the bar besides the top line: in a new tab search and sites. */
+  get above(): number {
+    return Math.max(0, this.barTop - this.top.offsetHeight);
+  }
+
   /** On a phone held sideways the top line stands in the bar: one slim line for everything (`styles/phone.css`). */
   private arrange(): void {
     const isOneLine = isShort() && !this.bar.hidden;

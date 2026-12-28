@@ -82,8 +82,10 @@ await bundle(
 );
 await bundle("public/styles/main.css", "dashboard.css", "css");
 
-// Page shell, and the icon (toolbar, add-ons list, tab favicon).
+// Page shells — the new tab's only where the manifest makes it one —, and the icon
+// (toolbar, add-ons list, tab favicon).
 await copyFile(join(root, "public/ext/dashboard.html"), join(outDir, "dashboard.html"));
+if (target === "firefox") await copyFile(join(root, "public/ext/newtab.html"), join(outDir, "newtab.html"));
 await mkdir(join(outDir, "icons"), { recursive: true });
 for (const f of await readdir(join(root, "public/icons"))) {
   if (f.endsWith(".png")) await copyFile(join(root, "public/icons", f), join(outDir, "icons", f));

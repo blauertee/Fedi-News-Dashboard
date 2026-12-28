@@ -8,7 +8,7 @@
     "description": "Beschreibung der Erweiterung in der Erweiterungsliste und im Store."
   },
   "extDescriptionStartPage": {
-    "message": "Nachrichten und Videos von den Konten, denen Sie auf Mastodon und im Fediverse folgen, auf einer Seite. Sie öffnet sich in neuen Tabs und als Startseite; beides lässt sich in den Einstellungen von Firefox ändern.",
+    "message": "Nachrichten und Videos von den Konten, denen Sie auf Mastodon folgen. Öffnet sich in neuen Tabs und als Startseite, dort mit Suchfeld und auf Wunsch Ihren meistbesuchten Seiten. Beides lässt sich in den Einstellungen von Firefox ändern.",
     "description": "Dasselbe für Firefox, wo die Seite in neuen Tabs und als Startseite erscheint."
   },
   "actionTitle": {

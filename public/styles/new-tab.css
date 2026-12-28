@@ -1,0 +1,73 @@
+/* The new tab (public/ext/newtab.html, Firefox): a field for a search and the most visited sites (ui/StartBlock.ts)
+   above the news. Every rule hangs on `.start` or `data-page="newtab"`: the full page has neither. */
+.start { padding: calc(var(--line-top) + 1.25rem) 0 var(--s4); }
+.app[data-page="newtab"] { --line-top: 3.25rem; position: relative; }  /* the room of the top line, there or not yet: nothing moves when it comes */
+
+/* The field: as wide as eight tiles look, a finger high */
+.find__box { display: flex; align-items: center; width: min(44rem, 100%); min-height: 3.25rem; margin-inline: auto; padding: 0 .375rem 0 1.125rem; border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--raised); cursor: text; }
+.find__box > .i { color: var(--muted); }
+.find__box:has(.find__field:focus) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+.find__field { flex: 1; min-width: 0; height: 3.125rem; padding: 0 .75rem; border: 0; outline: 0; background: none; font-size: var(--t-m); text-overflow: ellipsis; }
+.find__field::placeholder { color: var(--muted); opacity: 1; }
+.find__go { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--accent); }
+.find__go:hover { background: var(--fill); }
+.find__field:placeholder-shown + .find__go { visibility: hidden; }  /* there is something to send only once something is typed */
+.find__say { margin-top: var(--s2); text-align: center; }
+
+/* The sites: one row, in the middle. As many as have room — those that don't aren't there for the keyboard either. */
+.start__sites { margin-top: 1.375rem; }
+.start__sites--tiles { min-height: 6.375rem; }  /* its place while the browser is asked */
+.sites { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 6.25rem); justify-content: center; }
+.site { display: grid; justify-items: center; gap: .4375rem; padding: .5rem .25rem; border-radius: var(--r-panel); }
+.site__icon { display: grid; place-items: center; width: 3.375rem; height: 3.375rem; border-radius: .9375rem; background: var(--fill); color: var(--muted); font-size: var(--t-h); font-weight: 600; }
+.site__icon img { width: 1.875rem; height: 1.875rem; object-fit: contain; }
+.site__name { max-width: 100%; overflow: hidden; font-size: var(--t-xs); line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+.site:hover { background: var(--fill); }
+.site:hover .site__icon { background: var(--fill-2); }
+.site:focus-visible { outline-offset: -2px; }
+
+/* The offer to show them, and what is said in its place: one quiet line */
+.start__offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--s2); }
+.start__offer .btn { min-height: 2.75rem; font-size: var(--t-s); }
+.start__offer .act { justify-content: center; }
+.start__sites > .hint { min-height: 2.75rem; align-content: center; text-align: center; }
+
+/* Date, edition, weather and lists at the very top, over the room kept there; for the keyboard they come after search and
+   sites. Where there is width for it, in one quiet line: the page begins with the search. */
+.app[data-page="newtab"] > .top { position: absolute; inset: var(--sa-top) 0 auto; }
+@container page (min-width: 62.5rem) {
+  .app[data-page="newtab"] > .top { flex-wrap: nowrap; min-height: var(--line-top); padding-top: .25rem; color: var(--muted); }
+  .app[data-page="newtab"] > .top .when { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: .3em; min-height: 2.75rem; padding-block: 0; white-space: nowrap; }
+  .app[data-page="newtab"] > .top :is(.when__date, .act) { font-size: var(--t-s); font-weight: 400; letter-spacing: 0; color: inherit; }
+  .app[data-page="newtab"] > .top .when__edition { min-width: 0; }
+  .app[data-page="newtab"] > .top .when__line { overflow: hidden; text-overflow: ellipsis; }
+  .app[data-page="newtab"] > .top .when__edition:not(:has(.when__line:empty))::before { content: "·"; }
+  .app[data-page="newtab"] > .top .beside { display: flex; }
+  .app[data-page="newtab"] > .top .beside__weather { flex: 1; min-width: 0; margin-block: 0; justify-content: flex-end; }
+  .app[data-page="newtab"] > .top .beside__state { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }  /* said, not shown: the bar has the control */
+  .app[data-page="newtab"] > .top .top__do { margin-left: 0; }
+  .app[data-page="newtab"] > .top .top__do .act .i { display: none; }
+  .app[data-page="newtab"] > .top .top__do .act:hover { color: var(--ink); }
+}
+
+/* The sign-in and the setup below it */
+.start ~ .column { padding-top: var(--s6); }
+
+/* Many tabs send the check up into the line (Masthead.giveRoom): as a symbol, until there is room for its words. */
+@container page (min-width: 62.5rem) and (max-width: 79.99rem) {
+  .app[data-page="newtab"] > .top--full .top__check > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app[data-page="newtab"] > .top--full .top__check .i { display: block; }
+}
+@container page (max-width: 62.49rem) { .app > .start { --line-top: 4rem; padding-top: calc(var(--line-top) + .75rem); } }
+@container page (max-width: 53.99rem) { .sites li:nth-child(n + 7) { display: none; } }
+@container page (max-width: 43.74rem) {
+  .app > .start { --line-top: 3.5rem; }
+  .start__sites { margin-top: var(--s4); }
+  .sites li:nth-child(n + 6) { display: none; }
+}
+@container page (max-width: 33.99rem) { .sites li:nth-child(n + 5) { display: none; } }
+/* A low window: the news still begin on the first screen. */
+@media (max-height: 600px) {
+  .start { padding: calc(var(--line-top) + .25rem) 0 var(--s2); }
+  .start__sites { margin-top: var(--s3); }
+}

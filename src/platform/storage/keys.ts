@@ -62,6 +62,13 @@ export const READER_VIEW = { key: "readerView", rev: 1 } as const;
 export const READING_SIZE = { key: "readingSize", rev: 1 } as const;
 /** Simple mode, a boolean (`startpage/StartPagePrefs`). */
 export const SIMPLE_MODE = { key: "simpleMode", rev: 1 } as const;
+/** The search field in a new tab, a boolean (`startpage/StartPagePrefs`). Only Firefox on a
+ *  computer has such a new tab, but it is the person's choice: exported. */
+export const NEW_TAB_SEARCH = { key: "newTabSearch", rev: 1 } as const;
+/** The most visited sites in a new tab: whether the user wants them, a boolean; absent: not
+ *  decided (`startpage/StartPagePrefs`). The choice alone, exported like the one above; the
+ *  sites themselves are the browser's and never stored. */
+export const NEW_TAB_SITES = { key: "newTabSites", rev: 1 } as const;
 /** Stories kept for later, a `SavedStory[]` (`app/SavedStore`). */
 export const SAVED_STORIES = { key: "savedStories", rev: 1 } as const;
 /** Text size and light/dark, an `Appearance` (`app/AppearanceStore`). */

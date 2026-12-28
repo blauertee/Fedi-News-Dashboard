@@ -906,7 +906,24 @@
     "copy": "Copy",
     "copyLabel": "Copy the address of Firefox's settings",
     "copied": "Copied.",
-    "button": "The button in the toolbar opens this page in any case."
+    "button": "The button in the toolbar opens the page with all the news in any case."
+  },
+  "newTab": {
+    "search": "Search",
+    "placeholder": "Search the web or enter address",
+    "placeholderWith": "Search with {engine} or enter address",
+    "searchFailed": "The search couldn't be started. The address bar above always works.",
+    "sites": "Most visited sites",
+    "showSites": "Show my most visited sites here",
+    "showSitesHint": "Firefox will ask for access to your browsing history.",
+    "dontShowSites": "Don't show them",
+    "notShown": "You can switch on the most visited sites at any time in the settings, under “Display”.",
+    "denied": "Without this permission they can't be shown.",
+    "noSites": "Firefox doesn't know any yet. Sites you visit often will appear here.",
+    "searchSetting": "Search field in new tabs",
+    "searchSettingHint": "It searches with the search engine that is set in Firefox. What you type goes there only when you press Enter. An address opens directly.",
+    "sitesSetting": "Most visited sites in new tabs",
+    "sitesSettingHint": "The same ones Firefox itself shows in new tabs, without adverts and suggestions. Firefox will ask for access to your browsing history. The list is read anew each time a tab opens, stored nowhere and sent to nobody."
   },
   "setup": {
     "title": "Setting up",

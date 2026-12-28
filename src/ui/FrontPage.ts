@@ -23,7 +23,7 @@ import {
 import { getConfig } from "../config/Config.js";
 import { format, getStrings, plural } from "../lang/Strings.js";
 import { httpUrl } from "../util/url.js";
-import { button, el, link } from "./dom.js";
+import { button, el, fillPage, link, startBlockIn } from "./dom.js";
 import { icon } from "./icons.js";
 import { legendLine } from "./StoryReadout.js";
 import type { Readout } from "../explain/readout.js";
@@ -128,11 +128,14 @@ export class FrontPage {
   private readouts: ReadonlyMap<string, Readout> | null = null;
   private update: UpdateState = { kind: "silent" };
   private placeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** This page is a new tab, with search and sites above the tabs (ui/StartBlock.ts). */
+  readonly isNewTab: boolean;
 
   constructor(
     root: HTMLElement,
     private readonly actions: FrontPageActions,
   ) {
+    this.isNewTab = startBlockIn(root) !== null;
     this.masthead = new Masthead({ ...actions, onView: (id) => this.go(id) });
     const skip = el("a", "skip", getStrings().app.skip);
     skip.href = "#front-page";
@@ -143,7 +146,7 @@ export class FrontPage {
     this.main = el("main", "wrap");
     this.main.id = "front-page";
     this.main.tabIndex = -1;
-    root.replaceChildren(skip, this.masthead.top, this.masthead.bar, this.notices.element, this.main, this.foot);
+    fillPage(root, skip, this.masthead.top, this.masthead.bar, this.notices.element, this.main, this.foot);
     watchShort();
     this.masthead.watchBar();
     hideWhileReading(window, [this.masthead.bar]);
@@ -270,6 +273,7 @@ export class FrontPage {
   /** Draw an edition. `entry` says what the browser's history gets: a new step, or this one replaced. */
   show(page: EditionPage, state: PageState, entry: "push" | "replace" | "none" = "replace"): void {
     closeMenu();
+    const top = this.top();
     const { current = null } = state;
     this.isPast = current !== null && current.id !== page.id;
     this.page = page;
@@ -297,7 +301,7 @@ export class FrontPage {
     this.masthead.setEdition(titled(page), this.isPast ? titled(current!) : null);
     this.refreshFinished();
     const start = (place && this.viewCalled(place.view)) ?? this.views[0]?.id ?? "overview";
-    const { y, near } = start === place?.view ? place : { y: 0, near: undefined };
+    const { y, near } = start === place?.view ? place : { y: top, near: undefined };
     this.setUpdate(this.update); // before there are stories to keep in their place: the room it takes is part of the drawing
     this.select(start, y, near);
     if (entry !== "none") this.writeEntry({ edition: page.id, view: start, y, ...(near ? { near } : {}) }, entry);
@@ -382,17 +386,27 @@ export class FrontPage {
 
   // ---- views ----------------------------------------------------------------------------
 
+  /**
+   * How far down a view begins: at the top of the page. In a new tab search and sites stand there,
+   * and whoever has scrolled past them wants the next section, not them again: then where the
+   * tabs stick — or where the page is, if that is further up: nothing moves but the stories.
+   */
+  private top(): number {
+    return this.isNewTab ? Math.min(window.scrollY, this.masthead.barTop) : 0;
+  }
+
   /** Go to a view: a step in the browser's history, starting at its top. */
   go(id: ViewId, focus = false): void {
     if (!this.page || !this.views.some((v) => v.id === id)) return;
     this.notices.clearPassing();
+    const y = this.top();
     if (id === this.view) {
-      window.scrollTo(0, 0);
+      window.scrollTo(0, y);
       return;
     }
     this.keepPlace();
-    this.select(id, 0);
-    this.writeEntry({ edition: this.page.id, view: id, y: 0 }, "push");
+    this.select(id, y);
+    this.writeEntry({ edition: this.page.id, view: id, y }, "push");
     this.savePlace();
     if (focus) this.built.get(id)?.focus({ preventScroll: true });
   }
@@ -745,7 +759,15 @@ export class FrontPage {
   private savePlace(): void {
     if (!this.page || this.isPast) return;
     const { id } = this.page;
-    this.actions.onPlace({ edition: id, ...this.standing(), done: [...this.passed], at: Date.now() });
+    const standing = this.standing();
+    // Stored as on the full page, which takes it up, too, and has nothing above its top line.
+    if (this.isNewTab) standing.y = Math.max(0, standing.y - this.masthead.above);
+    this.actions.onPlace({ edition: id, ...standing, done: [...this.passed], at: Date.now() });
+  }
+
+  /** A stored place as it is on this page. */
+  placeHere(place: Place): Place {
+    return this.isNewTab && place.y > 0 ? { ...place, y: place.y + this.masthead.above } : place;
   }
 
   private writeEntry(entry: Entry, how: "push" | "replace"): void {

@@ -580,7 +580,8 @@ export class FrontPageController {
     const left = await this.editions.loadPlace(id);
     const own = this.page.ownPlace(id);
     if (own) return { edition: id, done: left?.done ?? [], at: Date.now(), ...own };
-    if (left && Date.now() - left.at > getConfig().ui.frontPage.restoreMs) return { ...left, view: "overview", y: 0 };
+    // A new tab with its field for a search opens at the top: a place further down is taken up by the full page only.
+    if (left && (this.page.isNewTab || Date.now() - left.at > getConfig().ui.frontPage.restoreMs)) return { ...left, view: "overview", y: 0 };
     return left ?? undefined;
   }
 
@@ -671,7 +672,7 @@ export class FrontPageController {
     const { page } = current;
     const [stored, broken, readouts] = await Promise.all([this.editions.loadPlace(page.id), this.editions.loadBroken(page.id), this.readouts(page), this.reopen(page)]);
     this.broken = new Set(broken);
-    const left = note === undefined ? stored : null;
+    const left = note === undefined && stored ? this.page.placeHere(stored) : null;
     const place = at ? { ...at, done: left?.done ?? [] } : left;
     this.page.show(page, { ...this.pageState(place), ...readouts }, entry);
     this.page.setNotice("past", null);

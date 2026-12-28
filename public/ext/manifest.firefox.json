@@ -3,16 +3,16 @@
   "background": {
     "scripts": ["background.js"]
   },
-  "permissions": ["alarms", "idle"],
-  "optional_permissions": ["browserSettings"],
+  "permissions": ["alarms", "idle", "search", "publicSuffix"],
+  "optional_permissions": ["browserSettings", "topSites"],
   "action": {
     "default_area": "navbar"
   },
   "chrome_url_overrides": {
-    "newtab": "dashboard.html"
+    "newtab": "newtab.html"
   },
   "chrome_settings_overrides": {
-    "homepage": "dashboard.html"
+    "homepage": "newtab.html"
   },
   "browser_specific_settings": {
     "gecko": {

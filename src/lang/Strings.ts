@@ -1102,6 +1102,32 @@ export interface Strings {
     copied: string;
     button: string;
   };
+  /** ui/StartBlock.ts — above the news in a new tab: a field for a search, the sites visited most (Firefox on a computer). */
+  newTab: {
+    /** What the field and its button are called. */
+    search: string;
+    /** In the empty field while Firefox hasn't said which search engine it uses. */
+    placeholder: string;
+    /** `{engine}` — the user's search engine, as Firefox calls it */
+    placeholderWith: string;
+    searchFailed: string;
+    /** What the row of sites is called. */
+    sites: string;
+    showSites: string;
+    /** Beside that button: what Firefox does when it is pressed. */
+    showSitesHint: string;
+    dontShowSites: string;
+    /** In place of the offer: where it can still be changed. */
+    notShown: string;
+    denied: string;
+    /** Allowed, but Firefox has no list yet. */
+    noSites: string;
+    /** The two switches (ui/StartBlockSettings.ts), in the settings and the setup. */
+    searchSetting: string;
+    searchSettingHint: string;
+    sitesSetting: string;
+    sitesSettingHint: string;
+  };
   /** ui/SetupView.ts — for whoever sets the page up. */
   setup: {
     title: string;

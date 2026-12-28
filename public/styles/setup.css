@@ -13,7 +13,7 @@
 .language .input { width: auto; min-width: 14rem; }
 
 /* The checklist takes the place of the news. */
-.is-setup > :not(#setup, dialog) { display: none; }
+.is-setup > :not(#setup, .start, dialog) { display: none; }
 .steps { margin-top: var(--s6); }
 .step-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; column-gap: var(--s4); align-items: center; min-height: 3.75rem; }
 .step-row__name { font-size: var(--t-m); font-weight: 400; line-height: 1.35; }

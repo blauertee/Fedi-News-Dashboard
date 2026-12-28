@@ -1,6 +1,6 @@
 import { getStrings } from "../lang/Strings.js";
 import type { LocaleChoice } from "../lang/locale.js";
-import { el } from "./dom.js";
+import { el, fillPage } from "./dom.js";
 import { languageSelect, type LanguagePickerState } from "./languagePicker.js";
 
 type Status = "idle" | "pending" | "error";
@@ -75,7 +75,7 @@ export class FediLogin {
     main.id = "front-page";
     main.append(title, el("p", "column__intro", s.intro), form, language);
     this.setStatus("idle");
-    this.root.replaceChildren(main);
+    fillPage(this.root, main);
     if (this.opts.autofocus) instance.focus();
   }
 
