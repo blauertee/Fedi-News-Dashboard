@@ -46,6 +46,7 @@ const checks = {
   "firefox-video": inFirefox("firefox", "--video", "--offline"),
   "browser-pages": inFirefox("browser-pages"),
   "new-tab": inFirefox("new-tab"),
+  "top-sites": inFirefox("top-sites"),
   "start-page": inFirefox("start-page", "--offline"),
   "region-firefox": inFirefox("region-firefox"),
   "bg-firefox": inFirefox("bg-firefox"),

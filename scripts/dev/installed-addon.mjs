@@ -144,8 +144,9 @@ export async function installedAddon({ binary, extDir, outDir, prefs = {}, size 
   w.newestPage = async (address = FULL) => {
     await w.m.context("content");
     for (const handle of (await w.m.send("WebDriver:GetWindowHandles")).reverse()) {
-      await w.m.send("WebDriver:SwitchToWindow", { handle, focus: false });
-      if ((await w.m.exec("return location.href")).startsWith(address)) return (w.tab = handle);
+      // A tab that is just closing has no address any more, or can't be found.
+      const at = await w.m.send("WebDriver:SwitchToWindow", { handle, focus: false }).then(() => w.m.exec("return location.href")).catch(() => null);
+      if (at?.startsWith(address)) return (w.tab = handle);
     }
     throw new Error(`no tab shows ${address}`);
   };
