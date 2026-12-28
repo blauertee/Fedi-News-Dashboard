@@ -119,7 +119,7 @@ that try to re-render themselves in place.
 ### Shell HTML and the extension manifest
 
 The shells (`public/index.html`, `public/ext/dashboard.html`,
-`public/android/index.html`) hold no text but a title: everything visible is built
+`public/ext/newtab.html`, `public/android/index.html`) hold no text but a title: everything visible is built
 by the views, and `App.applyShellStrings` sets `<html lang>` and the title. Keep it
 that way: if you add shell chrome, fill it from `getStrings().app` there, don't
 hard-code the label, `lang` or `aria-label`.
@@ -196,7 +196,8 @@ Two rules that keep the dev page working, both easy to break by accident:
   Those packages are still real dependencies (Capacitor and Gradle consume them
   from `node_modules`); don't remove them for looking unused.
 - **In Firefox the extension page is the browser's new-tab and home page** (for as long as the user leaves it so), opened
-  constantly. Nothing on the startup path may wait on, or add, network requests
+  constantly, with search and the most visited sites above the news (`newtab.html`,
+  `app/NewTabStart`; the toolbar button opens the page without them). Nothing on the startup path may wait on, or add, network requests
   beyond the refresh protocol: paint from storage first, fetch on demand (as the
   lists are, when Settings opens). `scripts/dev/verify-firefox.mjs` checks that a
   new tab with a fresh cache makes zero requests — with stories that have no

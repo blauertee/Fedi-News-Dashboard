@@ -288,7 +288,12 @@ running exactly these two commands on this archive in an empty directory):
 
 ## Where things are
 
-- \`src/main.ts\` — entry of the page (\`dashboard.html\`: new-tab page and home page, which the user can give back in Firefox's settings; toolbar button)
+- \`src/main.ts\` — entry of the page: \`dashboard.html\` (toolbar button) and \`newtab.html\` (new-tab page and
+  home page, which the user can give back in Firefox's settings), the same with a search field and the most visited sites on top
+- \`src/platform/ext/WebSearch.ts\` — the search field: \`browser.search.query\` with the user's default engine, on Enter;
+  the extension itself sends the text nowhere, stores nothing and has no engine or affiliate code of its own
+- \`src/platform/ext/TopSites.ts\` — the most visited sites: \`browser.topSites\`, an optional permission asked for by
+  a click; shown in the tab, neither stored nor sent
 - \`src/ext/background-firefox.ts\` — entry of the background script (toolbar
   button, first-install tab, the alarm-driven background refresh)
 - \`src/\` — all TypeScript sources; \`public/\` — HTML shell, CSS, \`config.json\`,

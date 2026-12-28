@@ -25,6 +25,17 @@ it).
       Tabs* → Firefox's settings; choose "Firefox Home" for **New tabs** → the next new tab is Firefox's own, at once. The
       home button still shows the news. Choose the add-on again → new tabs show the news.
 - [ ] In a new tab type an address straight away → it goes into the empty address bar.
+- [ ] **Updated from 0.9.10** (install the new file over it) → Firefox asks nothing; the next new tab has the search field, the home
+      button, too. Where new tabs had been given back to Firefox before, they still are Firefox's.
+- [ ] **The search field**, before signing in and after: it names the search engine set in Firefox. Type two words, Enter → that engine's
+      results in the same tab; Back → the new tab. Type an address (a newspaper's, the router's) → it opens. Set another engine in Firefox → the next new tab names that one.
+- [ ] **Most visited sites**: the line under the field → *Show my most visited sites here* → Firefox asks for the browsing history; refuse →
+      one sentence; allow → the same sites, names and pictures as in Firefox's own new tab (open `about:newtab` beside it), no paid one among them.
+      Pin one there, remove another → the next new tab follows. The middle button and Ctrl with a click open a site in another tab.
+- [ ] On the real screen, also at 125 % and 150 %: the headline of the first story is on the screen without scrolling; date, weather and lists stand in one line at the
+      top; the field is easy to find with the mouse. Scroll down, choose another section → it begins below the tabs.
+- [ ] The button in the toolbar, pressed in a new tab → the page without field and sites, in that tab, as it was in 0.9.10.
+- [ ] Settings → *Display*: both switched off → a new tab has only the news below the line at the top; the add-on's *Permissions* page no longer has the history.
 - [ ] Give back **New windows**, too, and restart Firefox → Firefox's own page. The button in the toolbar opens the news;
       pressed from another tab it goes back to it, without a second one.
 - [ ] The first step of the setup → *Show the current setting* → Firefox asks. Refuse → one sentence; allow →

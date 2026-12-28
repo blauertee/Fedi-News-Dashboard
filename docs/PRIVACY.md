@@ -40,6 +40,9 @@ storage on Android), never sent anywhere:
   those accounts by their address. Worked out on your device from the posts it reads anyway, faded
   after weeks, never in a saved file, deleted when you sign out.
 
+What you type into the search field of a new tab, and the list of your most visited sites shown there (both only in
+Firefox, [section 8](#8-a-new-tab-in-firefox-the-search-field-and-your-most-visited-sites)), are **not** stored, only whether you want to see them.
+
 Signing out deletes the token, the editions and the list of what you read; you
 choose whether your interests, saved stories and settings are kept on the device. Uninstalling the extension
 deletes everything. (If you have them deleted, a random number stays behind: it keeps
@@ -118,7 +121,8 @@ site allows it).
   Mastodon account. Pictures are ordinary image loads, handled under your
   browser's normal cookie and tracking protection.
 - Which pages are fetched depends on your timeline, not on your browsing: the
-  extension never looks at the websites you visit. Pages of encyclopedias, shops, petition
+  extension never looks at the websites you visit. (If you let a new tab show your most visited
+  sites, that list is shown and used for nothing else.) Pages of encyclopedias, shops, petition
   platforms, archives and social networks aren't fetched. If you limit the page to certain
   languages (Settings → News → Languages of stories), the pages of stories that are clearly
   in another language aren't fetched: about half of those. The others have to be opened to
@@ -280,6 +284,20 @@ signature updates. If whoever installed it switched on self-hosted automatic upd
 Firefox also fetches that update file once a day. Both are browser behaviour,
 not the extension's, and carry no data from the extension.
 
+### 8. A new tab in Firefox: the search field and your most visited sites
+
+- **Searching.** While you type, nothing is sent to anybody; there are no suggestions. When you press Enter, the extension hands
+  the text to Firefox, and Firefox opens the results of **the search engine you have set in Firefox** — the same as typing it into the
+  address bar. That engine then sees your search as it always does. The extension sends it nothing itself, has no engine of its
+  own, earns nothing from it, and keeps no trace of what you searched for. If what you typed is an address, that website is opened instead.
+- **Your most visited sites** are shown only if you say so and Firefox's question ("Access browsing history") is
+  answered with *Allow*. The extension then asks Firefox for the list Firefox's own new tab shows, each time a new tab opens, and shows
+  it. The list stays in that tab: it is **not stored, not in the settings file, not sent to anybody**, and has no
+  influence on which news you see. The little pictures come with it from Firefox; none is fetched from a website. Paid tiles, which Firefox may
+  have in its list, are left out. The extension doesn't read your history: it has no permission for that, only for this list.
+- Both can be switched off in *Settings → Display*. Switching the sites off gives the permission back; you can also withdraw it on the
+  add-on's *Permissions* page in Firefox.
+
 ### Nobody else
 
 There is no developer server, no analytics or telemetry, no error reporting,
@@ -319,6 +337,9 @@ runs is in the package Mozilla reviewed.
 | `alarms` (Firefox) | To wake the background refresh when the next refresh is due, instead of keeping it running. |
 | `idle` (Firefox) | To skip the background refresh while you're away from the computer. Only "active / away" is read, nothing else. |
 | `browserSettings` (Firefox, **optional**) | Not asked for at installation. Only when you press *Show the current setting* in the setup or in *Settings → Display*: to show whether new tabs and the home page are this page. Firefox calls it "Read and modify browser settings"; the extension reads these two settings, sends them nowhere and changes none. You can say no, and take it back on the add-on's *Permissions* page. |
+| `search` (Firefox) | For the search field in a new tab: to hand what you typed to the search engine set in Firefox, and to show that engine's name in the field (section 8). Firefox shows no line for it at installation. |
+| `publicSuffix` (Firefox) | To tell an address from something to search for: Firefox says whether a name can end like that ("heise.de" can, "node.js" can't). It works inside Firefox, asks nobody and learns nothing about you. No line at installation either. |
+| `topSites` (Firefox, **optional**) | Not asked for at installation. Only when you press *Show my most visited sites here* in a new tab, or switch them on in the setup or in *Settings → Display*. Firefox calls it "Access browsing history", the same words as for the whole history; this permission gives only the list of most visited sites. Switched off, it is given back. |
 | New tab page, home page (Firefox) | Not a permission: the extension enters its page for both when it is installed, and Firefox's install prompt doesn't say so. Firefox asks the first time you see each. You can give either back at any time in Firefox under *Settings → Home*, and keep the extension. With both given back it appears nowhere by itself, only when you press its button. The background refresh is a separate switch (*Settings → News*). |
 
 ## The data-collection label Firefox shows at install
@@ -351,7 +372,9 @@ say no, nothing is sent and the weather stays off.
 
 Why nothing else: the extension does not transmit your browsing activity,
 the content of websites you visit, your interactions, search terms,
-or messages, and your location only as just described. It *receives* posts from your server and *downloads* public
+or messages, and your location only as just described. (A search from a new tab is made by
+Firefox with your own search engine when you press Enter; the list of most visited sites
+never leaves the tab. Section 8.) It *receives* posts from your server and *downloads* public
 pages; what you click and what you hide is processed only on your device.
 
 Playing a video doesn't change that. Pressing play loads that video's player

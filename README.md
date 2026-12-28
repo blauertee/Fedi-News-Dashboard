@@ -1155,7 +1155,10 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
 from the installation on, for as long as the user leaves it so: each can be given back in Firefox's settings. The first
 step of the setup and *Settings → Display* say so and show what is set
 ([why it can't be asked first](docs/ARCHITECTURE.md#new-tabs-and-the-home-page)). The Chrome build has only the button.
-A fresh install opens the page once; the toolbar button goes to the page that is open, or opens it. Because it is opened constantly, startup does no
+A new tab has a page of its own, `newtab.html`: the same app, with a field for a search (the browser's own engine, through
+`browser.search`) and the user's most visited sites (`browser.topSites`, an optional permission) above the news
+([how](docs/ARCHITECTURE.md#what-a-new-tab-shows)); the toolbar button opens the page without them.
+A fresh install opens that page once; the button goes to it if it is open, or opens it. Because it is opened constantly, startup does no
 network work of its own: the stored edition paints straight from storage, the refresh
 protocol alone decides whether to fetch, the user's lists load only when Settings opens,
 and the sign-in page never grabs the focus (the address bar keeps it). Host permissions

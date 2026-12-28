@@ -1,7 +1,7 @@
 # Installing Fedi News in Firefox (Windows 11)
 
 This guide is for putting the dashboard on a PC, your own or another person's, so that it simply
-**is** the start page there: every new tab and the home button show the news, for as long as the user leaves it so in Firefox's settings. It runs in ordinary release Firefox, stays installed across restarts and
+**is** the start page there: every new tab and the home button show it, with a search field and, if wanted, the most visited sites above the news, for as long as the user leaves it so in Firefox's settings. It runs in ordinary release Firefox, stays installed across restarts and
 updates, and needs **no Firefox setting weakened, no server and no background
 program** — just one add-on file.
 
@@ -188,6 +188,7 @@ Firefox's labels are quoted in English; on a German Firefox they read:
 | New tabs | Neue Tabs |
 | Firefox Home (Default) | Firefox-Startseite (Standard) |
 | Read and modify browser settings | Browser-Einstellungen lesen und verändern |
+| Access browsing history | Zugriff auf die Chronik |
 | Open previous windows and tabs | Vorherige Fenster und Tabs öffnen |
 
 ### C.1 Install (once)
@@ -233,6 +234,12 @@ The setup says the same in its first step, and so does Settings → *Display* on
 browser settings"; it is only used to show which page is set for the two. The page can't change them
 itself, nor open Firefox's settings: no extension can. It gives the address to paste, `about:preferences#home`.
 
+**What a new tab shows.** At the top a **search field**: it searches with the engine set in Firefox, in the same tab, and opens
+what is typed if it is an address. Below it one line offers the **most visited sites**; *Show my most visited sites here*
+("Meine meistbesuchten Seiten hier zeigen") makes Firefox ask for "Access browsing history", and then the same sites stand there as in Firefox's own new tab, without paid
+ones. The ✕ beside it dismisses the offer for good. To pin, rename or remove a site, type `about:newtab` into the address bar: that is Firefox's own new tab, and ours follows it. Both can be switched on and off
+in the first step of the setup and in Settings → *Display*. Field and sites work before the sign-in, too. The page behind the toolbar button has neither.
+
 Private windows keep Firefox's own page unless the add-on is allowed there. After "Keep Changes", new tabs open
 with the cursor in the address bar as usual, so typing a web address or a
 search still works straight away.
@@ -242,7 +249,7 @@ windows**, and in **Settings → General → Startup** leave "Open previous
 windows and tabs" **off** (otherwise Firefox restores the old tabs instead).
 
 The **toolbar button** (the blue icon) sits in the toolbar next to the
-address bar. It goes to the dashboard if that is open in a tab, and opens it otherwise. If it ever disappears, click
+address bar. It opens the page with nothing but the news: the tab that has it if there is one; pressed in a new tab, that tab; else another. If it ever disappears, click
 the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 
 ### C.3 First sign-in
@@ -349,7 +356,8 @@ once, so the first page takes a little longer; what is new is in
 version needs new permissions that come with a warning. (The weather's location
 permission is optional and asked for only when a town is searched.) (The ones added so far
 don't: `declarativeNetRequestWithHostAccess` for playing videos on the page,
-`alarms` and `idle` for the background refresh.)
+`alarms` and `idle` for the background refresh, `search` and `publicSuffix` for the search field
+in new tabs. The most visited sites need one that does, so it is asked for only when somebody wants them.)
 
 *Uninstalling* (Add-ons → … → Remove) deletes all of the add-on's data; it takes a
 new sign-in then.

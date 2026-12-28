@@ -393,6 +393,17 @@ make extension
 node --experimental-websocket scripts/dev/verify-browser-pages.mjs --firefox ~/firefox/firefox --out /tmp/bp-shots
 ```
 
+- `verify-new-tab.mjs` — what a new tab shows, installed in the same way (`installed-addon.mjs` has what the two share): the update from a build as 0.9.10 was, without a question, with a
+  build that would need one as a control; the field before the sign-in; a search with a default engine that is a server of the
+  script's own, so that no real one is asked; addresses; Firefox's prompt for the most visited sites refused and allowed, the
+  tiles compared with Firefox's own list, with paid ones put into it; nothing of them in storage; the news below on two screens, the
+  order for the keyboard, zero requests; both switches; the toolbar button; the browser started again. No network.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-new-tab.mjs --firefox ~/firefox/firefox --out /tmp/nt-shots
+```
+
 - `verify-start-page.mjs` — the start page's services in the same kind of headless
   Firefox (in German): with a town and its forecast cached, a new tab
   shows the weather with **zero** requests, and so does the view behind it (looks and

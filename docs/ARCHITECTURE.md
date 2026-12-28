@@ -20,6 +20,7 @@ public/                     Static assets served as-is (the dev surface)
     dialog.css              The common window and the small dialogs; settings.css: the settings
     interests.css           Interests: a topic, less, more
     setup.css               Sign-in and the setup checklist: one calm column
+    new-tab.css             What a new tab has above the news, and its quieter top line (Firefox)
     video.css               The video player
     reading.css             The reading view
     phone.css               A phone held sideways: everything that is different there, in one place
@@ -32,6 +33,7 @@ src/                        TypeScript only — compiled to native ES modules
     Bootstrap.ts            Composition root — THE ONLY place backends are chosen
     App.ts                  Lifecycle: auth -> front page; keeps the news pool filled (refreshes, other tabs)
     FrontPageController.ts  The front page in one tab: which edition, when another, what the user does
+    NewTabStart.ts          The start block of a new tab: what it shows, what becomes of a click (main.ts puts it up)
     EditionDesk.ts          Makes editions: hands editionLogic all it asks for, stores the result
     SettingsController.ts   Reads what Settings shows, stores what it changes, says what follows
     NewsPool.ts             The news pool as data — the same in a tab and in the background
@@ -73,6 +75,8 @@ src/                        TypeScript only — compiled to native ES modules
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
       HostAccess.ts         The revocable "all websites" grant: check / request / onChange
       BrowserPages.ts       Are new tabs and the home page ours? Read from Firefox, never written
+      WebSearch.ts          A search with the engine set in Firefox; does the end of a host name exist?
+      TopSites.ts           The sites Firefox lists as visited most: permission, lists
       DataConsent.ts        Firefox's optional consent to send a town: its name to the place search, the weather's rough position
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
@@ -112,7 +116,8 @@ src/                        TypeScript only — compiled to native ES modules
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions, profile epochs
       keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
-    backgroundBase.ts       Toolbar button (to the open page, else a new tab) + first-install tab (every build)
+    backgroundBase.ts       Toolbar button (to the open full page, else this new tab becomes it, else another tab) +
+                            first-install tab (every build)
     background.ts           Chrome/Edge service worker entry: just the base (no background refresh — why: header)
     background-firefox.ts   Firefox event page entry: base + alarms/onStartup/idle → BackgroundRefresher
   auth/
@@ -200,7 +205,9 @@ src/                        TypeScript only — compiled to native ES modules
   startpage/                The jobs of a browser start page — see "Start page services" below
     services.ts             createStartPageServices(): the one place providers are chosen; refresh() for the cycle
     text.ts                 Tidying typed / remote short texts; ownFirst.ts: of towns found, the one at home first
-    StartPagePrefs.ts       PROFILE: weather town, reader view, simple mode
+    StartPagePrefs.ts       PROFILE: weather town, reader view, simple mode, what a new tab has above the news
+    typedAddress.ts         Is what was typed an address, or something to search for? (pure)
+    frequentSites.ts        The tiles: Firefox's own without the paid and the suggested ones (pure)
     SetupStore.ts           PROFILE (never exported): which setup steps are done or skipped on this device,
                             and whether the checklist is to be shown
     DueCache.ts             CACHE: last good value + last attempt; due after a TTL, later after a failure
@@ -236,6 +243,8 @@ src/                        TypeScript only — compiled to native ES modules
     viewNames.ts            What the views are called: the user's country by its own name, a subject by the topic dictionary's
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     BrowserPagesSettings.ts New tabs and the home page: what is set, and where to change it (setup too)
+    StartBlock.ts           The top of a new tab: field, sites or the offer to show them
+    StartBlockSettings.ts   The two switches for it (setup too)
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
     LeftOutSettings.ts      "What isn't shown": which accounts and websites are missing, and why
@@ -304,7 +313,9 @@ scripts/
   video.test.mjs            Video resolver (providers, hostile HTML, ids), classification (npm test)
   video.fixtures.mjs        Its tables — shared with the browser check (real DOMParser)
   regression.test.mjs       One reproducing test per defect found in review (npm test)
-  startpage.test.mjs        Weather, setup, export, plain messages (npm test)
+  startpage.test.mjs        Weather, setup, export, plain messages, the toolbar button (npm test)
+  new-tab.test.mjs          The new tab's start block: address or search, which sites, what is asked and when, what is
+                            stored (npm test)
   weather.test.mjs          The weather view: real answers, clock changes, another time zone, every rule of the
                             sentence in both languages, every weather code, the cache (npm test)
   queue-opener.test.mjs     The watch queue's rules; openers, reader fallback, readability (npm test)
@@ -346,6 +357,7 @@ scripts/
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
                             verify-browser-pages.mjs: installing, new tabs, home page, restart;
+                            verify-new-tab.mjs: what a new tab shows, and the update to it (both: installed-addon.mjs);
                             verify-region-firefox.mjs: setting a region in a real Firefox, with its question and a slow Wikidata;
                             verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-explain.mjs: "Explain the ranking" on, looked at, off;
@@ -364,13 +376,14 @@ public/icons/               App icon: icon.svg (source) + generated PNG sizes
 
 public/ext/                 Extension shell + manifests (copied/merged by the build)
   dashboard.html            Extension page shell (external bundle, CSP-safe)
+  newtab.html               The same for new tabs and the home page (Firefox only): `data-page="newtab"`
   manifest.base.json        Shared MV3 manifest (icons, permissions);
                             per-browser overrides deep-merged on top
   manifest.chrome.json      Chrome: service_worker background
   manifest.firefox.json     Firefox: scripts background, + alarms/idle (added to the base's
                             permissions), gecko id + min version, data
                             collection declaration, toolbar placement, new-tab + home page,
-                            the optional permission to read these two
+                            search, and the optional permissions to read these two and the most visited sites
 
 android/                    The native project (Capacitor), committed; web assets are copied in by the build
   app/src/main/java/…       MainActivity (no cookie jar, no app name for websites), FileSaverPlugin ("Save as …")
@@ -1360,9 +1373,10 @@ own settings. What an extension can do about it is little (checked in Firefox 16
 - **An extension can't open `about:preferences`,** so the user gets the path and the address
   (`extension.homeSettingsAddress`).
 
-So the manifest claims both, and the first step of the setup and *Settings → Display* say it, show what is
+So the manifest claims both, with a page of their own (next section), and the first step of the setup and *Settings → Display* say it, show what is
 set — read with the optional permission `browserSettings`, asked for by a click, followed live — and
-where to change it (`ui/BrowserPagesSettings`). There is nothing to store: Firefox has the setting.
+where to change it (`ui/BrowserPagesSettings`). There is nothing to store: Firefox has the setting. An update that changes the
+address in the manifest (0.9.11 did) changes it in Firefox, too — but not for whoever has given the page back.
 
 **Rejected: a listener that sends new tabs to the page.** It could be asked for first (optional permission `tabs`),
 but only the manifest's new-tab page gets an empty address bar. Any other address is written into it,
@@ -1372,6 +1386,50 @@ focus from the address bar. Firefox's own page also shows for about 40 ms.
 **Chrome** has the button only. Its "Change it back" disables the whole extension, and there is no choice for each.
 
 `scripts/dev/verify-browser-pages.mjs` goes through all of it.
+
+### What a new tab shows
+
+A browser's new tab is there to go somewhere. So the one in Firefox begins with a field for a search and the sites visited most, and has
+the news below. The **toolbar button** opens the page without them, as every other target has it.
+
+- **Two shells, one app.** `newtab.html` loads the same bundle as `dashboard.html`; `data-page="newtab"` on `#app` is the whole
+  difference. `main.ts` sees it and puts the start block (`app/NewTabStart`, `ui/StartBlock`) up before it starts the app. From then on
+  the block is never taken off the page (`ui/dom.fillPage`): sign-in, setup and news come and go below it, while somebody may be typing.
+- **New tabs and the home page share it,** also for the address bar: that stays empty only at the address set for new tabs.
+- **The button** goes to a full page that is open. If there is none and it is pressed on a new tab, that becomes the full page. A new tab
+  elsewhere isn't taken for one (`ext/backgroundBase`).
+- **The focus stays in the address bar.** In Firefox's own new tab the field is a dummy: it hands click and typing to the address
+  bar through a privileged actor (`contentSearchHandoffUI`). No API gives an extension the address bar, so this one is a real field,
+  reached with a click or the Tab key: field, sites, "skip to the stories", the top line, tabs, stories.
+
+**Searching** (`platform/ext/WebSearch`). `search.query({ text, tabId })` hands the text to Firefox, which opens the results of the engine the user
+has set — the app knows no engine's address. `search.get()` tells its name for the placeholder (2 to 30 ms); a private window may
+have another one, which isn't told, so none is named there. No suggestions: they would send every keystroke somewhere. What is clearly an address opens instead
+(`startpage/typedAddress`); whether a name's ending exists Firefox says itself (`publicSuffix`, from 153 on), so there is no list of endings here. Such a name gets
+`http://`, as in the address bar: Firefox tries HTTPS first and falls back, whereas `https://` in front of a site that has none is a dead end (tried in 162).
+
+**The sites** (`platform/ext/TopSites`, `startpage/frequentSites`). `topSites.get({ newtab: true, includeFavicon: true })` is Firefox's own list: pinned ones,
+the user's names, without what was removed there. Three things about it aren't in the documentation (Firefox 162, its source and tried):
+
+- **Paid tiles are in it, and nothing marks them.** Firefox knows (`sponsored_position`), the API leaves it out. The list without `newtab` is made of the history
+  and the pinned sites alone. So a tile is shown only if it is in both. That also drops what Firefox suggests to a new profile; somebody who has
+  visited nothing often has no row. Where a paid tile has pushed out a site of the same name, the user's own comes back.
+- **That second list can't be had with icons:** `includePinned` with `includeFavicon` fails with "An unexpected error occurred" when there is a gap between
+  two pinned sites. The icons come with the first.
+- **It can be empty** as long as Firefox hasn't set up its own new tab after a start. Then it is asked for again, for three seconds.
+
+There is no editing here: `about:newtab`, typed into the address bar, is still Firefox's own page, and what is pinned, renamed or removed there holds here with the next tab.
+Icons are `data:` or none (then the first letter); an address of a picture is never loaded. Nothing of the list is stored, exported or used for the news. The permission is optional:
+offered in one line, asked for by the click, given back when switched off. Required, it would make Firefox hold back the update until the user agrees.
+
+**Layout.** One quiet line (date, edition, weather, lists) over the room kept for it, so that nothing moves when it comes after the block; field; one row of up to eight
+tiles; tabs; news. The room is one line high, so in windows below 62.5 rem, where the full page's line takes a second row, the lists go into the menu a narrow window has anyway. At 1366 × 768 the lead's headline is whole on the first screen. The tabs stick as ever, but a section opens where they
+stick, not at the top of the page, and at the top it opens in place (`FrontPage.top`). A new tab always opens at its top; the place reached in it is stored as the full page would
+have it, and only that takes it up.
+
+**Cost.** The first paint is that of 0.9.10 (149 against 154 ms, 40 warm new tabs each, headless on a laptop), with field and tiles in it; the lead story follows after 179 (175) ms. No request.
+
+`scripts/dev/verify-new-tab.mjs` goes through it.
 
 ## Start page services
 
@@ -1547,7 +1605,7 @@ override, its version taken from `package.json`; the Firefox build is never
 minified (Mozilla's reviewers rebuild and diff it). In Firefox the page doubles as the
 new-tab page and home page, so its startup must stay free of network
 work beyond the refresh protocol. `platform/ext/HostAccess.ts` (the message about missing
-pictures) and `platform/ext/BrowserPages.ts` (below) are the extension-only capabilities the UI
+pictures), `BrowserPages.ts`, `WebSearch.ts` and `TopSites.ts` beside it ("New tabs and the home page") are the extension-only capabilities the UI
 uses; `Bootstrap` hands the other targets `null`. `platform/video/EmbedSupport.ts` is chosen per
 target the same way: the extension's variant installs the declarativeNetRequest
 session rule that gives YouTube's player its Referer — lazily, on the first
