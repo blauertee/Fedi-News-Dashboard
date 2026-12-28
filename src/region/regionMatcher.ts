@@ -171,7 +171,7 @@ export type Regional = NonNullable<NewsItem["regional"]>;
 
 /**
  * The stories of a pool that are from the region, by address. An outlet is from here if the
- * helper says so, or if its own local pages name the region's places often enough, and more often
+ * user says so, or if its own local pages name the region's places often enough, and more often
  * than their addresses name others (tagesschau.de has a folder for every Land); then its local
  * pages count without a place in the headline ("New benches for the park"), and a doubtful name is
  * no longer doubtful.

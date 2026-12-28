@@ -225,7 +225,7 @@ const scenarios = {
       const said = await until(s401.ev, Q.notice, Boolean);
       check("401 → a German message for the user", said.endsWith(DE.startPage.status.signIn), said);
       await s401.click(".notice__toggle");
-      check("…and one for the helper, with 'Erneut anmelden'", (await s401.ev("document.querySelector('.notice__helper').textContent")) === DE.errors.auth.replace("{instance}", INSTANCE) + DE.errors.signInAgain, await s401.ev("document.querySelector('.notice__helper').textContent"));
+      check("…and what to do, with 'Erneut anmelden'", (await s401.ev("document.querySelector('.notice__helper').textContent")) === DE.errors.auth.replace("{instance}", INSTANCE) + DE.errors.signInAgain, await s401.ev("document.querySelector('.notice__helper').textContent"));
       await fits(s401, "[390] auth error");
       await s401.shot("auth");
     });

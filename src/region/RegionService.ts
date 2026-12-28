@@ -31,7 +31,7 @@ export interface RegionMarker {
 }
 
 /**
- * The user's region: none until the helper has typed a town and confirmed what was found
+ * The user's region: none until somebody has typed a town and confirmed what was found
  * (`search`, `save`). Then the names of its places are fetched once and kept in CACHE; they are
  * fetched again only inside a refresh cycle, when they are missing — a settings file was
  * loaded, the service was busy — or old — and, like the weather, only with the browser's consent.
@@ -82,7 +82,7 @@ export class RegionService {
     return true;
   }
 
-  /** The helper confirmed a match: it holds from now on, in a moment. Its places are another matter (`fetchPlaces`). */
+  /** A match was confirmed: it holds from now on, in a moment. Its places are another matter (`fetchPlaces`). */
   async save({ place, name, country, id }: HomeRegion): Promise<void> {
     const before = await this.region();
     await this.deps.storage.set("PROFILE", HOME_REGION.key, { place, name, country, id } satisfies HomeRegion, HOME_REGION.rev);
@@ -141,7 +141,7 @@ export class RegionService {
   }
 }
 
-/** The region the helper has set, from storage; null: none. */
+/** The region that was set, from storage; null: none. */
 export async function loadRegion(storage: StorageFacade): Promise<HomeRegion | null> {
   const v = await storage.get<unknown>("PROFILE", HOME_REGION.key, HOME_REGION.rev);
   return isHomeRegion(v) ? v : null;

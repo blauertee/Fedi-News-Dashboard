@@ -1505,10 +1505,10 @@ export interface Strings {
       editionDate: string;
     };
   };
-  /** ui/HostAccessBanner.ts — the extension lost its "read websites" permission. */
+  /** The front page's notice (app/FrontPageController.ts) — the extension lost its "read websites" permission. */
   hostAccess: {
     title: string;
-    /** The same in simple mode; whom to ask follows. */
+    /** The same in simple mode, for the person reading. */
     picturesMissing: string;
     body: string;
     /** The button that asks the browser for the permission again. */

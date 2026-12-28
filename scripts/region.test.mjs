@@ -393,7 +393,7 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   const chosen = local("neu.example", ["Neue Bänke für den Park"]);
   const plain = marked(story("Chor sucht Stimmen", { url: "https://neu.example/a/x-y" }));
   const filed = marked(story("Zinsen steigen", { url: "https://neu.example/a/z-y", section: "business" }));
-  check("the helper's word holds from the first story: local pages, and those without a section", found([...chosen, plain, filed], (i) => i.outletDomain === "neu.example").size === 2);
+  check("the user's word holds from the first story: local pages, and those without a section", found([...chosen, plain, filed], (i) => i.outletDomain === "neu.example").size === 2);
 }
 
 // ---- the sections, for whoever reads them ------------------------------------------------------------------------

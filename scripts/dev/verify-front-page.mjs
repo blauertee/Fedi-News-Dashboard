@@ -803,7 +803,7 @@ const scenarios = {
           check("no network for longer: yesterday's edition, after as long as a slow answer gets", JSON.stringify(kept) === JSON.stringify(yesterday) && waited > 6000 && waited < 14_000, waited);
           const said = await s.until(Q.notice, Boolean);
           check("…saying that it is, and that news are being fetched", said === "Das ist noch die Ausgabe von gestern Abend. Neue Meldungen werden gerade geholt.", said);
-          check("…without a word for the helper", (await s.ev("document.querySelector('.notice .notice__helper')")) === null);
+          check("…without anything technical", (await s.ev("document.querySelector('.notice .notice__helper')")) === null);
           await s.shot("late");
         } else await s.ev("window.dispatchEvent(new WheelEvent('wheel')); 0");
         await s.ev(`__later(${2 * MINUTE})`);
@@ -1215,7 +1215,7 @@ const scenarios = {
         reportErrors(s);
       } finally { s.close(); }
     }
-    // Nothing in the chosen language: the page says why, and the helper finds the way out.
+    // Nothing in the chosen language: the page says why, and there is a way out.
     const s = await session("languages-none", { route: server({ timeline: day.filter((p) => p.reblog) }).route, seed: seedScript({ profile: chosen(["de"]) }) });
     try {
       check("no story in a chosen language: the empty page says so", (await s.until("document.querySelector('#front-page').innerText", (t) => t.includes(DE.empty.otherLanguages), 40_000)).includes(DE.empty.otherLanguages));

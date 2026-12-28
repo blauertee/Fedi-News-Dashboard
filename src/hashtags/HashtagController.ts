@@ -91,7 +91,7 @@ export class HashtagController {
     return this.store.load();
   }
 
-  // ---- what the user (or their helper) does ------------------------------------
+  // ---- what the user does -------------------------------------------------------
 
   /**
    * Switch it on or off. On holds for the account signed in now, so the server is

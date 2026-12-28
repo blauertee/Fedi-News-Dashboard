@@ -79,7 +79,6 @@ export interface SettingsActions extends WeatherActions, RegionActions, HashtagA
   loadAccount(): Promise<SignedInAccount>;
   onAppearance(appearance: Appearance): void;
   onSimpleMode(on: boolean): void;
-  /** Saves the tidied name and returns it. */
   onBackgroundRefresh(on: boolean): void;
   onReaderView(on: boolean): void;
   onPrimary(ids: string[]): Promise<void>;
@@ -91,7 +90,7 @@ export interface SettingsActions extends WeatherActions, RegionActions, HashtagA
 export interface SettingsDialogOptions extends SettingsActions {
   instance: string;
   /**
-   * The user's lists, offered as feed sources. Asked when the helper's settings
+   * The user's lists, offered as feed sources. Asked when the settings
    * are first shown (opening the page must cost no request), again if that failed.
    */
   loadLists(): Promise<MastodonList[]>;

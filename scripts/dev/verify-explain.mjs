@@ -548,7 +548,7 @@ const scenarios = {
       await s.click("#settings-btn");
       await s.until("document.querySelector('#settings-short')?.open === true");
       check("…and nothing of it in the short settings", (await s.ev("document.querySelector('#settings-short #settings-explain') === null")) === true);
-      check("…while the edition is recorded for the helper", (await s.ev(Q.stored))?.length === 1);
+      check("…while the edition is recorded all the same", (await s.ev(Q.stored))?.length === 1);
     } finally { s.close(); }
   },
 

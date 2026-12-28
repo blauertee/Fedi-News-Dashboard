@@ -413,7 +413,7 @@ or outage: later the same day. A refresh never fails because of any of it.
 ## 5. Consent and transparency
 
 The switch is **off** or **on**, and on means: follow, then say so. A question about hashtags that
-comes up months after the helper set the app up is no better consent than an announcement
+comes up months after the app was set up is no better consent than an announcement
 that can be undone.
 
 Every change is announced once, in one line with its reason and a way back: *"Neu abonniert:
@@ -535,12 +535,10 @@ A lower bar would help, and was tried: 3 opens on 3 days, θ ≥ 1.5 at 80 %, α
 one after 6 weeks — and gives an average user without an interest a wrong one every 20 months. That
 is no bar for following without asking.
 
-What helps most is **being told**. The helper can ask the person they set it up for "What
-do you like to read about?" and set those topics to "Much more" in the Interests dialog; they are
-then checked and, if narrow and supplied, followed one every three days.
+What helps most is **being told**: topics set to "Much more" in the Interests dialog are checked and, if narrow and supplied, followed one every three days.
 
 **Recommendation:** treat it as a feature for active users. For users with few opens, offer the
-switch in the helper's setup together with that question. Better than any
+switch in the setup together with the question what they like to read about. Better than any
 hashtag is following one more good outlet: the posts that pass the gate link articles by
 newsrooms that mostly have their own accounts.
 

@@ -541,7 +541,7 @@ same items (`NewsPool` just carries them).
   ids)` compares them with a list: an account id matches exactly, a domain also
   covers its subdomains.
 - **Outlet lists** (`app/OutletListStore`, PROFILE, in the profile file) —
-  `primarySources(storage)` (order = preference), `regionalOutlets(storage)` — the helper's own
+  `primarySources(storage)` (order = preference), `regionalOutlets(storage)` — the user's own
   word for outlets of the user's region; the app names none — and
   `SatireSources` (next point).
   The lists are read at the start of every pipeline run; `StatsUpdater` and, before every
@@ -602,7 +602,7 @@ their town is in. **Without one there is no regional section**, no tab, and nobo
 anything: a page's "Regional" says nothing if it is somebody else's region. Such stories stand
 wherever else their labels and places put them, or nowhere.
 
-*Setting it.* The helper types a town or village (setup, or Settings → *Sources* → *Your region*; the
+*Setting it.* The user types a town or village (setup, or Settings → *Sources* → *Your region*; the
 weather's town stands there already) and confirms what was found. `RegionFinder` asks Open-Meteo's
 place search, which has GeoNames' data: it knows villages without a number of inhabitants, and gives the
 unit *and its GeoNames number*, the same in every language. Wikidata has that number as well (P1566), so
@@ -651,7 +651,7 @@ and a name that is doubtful — "Wald", "Mitte", "Neustadt" — needs a second s
 | Tags | they name two places, or one that the teaser names, too. A single tag isn't enough: papers tag national politics "Berlin" |
 | Outlet | it is from the region *and* the page calls the story local (`localLabels`), whatever the headline says; a doubtful name or a single tag is enough then |
 
-An outlet is from the region if the helper says so (*Outlets from your region*), or **if its own local
+An outlet is from the region if the user says so (*Outlets from your region*), or **if its own local
 pages show it**: they name well-known towns of the region, or many different places of it
 (`homeMinPlaces`), and hardly any elsewhere. One village won't do, however often it is named: it
 may have a namesake in the next Land, and for a while a paper from the one passed for one from the other. The marks
