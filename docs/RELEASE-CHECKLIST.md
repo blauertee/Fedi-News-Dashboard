@@ -30,7 +30,7 @@ it).
 - [ ] **The search field**, before signing in and after: it names the search engine set in Firefox. Type two words, Enter → that engine's
       results in the same tab; Back → the new tab. Type an address (a newspaper's, the router's) → it opens. Set another engine in Firefox → the next new tab names that one.
 - [ ] **Most visited sites**: the line under the field → *Show my most visited sites here* → Firefox asks for the browsing history; refuse →
-      one sentence; allow → the same sites, names and pictures as in Firefox's own new tab (open `about:newtab` beside it), no paid one among them.
+      one sentence; allow → the same sites, names and pictures as in Firefox's own new tab (open `about:newtab` beside it), no paid one among them and none Firefox only suggests.
       Pin one there, remove another → the next new tab follows. The middle button and Ctrl with a click open a site in another tab.
 - [ ] On the real screen, also at 125 % and 150 %: the headline of the first story is on the screen without scrolling; edition and lists stand in one line at the
       top, date and weather in the middle above the field, with room around them; a click on the weather opens it. The field is easy to find with the mouse. Scroll down, choose another section → it begins below the tabs.

@@ -9,7 +9,7 @@ In plain words, for whoever uses the page or looks after it. How things work and
 
 - **A new tab begins with a search field.** It searches with the search engine you have set in Firefox, in the same tab, and opens an address if that is what you type. Nothing is
   sent while you type. The address bar works as before and has the cursor. The home page is the same page.
-- **Your most visited sites can stand below it:** the ones Firefox's own new tab shows, with their names and pictures, without paid ones. One line offers it;
+- **Your most visited sites can stand below it:** the ones Firefox's own new tab shows, with their names and pictures, without paid ones and Firefox's suggestions. One line offers it;
   Firefox then asks for access to your browsing history. The list is only shown, never stored and never sent. Dismissed, the offer doesn't come back.
 - **Date and weather stand in the middle above the search,** where a browser has its logo. A click on them shows the weather of the days ahead.
 - **The news begin below that,** still on the first screen. Edition and lists stand in one quiet line at the top. Another section opens right below the tabs, without going back up to the search.

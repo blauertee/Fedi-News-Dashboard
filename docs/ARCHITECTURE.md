@@ -359,6 +359,7 @@ scripts/
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
                             verify-browser-pages.mjs: installing, new tabs, home page, restart;
                             verify-new-tab.mjs: what a new tab shows, and the update to it (both: installed-addon.mjs);
+                            verify-top-sites.mjs: its sites beside those of Firefox's own new tab (top-sites-world.mjs);
                             verify-region-firefox.mjs: setting a region in a real Firefox, with its question and a slow Wikidata;
                             verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-explain.mjs: "Explain the ranking" on, looked at, off;
@@ -1414,10 +1415,25 @@ the user's names, without what was removed there. Three things about it aren't i
 
 - **Paid tiles are in it, and nothing marks them.** Firefox knows (`sponsored_position`), the API leaves it out. The list without `newtab` is made of the history
   and the pinned sites alone. So a tile is shown only if it is in both. That also drops what Firefox suggests to a new profile; somebody who has
-  visited nothing often has no row. Where a paid tile has pushed out a site of the same name, the user's own comes back.
+  visited nothing often has no row. Where a paid tile has pushed out a site of the same name, the user's own comes back. The name is the host without its ending, as in
+  Firefox (`NewTabUtils.shortURL`): it lists visits to amazon.de as `https://amazon.com`.
 - **That second list can't be had with icons:** `includePinned` with `includeFavicon` fails with "An unexpected error occurred" when there is a gap between
-  two pinned sites. The icons come with the first.
+  two pinned sites. The icons come with the first; for a site that comes back, from a third list, without the pinned ones, asked for only then (7 ms with 50 sites).
+- **There can be nulls in it,** for places left free before a pinned site (`topSitesGroupedPins` off: Firefox 162 has it on and puts pinned sites together, at the front).
 - **It can be empty** as long as Firefox hasn't set up its own new tab after a start. Then it is asked for again, for three seconds.
+
+**Is it the same as in Firefox?** The same sites in the same order, with the same names and icons, minus paid tiles and suggestions: `scripts/dev/verify-top-sites.mjs` opens both pages
+and compares what is drawn. Both read one list, which Firefox puts in a new order now and then (`RankShortcuts.mjs`); two tabs opened at different times can differ, as two of
+its own can. What stays different, by Firefox 162's source:
+
+- **Sites hardly ever visited.** The new tab takes a page from the frecency of 5 visits a month ago (`TopSitesFeed.getLinksWithDefaults`), the list of the user's own from 7
+  (`NewTabUtils.getTopFrecentSites`), and `topSites.get` has no option for it. In between are two visits a week or two ago, or three a month ago. Such a site can't be told from a suggested
+  or paid one, so it isn't shown. It takes few sites for one to be in the row at all. The permission `history` would tell, but opens the whole history to read and to delete.
+- **A few icons.** For some forty well-known sites whose own icon is smaller than 96 px Firefox draws one it has built in (`TippyTopProvider`); `ext-topSites.js` hands over the site's.
+  A picture the user has set for a pinned site isn't handed over either.
+- **Search shortcuts** ("@google"): the API says `type: "search"`, but nothing lets an extension write into the address bar. The tile opens the site, if the user has been there.
+- **Firefox's switches** can't be read. Paid tiles are left out either way. With shortcuts off (`feeds.topsites`) the API goes on listing them (it looks at `feeds.system.topsites`);
+  ours have a switch of their own. With more rows the list is longer; we show one.
 
 There is no editing here: `about:newtab`, typed into the address bar, is still Firefox's own page, and what is pinned, renamed or removed there holds here with the next tab.
 Icons are `data:` or none (then the first letter); an address of a picture is never loaded. Nothing of the list is stored, exported or used for the news. The permission is optional:
@@ -1438,7 +1454,7 @@ have it, and only that takes it up.
 **Cost.** Measured before the head was added, which reads two more entries from the store: the first paint is as early as in 0.9.10, with field and tiles in it: 149 and 151 ms against 154 and 148 (medians of two series of 40 warm new tabs each, headless on a laptop). The lead
 story stands there 4 to 7 ms later (179 and 180 against 175 and 173). No request.
 
-`scripts/dev/verify-new-tab.mjs` goes through it.
+`scripts/dev/verify-new-tab.mjs` goes through it, `scripts/dev/verify-top-sites.mjs` compares the sites.
 
 ## Start page services
 

@@ -404,6 +404,16 @@ make extension
 node --experimental-websocket scripts/dev/verify-new-tab.mjs --firefox ~/firefox/firefox --out /tmp/nt-shots
 ```
 
+- `verify-top-sites.mjs` — whether the most visited sites are those of Firefox's own new tab: both pages opened in the same profile and compared as drawn, place by
+  place (address, name, icon). A new profile, few sites, many, pins, a dismissed site, paid tiles, Firefox's rows and switches. The sites and the ad server are made up and answer from a
+  proxy on this computer (`top-sites-world.mjs`). Remote control switches Firefox's own new tab and its paid tiles off; the check sets them back to what Firefox ships with. What an extension
+  can't have the same is marked "(limit)" and checked, too: a failure there may be good news. `--ext dir` takes another build.
+
+```sh
+node scripts/build-extension.mjs --target=firefox
+node --experimental-websocket scripts/dev/verify-top-sites.mjs --firefox ~/firefox/firefox --out /tmp/ts-shots
+```
+
 - `verify-start-page.mjs` — the start page's services in the same kind of headless
   Firefox (in German): with a town and its forecast cached, a new tab
   shows the weather with **zero** requests, and so does the view behind it (looks and
