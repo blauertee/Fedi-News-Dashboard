@@ -244,6 +244,7 @@ src/                        TypeScript only — compiled to native ES modules
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
     BrowserPagesSettings.ts New tabs and the home page: what is set, and where to change it (setup too)
     StartBlock.ts           The top of a new tab: field, sites or the offer to show them
+    NewTabHead.ts           Above the field, where a browser has its logo: date and weather
     StartBlockSettings.ts   The two switches for it (setup too)
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
@@ -1389,7 +1390,7 @@ focus from the address bar. Firefox's own page also shows for about 40 ms.
 
 ### What a new tab shows
 
-A browser's new tab is there to go somewhere. So the one in Firefox begins with a field for a search and the sites visited most, and has
+A browser's new tab is there to go somewhere. So the one in Firefox begins with date and weather, a field for a search and the sites visited most, and has
 the news below. The **toolbar button** opens the page without them, as every other target has it.
 
 - **Two shells, one app.** `newtab.html` loads the same bundle as `dashboard.html`; `data-page="newtab"` on `#app` is the whole
@@ -1400,7 +1401,7 @@ the news below. The **toolbar button** opens the page without them, as every oth
   elsewhere isn't taken for one (`ext/backgroundBase`).
 - **The focus stays in the address bar.** In Firefox's own new tab the field is a dummy: it hands click and typing to the address
   bar through a privileged actor (`contentSearchHandoffUI`). No API gives an extension the address bar, so this one is a real field,
-  reached with a click or the Tab key: field, sites, "skip to the stories", the top line, tabs, stories.
+  reached with a click or the Tab key: field, sites, the weather, "skip to the stories", the top line, tabs, stories.
 
 **Searching** (`platform/ext/WebSearch`). `search.query({ text, tabId })` hands the text to Firefox, which opens the results of the engine the user
 has set — the app knows no engine's address. `search.get()` tells its name for the placeholder (2 to 30 ms); a private window may
@@ -1422,12 +1423,19 @@ There is no editing here: `about:newtab`, typed into the address bar, is still F
 Icons are `data:` or none (then the first letter); an address of a picture is never loaded. Nothing of the list is stored, exported or used for the news. The permission is optional:
 offered in one line, asked for by the click, given back when switched off. Required, it would make Firefox hold back the update until the user agrees.
 
-**Layout.** One quiet line (date, edition, weather, lists) over the room kept for it, so that nothing moves when it comes after the block; field; one row of up to eight
-tiles; tabs; news. The room is one line high, so in windows below 62.5 rem, where the full page's line takes a second row, the lists go into the menu a narrow window has anyway. At 1366 × 768 the lead's headline is whole on the first screen. The tabs stick as ever, but a section opens where they
+**The head** (`ui/NewTabHead`) stands where Firefox has its logo and name: the weather's symbol, beside it the date, below that place and temperature. All of it is one button to the
+weather view, as the glance in the full page's top line is; the top line here has neither date nor weather. Without weather, and before the sign-in, it is the date alone, in a
+row equally high, so nothing below it depends on the weather. The first glance is read from the store with the rest of the block (`NewTabStart`) and so is there with the
+first paint; from then on `FrontPage` keeps it up. In the document it comes after the sites, so that the Tab key reaches the field first.
+
+**Layout.** One quiet line (edition, lists) over the room kept for it, so that nothing moves when it comes after the block; head; field; one row of up to eight
+tiles; tabs; news. The room between them is five custom properties on `.start` (`styles/new-tab.css`): least between field and sites, which belong together, most before the
+tabs, where another thing begins; more of it in windows from 800 px height, less below 600. The line at the top never takes a second row: in windows below 50 rem the lists go into
+the menu a narrow window has anyway. At 1366 × 768 the lead's headline is whole on the first screen, at 1920 × 1080 with nearly all of its picture. The tabs stick as ever, but a section opens where they
 stick, not at the top of the page, and at the top it opens in place (`FrontPage.top`). A new tab always opens at its top; the place reached in it is stored as the full page would
 have it, and only that takes it up.
 
-**Cost.** The first paint is as early as in 0.9.10, with field and tiles in it: 149 and 151 ms against 154 and 148 (medians of two series of 40 warm new tabs each, headless on a laptop). The lead
+**Cost.** Measured before the head was added, which reads two more entries from the store: the first paint is as early as in 0.9.10, with field and tiles in it: 149 and 151 ms against 154 and 148 (medians of two series of 40 warm new tabs each, headless on a laptop). The lead
 story stands there 4 to 7 ms later (179 and 180 against 175 and 173). No request.
 
 `scripts/dev/verify-new-tab.mjs` goes through it.

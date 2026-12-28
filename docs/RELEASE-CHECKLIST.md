@@ -32,10 +32,10 @@ it).
 - [ ] **Most visited sites**: the line under the field → *Show my most visited sites here* → Firefox asks for the browsing history; refuse →
       one sentence; allow → the same sites, names and pictures as in Firefox's own new tab (open `about:newtab` beside it), no paid one among them.
       Pin one there, remove another → the next new tab follows. The middle button and Ctrl with a click open a site in another tab.
-- [ ] On the real screen, also at 125 % and 150 %: the headline of the first story is on the screen without scrolling; date, weather and lists stand in one line at the
-      top; the field is easy to find with the mouse. Scroll down, choose another section → it begins below the tabs.
+- [ ] On the real screen, also at 125 % and 150 %: the headline of the first story is on the screen without scrolling; edition and lists stand in one line at the
+      top, date and weather in the middle above the field, with room around them; a click on the weather opens it. The field is easy to find with the mouse. Scroll down, choose another section → it begins below the tabs.
 - [ ] The button in the toolbar, pressed in a new tab → the page without field and sites, in that tab, as it was in 0.9.10.
-- [ ] Settings → *Display*: both switched off → a new tab has only the news below the line at the top; the add-on's *Permissions* page no longer has the history.
+- [ ] Settings → *Display*: both switched off → a new tab has only date, weather and the news below the line at the top; the add-on's *Permissions* page no longer has the history.
 - [ ] Give back **New windows**, too, and restart Firefox → Firefox's own page. The button in the toolbar opens the news;
       pressed from another tab it goes back to it, without a second one.
 - [ ] The first step of the setup → *Show the current setting* → Firefox asks. Refuse → one sentence; allow →

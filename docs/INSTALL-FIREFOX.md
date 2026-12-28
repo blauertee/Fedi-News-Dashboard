@@ -234,11 +234,11 @@ The setup says the same in its first step, and so does Settings → *Display* on
 browser settings"; it is only used to show which page is set for the two. The page can't change them
 itself, nor open Firefox's settings: no extension can. It gives the address to paste, `about:preferences#home`.
 
-**What a new tab shows.** At the top a **search field**: it searches with the engine set in Firefox, in the same tab, and opens
-what is typed if it is an address. Below it one line offers the **most visited sites**; *Show my most visited sites here*
+**What a new tab shows.** At the top the **date** and, once a town is set, its **weather**; a click there shows the days ahead. Below it a **search field**: it searches with the engine set in Firefox, in the same tab, and opens
+what is typed if it is an address. Then one line offers the **most visited sites**; *Show my most visited sites here*
 ("Meine meistbesuchten Seiten hier zeigen") makes Firefox ask for "Access browsing history", and then the same sites stand there as in Firefox's own new tab, without paid
 ones. The ✕ beside it dismisses the offer for good. To pin, rename or remove a site, type `about:newtab` into the address bar: that is Firefox's own new tab, and ours follows it. Both can be switched on and off
-in the first step of the setup and in Settings → *Display*. Field and sites work before the sign-in, too. The page behind the toolbar button has neither.
+in the first step of the setup and in Settings → *Display*. Field and sites work before the sign-in, too. The page behind the toolbar button has neither; date and weather stand in its top line.
 
 Private windows keep Firefox's own page unless the add-on is allowed there. After "Keep Changes", new tabs open
 with the cursor in the address bar as usual, so typing a web address or a
