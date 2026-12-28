@@ -264,6 +264,10 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   const storage = memStorage();
   const prefs = new StartPagePrefs(storage);
   check("defaults", (await prefs.readerView()) === true && (await prefs.simpleMode()) === false && (await prefs.weatherPlace()) === null);
+  check("defaults of a new tab: the field, and the sites not decided", (await prefs.newTabSearch()) === true && (await prefs.newTabSites()) === null);
+  await prefs.setNewTabSearch(false);
+  await prefs.setNewTabSites(true);
+  check("…each kept as chosen", (await prefs.newTabSearch()) === false && (await prefs.newTabSites()) === true);
   await prefs.setReaderView(false);
   await prefs.setSimpleMode(true);
   await prefs.setWeatherPlace({ name: "Münster", region: "", lat: 52, lon: 7.6 });
@@ -297,7 +301,8 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   const transfer = new ProfileTransfer(storage);
   const { text } = await transfer.exportFile();
   const file = JSON.parse(text);
-  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["readerView", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
+  check("exported: the choices, not the setup state", same(Object.keys(file.entries).sort(), ["newTabSearch", "newTabSites", "readerView", "simpleMode", "weatherPlace"]), Object.keys(file.entries));
+  check("exported of the most visited sites: that they are wanted, nothing else", file.entries.newTabSites.value === true);
   const other = memStorage();
   await new SetupStore(other).mark("signedIn");
   const plan = transfer.parse(text);
@@ -309,6 +314,8 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
     ["weatherPlace", { name: "X", region: "", lat: 51.96236, lon: 7.62571 }],
     ["readerView", "x".repeat(500)],
     ["simpleMode", 1],
+    ["newTabSearch", "yes"],
+    ["newTabSites", [{ url: "https://a.example/", title: "A" }]],
   ];
   for (const [key, value] of evil) {
     const r = transfer.parse(JSON.stringify({ ...file, entries: { ...file.entries, [key]: { rev: 1, value } } }));
@@ -336,7 +343,7 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
     return { addListener: (cb) => cbs.add(cb), removeListener: (cb) => cbs.delete(cb), fire: (...a) => [...cbs].forEach((cb) => cb(...a)), size: () => cbs.size };
   };
   const browserSettings = (newTabs, home) => ({ newTabPageOverride: { get: async () => ({ value: newTabs }), onChange: event() }, homepageOverride: { get: async () => ({ value: home }), onChange: event() } });
-  const manifest = { chrome_url_overrides: { newtab: `${OWN}dashboard.html` } };
+  const manifest = { chrome_url_overrides: { newtab: `${OWN}newtab.html` } };
   const permissions = { allowed: false, asked: [], contains: async () => permissions.allowed, request: async (p) => (permissions.asked.push(p), permissions.allowed), onAdded: event(), onRemoved: event() };
   const ext = { permissions, runtime: { getURL: (p) => OWN + p, getManifest: () => manifest } };
   globalThis.browser = ext;
@@ -387,6 +394,10 @@ const places = JSON.parse(fixture("open-meteo.places.json"));
   check("button: on the page itself it stays", (await clicked([{ tabId: 7, windowId: 1 }, { tabId: 1, windowId: 1 }])) === `tab 1 ${SHOW}`);
   check("button: a page in no tab, or in a private window, isn't one", (await clicked([{ tabId: -1, windowId: 1 }, { tabId: 7, windowId: 2, incognito: true }])) === NEW);
   check("button: closed in this very moment, a new one", (await clicked([{ tabId: 99, windowId: 1 }])) === NEW);
+  const newTab = (tabId, windowId = 1) => ({ tabId, windowId, documentUrl: `${OWN}newtab.html` });
+  check("button: on a new tab, that becomes the full page", (await clicked([newTab(1)])) === `tab 1 {"url":"${OWN}dashboard.html"}`, await clicked([newTab(1)]));
+  check("button: …unless the full page is open already: then it goes there", (await clicked([newTab(1), { tabId: 8, windowId: 1 }])) === `tab 8 ${SHOW}`);
+  check("button: another new tab isn't the full page, and stays as it is", (await clicked([newTab(7), newTab(8, 2)])) === NEW);
   for (const [reason, want] of [["install", NEW], ["update", ""], ["browser_update", ""]]) {
     const w = world([]);
     w.installed.fire({ reason });
