@@ -7,6 +7,12 @@
       "status": "signed",
       "date": "2026-12-28",
       "commit": "9a8542b84e286850cb30a644c287e83ef94b61d4"
+    },
+    {
+      "version": "0.9.11",
+      "status": "signed",
+      "date": "2026-12-28",
+      "commit": "04cb892c1747a1375b0e1210a6cf7f272d4d7d4c"
     }
   ]
 }
