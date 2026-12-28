@@ -3,6 +3,24 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## 0.9.11
+
+**New, in Firefox**
+
+- **A new tab begins with a search field.** It searches with the search engine you have set in Firefox, in the same tab, and opens an address if that is what you type. Nothing is
+  sent while you type. The address bar works as before and has the cursor. The home page is the same page.
+- **Your most visited sites can stand below it:** the ones Firefox's own new tab shows, with their names and pictures, without paid ones. One line offers it;
+  Firefox then asks for access to your browsing history. The list is only shown, never stored and never sent. Dismissed, the offer doesn't come back.
+- **The news begin below that,** still on the first screen. Date, weather and lists stand in one quiet line at the top. Another section opens right below the tabs, without going back up to the search.
+- Both work before you have signed in, and can be switched off in the setup and in *Settings → Display*.
+- **The button in the toolbar opens the page as it was,** with nothing but the news. Pressed in a new tab, that tab becomes it.
+
+The Android app and the extension in Chrome and Edge are as before.
+
+**When you update from 0.9.10**
+
+- Firefox asks nothing. Where you have given new tabs or the home page back to Firefox, they stay Firefox's. Everything else stays, too.
+
 ## 0.9.10
 
 **Better**

@@ -92,10 +92,10 @@ What it does, step by step (it prints each step):
    `package.json`'s version isn't higher. To bump it:
 
    ```bash
-   npm version patch --no-git-tag-version   # 0.9.10 → 0.9.11
+   npm version patch --no-git-tag-version   # 0.9.11 → 0.9.12
    # and the same number in src/app/version.ts (npm test compares them),
    # and a word on what is new in docs/CHANGELOG.md
-   git commit -am "chore(release): 0.9.10"
+   git commit -am "chore(release): 0.9.12"
    ```
 
 5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
@@ -115,7 +115,7 @@ What it does, step by step (it prints each step):
    source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
    for Mozilla's signature and downloads it.
 10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
-    `fedi_news_dashboard-0.9.10.xpi`), the version is added to
+    `fedi_news_dashboard-0.9.12.xpi`), the version is added to
     `release/firefox-versions.json`, and the next steps are printed.
 
 Then **commit the version record** (the script prints the command). The next

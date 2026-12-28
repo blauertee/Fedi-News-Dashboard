@@ -28,7 +28,7 @@ so the same app runs as:
 
 An **Android build via Capacitor** wraps that same bundle in a WebView and ships an
 APK (see *Mobile (Android)*, below); it is a packaging step plus a few
-implementations behind the seams, not a fork. **In 0.9.10 it is still a preview**: checked on a computer
+implementations behind the seams, not a fork. **In 0.9.11 it is still a preview**: checked on a computer
 only, never yet on a real phone.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
@@ -508,7 +508,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.10",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.11",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -1176,7 +1176,7 @@ Store, AMO listed, Edge Add-ons) remain possible from the same zips.
 
 ## Mobile (Android)
 
-> **Still a preview in 0.9.10.** The app builds, and its web part is checked thoroughly on a computer, with a stand-in for the native side. Nobody has
+> **Still a preview in 0.9.11.** The app builds, and its web part is checked thoroughly on a computer, with a stand-in for the native side. Nobody has
 > used it on a real phone yet: the WebView, signing in through the browser's tab, videos and system bars have to prove themselves there
 > ([what to go through](docs/RELEASE-CHECKLIST.md#4-on-a-real-phone)).
 
