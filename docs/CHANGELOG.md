@@ -3,6 +3,23 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## 0.9.8
+
+**Better**
+
+- **An outlet's advert for itself is no news, with an article behind it either.** A page that asks you to support the outlet, sells its subscription or tells
+  of its own members waits behind the line at the end of its section: not on the overview, never large. News about other people's donations and members stays news.
+- **That there are too few stories from your region is said once per edition**, no longer with every reload and every new tab. What it takes for a
+  section stands in *Settings → Sources → Your region*.
+
+**Repaired**
+
+- **Empty brackets behind a name**, as in "franceinfo []".
+
+**When you update from 0.9.7**
+
+- The news is fetched anew once, so the first edition takes a little longer. Everything else stays.
+
 ## 0.9.7
 
 **Better**
