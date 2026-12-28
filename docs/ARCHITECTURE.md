@@ -1427,7 +1427,8 @@ tiles; tabs; news. The room is one line high, so in windows below 62.5 rem, wher
 stick, not at the top of the page, and at the top it opens in place (`FrontPage.top`). A new tab always opens at its top; the place reached in it is stored as the full page would
 have it, and only that takes it up.
 
-**Cost.** The first paint is that of 0.9.10 (149 against 154 ms, 40 warm new tabs each, headless on a laptop), with field and tiles in it; the lead story follows after 179 (175) ms. No request.
+**Cost.** The first paint is as early as in 0.9.10, with field and tiles in it: 149 and 151 ms against 154 and 148 (medians of two series of 40 warm new tabs each, headless on a laptop). The lead
+story stands there 4 to 7 ms later (179 and 180 against 175 and 173). No request.
 
 `scripts/dev/verify-new-tab.mjs` goes through it.
 
