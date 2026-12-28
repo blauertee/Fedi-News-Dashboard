@@ -21,6 +21,14 @@ it).
       ([part C](INSTALL-FIREFOX.md#part-c--on-the-pc-of-the-person-you-set-it-up-for)) → the
       page opens by itself once; a new tab and the home button show it; after a restart of
       Firefox it is still there.
+- [ ] Open the **first new tab** → the page, and Firefox's panel "Your new tab has changed". *Manage New
+      Tabs* → Firefox's settings; choose "Firefox Home" for **New tabs** → the next new tab is Firefox's own, at once. The
+      home button still shows the news. Choose the add-on again → new tabs show the news.
+- [ ] In a new tab type an address straight away → it goes into the empty address bar.
+- [ ] Give back **New windows**, too, and restart Firefox → Firefox's own page. The button in the toolbar opens the news;
+      pressed from another tab it goes back to it, without a second one.
+- [ ] The first step of the setup → *Show the current setting* → Firefox asks. Refuse → one sentence; allow →
+      both lines are right, and follow when something is changed in Firefox's settings. Its menu names are the ones in the text.
 
 ## 2. With a real account
 

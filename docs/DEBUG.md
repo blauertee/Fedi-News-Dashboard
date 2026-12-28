@@ -382,6 +382,17 @@ make extension
 node --experimental-websocket scripts/dev/verify-firefox.mjs --firefox ~/firefox/firefox --out /tmp/ff-shots [--locale en-US] [--video [--offline]]
 ```
 
+- `verify-browser-pages.mjs` — the first minutes after installing, in the same kind of headless Firefox: the add-on installed
+  for good through Firefox's own prompt (the demand for a signature is switched off in the running test browser), Firefox's question
+  over the first new tab, typing into a new tab's address bar, the first step of the setup with the permission refused and
+  granted, new tabs and then the home page given back in Firefox's settings, the toolbar button, and the browser started again
+  twice with the same profile. No network.
+
+```bash
+make extension
+node --experimental-websocket scripts/dev/verify-browser-pages.mjs --firefox ~/firefox/firefox --out /tmp/bp-shots
+```
+
 - `verify-start-page.mjs` — the start page's services in the same kind of headless
   Firefox (in German): with a town and its forecast cached, a new tab
   shows the weather with **zero** requests, and so does the view behind it (looks and

@@ -288,7 +288,7 @@ running exactly these two commands on this archive in an empty directory):
 
 ## Where things are
 
-- \`src/main.ts\` — entry of the page (\`dashboard.html\`: new-tab page, home page, toolbar button)
+- \`src/main.ts\` — entry of the page (\`dashboard.html\`: new-tab page and home page, which the user can give back in Firefox's settings; toolbar button)
 - \`src/ext/background-firefox.ts\` — entry of the background script (toolbar
   button, first-install tab, the alarm-driven background refresh)
 - \`src/\` — all TypeScript sources; \`public/\` — HTML shell, CSS, \`config.json\`,

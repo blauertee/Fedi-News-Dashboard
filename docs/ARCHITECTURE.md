@@ -72,6 +72,7 @@ src/                        TypeScript only — compiled to native ES modules
     ext/                    WebExtension surface
       webext.ts             Lazy, typed `browser.*`/`chrome.*` facade + isExtension()
       HostAccess.ts         The revocable "all websites" grant: check / request / onChange
+      BrowserPages.ts       Are new tabs and the home page ours? Read from Firefox, never written
       DataConsent.ts        Firefox's optional consent to send a town: its name to the place search, the weather's rough position
     native/                 Capacitor (Android) surface
       capacitor.ts          Lazy, typed `Capacitor.Plugins.*` facade + isNative()
@@ -111,7 +112,7 @@ src/                        TypeScript only — compiled to native ES modules
       StorageFacade.ts      export/import profile, logout-wipe, per-object revisions, profile epochs
       keys.ts               Storage keys + revisions shared across layers (every PROFILE key)
   ext/                      Extension background entry (bundled separately)
-    backgroundBase.ts       Toolbar button + first-install tab (every build)
+    backgroundBase.ts       Toolbar button (to the open page, else a new tab) + first-install tab (every build)
     background.ts           Chrome/Edge service worker entry: just the base (no background refresh — why: header)
     background-firefox.ts   Firefox event page entry: base + alarms/onStartup/idle → BackgroundRefresher
   auth/
@@ -234,6 +235,7 @@ src/                        TypeScript only — compiled to native ES modules
     weatherPicker.ts        The town for the weather: search, matches, off; regionPicker.ts: the same for the region
     viewNames.ts            What the views are called: the user's country by its own name, a subject by the topic dictionary's
     WeatherDialog.ts        The view a click on the weather opens; weatherText.ts: its words, weatherSymbols.ts: its symbols
+    BrowserPagesSettings.ts New tabs and the home page: what is set, and where to change it (setup too)
     LanguageSettings.ts     "Languages of stories": the choice (setup too), how many that hides, and which
     SharedPostsSettings.ts  "Shared posts (boosts)": the three choices (setup too)
     LeftOutSettings.ts      "What isn't shown": which accounts and websites are missing, and why
@@ -343,6 +345,7 @@ scripts/
                             marionette.mjs + verify-firefox.mjs (--video): the same for a real Firefox;
                             verify-profile-firefox.mjs: the profile file saved and loaded in the add-on;
                             verify-start-page.mjs: weather, reader view, queue in a real Firefox;
+                            verify-browser-pages.mjs: installing, new tabs, home page, restart;
                             verify-region-firefox.mjs: setting a region in a real Firefox, with its question and a slow Wikidata;
                             verify-weather.mjs: the weather view in every window, text size and theme;
                             verify-explain.mjs: "Explain the ranking" on, looked at, off;
@@ -361,12 +364,13 @@ public/icons/               App icon: icon.svg (source) + generated PNG sizes
 
 public/ext/                 Extension shell + manifests (copied/merged by the build)
   dashboard.html            Extension page shell (external bundle, CSP-safe)
-  manifest.base.json        Shared MV3 manifest (icons, new-tab override, permissions);
+  manifest.base.json        Shared MV3 manifest (icons, permissions);
                             per-browser overrides deep-merged on top
   manifest.chrome.json      Chrome: service_worker background
   manifest.firefox.json     Firefox: scripts background, + alarms/idle (added to the base's
                             permissions), gecko id + min version, data
-                            collection declaration, toolbar placement, home page
+                            collection declaration, toolbar placement, new-tab + home page,
+                            the optional permission to read these two
 
 android/                    The native project (Capacitor), committed; web assets are copied in by the build
   app/src/main/java/…       MainActivity (no cookie jar, no app name for websites), FileSaverPlugin ("Save as …")
@@ -1337,9 +1341,41 @@ their limits are in [HASHTAG-FOLLOW.md](HASHTAG-FOLLOW.md); where it touches the
 - **Signing out** keeps the tags when the settings are kept, and unfollows them first when
   they are deleted. Another account on the same record switches it off.
 
+## New tabs and the home page
+
+Whether new tabs and the home page show the news is the user's choice, made in Firefox's
+own settings. What an extension can do about it is little (checked in Firefox 162 and its source, December 2026):
+
+- **It can't set them at runtime.** `browserSettings.newTabPageOverride` and `homepageOverride`
+  are read-only; `set()` answers `false` and changes nothing. Only the manifest keys
+  `chrome_url_overrides.newtab` and `chrome_settings_overrides.homepage` enter a page, and they
+  do so on installation. Asking first is what [bug 1368700](https://bugzilla.mozilla.org/show_bug.cgi?id=1368700)
+  has wanted since 2017.
+- **Firefox asks afterwards,** with a panel over the first new tab and over the first home page: *Keep
+  Changes*, or *Manage …*, which opens its settings. Mozilla's
+  [policy](https://extensionworkshop.com/documentation/publish/add-on-policies/) counts that as the
+  user's consent, provided the description of the add-on names the change (`extDescriptionStartPage`).
+- **The user can give each back** under *Settings → Home* while the extension stays on; that survives
+  restarts, updates and switching the extension off and on. New tabs have no field for an address of one's own there, the home page has.
+- **An extension can't open `about:preferences`,** so the user gets the path and the address
+  (`extension.homeSettingsAddress`).
+
+So the manifest claims both, and the first step of the setup and *Settings → Display* say it, show what is
+set — read with the optional permission `browserSettings`, asked for by a click, followed live — and
+where to change it (`ui/BrowserPagesSettings`). There is nothing to store: Firefox has the setting.
+
+**Rejected: a listener that sends new tabs to the page.** It could be asked for first (optional permission `tabs`),
+but only the manifest's new-tab page gets an empty address bar. Any other address is written into it,
+with the cursor in front: typing "wetter" gives `wettermoz-extension://…`. Opening another tab instead takes the
+focus from the address bar. Firefox's own page also shows for about 40 ms.
+
+**Chrome** has the button only. Its "Change it back" disables the whole extension, and there is no choice for each.
+
+`scripts/dev/verify-browser-pages.mjs` goes through all of it.
+
 ## Start page services
 
-The extension replaces the browser's new-tab page, so it also does a start
+The extension can be the browser's new-tab page, so it also does a start
 page's jobs. They live in `startpage/` without a view; `ui/Masthead` shows the
 weather, `ui/SettingsDialog` and
 `ui/SetupView` set them up.
@@ -1508,11 +1544,11 @@ selects `ExtensionBackend` + `ExtensionAuthFlow`. Load `dist-ext/chrome/` unpack
 at `chrome://extensions` (or `dist-ext/firefox/manifest.json` via
 `about:debugging`). The manifest is the base deep-merged with the browser's
 override, its version taken from `package.json`; the Firefox build is never
-minified (Mozilla's reviewers rebuild and diff it). The page doubles as the
-new-tab page (and Firefox home page), so its startup must stay free of network
-work beyond the refresh protocol. `platform/ext/HostAccess.ts` is the one
-extension-only capability the UI uses (the message about missing pictures); `Bootstrap`
-hands the other targets `null`. `platform/video/EmbedSupport.ts` is chosen per
+minified (Mozilla's reviewers rebuild and diff it). In Firefox the page doubles as the
+new-tab page and home page, so its startup must stay free of network
+work beyond the refresh protocol. `platform/ext/HostAccess.ts` (the message about missing
+pictures) and `platform/ext/BrowserPages.ts` (below) are the extension-only capabilities the UI
+uses; `Bootstrap` hands the other targets `null`. `platform/video/EmbedSupport.ts` is chosen per
 target the same way: the extension's variant installs the declarativeNetRequest
 session rule that gives YouTube's player its Referer — lazily, on the first
 YouTube play, scoped to the tab, removed on close — so startup stays free of it

@@ -318,7 +318,8 @@ runs is in the package Mozilla reviewed.
 | `declarativeNetRequestWithHostAccess` | Only to let YouTube videos play on the page: while one is playing, the dashboard tab sends YouTube's player the app's web address as `Referer` (section 3). It can only act on sites the extension already has access to, which is why Firefox and Chrome show no extra warning for it. It never blocks, reads or changes anything else. |
 | `alarms` (Firefox) | To wake the background refresh when the next refresh is due, instead of keeping it running. |
 | `idle` (Firefox) | To skip the background refresh while you're away from the computer. Only "active / away" is read, nothing else. |
-| New tab page, home page | So the dashboard is what you see when you open a new tab or press Home. Firefox asks you to keep or undo this. |
+| `browserSettings` (Firefox, **optional**) | Not asked for at installation. Only when you press *Show the current setting* in the setup or in *Settings → Display*: to show whether new tabs and the home page are this page. Firefox calls it "Read and modify browser settings"; the extension reads these two settings, sends them nowhere and changes none. You can say no, and take it back on the add-on's *Permissions* page. |
+| New tab page, home page (Firefox) | Not a permission: the extension enters its page for both when it is installed, and Firefox's install prompt doesn't say so. Firefox asks the first time you see each. You can give either back at any time in Firefox under *Settings → Home*, and keep the extension. With both given back it appears nowhere by itself, only when you press its button. The background refresh is a separate switch (*Settings → News*). |
 
 ## The data-collection label Firefox shows at install
 
