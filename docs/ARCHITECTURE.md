@@ -505,7 +505,7 @@ same items (`NewsPool` just carries them).
   threshold parts them from the others; a stricter one lost two or three right stories for each wrong one.
   Of 1070 stories without a section 122 have one now, and 97 lost one that rested on a doubtful topic. "More news" is about as long as before.
 
-  No answer beats a wrong one: 85 % of the 370 hand-labelled stories in `fixtures/supply` get a
+  No answer beats a wrong one: 91 % of the 370 hand-labelled stories in `fixtures/supply` get a
   section, 96 % of those a right one; `sections.test.mjs` holds the line. Without the topics it was 75 % and 97 %:
   they place 31 stories more, 27 of them rightly. On 160 stories drawn from three sets of real timelines and judged blind (would a
   reader look for it there?), 82 % of those placed were right, 16 % acceptable, 3 % wrong; 24 % had no
