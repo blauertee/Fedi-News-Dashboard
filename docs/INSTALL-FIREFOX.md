@@ -1,7 +1,7 @@
 # Installing Fedi News in Firefox (Windows 11)
 
 This guide is for putting the dashboard on a PC, your own or another person's, so that it simply
-**is** the start page there: every new tab and the home button show the news. It runs in ordinary release Firefox, stays installed across restarts and
+**is** the start page there: every new tab and the home button show the news, for as long as the user leaves it so in Firefox's settings. It runs in ordinary release Firefox, stays installed across restarts and
 updates, and needs **no Firefox setting weakened, no server and no background
 program** — just one add-on file.
 
@@ -92,10 +92,10 @@ What it does, step by step (it prints each step):
    `package.json`'s version isn't higher. To bump it:
 
    ```bash
-   npm version patch --no-git-tag-version   # 0.9.9 → 0.9.10
+   npm version patch --no-git-tag-version   # 0.9.10 → 0.9.11
    # and the same number in src/app/version.ts (npm test compares them),
    # and a word on what is new in docs/CHANGELOG.md
-   git commit -am "chore(release): 0.9.9"
+   git commit -am "chore(release): 0.9.10"
    ```
 
 5. **Build** — `dist-ext/firefox/`, never minified (Mozilla's reviewers read it).
@@ -115,7 +115,7 @@ What it does, step by step (it prints each step):
    source archive, then waits (up to 30 minutes, `--approval-timeout-min=N`)
    for Mozilla's signature and downloads it.
 10. **Result** — the signed file lands in **`dist-ext/signed/`** (e.g.
-    `fedi_news_dashboard-0.9.9.xpi`), the version is added to
+    `fedi_news_dashboard-0.9.10.xpi`), the version is added to
     `release/firefox-versions.json`, and the next steps are printed.
 
 Then **commit the version record** (the script prints the command). The next
@@ -183,7 +183,11 @@ Firefox's labels are quoted in English; on a German Firefox they read:
 | Required data collection: … authentication information | Benötigte Datenerhebung: … Authentifizierungs-Informationen |
 | Your new tab has changed. / Keep Changes | Ihre Startseite für neue Tabs hat sich geändert. / Änderungen beibehalten |
 | Pin to Toolbar | An Symbolleiste anheften |
-| Homepage and new windows | Startseite und neue Fenster |
+| Settings → Home (newer: Home and startup) | Einstellungen → Startseite |
+| New windows (older: Homepage and new windows) | Neue Fenster (Startseite und neue Fenster) |
+| New tabs | Neue Tabs |
+| Firefox Home (Default) | Firefox-Startseite (Standard) |
+| Read and modify browser settings | Browser-Einstellungen lesen und verändern |
 | Open previous windows and tabs | Vorherige Fenster und Tabs öffnen |
 
 ### C.1 Install (once)
@@ -208,26 +212,37 @@ Firefox's labels are quoted in English; on a German Firefox they read:
    private windows, pinning is fine; private windows are not needed.
 5. The dashboard opens in a new tab by itself (only on this first install).
 
-### C.2 Keep the start-page changes
+### C.2 New tabs and the home page
 
-The add-on makes the dashboard the **new-tab page** and the **home page**.
-Firefox tells the user about such changes the first time they happen:
+With the installation the dashboard is the **new-tab page** and the **home page**
+(the page new windows and the start of Firefox show). The install prompt
+does not mention that; Firefox tells the user the first time each is seen:
 
 - the first new tab shows **"Your new tab has changed."** → click **Keep Changes**;
 - the first time the home page opens, **"Your homepage has changed."** → **Keep Changes**.
 
-(Choosing the other button there gives Firefox's own page back; the add-on
-keeps working from its toolbar button.) After "Keep Changes", new tabs open
+The other button there, **Manage New Tabs** or **Manage Homepage**, opens Firefox's
+settings at the right place. By itself it changes nothing: under **Settings → Home**
+there is a choice for **New windows** and one for **New tabs**, each with "Firefox Home"
+and "Extension (Fedi News Dashboard)". Either can be given back to Firefox on its own, and
+taken up again, at any time; the add-on stays installed and its toolbar button keeps
+working. The choice survives restarts and updates of the add-on. (Removing the add-on and installing it anew starts from the beginning.)
+
+The setup says the same in its first step, and so does Settings → *Display* on the page.
+**Show the current setting** there makes Firefox ask for the permission "Read and modify
+browser settings"; it is only used to show which page is set for the two. The page can't change them
+itself, nor open Firefox's settings: no extension can. It gives the address to paste, `about:preferences#home`.
+
+Private windows keep Firefox's own page unless the add-on is allowed there. After "Keep Changes", new tabs open
 with the cursor in the address bar as usual, so typing a web address or a
 search still works straight away.
 
-To have the dashboard come up when Firefox **starts**, set **Settings → Home →
-"Homepage and new windows"** if it doesn't already show "Fedi News
-Dashboard", and in **Settings → General → Startup** leave "Open previous
+To have the dashboard come up when Firefox **starts**, leave it chosen for **New
+windows**, and in **Settings → General → Startup** leave "Open previous
 windows and tabs" **off** (otherwise Firefox restores the old tabs instead).
 
 The **toolbar button** (the blue icon) sits in the toolbar next to the
-address bar and opens the dashboard in a new tab. If it ever disappears, click
+address bar. It goes to the dashboard if that is open in a tab, and opens it otherwise. If it ever disappears, click
 the puzzle-piece icon → the ⚙ next to Fedi News → **Pin to Toolbar**.
 
 ### C.3 First sign-in
@@ -246,7 +261,7 @@ also refreshes in the background, every 30 minutes (not while nobody is
 at the computer), so the first edition after a while is ready at once;
 Settings → "Keep up to date in the background" turns that off.
 
-If the account doesn't follow any news outlets yet, the first step of the setup leads to
+If the account doesn't follow any news outlets yet, the second step of the setup leads to
 **Find news sources** ("Nachrichtenquellen finden"); once the setup is left with the page
 still empty, that opens by itself (not in simple mode): pick the language,
 click **Follow** ("Folgen") next to the outlets the user reads — or
@@ -391,9 +406,9 @@ Edge is preinstalled on every Windows 11 PC and runs the **Chrome build**
 unchanged (`dist-ext/chrome.zip` from `make ext-zip`). Microsoft's store is
 free for developers (Partner Center account), and a listing can be set to
 **Hidden** — not findable by search, installable only via its direct link.
-Edge then updates it from the store automatically. The new-tab override works
-there too (Edge asks once whether to keep the change); setting the home page
-is not part of the Chrome build, set it by hand in Edge's settings if wanted.
+Edge then updates it from the store automatically. The Chrome build opens from its
+toolbar button only: it claims neither new tabs nor the home page, because
+in these browsers undoing that switches the whole extension off.
 The trade-off: a store review per update, and the news are read in Edge.
 
 Listing the add-on **publicly** on addons.mozilla.org would also work and

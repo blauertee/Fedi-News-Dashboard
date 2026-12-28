@@ -28,7 +28,7 @@ so the same app runs as:
 
 An **Android build via Capacitor** wraps that same bundle in a WebView and ships an
 APK (see *Mobile (Android)*, below); it is a packaging step plus a few
-implementations behind the seams, not a fork. **In 0.9.9 it is still a preview**: checked on a computer
+implementations behind the seams, not a fork. **In 0.9.10 it is still a preview**: checked on a computer
 only, never yet on a real phone.
 
 > **Code layout:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how this
@@ -508,7 +508,7 @@ How it works (`app/ProfileTransfer.ts`, `ui/ProfileTransferSection.ts`,
 
 ```json
 { "app": "fedi-news-dashboard", "format": 1,
-  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.9",
+  "exportedAt": "2026-12-25T10:00:00.000Z", "appVersion": "0.9.10",
   "entries": { "topics:tree": { "rev": 3, "value": { … } },
                "blockedOutlets": { "rev": 1, "value": ["…"] }, … } }
 ```
@@ -935,8 +935,8 @@ The news pool keeps itself fresh — and the page still.
   which. All languages until somebody chooses; the setup suggests the page's own and has
   it confirmed. Past editions, saved and recently read stories stay as they are.
 - **A setup checklist** after the first sign-in on a device
-  ([`SetupView`](src/ui/SetupView.ts)): sources, languages, main sources, weather, region, text
-  size, who helps, optional features, simple mode. One step at a time, most of them can
+  ([`SetupView`](src/ui/SetupView.ts)): new tabs and the home page (Firefox), sources, languages, main
+  sources, weather, region, text size, optional features, simple mode. One step at a time, most of them can
   be skipped, all of them changed later; it can be left, and opened again from the
   settings. The news are fetched meanwhile.
 - **Sign-in** says what the page is, asks for the server's address, and says what happens
@@ -1150,10 +1150,12 @@ against `browser.*` with **`webextension-polyfill`** (runs on Chrome too) and em
   elsewhere a story opens in a new tab. The Android app's reading view would work in the
   Chrome build too ([how](docs/ARCHITECTURE.md#the-reading-view)); nobody has asked for it.
 
-**Start page.** The extension page is the browser's **new-tab page**
-(`chrome_url_overrides.newtab`, Chrome and Firefox) and, in Firefox, the **home page**
-(`chrome_settings_overrides.homepage`, Firefox-only in the build); a fresh install opens
-it once and the toolbar button stays. Because it is opened constantly, startup does no
+**Start page.** In Firefox the extension page is the browser's **new-tab page**
+(`chrome_url_overrides.newtab`) and **home page** (`chrome_settings_overrides.homepage`)
+from the installation on, for as long as the user leaves it so: each can be given back in Firefox's settings. The first
+step of the setup and *Settings → Display* say so and show what is set
+([why it can't be asked first](docs/ARCHITECTURE.md#new-tabs-and-the-home-page)). The Chrome build has only the button.
+A fresh install opens the page once; the toolbar button goes to the page that is open, or opens it. Because it is opened constantly, startup does no
 network work of its own: the stored edition paints straight from storage, the refresh
 protocol alone decides whether to fetch, the user's lists load only when Settings opens,
 and the sign-in page never grabs the focus (the address bar keeps it). Host permissions
@@ -1171,7 +1173,7 @@ Store, AMO listed, Edge Add-ons) remain possible from the same zips.
 
 ## Mobile (Android)
 
-> **Still a preview in 0.9.9.** The app builds, and its web part is checked thoroughly on a computer, with a stand-in for the native side. Nobody has
+> **Still a preview in 0.9.10.** The app builds, and its web part is checked thoroughly on a computer, with a stand-in for the native side. Nobody has
 > used it on a real phone yet: the WebView, signing in through the browser's tab, videos and system bars have to prove themselves there
 > ([what to go through](docs/RELEASE-CHECKLIST.md#4-on-a-real-phone)).
 
@@ -1304,7 +1306,7 @@ Three ways, same app:
 
 - **Firefox extension, installed for real:** `make ext-sign` → a Mozilla-signed
   `.xpi` in `dist-ext/signed/` that release Firefox installs permanently via
-  *Install Add-on From File*; it becomes the new-tab and home page. Step by step,
+  *Install Add-on From File*; it becomes the new-tab and home page, each of which the user can give back in Firefox's settings. Step by step,
   including the one-time Mozilla API key: [docs/INSTALL-FIREFOX.md](docs/INSTALL-FIREFOX.md).
   `make ext-lint` runs Mozilla's linter on the Firefox build.
 - **Android app:** `make apk` → `build/fedi-news-debug.apk`, then
@@ -1357,6 +1359,9 @@ playback, teardown — `--offline` skips the parts that need the network).
 `scripts/dev/verify-video.mjs` does the same in Chrome — the resolver tables through the
 real `DOMParser`, the dev page (the video view and the player in English and
 German at 1280px and 390px, every provider playing) and the Chrome extension build.
+`scripts/dev/verify-browser-pages.mjs --firefox <path>` goes through the first minutes after installing there:
+Firefox's own prompts, the first step of the setup, new tabs and the home page given back
+one by one, the toolbar button, and starting the browser again.
 `scripts/dev/verify-start-page.mjs --firefox <path>` checks the start page in a real
 Firefox: no request with the weather in place, reader view and its fallbacks, setup
 through Settings with Firefox's consent prompt, and the queue.

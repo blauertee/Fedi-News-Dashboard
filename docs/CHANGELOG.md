@@ -3,6 +3,20 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## 0.9.10
+
+**Better**
+
+- **New tabs and the home page are your choice, and the page says so.** In Firefox the first step of the setup tells you that new tabs and
+  the home page show the news since the installation, and how to give either one back in Firefox's settings while the extension stays. It
+  also shows what is set now, if you allow it to look. The same stands in *Settings → Display*. Firefox doesn't let an extension ask first, or change this itself.
+- **The button in the toolbar goes to the page that is already open**, instead of opening a second one.
+- **In Chrome and Edge the extension leaves new tabs alone.** It opens from its button. Undoing the change there would have switched off the whole extension.
+
+**When you update from 0.9.9**
+
+- New tabs and the home page stay as they are set in Firefox. The setup has a new first step; opened again from the settings, it starts from the beginning. Everything else stays.
+
 ## 0.9.9
 
 **Fixed**

@@ -44,6 +44,7 @@ const checks = {
   reader: (dir) => ["reader", dir],
   firefox: inFirefox("firefox"),
   "firefox-video": inFirefox("firefox", "--video", "--offline"),
+  "browser-pages": inFirefox("browser-pages"),
   "start-page": inFirefox("start-page", "--offline"),
   "region-firefox": inFirefox("region-firefox"),
   "bg-firefox": inFirefox("bg-firefox"),
