@@ -19,6 +19,7 @@ import { showOverlay } from "./overlays.js";
 import type { HomeRegion } from "../region/region.js";
 import { regionPicker, regionText, type RegionActions } from "./regionPicker.js";
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
+import { PlaceGate } from "./placeGate.js";
 import { createLogger } from "../util/log.js";
 
 const log = createLogger("settings-ui");
@@ -135,6 +136,8 @@ export class SettingsDialog {
   private readonly short: DialogParts;
   private readonly full: DialogParts;
   private readonly picker: DialogParts;
+  /** The place field in the open picker window, if it has one: unpicked text keeps the window open. */
+  private pickGate: PlaceGate | null = null;
   /** Text size and theme, once per window. */
   private readonly looks: { size: HTMLElement; theme: HTMLElement }[] = [];
   private readonly tabs = {} as Record<PageId, HTMLButtonElement>;
@@ -151,9 +154,15 @@ export class SettingsDialog {
     const s = getStrings();
     this.short = createDialog(root, "settings-short", s.settings.title);
     this.full = createDialog(root, "settings-dialog", s.settings.title, { size: "xl", tall: true });
-    const done = button("btn", s.pick.done, () => this.picker.dialog.close());
+    const done = button("btn", s.pick.done, () => {
+      if (this.pickGate?.allowsLeaving() === false) return;
+      this.picker.dialog.close();
+    });
     done.id = "pick-done";
     this.picker = createDialog(root, "pick-dialog", "", { foot: [done] });
+    this.picker.dialog.addEventListener("cancel", (e) => {
+      if (this.pickGate?.allowsLeaving() === false) e.preventDefault(); // Escape: same as "Done"
+    });
     this.note.setAttribute("role", "status");
     this.buildShort();
     this.buildFull();
@@ -395,12 +404,13 @@ export class SettingsDialog {
         }),
       );
       show();
+      const gate = new PlaceGate();
       const picker = regionPicker("settings", v.region, v.weather.place?.name ?? "", this.opts, (now) => {
         v.region = now;
         sync();
         show();
-      });
-      this.openPicker(s.region.title, [el("p", "hint", s.region.hint), picker, outlets]);
+      }, gate);
+      this.openPicker(s.region.title, [el("p", "hint", s.region.hint), picker, outlets], gate);
     });
     choose.id = "settings-region";
     choose.setAttribute("aria-label", format(s.settings.chooseLabel, { name: s.region.title }));
@@ -442,7 +452,8 @@ export class SettingsDialog {
     return row;
   }
 
-  private openPicker(title: string, content: HTMLElement[]): void {
+  private openPicker(title: string, content: HTMLElement[], gate: PlaceGate | null = null): void {
+    this.pickGate = gate;
     this.picker.heading.textContent = title;
     this.picker.body.replaceChildren(...content);
     showOverlay(this.picker.dialog);

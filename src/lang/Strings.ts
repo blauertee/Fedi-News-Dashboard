@@ -1402,6 +1402,8 @@ export interface Strings {
     searching: string;
     choose: string;
     noMatch: string;
+    /** After "Next" or "Done" with text that was not picked: shown above the matches. */
+    pickOne: string;
     failed: string;
     declined: string;
     /** A region is set, but the browser's consent to ask for its places is missing. */
@@ -1447,6 +1449,8 @@ export interface Strings {
       searching: string;
       choose: string;
       noMatch: string;
+      /** After "Next" with text that was not picked: shown above the matches. */
+      pickOne: string;
       failed: string;
       /** The person said no when the browser asked about sending the location. */
       declined: string;

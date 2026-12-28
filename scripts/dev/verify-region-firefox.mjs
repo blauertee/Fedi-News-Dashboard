@@ -225,6 +225,14 @@ try {
   check("the town in the user's own country stands first", found[0] === "Bamberg, Kreisfreie Stadt Bamberg, Deutschland (Region: Bayern)", found);
   check("…and all it took was the name", requests.length === 1 && /name=Bamberg/.test(requests[0]), requests);
 
+  // ---- unpicked ---------------------------------------------------------------------------------
+  console.log("\nunpicked");
+  const unpickedAt = requests.length;
+  await click("#pick-done");
+  check("'Done' with text that was not picked: the window stays, and says to pick", (await waitFor(async () => (await note()) === L.region.pickOne)) === true && (await page("return !!document.querySelector('#settings-region-town')?.offsetParent")), await note());
+  check("…the search ran again, for the text", (await waitFor(() => requests.length === unpickedAt + 1)) === true && /name=Bamberg/.test(requests[unpickedAt]), requests);
+  await waitFor(() => page("return document.querySelectorAll('.region-picker .places button').length"));
+
   // ---- late -----------------------------------------------------------------------------------
   console.log("\nlate");
   hold();

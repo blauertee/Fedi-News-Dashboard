@@ -9,6 +9,7 @@ import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues
 import { sharedPostsForm, sharedPostsText } from "./SharedPostsSettings.js";
 import { regionPicker, regionText } from "./regionPicker.js";
 import { placeText, weatherPicker } from "./weatherPicker.js";
+import { PlaceGate } from "./placeGate.js";
 
 export interface SetupViewOptions {
   /** The same as in the settings: every change is stored at once. */
@@ -184,11 +185,12 @@ export class SetupView {
 
   // ---- the steps -----------------------------------------------------------------------
 
-  /** `chosen`: whether there is anything to go on with; without, "Next" means the same as "Skip". `confirm`: what "Next" does first. */
-  private next(step: Step, chosen: (() => boolean) | null, confirm: () => void = () => {}): HTMLElement {
+  /** `chosen`: whether there is anything to go on with; without, "Next" means the same as "Skip". `confirm`: what "Next" does first. `gate`: a place field whose unpicked text keeps "Next" from going on. */
+  private next(step: Step, chosen: (() => boolean) | null, confirm: () => void = () => {}, gate?: PlaceGate): HTMLElement {
     const s = getStrings().setup;
     const row = el("div", "step-row__do");
     const next = button("btn", s.next, () => {
+      if (gate && !gate.allowsLeaving()) return; // text not picked from the matches: the search was run, stay
       confirm();
       this.settle(step, chosen === null || chosen() ? "done" : "skipped");
     });
@@ -245,15 +247,17 @@ export class SetupView {
 
   private town(): HTMLElement[] {
     const v = this.values!;
-    const picker = weatherPicker("setup", v.weather, this.opts.actions, (now) => (v.weather = now));
-    return [el("p", "hint", getStrings().startPage.weather.hint), picker, this.next("town", () => v.weather.state !== "off")];
+    const gate = new PlaceGate();
+    const picker = weatherPicker("setup", v.weather, this.opts.actions, (now) => (v.weather = now), gate);
+    return [el("p", "hint", getStrings().startPage.weather.hint), picker, this.next("town", () => v.weather.state !== "off", undefined, gate)];
   }
 
   /** Said as in the settings, with who is asked. The town the weather is for stands there already. */
   private region(): HTMLElement[] {
     const v = this.values!;
-    const picker = regionPicker("setup", v.region, v.weather.place?.name ?? "", this.opts.actions, (now) => (v.region = now));
-    return [el("p", "hint", getStrings().region.hint), picker, this.next("region", () => v.region !== null)];
+    const gate = new PlaceGate();
+    const picker = regionPicker("setup", v.region, v.weather.place?.name ?? "", this.opts.actions, (now) => (v.region = now), gate);
+    return [el("p", "hint", getStrings().region.hint), picker, this.next("region", () => v.region !== null, undefined, gate)];
   }
 
   private textSize(): HTMLElement[] {

@@ -29,6 +29,7 @@ const { countryByName, countryName, countryOfLocale } = await import(`${B}/lang/
 const { regionalOutlets } = await import(`${B}/app/OutletListStore.js`);
 const { ProfileTransfer } = await import(`${B}/app/ProfileTransfer.js`);
 const { EntityIndex } = await import(`${B}/topics/EntityIndex.js`);
+const { PlaceGate } = await import(`${B}/ui/placeGate.js`);
 const dictionary = EntityIndex.parse(globalThis.__APP_TOPICS__);
 
 let passed = 0;
@@ -450,6 +451,30 @@ const why = (item, isMarked = () => false) => regionalStories([marked(item)], (s
   const home = await settleSections(w.storage, items);
   check("the weather for a town in Germany, no region: German politics is home news, Austrian isn't", home.country === "DE" && same(items.map((i) => i.section), ["national", "world"]), [home, items.map((i) => i.section)]);
   check("…and called by it", countryName("CH", "de-DE") === "Schweiz" && countryName("AT", "en-US") === "Austria");
+}
+
+// ---- place fields: text that was not picked is never dropped --------------------------------------------------------
+
+{
+  // A field and its search, as the pickers wire them: text typed, "Next" pressed.
+  const field = (text) => {
+    const f = { text, searched: 0 };
+    f.gate = new PlaceGate();
+    f.gate.attach(() => f.text, () => f.searched++);
+    return f;
+  };
+  const typed = field("Halle");
+  check("typed text, 'Next': stays and runs the search", typed.gate.allowsLeaving() === false && typed.searched === 1);
+  const blank = field("");
+  check("empty field, 'Next': goes on (skips), no search", blank.gate.allowsLeaving() === true && blank.searched === 0);
+  const spaces = field("   ");
+  check("only blanks count as empty", spaces.gate.allowsLeaving() === true && spaces.searched === 0);
+  // After a choice the picker empties its field; editing it again makes the choice unconfirmed.
+  const chosen = field("");
+  check("after a choice (field emptied) nothing is unconfirmed", chosen.gate.hasUnconfirmed() === false);
+  chosen.text = "Hallo";
+  check("edited after the choice: unconfirmed again, search on 'Next'", chosen.gate.hasUnconfirmed() === true && chosen.gate.allowsLeaving() === false && chosen.searched === 1);
+  check("a picker without gate attached lets go on", new PlaceGate().allowsLeaving() === true);
 }
 
 // ---- report ---------------------------------------------------------------------------------------------------------

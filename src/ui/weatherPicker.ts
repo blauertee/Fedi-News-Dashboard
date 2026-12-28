@@ -5,6 +5,7 @@ import { format, getStrings } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
 import { textField } from "./formParts.js";
 import { createLogger } from "../util/log.js";
+import type { PlaceGate } from "./placeGate.js";
 
 const log = createLogger("weather-ui");
 
@@ -27,7 +28,7 @@ export interface WeatherActions {
  * The town the weather is shown for: the one chosen now, a search, and what it
  * found. Used in the settings and in the setup checklist; `prefix` keeps their ids apart.
  */
-export function weatherPicker(prefix: string, initial: WeatherChoice, actions: WeatherActions, onChange: (c: WeatherChoice) => void = () => {}): HTMLElement {
+export function weatherPicker(prefix: string, initial: WeatherChoice, actions: WeatherActions, onChange: (c: WeatherChoice) => void = () => {}, gate?: PlaceGate): HTMLElement {
   const s = getStrings().startPage.weather;
   const now = el("div", "weather-now");
   const note = el("p", "hint");
@@ -63,14 +64,14 @@ export function weatherPicker(prefix: string, initial: WeatherChoice, actions: W
 
   const town = textField(`${prefix}-town`, s.townLabel, "", getConfig().startPage.weather.maxNameChars);
   town.placeholder = s.townLabel;
-  const search = (): void => {
+  const search = (pick = false): void => {
     // Straight into the search: the browser may have to ask for consent, which needs this click.
     const found = actions.searchPlaces(town.value);
     places.replaceChildren();
     note.textContent = s.searching;
     found.then(
       (list) => {
-        note.textContent = list === null ? s.declined : list.length === 0 ? s.noMatch : s.choose;
+        note.textContent = list === null ? s.declined : list.length === 0 ? s.noMatch : pick ? s.pickOne : s.choose;
         places.append(...(list ?? []).map((p) => button("btn btn--soft", placeText(p), () => void choose(p))));
       },
       (err) => {
@@ -81,6 +82,7 @@ export function weatherPicker(prefix: string, initial: WeatherChoice, actions: W
   };
   const choose = async (place: WeatherPlace): Promise<void> => {
     places.replaceChildren();
+    town.value = ""; // what is in the field is never a chosen place
     town.focus(); // the button pressed is gone
     const { saved, savedLater } = getStrings().startPage;
     note.textContent = (await actions.choosePlace(place)) ? saved : savedLater;
@@ -91,7 +93,8 @@ export function weatherPicker(prefix: string, initial: WeatherChoice, actions: W
     e.preventDefault();
     search();
   });
-  const find = button("btn btn--soft", s.search, search);
+  gate?.attach(() => town.value, () => search(true));
+  const find = button("btn btn--soft", s.search, () => search());
   find.id = `${prefix}-town-search`;
   const row = el("div", "town");
   row.append(town, find);

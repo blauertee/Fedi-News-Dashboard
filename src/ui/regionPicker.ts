@@ -5,6 +5,7 @@ import { format, getStrings, plural } from "../lang/Strings.js";
 import { button, el } from "./dom.js";
 import { textField } from "./formParts.js";
 import { createLogger } from "../util/log.js";
+import type { PlaceGate } from "./placeGate.js";
 
 const log = createLogger("region-ui");
 
@@ -28,7 +29,7 @@ export interface RegionActions {
  * found, to be confirmed. Used in the settings and in the setup checklist. `suggested`: a town
  * known already — the weather's —, so that nobody has to type it twice.
  */
-export function regionPicker(prefix: string, initial: HomeRegion | null, suggested: string, actions: RegionActions, onChange: (r: HomeRegion | null) => void = () => {}): HTMLElement {
+export function regionPicker(prefix: string, initial: HomeRegion | null, suggested: string, actions: RegionActions, onChange: (r: HomeRegion | null) => void = () => {}, gate?: PlaceGate): HTMLElement {
   const s = getStrings().region;
   const now = el("div", "region-now");
   const note = el("p", "hint");
@@ -78,14 +79,14 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
 
   const town = textField(`${prefix}-region-town`, s.townLabel, initial ? "" : suggested, getConfig().region.maxNameChars);
   town.placeholder = s.townLabel;
-  const search = (): void => {
+  const search = (pick = false): void => {
     // Straight into the search: the browser may have to ask for consent, which needs this click.
     const found = actions.searchRegion(town.value);
     matches.replaceChildren();
     note.textContent = s.searching;
     found.then(
       (list) => {
-        note.textContent = list === null ? s.declined : list.length === 0 ? s.noMatch : s.choose;
+        note.textContent = list === null ? s.declined : list.length === 0 ? s.noMatch : pick ? s.pickOne : s.choose;
         matches.append(...(list ?? []).map((m) => button("btn btn--soft", matchText(m), () => void choose(m))));
       },
       (err) => {
@@ -111,7 +112,8 @@ export function regionPicker(prefix: string, initial: HomeRegion | null, suggest
     e.preventDefault();
     search();
   });
-  const find = button("btn btn--soft", s.search, search);
+  gate?.attach(() => town.value, () => search(true));
+  const find = button("btn btn--soft", s.search, () => search());
   find.id = `${prefix}-region-search`;
   const row = el("div", "town");
   row.append(town, find);

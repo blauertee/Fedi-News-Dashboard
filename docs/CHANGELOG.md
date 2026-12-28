@@ -3,6 +3,12 @@
 In plain words, for whoever uses the page or looks after it. How things work and why:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## 0.9.9
+
+**Fixed**
+
+- **A town or village you typed is no longer thrown away.** "Next" in the setup and "Done" in the region window used to pass over text that was never searched. Now they search it right then and ask you to pick from the list — or empty the field to skip. Enter searches, too; nothing is sent while you type.
+
 ## 0.9.8
 
 **Better**
