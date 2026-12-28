@@ -1538,6 +1538,13 @@
     "matching": { "minKeyChars": 3, "homeMinStories": 3, "homeMinPlaces": 8, "uniquePlaceWeight": 3, "homeMinShare": 0.1, "homeOverOthers": 3, "ownSections": ["sport"] }
   },
   "startPage": {
+    "newTab": {
+      "maxSites": 8,
+      "askSites": 50,
+      "sitesRetries": 10,
+      "sitesRetryMs": 300,
+      "maxQueryChars": 2000
+    },
     "weather": {
       "forecastUrl": "https://api.open-meteo.com/v1/forecast",
       "geocodingUrl": "https://geocoding-api.open-meteo.com/v1/search",

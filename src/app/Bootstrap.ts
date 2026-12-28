@@ -25,6 +25,10 @@ import type { HostAccess } from "../platform/ext/HostAccess.js";
 import { selectHostAccess } from "../platform/ext/HostAccess.js";
 import type { BrowserPages } from "../platform/ext/BrowserPages.js";
 import { selectBrowserPages } from "../platform/ext/BrowserPages.js";
+import type { WebSearch } from "../platform/ext/WebSearch.js";
+import { selectWebSearch } from "../platform/ext/WebSearch.js";
+import type { TopSites } from "../platform/ext/TopSites.js";
+import { selectTopSites } from "../platform/ext/TopSites.js";
 import type { EmbedSupport } from "../platform/video/EmbedSupport.js";
 import {
   ExtensionEmbedSupport,
@@ -58,6 +62,10 @@ export interface Platform {
   hostAccess: HostAccess | null;
   /** The browser's settings for new tabs and the home page (Firefox on a computer); null on other targets. */
   browserPages: BrowserPages | null;
+  /** A search with the browser's search engine, for the field in a new tab; null on targets that are no new tab. */
+  webSearch: WebSearch | null;
+  /** The sites the user visits most, for the same new tab; null likewise. */
+  topSites: TopSites | null;
   /** What the video player's provider iframes can do here (Referer, Android). */
   embeds: EmbedSupport;
   /** Saving a file for the user / picking one to load (profile backup). */
@@ -111,6 +119,8 @@ export function bootstrapPlatform(): Platform {
     channel: <M>(name: string) => selectTabChannel<M>(name),
     hostAccess: selectHostAccess(!isNative() && isExtension()),
     browserPages: selectBrowserPages(readerTabs), // reader tabs, too, are only in Firefox on a computer
+    webSearch: selectWebSearch(readerTabs),
+    topSites: selectTopSites(readerTabs),
     embeds: selectEmbedSupport(),
     files: isNative() ? new NativeFileTransfer() : new BrowserFileTransfer(),
     backgroundRefresh: hasBackgroundRefresh(),

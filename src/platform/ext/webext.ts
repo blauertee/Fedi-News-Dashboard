@@ -57,6 +57,7 @@ export interface ExtContext {
 /** What the app reads of its own manifest. */
 export interface ExtManifest {
   permissions?: string[];
+  optional_permissions?: string[];
   chrome_url_overrides?: { newtab?: string };
   browser_specific_settings?: {
     gecko?: { data_collection_permissions?: { required?: string[]; optional?: string[] } };
@@ -109,6 +110,19 @@ export interface WebExt {
   windows?: { update(id: number, props: { focused: boolean }): Promise<unknown> };
   /** Firefox, and only while the optional permission `browserSettings` is granted. Both are read-only. */
   browserSettings?: { newTabPageOverride: ReadableSetting; homepageOverride: ReadableSetting };
+  /** Firefox, with the permission `search`, about which nobody is asked. */
+  search?: {
+    get(): Promise<{ name: string; isDefault: boolean }[]>;
+    /** With the default engine, in the tab `tabId`. */
+    query(query: { text: string; tabId?: number }): Promise<void>;
+  };
+  /** Firefox, and only while the optional permission `topSites` is granted. */
+  topSites?: {
+    get(options: { newtab?: boolean; includePinned?: boolean; includeFavicon?: boolean; limit?: number }): Promise<{ type?: "url" | "search"; url: string; title?: string; favicon?: string | null }[]>;
+  };
+  /** Firefox from 153 on, with the permission `publicSuffix`, about which nobody is asked. Throws for what is no host name. */
+  publicSuffix?: { getKnownSuffix(host: string): string | null; isKnownSuffix(host: string): boolean };
+  extension?: { inIncognitoContext?: boolean };
   runtime: {
     getURL(path: string): string;
     /** The extension's own open pages; needs no permission. */
@@ -144,6 +158,8 @@ export interface WebExt {
   permissions?: {
     contains(perms: PermissionSet): Promise<boolean>;
     request(perms: PermissionSet): Promise<boolean>;
+    /** Give an optional one back. */
+    remove?(perms: PermissionSet): Promise<boolean>;
     onAdded?: WebExtEvent<[perms: PermissionSet]>;
     onRemoved?: WebExtEvent<[perms: PermissionSet]>;
   };

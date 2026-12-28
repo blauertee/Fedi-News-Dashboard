@@ -510,6 +510,19 @@ export interface EditionConfig {
 
 /** startpage/* — the jobs of a browser start page besides the news. */
 export interface StartPageConfig {
+  /** The new tab's start block, Firefox only: startpage/typedAddress.ts, frequentSites.ts, app/NewTabStart.ts, ui/StartBlock.ts. */
+  newTab: {
+    /** Tiles in the row, as many as Firefox shows in one. */
+    maxSites: number;
+    /** How many sites the browser is asked for: more than there are tiles, as some are left out, and to tell the paid ones by the user's own (at most 100). */
+    askSites: number;
+    /** Right after the browser starts its list isn't there yet: asked for again this often … */
+    sitesRetries: number;
+    /** … this long after the last answer (ms). */
+    sitesRetryMs: number;
+    /** Longest text the field takes. */
+    maxQueryChars: number;
+  };
   /** startpage/weather/* */
   weather: {
     /** Open-Meteo's forecast endpoint. */
@@ -2197,6 +2210,13 @@ export const DEFAULT_CONFIG: AppConfig = {
   home: { minOutlets: 3, minShare: 0.6 },
   region: DEFAULT_REGION,
   startPage: {
+    newTab: {
+      maxSites: 8,
+      askSites: 50,
+      sitesRetries: 10,
+      sitesRetryMs: 300,
+      maxQueryChars: 2000,
+    },
     weather: {
       forecastUrl: "https://api.open-meteo.com/v1/forecast",
       geocodingUrl: "https://geocoding-api.open-meteo.com/v1/search",
