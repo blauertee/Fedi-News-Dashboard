@@ -108,11 +108,20 @@ const S = JSON.parse(read("public/lang/en-US.json")).newTab;
   check("sites: a paid tile in place of a site the user visits: that site, with its own address and name", same(tiles[1], { url: "https://www.shop.example/", name: "Shop: good prices", icon: null }), tiles[1]);
   check("sites: no address of a picture is ever passed on", tiles.every((t) => t.icon === null || t.icon.startsWith("data:image/")) && tiles[2].icon === null);
   check("sites: the name as under the browser's tile", tiles[0].name === "Work" && tiles[3].name === "GitHub", tiles);
-  check("sites: a search shortcut becomes the site it stands for", tiles[4].name === "Encyclopedia");
+  check("sites: a search shortcut becomes the site it stands for, never named after a search once made", tiles[4].name === "enc.example" && tiles[4].url === "https://enc.example/wiki/Main", tiles[4]);
+  const shortcut = frequentSites({ shown: [site("https://enc.example", "@enc", { isSearch: true })], own }, 8);
+  check("sites: …where the user's own page of it is known, that one", same(shortcut, [{ url: "https://enc.example/wiki/Main", name: "Encyclopedia", icon: null }]), shortcut);
   check("sites: no more than there is room for", frequentSites({ shown, own }, 2).length === 2);
   check("sites: nothing visited yet: nothing, whatever the browser suggests", frequentSites({ shown, own: [] }, 8).length === 0);
   const odd = [site("https://plain.example/", "  "), site("javascript:alert(1)", "x"), site("about:config", "y"), site("https://plain.example/", "again")];
   check("sites: without a title the name of the site; only addresses on the web; none twice", same(frequentSites({ shown: odd, own: odd }, 8), [{ url: "https://plain.example/", name: "plain.example", icon: null }]), frequentSites({ shown: odd, own: odd }, 8));
+  // Firefox lists visits to amazon.de as amazon.com, and compares sites by the name without its ending.
+  const shop = site("https://amazon.com", "Amazon.de: good prices", { icon: ICON });
+  const paidShop = site("https://www.amazon.de/?tag=paid", "Amazon", { icon: "https://ads.example/a.png" });
+  check("sites: a paid tile for a shop listed under another ending: the user's own comes back, with its icon", same(frequentSites({ shown: [paidShop, own[1]], own: [own[1], shop] }, 8), [{ url: "https://amazon.com/", name: "Amazon.de: good prices", icon: ICON }, { url: "https://work.example/start", name: "Work", icon: null }]), frequentSites({ shown: [paidShop, own[1]], own: [own[1], shop] }, 8));
+  const replaced = (paid, mine) => frequentSites({ shown: [site(paid, "Paid")], own: [site(mine, "Mine")] }, 8).length === 1;
+  check("sites: the same name is the same site, whatever its ending", replaced("https://shop.co.uk/?x", "https://www.shop.com/") && replaced("https://shop.com.br/?x", "http://shop.de/"));
+  check("sites: …another part of a site, another name and another device are not", !replaced("https://maps.shop.com/?x", "https://shop.com/") && !replaced("https://shop.com/?x", "https://shopping.com/") && !replaced("http://192.168.1.1/", "http://192.168.1.2/"));
   check("letter: the first there is", initialOf("«zeit» online") === "Z" && initialOf("Österreich") === "Ö" && initialOf("3sat") === "3" && initialOf("…") === "");
 }
 
@@ -150,6 +159,12 @@ const event = () => {
   const lists = await sites.lists();
   check("sites: what the new tab shows, with icons, and the user's own, without", same(did.splice(0), [{ newtab: true, includeFavicon: true, limit: 50 }, { includePinned: true, limit: 50 }]), did);
   check("sites: as they are", same(lists, { shown: [{ url: "https://a.example/", title: "@a", icon: "data:image/png;base64,A", isSearch: true }], own: [{ url: "https://a.example/", title: "", icon: null, isSearch: false }] }), lists);
+  // A paid tile for a site of the user's: its icon is asked for apart, as Firefox can't give icons together with pinned sites.
+  const paid = [{ url: "https://a.example/?aid=1", title: "A", favicon: "https://ads.example/a.png" }, null, { url: "https://b.example/", title: "B", favicon: null }];
+  ext.topSites.get = async (o) => (did.push(o), o.newtab ? paid : [{ url: "https://a.example/", title: "A site", ...(o.includeFavicon ? { favicon: "data:image/png;base64,OWN" } : {}) }, ...(o.includePinned ? [{ url: "https://b.example/" }] : [])]);
+  const mixed = await sites.lists();
+  check("sites: a third question, for icons, only where a tile isn't the user's own", same(did.splice(0).at(-1), { includeFavicon: true, limit: 50 }) && mixed.own[0].icon === "data:image/png;base64,OWN" && mixed.own[1].icon === null, mixed.own);
+  check("sites: a place Firefox leaves free is no site", mixed.shown.length === 2 && mixed.shown[1].url === "https://b.example/", mixed.shown);
   await sites.request();
   await sites.giveBack();
   check("sites: one permission, asked for and given back", same(did.splice(0), [["request", { permissions: ["topSites"] }], ["remove", { permissions: ["topSites"] }]]));
@@ -272,6 +287,18 @@ const HERE = { shown: [A], own: [A] };
   check("right after the browser's start its list isn't there: the row waits", tab.tiles().length === 0 && !tab.block.children[1].hidden && w.read === 1);
   await wait(3 * getConfig().startPage.newTab.sitesRetryMs);
   check("…and has them as soon as they are", same(tab.tiles(), ["A site"]) && w.read === 3, [tab.tiles(), w.read]);
+}
+{
+  const w = world({ granted: true, stored: { newTabSites: true }, lists: [HERE] });
+  const tile = (await w.open()).links()[0].children[0];
+  const { minIconPx } = getConfig().startPage.newTab;
+  const picture = tile.children[0];
+  picture.naturalWidth = minIconPx;
+  picture.fire("load");
+  check("an icon of the smallest size is shown", tile.children[0] === picture);
+  picture.naturalWidth = 1;
+  picture.fire("load");
+  check("…a single empty pixel isn't: the letter", tile.textContent === "A");
 }
 {
   const w = world({ granted: true, stored: { newTabSites: true }, lists: [{ shown: [{ ...A, url: "https://suggested.example/" }], own: [] }], engine: null });

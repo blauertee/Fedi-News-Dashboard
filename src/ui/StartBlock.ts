@@ -148,6 +148,7 @@ export class StartBlock {
 
 /** Plain links: a click, the middle button and Ctrl do what they do everywhere. */
 function tiles(sites: readonly FrequentSite[]): HTMLElement {
+  const { minIconPx } = getConfig().startPage.newTab;
   const list = el("ul", "sites");
   list.setAttribute("aria-label", getStrings().newTab.sites);
   for (const { url, name, icon: picture } of sites) {
@@ -162,6 +163,8 @@ function tiles(sites: readonly FrequentSite[]): HTMLElement {
       img.alt = "";
       img.decoding = "sync"; // it is here already: no tile without its icon for a moment
       img.addEventListener("error", letter);
+      // Next to nothing, like the single empty pixel some sites have for an icon. (A drawing has any size.)
+      if (!picture.startsWith("data:image/svg")) img.addEventListener("load", () => img.naturalWidth < minIconPx && letter());
       img.src = picture;
       box.append(img);
     } else letter();

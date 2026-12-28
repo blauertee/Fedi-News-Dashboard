@@ -516,6 +516,8 @@ export interface StartPageConfig {
     maxSites: number;
     /** How many sites the browser is asked for: more than there are tiles, as some are left out, and to tell the paid ones by the user's own (at most 100). */
     askSites: number;
+    /** Smallest icon a tile shows (pixels across); below it the letter, as in Firefox's own new tab. */
+    minIconPx: number;
     /** Until Firefox has set up its own new tab, after it starts, its list is empty: asked for again this often … */
     sitesRetries: number;
     /** … this long after the last answer (ms). */
@@ -2213,6 +2215,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     newTab: {
       maxSites: 8,
       askSites: 50,
+      minIconPx: 16,
       sitesRetries: 10,
       sitesRetryMs: 300,
       maxQueryChars: 2000,

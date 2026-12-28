@@ -1541,6 +1541,7 @@
     "newTab": {
       "maxSites": 8,
       "askSites": 50,
+      "minIconPx": 16,
       "sitesRetries": 10,
       "sitesRetryMs": 300,
       "maxQueryChars": 2000

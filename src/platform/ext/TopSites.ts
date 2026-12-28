@@ -14,7 +14,7 @@ export interface TopSite {
 export interface TopSiteLists {
   /** What the browser's own new tab shows, in its order. Paid tiles are among them, and nothing marks them. */
   shown: TopSite[];
-  /** What the user visits most or has pinned there. Nothing paid is ever in here. */
+  /** What the user visits most or has pinned there. Nothing paid is ever in here. With icons only where one of these may be needed in the place of a paid tile. */
   own: TopSite[];
 }
 
@@ -54,13 +54,18 @@ export class FirefoxTopSites implements TopSites {
     const { topSites } = webext();
     if (!topSites) return { shown: [], own: [] };
     const limit = getConfig().startPage.newTab.askSites;
-    const [shown, own] = await Promise.all([
+    const [listed, own] = await Promise.all([
       topSites.get({ newtab: true, includeFavicon: true, limit }),
       // Without icons: asked for them, too, Firefox fails as soon as there is a gap between two pinned sites (seen in 162).
       topSites.get({ includePinned: true, limit }),
     ]);
-    const site = ({ type, url, title, favicon }: (typeof shown)[number]): TopSite => ({ url, title: title ?? "", icon: favicon ?? null, isSearch: type === "search" });
-    return { shown: shown.map(site), own: own.map(site) };
+    // Null where Firefox leaves a place free: before a site pinned further back than there are others.
+    const shown = listed.filter((s) => s !== null && s !== undefined);
+    const urls = new Set(own.map((s) => s.url));
+    const visited = shown.every((s) => urls.has(s.url)) ? [] : await topSites.get({ includeFavicon: true, limit });
+    const icons = new Map(visited.map((s) => [s.url, s.favicon]));
+    const site = ({ type, url, title, favicon }: (typeof own)[number]): TopSite => ({ url, title: title ?? "", icon: favicon ?? null, isSearch: type === "search" });
+    return { shown: shown.map(site), own: own.map((s) => site({ ...s, favicon: icons.get(s.url) ?? null })) };
   }
 
   onChange(cb: () => void): void {

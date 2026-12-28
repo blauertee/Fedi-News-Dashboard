@@ -118,7 +118,7 @@ export interface WebExt {
   };
   /** Firefox, and only while the optional permission `topSites` is granted. */
   topSites?: {
-    get(options: { newtab?: boolean; includePinned?: boolean; includeFavicon?: boolean; limit?: number }): Promise<{ type?: "url" | "search"; url: string; title?: string; favicon?: string | null }[]>;
+    get(options: { newtab?: boolean; includePinned?: boolean; includeFavicon?: boolean; limit?: number }): Promise<{ type?: "url" | "search"; url: string; title?: string; favicon?: string | null }[]>; // with `newtab` there may be nulls among them
   };
   /** Firefox from 153 on, with the permission `publicSuffix`, about which nobody is asked. Throws for what is no host name. */
   publicSuffix?: { getKnownSuffix(host: string): string | null; isKnownSuffix(host: string): boolean };
