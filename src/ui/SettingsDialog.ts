@@ -21,6 +21,7 @@ import { regionPicker, regionText, type RegionActions } from "./regionPicker.js"
 import { weatherPicker, type WeatherActions, type WeatherChoice } from "./weatherPicker.js";
 import { PlaceGate } from "./placeGate.js";
 import { browserPagesForm } from "./BrowserPagesSettings.js";
+import { newTabRows, type NewTabActions, type NewTabValues } from "./StartBlockSettings.js";
 import type { BrowserPages } from "../platform/ext/BrowserPages.js";
 import { createLogger } from "../util/log.js";
 
@@ -44,6 +45,8 @@ export interface SettingsValues {
   readerView?: boolean;
   /** …which is the app's own, not the browser's. */
   readsInApp?: boolean;
+  /** Undefined where the page is no new tab. */
+  newTab?: NewTabValues;
   weather: WeatherChoice;
   /** "Explain the ranking" is on. */
   explainRanking: boolean;
@@ -76,7 +79,7 @@ export interface SignedInAccount {
 }
 
 /** What the settings and the setup checklist can both change. */
-export interface SettingsActions extends WeatherActions, RegionActions, HashtagActions, LanguageActions, SharedPostsActions {
+export interface SettingsActions extends WeatherActions, RegionActions, HashtagActions, LanguageActions, SharedPostsActions, NewTabActions {
   /** Null where the page can't be the browser's new-tab or home page. */
   readonly browserPages: BrowserPages | null;
   load(): Promise<SettingsValues>;
@@ -318,6 +321,7 @@ export class SettingsDialog {
       theme,
       settingRow(s.label, s.hint, pick),
       ...(pages ? [settingRow(browserPages.title, browserPages.hint, browserPagesForm("settings", pages), true)] : []),
+      ...(v.newTab ? newTabRows("settings", v.newTab, this.opts) : []),
       explain,
       table,
     ];

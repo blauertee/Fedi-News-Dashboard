@@ -57,8 +57,8 @@ export interface SettingsDeps {
   onRenew(): void;
   /** The region was set or cleared, or there is news of its places (stored). */
   onRegion(): void;
-  /** Weather, simple mode or "Explain the ranking" changed (stored). `simple`: the page's menus change too. */
-  onStartPage(what: "weather" | "simple" | "explain"): void;
+  /** Weather, simple mode, "Explain the ranking" or what a new tab has above the news changed (stored). `simple`: the page's menus change too. */
+  onStartPage(what: "weather" | "simple" | "explain" | "newTab"): void;
   onOpenRanking(): void;
   onBackgroundOff(): void;
   onOpenSources(): void;
@@ -124,6 +124,17 @@ export class SettingsController {
         if (!on) deps.onBackgroundOff();
       },
       onReaderView: (on) => void this.write(prefs.setReaderView(on)),
+      onNewTabSearch: (on) => void this.write(prefs.setNewTabSearch(on)).then(() => deps.onStartPage("newTab")),
+      onNewTabSites: async (on) => {
+        const { topSites } = platform;
+        // Straight from the click, before anything is awaited: only then the browser asks.
+        const allowed = on ? (await attempt("ask for the most visited sites", topSites!.request())) === true : false;
+        // Asked and refused, nothing is decided; switched off, the permission goes back as well.
+        if (allowed || !on) await this.write(prefs.setNewTabSites(allowed));
+        if (!on) await attempt("give a permission back", topSites!.giveBack());
+        deps.onStartPage("newTab");
+        return allowed;
+      },
       weatherChoice: () => this.weather(),
       searchPlaces: (query) => weather.searchPlaces(query, getLocale().split("-")[0]!),
       choosePlace: async (place) => {
@@ -251,7 +262,8 @@ export class SettingsController {
     const known = outletsIn(items.filter((i) => matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.satire) && !matchesOutlet({ domain: i.outletDomain, accounts: [] }, lists.notSatire)));
     // Not what somebody said is none, though Discover has marked it since: it isn't treated as satire either.
     this.satire = [...new Set([...marked.filter((id) => !lists.notSatire.has(id)), ...known.map((o) => o.id)])];
-    const [appearance, simpleMode, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book] = await Promise.all([
+    const { webSearch, topSites } = platform;
+    const [appearance, simpleMode, readerView, weather, region, primary, regional, blocked, hashtags, allowed, gate, explainRanking, book, newTabSearch, newTabSites] = await Promise.all([
       this.appearance.load(),
       prefs.simpleMode(),
       prefs.readerView(),
@@ -265,6 +277,8 @@ export class SettingsController {
       this.deps.sources.load(),
       this.explain.isOn(),
       SourceBook.open(storage),
+      prefs.newTabSearch(),
+      topSites?.granted().then(async (granted) => granted && (await prefs.newTabSites()) === true),
     ]);
     return {
       appearance,
@@ -274,6 +288,7 @@ export class SettingsController {
       refreshMinutes: Math.round(settings.progressiveKnobs.REFRESH_INTERVAL_MS / MINUTE_MS),
       ...(platform.backgroundRefresh ? { backgroundRefresh: settings.backgroundRefresh } : {}),
       ...(platform.readerView ? { readerView, readsInApp: platform.readerView === "app" } : {}),
+      ...(webSearch && topSites ? { newTab: { search: newTabSearch, sites: newTabSites === true } } : {}),
       weather,
       region,
       explainRanking,

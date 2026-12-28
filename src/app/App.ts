@@ -371,8 +371,10 @@ export class App {
       onRenew: () => void attempt("make a new edition", front.renew()),
       onRegion: () => front.regionChanged(),
       onStartPage: (what) => {
-        void (what === "simple" ? front.redraw() : what === "explain" ? front.explainChanged() : front.renderWeather());
-        this.wallChannel.post({ type: "startPage" });
+        if (what === "simple") void front.redraw();
+        else if (what === "explain") void front.explainChanged();
+        else if (what === "weather") void front.renderWeather();
+        this.wallChannel.post({ type: "startPage" }); // the start block of a new tab hears it, too, in this tab as well (NewTabStart)
       },
       onOpenRanking: () => front.openRanking(),
       onBackgroundOff: () => this.wallChannel.post({ type: "stopBackground" }),

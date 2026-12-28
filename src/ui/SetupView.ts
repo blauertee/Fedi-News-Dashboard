@@ -6,6 +6,7 @@ import { setChoice, switchInput } from "./formParts.js";
 import { icon } from "./icons.js";
 import { languageForm, languagesText, pageLanguage } from "./LanguageSettings.js";
 import { browserPagesForm } from "./BrowserPagesSettings.js";
+import { newTabRows } from "./StartBlockSettings.js";
 import { outletChecks, textSizeChoice, type SettingsActions, type SettingsValues } from "./SettingsDialog.js";
 import { sharedPostsForm, sharedPostsText } from "./SharedPostsSettings.js";
 import { regionPicker, regionText } from "./regionPicker.js";
@@ -204,7 +205,9 @@ export class SetupView {
   }
 
   private browserPages(): HTMLElement[] {
-    return [el("p", "hint", getStrings().browserPages.hint), browserPagesForm("setup", this.opts.actions.browserPages!), this.next("browserPages", null)];
+    const { newTab } = this.values!;
+    const rows = newTab ? newTabRows("setup", newTab, this.opts.actions) : [];
+    return [el("p", "hint", getStrings().browserPages.hint), browserPagesForm("setup", this.opts.actions.browserPages!), ...rows, this.next("browserPages", null)];
   }
 
   private sources(): HTMLElement[] {

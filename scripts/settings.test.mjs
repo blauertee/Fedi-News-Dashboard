@@ -44,8 +44,8 @@ function check(name, cond, detail) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The settings of a page, whose storage takes a moment for everything. */
-function world() {
+/** The settings of a page, whose storage takes a moment for everything. `platform`: what the target can do besides. */
+function world(platform = {}) {
   const m = new Map(), key = (t, k) => `${t}|${k}`;
   const storage = new StorageFacade({
     get: async (t, k) => { await wait(1); return structuredClone(m.get(key(t, k)) ?? null); },
@@ -73,14 +73,16 @@ function world() {
   const renewed = [];
   /** What the page finds each time it is told that there is news of the region: the state of its places, and whether the edition is to be made anew. */
   const said = [];
+  /** What other pages are told of. */
+  const told = [];
   const controller = new SettingsController(root, {
-    platform: { storage }, settings: { feedSource: { kind: "home" }, feedKnobs: { MIN_TIME_WINDOW_MS: 1 }, progressiveKnobs: { REFRESH_INTERVAL_MS: 1 } }, services,
+    platform: { storage, ...platform }, settings: { feedSource: { kind: "home" }, feedKnobs: { MIN_TIME_WINDOW_MS: 1 }, progressiveKnobs: { REFRESH_INTERVAL_MS: 1 } }, services,
     hashtags: { actions: {}, controller: { state: async () => ({}) } }, blockedOutlets: { getBlocked: async () => new Set() }, steering: { excludes: () => false, blocked: new Set() },
     languages: { load: async () => null }, sources: { load: async () => ({ mode: "news", problem: () => null }), hides: () => false }, instance: "social.example", items: () => [], language: {},
-    onOutdated: () => editions.outdate(), onRenew: () => renewed.push(editions.isOutdated()), onRebuild() {}, onStartPage() {},
+    onOutdated: () => editions.outdate(), onRenew: () => renewed.push(editions.isOutdated()), onRebuild() {}, onStartPage: (what) => told.push(what),
     onRegion: () => said.push(Promise.all([services.region.places(), editions.isOutdated()]).then((a) => a.join())),
   });
-  return { storage, services, controller, actions: controller.actions, renewed, said, answer, close: () => dialogs.find((d) => d.id === "settings-dialog").close() };
+  return { storage, services, controller, actions: controller.actions, renewed, said, told, answer, close: () => dialogs.find((d) => d.id === "settings-dialog").close() };
 }
 const tirol = { place: "Alpbach", name: "Tirol", country: "AT", id: 2763586 };
 const soon = (p) => Promise.race([Promise.resolve(p).then(() => "done"), wait(300).then(() => "still waiting")]);
@@ -143,6 +145,34 @@ const soon = (p) => Promise.race([Promise.resolve(p).then(() => "done"), wait(30
   check("what was said to be no satire isn't shown as satire, whoever says so later", !(await w.actions.load()).satire.includes("blatt@social.example") && !(await loadOutletLists(w.storage)).satire.has("blatt@social.example"));
   await w.actions.onSatire(["blatt@social.example"]);
   check("…until it is ticked", (await w.actions.load()).satire.includes("blatt@social.example") && (await loadOutletLists(w.storage)).satire.has("blatt@social.example"));
+}
+
+// ---- a new tab: search and sites ---------------------------------------------------------------------
+
+{
+  check("without a new tab of ours there is nothing to set about one", (await world({ webSearch: null, topSites: null }).actions.load()).newTab === undefined);
+  const did = [];
+  const topSites = {
+    allowed: false, says: false,
+    granted: async () => topSites.allowed,
+    request: () => (did.push("ask"), wait(5).then(() => (topSites.allowed = topSites.says))),
+    giveBack: async () => void (did.push("give back"), (topSites.allowed = false)),
+  };
+  const w = world({ webSearch: {}, topSites });
+  const now = async () => JSON.stringify((await w.actions.load()).newTab);
+  check("new tab: the field is on, the sites are off until asked for", (await now()) === '{"search":true,"sites":false}', await now());
+  const asked = w.actions.onNewTabSites(true);
+  check("new tab: the browser is asked within the click, before anything else", did.join() === "ask");
+  check("…refused: off, and nothing decided", (await asked) === false && (await w.services.prefs.newTabSites()) === null);
+  topSites.says = true;
+  check("…allowed: on", (await w.actions.onNewTabSites(true)) === true && (await now()) === '{"search":true,"sites":true}', await now());
+  await w.actions.onNewTabSites(false);
+  check("…switched off: for good, and the permission goes back", did.at(-1) === "give back" && !topSites.allowed && (await w.services.prefs.newTabSites()) === false);
+  w.actions.onNewTabSearch(false);
+  await w.controller.settled();
+  check("new tab: the field switched off", (await now()) === '{"search":false,"sites":false}', await now());
+  await wait(5);
+  check("new tab: each time the open ones are told", w.told.length === 4 && w.told.every((t) => t === "newTab"), w.told);
 }
 
 // ---- report ----------------------------------------------------------------------------------------
